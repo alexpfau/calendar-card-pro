@@ -1193,58 +1193,6 @@ export const monthStyles: CSSResult = css`
     padding-block-end: var(--calendar-card-overlay-foot, 0px);
   }
 
-  /* While some of the day's events end below where the rows come to rest, a pill over the list's
-     foot says how many, in the words of "+N more", and a press pages down (renderListBelow). It
-     floats over the rows, so it is drawn opaque: the toolbar buttons' tint over the card's
-     background, so it looks like them, lifted by a shadow. Its words are "+N more"'s. */
-  .month-day-list.scrolls {
-    position: relative;
-  }
-
-  .month-day-list-below {
-    position: absolute;
-    inset-inline: 0;
-    bottom: calc(var(--calendar-card-overlay-foot, 0px) + 8px);
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    width: max-content;
-    margin: 0 auto;
-    padding-block: 6px;
-    padding-inline: 8px 12px;
-    border: none;
-    border-radius: 16px;
-    background:
-      linear-gradient(
-        color-mix(in srgb, var(--primary-text-color) 8%, transparent),
-        color-mix(in srgb, var(--primary-text-color) 8%, transparent)
-      ),
-      var(--calendar-card-background-color, var(--card-background-color));
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
-    font: inherit;
-    font-size: var(--calendar-card-font-size-time);
-    font-weight: 500;
-    line-height: 1.2;
-    color: var(--secondary-text-color);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  @supports not (color: color-mix(in srgb, red, blue)) {
-    .month-day-list-below {
-      background:
-        linear-gradient(rgba(128, 128, 128, 0.15), rgba(128, 128, 128, 0.15)),
-        var(--calendar-card-background-color, var(--card-background-color));
-    }
-  }
-
-  .month-day-list-below-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    fill: currentColor;
-  }
-
   .month-day-list-rows.scrolls:focus {
     outline: none;
   }

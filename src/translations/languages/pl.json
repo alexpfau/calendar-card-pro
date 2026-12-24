@@ -73,5 +73,9 @@
   "datePickerWeek": "Tydzień",
   "datePickerPrevious": "Wstecz",
   "datePickerNext": "Dalej",
-  "datePickerCancel": "Anuluj"
+  "datePickerCancel": "Anuluj",
+  "moreAbove": "Więcej powyżej",
+  "moreBelow": "Więcej poniżej",
+  "moreLeft": "Więcej po lewej",
+  "moreRight": "Więcej po prawej"
 }

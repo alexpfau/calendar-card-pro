@@ -78,5 +78,9 @@
   "datePickerWeek": "أسبوع",
   "datePickerPrevious": "السابق",
   "datePickerNext": "التالي",
-  "datePickerCancel": "إلغاء"
+  "datePickerCancel": "إلغاء",
+  "moreAbove": "المزيد في الأعلى",
+  "moreBelow": "المزيد في الأسفل",
+  "moreLeft": "المزيد إلى اليسار",
+  "moreRight": "المزيد إلى اليمين"
 }

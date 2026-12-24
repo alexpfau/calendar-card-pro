@@ -374,30 +374,6 @@ export function followPress(pointerId: number, ended: () => void): void {
 }
 
 /**
- * Marks a pill bar with the sides that have more pills past them (backlog item 847): `data-fade`
- * is `left`, `right` or `both`, on the physical side, whichever way the bar reads, and absent where
- * every pill shows. A bar scrolled right to left reads its scroll position from its start, which
- * browsers give as zero and below.
- *
- * @param bar - The pill bar
- */
-export function markFades(bar: HTMLElement): void {
-  const max = bar.scrollWidth - bar.clientWidth;
-  const from = Math.abs(bar.scrollLeft);
-  const before = max > 1 && from > 1;
-  const after = max > 1 && from < max - 1;
-  const rtl = getComputedStyle(bar).direction === 'rtl';
-  const left = rtl ? after : before;
-  const right = rtl ? before : after;
-  const fade = left && right ? 'both' : left ? 'left' : right ? 'right' : undefined;
-  if (fade === undefined) bar.removeAttribute('data-fade');
-  else if (bar.dataset.fade !== fade) bar.dataset.fade = fade;
-}
-
-/** Marks a pill bar's fades as it scrolls. */
-const fadeOnScroll = (ev: Event) => markFades(ev.currentTarget as HTMLElement);
-
-/**
  * Brings a pill a key reached wholly into its bar's view, clear of the fade: a browser scrolls a
  * focused element only out of hiding, and one half under the fade it leaves where it is. A pill a
  * pointer pressed stays where it is.
@@ -526,15 +502,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const glideFrom = new Map<string, { readonly height: number; readonly margin: string }>();
   /** The glide each row plays, which a later one replaces. */
   const glides = new WeakMap<Element, Animation>();
-  /** Marks the pill bars' fades again as their room changes, where the browser can say so. */
-  const barSizes =
-    typeof ResizeObserver === 'function'
-      ? new ResizeObserver((entries) => {
-          for (const entry of entries) markFades(entry.target as HTMLElement);
-        })
-      : undefined;
-  /** The pill bars watched, each until a draw finds it gone. */
-  const watchedBars = new Set<HTMLElement>();
   /** Set while the row puts focus back itself after closing, which must not open it again. */
   let quietFocus = false;
   /**
@@ -1185,7 +1152,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
         }, 0);
       }}
     >
-      <div class="layout-menu-list" role="group" aria-label=${label}>${rows}</div>
+      <div
+        class="layout-menu-list"
+        role="group"
+        aria-label=${label}
+        ${kit.fade.edges({ axis: 'y' })}
+      >
+        ${rows}
+      </div>
       <span class="layout-menu-surface" aria-hidden="true"></span>
       <span class="layout-menu-page" aria-hidden="true"></span>
     </dialog>`;
@@ -2147,7 +2121,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
                     : nothing
                 }
                 <div class="todo-add-controls">
-                  <div class="todo-add-pickers" @scroll=${fadeOnScroll} @focusin=${revealPill}>
+                  <div
+                    class="todo-add-pickers"
+                    @focusin=${revealPill}
+                    ${kit.fade.edges({ axis: 'x', small: true, name: placeholder })}
+                  >
                     ${
                       list.keeps.date
                         ? pickers(list, rowKey, draft, state, section, stale?.kind)
@@ -2627,7 +2605,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ${
         list.keeps.date || picked || done || options.meta
           ? html`<div class="todo-add-controls">
-              <div class="todo-add-pickers" @scroll=${fadeOnScroll} @focusin=${revealPill}>
+              <div
+                class="todo-add-pickers"
+                @focusin=${revealPill}
+                ${kit.fade.edges({ axis: 'x', small: true, name: row.item.summary })}
+              >
                 ${
                   list.keeps.date
                     ? pickers(list, rowKey, draft, state)
@@ -2751,21 +2733,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
         .root()
         ?.querySelectorAll<HTMLTextAreaElement>('.todo-add-field, .todo-add-notes')
         .forEach(grow);
-      for (const bar of watchedBars) {
-        if (bar.isConnected) continue;
-        watchedBars.delete(bar);
-        barSizes?.unobserve(bar);
-      }
-      host
-        .root()
-        ?.querySelectorAll<HTMLElement>('.todo-add-pickers')
-        .forEach((bar) => {
-          markFades(bar);
-          if (barSizes && !watchedBars.has(bar)) {
-            watchedBars.add(bar);
-            barSizes.observe(bar);
-          }
-        });
       for (const [rowKey, from] of glideFrom) {
         glideFrom.delete(rowKey);
         const row = rowOf(rowKey);
@@ -2804,8 +2771,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
       for (const timer of savingTimers) clearTimeout(timer);
       savingTimers.clear();
       clearTimeout(typingTimer);
-      barSizes?.disconnect();
-      watchedBars.clear();
       const own = redraws.get(cardId);
       own?.delete(redraw);
       if (own?.size === 0) redraws.delete(cardId);

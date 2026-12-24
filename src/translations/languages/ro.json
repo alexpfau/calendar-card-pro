@@ -65,5 +65,9 @@
   "datePickerWeek": "Săptămână",
   "datePickerPrevious": "Înapoi",
   "datePickerNext": "Înainte",
-  "datePickerCancel": "Anulați"
+  "datePickerCancel": "Anulați",
+  "moreAbove": "Mai multe mai sus",
+  "moreBelow": "Mai multe mai jos",
+  "moreLeft": "Mai multe la stânga",
+  "moreRight": "Mai multe la dreapta"
 }

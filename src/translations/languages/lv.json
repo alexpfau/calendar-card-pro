@@ -73,5 +73,9 @@
   "datePickerWeek": "Nedēļa",
   "datePickerPrevious": "Iepriekšējais",
   "datePickerNext": "Nākamais",
-  "datePickerCancel": "Atcelt"
+  "datePickerCancel": "Atcelt",
+  "moreAbove": "Vairāk augstāk",
+  "moreBelow": "Vairāk zemāk",
+  "moreLeft": "Vairāk pa kreisi",
+  "moreRight": "Vairāk pa labi"
 }

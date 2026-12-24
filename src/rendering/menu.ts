@@ -16,6 +16,10 @@
 import { type ViewportReading, inLayout, isPinched, readViewport } from './pinch-zoom';
 import { checkFallback, setSurfaceColor, surfaceColor } from './surface';
 
+/** What scrolls in each menu, inside its frame, where its rows are taller than the room. */
+const ROWS =
+  '.legend-menu-list, .custom-menu-list, .layout-menu-list, .choice-menu-list, .todo-menu-choices';
+
 //-----------------------------------------------------------------------------
 // TYPES
 //-----------------------------------------------------------------------------
@@ -291,7 +295,8 @@ function positionMenu(
   opener: HTMLElement,
   align: 'start' | 'end' = 'start',
 ): { top: number; left: number } {
-  const scrollTop = dialog.scrollTop;
+  const rows = dialog.querySelector(ROWS);
+  const scrollTop = rows?.scrollTop ?? 0;
   dialog.style.maxHeight = '';
   const drawn = dialog.getBoundingClientRect();
   const scale = scaleOf(dialog);
@@ -310,7 +315,7 @@ function positionMenu(
   dialog.style.left = `${placement.left}px`;
   dialog.style.top = `${placement.top}px`;
   if (placement.maxHeight !== undefined) dialog.style.maxHeight = `${placement.maxHeight}px`;
-  dialog.scrollTop = scrollTop;
+  if (rows && scrollTop) rows.scrollTop = scrollTop;
   return { top: button.top, left: button.left };
 }
 
@@ -586,6 +591,19 @@ export function openMenu(
     open.pinched = isPinched(visual);
   };
   const onClose = () => finishClose(dialog);
+  // A press leaves focus on the menu, which does not scroll: its rows do, by the keys that scroll
+  // a page, unless the menu's own keys took them (`moveInLayoutMenu`, `menuKeys`).
+  const onKey = (ev: KeyboardEvent) => {
+    const rows = dialog.querySelector(ROWS);
+    if (ev.target !== dialog || ev.defaultPrevented || !rows) return;
+    const page = rows.clientHeight * 0.8;
+    const by = { ArrowDown: 40, ArrowUp: -40, PageDown: page, PageUp: -page, End: 1e6, Home: -1e6 }[
+      ev.key
+    ];
+    if (by === undefined || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    ev.preventDefault();
+    rows.scrollTop += by;
+  };
   // A scroll inside a shadow root never reaches the window, as a row of pills scrolled sideways
   // in the card's does, so each root the button is drawn in hears for it too.
   const roots: ShadowRoot[] = [];
@@ -604,6 +622,7 @@ export function openMenu(
   visual?.addEventListener('resize', onViewport);
   visual?.addEventListener('scroll', onViewport);
   dialog.addEventListener('close', onClose);
+  dialog.addEventListener('keydown', onKey);
 
   openMenus.set(dialog, {
     opener,
@@ -619,6 +638,7 @@ export function openMenu(
       visual?.removeEventListener('resize', onViewport);
       visual?.removeEventListener('scroll', onViewport);
       dialog.removeEventListener('close', onClose);
+      dialog.removeEventListener('keydown', onKey);
     },
   });
 }

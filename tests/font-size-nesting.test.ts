@@ -906,7 +906,7 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
     undefined,
     undefined,
     undefined,
-    { below: 1, scrolled: () => undefined, page: () => undefined },
+    true,
   )}`;
 }
 
@@ -1306,8 +1306,6 @@ describe('every piece of text is sized by its own option', () => {
       'month-day-list-empty in month-day-list-rows': ['event_font_size'],
       'month-day-list-more in month-day-list-probe': ['time_font_size'],
       'month-day-list-more in month-day-list-rows': ['time_font_size'],
-      // The words of the pill over a scrolling list's foot, in "+N more"'s size, as they are its.
-      'span in month-day-list-below': ['time_font_size'],
       // A month line's title and its time, each in its own option, side by side as a list row's:
       // the month's cell sizes, which the wide month writes on itself.
       'month-line-time in event': ['month.cell_time_font_size'],

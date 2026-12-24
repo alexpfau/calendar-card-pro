@@ -48,6 +48,7 @@ import { TemplateResult, html, nothing, svg } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { repeat } from 'lit/directives/repeat.js';
 
+import { fadeEdges } from './edge-fade';
 import {
   CalendarLegend,
   drawsFilterButton,
@@ -740,7 +741,7 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
       @click=${Menu.closeOnPressOutside}
       @keydown=${moveInStartMenu}
     >
-      <div class="custom-menu-list" role="menu" aria-label=${name}>
+      <div class="custom-menu-list" role="menu" aria-label=${name} ${fadeEdges({ axis: 'y' })}>
         ${fold.plan.overflow.map((control) => {
           const row = menuRowFor(toolbar, control);
           return row
@@ -1308,7 +1309,12 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
       @click=${Menu.closeOnPressOutside}
       @keydown=${moveInLayoutMenu}
     >
-      <div class="layout-menu-list" role="listbox" aria-label=${switcher.name}>
+      <div
+        class="layout-menu-list"
+        role="listbox"
+        aria-label=${switcher.name}
+        ${fadeEdges({ axis: 'y' })}
+      >
         ${switcher.views.map((option) => {
           const selected = option.view === switcher.selected;
           return html`<button

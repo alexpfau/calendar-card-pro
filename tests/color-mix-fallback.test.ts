@@ -196,7 +196,6 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.month-bar-start-label.own-color { --calendar-card-title-ink }',
       '.month-container { --calendar-card-month-header-rule }',
       '.month-container { --calendar-card-month-rule }',
-      '.month-day-list-below { background }',
       '.progress-bar { background-color }',
       ".result[aria-selected='true'] { background }",
       '.toolbar-button.close-button { background }',

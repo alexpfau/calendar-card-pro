@@ -65,5 +65,9 @@
   "datePickerWeek": "Week",
   "datePickerPrevious": "Previous",
   "datePickerNext": "Next",
-  "datePickerCancel": "Cancel"
+  "datePickerCancel": "Cancel",
+  "moreAbove": "More above",
+  "moreBelow": "More below",
+  "moreLeft": "More to the left",
+  "moreRight": "More to the right"
 }

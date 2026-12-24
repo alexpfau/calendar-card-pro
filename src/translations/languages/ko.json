@@ -65,5 +65,9 @@
   "datePickerWeek": "주",
   "datePickerPrevious": "이전",
   "datePickerNext": "다음",
-  "datePickerCancel": "취소"
+  "datePickerCancel": "취소",
+  "moreAbove": "위에 더 있음",
+  "moreBelow": "아래에 더 있음",
+  "moreLeft": "왼쪽에 더 있음",
+  "moreRight": "오른쪽에 더 있음"
 }

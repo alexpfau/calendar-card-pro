@@ -65,5 +65,9 @@
   "datePickerWeek": "Hafta",
   "datePickerPrevious": "Önceki",
   "datePickerNext": "Sonraki",
-  "datePickerCancel": "İptal"
+  "datePickerCancel": "İptal",
+  "moreAbove": "Yukarıda devamı var",
+  "moreBelow": "Aşağıda devamı var",
+  "moreLeft": "Solda devamı var",
+  "moreRight": "Sağda devamı var"
 }

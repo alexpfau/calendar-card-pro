@@ -18,9 +18,10 @@ import { distFiles } from '../rollup.config.mjs';
 import { kitShape } from './helpers/kit-shape';
 import { UI, VERSION } from '../src/config/constants';
 import { resolveAvatar } from '../src/rendering/avatar-shape';
-import { ChipStrip, syncStripEdges } from '../src/rendering/chip-strip';
+import { ChipStrip } from '../src/rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../src/rendering/choice-menu';
 import { renderDateField } from '../src/rendering/date-field';
+import { fadeEdges, measureEdges } from '../src/rendering/edge-fade';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
@@ -67,7 +68,8 @@ const kit = (): TodoKit => ({
     ratio: UI.SWIPE_MIN_SLOPE_RATIO,
     edge: UI.SWIPE_EDGE_GUARD,
   },
-  strip: { make: (itemClass) => new ChipStrip(itemClass), edges: syncStripEdges },
+  strip: { make: (itemClass) => new ChipStrip(itemClass) },
+  fade: { edges: fadeEdges, measure: measureEdges },
   avatarShape: resolveAvatar,
   languageMark: () => '',
   dashboardDirection: () => undefined,
@@ -230,6 +232,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
   101: ['b7b0c1772895e098'],
+  // v8.0 counts from 200. The to-do surfaces fade through the card's one fade (`fade`), and the
+  // strip marks no sides of its own.
+  201: ['b04633ac75714ea0'],
 };
 
 describe('the kit version', () => {

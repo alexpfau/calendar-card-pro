@@ -27,7 +27,6 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { settle } from './helpers/zero-impact';
-import { markFades } from '../src/todos/add-row';
 import { todoStyles } from '../src/todos/styles';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -556,31 +555,7 @@ describe('a to-do added inline', () => {
 });
 
 describe('the pill bar', () => {
-  /** A bar of a given room, scrolled so far, read one way or the other. */
-  function bar(width: number, content: number, scrolled: number, direction = 'ltr') {
-    const element = document.createElement('div');
-    element.style.direction = direction;
-    document.body.appendChild(element);
-    Object.defineProperty(element, 'clientWidth', { value: width });
-    Object.defineProperty(element, 'scrollWidth', { value: content });
-    element.scrollLeft = scrolled;
-    Object.defineProperty(element, 'scrollLeft', { value: scrolled });
-    markFades(element);
-    return element.dataset.fade;
-  }
-
-  it('fades the side that has more, whichever way it reads, and neither where all fit', () => {
-    expect(bar(300, 300, 0)).toBeUndefined();
-    expect(bar(300, 500, 0)).toBe('right');
-    expect(bar(300, 500, 100)).toBe('both');
-    expect(bar(300, 500, 200)).toBe('left');
-    // Right to left, the start is the right, and browsers count the scroll from zero down.
-    expect(bar(300, 500, 0, 'rtl')).toBe('left');
-    expect(bar(300, 500, -100, 'rtl')).toBe('both');
-    expect(bar(300, 500, -200, 'rtl')).toBe('right');
-  });
-
-  it('never wraps its pills, scrolls sideways with no scrollbar, and fades by a mask', () => {
+  it('never wraps its pills, and scrolls sideways with no scrollbar', () => {
     const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
     const rule = sheet.match(/\.todo-add-pickers \{[^}]*\}/)![0];
     for (const decl of [
@@ -588,15 +563,9 @@ describe('the pill bar', () => {
       'overflow-x: auto;',
       'overflow-y: hidden;',
       'scrollbar-width: none;',
-      'scroll-padding-inline: 28px;',
     ]) {
       expect(rule).toContain(decl);
     }
-    expect(sheet).toContain(
-      ".todo-add-pickers[data-fade='right'] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }",
-    );
-    expect(sheet).toContain(".todo-add-pickers[data-fade='left'] {");
-    expect(sheet).toContain(".todo-add-pickers[data-fade='both'] {");
   });
 
   it('sets its pills in the notes’ size, with smaller icons, and no caret', () => {

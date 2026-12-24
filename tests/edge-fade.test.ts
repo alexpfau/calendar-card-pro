@@ -1,0 +1,267 @@
+/**
+ * The one fade (`rendering/edge-fade.ts`): how long it is at each edge, what stays in place over a
+ * region, the line in its place, what a screen reader hears, and what a scroll writes.
+ *
+ * happy-dom lays nothing out, so each region reports the sizes a browser would, and its resize
+ * observer is stood in for by asking for the measurement itself. How each region looks was checked
+ * in Chromium and WebKit.
+ */
+
+import { html, render } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type FadeOptions, fadeEdges, measureEdges, speakEdges } from '../src/rendering/edge-fade';
+
+/** What `LINES` answers, and who listens for a change of it. */
+const lines = vi.hoisted(() => ({ on: false, changed: new Set<() => void>() }));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  lines.on = false;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return query.includes('forced-colors') && lines.on;
+    },
+    addEventListener: (_type: string, listener: () => void) => lines.changed.add(listener),
+    removeEventListener: () => undefined,
+  }));
+});
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  vi.useRealTimers();
+});
+
+interface Sizes {
+  client?: [width: number, height: number];
+  scroll?: [width: number, height: number];
+  offset?: [width: number, height: number];
+  rtl?: boolean;
+}
+
+/** A region of 300 × 300 whose content is 300 × 900, as a browser would lay it out. */
+function region(options: FadeOptions, sizes: Sizes = {}): HTMLElement {
+  const host = document.createElement('div');
+  document.body.append(host);
+  render(
+    html`<section>
+      <div class="region" ${fadeEdges(options)}><button>one</button></div>
+    </section>`,
+    host,
+  );
+  const element = host.querySelector<HTMLElement>('.region')!;
+  if (sizes.rtl) element.style.direction = 'rtl';
+  const [clientWidth, clientHeight] = sizes.client ?? [300, 300];
+  const [scrollWidth, scrollHeight] = sizes.scroll ?? [300, 900];
+  const [offsetWidth, offsetHeight] = sizes.offset ?? [clientWidth, clientHeight];
+  const values = {
+    clientWidth,
+    clientHeight,
+    scrollWidth,
+    scrollHeight,
+    offsetWidth,
+    offsetHeight,
+  };
+  for (const [name, value] of Object.entries(values)) {
+    Object.defineProperty(element, name, { value, configurable: true });
+  }
+  measureEdges(element);
+  return element;
+}
+
+function scrollTo(element: HTMLElement, top: number, left = 0): void {
+  element.scrollTop = top;
+  element.scrollLeft = left;
+  element.dispatchEvent(new Event('scroll'));
+}
+
+/** The mask's gradients without the parts that are clear anyway. */
+const mask = (element: HTMLElement) => element.style.getPropertyValue('mask-image');
+
+const DOWN = { axis: 'y' } as const;
+
+describe('how long the fade is', () => {
+  it('fades 32px at the edge more waits past, both in the middle, and none at an end', () => {
+    const element = region(DOWN);
+    expect(mask(element)).toBe(
+      'linear-gradient(to bottom, #000 calc(100% - 32px), #0000 100%, #000 100%)',
+    );
+    scrollTo(element, 300);
+    expect(mask(element)).toBe(
+      'linear-gradient(to bottom, #000 0px, #0000 0px, #000 32px, ' +
+        '#000 calc(100% - 32px), #0000 100%, #000 100%)',
+    );
+    scrollTo(element, 600);
+    expect(mask(element)).toBe('linear-gradient(to bottom, #000 0px, #0000 0px, #000 32px)');
+  });
+
+  it('shortens as an end nears, and allows a pixel at it', () => {
+    const element = region(DOWN);
+    scrollTo(element, 10);
+    expect(mask(element)).toContain('#000 0px, #0000 0px, #000 10px');
+    scrollTo(element, 588);
+    expect(mask(element)).toContain('#000 calc(100% - 12px)');
+    scrollTo(element, 599.4);
+    expect(mask(element)).not.toContain('calc');
+  });
+
+  it('is 24px on a row of small controls, and never over a third of a region', () => {
+    const row = { client: [300, 40], scroll: [600, 40] } as Sizes;
+    expect(mask(region({ axis: 'x', small: true }, row))).toContain('calc(100% - 24px)');
+    expect(mask(region(DOWN, { client: [300, 60], scroll: [300, 900] }))).toContain(
+      'calc(100% - 20px)',
+    );
+    // Of what what stays in place leaves of it.
+    expect(mask(region({ ...DOWN, pins: () => ({ top: 240 }) }, { client: [300, 300] }))).toContain(
+      'calc(100% - 20px)',
+    );
+  });
+
+  it('fades nothing that fits, nor a region told it does not scroll', () => {
+    expect(mask(region(DOWN, { scroll: [300, 301] }))).toBe('');
+    const off = region({ axis: 'x', off: true }, { scroll: [900, 300] });
+    expect(mask(off)).toBe('');
+    expect(off.style.getPropertyValue('scroll-padding')).toBe('');
+  });
+
+  it('mirrors in a right-to-left region, where a scroll runs from 0 down', () => {
+    const element = region({ axis: 'x' }, { scroll: [900, 300], rtl: true });
+    expect(mask(element)).toBe('linear-gradient(to right, #000 0px, #0000 0px, #000 32px)');
+    scrollTo(element, 0, -600);
+    expect(mask(element)).toBe(
+      'linear-gradient(to right, #000 calc(100% - 32px), #0000 100%, #000 100%)',
+    );
+  });
+});
+
+describe('what a fade leaves alone', () => {
+  it('starts under what stays at the top, ends over what stays at the foot, beside what stays at the start', () => {
+    const element = region(
+      { axis: 'both', pins: () => ({ top: 50, bottom: 20, start: 70, cut: 8, clearTop: 0 }) },
+      { scroll: [900, 900] },
+    );
+    scrollTo(element, 200, 200);
+    const [down, across] = mask(element).split(/, (?=linear)/);
+    expect(down).toBe(
+      'linear-gradient(to bottom, #000 50px, #0000 50px, #000 82px, ' +
+        '#000 calc(100% - 52px), #0000 calc(100% - 20px), #000 calc(100% - 20px))',
+    );
+    expect(across).toBe(
+      'linear-gradient(to right, #0000 8px, #000 8px, #000 70px, #0000 70px, #000 102px, ' +
+        '#000 calc(100% - 32px), #0000 100%, #000 100%)',
+    );
+    // A cell fades by both, so each pales only toward its own edges.
+    expect(element.style.getPropertyValue('mask-composite')).toBe('intersect, add');
+    // What is scrolled into view keeps clear of all of it, by the fade and a focus ring's 4px.
+    expect(element.style.getPropertyValue('scroll-padding')).toBe('36px 36px 56px 106px');
+  });
+
+  it('never covers a scroll bar', () => {
+    const element = region(DOWN, { offset: [312, 300] });
+    expect(mask(element)).toMatch(/^linear-gradient\(#000 0 0\), linear-gradient\(to bottom/);
+    expect(element.style.getPropertyValue('mask-size')).toBe('12px 100%, 100% 100%');
+    expect(element.style.getPropertyValue('mask-position')).toBe('100% 0, 0 0');
+  });
+
+  it('shortens to what an item too tall for the room between both fades leaves, while a key has it', () => {
+    const element = region(DOWN);
+    scrollTo(element, 300);
+    const button = element.querySelector('button')!;
+    Object.defineProperty(button, 'offsetHeight', { value: 260 });
+    const matches = vi.spyOn(button, 'matches').mockReturnValue(true);
+    button.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(matches).toHaveBeenCalledWith(':focus-visible');
+    expect(mask(element)).toContain('#000 16px');
+    button.dispatchEvent(new Event('focusout', { bubbles: true }));
+    expect(mask(element)).toContain('#000 32px');
+    // A press leaves them as they are.
+    matches.mockReturnValue(false);
+    button.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(mask(element)).toContain('#000 32px');
+  });
+});
+
+describe('a scroll', () => {
+  it('reads no size, and writes nothing between the ends', () => {
+    const element = region(DOWN);
+    scrollTo(element, 100);
+    const read = vi.fn(() => 900);
+    for (const name of ['scrollHeight', 'clientHeight', 'offsetHeight', 'scrollWidth']) {
+      Object.defineProperty(element, name, { get: read });
+    }
+    const write = vi.spyOn(element.style, 'setProperty');
+    for (const top of [150, 200, 400, 560]) scrollTo(element, top);
+    expect(read).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe('the line in the fade’s place', () => {
+  const line = () => document.querySelector<HTMLElement>('.edge-line');
+
+  it('runs along the same edges, over the region, and follows the setting', () => {
+    const element = region({ ...DOWN, pins: () => ({ top: 50 }) });
+    scrollTo(element, 300);
+    expect(line()).toBeNull();
+    lines.on = true;
+    for (const changed of lines.changed) changed();
+    expect(mask(element)).toBe('');
+    expect(line()!.previousElementSibling).toBe(element);
+    expect(line()!.getAttribute('aria-hidden')).toBe('true');
+    expect(line()!.style.borderWidth).toBe('2px 0px');
+    expect(line()!.style.borderStyle).toBe('dashed');
+    expect(line()!.style.top).toBe('50px');
+    scrollTo(element, 600);
+    expect(line()!.style.borderWidth).toBe('2px 0px 0px');
+    lines.on = false;
+    for (const changed of lines.changed) changed();
+    expect(line()).toBeNull();
+    expect(mask(element)).toContain('linear-gradient');
+  });
+
+  it('draws none at a foot that already says more waits', () => {
+    lines.on = true;
+    region({ ...DOWN, pins: () => ({ bottom: 28, footSays: true }) });
+    expect(line()!.style.borderWidth).toBe('0px');
+  });
+});
+
+describe('what a screen reader hears', () => {
+  const said = (element: Element) => element.getAttribute('aria-description');
+
+  it('says where more waits, at once as it is measured and once a scroll has settled', () => {
+    const element = region({ axis: 'both' }, { scroll: [900, 900] });
+    expect(said(element)).toBe('More below, More to the right');
+    scrollTo(element, 200, 200);
+    expect(said(element)).toBe('More below, More to the right');
+    vi.advanceTimersByTime(150);
+    scrollTo(element, 600, 200);
+    vi.advanceTimersByTime(150);
+    // Still moving when the wait ran out, it waits once more.
+    expect(said(element)).toBe('More below, More to the right');
+    vi.advanceTimersByTime(150);
+    expect(said(element)).toBe('More above, More to the left, More to the right');
+  });
+
+  it('says it on the named element around it, or makes the region a group of a name', () => {
+    const element = region({ ...DOWN, says: 'section' });
+    expect(said(element)).toBeNull();
+    expect(said(element.parentElement!)).toBe('More below');
+
+    const named = region({ ...DOWN, name: 'Family' });
+    expect([named.getAttribute('role'), named.getAttribute('aria-label')]).toEqual([
+      'group',
+      'Family',
+    ]);
+    Object.defineProperty(named, 'scrollHeight', { value: 300, configurable: true });
+    measureEdges(named);
+    expect([named.getAttribute('role'), said(named)]).toEqual([null, null]);
+  });
+
+  it('speaks its root’s language, and English where that has none', () => {
+    speakEdges(document, () => 'de');
+    expect(said(region(DOWN))).toBe('Weiter unten mehr');
+    speakEdges(document, () => 'xx');
+    expect(said(region(DOWN))).toBe('More below');
+  });
+});

@@ -2038,12 +2038,11 @@ const frameStyles = css`
   }
 
   /* Chips that do not all fit, while three of them do, scroll sideways in their own box
-     (rendering/chip-strip.ts). The strip stands 16px from the title's block and its fade 16px from
-     the arrows, the header's next step above the row's 8px, and keeps its 4px gutter at the end
-     for a focus ring rather than giving it back. No scrollbar: a 16px fade marks a side with more
-     chips beyond it (data-left, data-right, set from its position), and only there. A chip a key
-     focuses scrolls 20px clear of the edge, past the fade with its ring. The strip owns its sideways
-     scroll, so a swipe that reaches an end stops there rather than moving the page. */
+     (rendering/chip-strip.ts). The strip stands 16px from the title's block and from the arrows,
+     the header's next step above the row's 8px, and keeps its 4px gutter at the end for a focus
+     ring rather than giving it back. No scrollbar: the strip fades on a side with more chips
+     beyond it (edge-fade.ts). The strip owns its sideways scroll, so a swipe that reaches an end
+     stops there rather than moving the page. */
   .card-toolbar.toolbar-heading.chips-scroll {
     column-gap: 16px;
   }
@@ -2053,7 +2052,6 @@ const frameStyles = css`
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
-    scroll-padding-inline: 16px;
     scrollbar-width: none;
     -webkit-user-select: none;
     user-select: none;
@@ -2061,30 +2059,6 @@ const frameStyles = css`
 
   .toolbar-legend.scrolls::-webkit-scrollbar {
     display: none;
-  }
-
-  .toolbar-legend.scrolls .legend-chip {
-    scroll-margin-inline: 4px;
-  }
-
-  .toolbar-legend.scrolls[data-left] {
-    --calendar-card-strip-first: transparent;
-  }
-
-  .toolbar-legend.scrolls[data-right] {
-    --calendar-card-strip-last: transparent;
-  }
-
-  .toolbar-legend.scrolls:is([data-left], [data-right]) {
-    --calendar-card-strip-fade: linear-gradient(
-      to right,
-      var(--calendar-card-strip-first, black),
-      black 16px,
-      black calc(100% - 16px),
-      var(--calendar-card-strip-last, black)
-    );
-    -webkit-mask-image: var(--calendar-card-strip-fade);
-    mask-image: var(--calendar-card-strip-fade);
   }
 
   /* While a mouse drags the strip, the chip it started on keeps its tint rather than reading as
@@ -2105,42 +2079,6 @@ const frameStyles = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     .toolbar-legend.scrolls[data-dragging] .legend-chip:not(.hidden-calendar) {
       background: rgba(128, 128, 128, 0.24);
-    }
-  }
-
-  /* Forced colors drop the chips' washes, so a fade would cut chips with nothing to say why. The
-     masks go, and a 1px line in the system's text color stands at each side with more chips,
-     30px of the strip's height, as a divider would; the filter's button lists every calendar
-     there too. Physical sides, as the marks and the fade's gradient are; each line's padding
-     gives back its width, so the chips do not move when it appears. */
-  @media (forced-colors: active) {
-    .toolbar-legend.scrolls:is([data-left], [data-right]) {
-      -webkit-mask-image: none;
-      mask-image: none;
-    }
-
-    .toolbar-legend.scrolls[data-left] {
-      border-left: 1px solid CanvasText;
-      border-image: linear-gradient(
-          transparent 7px,
-          CanvasText 7px,
-          CanvasText calc(100% - 7px),
-          transparent calc(100% - 7px)
-        )
-        1;
-      padding-left: 3px;
-    }
-
-    .toolbar-legend.scrolls[data-right] {
-      border-right: 1px solid CanvasText;
-      border-image: linear-gradient(
-          transparent 7px,
-          CanvasText 7px,
-          CanvasText calc(100% - 7px),
-          transparent calc(100% - 7px)
-        )
-        1;
-      padding-right: 3px;
     }
   }
 
@@ -2191,7 +2129,7 @@ const frameStyles = css`
     max-width: calc(100vw - 16px);
     margin: 0;
     padding: 4px;
-    overflow: auto;
+    overflow: hidden;
     border: ${MENU_EDGE};
     border-radius: ${MENU_RADIUS};
     background: var(--ha-card-background, var(--card-background-color, #fff));
@@ -2251,10 +2189,28 @@ const frameStyles = css`
     background-color: var(--primary-background-color);
   }
 
+  /* A menu's rows scroll inside its frame, which stays whole where they fade (edge-fade.ts). */
+  .legend-menu[open],
+  .custom-menu[open],
+  .layout-menu[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .legend-menu-list,
   .custom-menu-list,
   .layout-menu-list {
     display: flex;
     flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .legend-menu-list > *,
+  .custom-menu-list > *,
+  .layout-menu-list > * {
+    flex-shrink: 0;
   }
 
   /* The filter's menu (backlog item 571): rows on the menu's own surface, 2px apart, a calendar's
@@ -2277,8 +2233,6 @@ const frameStyles = css`
   }
 
   .legend-menu-list {
-    display: flex;
-    flex-direction: column;
     gap: 2px;
   }
 

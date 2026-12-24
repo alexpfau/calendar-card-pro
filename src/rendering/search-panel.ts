@@ -27,6 +27,7 @@ import { type PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
+import { fadeEdges } from './edge-fade';
 import { syncIdentityStyles } from './identity-styles';
 import { readViewport } from './pinch-zoom';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
@@ -293,6 +294,10 @@ export class SearchPanel extends Shell.PopoverShell {
 
   protected get _feedback(): PointerFeedback {
     return this._params?.feedback ?? FULL_FEEDBACK;
+  }
+
+  protected override get _spokenLanguage(): string {
+    return this._params?.language ?? '';
   }
 
   protected updated(changed: PropertyValues): void {
@@ -711,6 +716,7 @@ export class SearchPanel extends Shell.PopoverShell {
       role="listbox"
       lang=${this._params?.language ?? nothing}
       aria-label=${this._named('search')}
+      ${fadeEdges({ axis: 'y' })}
     >
       ${groups.map((group, at) => {
         const className = [

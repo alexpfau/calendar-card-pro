@@ -65,5 +65,9 @@
   "datePickerWeek": "週",
   "datePickerPrevious": "前へ",
   "datePickerNext": "次へ",
-  "datePickerCancel": "キャンセル"
+  "datePickerCancel": "キャンセル",
+  "moreAbove": "上に続きがあります",
+  "moreBelow": "下に続きがあります",
+  "moreLeft": "左に続きがあります",
+  "moreRight": "右に続きがあります"
 }

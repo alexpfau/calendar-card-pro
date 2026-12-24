@@ -32,9 +32,10 @@ import type {
 } from '../config/types';
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
 import type { resolveAvatar } from '../rendering/avatar-shape';
-import type { ChipStrip, syncStripEdges } from '../rendering/chip-strip';
+import type { ChipStrip } from '../rendering/chip-strip';
 import type { renderChoice } from '../rendering/choice-menu';
 import type { renderDateField } from '../rendering/date-field';
+import type { fadeEdges, measureEdges } from '../rendering/edge-fade';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { holdPicture, renderPicture } from '../rendering/picture';
 import type { TodoLeaves } from '../rendering/todo-seam';
@@ -44,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 78;
+export const KIT_VERSION = 201;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -91,9 +92,14 @@ export interface TodoKit {
   readonly swipe: { readonly distance: number; readonly ratio: number; readonly edge: number };
   /**
    * The filter chips' sideways strip (`rendering/chip-strip.ts`), which the List Switcher scrolls
-   * as: its listeners for items of a class, and the marks its sides fade by.
+   * as: its listeners for items of a class.
    */
-  readonly strip: { make(itemClass: string): ChipStrip; readonly edges: typeof syncStripEdges };
+  readonly strip: { make(itemClass: string): ChipStrip };
+  /**
+   * The card's one fade (`rendering/edge-fade.ts`), which everything that scrolls here takes on its
+   * scroller, and what has one read again as what stays in place over it moves.
+   */
+  readonly fade: { readonly edges: typeof fadeEdges; readonly measure: typeof measureEdges };
   /** What an avatar as written draws (`rendering/avatar-shape.ts`), for a list with none of its own. */
   readonly avatarShape: typeof resolveAvatar;
   /**

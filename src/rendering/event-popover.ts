@@ -32,6 +32,7 @@ import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
 import { type OpenDateField, openDateFieldPicker, renderDateField } from './date-field';
 import type { DatePicker } from './date-picker';
+import { FADE, fadeEdges } from './edge-fade';
 import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
@@ -616,14 +617,15 @@ export class EventPopover extends Shell.PopoverShell {
    * Brings the question into sight and focuses the answer chosen, else the first; Cancel where the
    * first would delete, so Return alone never does, as in a to-do's details. On a panel that
    * scrolls, the foot stays over the last rows, so the panel scrolls until the question starts at
-   * its top or its foot has come to rest under the answers, with a refusal above it in sight too.
+   * its top, clear of the fade there, or its foot has come to rest under the answers, with a
+   * refusal above it in sight too.
    */
   private _focusAnswer(): void {
     const ask = this.renderRoot.querySelector('.ask');
-    const panel = this._panel;
+    const body = this._panelBody;
     const from = this.renderRoot.querySelector('.error') ?? ask;
-    if (!ask || !panel || !from) return;
-    panel.scrollTop += from.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    if (!ask || !body || !from) return;
+    body.scrollTop += from.getBoundingClientRect().top - body.getBoundingClientRect().top - FADE;
     this._focusOnPurpose(
       ask.querySelector<HTMLElement>('input:checked') ??
         ask.querySelector<HTMLElement>(
@@ -1571,6 +1573,10 @@ export class EventPopover extends Shell.PopoverShell {
     return Localize.getTranslations(this._cardLanguage)[key];
   }
 
+  protected override get _spokenLanguage(): string {
+    return this._cardLanguage;
+  }
+
   /** The card's language, for its own words and the lists of names it joins. */
   private get _cardLanguage(): string {
     const params = this._params;
@@ -1654,27 +1660,29 @@ export class EventPopover extends Shell.PopoverShell {
           style="--event-color:${color};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
           ?inert=${this._busy || this._closing}
         >
-          ${Shell.renderGrabber(this._sheet)}
-          <h2
-            id="popover-title"
-            class="visually-hidden"
-            tabindex="-1"
-            ?autofocus=${!this._titleFirst}
-          >
-            ${titleText || this._titleName}
-          </h2>
-          <button
-            class=${details ? this._detailsExitClass(back) : 'btn reveal'}
-            data-guard-press
-            type=${details ? 'button' : nothing}
-            aria-label=${details ? exitLabel : nothing}
-            title=${details ? exitLabel : nothing}
-            @click=${() => this._requestClose('discard')}
-          >
-            ${details ? this._renderDetailsExitContent(back, exitLabel) : exitLabel}
-          </button>
-          ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
-          ${this._renderQuestion()} ${this._renderFoot()}
+          <div class="panel-body" ${fadeEdges(Shell.BODY_FADES)}>
+            ${Shell.renderGrabber(this._sheet)}
+            <h2
+              id="popover-title"
+              class="visually-hidden"
+              tabindex="-1"
+              ?autofocus=${!this._titleFirst}
+            >
+              ${titleText || this._titleName}
+            </h2>
+            <button
+              class=${details ? this._detailsExitClass(back) : 'btn reveal'}
+              data-guard-press
+              type=${details ? 'button' : nothing}
+              aria-label=${details ? exitLabel : nothing}
+              title=${details ? exitLabel : nothing}
+              @click=${() => this._requestClose('discard')}
+            >
+              ${details ? this._renderDetailsExitContent(back, exitLabel) : exitLabel}
+            </button>
+            ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
+            ${this._renderQuestion()} ${this._renderFoot()}
+          </div>
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
@@ -1717,10 +1725,12 @@ export class EventPopover extends Shell.PopoverShell {
           class=${this._scrolls ? 'panel scrolls todo-panel' : 'panel todo-panel'}
           style="--event-color:${session.color ?? 'var(--primary-color)'};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
         >
-          ${Shell.renderGrabber(this._sheet)}${session.render(
-            this._closer(),
-            session.carry ? undefined : this._renderDetailsExit(params),
-          )}
+          <div class="panel-body" ${fadeEdges(Shell.BODY_FADES)}>
+            ${Shell.renderGrabber(this._sheet)}${session.render(
+              this._closer(),
+              session.carry ? undefined : this._renderDetailsExit(params),
+            )}
+          </div>
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
@@ -1814,35 +1824,37 @@ export class EventPopover extends Shell.PopoverShell {
           style="--event-color:${color};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
           ?inert=${this._busy || this._closing}
         >
-          ${Shell.renderGrabber(this._sheet)}${
-            this._phase === 'unconfirmed'
-              ? nothing
-              : shared.renderSwitch?.(
-                  this._addMode,
-                  (mode) => this._switchMode(mode),
-                  this._busy || !!shared.todo.busy,
-                )
-          }${
-            todo
-              ? todo.render(this._closer())
-              : html`<h2
-                    id="popover-title"
-                    class="visually-hidden"
-                    tabindex="-1"
-                    ?autofocus=${!this._titleFirst}
-                  >
-                    ${titleText || this._titleName}
-                  </h2>
-                  <button
-                    class="btn reveal"
-                    data-guard-press
-                    @click=${() => this._requestClose('discard')}
-                  >
-                    ${this._t('close')}
-                  </button>
-                  ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
-                  ${this._renderQuestion()} ${this._renderFoot()}`
-          }
+          <div class="panel-body" ${fadeEdges(Shell.BODY_FADES)}>
+            ${Shell.renderGrabber(this._sheet)}${
+              this._phase === 'unconfirmed'
+                ? nothing
+                : shared.renderSwitch?.(
+                    this._addMode,
+                    (mode) => this._switchMode(mode),
+                    this._busy || !!shared.todo.busy,
+                  )
+            }${
+              todo
+                ? todo.render(this._closer())
+                : html`<h2
+                      id="popover-title"
+                      class="visually-hidden"
+                      tabindex="-1"
+                      ?autofocus=${!this._titleFirst}
+                    >
+                      ${titleText || this._titleName}
+                    </h2>
+                    <button
+                      class="btn reveal"
+                      data-guard-press
+                      @click=${() => this._requestClose('discard')}
+                    >
+                      ${this._t('close')}
+                    </button>
+                    ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
+                    ${this._renderQuestion()} ${this._renderFoot()}`
+            }
+          </div>
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
@@ -2801,6 +2813,7 @@ export class EventPopover extends Shell.PopoverShell {
   static styles = css`
     ${Shell.shellStyles}
     ${Shell.cellStyles}
+    ${Shell.bodyStyles}
     ${choiceStyles}
     /* The panel scrolls once its rows run past its height; no row shrinks to fit instead. A flex
        row keeps its content's height only through its automatic minimum, which .notes replaces
@@ -2808,7 +2821,7 @@ export class EventPopover extends Shell.PopoverShell {
        description was squeezed and spilled out of its cell under the foot, and a short screen
        squeezed the map. The search panel shares the shell and its results do shrink, so this
        stays here rather than in it. */
-    .panel > * {
+    .panel-body > * {
       flex-shrink: 0;
     }
     /* Every field tile in the popover is one height, whatever it holds (backlog item 843): a
@@ -3367,8 +3380,8 @@ export class EventPopover extends Shell.PopoverShell {
     }
     /* The row under the cells reaches across the panel's sides and the space under it, which
        its margins give back, so it sits where it would without. While the panel scrolls, on a
-       short screen or over a keyboard, it stays at the panel's foot on a band of the panel's
-       glass, so Cancel and Add stay in sight. */
+       short screen or over a keyboard, it stays at the panel's foot, so Cancel and Add stay in
+       sight, on a solid band: the rows fade out above it and none shows through it. */
     .foot {
       position: sticky;
       bottom: calc(-1 * var(--panel-end));
@@ -3379,9 +3392,7 @@ export class EventPopover extends Shell.PopoverShell {
       padding: 6px 14px var(--panel-end);
     }
     .scrolls .foot {
-      background: var(--pop-bg);
-      -webkit-backdrop-filter: blur(28px) saturate(170%);
-      backdrop-filter: blur(28px) saturate(170%);
+      background: var(--pop-solid);
       box-shadow: inset 0 0.5px 0 var(--pop-edge);
     }
     .foot .end {
@@ -3469,8 +3480,6 @@ export class EventPopover extends Shell.PopoverShell {
       border: 1.5px solid transparent;
       border-radius: inherit;
       cursor: pointer;
-      /* Clear of the foot, which stays over a scrolling panel's last rows. */
-      scroll-margin-block-end: calc(56px + var(--panel-end));
     }
     .scope input::before {
       content: '';

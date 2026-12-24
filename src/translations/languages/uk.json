@@ -65,5 +65,9 @@
   "datePickerWeek": "Тиждень",
   "datePickerPrevious": "Назад",
   "datePickerNext": "Далі",
-  "datePickerCancel": "Скасувати"
+  "datePickerCancel": "Скасувати",
+  "moreAbove": "Ще вище",
+  "moreBelow": "Ще нижче",
+  "moreLeft": "Ще ліворуч",
+  "moreRight": "Ще праворуч"
 }

@@ -144,6 +144,38 @@ ring or a surface reading, through attributes, template-bound classes or custom 
 by adding an element from `updated()`.
 :::
 
+## 🌫️ The One Fade
+
+`edge-fade.ts` fades everything that scrolls inside the card at the edges where more waits. A region
+is its scroller with the `fadeEdges` directive on it; `todos.js` takes the same directive through its
+kit (`fade`). Give a new scroller the directive rather than a mask of its own, and list what stays in
+place over it.
+
+- **A mask, on content alone.** The content pales and nothing behind it changes, so a scroller never
+  has a background, border or shadow of its own. A menu's rows scroll inside its frame
+  (`.legend-menu-list` and its kin), the event popover's and date picker's content inside the glass
+  (`.panel-body`), the rail's inside its panel (`.todo-rail-scroll`).
+- **Pins.** What stays in place is read by the region's `pins`: the rows `syncHeadPin` pins and List's
+  dates or the hour axis (`ScrollController.areaPins`), a popover's foot, a sidebar tile's title. The
+  gradient is clear over them. Whatever moves a pin outside the region's own size asks for a fresh
+  reading (`measureEdges`). A scroll bar beside the content has a layer of its own and never fades.
+- **No size is read while scrolling.** A resize observer measures the region and its children after
+  layout; each render observes the region again, which reports it in the same frame. A scroll reads
+  its position, compares it with the last, and writes only while an end is within a fade's length.
+  The mask is written on the element, never as a custom property, which every descendant would
+  inherit and be restyled for.
+- **Focus.** The region's scroll padding is the pins, the fade and 4 px for a ring, so what takes focus
+  or is scrolled into view lands clear. An item too tall for the room between both fades shortens
+  them while a key holds it. Code that scrolls a region itself keeps the same distance.
+- **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
+  after the scroller, draws dashed borders on the same edges. It is the one element drawn outside
+  Lit, added once per region and then only restyled, since a node added to the card refits Grid.
+- **What it says.** `aria-description` on the region, or on the named element around it (`says`), is
+  written as it is measured and once a scroll has settled. A region without a role is a named group
+  while it has something to say.
+- **Left out:** text fields of several lines, which scroll inside a tile of their own; a fade there
+  would pale the line being typed and the field around it.
+
 ## 📐 Grid Geometry & Fitting
 
 Grid view splits pure geometry from browser measurement, so the arithmetic is testable without a

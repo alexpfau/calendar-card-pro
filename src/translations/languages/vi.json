@@ -65,5 +65,9 @@
   "datePickerWeek": "Tuần",
   "datePickerPrevious": "Trước",
   "datePickerNext": "Sau",
-  "datePickerCancel": "Hủy"
+  "datePickerCancel": "Hủy",
+  "moreAbove": "Còn nữa ở trên",
+  "moreBelow": "Còn nữa ở dưới",
+  "moreLeft": "Còn nữa bên trái",
+  "moreRight": "Còn nữa bên phải"
 }

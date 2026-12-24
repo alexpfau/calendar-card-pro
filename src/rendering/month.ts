@@ -29,7 +29,6 @@
  * @see utils/month-day.ts, which lists a day and decides the narrow form and the selected day
  */
 
-import { mdiChevronDown } from '@mdi/js';
 import { TemplateResult, html, nothing, render } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
@@ -37,6 +36,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { fadeEdges } from './edge-fade';
 import { renderBanner } from './grid';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -159,11 +159,10 @@ export interface MonthNarrow {
    */
   readonly shown?: number;
   /**
-   * Where the list lists every event and scrolls them in its room, with nothing staged to fit
-   * from: in the overlay, where the card is all the screen shows. Undefined for a list fitted to
-   * its room.
+   * Whether the list lists every event and scrolls them in its room, with nothing staged to fit
+   * from: in the overlay, where the card is all the screen shows.
    */
-  readonly scroll?: MonthListScroll;
+  readonly scroll?: boolean;
   /** Opens the day's panel from the list's "+N more", given the day and the button. */
   readonly more?: (day: Date, button: HTMLElement) => void;
   /**
@@ -181,19 +180,6 @@ export interface MonthNarrow {
 export interface MonthDayRows {
   /** Whether the day line is drawn, as List would draw it. */
   readonly line: boolean;
-}
-
-/** What a narrow month's list that scrolls is handed (`MonthNarrow.scroll`). */
-export interface MonthListScroll {
-  /**
-   * How many of the day's events end below where its rows come to rest, as the card last counted
-   * them: what its "+N more" pill says, drawn while there are any.
-   */
-  readonly below: number;
-  /** Hears the box scroll, to count again. */
-  readonly scrolled: (ev: Event) => void;
-  /** Scrolls the box down, for the pill. */
-  readonly page: () => void;
 }
 
 /** The class a narrow month's list's rows' box carries while it scrolls them. */
@@ -247,9 +233,9 @@ const besideAnchors = new WeakMap<Element, Element>();
  * draw, it adds nothing to the list.
  *
  * The rows' box is found as the first element child that is not the header: on a first render it
- * is the list's only one, its bound class not yet written and the header and the pill below the
- * rows not drawn yet; on a later one the header comes first and the rows' box next, as nothing is
- * drawn beside the header until this draws it.
+ * is the list's only one, its bound class not yet written and the header not drawn yet; on a later
+ * one the header comes first and the rows' box next, as nothing is drawn beside the header until
+ * this draws it.
  */
 const besideHeader = directive(
   class extends Directive {
@@ -2320,44 +2306,6 @@ function renderListMore(
 }
 
 /**
- * The pill over the foot of a narrow month's list that scrolls, while some of its events end below
- * where its rows come to rest: an arrow down and the count, in the words of "+N more", so it reads
- * as the list's own "+N more" does on a dashboard. A press scrolls the list down. It only repeats
- * what the rows say, every one of them in the list, so it is out of the tab order and hidden from
- * assistive technology; the rows, or the box, take focus and scroll themselves into view. Its
- * press is its own, never the card's nor the day's beneath it.
- *
- * @param count - The events below
- * @param language - Card language
- * @param hass - Home Assistant, which says which way the dashboard runs
- * @param page - Scrolls the list down
- * @returns The pill
- */
-function renderListBelow(
-  count: number,
-  language: string,
-  hass: Types.Hass | null | undefined,
-  page: () => void,
-): TemplateResult {
-  return html`<button
-    class="month-day-list-below"
-    type="button"
-    tabindex="-1"
-    aria-hidden="true"
-    @pointerdown=${stopCardGesture}
-    @click=${(ev: MouseEvent) => {
-      stopCardGesture(ev);
-      page();
-    }}
-    .calendarCardDaySlot=${Activation.COVERED}
-  >
-    <svg class="month-day-list-below-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d=${mdiChevronDown}></path></svg
-    ><span>${listMoreText(count, language, hass)}</span>
-  </button>`;
-}
-
-/**
  * The selected day's list as the card measures it, beside the list and out of sight, the tab order
  * and assistive technology: every one of the day's rows, drawn as the list draws them and as wide,
  * and its "+N more" at the day's count, the most digits it can show. It takes no room. The card
@@ -2455,10 +2403,8 @@ function renderDayTitleFit(
  * card too short for it scrolls the weeks and the list as one.
  *
  * In the overlay the list `scroll`s instead: it lists every row, and its box scrolls them under
- * weeks that stay where they are. A pill over its foot says how many end below where its rows
- * come to rest, in the words of "+N more", and pages down a press at a time
- * (`renderListBelow`). Where no row takes focus, the box does, so the keyboard can scroll it in
- * every browser.
+ * weeks that stay where they are, fading where more waits (`edge-fade.ts`). Where no row takes
+ * focus, the box does, so the keyboard can scroll it in every browser.
  *
  * @param day - The day, at local midnight
  * @param events - Its events, as the day model lists them
@@ -2471,7 +2417,7 @@ function renderDayTitleFit(
  *   day runs something
  * @param shown - How many rows fit its room, as the card measured them, or undefined until it has
  * @param more - Opens the day's panel from "+N more"
- * @param scroll - Where it lists every row and scrolls them, what it is handed for that
+ * @param scroll - Whether it lists every row and scrolls them
  * @param todos - The day's to-dos, where it holds any: listed after its events by one fit, the
  *   overdue entry beside its title (`besideHeader`)
  * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
@@ -2489,7 +2435,7 @@ export function renderMonthDayList(
   dayAdd?: Activation.DayAddButtons,
   shown?: number,
   more?: MonthNarrow['more'],
-  scroll?: MonthListScroll,
+  scroll = false,
   todos?: unknown,
   todoRows?: MonthDayRows,
   unknownEmptyDays = false,
@@ -2511,11 +2457,7 @@ export function renderMonthDayList(
   const listed = scroll ? total : Math.min(Math.max(shown ?? 0, 0), total);
   const listedEvents = Math.min(listed, events.length);
   // A box that scrolls rows the keyboard cannot reach takes focus itself, named for its day.
-  const focusable = scroll !== undefined && !eventsTappable && total > 0;
-  const below =
-    scroll && scroll.below > 0 && total > 0
-      ? renderListBelow(Math.min(scroll.below, total), language, hass, scroll.page)
-      : nothing;
+  const focusable = scroll && !eventsTappable && total > 0;
   const rows =
     total > 0
       ? html`${
@@ -2579,7 +2521,7 @@ export function renderMonthDayList(
 
   if (scroll) {
     return html`<div
-      class="month-day-list ${MONTH_LIST_SCROLLS_CLASS}${rowsClasses}"
+      class="month-day-list${rowsClasses}"
       style=${styleMap(dayListStyle(config, todoRows))}
       .calendarCardDaySlot=${Activation.daySlot(timestamp)}
       ${beside}
@@ -2589,14 +2531,11 @@ export function renderMonthDayList(
         class="month-day-list-rows ${MONTH_LIST_SCROLLS_CLASS}"
         lang=${language}
         tabindex=${focusable ? '0' : nothing}
-        role=${focusable ? 'group' : nothing}
-        aria-label=${focusable ? titles[0] : nothing}
-        @scroll=${scroll.scrolled}
         .calendarCardDaySlot=${rowsSlot}
+        ${fadeEdges({ axis: 'y', name: titles[0], group: focusable })}
       >
         ${rows}
       </div>
-      ${below}
     </div>`;
   }
 

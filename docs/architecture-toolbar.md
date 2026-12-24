@@ -206,7 +206,7 @@ The filter (`legend`) changes what is drawn, never what is loaded.
 - **Chips fit, scroll or fold by measurement.** `_syncLegendFit` reads the chips after a render
   and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
   while the first three and their gaps fit the strip scroll in it (`_legendStrip`,
-  `chip-strip.ts`), its fades charged nothing since they mask its ends rather than take room from
+  `chip-strip.ts`), its fade charged nothing since it masks its ends rather than take room from
   it; below that they fold into the `menu` button, never inside a resize, since a fold can change
   the card's height. Unfolding needs `UI.LEGEND_UNFOLD_MARGIN` of room past
   whichever form comes back first, so the two cannot alternate. The plan reasons from the room
@@ -216,9 +216,9 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   and unfold them on every render.
 - **The strip is the chips' own box.** `.toolbar-legend.scrolls` scrolls, so a card moving between
   chips that fit and a strip keeps every chip element and its focus. Its listeners (wheel, mouse
-  drag, keyboard focus, fades) are bound only while it scrolls, so chips that fit listen for what
-  they always did; `syncStripEdges` sets `data-left` and `data-right` from its position after
-  every measurement and scroll, and clears them from chips that fit.
+  drag, keyboard focus) are bound only while it scrolls, so chips that fit listen for what they
+  always did. It fades as every region does (`edge-fade.ts`), told it does not scroll (`off`)
+  while the chips fit.
 - **A profile's chip holds its calendars and lists.** A list under a profile is one of its chip's
   `parts`, not a chip of its own (`_profileChip`); pressing it, or its menu row, hides or shows them
   together (`_showCalendars`), and each id is stored where it always was. Its split

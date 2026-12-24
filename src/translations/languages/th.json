@@ -78,5 +78,9 @@
   "datePickerWeek": "สัปดาห์",
   "datePickerPrevious": "ก่อนหน้า",
   "datePickerNext": "ถัดไป",
-  "datePickerCancel": "ยกเลิก"
+  "datePickerCancel": "ยกเลิก",
+  "moreAbove": "มีเพิ่มเติมด้านบน",
+  "moreBelow": "มีเพิ่มเติมด้านล่าง",
+  "moreLeft": "มีเพิ่มเติมทางซ้าย",
+  "moreRight": "มีเพิ่มเติมทางขวา"
 }

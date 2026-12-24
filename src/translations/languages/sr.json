@@ -65,5 +65,9 @@
   "datePickerWeek": "Недеља",
   "datePickerPrevious": "Претходно",
   "datePickerNext": "Следеће",
-  "datePickerCancel": "Откажи"
+  "datePickerCancel": "Откажи",
+  "moreAbove": "Још изнад",
+  "moreBelow": "Још испод",
+  "moreLeft": "Још лево",
+  "moreRight": "Још десно"
 }
