@@ -1,0 +1,1197 @@
+/**
+ * Changing events in Grid itself: a new event drawn by a press on an empty hour, and one lifted and
+ * dragged to another time or day. The times are worked out in `interaction/grid-draft.ts` and
+ * `interaction/grid-move.ts`, the writes made by `interaction/calendar-writes.ts`.
+ */
+
+import { render as litRender } from 'lit';
+
+import * as Activation from './activation';
+import * as GridRender from './grid';
+import type { GridController } from './grid-controller';
+import * as Constants from '../config/constants';
+import * as Types from '../config/types';
+import * as ViewConfig from '../config/view';
+import * as AddEvent from '../interaction/add-event';
+import * as CalendarChanges from '../interaction/calendar-changes';
+import * as Writes from '../interaction/calendar-writes';
+import * as DayActions from '../interaction/day-actions';
+import * as EventActions from '../interaction/event-actions';
+import * as EventDetails from '../interaction/event-details';
+import type * as Times from '../interaction/event-times';
+import * as Feedback from '../interaction/feedback';
+import * as GridDraft from '../interaction/grid-draft';
+import * as GridMove from '../interaction/grid-move';
+import type * as PopoverModel from '../interaction/popover-model';
+import type { TodoHost, TodoRuntime } from '../todos/kit';
+import * as Localize from '../translations/localize';
+import * as EventUtils from '../utils/events';
+import * as FormatUtils from '../utils/format';
+import * as GridUtils from '../utils/grid';
+import * as Lanes from '../utils/lanes';
+import * as Logger from '../utils/logger';
+import * as PrivateEvents from '../utils/private-events';
+import * as Zone from '../utils/zone';
+
+/** An event a press holds in Grid, and where the pointer takes it (`heldMove`). */
+interface HeldMove {
+  /** The block pressed, and the event and color it carries. */
+  readonly element: Element;
+  /**
+   * What a browser aims the click it derives from the press at: the event a touch was handed
+   * to, where the press is read from under the finger (`_pressPath`), else the block.
+   */
+  readonly clickOwner: EventTarget;
+  readonly target: Activation.EventTapTarget;
+  /** The event as stored, and its span. */
+  readonly entry: EventDetails.DetailEntry;
+  readonly times: Times.EventTimes;
+  readonly key: GridMove.MoveKey;
+  /** Where the pointer grabbed it. */
+  readonly grab: GridMove.MovePoint;
+  /** Whether the press has lifted it, so it follows the pointer. */
+  started: boolean;
+  /** Whether the pointer has had it anywhere but where it was. */
+  left: boolean;
+  /** Whether the event cannot fit on the day under the pointer. */
+  blocked: boolean;
+  /** The day element under the pointer, for the popover to open beside. */
+  under: Element | null;
+}
+
+/** The new or moved event Grid shows as a block of its own (`newShown`). */
+export interface NewShown {
+  times: Times.EventTimes;
+  /** The title typed so far; until there is one, the block says "New event". */
+  title: string;
+  /** The calendar it would be added to, whose options draw it as they draw its events. */
+  calendarId?: string;
+  /** The location and description typed so far, which an event's block may show. */
+  location?: string;
+  description?: string;
+  /**
+   * What the grid showed when it was first drawn (`draftContext`). A block on days the card
+   * no longer shows, after a page turn, a view switch or anything else that redrew other days,
+   * is taken away, and a press drawing it is thrown away rather than added on dates nobody can
+   * see.
+   */
+  context: string;
+  /** Whether the form it is added in shows its to-do half, while the block is off the grid. */
+  aside?: boolean;
+  /** Whether the add popover is open on it, which it outlives the press that drew it for. */
+  inPopover: boolean;
+  /** Whether the popover saved it, so it stays until the card's events bring the real one. */
+  saved: boolean;
+  /** Whether the refresh after its save has put the card's events on it (`newArrived`). */
+  arrived: boolean;
+  /** A complete response older than this write cannot replace the block. */
+  writeGeneration?: number;
+  /**
+   * For an event a drag moves rather than a new one: which it is, and the event as Home
+   * Assistant returned it, which the block is drawn from at its new times.
+   */
+  moving?: { key: GridMove.MoveKey; source: Types.SourceEvent };
+  /**
+   * The lane it belongs to where the grid draws lanes: the one the press drew it in, or the
+   * lane of the event it moves. Its block is drawn in that lane's slice while the lane holds
+   * its calendar (`LanesController.newLane`).
+   */
+  lane?: string;
+}
+
+/** What the edits in Grid ask of the card. */
+export interface GridEditsHost {
+  activePointerId(): number | null;
+  addEventHiddenIds(): ReadonlySet<string>;
+  canAddEvents(): boolean;
+  config(): Types.Config;
+  detailsParams(
+    event: Types.CalendarEventData,
+    color: string | undefined,
+    origin?: Feedback.PressOrigin,
+  ): Omit<PopoverModel.PopoverParams, 'language' | 'hour24' | 'dark'> | undefined;
+  effectiveConfig(): Types.Config;
+  effectiveLanguage(): string;
+  effectiveView(): Types.EffectiveView;
+  /** The card itself. */
+  element(): HTMLElement;
+  endGesture(): void;
+  eventPermissions(
+    event: Types.CalendarEventData,
+    entry: EventDetails.DetailEntry,
+  ): { canEdit: boolean; canDelete: boolean };
+  hass(): Types.Hass | undefined;
+  holdIndicator(): HTMLElement | null;
+  isBeingEdited(): boolean;
+  isExpanded(): boolean;
+  laneCalendars(lane: string | undefined): ReadonlyArray<string>;
+  newLane(shown: {
+    readonly calendarId?: string;
+    readonly lane?: string;
+  }): { key: string; index: number; count: number } | undefined;
+  notifyUser(message: string, action?: { text: string; action: () => void }): void;
+  openEventPopover(
+    params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
+  ): void;
+  pageShown(): string | null;
+  pointerDayHit(): Activation.DayHit | null;
+  refreshAfterWrite(changed: CalendarChanges.ChangedCalendars, shown?: NewShown): undefined;
+  renderRoot(): HTMLElement | DocumentFragment;
+  requestUpdate(): void;
+  safeHass(): Types.Hass | null;
+  setDerivedClick(value: { element: EventTarget | null; deadline: number } | null): void;
+  setHoldIndicator(value: HTMLElement | null): void;
+  setSwallowTouchEndUntil(value: number): void;
+  lanesDrawn(): ReadonlyArray<Lanes.Lane>;
+  syncTitleScroll(): void;
+  todoDays(): boolean;
+  todoHost(): TodoHost;
+  todos(): TodoRuntime | null | undefined;
+  washDay(hit: Activation.DayHit | undefined): void;
+  weatherForecasts(): Types.WeatherForecasts;
+  writableCalendars(): string[];
+}
+
+/**
+ * One card's draft and move. The card's pointer and key handlers start, follow and end them; what is
+ * drawn meanwhile is drawn by Grid's own templates, into elements of its own.
+ */
+export class GridEditsController {
+  constructor(
+    private readonly _host: GridEditsHost,
+    private readonly _grid: GridController,
+  ) {}
+
+  /**
+   * Where a new event may be drawn from, for the active press: a grid's time area or all-day
+   * band, while a tap on a day adds. Such a press has a hold of its own, which draws instead of
+   * running `hold_action` (`startDraft`).
+   */
+  pointerDraftFrom: GridDraft.DraftAnchor | null = null;
+
+  /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
+  dragScrollLeft: number | null = null;
+
+  /** The new event the active press is drawing, if any; see `startDraft`. */
+  heldDraft: {
+    readonly anchor: GridDraft.DraftAnchor;
+    /** Whether the pointer has left the slot the draft began in. */
+    moved: boolean;
+    /** The day element under the pointer, for the popover to open beside. */
+    under: Element | null;
+  } | null = null;
+
+  /**
+   * The event the active press may move, from pointer-down on a block a drag moves
+   * (`moveFrom`), and once the press lifts it (`startMove`), where the pointer is taking it.
+   */
+  heldMove: HeldMove | null = null;
+
+  /**
+   * The new event a grid shows as a block of its own: while a press draws it, and then while
+   * the popover adds it, following what is typed and chosen there, as Calendar on macOS shows
+   * a "New Event" until it is saved or thrown away (`paintNew`).
+   */
+  newShown: NewShown | null = null;
+
+  /**
+   * What the new event is drawn into, by the element holding each: a day's plane for a timed
+   * one, the all-day band for an all-day one (`paintNew`).
+   */
+  private _newHosts = new Map<Element, HTMLElement>();
+
+  /**
+   * What is lifting, while its pointer-up runs what the press does: `touch`, `pen` or `mouse`;
+   * null otherwise.
+   */
+  lifting: string | null = null;
+
+  /**
+   * Whether the grid draws the new event as a banner (`paintNew`), which opens its all-day
+   * band, one row, on days that hold no all-day event of their own (`_openBandForNew`).
+   */
+  bandOpenForNew = false;
+
+  /**
+   * Keeps the new event's block in step with a render: painted again, so its label follows the
+   * language and the time format, and taken away once the grid shows other days (and a press
+   * drawing it thrown away).
+   */
+  syncNewShown(): void {
+    const shown = this.newShown;
+    // Off the grid while the form shows its to-do half, whose to-do may open a lane meanwhile: it
+    // is held to the days and lanes shown again once it is back.
+    if (!shown || shown.aside) return;
+    if ((this.heldDraft && !this.drawsNewEvents) || this.draftContext() !== shown.context) {
+      if (this.drawingPress) this.draftStillShown();
+      else this.dropNew();
+      return;
+    }
+    this.paintNew();
+  }
+
+  /**
+   * Whether the active press is drawing on the grid: a new event (`heldDraft`), or an event it
+   * moves, once lifted (`heldMove`). Escape, a second contact, and the days giving way to others
+   * end either, and a finger's scroll is refused while either is under way.
+   */
+  get drawingPress(): boolean {
+    return Boolean(this.heldDraft || this.heldMove?.started);
+  }
+
+  /**
+   * Where a press may draw a new event from: a grid's time area or its all-day band, while a
+   * tap on a day adds an event there (`drawsNewEvents`), so the same switch turns both on. A day
+   * tap that runs another action draws nothing, and a hold there is the card's.
+   *
+   * @param hit - The day the press landed on, if any
+   * @returns The draft's anchor, or undefined where nothing may be drawn
+   */
+  draftAnchorFor(hit: Activation.DayHit | undefined): GridDraft.DraftAnchor | undefined {
+    if (!hit || !this.drawsNewEvents) return undefined;
+    if (hit.allDay) return { allDay: true, timestamp: hit.timestamp };
+    if (hit.minute === undefined) return undefined;
+    return { allDay: false, point: { timestamp: hit.timestamp, minute: hit.minute } };
+  }
+
+  /**
+   * Begins drawing a new event, from the slot or day the press is on: what a tap there would
+   * add, until the pointer moves (`dragDraft`). Escape throws it away.
+   */
+  startDraft(): void {
+    const anchor = this.pointerDraftFrom;
+    if (!anchor || this.heldDraft) return;
+    this.dropNew();
+    this.heldDraft = { anchor, moved: false, under: this._host.pointerDayHit()?.element ?? null };
+    this.dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
+    this.newShown = {
+      times: anchor.allDay
+        ? GridDraft.allDayDraft(anchor.timestamp, anchor.timestamp)
+        : GridDraft.timedDraft(anchor.point, anchor.point, false),
+      title: '',
+      calendarId: this._draftCalendarId(this._host.pointerDayHit()?.lane),
+      lane: this._host.pointerDayHit()?.lane,
+      context: this.draftContext(),
+      inPopover: false,
+      saved: false,
+      arrived: false,
+    };
+    window.addEventListener('keydown', this._draftKeyDown, true);
+    window.addEventListener('pointerdown', this._draftSecondContact, true);
+    this.paintNew();
+  }
+
+  /**
+   * What the grid shows now, as far as a draft depends on it: the view, page, edit mode,
+   * day action and slots. A load failure may disable new Adds but does not displace a saved
+   * block on the same slots.
+   *
+   * @returns A string that changes whenever any of them does
+   */
+  draftContext(): string {
+    const days = [...this._host.renderRoot().querySelectorAll('.grid-day-body')].map((body) => {
+      const slot = Activation.daySlotOn(body);
+      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
+    });
+    // The lanes too, so hiding or regrouping one ends a press drawing or moving in it.
+    const lanes = this._host
+      .lanesDrawn()
+      .map((lane) => lane.key)
+      .join('\u0000');
+    return [
+      this._host.effectiveView(),
+      this._host.pageShown(),
+      this._host.isBeingEdited(),
+      DayActions.dayActionKind(this._host.config().day_tap_action),
+      lanes,
+      ...days,
+    ].join('|');
+  }
+
+  /**
+   * Whether the draft, or the event a press moves, still stands on the days the grid shows;
+   * throws it away, and the press with it, where it does not.
+   *
+   * @returns True while the draft may go on
+   */
+  draftStillShown(): boolean {
+    if (!this.drawingPress || !this.newShown) return false;
+    if ((!this.heldDraft || this.drawsNewEvents) && this.draftContext() === this.newShown.context)
+      return true;
+    Logger.debug('The days an event was drawn on are gone; throwing the press away');
+    this._host.endGesture();
+    return false;
+  }
+
+  /**
+   * A second contact anywhere while a new event is drawn, or an event moved, throws it away.
+   * Heard on the window in the capture phase, because the toolbar's controls keep their presses
+   * from the card (`stopCardGesture`) and a second finger on one would otherwise never be heard.
+   */
+  private readonly _draftSecondContact = (ev: PointerEvent): void => {
+    if (this.drawingPress && ev.pointerId !== this._host.activePointerId()) this._host.endGesture();
+  };
+
+  /**
+   * Follows the pointer while a new event is drawn: the slot under it in the time area of the
+   * day whose column is nearest, or that day in the all-day band, which may be another day
+   * than the one the press began on.
+   *
+   * @param x - The pointer's viewport x
+   * @param y - The pointer's viewport y
+   */
+  dragDraft(x: number, y: number): void {
+    if (!this.draftStillShown()) return;
+    const draft = this.heldDraft;
+    const shown = this.newShown;
+    if (!draft || !shown) return;
+    const anchor = draft.anchor;
+    const before = shown.times;
+    if (anchor.allDay) {
+      const day = Activation.nearestDayAt(
+        this._host.renderRoot().querySelectorAll('.grid-day-header'),
+        x,
+        this._gridDaysInView(),
+      );
+      if (!day) return;
+      if (day.timestamp !== anchor.timestamp) draft.moved = true;
+      shown.times = GridDraft.allDayDraft(anchor.timestamp, day.timestamp);
+      draft.under = day.element;
+    } else {
+      const day = Activation.nearestDayAt(
+        this._host.renderRoot().querySelectorAll('.grid-day-body'),
+        x,
+        this._gridDaysInView(),
+      );
+      if (!day?.band) return;
+      const point = {
+        timestamp: day.timestamp,
+        minute: Activation.minuteAt(
+          day.element.getBoundingClientRect(),
+          y,
+          day.band.startMin,
+          day.band.endMin,
+        ),
+      };
+      if (!GridDraft.sameSlot(point, anchor.point)) draft.moved = true;
+      shown.times = GridDraft.timedDraft(anchor.point, point, draft.moved);
+      draft.under = day.element;
+    }
+    // A pointer moves many times within one quarter hour; only a new span is drawn again.
+    if (GridDraft.sameSpan(before, shown.times)) return;
+    this.paintNew();
+  }
+
+  /**
+   * Draws the new event as the grid draws its events: on each day it covers, the timed block it
+   * will be once saved, or for an all-day one the banner, through the grid's own templates, so
+   * every option that styles an event styles it. Each is rendered into an element of its own,
+   * `NEW_EVENT_HOST_CLASS`, put into the day's plane or the all-day band, which the grid's
+   * structure observer leaves alone: that it comes and goes changes nothing else the grid
+   * draws, and its block is fitted on its own (`_fitNewBlocks`). Every render paints it again.
+   * A banner on days with no all-day event of their own opens the band it is drawn into
+   * (`_openBandForNew`).
+   */
+  paintNew(): void {
+    this._paintNewBlocks();
+    this._newBlocksMoved();
+  }
+
+  /**
+   * Grid's to-dos step around the new event's block, and back once it goes, which happens outside
+   * the card's update (spec §4.4).
+   */
+  private _newBlocksMoved(): void {
+    if (this._host.todoDays()) this._host.todos()?.gridPreviewed?.(this._host.todoHost());
+  }
+
+  /** The new event's blocks as `paintNew` paints them. */
+  private _paintNewBlocks(): void {
+    const shown = this.newShown;
+    if (!shown || shown.aside) {
+      this._clearNewDrawing();
+      this._openBandForNew(false);
+      this._markMoveOrigin();
+      return;
+    }
+    const config = this._host.effectiveConfig();
+    const language = this._host.effectiveLanguage();
+    const hass = this._host.safeHass();
+    const daysOn = (selector: string, kind: 'day' | 'time') =>
+      [...this._host.renderRoot().querySelectorAll(selector)].flatMap((element) => {
+        const slot = Activation.daySlotOn(element);
+        return slot?.kind === kind ? [{ element, slot, day: GridDraft.dayOf(slot.timestamp) }] : [];
+      });
+    const wanted = new Map<Element, unknown>();
+    const dayStarts = daysOn('.grid-day-header', 'day').map(({ day }) => day);
+    const byHeaderDay = this._newEventByDay(shown, dayStarts);
+    // A timed event a full day or longer is drawn as the banner it will be once saved
+    // (`multiday_banners`), so drawing or editing it across that length moves it to the band.
+    if (shown.times.allDay || [...byHeaderDay.values()].some((event) => event._gridBanner)) {
+      const byDay = byHeaderDay;
+      const columns = dayStarts.flatMap((day, column) => (byDay.has(day) ? [column] : []));
+      const shownAs = byDay.values().next().value;
+      const banners: unknown[] = [];
+      if (shownAs && columns.length) {
+        // As the grid lays out a banner: the event's whole span, over each run of its days.
+        const event = { ...shownAs, ...(shownAs._gridSource ?? {}) };
+        let runStart = 0;
+        for (let index = 1; index <= columns.length; index++) {
+          if (index < columns.length && columns[index] === columns[index - 1] + 1) continue;
+          const first = columns[runStart];
+          const run = dayStarts.slice(first, columns[index - 1] + 1).map((day) => new Date(day));
+          const placement = GridUtils.computeBannerPlacement(event, run);
+          if (placement) {
+            banners.push(
+              GridRender.renderNewBanner(
+                event,
+                { ...placement, columnIndex: placement.columnIndex + first },
+                config,
+                language,
+                hass,
+              ),
+            );
+          }
+          runStart = index;
+        }
+      }
+      // Where the days shown hold no all-day event there is no band yet: the render this asks
+      // for opens one, and paints the banner into it.
+      this._openBandForNew(banners.length > 0);
+      const band = this._host.renderRoot().querySelector('.grid-allday-band');
+      if (band && banners.length) wanted.set(band, banners);
+    } else {
+      this._openBandForNew(false);
+      const bodies = daysOn('.grid-day-body', 'time');
+      const byDay = this._newEventByDay(
+        shown,
+        bodies.map(({ day }) => day),
+      );
+      const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
+      const now = new Date();
+      Zone.setSeconds(now, 0, 0);
+      // Where the grid draws lanes, the block keeps to its calendar's slice of each day.
+      const lane = this._host.newLane(shown);
+      for (const { element, slot, day } of bodies) {
+        const plane = element.querySelector(':scope > .grid-day-plane');
+        const event = byDay.get(day);
+        const extent = event && GridUtils.segmentMinutes(event);
+        if (slot.kind !== 'time' || !plane || !event || !extent) continue;
+        const band = { startMin: slot.startMin, endMin: slot.endMin, usedFallback: false };
+        // As the grid marks the block under way, on today's column only.
+        const nowMin =
+          showNowLine &&
+          day === GridDraft.dayOf(now.getTime()) &&
+          GridUtils.computeNowLinePct(now, band) !== null
+            ? GridUtils.minutesFromMidnight(now)
+            : null;
+        const raised = this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
+        wanted.set(
+          plane,
+          GridRender.renderNewTimedEvent(
+            { ...event, ...extent },
+            band,
+            raised,
+            nowMin,
+            config,
+            language,
+            this._host.weatherForecasts(),
+            hass,
+            lane,
+          ),
+        );
+      }
+    }
+
+    for (const [holder, host] of this._newHosts) {
+      if (!wanted.has(holder) || host.parentNode !== holder) this._removeNewHost(holder);
+    }
+    for (const [holder, template] of wanted) {
+      let host = this._newHosts.get(holder);
+      if (!host) {
+        host = document.createElement('div');
+        host.className = GridRender.NEW_EVENT_HOST_CLASS;
+        host.setAttribute('data-add-draft', '');
+        host.setAttribute('aria-hidden', 'true');
+        litRender(template, host, { host: this._host.element() });
+        holder.append(host);
+        this._newHosts.set(holder, host);
+      } else {
+        litRender(template, host, { host: this._host.element() });
+      }
+      // While a drag carries an event it floats over the now line (.grid-new-event).
+      host.toggleAttribute('data-lifted', shown.moving !== undefined && !shown.saved);
+    }
+    this._fitNewBlocks();
+    this._markMoveOrigin();
+  }
+
+  /**
+   * Whether the new event's piece of a day lies over an event the day draws, which is when it
+   * is drawn raised, hiding what is beneath it as a block over another does.
+   *
+   * @param plane - The day's plane
+   * @param fromMin - Where the piece starts, in minutes of the day
+   * @param untilMin - Where it ends
+   * @param band - The day's visible band
+   * @param lane - The lane it is drawn in, where the grid draws lanes: only that lane's blocks
+   *   lie under it
+   * @returns True where it covers part of one
+   */
+  private _coversAnEvent(
+    plane: Element,
+    fromMin: number,
+    untilMin: number,
+    band: { startMin: number; endMin: number },
+    lane?: string,
+  ): boolean {
+    const { topPct, heightPct } = Activation.spanPct(fromMin, untilMin, band);
+    const blocks = [...plane.querySelectorAll<HTMLElement>(':scope > .grid-event')];
+    const under =
+      lane === undefined ? blocks : blocks.filter((block) => block.dataset.lane === lane);
+    return under.some((block) => {
+      const { top, height } = GridUtils.blockSpanPct(block);
+      return top < topPct + heightPct && topPct < top + height;
+    });
+  }
+
+  /**
+   * Has the new event's blocks fitted as any block is: its title clamped to the room it has,
+   * and fitted again whenever it is resized or its text changes, as the grid's observers do for
+   * every block, with its title scrolling where long titles scroll. The full refit a block's
+   * arrival sets off elsewhere would measure every block on the grid, twice a press, for one
+   * that changes nothing about them (`GridController.fitDrawnBlocks`).
+   */
+  private _fitNewBlocks(): void {
+    const blocks = [...this._newHosts.values()].flatMap((host) => [
+      ...host.querySelectorAll<HTMLElement>(':scope > .grid-event'),
+    ]);
+    if (this._grid.fitDrawnBlocks(blocks)) this._host.syncTitleScroll();
+  }
+
+  /**
+   * Takes the new event out of one element.
+   *
+   * @param holder - The day's plane or the all-day band it is drawn into
+   */
+  private _removeNewHost(holder: Element): void {
+    this._newHosts.get(holder)?.remove();
+    this._newHosts.delete(holder);
+  }
+
+  /** Takes the new event off the grid, and its blocks off the observers. */
+  private _clearNewDrawing(): void {
+    for (const holder of [...this._newHosts.keys()]) this._removeNewHost(holder);
+    this._fitNewBlocks();
+  }
+
+  /**
+   * Ends the press drawing a new event. Its block goes with it, unless the popover has just
+   * opened on it, which keeps it until the popover closes (`newClosed`).
+   */
+  endDraft(): void {
+    if (!this.heldDraft) return;
+    this.heldDraft = null;
+    window.removeEventListener('keydown', this._draftKeyDown, true);
+    window.removeEventListener('pointerdown', this._draftSecondContact, true);
+    if (!this.newShown?.inPopover) this.dropNew();
+  }
+
+  /** Takes the new event's block away, whatever it was waiting for. */
+  dropNew(): void {
+    this._clearNewDrawing();
+    this.newShown = null;
+    this._markMoveOrigin();
+    this._openBandForNew(false);
+    this._newBlocksMoved();
+  }
+
+  /**
+   * Opens the grid's all-day band for the new event's banner, or closes it once the banner goes.
+   * A grid draws its band for the all-day events of the days it shows, and a new one is not
+   * among them until it is saved and the card's events bring it, so on days without one the
+   * band opens, one row, while the banner is drawn: switched to all-day in the popover, the new
+   * event would otherwise have nowhere to be drawn. That row is the banner's own, as every row
+   * of the band is, so it costs the height one all-day event does. A grid whose days hold an
+   * all-day event draws its band anyway, and is unchanged by this. Renders only where it changes.
+   *
+   * @param open - Whether the new event is drawn as a banner
+   */
+  private _openBandForNew(open: boolean): void {
+    if (open === this.bandOpenForNew) return;
+    this.bandOpenForNew = open;
+    this._host.requestUpdate();
+  }
+
+  /**
+   * Follows the popover adding the new event: its block moves with the times, takes the
+   * calendar's color, and is titled as it is typed.
+   *
+   * @param draft - The popover's draft
+   */
+  followNew(draft: PopoverModel.Draft): void {
+    const shown = this.newShown;
+    if (!shown?.inPopover) return;
+    shown.times = draft.times;
+    shown.title = draft.summary;
+    shown.calendarId = draft.calendarId;
+    shown.location = draft.location;
+    shown.description = draft.description;
+    this.paintNew();
+  }
+
+  /**
+   * The popover adding the new event has closed. Thrown away, its block goes at once; saved,
+   * it stays until a successful load replaces it or the card leaves those Grid slots.
+   */
+  newClosed(): void {
+    const shown = this.newShown;
+    if (!shown?.inPopover) return;
+    shown.inPopover = false;
+    if (!shown.saved || shown.arrived) this.dropNew();
+  }
+
+  /**
+   * A full load committed the saved calendar's answer without carrying its stale events.
+   * The block goes, or goes as the popover closes if it is still open.
+   *
+   * @param shown - The block the saved event was added from
+   */
+  newArrived(shown: NewShown): void {
+    if (this.newShown !== shown) return;
+    shown.arrived = true;
+    if (!shown.inPopover) this.dropNew();
+  }
+
+  /**
+   * Refuses the `touchend` of the finger lifting now, for a moment (`_swallowTouchEnd`), as what
+   * its press runs opens a panel over the card: the popover or the overlay. The finger lifts onto
+   * that panel, where the mouse events and click a browser derives from the touch would act. Not
+   * a click, whose touch has ended already, nor a pen, which sends no touch events.
+   */
+  refuseLiftingTouch(): void {
+    if (this.lifting === 'touch') {
+      this._host.setSwallowTouchEndUntil(Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW);
+    }
+  }
+
+  /**
+   * Escape while a new event is drawn, or an event moved, throws it away, and the press with
+   * it. Heard on the window, since a pointer press leaves no focus in the card for a key to
+   * reach it by.
+   */
+  private readonly _draftKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key !== 'Escape' || !this.drawingPress) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    this._host.endGesture();
+  };
+
+  /**
+   * Whether a press on this card may draw a new event: a grid whose day taps add, and a calendar
+   * that takes one, since a length drawn is an event's.
+   */
+  get drawsNewEvents(): boolean {
+    return this.gridDaysAdd && this._host.canAddEvents();
+  }
+
+  /** Whether a press on this card's day adds in Grid, which shows there what the form is adding. */
+  get gridDaysAdd(): boolean {
+    return (
+      this._host.effectiveView() === 'grid' &&
+      DayActions.dayActionKind(this._host.config().day_tap_action) === 'add'
+    );
+  }
+
+  /**
+   * The calendar a new event would be added to, as the popover will preselect it.
+   *
+   * @param lane - The lane the press was in, where the grid draws lanes
+   * @returns Its entity id, or undefined where no calendar takes one
+   */
+  private _draftCalendarId(lane?: string): string | undefined {
+    return AddEvent.preselectedCalendarId(
+      this._host.writableCalendars(),
+      this._host.addEventHiddenIds(),
+      this._host.laneCalendars(lane),
+    );
+  }
+
+  /**
+   * The new event as Home Assistant will return it once saved: its title, or "New event", its
+   * times, location and description, on its calendar.
+   *
+   * @param shown - The new event
+   * @returns Its event data, before the card has matched it to a calendar entry
+   */
+  private _newEventSource(shown: NewShown): Types.CalendarEventData {
+    const { times } = shown;
+    const dayAfter = (date: Date) =>
+      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + 1);
+    const span = {
+      start: times.allDay
+        ? { date: FormatUtils.getLocalDateKey(times.start) }
+        : { dateTime: times.start.toISOString() },
+      end: times.allDay
+        ? { date: FormatUtils.getLocalDateKey(dayAfter(times.end)) }
+        : { dateTime: times.end.toISOString() },
+    };
+    // An event a drag moves is drawn as itself, at its new times.
+    if (shown.moving) return { ...shown.moving.source, ...span, _entityId: shown.calendarId };
+    return {
+      summary:
+        shown.title.trim() || Localize.getTranslations(this._host.effectiveLanguage()).newEvent,
+      ...span,
+      ...(shown.location?.trim() && { location: shown.location }),
+      ...(shown.description?.trim() && { description: shown.description }),
+      _entityId: shown.calendarId,
+    };
+  }
+
+  /**
+   * The new event as the card will show it once saved, by day: matched to the calendar entry
+   * that will admit it (`processEvents`) and grouped into days as the card's events are
+   * (`groupEventsByDay`), so that entry's options, its text replacements and every rule about
+   * which days show what apply as they will. Where the card would not show it at all, as a
+   * title an entry's filter turns away or a time a hidden past covers, it is split into days as
+   * it stands, with the entry it matched, else its calendar's first entry, so a press drawing it
+   * still sees where it goes.
+   *
+   * @param shown - The new event
+   * @param dayStarts - The days the grid shows, as the start of each
+   * @returns Its pieces, by the start of the day each is on
+   */
+  private _newEventByDay(
+    shown: NewShown,
+    dayStarts: readonly number[],
+  ): Map<number, Types.CalendarEventData> {
+    const config = this._host.effectiveConfig();
+    const source = this._newEventSource(shown);
+    const byDay = new Map<number, Types.CalendarEventData>();
+    const [matched] = EventUtils.processEvents([source], config);
+    if (matched) {
+      const days = EventUtils.groupEventsByDay(
+        [matched],
+        config,
+        this._host.isExpanded(),
+        this._host.effectiveLanguage(),
+        this._host.effectiveView(),
+        this._host.hass(),
+      );
+      for (const day of days) {
+        const event = day.events.find((candidate) => !candidate._isEmptyDay);
+        if (event) byDay.set(GridDraft.dayOf(day.timestamp), event);
+      }
+      if (byDay.size) return byDay;
+    }
+    if (!dayStarts.length) return byDay;
+    // The entry it matched where one admits it, a private one included, which the first may not be.
+    const calendarEntry = config.entities.find(
+      (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
+    );
+    const entry =
+      matched?._matchedConfig ??
+      (typeof calendarEntry === 'object'
+        ? EventUtils.entryForTitle(calendarEntry, (source._source ?? source).summary)
+        : calendarEntry);
+    const asItStands: Types.CalendarEventData = {
+      ...source,
+      ...(typeof entry === 'object' && { _matchedConfig: entry }),
+    };
+    // A private entry keeps its words off the card even here, as `groupEventsByDay` does.
+    if (PrivateEvents.isPrivate(asItStands)) {
+      const shown = PrivateEvents.privateText(
+        source,
+        asItStands._matchedConfig,
+        this._host.effectiveLanguage(),
+      );
+      asItStands.summary = shown.title;
+      asItStands.location = '';
+      asItStands.description = '';
+      asItStands._privateTitle = shown.locked.title || undefined;
+    }
+    asItStands._entityLabel = EventUtils.getEntityLabel(source._entityId, config, asItStands);
+    const first = new Date(Math.min(...dayStarts));
+    const last = new Date(Math.max(...dayStarts));
+    const end = Zone.at(Zone.year(last), Zone.month(last), Zone.date(last) + 1);
+    const asBanner = EventUtils.drawsAsGridBanner(asItStands, config);
+    for (const piece of GridUtils.splitGridEventByDay(asItStands, first, end)) {
+      const day = piece.start.dateTime
+        ? Zone.parse(piece.start.dateTime)
+        : FormatUtils.parseAllDayDate(piece.start.date ?? '');
+      byDay.set(GridDraft.dayOf(day.getTime()), asBanner ? { ...piece, _gridBanner: true } : piece);
+    }
+    return byDay;
+  }
+
+  /**
+   * The box of the draft's piece on one day, for the popover to open beside.
+   *
+   * @param element - A day's time area, or its header for an all-day draft
+   * @returns The box, in viewport coordinates
+   */
+  draftBoxOn(element: Element): Feedback.PressOrigin['rect'] {
+    const rect = element.getBoundingClientRect();
+    const slot = Activation.daySlotOn(element);
+    const times = this.newShown?.times;
+    const piece =
+      times && !times.allDay && slot?.kind === 'time'
+        ? GridDraft.pieceOnDay(times, slot.timestamp)
+        : undefined;
+    if (!piece || slot?.kind !== 'time') return rect;
+    const { topPct, heightPct } = Activation.spanPct(piece.fromMin, piece.untilMin, slot);
+    const top = rect.top + (rect.height * topPct) / 100;
+    return {
+      left: rect.left,
+      right: rect.right,
+      top,
+      bottom: top + (rect.height * heightPct) / 100,
+    };
+  }
+
+  /**
+   * Whether a press on this card may move an event by drag: a grid whose events open their
+   * popover (`event_tap_action` or `event_hold_action` is `details`), where it may change them.
+   * Which events, among those, is each event's own (`moveFrom`).
+   */
+  get movesEvents(): boolean {
+    if (this._host.effectiveView() !== 'grid' || this._host.isBeingEdited()) return false;
+    if (this._host.config().allow_event_edit === false) return false;
+    return [this._host.config().event_tap_action, this._host.config().event_hold_action].some(
+      (action) => EventActions.eventActionKind(action) === 'details',
+    );
+  }
+
+  /**
+   * The event a press may move, read at pointer-down: a grid's timed block for an event that
+   * starts and ends on one day (`movableTimes`) and that the popover may change. Repeating
+   * events included; their drop asks which occurrences it moves (`dropMove`).
+   *
+   * @param ev - A pointer-down on `ha-card`
+   * @param hit - The event it landed on, if any
+   * @param path - The path the press is read from (`_pressPath`)
+   * @param handedTo - The event the browser handed a touch to, where that is not `hit`
+   * @returns The move it arms, not yet started, or undefined
+   */
+  moveFrom(
+    ev: PointerEvent,
+    hit: Activation.EventTapHit | undefined,
+    path: ReadonlyArray<EventTarget>,
+    handedTo?: EventTarget,
+  ): HeldMove | undefined {
+    if (!hit || !this.movesEvents) return undefined;
+    const element = hit.element;
+    if (!(element instanceof Element) || !element.classList.contains('grid-event')) {
+      return undefined;
+    }
+    const { event } = hit.target;
+    const entityId = event._entityId;
+    const entry = EventDetails.buildDetailEntry(event);
+    if (!entityId || !entry?.uid) return undefined;
+    const times = GridMove.movableTimes(entry);
+    if (!times || !this._host.eventPermissions(event, entry).canEdit) return undefined;
+
+    const body = path.find((node) => Activation.daySlotOn(node)?.kind === 'time') as
+      Element | undefined;
+    const slot = Activation.daySlotOn(body);
+    if (!body || slot?.kind !== 'time') return undefined;
+    return {
+      element,
+      clickOwner: handedTo ?? element,
+      target: hit.target,
+      entry,
+      times,
+      key: {
+        entityId,
+        uid: entry.uid,
+        recurrenceId: entry.recurrence_id,
+        start: times.start.getTime(),
+      },
+      grab: {
+        timestamp: slot.timestamp,
+        minute: GridMove.preciseMinuteAt(
+          body.getBoundingClientRect(),
+          ev.clientY,
+          slot.startMin,
+          slot.endMin,
+        ),
+      },
+      started: false,
+      left: false,
+      blocked: false,
+      under: body,
+    };
+  }
+
+  /**
+   * Lifts the event the press is on: drawn as itself, where it is, raised over its own block,
+   * which fades (`_markMoveOrigin`), to follow the pointer from here (`followMove`). Escape
+   * puts it back.
+   */
+  startMove(): void {
+    const move = this.heldMove;
+    if (!move || move.started || this.heldDraft) return;
+    this.dropNew();
+    move.started = true;
+    this.dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
+    this._host.washDay(undefined);
+    const indicator = this._host.holdIndicator();
+    if (indicator) {
+      Feedback.removeHoldIndicator(indicator);
+      this._host.setHoldIndicator(null);
+    }
+    const { event } = move.target;
+    this.newShown = {
+      times: move.times,
+      title: '',
+      calendarId: move.key.entityId,
+      context: this.draftContext(),
+      inPopover: false,
+      saved: false,
+      arrived: false,
+      moving: { key: move.key, source: event._source ?? event },
+      lane: Lanes.eventLaneKey(event),
+    };
+    window.addEventListener('keydown', this._draftKeyDown, true);
+    window.addEventListener('pointerdown', this._draftSecondContact, true);
+    this.paintNew();
+  }
+
+  /**
+   * The span the grid's days are seen in, so a drag never lands on a day scrolled out of view
+   * or under the pinned hour axis (`Activation.daysInView`).
+   *
+   * @returns The viewport span, or undefined without an events area
+   */
+  private _gridDaysInView(): { left: number; right: number } | undefined {
+    const area = this.daysArea();
+    this.dragScrollLeft = area?.scrollLeft ?? null;
+    return Activation.daysInView(
+      area,
+      this._host.renderRoot().querySelector('.grid-container > .grid-axis'),
+    );
+  }
+
+  /**
+   * The events area, which scrolls a crammed grid's days sideways.
+   *
+   * @returns The area, or null before it is drawn
+   */
+  daysArea(): Element | null {
+    return this._host.renderRoot().querySelector('.content-container');
+  }
+
+  /**
+   * Follows the pointer with the event a press moves: the time area of the day whose column is
+   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`).
+   *
+   * @param x - The pointer's viewport x
+   * @param y - The pointer's viewport y
+   */
+  followMove(x: number, y: number): void {
+    if (!this.draftStillShown()) return;
+    const move = this.heldMove;
+    const shown = this.newShown;
+    if (!move || !shown) return;
+    const day = Activation.nearestDayAt(
+      this._host.renderRoot().querySelectorAll('.grid-day-body'),
+      x,
+      this._gridDaysInView(),
+    );
+    if (!day?.band) return;
+    const at = {
+      timestamp: day.timestamp,
+      minute: GridMove.preciseMinuteAt(
+        day.element.getBoundingClientRect(),
+        y,
+        day.band.startMin,
+        day.band.endMin,
+      ),
+    };
+    const times = GridMove.movedTimes(move.times, move.grab, at);
+    move.under = day.element;
+    move.blocked = times === undefined;
+    if (!times) {
+      move.left = true;
+      return;
+    }
+    if (GridDraft.sameSpan(shown.times, times)) return;
+    shown.times = times;
+    if (!GridDraft.sameSpan(times, move.times)) move.left = true;
+    this.paintNew();
+  }
+
+  /**
+   * Moves the event where the press let it go. A single event is written at once, as Calendar
+   * on macOS moves one, and stays drawn there until the refresh after the write. A repeating one
+   * opens its popover at the new times: an occurrence asks first whether the move is for it or
+   * for it and every later one, a series stored with its rule offers Save, and either puts it
+   * back on Cancel.
+   *
+   * @param move - The move
+   * @param shown - Its block
+   * @param ev - The pointer-up
+   */
+  dropMove(move: HeldMove, shown: NewShown, ev: PointerEvent): void {
+    // An event that repeats, an occurrence of a series or a series stored with its rule, is moved
+    // in the popover, which keeps the rule and moves it with the event; written here, the rule
+    // would be lost.
+    if (!move.entry.recurrence_id && !move.entry.rrule) {
+      shown.saved = true;
+      this._markMoveOrigin();
+      void this._writeMove(move, shown);
+      return;
+    }
+    const box = move.under ? this.draftBoxOn(move.under) : undefined;
+    const params = this._host.detailsParams(move.target.event, move.target.color, {
+      x: ev.clientX,
+      y: ev.clientY,
+      pointerType: ev.pointerType,
+      rect: box,
+    });
+    if (!params) return;
+    shown.inPopover = true;
+    this._host.openEventPopover({
+      ...params,
+      moved: shown.times,
+      updated: (...ids) => {
+        if (this.newShown === shown) {
+          shown.saved = true;
+          shown.calendarId = ids[0] ?? move.key.entityId;
+          this._markMoveOrigin();
+        }
+        return this._host.refreshAfterWrite(
+          { ids: ids.length ? ids : [move.key.entityId] },
+          this.newShown === shown ? shown : undefined,
+        );
+      },
+      closed: () => {
+        if (this.newShown === shown) this.newClosed();
+        return undefined;
+      },
+    });
+  }
+
+  /**
+   * Writes a single event at the times it was dropped at. Refused, it goes back where it was and
+   * Home Assistant shows why, in its own notification. Saved, that notification says where it
+   * went and offers Undo (`_undoMove`), since a drop is written with nothing asked first.
+   *
+   * @param move - The move
+   * @param shown - Its block, drawn where it was dropped
+   */
+  private async _writeMove(move: HeldMove, shown: NewShown): Promise<void> {
+    const hass = this._host.safeHass();
+    const entityId = move.key.entityId;
+    try {
+      if (!hass) throw new Error('Home Assistant is not connected');
+      await Writes.updateEvent(
+        hass,
+        { entityId, uid: move.key.uid },
+        GridMove.moveWrite(move.entry, shown.times),
+      );
+    } catch (error) {
+      Logger.warn('Moving the event failed', error);
+      if (this.newShown === shown) this.dropNew();
+      this._host.notifyUser(Writes.writeErrorMessage(error) ?? 'Unknown error');
+      return;
+    }
+    Logger.debug(`Moved an event of ${entityId}`);
+    this._host.refreshAfterWrite({ ids: [entityId] }, this.newShown === shown ? shown : undefined);
+    const translations = Localize.getTranslations(this._host.effectiveLanguage());
+    this._host.notifyUser(
+      GridMove.movedMessage(
+        move.times,
+        shown.times,
+        translations,
+        FormatUtils.resolveTimeFormat24h(this._host.effectiveConfig(), hass),
+        this._host.effectiveConfig().time_two_digit_hours,
+        this._host.effectiveLanguage(),
+      ),
+      { text: translations.undo, action: () => void this._undoMove(move, shown) },
+    );
+  }
+
+  /**
+   * Moves an event a drag moved back to the times it had, for the Undo in the notification the
+   * move left (`_writeMove`). Writes the event as it was stored before the move, so nothing but
+   * its times changes twice. Refused, Home Assistant shows why, as for the move.
+   *
+   * @param move - The move to undo
+   * @param shown - Its block, which goes if it is still drawn where it was dropped
+   */
+  private async _undoMove(move: HeldMove, shown: NewShown): Promise<void> {
+    const hass = this._host.safeHass();
+    const entityId = move.key.entityId;
+    try {
+      if (!hass) throw new Error('Home Assistant is not connected');
+      await Writes.updateEvent(
+        hass,
+        { entityId, uid: move.key.uid },
+        GridMove.moveWrite(move.entry, move.times),
+      );
+    } catch (error) {
+      Logger.warn('Moving the event back failed', error);
+      this._host.notifyUser(Writes.writeErrorMessage(error) ?? 'Unknown error');
+      return;
+    }
+    Logger.debug(`Moved an event of ${entityId} back`);
+    if (this.newShown === shown) this.dropNew();
+    this._host.refreshAfterWrite({ ids: [entityId] });
+  }
+
+  /**
+   * Ends the press moving an event. Its block goes with it, unless it was dropped, which keeps
+   * it while the popover asks about it or until the refresh after its write brings it.
+   */
+  endMove(): void {
+    const move = this.heldMove;
+    if (!move) return;
+    this.heldMove = null;
+    if (!move.started) return;
+    // However it ended, the click a browser derives from the press is not a tap on the event:
+    // thrown away by Escape or a second contact before the pointer lifted, it would otherwise
+    // open the event the press set out to move. Pointer-up guards the same element already,
+    // which for a touch handed to an event beside the finger is that event, not the block.
+    this._host.setDerivedClick({
+      element: move.clickOwner,
+      deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW,
+    });
+    if (!this.heldDraft) {
+      window.removeEventListener('keydown', this._draftKeyDown, true);
+      window.removeEventListener('pointerdown', this._draftSecondContact, true);
+    }
+    const shown = this.newShown;
+    if (shown?.moving && !shown.inPopover && !shown.saved) this.dropNew();
+  }
+
+  /**
+   * Fades the block of the event a drag moves while it is lifted, and hides it once it is
+   * dropped, through an attribute on the block the grid drew, which its structure observers do
+   * not see. Found by the event it draws rather than kept from the press, since a render may
+   * draw another event in that element meanwhile, and the refresh after the move draws the
+   * event in its new place.
+   */
+  private _markMoveOrigin(): void {
+    const shown = this.newShown;
+    const key = shown?.moving?.key;
+    const state = shown?.saved ? 'dropped' : 'lifted';
+    const blocks = this._host
+      .renderRoot()
+      .querySelectorAll(key ? '.grid-event' : '[data-move-origin]');
+    for (const block of blocks) {
+      const tap =
+        key && !block.closest(`.${GridRender.NEW_EVENT_HOST_CLASS}`)
+          ? Activation.tapTargetOn(block)
+          : undefined;
+      const origin =
+        key !== undefined &&
+        tap !== undefined &&
+        GridMove.isMoveOrigin(key, tap.event._entityId, EventDetails.buildDetailEntry(tap.event));
+      if (!origin) block.removeAttribute('data-move-origin');
+      else if (block.getAttribute('data-move-origin') !== state) {
+        block.setAttribute('data-move-origin', state);
+      }
+    }
+  }
+}

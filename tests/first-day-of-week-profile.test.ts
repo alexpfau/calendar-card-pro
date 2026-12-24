@@ -4,7 +4,7 @@
  * `first_day_of_week: system`, the default, resolves through the Home Assistant profile: its
  * first weekday, or its language when that is left at the language's default. So with
  * `start_date: start_of_week` the window the card draws moves when the profile changes, though
- * the configuration has not. `_homeWindowStart` follows at once, and so do the card's query
+ * the configuration has not. `_pages.homeWindowStart` follows at once, and so do the card's query
  * identity and the cache key, which both take the resolved weekday where it moves the window.
  * `first-day-of-week-identity.test.ts` pins what moving the identity changes.
  *
@@ -214,7 +214,9 @@ describe('profile changes that leave the window where it was', () => {
       { toolbar: { show: true, navigation: true } },
       { language: 'en', first_weekday: 'monday' },
     );
-    (card as unknown as { _requestPage(page: string): void })._requestPage('2026-06-22');
+    (card as unknown as { _pages: { requestPage(page: string): void } })._pages.requestPage(
+      '2026-06-22',
+    );
     await card.updateComplete;
     const updateEvents = vi.spyOn(card, 'updateEvents');
     await changeProfile(card, { language: 'en', first_weekday: 'sunday' });

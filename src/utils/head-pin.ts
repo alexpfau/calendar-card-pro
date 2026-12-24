@@ -1,7 +1,7 @@
 /**
  * The rows that stay at the top of a scrolling events area while what is under them scrolls: a
  * grid's day headers and its all-day band, a column view's day headers (with lanes, its whole
- * band: the corner, the week numbers and the day headers), and a wide month's weekday names. The card measures them and marks them pinned (`_syncHeadPin`), and the
+ * band: the corner, the week numbers and the day headers), and a wide month's weekday names. The card measures them and marks them pinned (`ScrollController.syncHeadPin`), and the
  * stylesheet makes them sticky.
  */
 

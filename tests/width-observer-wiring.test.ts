@@ -85,7 +85,7 @@ class RecordingResizeObserver {
 /**
  * The one observer watching the card itself, which measures its width. Fails loudly rather than
  * returning undefined. Once the columns are drawn the card also watches them, to pin their day
- * headers while the events area scrolls (`_syncHeadPin`), which is no part of this wiring.
+ * headers while the events area scrolls (`_scroll.syncHeadPin`), which is no part of this wiring.
  */
 function soleObserver(): RecordingResizeObserver {
   const watching = RecordingResizeObserver.instances.filter((observer) =>

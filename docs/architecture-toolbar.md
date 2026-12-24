@@ -95,7 +95,7 @@ the configuration.
   is also judged by its own target, since WebKit can send a tap's click to a button beside where
   the finger landed. The guard does not cancel native touch scrolling or keyboard and assistive
   clicks.
-- **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
+- **The page.** `rendering/pages-controller.ts` keeps it for the card. A page is a fixed first day (`PagesController.pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen
   (`pageSpan`), except where a week-relative `start_date` shows fewer than seven days
@@ -103,26 +103,26 @@ the configuration.
   and leap the days between (`weekPageStep`), and home, the picker and a layout switch open the
   window's page holding their day (`homeWeekPage`, `weekPageStart`), as a change of width or of
   first weekday cuts the page again (`_refitPage`, `_firstWeekdayMoved`). The heading answers at
-  once; the days stay those of `_pageShown`, dimmed, until the new page's events land, and the
+  once; the days stay those of `PagesController.pageShown`, dimmed, until the new page's events land, and the
   request generation discards the responses of pages passed by. Storage is under
   [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
   finger came from; one the arrows, Home or the picker asked for slides in the shorter
-  `UI.STEP_ARRIVAL_OFFSET` (`_slidePage`), from the inline end going forward in time and the
+  `UI.STEP_ARRIVAL_OFFSET` (`PagesController.slidePage`), from the inline end going forward in time and the
   inline start going back, crammed days that take no swipe included. Either starts at
   `UI.ARRIVAL_OPACITY`, so the days are never blank for a frame, and plays once the page is drawn
-  (`_syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
+  (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
-- **A view switch carries the date in view** (`_dateInView`, `_openOnDate` in `_chooseView`): a
+- **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `_chooseView`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
   among themselves on the same days. Month opens that day's month with the day selected and as
   its tab stop; the others open the page starting that day. From home with nothing selected the
   next view opens on its own home; a carry that lands on a view's home is kept for the next
-  switch (`_carriedDay`), as Month keeps it as its selection, so a round trip comes back to it,
+  switch (`PagesController.carriedDay`), as Month keeps it as its selection, so a round trip comes back to it,
   and any page, Home or Reset lets go of it. A carried day is a date, never today's token, so it
   stays put at midnight as the page it came from does. A page's load holds the weeks of the
   month its day falls in (`loadConfig`), so carrying a page's day lands on that same load
