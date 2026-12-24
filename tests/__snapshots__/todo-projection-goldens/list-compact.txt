@@ -67,6 +67,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Anna⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -84,6 +89,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -150,6 +156,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -167,6 +178,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -270,6 +282,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Anna⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -287,6 +304,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "

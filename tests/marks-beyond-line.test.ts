@@ -858,6 +858,9 @@ describe('text outside the event fields (backlog item 266)', () => {
       'clip-path': 'inset(50%)',
       'white-space': 'nowrap',
       border: '0',
+      // Nor copied with a row someone selects.
+      '-webkit-user-select': 'none',
+      'user-select': 'none',
     });
   });
 });

@@ -779,6 +779,7 @@ export function withSecondaryDate(
  * @param labelType - Shape the entity configuration names, if it names one
  * @param alt - Text alternative for a picture label; `''` marks it as decorative
  * @param person - The Home Assistant person whose picture a picture label is, where it is one
+ * @param quiet - Whether something beside it says its words, so it is read as decoration
  * @returns TemplateResult for the appropriate label type
  */
 export function renderLabel(
@@ -787,6 +788,7 @@ export function renderLabel(
   labelType?: Helpers.LabelType,
   alt = '',
   person?: string,
+  quiet = false,
 ): TemplateResult | typeof nothing {
   if (!label) return nothing;
 
@@ -806,6 +808,7 @@ export function renderLabel(
     return renderPicture(label, {
       className: 'label-image',
       alt,
+      quiet,
       onError: markPictureFailed,
       onLoad: markPictureLoaded,
     });
@@ -816,7 +819,9 @@ export function renderLabel(
     : type === 'tag'
       ? ' label-tag'
       : '';
-  return html`<span class="calendar-label${glyphClass}">${label}</span>`;
+  return html`<span class="calendar-label${glyphClass}" aria-hidden=${quiet ? 'true' : nothing}
+    >${label}</span
+  >`;
 }
 
 /**
@@ -866,6 +871,7 @@ export const PICTURE_FAILED = 'data-label-failed';
  * @param parts - The event's shared content
  * @param matched - Its calendar's entry, for the label's icon color and shape
  * @param hass - Connection whose template values are drawn
+ * @param quiet - Whether `Presentation.lineNames` says its names, so the run is decoration
  * @returns The run, an array where it is several labels
  */
 export function renderLabelRun(
@@ -875,12 +881,15 @@ export function renderLabelRun(
   >,
   matched: Types.EntityConfig | undefined,
   hass?: Types.Hass | null,
+  quiet = false,
 ): TemplateResult | TemplateResult[] | typeof nothing {
-  const own = renderOwnLabelRun(parts, matched, hass);
+  const own = renderOwnLabelRun(parts, matched, hass, quiet);
   if (parts.avatar === undefined) return own;
-  const avatars = drawAvatarRun([parts.avatar, ...(parts.moreAvatars ?? [])], {
-    className: 'row-avatar',
-  });
+  const avatars = drawAvatarRun(
+    [parts.avatar, ...(parts.moreAvatars ?? [])],
+    { className: 'row-avatar' },
+    quiet,
+  );
   return own === nothing ? avatars : [avatars, ...(Array.isArray(own) ? own : [own])];
 }
 
@@ -890,17 +899,19 @@ export function renderLabelRun(
  * @param parts - The event's shared content
  * @param matched - Its calendar's entry
  * @param hass - Connection whose template values are drawn
+ * @param quiet - Whether something beside it says its words
  * @returns The run
  */
 function renderOwnLabelRun(
   parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
   matched: Types.EntityConfig | undefined,
-  hass?: Types.Hass | null,
+  hass: Types.Hass | null | undefined,
+  quiet: boolean,
 ): TemplateResult | TemplateResult[] | typeof nothing {
   if (parts.mergedLabels) {
     const drawn = parts.mergedLabels
       .map((entry) =>
-        renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person),
+        renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person, quiet),
       )
       .filter((label): label is TemplateResult => label !== nothing);
     return drawn.length > 0 ? drawn : nothing;
@@ -911,6 +922,7 @@ function renderOwnLabelRun(
     matched?.label_type,
     parts.entityLabelAlt,
     labelPerson(matched),
+    quiet,
   );
 }
 
@@ -942,11 +954,11 @@ export function givesWay(
 }
 
 /**
- * The calendar names a row keeps for a screen reader while `show_labels: false` hides its label,
- * drawn as text nothing shows, ahead of the title as the label is, and worded as Grid's accessible
- * names are: each name isolated for direction, joined by a comma.
+ * The names a row says of whose it is that nothing it draws says, for a screen reader: text nothing
+ * shows, ahead of its labels and its title, worded as Grid's accessible names are, each name
+ * isolated for direction, joined by a comma.
  *
- * @param names - The names, from `hiddenLabelNames`
+ * @param names - The names, from `EventContentParts.hiddenLabelNames` or `Presentation.lineNames`
  * @returns The hidden text, or `nothing` where there is none
  */
 export function renderHiddenLabelNames(names?: string[]): TemplateResult | typeof nothing {
@@ -956,11 +968,10 @@ export function renderHiddenLabelNames(names?: string[]): TemplateResult | typeo
 }
 
 /**
- * Content with the hidden calendar names ahead of it, or the content itself where there are none,
- * so a row that hides no label keeps the very markup it had: a binding of its own would add a
- * node to every row, labels on or off.
+ * Content with the hidden names ahead of it, or the content itself where there are none, so a row
+ * that draws every name keeps the very markup it had.
  *
- * @param names - The names, from `hiddenLabelNames`
+ * @param names - The names, from `EventContentParts.hiddenLabelNames` or `Presentation.lineNames`
  * @param content - What the names go ahead of
  * @returns The content, with the names ahead of it where there are any
  */
@@ -978,9 +989,13 @@ export function withHiddenLabelNames<T>(
  * do not reach it; the pill's own colors and size decide every part.
  *
  * @param run - The label parts, in drawing order
+ * @param quiet - Whether something beside the title says their words
  * @returns The parts, or `nothing` for a run that draws none
  */
-function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult | typeof nothing {
+function renderPillLabels(
+  run: readonly Types.ResolvedLabel[],
+  quiet: boolean,
+): TemplateResult | typeof nothing {
   const parts = run.flatMap((entry): TemplateResult[] => {
     const type = Helpers.resolveLabelType(entry.value, entry.type);
     if (type === 'none') return [];
@@ -1000,6 +1015,7 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
         renderPicture(entry.value, {
           className: 'label-image pill-label-picture',
           alt: entry.alt ?? '',
+          quiet,
         }),
       ];
     }
@@ -1008,7 +1024,11 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
       : type === 'tag'
         ? ' label-tag'
         : '';
-    return [html`<span class="calendar-label${glyphClass}">${entry.value}</span>`];
+    return [
+      html`<span class="calendar-label${glyphClass}" aria-hidden=${quiet ? 'true' : nothing}
+        >${entry.value}</span
+      >`,
+    ];
   });
   if (parts.length === 0) return nothing;
   // One real space after the label, so a screen reader reads it and the title as two words; the
@@ -1039,6 +1059,7 @@ function renderEventTitle(
   aside?: TemplateResult,
   avatar?: TemplateResult,
   avatarSize?: string,
+  quiet = false,
 ): TemplateResult {
   const isEmptyDay = !!event._isEmptyDay;
   const showEmptyDayCheckmark = isEmptyDay && !event._isCustomEmptyText;
@@ -1151,7 +1172,7 @@ function renderEventTitle(
     ? nothing
     : mergedLabels
       ? mergedLabels.map((entry) =>
-          renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person),
+          renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person, quiet),
         )
       : entityLabel
         ? renderLabel(
@@ -1160,6 +1181,7 @@ function renderEventTitle(
             labelType,
             entityLabelAlt,
             labelPerson(event._matchedConfig),
+            quiet,
           )
         : nothing;
   // The profile's avatar leads the calendar's own label (backlog item 821); a row without one
@@ -1189,7 +1211,7 @@ function renderEventTitle(
   const pillLead = titlePill
     ? [
         avatar ?? nothing,
-        renderPillLabels(pillRun),
+        renderPillLabels(pillRun, quiet),
         event._privateTitle ? PrivateLock.renderRowLock() : nothing,
       ]
     : nothing;
@@ -1598,9 +1620,10 @@ export interface EventContentParts {
   moreAvatars?: AvatarData[];
 
   /**
-   * The names of the calendars whose label `show_labels: false` left out, for a screen reader
-   * only: hiding a label never takes away which calendar an event belongs to. `undefined` where
-   * labels are shown, or the row has none to name. See `renderHiddenLabelNames`.
+   * Whose the event is, where the row draws no face or label that says it, and the words of a label
+   * `show_labels: false` left out: for a screen reader only, so every event says whose it is.
+   * `undefined` where the row says it all. Where it is set, it holds every name, and the row's
+   * faces and labels are read as decoration. See `LabelNames.announce`.
    */
   hiddenLabelNames?: string[];
 
@@ -1675,6 +1698,12 @@ export interface EventContentOptions {
    * Home Assistant instance, used only to localize the condition text the own-row weather placement can carry. Absent for the title placement, which has no words.
    */
   hass?: Types.Hass | null;
+  /**
+   * Whether the row is drawn for the eye alone, its name said beside it, as a Grid block's is: its
+   * faces and its labels say nothing then. Hidden with the row, they were still read
+   * after the name in Chromium, which looks for names inside what is hidden.
+   */
+  silent?: boolean;
   /**
    * Whether the droppable end time is drawn as its own element rather than as part of one
    * text node. Grid only, and not a styling preference: the grid measures this row and
@@ -1756,6 +1785,7 @@ export function renderEventContent(
     links = false,
     timePosition = 'below',
     smallAvatar = false,
+    silent = false,
   } = options;
   // Beside the title nothing trails the time: the countdown folds into its text and the bar
   // takes a row of its own, in list view as column view always draws them.
@@ -1787,11 +1817,13 @@ export function renderEventContent(
     avatarSize,
     moreAvatars,
   } = parts;
-  // Each read as the picture label it took over was, by its profile's name; several overlap.
+  // Its faces and labels are read by their names, or as decoration where the names are said beside
+  // them: in the row's own text nothing shows, or in a Grid block's name.
+  const quiet = silent || hiddenLabelNames !== undefined;
   const avatarEl =
     avatar === undefined
       ? undefined
-      : drawAvatarRun([avatar, ...(moreAvatars ?? [])], { className: 'row-avatar' });
+      : drawAvatarRun([avatar, ...(moreAvatars ?? [])], { className: 'row-avatar' }, quiet);
   // A one-line entry draws its avatar at the line's own size, whatever the profile writes.
   const rowAvatarSize = avatarEl !== undefined && !smallAvatar ? avatarSize : undefined;
 
@@ -1978,6 +2010,7 @@ export function renderEventContent(
           aside,
           avatarEl,
           rowAvatarSize,
+          quiet,
         ),
       hiddenLabelNames,
       shouldShowTime,
@@ -2001,7 +2034,7 @@ export function renderEventContent(
   // prettier-ignore
   return html`
     <div class="event-content">
-      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass, undefined, avatarEl, rowAvatarSize))}
+      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass, undefined, avatarEl, rowAvatarSize, quiet))}
       <div class="time-location">
         ${progressRow}
         ${shouldShowTime

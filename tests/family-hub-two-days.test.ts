@@ -175,17 +175,12 @@ function blocks(card: StoryCard): Block[] {
           day: columns[index],
           title: text(element.querySelector('.event-title')) ?? '',
           accent: styleValue(element, '--calendar-card-event-accent-bar-color'),
-          // A profile's avatar, read by its name, as a picture label by its words (backlog 821);
-          // a merged row's stack by all of theirs (A32).
-          faces: [
-            ...element.querySelectorAll(
-              '.summary > .ccp-avatar, .summary > .ccp-avatar-stack, .summary .label-image',
-            ),
-          ].flatMap((face) =>
-            face.matches('.ccp-avatar-stack')
-              ? (face.getAttribute('aria-label') ?? '').split(', ')
-              : [face.getAttribute(face.matches('.ccp-avatar') ? 'aria-label' : 'alt') ?? ''],
-          ),
+          // As many names as it draws faces, a merged row's stack each of its own (A32), read off
+          // the block's name, which says whose it is first; the faces themselves say nothing.
+          faces: (element.querySelector('.grid-event-accessible')?.getAttribute('aria-label') ?? '')
+            .replace(/[\u2068\u2069]/g, '')
+            .split(', ')
+            .slice(0, element.querySelectorAll('.summary .ccp-avatar').length),
           progress: styleValue(element.querySelector('.progress-bar-filled'), 'width'),
           weather: weather
             ? {

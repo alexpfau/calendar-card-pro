@@ -30,8 +30,10 @@ import {
   type RowPeople,
   assigneesShown,
   drawsPeople,
+  ownerNames,
   priorityMarks,
   priorityShown,
+  saysList,
   slotAvatar,
   whoWords,
 } from './people';
@@ -1069,18 +1071,17 @@ export function createCalendar(
     const time = !passed && due.kind === 'datetime' ? timeText(due.at, clock) : '';
     const state = row.done ? s.completed : row.due.overdue ? s.overdue : '';
     // Its people and priority, which its faces and marks show (backlog item 817).
-    const who = whoWords(
-      session,
-      dayPeople(session, todo, false)?.tokens ?? [],
-      priorityShown(todo.list, row),
-      todo.list,
-    );
+    const people = dayPeople(session, todo, false)?.tokens ?? [];
+    const who = whoWords(session, people, priorityShown(todo.list, row), todo.list);
+    // Whose it is, then its list where that does not name it already (backlog item 783).
+    const owners = ownerNames(session, todo.list, people);
     return session.inDirection(
       [
         s.todo,
         `${row.item.summary}${who}`,
         time,
-        todo.list.name,
+        ...owners,
+        saysList(owners, todo.list) ? '' : todo.list.name,
         state,
         denseStatus(session, todo),
         passed,

@@ -20,7 +20,7 @@ todos: policy and lock: dom 1, activity 9
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 188197 5a334237a5c692c4
+      #adopted 188216 c07b9ea7ebbb679e
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -722,6 +722,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -739,6 +744,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -805,6 +811,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -822,6 +833,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -925,6 +937,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -942,6 +959,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -998,6 +1016,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -1015,6 +1038,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -1071,6 +1095,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -1088,6 +1117,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -1144,6 +1174,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -1161,6 +1196,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -1217,6 +1253,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -1234,6 +1275,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -1337,6 +1379,11 @@ todos: policy and lock: dom 1, activity 9
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -1354,6 +1401,7 @@ todos: policy and lock: dom 1, activity 9
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -1418,14 +1466,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -1577,14 +1625,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -1736,14 +1784,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -1895,14 +1943,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -2054,14 +2102,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -2213,14 +2261,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -2372,14 +2420,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -2531,14 +2579,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,
@@ -2690,14 +2738,14 @@ todos: policy and lock: dom 1, activity 9
     "locale.time_format": 54,
     "locale.time_zone": 2,
     "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
+    "states": 37,
+    "states.calendar.anna": 15,
+    "states.calendar.anna.attributes": 15,
+    "states.calendar.anna.attributes.friendly_name": 8,
     "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
+    "states.calendar.ben": 15,
+    "states.calendar.ben.attributes": 15,
+    "states.calendar.ben.attributes.friendly_name": 8,
     "states.calendar.ben.attributes.supported_features": 7,
     "themes": 14,
     "themes.darkMode": 14,

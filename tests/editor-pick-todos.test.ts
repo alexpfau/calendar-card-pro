@@ -70,7 +70,10 @@ const words = (element: Element): string =>
 function listShown(element: Element): string | undefined {
   const said = words(element);
   const names: Record<string, ReadonlyArray<string>> = {
-    [CHORES]: ['Chores', ...CHORE_ITEMS.map((item) => item.summary)],
+    [CHORES]: [
+      'Chores',
+      ...[...CHORE_ITEMS, ...SATURDAY_ERRANDS, ...GRID_ERRANDS].map((item) => item.summary),
+    ],
     [SHOPPING]: ['Shopping', ...SHOPPING_ITEMS.map((item) => item.summary)],
   };
   const lists = Object.keys(names).filter((list) =>

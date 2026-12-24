@@ -12,6 +12,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations as cssDeclarations } from './helpers/css-declarations';
+import { drawnText } from './helpers/drawn-text';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { layOutMonthList } from './helpers/month-geometry';
 import { ON_RING, ON_TITLE, layOutLine, pressLine } from './helpers/ring-press';
@@ -3535,7 +3536,7 @@ describe('the Day Panel', () => {
     const root = panel.shadowRoot!;
     const eventRow = (title: string) =>
       [...root.querySelectorAll<HTMLElement>('.day-panel-rows .event-button')].find((row) =>
-        text(row).startsWith(title),
+        drawnText(row).startsWith(title),
       );
     const deepFocus = () => {
       let active = document.activeElement;
@@ -3573,8 +3574,8 @@ describe('the Day Panel', () => {
       return text(deepFocus());
     };
     // The row in its place, then the one before it where it was the last.
-    expect(await deleteFrom('Lunch with David')).toMatch(/^Swimming/);
-    expect(await deleteFrom('Book club')).toMatch(/^Piano/);
+    expect(await deleteFrom('Lunch with David')).toMatch(/^\u2068Ben\u2069, Swimming/);
+    expect(await deleteFrom('Book club')).toMatch(/^\u2068Ben\u2069, Piano/);
   });
 
   /** Opens today's Day Panel from a wide month's cell, as Enter on it does. */

@@ -2,6 +2,7 @@ import { render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { drawnText } from './helpers/drawn-text';
 import type * as Types from '../src/config/types';
 import { getLocalDateKey } from '../src/utils/format';
 
@@ -71,7 +72,7 @@ function draw(
     ),
   );
   const banners = [...container.querySelectorAll<HTMLElement>('.grid-banner')].map((banner) => ({
-    title: banner.textContent?.trim(),
+    title: drawnText(banner),
     column: banner.style.gridColumn,
     before: banner.classList.contains('continues-before'),
     after: banner.classList.contains('continues-after'),
