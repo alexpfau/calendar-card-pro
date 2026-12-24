@@ -16,11 +16,8 @@ import { composeFullSize } from '../src/config/v8/overlay';
 import { kindOf, layoutModes, nearest, readStarts } from '../src/config/v8/resolve';
 import type { Mode } from '../src/config/v8/types';
 import { MONTH_PINNED } from '../src/config/view';
-import {
-  hiddenDetails,
-  toldBefore,
-  upgradeWithNotice,
-} from '../src/rendering/editor/hidden-details';
+import { hiddenDetails, toldBefore } from '../src/rendering/editor/hidden-details';
+import { upgradeWithNotice } from '../src/rendering/editor/upgrade-notice';
 import { configFingerprint } from '../src/utils/view-choice';
 
 const CORPUS = (readCorpus() as Card[]).map(({ card }) => card as Raw);

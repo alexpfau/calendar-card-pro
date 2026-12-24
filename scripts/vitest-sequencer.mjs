@@ -69,6 +69,7 @@ export const WEIGHTS = {
   'tests/editor-reachability-2.test.ts': 99,
   'tests/editor-reachability-3.test.ts': 97,
   'tests/editor-reachability-1.test.ts': 92,
+  'tests/v8-oracle.test.ts': 88,
   'tests/editor-warm-up-corpus-1.test.ts': 80,
   'tests/editor-warm-up-corpus-2.test.ts': 80,
   'tests/editor-warm-up-corpus-3.test.ts': 80,
