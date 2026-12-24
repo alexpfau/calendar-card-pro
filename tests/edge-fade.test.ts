@@ -105,6 +105,16 @@ describe('how long the fade is', () => {
     expect(mask(element)).not.toContain('calc');
   });
 
+  it('follows a jump to the end of content that grew while it was at the end', () => {
+    const element = region(DOWN);
+    scrollTo(element, 600);
+    Object.defineProperty(element, 'scrollHeight', { value: 1200, configurable: true });
+    measureEdges(element);
+    expect(mask(element)).toContain('calc');
+    scrollTo(element, 900);
+    expect(mask(element)).toBe('linear-gradient(to bottom, #000 0px, #0000 0px, #000 32px)');
+  });
+
   it('is 24px on a row of small controls, and never over a third of a region', () => {
     const row = { client: [300, 40], scroll: [600, 40] } as Sizes;
     expect(mask(region({ axis: 'x', small: true }, row))).toContain('calc(100% - 24px)');

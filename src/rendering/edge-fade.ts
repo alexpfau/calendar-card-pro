@@ -273,6 +273,8 @@ class Region {
     const clearTop = maxY ? (stays.clearTop ?? pin.top) + y : 0;
     this._pad([clearTop, pin.right + x, maxY ? pin.bottom + y : 0, pin.left + x].map(px).join(' '));
     this._listen(true);
+    // The next scroll compares with what this drew, not with where the last one was.
+    this._near.fill(-1);
     // The line stands where the region does, which may have moved.
     this._drawn = '';
     this._draw();

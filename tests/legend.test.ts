@@ -34,6 +34,7 @@ import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
+import { measureEdges } from '../src/rendering/edge-fade';
 import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legend';
 import { MENU_CHECK_TINT } from '../src/rendering/menu-look';
 import { cardStyles } from '../src/rendering/styles';
@@ -1525,12 +1526,24 @@ describe('chips that do not all fit, while three of them do', () => {
 
   it('are drawn as they always were once they all fit, without the filter button', async () => {
     const card = await mountStrip();
-    lane(card)!.toggleAttribute('data-right', true);
+    const box = lane(card)!;
+    Object.defineProperties(box, {
+      scrollWidth: { configurable: true, get: () => 420 },
+      clientWidth: { configurable: true, get: () => 324 },
+      offsetWidth: { configurable: true, get: () => 324 },
+      offsetHeight: { configurable: true, get: () => 44 },
+      clientHeight: { configurable: true, get: () => 44 },
+    });
+    measureEdges(box);
+    expect(box.style.maskImage).toContain('24px');
 
     await measure(card, 500);
     await nextFrame(card);
-    expect(lane(card)!.className).toBe('toolbar-legend');
-    expect(lane(card)!.hasAttribute('data-right')).toBe(false);
+    expect(lane(card)).toBe(box);
+    // As its resize observer would, which nothing reports to here.
+    measureEdges(box);
+    expect(box.className).toBe('toolbar-legend');
+    expect(box.style.cssText).toBe('');
     expect(headingRow(card).className).toBe('card-toolbar toolbar-heading chips-shown');
     expect(legendButton(card)).toBeNull();
   });
@@ -1810,7 +1823,7 @@ describe("the menu the legend's button opens", () => {
     const card = await mountMenu();
     await open(card);
     let scrolled = 120;
-    Object.defineProperty(dialog(card), 'scrollTop', {
+    Object.defineProperty(dialog(card).querySelector('.legend-menu-list'), 'scrollTop', {
       configurable: true,
       get: () => scrolled,
       set: (value: number) => {
