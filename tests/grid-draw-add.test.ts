@@ -437,8 +437,8 @@ describe('drawing a new event in a grid', () => {
     // Three days of blocks: drawn as one banner it would be one host, in the band.
     const { card } = await mount({ ...ADD, time_grid: { multiday_banners: false } });
     const refits = vi.spyOn(
-      card as unknown as { _reconcileGridStructure(): void },
-      '_reconcileGridStructure',
+      (card as unknown as { _grid: { reconcileGridStructure(): void } })._grid,
+      'reconcileGridStructure',
     );
     const changes: MutationRecord[] = [];
     const observer = new MutationObserver((records) => changes.push(...records));
@@ -478,8 +478,8 @@ describe('drawing a new event in a grid', () => {
 
     const observed = () => [
       ...(
-        card as unknown as { _gridDisclosureTargets: Map<Element, Element> }
-      )._gridDisclosureTargets.values(),
+        card as unknown as { _grid: { gridDisclosureTargets: Map<Element, Element> } }
+      )._grid.gridDisclosureTargets.values(),
     ];
     expect(observed()).toContain(block);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -694,8 +694,8 @@ describe('the new event while the popover adds it', () => {
   it('refits nothing when the times leave the hours shown and come back', async () => {
     const { card, dialogs } = await mount(ADD);
     const refits = vi.spyOn(
-      card as unknown as { _reconcileGridStructure(): void },
-      '_reconcileGridStructure',
+      (card as unknown as { _grid: { reconcileGridStructure(): void } })._grid,
+      'reconcileGridStructure',
     );
     await drawAndRelease(card);
     const body = bodies(card)[1];
@@ -707,8 +707,8 @@ describe('the new event while the popover adds it', () => {
     const first = newBlock(body)!;
     const observed = () => [
       ...(
-        card as unknown as { _gridDisclosureTargets: Map<Element, Element> }
-      )._gridDisclosureTargets.values(),
+        card as unknown as { _grid: { gridDisclosureTargets: Map<Element, Element> } }
+      )._grid.gridDisclosureTargets.values(),
     ];
     expect(observed()).toContain(first);
     times(AT(18, 23), AT(18, 23, 30));
@@ -895,8 +895,8 @@ describe('the new event while the popover adds it', () => {
     hold();
     const observed = [
       ...(
-        card as unknown as { _gridDisclosureTargets: Map<Element, Element> }
-      )._gridDisclosureTargets.values(),
+        card as unknown as { _grid: { gridDisclosureTargets: Map<Element, Element> } }
+      )._grid.gridDisclosureTargets.values(),
     ];
     expect(observed).toContain(newBlock(bodies(card)[1]));
   });

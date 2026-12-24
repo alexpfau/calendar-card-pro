@@ -92,7 +92,7 @@ export interface MonthOptions {
   /**
    * The day whose cell is the month's one tab stop (`tabindex="0"`), every other cell `-1`: the
    * keyboard's day, else the day selected, else today or the header month's 1st, as the card
-   * decides (`_monthTabStop`). The header month's 1st where none is handed.
+   * decides (`MonthController.monthTabStop`). The header month's 1st where none is handed.
    */
   readonly focusDay?: Date;
   /** An explicit selection to mark in the wide form. */

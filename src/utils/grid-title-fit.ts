@@ -485,7 +485,7 @@ function titleRowEligible(target: GridTitleTarget): boolean {
  * Whether every picture in the group is laid out at a size worth measuring: loaded; failed, which
  * keeps the box it has; or still loading in the square the stylesheet holds for it
  * (`.label-image`). One of another shape takes its own once it loads, and its load fits the block
- * again (`_watchGridDisclosureFonts` in the card). Only a picture still loading with no box at
+ * again (`GridController._watchGridDisclosureFonts`). Only a picture still loading with no box at
  * all, as where a theme sizes it without that square, is waited for: measured, it would leave a
  * title in room its picture takes once it comes.
  */

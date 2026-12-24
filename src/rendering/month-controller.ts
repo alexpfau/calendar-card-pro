@@ -1,0 +1,1022 @@
+/**
+ * Month's part of the card element: which form its width gives it, how much fits its rows and its
+ * day list, the day selected and the one focus is on, and the keyboard among its cells. What a month
+ * draws is `month.ts`'s; the page it shows is the card's.
+ */
+
+import * as Activation from './activation';
+import { isTileIndicator } from './leaves';
+import * as MonthRender from './month';
+import * as Overlay from './overlay';
+import { todoLeaves } from './todo-seam';
+import * as DayLine from '../config/day-line';
+import * as TodoConfig from '../config/todo-config';
+import * as Types from '../config/types';
+import * as ViewConfig from '../config/view';
+import * as Dates from '../utils/dates';
+import * as FormatUtils from '../utils/format';
+import * as Logger from '../utils/logger';
+import { prefersReducedMotion } from '../utils/media';
+import * as MonthDay from '../utils/month-day';
+import * as MonthListFit from '../utils/month-list-fit';
+import * as Paging from '../utils/paging';
+import * as Search from '../utils/search';
+import * as Zone from '../utils/zone';
+
+/**
+ * Less than this left to scroll after a page down a narrow month's list that scrolls, and the
+ * press scrolls to its end instead: about a row, so no sliver is left for the pill to count.
+ */
+const MONTH_LIST_PAGE_REST = 40;
+
+/** What the month asks of the card. */
+export interface MonthHost {
+  cardRightToLeft(): boolean;
+  config(): Types.Config;
+  dayAddButtons(): Activation.DayAddButtons | undefined;
+  effectiveConfig(): Types.Config;
+  effectiveLanguage(): string;
+  effectiveView(): Types.EffectiveView;
+  firstDayOfWeek(): number;
+  focusedInCard(): Element | null;
+  goToPage(start: Date | null): void;
+  hass(): Types.Hass | undefined;
+  holdsSectionsSlot(): boolean;
+  homeWindowStart(now: Date): Date;
+  isBeingEdited(): boolean;
+  isConnected(): boolean;
+  isInitialLoad(): boolean;
+  openDayPanel(
+    day: Date,
+    anchor: HTMLElement,
+    focusRinged?: boolean,
+    returnToAnchor?: boolean,
+  ): void;
+  overlayFrame(): Overlay.OverlayFrame | undefined;
+  pageRange(page: string | null, now?: Date): Paging.PageRange;
+  pageRequested(): string | null;
+  pageShown(): string | null;
+  rawConfig(): Readonly<Record<string, unknown>>;
+  renderRoot(): HTMLElement | DocumentFragment;
+  requestUpdate(): void;
+  searchRing(): {
+    target: Search.RingTarget;
+    page: string | null;
+    day: string;
+    until?: number;
+    focus: boolean;
+    listFitted: boolean;
+    inPanel: boolean;
+  } | null;
+  searchRingPending(): boolean;
+  setMonthListShownDrawn(value: { day: string; shown: number | undefined } | null): void;
+  setSpaceArmedOn(value: EventTarget | null): void;
+  shadowRoot(): ShadowRoot | null;
+  shownEvents(): Types.CalendarEventData[];
+  todoAxis(): boolean;
+  todoSetup(): TodoConfig.TodoSetup;
+  todosOn(start: Date, days: number): unknown[] | undefined;
+  wantsNavigation(): boolean;
+  weatherForecasts(): Types.WeatherForecasts;
+}
+
+/**
+ * One card's month. The card makes it once and tells it when it has rendered (`updated`), when its
+ * width was measured and when it leaves the page, in the order it always did; it asks for a render of
+ * its own where a measurement came out differently.
+ */
+export class MonthController {
+  constructor(private readonly _host: MonthHost) {}
+
+  /**
+   * Lines that fit under a month day's date, as last measured off a rendered row; the default
+   * until a first measurement. See `syncMonthCapacity`.
+   */
+  monthCapacity = MonthRender.MONTH_LINE_CAPACITY_DEFAULT;
+
+  /**
+   * Lines a month event set at each `text_scale` takes, as last measured off the month's probes;
+   * none until a first measurement, which `MonthRender.monthLinesOf` estimates. See
+   * `syncMonthCapacity`.
+   */
+  monthScaleLines: MonthRender.MonthScaleLines = new Map();
+
+  /**
+   * Whether a month draws its narrow form, decided from the card's width with a band either
+   * side of `min_day_width` (`syncMonthForm`); the wide form until the card has been measured.
+   */
+  monthNarrow = false;
+
+  /** The card's width the month's form was last decided at, or null before it was measured. */
+  private _monthWidthPx: number | null = null;
+
+  /**
+   * The day Month lists after a narrow-day press, search or ordinary layout switch. Only an
+   * explicit heading selection can also mark Wide Month.
+   */
+  monthSelection: MonthDay.MonthSelection | null = null;
+
+  /** The heading pick while its page holds it; it may mark Month or travel to the next layout. */
+  headingSelection: MonthDay.MonthSelection | null = null;
+
+  /**
+   * How many of the selected day's events a narrow month's list draws, as last fitted to its room
+   * (`syncMonthListFit`), and the day they were fitted for. The list draws them on that day alone;
+   * on any other it draws "+N more" alone until the card has fitted it.
+   */
+  monthListFit: { readonly day: string; readonly shown: number } | null = null;
+
+  /**
+   * The day a narrow month's list was drawn for in the render just made, `YYYY-MM-DD`, and how
+   * many events it holds; null where no list is drawn. What `syncMonthListFit` fits.
+   */
+  monthListDrawn: { readonly day: string; readonly count: number } | null = null;
+
+  /**
+   * Watches what a narrow month's list is fitted from, the staged rows and the rows' box, for a
+   * change of size, as a font loading, a width that changes the rows or a card that changes height
+   * makes, and fits the list again from its callback (`_watchMonthList`).
+   */
+  private _monthListWatch: ResizeObserver | null = null;
+
+  /** What it watches, as last drawn. */
+  private _monthListWatched: ReadonlyArray<Element> = [];
+
+  /**
+   * Whether a narrow month's list that grows under a cap listens for the viewport's resize
+   * (`_watchMonthList`), which moves a cap in a viewport unit without resizing anything else.
+   */
+  private _monthListViewportWatched = false;
+
+  /**
+   * The heights of a narrow month's "+N more" and "No events" last read, in the card's own
+   * pixels, for the least the list may be (`MonthListFit.measureMonthListMin`).
+   */
+  private readonly _monthListParts: { more: number | null; empty: number | null } = {
+    more: null,
+    empty: null,
+  };
+
+  /**
+   * How many of the selected day's events a narrow month's list that scrolls has below what it
+   * shows, as last counted (`_countMonthListBelow`), and the day they were counted for: what its
+   * "+N more" pill says. Null until a list that scrolls has been counted.
+   */
+  private _monthListBelow: { readonly day: string; readonly count: number } | null = null;
+
+  /** The day a narrow month's list that scrolls was last drawn for, which it scrolls back to the top on leaving. */
+  private _monthListScrolledDay: string | null = null;
+
+  /**
+   * The row or "+N more" of a narrow month's list that had focus as the update began, which a
+   * new fit can take away (`keepMonthListFocus`), and the day the list was drawn for then.
+   */
+  monthListFocus: { readonly part: HTMLElement; readonly day: string | null } | null = null;
+
+  /**
+   * Watches a wide month's three probes, which change size when a font loads or a theme changes
+   * one, so the floors and the line capacity follow (`watchMonthProbes`).
+   */
+  private _monthProbeWatch: ResizeObserver | null = null;
+
+  /** The probes it watches, as last drawn. */
+  private _monthProbes: ReadonlyArray<HTMLElement> = [];
+
+  /**
+   * The day, `YYYY-MM-DD`, whose cell is a month's one tab stop once the keyboard, a tap, a pick
+   * or a view switch (`_openOnDate`) has put it there, while it is among the rows drawn; see
+   * `monthTabStop`.
+   */
+  monthFocusDay: string | null = null;
+
+  /**
+   * Whether focus goes to the month's tab stop once the page holding it is drawn: a key moved it,
+   * maybe onto another page (`_moveMonthFocus`). Any other page asked for ends it.
+   */
+  monthFocusPending = false;
+
+  /**
+   * Whether the month's form changed while a part of it held focus, so the render drawing the new
+   * form gives focus to the cell of the day that part belonged to (`keepMonthFormFocus`).
+   */
+  private _monthFormFocus = false;
+
+  /** Fits a growing narrow month's list again when the viewport resizes. */
+  private readonly _onMonthListViewport = (): void => this.syncMonthListFit();
+
+  /**
+   * The first day of a month page's rows: at home the weeks of Month's home month
+   * (`monthHomeDay`), on a page the weeks of the month holding the page's day. Month's own moves
+   * key a month by its 1st; a layout switch keys it by the day it carried (`_openOnDate`). Under
+   * `month → start: week` the week holding that day instead (`ViewConfig.monthPageRowsStart`),
+   * which a page's key already is.
+   *
+   * @param page - First day of the page, or null for home
+   * @param now - The current moment
+   * @returns The first row's first day, at local midnight
+   */
+  monthRowsStart(page: string | null, now: Date = new Date()): Date {
+    return ViewConfig.monthPageRowsStart(
+      page === null ? this.monthHomeDay(now) : Paging.pageStart(page),
+      this._host.config(),
+      this._host.firstDayOfWeek(),
+    );
+  }
+
+  /**
+   * The days a month page draws: six weeks, or `month → weeks` under `month → start: week`
+   * (`ViewConfig.monthPageDays`).
+   */
+  get monthPageDays(): number {
+    return ViewConfig.monthPageDays(this._host.config());
+  }
+
+  /** Whether the month's first row is the week holding its start date (`month → start: week`). */
+  get monthStartsAtWeek(): boolean {
+    return ViewConfig.monthStartsAtWeek(this._host.config());
+  }
+
+  /**
+   * The day Month's home is the month of (`ViewConfig.monthHomeDay`): the resolved `start_date`,
+   * or today where it is unset, Tomorrow or Start of Week. Only Month reads it; every other view's
+   * home starts on `_homeWindowStart`.
+   *
+   * @param now - The current moment
+   * @returns The day, at local midnight
+   */
+  monthHomeDay(now: Date): Date {
+    return ViewConfig.monthHomeDay(
+      this._host.homeWindowStart(now),
+      ViewConfig.monthOpensToday(this._host.config().start_date),
+      now,
+    );
+  }
+
+  /**
+   * Writes a wide month's floors, re-reads how many lines fit under a month day's date and how
+   * many an event set at each `text_scale` takes, and re-renders once if either moved.
+   *
+   * Stable by construction. The card's height is a slot's or a declared one, known before
+   * anything is drawn; the floors are read from fonts alone (`MonthRender.measureMonthFloors`)
+   * and written only when they change, onto the month's style where no render binds them; and a
+   * row's height follows from those, never from the capacity, so nothing the render this
+   * triggers draws can change what it reads. Nothing is read while the month is not on screen
+   * or not laid out, which keeps the last floors and capacity rather than collapsing them.
+   */
+  syncMonthCapacity(): void {
+    if (!this._host.isConnected() || this._host.effectiveView() !== 'month') return;
+
+    this._writeMonthFloors();
+    const scaleLines = MonthRender.measureMonthScaleLines(this._host.renderRoot());
+    const scalesMoved =
+      scaleLines !== null &&
+      (scaleLines.size !== this.monthScaleLines.size ||
+        [...scaleLines].some(([scale, lines]) => this.monthScaleLines.get(scale) !== lines));
+    if (scalesMoved) {
+      Logger.debug(`Month lines by text scale: ${JSON.stringify([...scaleLines])}`);
+      this.monthScaleLines = scaleLines;
+    }
+    const next = MonthRender.measureMonthCapacity(this._host.renderRoot());
+    const capacityMoved = next !== null && next !== this.monthCapacity;
+    if (capacityMoved) {
+      Logger.debug(`Month line capacity ${this.monthCapacity} -> ${next}`);
+      this.monthCapacity = next;
+    }
+    if (scalesMoved || capacityMoved) this._host.requestUpdate();
+  }
+
+  /**
+   * Writes a wide month's floors on it (`MonthRender.MONTH_FLOOR_PROPERTIES`), straight onto its
+   * style and only where they changed, as `_writeMonthListMin` writes the day list's least, so it
+   * costs no render. A month not laid out writes nothing and keeps what it had, or the
+   * stylesheet's estimate before the first.
+   */
+  private _writeMonthFloors(): void {
+    const month = this._host
+      .renderRoot()
+      .querySelector<HTMLElement>('.month-container:not(.month-narrow)');
+    const floors = month ? MonthRender.measureMonthFloors(month) : null;
+    if (!month || !floors) return;
+    for (const key of ['week', 'month'] as const) {
+      const value = `${floors[key]}px`;
+      const property = MonthRender.MONTH_FLOOR_PROPERTIES[key];
+      if (month.style.getPropertyValue(property) !== value) {
+        month.style.setProperty(property, value);
+      }
+    }
+  }
+
+  /**
+   * Watches a wide month's three probes for a change of size, as a font loading or a theme makes,
+   * and syncs the floors and the capacity from its callback. Re-aimed whenever the probes drawn
+   * are other elements, as after a switch between the forms; no month, no watch.
+   */
+  watchMonthProbes(): void {
+    const probes =
+      this._host.isConnected() && this._host.effectiveView() === 'month'
+        ? [
+            ...this._host
+              .renderRoot()
+              .querySelectorAll<HTMLElement>(
+                `.month-container > .${MonthRender.MONTH_PROBE_CLASS}`,
+              ),
+          ]
+        : [];
+    if (
+      probes.length === this._monthProbes.length &&
+      probes.every((probe, index) => probe === this._monthProbes[index])
+    ) {
+      return;
+    }
+    this.stopMonthProbes();
+    this._monthProbes = probes;
+    if (probes.length === 0 || typeof ResizeObserver === 'undefined') return;
+    this._monthProbeWatch = new ResizeObserver(() => this.syncMonthCapacity());
+    for (const probe of probes) this._monthProbeWatch.observe(probe);
+  }
+
+  /** Stops watching a wide month's probes. */
+  stopMonthProbes(): void {
+    this._monthProbeWatch?.disconnect();
+    this._monthProbeWatch = null;
+    this._monthProbes = [];
+  }
+
+  /**
+   * Fits a narrow month's list to its room: measures the day's rows, staged beside the list, and
+   * the room (`MonthListFit.measureMonthList`), decides how many fit (`MonthListFit.fitMonthList`),
+   * and re-renders once if that is another number or another day than the list draws. Called
+   * after every update, and from a resize observer on what the fit is read from
+   * (`_watchMonthList`), so a font that loads, a width that changes the rows or a card that changes
+   * height fits it again before the frame is painted.
+   *
+   * Stable by construction. The rows are staged whatever the list draws, and the room is the rows'
+   * box, which the list's flexible height sets whatever is in it; a list that grows under a cap
+   * takes the cap less everything else, which the rows it draws do not change either. So the
+   * render this triggers reads the same and fits the same. Nothing is read while the list is not
+   * on screen or not laid out: the list keeps its last fit, and a day it has not fitted draws
+   * "+N more" alone until it is shown.
+   */
+  syncMonthListFit(): void {
+    const drawn = this._host.isConnected() ? this.monthListDrawn : null;
+    // A list that scrolls lists every row, so there is nothing to fit: only what it has below what
+    // it shows, for its pill, which changes with its size as well as with its scroll.
+    if (this._monthListScrolls) {
+      this._watchMonthList();
+      if (!drawn) return;
+      this._writeMonthListMin();
+      this._syncMonthListScroll(drawn.day);
+      return;
+    }
+    this._watchMonthList();
+    if (!drawn) return;
+    this._writeMonthListMin();
+    if (drawn.count === 0) return;
+    const geometry = MonthListFit.measureMonthList(this._host.renderRoot(), this.monthListGrows);
+    if (!geometry) return;
+    const shown = MonthListFit.fitMonthList(geometry);
+    // A pick held in the list this render drew waits for this fit, the first made after it, and
+    // the next render rings its row or routes it behind "+N more" (`_syncSearchRing`).
+    const ring = this._host.searchRing();
+    const settlesRing = ring !== null && this._host.searchRingPending() && !ring.listFitted;
+    if (ring && settlesRing) ring.listFitted = true;
+    const fit = this.monthListFit;
+    if (fit?.day === drawn.day && fit.shown === shown) {
+      if (settlesRing) this._host.requestUpdate();
+      return;
+    }
+    Logger.debug(`Month list ${drawn.day}: ${shown} of ${drawn.count} events fit`);
+    this.monthListFit = { day: drawn.day, shown };
+    this._host.requestUpdate();
+  }
+
+  /**
+   * Whether a narrow month's list lists every event of its day and scrolls them in its room, under
+   * weeks that stay where they are, rather than listing the ones that fit and "+N more": in the
+   * overlay alone. There the card is all the screen shows, so the room under its weeks is all the
+   * list can have, and nothing outside the card scrolls for a scroll inside it to fight. On a
+   * dashboard the page scrolls, and a list that scrolled inside it would take the page's scroll
+   * wherever a finger landed on it.
+   */
+  private get _monthListScrolls(): boolean {
+    return this.drawsNarrowMonth && this._host.overlayFrame() !== undefined;
+  }
+
+  /**
+   * Brings a narrow month's list that scrolls to its top when it is drawn for another day, and
+   * counts what it has below what it shows.
+   *
+   * @param day - The day the list is drawn for, `YYYY-MM-DD`
+   */
+  private _syncMonthListScroll(day: string): void {
+    const box = this._monthListScroller;
+    if (!box) return;
+    if (this._monthListScrolledDay !== day) {
+      this._monthListScrolledDay = day;
+      box.scrollTop = 0;
+    }
+    this._countMonthListBelow(box, day);
+  }
+
+  /** A narrow month's list that scrolls, where one is drawn. */
+  private get _monthListScroller(): HTMLElement | null {
+    return this._host
+      .renderRoot()
+      .querySelector<HTMLElement>(
+        `.month-day-list > .month-day-list-rows.${MonthRender.MONTH_LIST_SCROLLS_CLASS}`,
+      );
+  }
+
+  /**
+   * Counts the events of a narrow month's list that scrolls that end below where its rows come to
+   * rest, the top of the room it keeps at its foot (its bottom padding), and draws its pill again
+   * where the count changed. A row cut there counts, as "+N more" on a dashboard counts every row
+   * it does not show whole, unless by a pixel or less, which rounding leaves. Read in the page's
+   * pixels, with the padding scaled to match, so a list read while the overlay grows counts as it
+   * will once it has.
+   *
+   * @param box - The list's rows' box
+   * @param day - The day it is drawn for
+   */
+  private _countMonthListBelow(box: HTMLElement, day: string): void {
+    const rect = box.getBoundingClientRect();
+    if (!(rect.height > 0)) return;
+    const laid = box.offsetHeight;
+    const scale = laid > 0 && Math.abs(rect.height - laid) >= 1 ? rect.height / laid : 1;
+    const rest = rect.bottom - MonthListFit.listFootPx(box) * scale;
+    // At its end nothing is below, however a fractional scroll rounds.
+    const atEnd = box.scrollTop >= box.scrollHeight - box.clientHeight - 1;
+    let count = 0;
+    for (const row of atEnd ? [] : box.querySelectorAll('td.event')) {
+      if (row.getBoundingClientRect().bottom > rest + 1) count += 1;
+    }
+    const known = this._monthListBelow;
+    if (known?.day === day && known.count === count) return;
+    this._monthListBelow = { day, count };
+    this._host.requestUpdate();
+  }
+
+  /** Counts a scrolling list's rows below anew as it scrolls. */
+  private readonly _onMonthListScroll = (ev: Event): void => {
+    const day = this.monthListDrawn?.day;
+    if (day && ev.currentTarget instanceof HTMLElement) {
+      this._countMonthListBelow(ev.currentTarget, day);
+    }
+  };
+
+  /**
+   * Scrolls a narrow month's list that scrolls down by most of what it shows, for its pill, so the
+   * row cut at its foot comes near its top; all the way where less than a row would be left. At
+   * once where the system asks for less motion.
+   */
+  private readonly _pageMonthList = (): void => {
+    const box = this._monthListScroller;
+    if (!box) return;
+    const shown = box.clientHeight - MonthListFit.listFootPx(box);
+    const step = Math.max(shown * 0.8, 1);
+    const left = box.scrollHeight - box.clientHeight - box.scrollTop;
+    box.scrollBy({
+      top: left - step < MONTH_LIST_PAGE_REST ? Math.max(left, step) : step,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  };
+
+  /**
+   * Whether a narrow month's list grows with its day under a cap, rather than taking a fixed room:
+   * never in a Sections slot, which the card fills (`MonthRender.monthNarrowGrows`).
+   */
+  get monthListGrows(): boolean {
+    return (
+      this.drawsNarrowMonth &&
+      !this._host.holdsSectionsSlot() &&
+      MonthRender.monthNarrowGrows(this._host.config())
+    );
+  }
+
+  /**
+   * Writes the least a narrow month's list may be on it (`MonthRender.MONTH_LIST_MIN_PROPERTY`),
+   * straight onto its style and only when it changed, as `_writeMonthFloors` writes a wide
+   * month's floors, so it costs no render. A list not laid out writes nothing and keeps what it
+   * had, or the stylesheet's estimate before the first.
+   */
+  private _writeMonthListMin(): void {
+    const list = this._host.renderRoot().querySelector<HTMLElement>('.month-day-list');
+    const least = list
+      ? MonthListFit.measureMonthListMin(this._host.renderRoot(), this._monthListParts)
+      : null;
+    if (!list || least === null) return;
+    const value = `${least}px`;
+    if (list.style.getPropertyValue(MonthRender.MONTH_LIST_MIN_PROPERTY) !== value) {
+      list.style.setProperty(MonthRender.MONTH_LIST_MIN_PROPERTY, value);
+    }
+  }
+
+  /**
+   * Watches what a narrow month's list is fitted from for a change of size: the staged rows, and
+   * the rows' box where it is the room. A list that grows under a cap leaves its box out, as that
+   * changes with every fit and sets nothing. A list that scrolls stages nothing, and its box and
+   * the rows in it are watched instead, for the count its pill shows (`_countMonthListBelow`).
+   * Re-aimed whenever those are other elements, as after a day without events or a switch of form;
+   * no list, no watch.
+   *
+   * A growing list's room is its cap, which no box here follows. A cap that clamps the card, or
+   * stops clamping it, resizes the card, which the card's own resize observer hears
+   * (`_startWidthObserver`); one in a viewport unit moves with the viewport, so the list also
+   * listens for the window's resize while it grows. A cap a CSS variable moves without resizing
+   * anything is fitted again on the next render, which reads it afresh; nothing polls for it.
+   */
+  private _watchMonthList(): void {
+    const targets: Element[] = [];
+    if (this._host.isConnected() && this.monthListDrawn) {
+      const staged = this._host
+        .renderRoot()
+        .querySelector(`.${MonthRender.MONTH_LIST_PROBE_CLASS} > .month-day-table`);
+      const box = this.monthListGrows
+        ? null
+        : this._host.renderRoot().querySelector('.month-day-list > .month-day-list-rows');
+      const rows = this._monthListScrolls ? box?.querySelector(':scope > .month-day-table') : null;
+      if (staged) targets.push(staged);
+      if (box) targets.push(box);
+      if (rows) targets.push(rows);
+    }
+    const grows = targets.length > 0 && this.monthListGrows;
+    if (
+      targets.length === this._monthListWatched.length &&
+      targets.every((target, index) => target === this._monthListWatched[index]) &&
+      grows === this._monthListViewportWatched
+    ) {
+      return;
+    }
+    this.stopMonthList();
+    this._monthListWatched = targets;
+    if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
+    this._monthListWatch = new ResizeObserver(() => this.syncMonthListFit());
+    for (const target of targets) this._monthListWatch.observe(target);
+    if (grows) {
+      window.addEventListener('resize', this._onMonthListViewport);
+      this._monthListViewportWatched = true;
+    }
+  }
+
+  /** Stops watching a narrow month's list, and the viewport for it, leaving its fit. */
+  stopMonthList(): void {
+    this._monthListWatch?.disconnect();
+    this._monthListWatch = null;
+    this._monthListWatched = [];
+    if (this._monthListViewportWatched) {
+      window.removeEventListener('resize', this._onMonthListViewport);
+      this._monthListViewportWatched = false;
+    }
+  }
+
+  /**
+   * The row or "+N more" of a narrow month's list that has focus, or null: anything focused in
+   * its rows' box, which a new fit can take away.
+   */
+  focusedMonthListPart(): HTMLElement | null {
+    const active = this._host.focusedInCard();
+    return active instanceof HTMLElement && active.closest('.month-day-list > .month-day-list-rows')
+      ? active
+      : null;
+  }
+
+  /**
+   * Whether the render just made took away the row or "+N more" of a narrow month's list that had
+   * focus, leaving focus nowhere in the card, as a new fit or a to-do that leaves can; and whether
+   * the list still lists the day it did then. Read before the to-dos' rows play, which put back a
+   * copy of a row that left.
+   *
+   * @returns Null where it was not taken
+   */
+  monthListFocusTaken(): { readonly sameDay: boolean } | null {
+    const before = this.monthListFocus;
+    this.monthListFocus = null;
+    if (!before || before.part.isConnected || this._host.shadowRoot()?.activeElement) return null;
+    return { sameDay: before.day !== null && before.day === this.monthListDrawn?.day };
+  }
+
+  /**
+   * Gives focus a place to go once the render just made took away the row or "+N more" of a narrow
+   * month's list that had it (`monthListFocusTaken`): the list's "+N more", which now stands for
+   * that row, else the selected day's cell, without scrolling. Nothing when anything in the card
+   * holds focus, as a to-do's chain may have given it on the day still listed (spec §13.3).
+   */
+  keepMonthListFocus(): void {
+    if (this._host.shadowRoot()?.activeElement) return;
+    const more = this._host
+      .renderRoot()
+      .querySelector<HTMLElement>('.month-day-list > .month-day-list-rows > .month-day-list-more');
+    const target =
+      more ?? (this.drawsNarrowMonth ? this.monthCellFor(this.monthSelectedDay()) : null);
+    target?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Decides the month's form at the card's width: narrow below `month → min_day_width` a day,
+   * wide again only once a day is `MONTH_NARROW_HYSTERESIS` past it (`MonthDay.monthNarrowAt`).
+   * Its own state, apart from shedding columns and from List's fallback, neither of which a
+   * month uses. Decided whatever the view, so a switch to month draws the form the width asks
+   * for at once; and from the card's width alone, which its content does not set, so the form
+   * cannot feed back into the width it was decided from.
+   *
+   * @param widthPx - The card's width, or the width last measured
+   * @returns Whether the form changed
+   */
+  syncMonthForm(widthPx: number | null = this._monthWidthPx): boolean {
+    this._monthWidthPx = widthPx;
+    if (widthPx === null) return false;
+    const weekNumbers =
+      ViewConfig.resolveViewOption(this._host.config(), 'show_week_numbers', 'month') !== null;
+    const dayWidth = MonthDay.monthDayWidth(widthPx, weekNumbers);
+    const next = MonthDay.monthNarrowAt(
+      dayWidth,
+      ViewConfig.resolveMonthOption(this._host.config(), 'min_day_width'),
+      this.monthNarrow,
+    );
+    if (next === this.monthNarrow) return false;
+    Logger.debug(`Month ${next ? 'narrow' : 'wide'} at ${Math.round(widthPx)}px`);
+    this._holdMonthFocus();
+    this.monthNarrow = next;
+    return true;
+  }
+
+  /**
+   * Notes the day of the month's part that holds focus as its form is about to change, which
+   * draws every part afresh: a day's cell, a wide day's line or "+N more", or anything in a narrow
+   * month's list, which belongs to the day selected. That day becomes the tab stop, and its cell
+   * takes focus once the new form is drawn (`keepMonthFormFocus`). Nothing when focus is anywhere
+   * else, in the card or out of it.
+   */
+  private _holdMonthFocus(): void {
+    if (this._host.effectiveView() !== 'month') return;
+    const active = this._host.focusedInCard();
+    if (!(active instanceof HTMLElement)) return;
+    let day: Date | null = null;
+    const cell = Activation.monthCellOn(active);
+    if (cell !== undefined) {
+      day = new Date(cell);
+    } else if (active.closest('.month-day-list')) {
+      day = this.monthSelectedDay();
+    } else if (active.closest('.month-container')) {
+      const key = MonthRender.monthItemDay(active.id);
+      day = key === null ? null : Paging.pageStart(key);
+    }
+    if (day === null) return;
+    this.monthFocusDay = FormatUtils.getLocalDateKey(day);
+    this._monthFormFocus = true;
+  }
+
+  /**
+   * Gives focus to the cell of the day whose part held it as the month's form changed
+   * (`_holdMonthFocus`), where the new form's render left focus nowhere in the card. The cell is
+   * drawn in either form, as the rows are the same six weeks. Called after every update.
+   */
+  keepMonthFormFocus(): void {
+    if (!this._monthFormFocus) return;
+    this._monthFormFocus = false;
+    if (this._host.effectiveView() !== 'month' || this.monthFocusDay === null) return;
+    if (this._host.focusedInCard()) return;
+    this.monthCellFor(Paging.pageStart(this.monthFocusDay))?.focus({ preventScroll: true });
+  }
+
+  /** Whether the card draws a narrow month now. */
+  get drawsNarrowMonth(): boolean {
+    return this._host.effectiveView() === 'month' && this.monthNarrow;
+  }
+
+  /**
+   * Whether a Month day's rows draw the day line, the Day Panel's and the Day List's: as List
+   * resolves it, list: before the top level, since their rows are List's (month: is never read
+   * for it), whichever layout opened the panel; on a card with lists alone, which reads nothing to
+   * say so otherwise.
+   */
+  get monthDayLine(): boolean {
+    return (
+      this._host.todoSetup().kind !== 'none' &&
+      DayLine.drawsDayLine(this._host.rawConfig(), 'list', this._host.todoSetup())
+    );
+  }
+
+  /**
+   * The day a narrow month lists under its weeks: the one selected on the page shown, else the
+   * page's own (`MonthDay.selectedMonthDay`).
+   *
+   * @param now - The current moment
+   * @returns The day, at local midnight
+   */
+  monthSelectedDay(now: Date = new Date()): Date {
+    return MonthDay.selectedMonthDay(
+      this.headingSelection ?? this.monthSelection,
+      this._host.pageShown(),
+      this.monthRowsStart(this._host.pageShown(), now),
+      now,
+      this.monthOwnDay(this._host.pageShown(), now),
+      this.monthPageDays,
+    );
+  }
+
+  /**
+   * The day a month page lists by itself on a narrow month, with nothing selected: at home,
+   * Month's home day (`monthHomeDay`), the start date or today, so the card opens, and Home
+   * returns, on the day it is configured to start; on any other page, today where it falls in the
+   * month the heading names, else that month's 1st, or under `month → start: week` today where
+   * the page holds it, else its first day (`MonthDay.defaultMonthDay`).
+   *
+   * @param page - First day of the page, or null for home
+   * @param now - The current moment
+   * @returns The day, at local midnight
+   */
+  monthOwnDay(page: string | null, now: Date): Date {
+    return page === null
+      ? this.monthHomeDay(now)
+      : MonthDay.defaultMonthDay(
+          this.monthRowsStart(page, now),
+          now,
+          this.monthStartsAtWeek ? this.monthPageDays : undefined,
+        );
+  }
+
+  /**
+   * Whether Reset would clear a visible Wide Month mark or change the day Narrow Month lists.
+   */
+  get monthSelectionAway(): boolean {
+    if (this.headingSelection === null && this.monthSelection === null) return false;
+    if (this._host.effectiveView() !== 'month') return false;
+    const now = new Date();
+    if (!this.drawsNarrowMonth) {
+      const picked = this.headingDayOnPage(this._host.pageShown(), now);
+      return (
+        picked !== null &&
+        !(Zone.sameDay(picked, now) && isTileIndicator(this._host.effectiveConfig()))
+      );
+    }
+    const own = this.monthOwnDay(this._host.pageShown(), now);
+    return this.monthSelectedDay(now).getTime() !== own.getTime();
+  }
+
+  /** The heading pick belongs to the page only while the page still includes it. */
+  headingDayOnPage(page: string | null, now: Date): Date | null {
+    if (this.headingSelection === null) return null;
+    const { start, days } = this._host.pageRange(page, now);
+    return MonthDay.selectionOnPage(this.headingSelection, page, start, now, days);
+  }
+
+  /**
+   * Selects a narrow month's day for a tap on it. Selecting is all a tap on a day does there:
+   * adding is the toolbar's add, dated on the day selected, and `day_tap_action` the list's.
+   *
+   * @param timestamp - The day, any moment of it
+   */
+  selectMonthDay(timestamp: number): void {
+    if (this._host.isBeingEdited()) return;
+    this.headingSelection = null;
+    this.monthSelection = MonthDay.monthSelectionOf(new Date(timestamp), this._host.pageShown());
+    this.monthFocusDay = FormatUtils.getLocalDateKey(new Date(timestamp));
+    Logger.debug(`Month: selected ${this.monthSelection.day}`);
+    this._host.requestUpdate();
+  }
+
+  /**
+   * What a narrow month draws besides its weeks: the day selected, and every day's events as
+   * the day model lists them, which its capsules count and its list draws, as many of the selected
+   * day's as the card last fitted to the list's room (`monthListFit`), or all of them in a list
+   * that scrolls (`_monthListScrolls`). The selected day's list rings the event a search picked,
+   * where it holds it. Undefined for a wide month.
+   *
+   * @param rowsStart - The page's first row's first day
+   * @param ring - The event a pick rings on this page, or null
+   * @returns The narrow form's options; where the ring is drawn, in the list, behind its
+   *   "+N more", or not yet known while the list waits for its fit; and the day the list is drawn
+   *   for, with how many events it holds; or undefined
+   */
+  monthNarrowView(
+    rowsStart: Date,
+    ring: Search.RingTarget | null,
+  ):
+    | {
+        narrow: MonthRender.MonthNarrow;
+        ringed: boolean;
+        behindMore: boolean;
+        ringPending: boolean;
+        list: { day: string; count: number };
+      }
+    | undefined {
+    if (!this.drawsNarrowMonth) return undefined;
+    const selected = this.monthSelectedDay();
+    const dayLists = MonthDay.monthDayLists(
+      this._host.shownEvents(),
+      this._host.effectiveConfig(),
+      rowsStart,
+      this.monthPageDays,
+      this._host.effectiveLanguage(),
+      this._host.hass(),
+    );
+    const index = FormatUtils.getCalendarDayDiff(rowsStart, selected);
+    const day = FormatUtils.getLocalDateKey(selected);
+    const dayTodos = this._host.todosOn(rowsStart, dayLists.length);
+    // The day's to-dos are listed after its events, by the same fit (spec §4.6).
+    const todos = dayTodos?.[index];
+    const count = (dayLists[index] ?? []).length + (todoLeaves(todos)?.count(todos) ?? 0);
+    const listed = ring ? Search.ringRows(dayLists[index] ?? [], ring) : null;
+    const found = listed?.found ?? false;
+    // The rows the card fitted to this day, else none until it has; a pick past them is behind
+    // "+N more", which opens the day's panel to ring it there. A pick waits for a fit made after
+    // it, even on a day fitted before, since the fit its render was drawn from may be about to
+    // change (`syncMonthListFit`).
+    const scrolls = this._monthListScrolls;
+    const shown = scrolls
+      ? count
+      : this.monthListFit?.day === day
+        ? this.monthListFit.shown
+        : undefined;
+    this._host.setMonthListShownDrawn({ day, shown });
+    // A list that scrolls holds every row from its first render, so a pick waits for nothing.
+    const waits = !scrolls && this._host.searchRing()?.listFitted === false;
+    const pending = (shown === undefined || waits) && count > 0;
+    const at = listed ? listed.rows.findIndex((event) => event._searchRing === true) : -1;
+    return {
+      narrow: {
+        selected,
+        dayLists: listed
+          ? dayLists.map((list, each) => (each === index ? listed.rows : list))
+          : dayLists,
+        dayTodos,
+        weatherForecasts: this._host.weatherForecasts(),
+        dayAdd: this._host.dayAddButtons(),
+        shown,
+        scroll: scrolls
+          ? {
+              below: this._monthListBelow?.day === day ? this._monthListBelow.count : 0,
+              scrolled: this._onMonthListScroll,
+              page: this._pageMonthList,
+            }
+          : undefined,
+        more: (moreDay, button) => this._host.openDayPanel(moreDay, button, false, true),
+        todoRows: this._host.todoAxis() ? { line: this.monthDayLine } : undefined,
+      },
+      ringed: found && !pending && at < Math.min(shown ?? 0, count),
+      behindMore: found && !pending && at >= Math.min(shown ?? 0, count),
+      ringPending: found && pending,
+      list: { day, count },
+    };
+  }
+
+  /**
+   * The day whose cell is a month's one tab stop (`tabindex="0"`): the day the keyboard, a tap or
+   * a pick last put it on while that day is among the rows, else the narrow form's selected
+   * day, else today where the rows show it, else the 1st of the month the header names, or under
+   * `month → start: week` the page's first day.
+   *
+   * @param rowsStart - The page's first row's first day
+   * @param now - The current moment
+   * @returns The day, at local midnight
+   */
+  monthTabStop(rowsStart: Date, now: Date = new Date()): Date {
+    const range = { start: rowsStart, days: this.monthPageDays };
+    if (this.monthFocusDay !== null) {
+      const day = Paging.pageStart(this.monthFocusDay);
+      if (Paging.rangeContains(range, day)) return day;
+    }
+    if (this.drawsNarrowMonth) return this.monthSelectedDay(now);
+    const picked = this.headingDayOnPage(this._host.pageShown(), now);
+    if (picked !== null) return picked;
+    const today = Dates.startOfDay(now);
+    if (Paging.rangeContains(range, today)) return today;
+    return this.monthStartsAtWeek ? Dates.startOfDay(rowsStart) : Paging.majorityMonth(range);
+  }
+
+  /**
+   * A month day's cell, as drawn now, in either form.
+   *
+   * @param day - The day, any moment of it
+   * @returns Its cell, or null where the rows drawn do not hold it
+   */
+  monthCellFor(day: Date): HTMLElement | null {
+    const timestamp = Dates.startOfDay(day).getTime();
+    const cells = this._host
+      .renderRoot()
+      .querySelectorAll<HTMLElement>('.month-container .month-day');
+    return Array.from(cells).find((cell) => Activation.monthCellOn(cell) === timestamp) ?? null;
+  }
+
+  /**
+   * Moves a month's keyboard focus to a day: its cell becomes the tab stop and takes focus once
+   * drawn (`syncMonthFocus`). A day past the rows drawn pages to its month's weeks first, as the
+   * date navigation's arrows would, and so does any day where the key pages a month, though the
+   * day is drawn beside the month shown. Under `month → start: week` it pages by whole pages from
+   * the one asked for, to the one holding the day. Only where the card pages: with the date
+   * navigation, and not while it is being edited. Elsewhere focus moves only to a day drawn, and
+   * otherwise stays where it is.
+   *
+   * @param day - The day, at local midnight
+   * @param toItsMonth - Whether to page to the day's month even where its rows are drawn
+   */
+  private _moveMonthFocus(day: Date, toItsMonth = false): void {
+    const from = this._host.pageRange(this._host.pageRequested());
+    const drawn = Paging.rangeContains(from, day);
+    if (toItsMonth || !drawn) {
+      if (this._host.wantsNavigation() && !this._host.isBeingEdited()) {
+        this._host.goToPage(
+          this.monthStartsAtWeek
+            ? Paging.pageContaining(day, from, from.days)
+            : Zone.at(Zone.year(day), Zone.month(day), 1),
+        );
+      } else if (!drawn) {
+        return;
+      }
+    }
+    this.monthFocusDay = FormatUtils.getLocalDateKey(day);
+    this.monthFocusPending = true;
+    this._host.requestUpdate();
+  }
+
+  /**
+   * Puts focus on a month's tab stop once a key has moved it there and the page holding it is
+   * drawn. Only while focus is still in the month: a key that paged leaves focus on a cell of the
+   * page it left until the new one arrives, and focus taken elsewhere meanwhile stays there.
+   * Called after every update.
+   */
+  syncMonthFocus(): void {
+    if (!this.monthFocusPending) return;
+    if (this._host.effectiveView() !== 'month' || this.monthFocusDay === null) {
+      this.monthFocusPending = false;
+      return;
+    }
+    if (this._host.pageRequested() !== this._host.pageShown() || this._host.isInitialLoad()) return;
+    const cell = this.monthCellFor(Paging.pageStart(this.monthFocusDay));
+    if (!cell) return;
+    this.monthFocusPending = false;
+    const active = this._host.focusedInCard();
+    if (active !== cell && !(active instanceof Element && active.closest('.month-container'))) {
+      return;
+    }
+    cell.focus();
+  }
+
+  /**
+   * The keys of a month's grid, on a focused day's cell: the arrows move a day or a week, mirrored
+   * reading right to left, Home and End to the ends of the cell's week, and Page Up and Page Down
+   * page to the month before or after the one the heading names (`majorityMonth`), to the cell's
+   * date there where it has one, else its last day. Counted from the heading rather than from the
+   * cell, since six rows draw days of the months either side: a step from the cell would land on
+   * a date already drawn, and the month would not move. Under `month → start: week` they page by
+   * a whole page instead, to the same weekday in the same row. A day past the rows drawn pages
+   * there (`_moveMonthFocus`). Enter opens a wide month day's panel and selects a narrow
+   * one, on its keydown; Space does on its keyup, as a native button does, so a panel it opened
+   * never takes the keyup as a press on what it focused (`_handleKeyUp`). A key with a modifier,
+   * and any key on anything but a cell, is left alone, so Home Assistant's own shortcuts work
+   * everywhere else.
+   *
+   * @param ev - A keydown bubbling to `ha-card`
+   * @returns True when the key was the month's, and was consumed
+   */
+  handleMonthKeyDown(ev: KeyboardEvent): boolean {
+    if (this._host.effectiveView() !== 'month' || ev.defaultPrevented) return false;
+    const timestamp = Activation.monthCellOn(ev.target);
+    if (timestamp === undefined) return false;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return false;
+    const pages = ev.key === 'PageUp' || ev.key === 'PageDown';
+    if (pages && !this._host.wantsNavigation()) return false;
+
+    const day = new Date(timestamp);
+    const monthAway = (months: number): Date => {
+      if (this.monthStartsAtWeek) return Dates.addDays(day, months * this.monthPageDays);
+      const named = Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()));
+      return MonthDay.dayInMonth(day, Zone.year(named), Zone.month(named) + months);
+    };
+    const target = pages
+      ? monthAway(ev.key === 'PageUp' ? -1 : 1)
+      : MonthDay.monthGridDay(
+          day,
+          ev.key,
+          this._host.firstDayOfWeek(),
+          this._host.cardRightToLeft(),
+        );
+
+    if (target === null && ev.key !== 'Enter' && ev.key !== ' ') return false;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (target !== null) {
+      this._moveMonthFocus(target, pages);
+    } else if (!ev.repeat) {
+      if (ev.key === ' ') this._host.setSpaceArmedOn(ev.target);
+      else this.activateMonthCell(timestamp, ev.target as HTMLElement);
+    }
+    return true;
+  }
+
+  /**
+   * What Enter and Space, or assistive technology's click, do on a month day's cell: open a wide
+   * month's day in its panel, or select a narrow month's day.
+   *
+   * @param timestamp - The day's local midnight
+   * @param cell - Its cell, which focus comes back to
+   */
+  activateMonthCell(timestamp: number, cell: HTMLElement): void {
+    if (this.drawsNarrowMonth) {
+      this.selectMonthDay(timestamp);
+    } else {
+      this._host.openDayPanel(new Date(timestamp), cell);
+    }
+  }
+}
