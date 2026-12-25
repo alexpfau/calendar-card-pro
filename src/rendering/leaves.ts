@@ -2272,10 +2272,13 @@ export function renderAccentBar(): TemplateResult {
  * half from `--calendar-card-today-indicator-shift`, which the stylesheet turns around there.
  * Unset, as in every left-to-right card, it is the -50% this always was.
  *
- * @param position Position in CSS-like syntax ("x y" format)
+ * @param written Position in CSS-like syntax ("x y" format), as configured
  * @returns Style object with positioning properties
  */
-function parseIndicatorPosition(position: string): Record<string, string> {
+function parseIndicatorPosition(written: unknown): Record<string, string> {
+  // YAML's `today_indicator_position:` with nothing after it is no position.
+  const position =
+    typeof written === 'string' ? written : Config.DEFAULT_CONFIG.today_indicator_position;
   const positionStyles: Record<string, string> = {
     position: 'absolute',
     transform: 'translate(var(--calendar-card-today-indicator-shift, -50%), -50%)',

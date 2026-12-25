@@ -206,10 +206,10 @@ afterEach(async () => {
 });
 
 describe('the card configuration version', () => {
-  it('draws only an update notice and starts no Home Assistant requests for version 8', async () => {
+  it('draws only an update notice and starts no Home Assistant requests for a newer version', async () => {
     const ha = homeAssistant({ 'calendar.anna': [at(DAY, 14, 'Anna swim')] });
     const card = attach(ha.hass, {
-      config_version: 8,
+      config_version: 9,
       title: 'Calendar title',
       todo_lists: ['todo.chores'],
       weather: { entity: 'weather.home' },
@@ -243,7 +243,7 @@ describe('the card configuration version', () => {
     await settleFor(card, 100);
     expect(drawn(card)).toEqual(['Anna swim']);
 
-    card.setConfig({ ...config, config_version: 8 });
+    card.setConfig({ ...config, config_version: 9 });
     await settleFor(card, 2 * Live.DISCONNECT_LINGER);
     expect(card.shadowRoot!.querySelector('.error')!.textContent).toContain(
       'Update Calendar Card Pro',

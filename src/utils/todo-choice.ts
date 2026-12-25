@@ -1,7 +1,6 @@
 /**
  * What a device chose for a card's to-dos, remembered per card in a key of its own:
- * `calendar_card_pro_todo_choice`, beside the legacy `calendar_card_pro_view_choice`
- * (`view-choice.ts`), which a card with lists still writes its layout and hidden calendars to and
+ * {@link TODO_CHOICE_STORAGE_KEY}, beside `view-choice.ts`'s, which a card with lists still writes its layout and hidden calendars to and
  * which this module never touches.
  *
  * Written only on a viewer's explicit choice, never while a card hydrates, restores, resizes or
@@ -12,13 +11,15 @@
  * keeps every member of an entry it does not know.
  */
 
+import { hasOwn, isConfigBlock } from './helpers';
 import { type ChoiceStorage, deviceStorage } from './view-choice';
 import type { TodoSortOrder } from '../config/types';
 import { fixedSidebarWidth } from '../todos/sidebar-width';
 
 /** The key, shared by every card with lists on every dashboard of this device. */
-export const TODO_CHOICE_STORAGE_KEY = 'calendar_card_pro_todo_choice';
-const WIDTH_STORAGE_KEY = 'calendar_card_pro_sidebar_width';
+export const TODO_CHOICE_STORAGE_KEY = 'calendar_card_pro_todo_choice_v8';
+/** The key of the sidebar's widths, by the page's path and the card together. */
+export const WIDTH_STORAGE_KEY = 'calendar_card_pro_sidebar_width_v8';
 
 /** Explicit list-page sort choices, keyed by to-do entity ID. */
 export type TodoListSorts = Readonly<Partial<Record<string, TodoSortOrder>>>;
@@ -68,9 +69,15 @@ function readEntries(storage: ChoiceStorage | null, storageKey: string): Entries
     const text = storage?.getItem(storageKey);
     if (text === null) return {};
     const parsed = JSON.parse(text!) as { version?: unknown; choices?: unknown };
-    return parsed.version === 1 && typeof parsed.choices === 'object' && parsed.choices
-      ? (parsed.choices as Entries)
-      : undefined;
+    if (parsed.version !== 1 || !isConfigBlock(parsed.choices)) return undefined;
+    // An entry that is no record says nothing, and one without a time is the oldest.
+    return Object.fromEntries(
+      Object.entries(parsed.choices).flatMap(([key, entry]) =>
+        isConfigBlock(entry)
+          ? [[key, { ...entry, at: typeof entry.at === 'number' ? entry.at : 0 }]]
+          : [],
+      ),
+    );
   } catch {
     return undefined;
   }
@@ -91,7 +98,9 @@ export function readTodoChoice(
 ): TodoChoice {
   const entry = readEntries(storage, TODO_CHOICE_STORAGE_KEY)?.[fingerprint] ?? {};
   return Object.fromEntries(
-    Object.entries(entry).filter(([key, value]) => members[key as keyof TodoChoice]?.(value)),
+    Object.entries(entry).filter(
+      ([key, value]) => hasOwn(members, key) && members[key as keyof TodoChoice]?.(value),
+    ),
   ) as TodoChoice;
 }
 
@@ -113,53 +122,6 @@ export function writeTodoChoice(
   now: number = Date.now(),
 ): boolean {
   return writeChoice(fingerprint, patch, storage, now, TODO_CHOICE_STORAGE_KEY);
-}
-
-/**
- * Carries a card's to-do choice, and its sidebar width, from one fingerprint to another once, as
- * `view-choice.ts` › `importChoice` carries the rest (backlog item 821): the lists the filter
- * hides keep their ids and gain their profiles' keys. The old entry is moved, not copied. Nothing
- * is carried where the new one already holds an entry, or the old one holds none, or storage holds
- * what this build cannot read.
- *
- * @param from - The old fingerprint, and the old width key
- * @param to - The new fingerprint, and the new width key
- * @param successors - Each old filter key's successors
- * @param storage - Where choices are kept
- * @param now - The time of the import
- */
-export function importTodoChoice(
-  from: { readonly fingerprint: string; readonly widthKey?: string },
-  to: { readonly fingerprint: string; readonly widthKey?: string },
-  successors: Readonly<Record<string, ReadonlyArray<string>>>,
-  storage: ChoiceStorage | null = deviceStorage(),
-  now: number = Date.now(),
-): void {
-  const carry = (fromKey: string, toKey: string, storageKey: string, map: boolean) => {
-    if (fromKey === toKey) return;
-    const entries = readEntries(storage, storageKey);
-    const old = entries?.[fromKey];
-    if (!entries || !old) return;
-    // Moved, not copied, so a Reset made afterwards is never undone by carrying it again.
-    writeChoice(fromKey, null, storage, now, storageKey);
-    if (Object.prototype.hasOwnProperty.call(entries, toKey)) return;
-    const entry: Record<string, unknown> = { ...old };
-    delete entry.at;
-    if (map && Array.isArray(old.hiddenLists)) {
-      entry.hiddenLists = [
-        ...new Set(
-          (old.hiddenLists as unknown[])
-            .filter((id): id is string => typeof id === 'string')
-            .flatMap((id) => [...(successors[id] ?? []), id]),
-        ),
-      ];
-    }
-    writeChoice(toKey, entry, storage, now, storageKey);
-  };
-  carry(from.fingerprint, to.fingerprint, TODO_CHOICE_STORAGE_KEY, true);
-  if (from.widthKey !== undefined && to.widthKey !== undefined) {
-    carry(from.widthKey, to.widthKey, WIDTH_STORAGE_KEY, false);
-  }
 }
 
 /** Reads a width separately so its view scope and retention do not change other choices. */
