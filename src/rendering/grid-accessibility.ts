@@ -28,7 +28,7 @@ import * as Zone from '../utils/zone';
  * @param hass - Home Assistant instance
  * @returns The names, each once
  */
-function eventNames(
+export function eventNames(
   event: Types.CalendarEventData,
   parts: EventContentParts,
   config: Types.Config,
