@@ -15,7 +15,7 @@ import * as Profiles from '../config/profiles';
 import type { CalendarEventData, Config, EntityConfig } from '../config/types';
 import { type WideAsk, WideEvents } from '../interaction/wide-events';
 import { reachesFullDay } from '../utils/dates';
-import { calendarEntityIds, processEvents } from '../utils/events';
+import { calendarEntityIds, getCacheDuration, processEvents } from '../utils/events';
 import * as Visibility from '../utils/visibility';
 import * as Zone from '../utils/zone';
 
@@ -85,6 +85,8 @@ export class YearEvents {
   /** What of the year shown matches the card's calendars, and what it was matched from. */
   private _matched?: { version: number; config: Config; events: CalendarEventData[] };
   private _timer: ReturnType<typeof setTimeout> | undefined;
+  /** Lets the years go once nobody has looked at them for as long as they stay good. */
+  private _drop: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * Shows a year: draws on it from memory while it still describes the calendars, asks for it anew
@@ -94,6 +96,7 @@ export class YearEvents {
    * @param now - The current moment, in epoch milliseconds
    */
   show(ask: YearAsk, now: number = Date.now()): void {
+    clearTimeout(this._drop);
     const key = [ask.window.key, ...calendarEntityIds(ask.config.entities)].join('\u0000');
     const known = this._years.get(key);
     const load = known ?? new WideEvents(() => this._shown?.load === load && this._heard());
@@ -155,11 +158,26 @@ export class YearEvents {
     if (later.length > 0) this._timer = setTimeout(() => this.changed(), Math.min(...later));
   }
 
-  /** Lets go of the year shown, as the card leaves Year or the page. The years stay in memory. */
+  /** Lets go of the year shown, as the card leaves Year or the page. The years rest ({@link rest}). */
   leave(): void {
     clearTimeout(this._timer);
     this._timer = undefined;
+    this.rest();
     this._shown = undefined;
+  }
+
+  /**
+   * Nobody looks at the year now: the card left Year, or the page went to the background. After the
+   * card's refresh interval the years go from memory, since from then on they would be asked for
+   * again anyway. Showing one before that keeps them.
+   */
+  rest(): void {
+    if (!this._shown) return;
+    clearTimeout(this._drop);
+    this._drop = setTimeout(() => {
+      this._years.clear();
+      this._shown = this._matched = undefined;
+    }, getCacheDuration(this._shown.ask.config));
   }
 
   /** Whether a calendar the year draws has still to answer for the first time. */

@@ -233,6 +233,25 @@ it('asks for nothing once Year is left', async () => {
   expect([asked, years.events(viewer())]).toEqual([[], []]);
 });
 
+it('lets the years go once nobody has looked for the refresh interval, and not before', async () => {
+  const config = configOf('calendar.family');
+  const back = async (minutes: number) => {
+    await vi.advanceTimersByTimeAsync(minutes * MINUTE);
+    show(config);
+    return asked.splice(0).length;
+  };
+  const interval = config.refresh_interval;
+  show(config);
+  await answerAll();
+  years.leave();
+  expect(await back(interval - 1), 'back in time').toBe(0);
+  years.rest();
+  await vi.advanceTimersByTimeAsync((interval + 1) * MINUTE);
+  expect(years.events(viewer()), 'in the background for longer').toEqual([]);
+  expect(await back(0)).toBe(1);
+  expect(years.loading, 'as a first load, with nothing kept').toBe(true);
+});
+
 it('takes sources by calendar or by profile', () => {
   const entry = { entity: 'calendar.a', _ownerId: 'anna' } as EntityConfig;
   expect([undefined, [], ['calendar.a'], ['anna']].map((of) => isSource(entry, of))).toEqual(

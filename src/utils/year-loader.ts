@@ -4,7 +4,13 @@
  */
 
 import { fullDaySpan, getLocalDateKey, reachesFullDay } from './dates';
-import { calendarEntityIds, entryOf, groupEventsByDay, processEvents } from './events';
+import {
+  calendarEntityIds,
+  entryOf,
+  getCacheDuration,
+  groupEventsByDay,
+  processEvents,
+} from './events';
 import { resolveBannerRuns } from './grid';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
@@ -30,6 +36,7 @@ const cardKit = () => ({
   entryHidden,
   entryOf,
   fullDaySpan,
+  getCacheDuration,
   getLocalDateKey,
   groupEventsByDay,
   processEvents,
