@@ -2397,7 +2397,9 @@ Six things are easy to get wrong:
   which answers what a layout draws, and name a YAML path only through `yamlLine`. A line no page
   shows, for all of Agenda or for a mode without a page, has to survive every save;
   `tests/editor-layout-lines.test.ts` and `tests/editor-saves-v8.test.ts` hold both over every card
-  in the corpus, and `tests/editor-opens-v8.test.ts` that opening a card sends nothing.
+  in the corpus, and `tests/editor-opens-v8.test.ts` that opening a card sends nothing. An edit in
+  one mode goes through `one-mode.ts` › `inMode`, never through a path built by hand: seen in a mode,
+  the block of its view holds that mode's lines alone, and every rule for a page works on it as is.
 - **Minimizing must not eat what the user wrote.** One rule (`value.ts` › `stripBlock`): a line the
   YAML already holds stays exactly as written, an empty or a rejected one included, so a later
   default change cannot move the card; a line the write changed goes only where the card would draw

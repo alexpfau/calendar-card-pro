@@ -329,7 +329,9 @@ function stripLayoutWeather(
   const held = Helpers.isConfigBlock(authored) ? authored.weather : undefined;
   if (Object.keys(weather).length === 0) return undefined;
   const shared = sharedWeather(config, view);
-  if (shared !== undefined && !Helpers.isConfigBlock(held)) {
+  // An empty line of its own already keeps the shared forecast out, so none of it comes along.
+  const inherits = !Helpers.isConfigBlock(authored) || !Helpers.hasOwn(authored, 'weather');
+  if (shared !== undefined && inherits) {
     const whole = Config.mergeConfig(shared, weather);
     return deepEqual(whole, shared) ? undefined : whole;
   }
@@ -392,6 +394,21 @@ const BLOCK_STRIPPERS: Readonly<
   grid: stripTimeGridDefaults,
   month: stripMonthDefaults,
 };
+
+/**
+ * A layout's block as it is stored after a change to it: the lines the YAML holds, and of the
+ * changed ones those its save keeps ({@link toStoredConfig}).
+ *
+ * @param config - Merged configuration, the block in it
+ * @param view - The layout
+ * @param authored - The block as the YAML holds it
+ * @returns The block to store, or `undefined` for none
+ */
+export const storedBlock = (
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
+  authored?: unknown,
+): Record<string, unknown> | undefined => BLOCK_STRIPPERS[view](config, authored);
 
 /**
  * Removes the config keys that v3.0.0 deleted from the runtime.
@@ -515,7 +532,8 @@ export function toStoredConfig(
   const blocks = ViewConfig.VIEWS.flatMap((view) => {
     const blockKey = ViewConfig.viewBlockFor(view)?.blockKey;
     if (blockKey === undefined) return [];
-    const block = BLOCK_STRIPPERS[view](config, authored?.[blockKey]);
+    const before = authored && LayoutLines.writtenBefore(asRaw(config), authored, view);
+    const block = BLOCK_STRIPPERS[view](config, before);
     delete draft[blockKey];
     return [[blockKey, block] as const];
   });
