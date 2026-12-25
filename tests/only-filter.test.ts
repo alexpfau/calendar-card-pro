@@ -571,13 +571,12 @@ describe('Only', () => {
     expect(all).toBeGreaterThan(0);
     expect($(first, '.legend-button')).not.toBeNull();
     expect($(first, '.legend-chip')).toBeNull();
-    const fingerprint = (first as unknown as { _configFingerprint: string })._configFingerprint;
     first.remove();
 
     const profiles = (first as unknown as { config: { _profiles: { profiles: { id: string }[] } } })
       .config._profiles.profiles;
     const only = `profile:${profiles[0].id}`;
-    expect(writeOnly(fingerprint, only)).toBe(true);
+    expect(writeOnly(choiceKey({ type: 'custom:calendar-card-pro', ...plain }), only)).toBe(true);
     const again = await mount(plain, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([again]);
