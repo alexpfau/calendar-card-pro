@@ -69,6 +69,30 @@ Trips that share a day stand in rows, and the month grows with them. `max_rows` 
 What finds no row is counted over its days, "+3 more". On a card with a set height a month drops to two
 rows before the year scrolls.
 
+## 👆 Looking Closer
+
+In the twelve rows a day is small, so a press shows what doesn't fit:
+
+- **A press on a trip** opens its [details](/features/actions#event-details), and so does one on a
+  birthday or a holiday that is alone on its day.
+- **A press on a day** lists everything on it, appointments included, and ends in **Open Day**, which
+  opens [the whole day](/features/actions#opening-a-day). A day that holds several things is
+  listed wherever you press it.
+- **A press on "+3 more"** lists those three.
+- **A press on a month's name** goes to that month in [Month view](/features/month-view), on a card
+  whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it.
+
+A press on a day lists it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
+says; with `add-event`, the day's name at the top of that list adds an event there.
+[`event_tap_action`](/features/actions#tapping-an-event) applies as everywhere.
+
+::: details From the Keyboard
+The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
+the month, and Page Up and Page Down turn a year. Space lists the day, and Enter does what a tap on a
+day does in the other layouts, so it opens the day unless you changed that. Left of the 1st is the
+month's name, where Enter goes to the month. A screen reader hears how much each day holds.
+:::
+
 ## 📃 A Year as a List of Dates
 
 A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
