@@ -75,6 +75,7 @@ import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, LocalizerRelay, withCardActionLabels } from './hass-localize';
 import * as HiddenDetails from './hidden-details';
 import { History, type Snapshot } from './history';
+import * as IdleReturn from './idle-return';
 import * as LabelChoices from './label-choices';
 import * as LayoutLines from './layout-lines';
 import * as EditorLocalize from './localize';
@@ -184,6 +185,7 @@ import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
+import { RETURN_PARTS } from '../../config/idle-return';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
@@ -1918,6 +1920,8 @@ export class CalendarCardProEditor extends LitElement {
       this._emptyGridHour = undefined;
       this._previousGridHour = undefined;
       this._entryNotice = undefined;
+      this._returnSome = false;
+      this._returnConditions = undefined;
       this._pending = {};
       // A profile's page open under an id the YAML does not write may now be another profile's:
       // the id follows a name or a place, which the change may have moved (A7).
@@ -2052,6 +2056,8 @@ export class CalendarCardProEditor extends LitElement {
       todoListKeys: config ? [...this._todoListState().keys] : [],
       ruleKeys: [...this._ruleKeys].map(([entry, keys]) => [entry, [...keys]] as const),
       ruleLabelModes: [...this._ruleLabelModes],
+      returnSome: this._returnSome,
+      returnConditions: structuredClone(this._returnConditions),
     };
   }
 
@@ -2139,6 +2145,8 @@ export class CalendarCardProEditor extends LitElement {
     this._todoListKeys = [...(snapshot.todoListKeys ?? [])];
     this._ruleKeys = new Map((snapshot.ruleKeys ?? []).map(([entry, keys]) => [entry, [...keys]]));
     this._ruleLabelModes = new Map(snapshot.ruleLabelModes);
+    this._returnSome = snapshot.returnSome === true;
+    this._returnConditions = snapshot.returnConditions;
     this._status = undefined;
     this._entryNotice = undefined;
     this._splitDone = undefined;
@@ -3761,11 +3769,15 @@ export class CalendarCardProEditor extends LitElement {
           ? this._renderSwitcherLayouts(field, ctx, show)
           : field.id === MONTH_MODES_FIELD
             ? this._renderMonthModes(field, ctx, show)
-            : Chips.isLegendField(field.id)
-              ? this._renderLegendAlone(field, ctx, show)
-              : field.id in Chips.CHIP_LABELS
-                ? this._renderLoneChip(field, ctx)
-                : undefined;
+            : field.id === IdleReturn.RETURN_PARTS_FIELD
+              ? this._renderReturnParts(field, ctx, show)
+              : field.id === IdleReturn.RETURN_DEVICES_FIELD
+                ? this._renderReturnDevices(field, ctx, show)
+                : Chips.isLegendField(field.id)
+                  ? this._renderLegendAlone(field, ctx, show)
+                  : field.id in Chips.CHIP_LABELS
+                    ? this._renderLoneChip(field, ctx)
+                    : undefined;
     if (composed !== undefined) return this._jumpedCardField(field, ctx, composed);
     const workspace = ctx.workspace ?? ctx.view;
     const slot = `field.${workspace}.${field.id}`;
@@ -6053,8 +6065,14 @@ export class CalendarCardProEditor extends LitElement {
       this._writeYamlPrepared((raw) => ({ ...raw, todo_lists: lists }));
       return;
     }
+    const devices = this._idleReturn.devices;
     this._config = state.config;
     this._report(this._config);
+    // A reset choice of devices is neither answer again, with nothing left to bring back.
+    if (devices !== undefined && this._idleReturn.devices === undefined) {
+      this._returnSome = false;
+      this._returnConditions = undefined;
+    }
   }
 
   /**
@@ -7351,6 +7369,29 @@ export class CalendarCardProEditor extends LitElement {
       return LABELED_ACTIONS.includes(action)
         ? this._string(ctx, cardActionLabelKey(action))
         : undefined;
+    }
+    // On Which Devices, once Only Some holds conditions.
+    if (field.node.name === 'devices' && IdleReturn.holdsConditions(value)) {
+      return this._conditionCount(ctx, Array.isArray(value) ? value.length : 1);
+    }
+    // What Returns, in the order the parts are offered, then what the card passes over.
+    if (field.node.name === 'to' && 'select' in selector) {
+      const named = IdleReturn.namedParts(value);
+      const words = [
+        ...RETURN_PARTS.filter((part) => named.includes(part)).map((part) =>
+          this._string(ctx, `idle_return.to.option.${part}.label`),
+        ),
+        ...IdleReturn.unknownParts(value).map((each) =>
+          this._string(ctx, 'value.from_yaml', { value: String(each) }),
+        ),
+      ];
+      return words.length > 0
+        ? words.join(Summary.SUMMARY_SEPARATOR)
+        : this._string(ctx, 'value.nothing');
+    }
+    // `some` is the answer's name here and nothing the card reads.
+    if (field.node.name === 'devices' && value === 'some') {
+      return this._string(ctx, 'value.from_yaml', { value });
     }
     if ('entity' in selector && typeof value === 'string' && value !== '') {
       return Entities.entityDisplayName(value, this.hass);
@@ -8821,6 +8862,200 @@ export class CalendarCardProEditor extends LitElement {
         );
       },
     });
+  }
+
+  /**
+   * What Returns: a checkbox per part of the card. The last one checked stays, focusable and
+   * `aria-disabled`, since a card that returns nothing has no minutes to wait.
+   *
+   * @param field - `actions:idle_return.to`
+   * @param ctx - Schema context
+   * @param show - Its state words and the line under it
+   * @returns The checkboxes
+   */
+  private _renderReturnParts(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    show?: FieldShow,
+  ): TemplateResult {
+    const { to: parts } = this._idleReturn as { to: string[] };
+    const to = this._storedReturn.to;
+    const unknown = IdleReturn.unknownParts(to);
+    const name = fieldLabel(field, ctx.language);
+    return ChipsView.qualifier({
+      qualifies: field.id,
+      field: field.id,
+      legend: groupName(name, show),
+      named: { describedBy: show?.describedBy },
+      kind: 'checkbox',
+      choices: RETURN_PARTS.map((part) => ({
+        value: part,
+        label: this._string(ctx, `idle_return.to.option.${part}.label`),
+        checked: parts.includes(part),
+        kept:
+          parts.length === 1 && parts[0] === part
+            ? this._string(ctx, 'idle_return.to.kept')
+            : undefined,
+      })),
+      notes: [
+        ...(unknown.length > 0
+          ? [
+              {
+                id: 'idle-return-to-unknown',
+                text: this._string(ctx, 'value.from_yaml', { value: unknown.join(', ') }),
+              },
+            ]
+          : []),
+        ...(parts.length === 0
+          ? [{ id: 'idle-return-to-none', text: this._string(ctx, 'idle_return.to.none') }]
+          : []),
+      ],
+      line: show?.line,
+      onPick: (part) => this._writeReturn(field, ctx, IdleReturn.partsAfter(to, part)),
+    });
+  }
+
+  /**
+   * On Which Devices: Every Device or Only Some, neither picked until someone does, with a line
+   * saying what that means; and under Only Some Home Assistant's condition editor. Only Some
+   * without a condition names no device, so it is remembered here and `devices` is not written.
+   *
+   * @param field - `actions:idle_return.devices`
+   * @param ctx - Schema context
+   * @param show - Its state words and the line under it
+   * @returns The answers, and the conditions
+   */
+  private _renderReturnDevices(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    show?: FieldShow,
+  ): TemplateResult {
+    const { devices, to } = this._idleReturn as { devices?: unknown; to: string[] };
+    const picked = IdleReturn.devicesPicked(devices, this._returnSome);
+    const name = fieldLabel(field, ctx.language);
+    const answers = ChipsView.qualifier({
+      qualifies: field.id,
+      field: field.id,
+      legend: groupName(name, show),
+      named: { describedBy: show?.describedBy },
+      kind: 'radio',
+      choices: IdleReturn.RETURN_DEVICES.map((each) => ({
+        value: each,
+        label: this._string(ctx, `idle_return.devices.option.${each}.label`),
+        checked: picked === each,
+      })),
+      notes: [
+        ...(devices === 'some' || Audit.outsideOptions(field.node, devices)
+          ? [this._string(ctx, 'value.from_yaml', { value: String(devices) })]
+          : []),
+        ...IdleReturn.devicesNotes(devices, {
+          some: this._returnSome,
+          marks:
+            this._conditionsEditorUsable() &&
+            this._conditionsFor('idle_return', 'idle_return', devices) !== undefined,
+          returns: to.length > 0,
+        }).map((key) => this._string(ctx, key)),
+      ].map((text, at) => ({ id: `idle-return-devices-note-${at}`, text })),
+      line: show?.line,
+      onPick: (next) => {
+        if (next === picked) return;
+        // What Only Some held comes back with it, until something else is written or it is reset.
+        if (next === 'all') {
+          const held = IdleReturn.holdsConditions(devices) ? devices : undefined;
+          this._writeReturn(field, ctx, next, { some: false, held });
+        } else {
+          const back = this._returnConditions;
+          this._writeReturn(field, ctx, back, { some: back === undefined });
+        }
+      },
+    });
+    // One template whichever is picked, so the answer pressed keeps its radio and its focus.
+    return html`${answers}
+    ${
+      picked === 'some'
+        ? this._renderConditions(
+            ctx,
+            {
+              key: 'idle_return',
+              id: 'idle_return',
+              focus: 'idle-return-devices',
+              label: name,
+              read: () => this._storedReturn.devices,
+              schema: Subforms.IDLE_RETURN_DEVICES_SCHEMA,
+            },
+            (next) => {
+              // An editor drawn while Only Some held nothing, heard once it is no longer picked.
+              if (
+                IdleReturn.devicesPicked(this._storedReturn.devices, this._returnSome) === 'some'
+              ) {
+                this._writeReturn(field, ctx, next, { some: next === undefined });
+              }
+            },
+          )
+        : nothing
+    }`;
+  }
+
+  /**
+   * How many conditions something holds, in words.
+   *
+   * @param ctx - Schema context
+   * @param count - How many, one at least
+   * @returns The words
+   */
+  private _conditionCount(ctx: SchemaCtx, count: number): string {
+    return count === 1
+      ? this._string(ctx, 'profiles.flow.review.conditions_one')
+      : this._string(ctx, 'profiles.flow.review.conditions', { count });
+  }
+
+  /** `idle_return` as stored. */
+  private get _storedReturn(): Record<string, unknown> {
+    const { idle_return: stored } = this._rawConfig;
+    return Helpers.isConfigBlock(stored) ? stored : {};
+  }
+
+  /** `idle_return` as its controls show it. */
+  private get _idleReturn(): Record<string, unknown> {
+    return IdleReturn.idleReturnFormBlock(this._rawConfig.idle_return);
+  }
+
+  /** Whether Only Some is picked in On Which Devices, for as long as it holds no condition. */
+  @state() private _returnSome = false;
+
+  /** The conditions Only Some held before Every Device was picked. */
+  private _returnConditions: unknown;
+
+  /**
+   * Writes one line of `idle_return`, one undo step. The setting stays open, as any does once
+   * edited, even where its line goes because it says what the card does without one.
+   *
+   * @param field - The field
+   * @param ctx - Schema context
+   * @param value - Its value, or undefined for no line
+   * @param devices - For On Which Devices, what the YAML can't say: whether Only Some stays picked
+   *   without a condition, and the conditions it held before Every Device. Part of the step
+   */
+  private _writeReturn(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    value: unknown,
+    devices?: { readonly some: boolean; readonly held?: unknown },
+  ): void {
+    this._commit(
+      this._string(ctx, 'history.change', { setting: fieldLabel(field, ctx.language) }),
+      undefined,
+      () => {
+        if (devices !== undefined) {
+          this._returnSome = devices.some;
+          this._returnConditions = devices.held;
+        }
+        this._writeFieldValue(WriteFrames.CARD_OWNER, field.id, value, ctx.workspace ?? ctx.view);
+      },
+      `field:${field.id}`,
+    );
+    const added = this._addedKey(field.id, CARD);
+    if (!this._added.has(added)) this._added = new Set([...this._added, added]);
   }
 
   /**
@@ -11630,11 +11865,7 @@ export class CalendarCardProEditor extends LitElement {
     const whoOf = (id: string, at: Record<string, unknown>) => {
       const conditions = Profiles.headOf(at, id).visibility;
       const count = Array.isArray(conditions) ? conditions.length : 0;
-      return count === 0
-        ? t('profiles.flow.review.everyone')
-        : count === 1
-          ? t('profiles.flow.review.conditions_one')
-          : t('profiles.flow.review.conditions', { count });
+      return count === 0 ? t('profiles.flow.review.everyone') : this._conditionCount(ctx, count);
     };
     const nameIn = (id: string, at: Record<string, unknown>) => {
       const profile = Profiles.profileOf(at, id);
@@ -13478,10 +13709,101 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A profile's Who Sees It: Home Assistant's own Visibility editor where it is defined and
-   * declares what the editor sets, else the conditions as YAML (AGENTS.md, the one exception).
-   * Its conditions hold for every calendar and list under it, its chip and its lane. The editor
-   * is told which calendar it edits against only where the profile holds exactly one.
+   * Conditions, in Home Assistant's own Visibility editor where it is defined and declares what this
+   * editor sets, else as YAML (AGENTS.md, the one exception).
+   *
+   * @param ctx - Schema context
+   * @param of - What holds them: the key what it last sent is kept by (`_conditionsFor`), the entity
+   *   it answers for there, its `data-focus` key and its name; reads its conditions as they are
+   *   written now; the YAML box's one-field schema; and the entity a condition may read, where there
+   *   is just one
+   * @param onChange - They changed: the list, or undefined for none
+   * @returns The control
+   */
+  private _renderConditions(
+    ctx: SchemaCtx,
+    of: {
+      readonly key: string;
+      readonly id: string;
+      readonly focus: string;
+      readonly label: string;
+      readonly read: () => unknown;
+      readonly schema: ReadonlyArray<HaFormSchema>;
+      readonly entity?: string;
+    },
+    onChange: (next: ReadonlyArray<unknown> | undefined) => void,
+  ): TemplateResult {
+    const { key, id, focus, label, read, schema, entity } = of;
+    const written = read();
+    // Undefined where something in the list, at any depth, is not a condition: only the YAML box
+    // shows that as written (`editableConditions`).
+    const conditions = this._conditionsFor(key, id, written);
+    // What this control last showed or sent, as an `OwnedFrame` keeps its form's: one heard late
+    // writes only while that still stands, never over a choice made since.
+    let baseline = written;
+    const write = (next: ReadonlyArray<unknown> | undefined) => {
+      if (Value.deepEqual(next, baseline)) return;
+      onChange(next);
+      baseline = read();
+    };
+    const stands = () => Value.deepEqual(read(), baseline);
+    if (conditions !== undefined && this._conditionsEditorUsable()) {
+      return html`<div
+        class="field entity-visibility"
+        data-focus=${focus}
+        tabindex="-1"
+        role="group"
+        aria-label=${label}
+        @context-request=${(event: Event) => {
+          if (entity !== undefined) provideCalendar(event, entity);
+        }}
+      >
+        ${keyed(
+          id,
+          html`<ha-card-conditions-editor
+            data-hass="live"
+            .hass=${conditionsEditorHass(this.hass)}
+            .conditions=${conditions}
+            @value-changed=${(event: CustomEvent) => {
+              event.stopPropagation();
+              // Home Assistant's editor sends the whole list, empty once the last condition
+              // goes; anything else is not its change.
+              const sent: unknown = (event.detail as { value?: unknown } | undefined)?.value;
+              if (!Array.isArray(sent) || !stands()) return;
+              this._emittedConditions.set(key, { entityId: id, conditions: sent });
+              write(sent.length > 0 ? sent : undefined);
+            }}
+          ></ha-card-conditions-editor>`,
+        )}
+      </div>`;
+    }
+    if (this.isConnected && !conditionsEditorTakes('conditions')) awaitConditionsEditor(this);
+    const { name } = schema[0];
+    return this._renderPeopleField(
+      ctx,
+      focus,
+      schema,
+      written === undefined ? {} : { [name]: written },
+      label,
+      '',
+      (value) => {
+        // One condition typed alone is a list of one, as the card reads it; only an empty
+        // box clears them, and a value no condition reads leaves what is written.
+        if (!stands()) return;
+        const typed = value[name];
+        if (typed === undefined || typed === null || typed === '') return write(undefined);
+        const list: unknown[] = Array.isArray(typed) ? typed : [typed];
+        // Only what reads as conditions, at every depth, replaces what is written.
+        if (!allConditions(list)) return;
+        write(list.length > 0 ? list : undefined);
+      },
+    );
+  }
+
+  /**
+   * A profile's Who Sees It (`_renderConditions`). Its conditions hold for every calendar and list
+   * under it, its chip and its lane. The editor is told which calendar it edits against only where
+   * the profile holds exactly one.
    *
    * @param profile - The profile
    * @param ctx - Schema context
@@ -13489,74 +13811,25 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderProfileVisibility(profile: Types.Profile, ctx: SchemaCtx): TemplateResult {
     const id = profile.id;
-    const head = Profiles.headOf(this._rawConfig, id);
-    const written = head.visibility;
-    const emittedKey = `profile:${id}`;
-    // Undefined where something in the list, at any depth, is not a condition: only the YAML box
-    // shows that as written (`editableConditions`).
-    const conditions = this._conditionsFor(emittedKey, id, written);
-    const only =
-      profile.calendars.length + profile.lists.length === 1
-        ? (profile.calendars[0] ?? profile.lists[0])
-        : undefined;
-    const write = (next: ReadonlyArray<unknown> | undefined) => {
-      if (Value.deepEqual(next, written)) return;
-      this._writeProfile(id, this._string(ctx, 'profiles.who_sees_it'), { visibility: next });
-    };
-    const editor =
-      conditions !== undefined && this._conditionsEditorUsable()
-        ? html`<div
-            class="field entity-visibility"
-            data-focus="profile-visibility"
-            tabindex="-1"
-            role="group"
-            aria-label=${this._string(ctx, 'profiles.who_sees_it')}
-            @context-request=${(event: Event) => {
-              if (only !== undefined) provideCalendar(event, only);
-            }}
-          >
-            ${keyed(
-              id,
-              html`<ha-card-conditions-editor
-                data-hass="live"
-                .hass=${conditionsEditorHass(this.hass)}
-                .conditions=${conditions}
-                @value-changed=${(event: CustomEvent) => {
-                  event.stopPropagation();
-                  // Home Assistant's editor sends the whole list, empty once the last condition
-                  // goes; anything else is not its change.
-                  const sent: unknown = (event.detail as { value?: unknown } | undefined)?.value;
-                  if (!Array.isArray(sent)) return;
-                  this._emittedConditions.set(emittedKey, { entityId: id, conditions: sent });
-                  write(sent.length > 0 ? sent : undefined);
-                }}
-              ></ha-card-conditions-editor>`,
-            )}
-          </div>`
-        : (() => {
-            if (this.isConnected && !conditionsEditorTakes('conditions'))
-              awaitConditionsEditor(this);
-            return this._renderPeopleField(
-              ctx,
-              'profile-visibility',
-              Subforms.PROFILE_VISIBILITY_SCHEMA,
-              written === undefined ? {} : { visibility: written },
-              this._string(ctx, 'profiles.who_sees_it'),
-              '',
-              (value) => {
-                // One condition typed alone is a list of one, as the card reads it; only an empty
-                // box clears them, and a value no condition reads leaves what is written.
-                const typed = value.visibility;
-                if (typed === undefined || typed === null || typed === '') return write(undefined);
-                const list: unknown[] = Array.isArray(typed) ? typed : [typed];
-                // Only what reads as conditions, at every depth, replaces what is written.
-                if (!allConditions(list)) return;
-                write(list.length > 0 ? list : undefined);
-              },
-            );
-          })();
+    const label = this._string(ctx, 'profiles.who_sees_it');
+    const editor = this._renderConditions(
+      ctx,
+      {
+        key: `profile:${id}`,
+        id,
+        focus: 'profile-visibility',
+        label,
+        read: () => Profiles.headOf(this._rawConfig, id).visibility,
+        schema: Subforms.PROFILE_VISIBILITY_SCHEMA,
+        entity:
+          profile.calendars.length + profile.lists.length === 1
+            ? (profile.calendars[0] ?? profile.lists[0])
+            : undefined,
+      },
+      (next) => this._writeProfile(id, label, { visibility: next }),
+    );
     return html`<section class="page-group" data-heading="profile-visibility">
-      <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.who_sees_it')}</h3>
+      <h3 class="heading" tabindex="-1">${label}</h3>
       <p class="hint">${this._string(ctx, 'profiles.visibility_note')}</p>
       ${editor}
     </section>`;
@@ -17294,6 +17567,14 @@ export class CalendarCardProEditor extends LitElement {
         this._drawnConditions.set(JSON.stringify(each), entityId);
       }
     }
+    // Return to Start's, which On Which Devices hands the same editor.
+    const devices = this._idleReturn.devices;
+    const returnsOn = this._conditionsFor('idle_return', 'idle_return', devices);
+    if (IdleReturn.holdsConditions(devices)) {
+      if (!conditionsEditor || returnsOn === undefined) {
+        this._drawn.push([Subforms.IDLE_RETURN_DEVICES_SCHEMA, { devices }]);
+      } else for (const each of returnsOn) this._drawnConditions.set(JSON.stringify(each), '');
+    }
     if (Config.resolveToolbar(ctx.config).show) {
       for (const { schema, data: values } of this._buttonSchemas(this._buttonSubform(ctx))) {
         if (Filter.hasFields(schema)) this._drawn.push([schema, values]);
@@ -18765,7 +19046,11 @@ export class CalendarCardProEditor extends LitElement {
         value: word(each.value),
       }),
     );
-    const editing = this._auditEdit?.line.text === line.text;
+    // Return to Start's other two are nowhere to change before there are minutes to go by.
+    const waits =
+      line.inactive !== undefined &&
+      (field.id === IdleReturn.RETURN_PARTS_FIELD || field.id === IdleReturn.RETURN_DEVICES_FIELD);
+    const editing = !waits && this._auditEdit?.line.text === line.text;
     const owner: PlanOwner = entry === undefined ? CARD : { kind: 'entry', key: entry };
     const appearance = Plan.appearanceOf(field.id) ?? 'add';
     const verb = open
@@ -18858,18 +19143,29 @@ export class CalendarCardProEditor extends LitElement {
         open,
         onToggle: toggle,
         actions: [
-          action(
-            'change',
-            t('audit.change_here'),
-            t('audit.change_named', { label: named }),
-            change,
-          ),
-          action(
-            'open',
-            t('audit.open_in', { page }),
-            t('audit.open_named', { label: named, page }),
-            go,
-          ),
+          ...(waits
+            ? [
+                this._goToReturnAfter(
+                  labelOf(IdleReturn.RETURN_MINUTES_FIELD),
+                  stripKey,
+                  group,
+                  ctx,
+                ),
+              ]
+            : [
+                action(
+                  'change',
+                  t('audit.change_here'),
+                  t('audit.change_named', { label: named }),
+                  change,
+                ),
+                action(
+                  'open',
+                  t('audit.open_in', { page }),
+                  t('audit.open_named', { label: named, page }),
+                  go,
+                ),
+              ]),
           action(
             'reset',
             verb === 'remove' ? t('reset.remove') : t('reset.reset'),
@@ -18894,6 +19190,41 @@ export class CalendarCardProEditor extends LitElement {
           : this._renderEntryField(field, entry, entryData!, ctx)
         : undefined,
     });
+  }
+
+  /**
+   * What a stored line of Return to Start offers in place of Change Here while the card has no
+   * minutes to go by: Return After, on its page.
+   *
+   * @param label - Return After's label
+   * @param stripKey - The row's strip
+   * @param group - The row's group
+   * @param ctx - Schema context
+   * @returns The action
+   */
+  private _goToReturnAfter(
+    label: string,
+    stripKey: string,
+    group: Audit.AuditGroup,
+    ctx: SchemaCtx,
+  ): CalendarView.StripAction {
+    const name = this._string(ctx, 'audit.go_to', { name: label });
+    const id = IdleReturn.RETURN_MINUTES_FIELD;
+    return {
+      id: 'open',
+      label: name,
+      name,
+      onPress: () => {
+        this._openStrip = undefined;
+        this._openResult(
+          { target: { kind: 'field', id, page: 'taps_refresh' }, label },
+          `more:${stripKey}`,
+          false,
+          undefined,
+          group.workspace,
+        );
+      },
+    };
   }
 
   /**

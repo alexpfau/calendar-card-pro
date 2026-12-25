@@ -957,6 +957,16 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
+        // After what a press does, what happens once nobody presses any more. On Which Devices is
+        // always drawn once there are minutes, since nothing returns until it is answered.
+        key: 'heading.idle_return',
+        fields: [
+          ['actions:idle_return.minutes', A],
+          ['actions:idle_return.to', A],
+          ['actions:idle_return.devices', E],
+        ],
+      },
+      {
         key: 'heading.refresh',
         fields: [
           ['actions:refresh_interval', A],

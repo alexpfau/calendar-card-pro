@@ -5,6 +5,7 @@
  */
 
 import { FULL_SIZE_KEY, FULL_SIZE_TOOLBAR_KEYS, fullSizeToolbarConfig } from './full-size';
+import { stripIdleReturn } from './idle-return';
 import * as LayoutLines from './layout-lines';
 import { LEGEND_OFF, normalizeRootValue } from './normalize';
 import { applySyntheticChange, isSyntheticKey } from './synthetic';
@@ -558,6 +559,17 @@ export function toStoredConfig(
     lists && !holdsLine(authored, 'todos', draft.todos)
       ? stripTodosDefaults(draft.todos, authored?.todos)
       : draft.todos;
+
+  // Return to Start has no line in `DEFAULT_CONFIG`: without one, nothing returns.
+  if (
+    Helpers.hasOwn(draft, 'idle_return') &&
+    !holdsLine(authored, 'idle_return', draft.idle_return)
+  ) {
+    draft.idle_return = stripIdleReturn(draft.idle_return, (key, value) =>
+      holdsLine(authored?.idle_return, key, value),
+    );
+    if (draft.idle_return === undefined) delete draft.idle_return;
+  }
 
   const minimized = Helpers.filterDefaultValues(
     draft,
