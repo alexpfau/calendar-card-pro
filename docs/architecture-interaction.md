@@ -158,6 +158,34 @@ node those events are sent to; `ripple-release.ts` then sends `ha-card` the `tou
 `feedback.ts` draws the hold indicator and records where a press was (`PressOrigin`), for the
 popover to open at.
 
+## ↩️ An Opened Day & the Browser's Back
+
+`day-history.ts` holds one `DayHistory` per page. An opened day adds one entry to the browser's
+history, at the same address, and that entry is the truth: wherever the browser lands, each card
+shows the day the entry, or one under it, stands for, or none. A card hands it a `HistoryDay`: whether
+it is on the page, how its day is shown again and how it is hidden.
+
+- **An entry is added on the press alone,** never while a Back is answered. A browser takes one
+  added unasked for a trap and skips it, and the next Back leaves the dashboard. Where a dialog
+  closes by the same press, the Day Panel's Open Day above all, the entry waits for that dialog's own
+  step back (`_settled`).
+- **The card draws first.** `leaveDay` closes the day and then steps back over its entry; it never
+  waits for the browser, which may not answer.
+- **An entry whose day is gone is stepped over** as the browser comes to it, or a second after its
+  card left the page (`_lookAgain`), unless the page is hidden, which Home Assistant sets aside and
+  brings back. A page can't delete an entry, so Forward stays lit and does nothing.
+- **A page swapped for another** by the card's own `navigate` with `navigation_replace`, or left by
+  its `back` action, waits for that step first (`leaving`). A swap by anything else leaves the entry,
+  and one later Back shows the dashboard once more.
+- **At full size** the day is a level inside a dialog of Home Assistant's. Its entry and full size's
+  own are marked `dialogData`, which Home Assistant hands to the dialog from 2027.1 on
+  (`closeDialog(state)`, `frameKeepsOpen`); before that a day there has no entry. Full size closing
+  takes both (`frameCloses`).
+- **Cards are held weakly,** since a wall tablet's dashboard is rebuilt for weeks.
+
+`tests/day-history.test.ts` runs these against a stand-in for the browser's history, which fails a
+test that adds an entry while a Back is answered.
+
 ## 🪟 The Event Popover
 
 Viewing, adding, editing, moving and deleting events all happen in the card's own popover

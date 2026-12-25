@@ -251,6 +251,8 @@ state on the card and nowhere else.
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
   the window leaves the day opened last on the page.
+- **The browser's Back** closes the day by an entry of its own in the browser's history; see
+  [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
 
 **A view joins** by what its days carry, so the controller knows no view by name:
 
