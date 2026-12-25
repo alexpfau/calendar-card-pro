@@ -1142,8 +1142,9 @@ export class ListColumnsController {
    * @returns Whether it turned it; false for a view without columns
    */
   turnColumns(direction: -1 | 1): boolean {
-    const layout = this._layout;
-    if (!this.beside || !layout || !this._drawn || this._host.isBeingEdited()) return false;
+    if (!this.beside || !this._drawn || this._host.isBeingEdited()) return false;
+    // A width the browser has not told of yet, which decides what was in view.
+    if (this._area && this._area.clientWidth !== this._wide) this.refit();
     this._turnedElsewhere();
     if (this._pressed) {
       if (this._pressed !== direction) this._pressed = 0;
@@ -1159,6 +1160,7 @@ export class ListColumnsController {
       this._pressed = direction;
       return true;
     }
+    const layout = this._layout!;
     const first = this._reading;
     if (direction < 0) {
       if (first > 0) {
@@ -1193,13 +1195,15 @@ export class ListColumnsController {
 
   /** Whether the page asked for is not drawn yet with all its days where they go. */
   private get _pending(): boolean {
-    return this._settledOn !== this._host.pageRequested() || this._host.pagePartial();
+    return (
+      this._again || this._settledOn !== this._host.pageRequested() || this._host.pagePartial()
+    );
   }
 
   /** Turns on once where that was pressed while the page was on its way, whatever draws it now. */
   private _pressAgain(): void {
     const direction = this._pressed;
-    if (direction === 0 || this._again || this._pending) return;
+    if (direction === 0 || this._pending) return;
     this._pressed = 0;
     if (!this.turnColumns(direction)) this._host.turnWholePage(direction);
   }

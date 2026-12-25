@@ -854,6 +854,19 @@ describe('paging', () => {
     expect(area(card).scrollLeft).toBe(2 * STEP);
   });
 
+  it('counts what is in view at the width the card has, told of it or not', async () => {
+    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const card = await mount();
+    expect(controller(card)!._layout!.inView).toBe(3);
+    size.width = 700;
+    await turn(card, 2);
+    expect(page(card)).toBe('2026-06-19');
+    // And one too narrow for columns turns its whole page.
+    size.width = 500;
+    await turn(card, 2);
+    expect(page(card)).toBe('2026-06-23');
+  });
+
   it('goes back while the next page is still loading', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
