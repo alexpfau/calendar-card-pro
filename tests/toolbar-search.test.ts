@@ -1467,12 +1467,16 @@ describe('picking a result', () => {
       expect(root(card).querySelector('.grid-event.search-ring')).not.toBeNull();
     });
 
-    it('rings nothing for an event only the "+N" strip stands for, and lets the ring go at once', async () => {
+    it('lists the day in its Day Panel for an event only the "+N" strip stands for', async () => {
+      const asked: string[] = [];
+      document.addEventListener('show-dialog', (event) =>
+        asked.push((event as CustomEvent).detail.dialogTag),
+      );
       const card = await pickOverlap('Overlap check');
       expect(root(card).querySelector('.grid-event-overflow, .grid-overflow')).not.toBeNull();
       expect(ringed(card)).toBeNull();
-      expect(focused(card)).toBe(magnifier(card));
-      expect((card as unknown as { _searchRing: unknown })._searchRing).toBeNull();
+      expect(asked[asked.length - 1]).toBe('calendar-card-pro-dev-day');
+      expect(root(card).querySelector('.day-way-back')).toBeNull();
     });
   });
 
@@ -1531,7 +1535,7 @@ describe('picking a result', () => {
     });
   });
 
-  it('pages all the same and rings nothing where the page does not draw the event', async () => {
+  it('opens the day of an event its page leaves out, and rings it there', async () => {
     calendars[ANNA].push(
       timed('2026-12-08T08:00:00Z', '2026-12-08T09:00:00Z', 'Breakfast', { uid: 'b-1' }),
     );
@@ -1542,11 +1546,34 @@ describe('picking a result', () => {
     await pickWithKeyboard(card, 'check');
     await afterClose(card);
 
+    // Past the card's one event a day: the day draws every one, and nothing about the card changed.
     expect(root(card).querySelector('.toolbar-month-text')!.textContent!.trim()).toBe(
-      'December 2026',
+      'Tuesday, December 8',
     );
-    expect(ringed(card)).toBeNull();
-    expect(focused(card)).toBe(magnifier(card));
+    expect(root(card).querySelector('.day-way-back')).not.toBeNull();
+    expect(ringed(card)).toContain('Dentist check-up');
+    expect((focused(card) as HTMLElement | null)?.textContent).toContain('Dentist check-up');
+    expect((card as unknown as { isExpanded: boolean }).isExpanded).toBe(false);
+  });
+
+  it('lists its day in the Day Panel instead on a card too low for a day', async () => {
+    calendars[ANNA].push(
+      timed('2026-12-08T08:00:00Z', '2026-12-08T09:00:00Z', 'Breakfast', { uid: 'b-1' }),
+    );
+    const card = await mount(configFor({ compact_events_to_show: 1, card_height: '140px' }));
+    Object.defineProperty(root(card).querySelector('.content-container')!, 'clientHeight', {
+      value: 90,
+    });
+    const asked: string[] = [];
+    card.addEventListener('show-dialog', (event) =>
+      asked.push((event as CustomEvent).detail.dialogTag),
+    );
+    await openSearch(card);
+    asked.length = 0;
+    await pickWithKeyboard(card, 'check');
+    await afterClose(card);
+    expect(root(card).querySelector('.day-way-back')).toBeNull();
+    expect(asked).toEqual(['calendar-card-pro-dev-day']);
   });
 
   it('ends one ring at the next pick, and rings only the second', async () => {

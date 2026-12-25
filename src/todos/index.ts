@@ -18,6 +18,7 @@ import {
 } from './kit';
 import { type RowModel, railCounts } from './model';
 import { createSidebarResize } from './resize';
+import { itemSession } from './popover';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
@@ -349,6 +350,10 @@ export function install(kit: TodoKit): TodoRuntime {
         ) {
           searchPicks.set(host, { row, surface: 'calendar', until });
           host.openSearchDay(row.due.dayKey);
+        } else {
+          // Nowhere on the card shows it, a to-do without a date on a card whose lists have no
+          // place of their own above all: its details do (backlog item 938).
+          host.openPopover(itemSession(session, list.id, row.key, () => host.requestUpdate()));
         }
       } finally {
         revealing = false;

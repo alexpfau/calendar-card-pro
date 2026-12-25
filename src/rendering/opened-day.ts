@@ -330,6 +330,16 @@ export class OpenedDayController {
   }
 
   /**
+   * Opens a day for something on it that takes focus itself, a to-do a search picked.
+   *
+   * @param day - The day
+   */
+  openDayFor(day: Date): void {
+    this.openDay(day, true);
+    this._focus = null;
+  }
+
+  /**
    * Opens the day the card this one was opened from had open: before this one is drawn, with no press
    * to it here and no focus of its own, which is the dialog's to place.
    *

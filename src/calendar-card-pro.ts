@@ -2451,7 +2451,8 @@ class CalendarCardPro extends LitElement {
    * one the ring is drawn on; `day` the result's own day; `until` is set once it is drawn; `focus`
    * until focus has moved to it. `listFitted` is set once a narrow month's list has been fitted
    * in a render that holds the pick, which is the only fit it routes against; `inPanel` once it
-   * has been routed to a day's panel, behind "+N more" (`_syncSearchRing`).
+   * has been routed to a day's panel, behind "+N more" (`_syncSearchRing`), and `inDay` once its
+   * day was opened for it, where the page leaves it out (`_showLeftOut`).
    */
   private _searchRing: {
     target: Search.RingTarget;
@@ -2461,12 +2462,16 @@ class CalendarCardPro extends LitElement {
     focus: boolean;
     listFitted: boolean;
     inPanel: boolean;
+    inDay?: boolean;
   } | null = null;
 
   private _searchRingTimer?: ReturnType<typeof setTimeout>;
 
   /** Whether the render just made drew the event a pick rings (`Search.ringIn`). */
   private _searchRingDrawn = false;
+
+  /** Whether its days held that event at all, drawn or behind a "+N". */
+  private _searchRingOnPage = false;
 
   /**
    * The day a wide month holds the event a pick rings on but draws it only in its "+N more", in
@@ -10007,7 +10012,7 @@ class CalendarCardPro extends LitElement {
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
       const composed = onScreen ?? shownDays(this._composeTodoDays(grouped()));
       const ringed = Search.ringIn(composed, ringTarget);
-      this._searchRingDrawn = ringed.found;
+      this._searchRingDrawn = this._searchRingOnPage = ringed.found;
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
@@ -11536,14 +11541,15 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Opens the Day Panel of a day on the page for a to-do a search picked that the page draws only
-   * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event: a narrow
+   * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event, or opens
+   * the day itself where a layout without one leaves the to-do out (backlog item 938): a narrow
    * month's from its Day List's "+N more", a wide month's or one too low for that list from the
    * day's cell, and Grid's from the
    * "+N more" or collapsed marker that holds it, focus starting on the row the panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
    * @param anchor - Grid's: what holds the to-do on the day
-   * @returns Whether it opened
+   * @returns Whether the panel opened
    */
   private _openSearchPanel(key: string, anchor?: HTMLElement): boolean {
     if (this._isBeingEdited || this.isLoading) return false;
@@ -11558,7 +11564,14 @@ class CalendarCardPro extends LitElement {
       this._openDayPanel(day, anchor, true, true);
       return true;
     }
-    if (this.effectiveView !== 'month') return false;
+    if (this.effectiveView !== 'month') {
+      // Past a card's limit, or in a column its width leaves out: its day draws it, and the pick
+      // goes on there.
+      if (this._pages.pageShown === this._pages.pageRequested && this._day.hasRoomForDay) {
+        this._day.openDayFor(day);
+      }
+      return false;
+    }
     if (this._month.listsMonthDay) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
       // draws no rows, and the fit may still move the pick into view.
@@ -11649,10 +11662,40 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Shows an event a pick paged to that its page doesn't draw: past a card's limit of events, in a
+   * column its width leaves out, on a Saturday a working week does. Its day opens inside the card,
+   * where the ring goes on. The day's panel takes it instead where the event only waits behind one
+   * of Grid's "+N", where the opened day itself hides it behind one, and on a card too low for a
+   * day (backlog item 938). No filter changes.
+   *
+   * @param ring - The ring
+   */
+  private _showLeftOut(ring: NonNullable<CalendarCardPro['_searchRing']>): void {
+    const day = Paging.pageStart(ring.day);
+    if (!this._searchRingOnPage && !ring.inDay && !this._day.dayIsOpen && this._day.hasRoomForDay) {
+      ring.inDay = true;
+      this._day.openDay(day, true);
+      ring.page = this._pages.pageRequested;
+      Logger.debug('Search: the page leaves the result picked out; opening its day');
+      return;
+    }
+    const anchor = this.renderRoot.querySelector<HTMLElement>('.search-button');
+    if (!anchor) {
+      this._searchRing = null;
+      return;
+    }
+    const focus = ring.focus;
+    ring.focus = false;
+    this._startSearchRing(ring);
+    ring.inPanel = true;
+    this._openDayPanel(day, anchor, focus, true);
+    Logger.debug("Search: the result picked is in no row; ringing it in its day's panel");
+  }
+
+  /**
    * Rings the event a pick paged to once the page draws it, for `SEARCH_RING`, and moves focus to
-   * it once the panel has gone where it is a target; where the page cannot draw it, a narrow
-   * card's limit or a column the width sheds, the card was paged all the same and there is
-   * nothing to ring, so focus stays on the magnifier. Called after every update.
+   * it once the panel has gone where it is a target; where the page leaves it out, its day opens
+   * (`_showLeftOut`). Called after every update.
    *
    * A wide month that draws the event only in a day's "+N more" opens that day's panel, ringing
    * the event's row there and starting focus on it, once the search panel has gone and Home
@@ -11696,8 +11739,7 @@ class CalendarCardPro extends LitElement {
         this._ringBehindMore(ring, behindMore, focus);
         return;
       } else if (this._pages.pageShown === ring.page && !this.isLoading && !this.isInitialLoad) {
-        Logger.debug('Search: the page does not draw the result picked; nothing to ring');
-        this._searchRing = null;
+        if (this._searchPanelGone && !this._day.dayPending) this._showLeftOut(ring);
         return;
       }
     } else if (

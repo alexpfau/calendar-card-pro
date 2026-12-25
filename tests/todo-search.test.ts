@@ -448,6 +448,64 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
   });
 
+  it('opens the details of a to-do no place on the card shows', async () => {
+    const card = await mount(LIST_CARD, home());
+    card.setConfig({
+      ...LIST_CARD,
+      view: 'list',
+      toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['list', 'month'] },
+      todos: { sidebar: 'closed' },
+    });
+    await settle([card]);
+    const opened = await openSearch(card);
+    // Without a date, on a card whose lists have no view and no sidebar of their own.
+    const [undated] = opened.params.source
+      .find('')
+      .groups.concat(opened.params.source.find('e').groups)
+      .flatMap((group) => group.hits)
+      .filter(({ row }) => row.todo && !row.todo.dated && !row.todo.done);
+    expect(undated).toBeDefined();
+    opened.params.source.pick(undated.row.id);
+    opened.gone();
+    await afterClose(card);
+    expect(requests.map((request) => request.dialogTag)).toEqual([
+      SEARCH_PANEL_TAG,
+      'calendar-card-pro-dev-event-popover',
+    ]);
+    expect($(card, '.day-way-back')).toBeNull();
+  });
+
+  it('opens the day of a to-do past the card’s limit, and rings it there', async () => {
+    const at = home();
+    const day = { start: { date: '2026-11-24' }, end: { date: '2026-11-25' } };
+    at.hass.callApi = (() =>
+      Promise.resolve([
+        { uid: 'f1', summary: 'Fair', ...day },
+      ])) as unknown as Types.Hass['callApi'];
+    // A calendar of its own: the days another test loaded for the first one hold no fair.
+    const ben = 'calendar.ben';
+    at.hass.states[ben] = { ...at.hass.states[ANNA], entity_id: ben } as never;
+    const card = await mount(LIST_CARD, at);
+    card.setConfig({
+      ...LIST_CARD,
+      entities: [ben],
+      view: 'list',
+      days_to_show: 2,
+      compact_events_to_show: 1,
+      toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['list', 'month'] },
+      todos: { sidebar: 'closed' },
+    });
+    await settle([card]);
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+    await settle([card]);
+    expect($(card, '.day-way-back')).not.toBeNull();
+    const ring = $(card, '.todo-cal.todo-search-ring[data-todo-day="2026-11-24"]');
+    expect(ring?.textContent).toContain('Buy a watering can');
+  });
+
   it('rings and focuses a Grid pill when neither list surface is available', async () => {
     const card = await mount(LIST_CARD, home());
     card.setConfig({
