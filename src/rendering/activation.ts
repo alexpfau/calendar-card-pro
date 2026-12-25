@@ -512,7 +512,10 @@ export function findDayHit(
     const container =
       slot.among === 'children'
         ? element
-        : element.closest('.grid-container')?.querySelector(':scope > .grid-head');
+        : (slot.lanes
+            ? element.parentElement
+            : element
+          )?.parentElement?.parentElement?.querySelector(':scope > .grid-head');
     if (!container) return undefined;
     const days =
       slot.among === 'children'

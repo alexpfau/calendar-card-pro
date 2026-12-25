@@ -846,7 +846,7 @@ describe('what an opened day shows', () => {
     await card.pressDate(22);
     const settled: number[] = [];
     for (let draw = 0; draw < 4; draw += 1) {
-      day._fitBand();
+      card.element._gridRoom.fitBand(day._drawn);
       settled.push(rows());
     }
     expect(new Set(settled).size).toBe(1);

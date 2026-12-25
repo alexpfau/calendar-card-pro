@@ -2414,8 +2414,7 @@ export function renderGridGroupedEvents(
   // than `height` is what lets it grow past it once the floor binds, and the fr track still fills
   // the content area while there is room. Measured in Chromium, since happy-dom computes no
   // layout: 15 hours on a 400px events area hold 24px each and scroll by 39px, the band intact.
-  const fixedHeight =
-    fillsCard || (config.height != null && config.height !== '' && config.height !== 'auto');
+  const fixedHeight = fillsCard || ViewConfig.fixedHeight(config);
   const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
   // A grid holding its days below `min_day_width` under `cramp` keeps each at that width, lanes
   // included (`resolveMinDayWidth`), and the events area scrolls them sideways, as it scrolls

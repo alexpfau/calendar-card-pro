@@ -140,6 +140,12 @@ time_grid:
   min_lane_width: 40
 ```
 
+### Grid's All-Day Band Leaves the Hours Their Room
+
+In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)
+of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
+counts it.
+
 ### A Low Card Keeps Its To-do Sidebar Inside
 
 Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and

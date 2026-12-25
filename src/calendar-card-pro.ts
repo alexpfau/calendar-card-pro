@@ -77,6 +77,7 @@ import {
   type GridEditsHost,
   type NewShown,
 } from './rendering/grid-edits-controller';
+import { GridRoom } from './rendering/grid-room';
 import {
   hasIdentityStyles,
   mayDrawAvatar,
@@ -2581,8 +2582,24 @@ class CalendarCardPro extends LitElement {
   private readonly _reading = new ReadingPlace(this._viewHost);
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
+  /** Grid's rows and where its hours open, in a height of its own. */
+  private readonly _gridRoom: GridRoom = new GridRoom({
+    heightGiven: () =>
+      this._day.dayIsOpen ||
+      CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
+      ViewConfig.fixedHeight(this.effectiveConfig),
+    isConnected: () => this.isConnected,
+    renderRoot: () => this.renderRoot,
+    requestUpdate: () => this.requestUpdate(),
+    showsPick: () => this._searchRing !== null,
+  });
   /** A day opened over the view on screen. */
-  private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
+  private readonly _day = new OpenedDayController(
+    this._viewHost,
+    this._pages,
+    this._month,
+    this._gridRoom,
+  );
 
   /** Year, on a card that shows it. */
   private readonly _year = new YearController(this._viewHost);
@@ -4620,7 +4637,10 @@ class CalendarCardPro extends LitElement {
    * The configuration as it applies to the view currently on screen.
    */
   get effectiveConfig(): Types.Config {
-    return (!this._isBeingEdited && this._day.dayConfig) || this._layoutConfig;
+    const day = !this._isBeingEdited && this._day.dayConfig;
+    if (day) return day;
+    const config = this._layoutConfig;
+    return this._layoutView === 'grid' ? this._gridRoom.limited(config) : config;
   }
 
   /** The configuration as it applies to the view on screen, or behind the day opened over it. */
@@ -5307,6 +5327,7 @@ class CalendarCardPro extends LitElement {
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
     this._dayCards.release();
+    this._gridRoom.rest();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -7146,6 +7167,8 @@ class CalendarCardPro extends LitElement {
     this._scroll.syncHeadPin();
     if (this._yearDrawn) this._year.yearDrawn();
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
+    if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
+    else if (!this._day.dayIsOpen) this._gridRoom.drawn(this._pages.pageShown ?? '');
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
