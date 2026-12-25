@@ -2142,9 +2142,16 @@ describe('card stylesheet', () => {
       expect(declared('ha-card', '--calendar-card-ground-page')).toBe(
         'var(--primary-background-color)',
       );
+      // Full size, the card lies over the window's coat of the same colors, and so does its ground.
+      expect(flat(declared(':host([in-overlay]) ha-card', '--calendar-card-ground'))).toBe(
+        'linear-gradient(var(--calendar-card-ground-card, transparent) 0 0), ' +
+          'linear-gradient(var(--calendar-card-ground-window, transparent) 0 0), ' +
+          'linear-gradient(var(--calendar-card-ground-page, transparent) 0 0), ' +
+          'linear-gradient(Canvas 0 0)',
+      );
       // Forced colors draw no gradient.
       expect(CSS).toMatch(
-        /@media \(forced-colors: active\) \{\s*ha-card \{\s*--calendar-card-ground-card: Canvas;\s*--calendar-card-ground: none;/,
+        /@media \(forced-colors: active\) \{\s*ha-card,\s*:host\(\[in-overlay\]\) ha-card \{\s*--calendar-card-ground-card: Canvas;\s*--calendar-card-ground: none;/,
       );
     });
 

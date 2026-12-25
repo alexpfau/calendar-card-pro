@@ -10,12 +10,14 @@ describe('the colors the ground under pinned rows is laid from', () => {
     vi.stubGlobal('CSS', { registerProperty });
     registerGroundColors();
     expect(registerProperty.mock.calls.map(([definition]) => definition)).toEqual(
-      ['--calendar-card-ground-card', '--calendar-card-ground-page'].map((name) => ({
-        name,
-        syntax: '<color>',
-        inherits: true,
-        initialValue: 'transparent',
-      })),
+      ['card', 'page', 'window']
+        .map((layer) => `--calendar-card-ground-${layer}`)
+        .map((name) => ({
+          name,
+          syntax: '<color>',
+          inherits: true,
+          initialValue: 'transparent',
+        })),
     );
   });
 
@@ -25,7 +27,7 @@ describe('the colors the ground under pinned rows is laid from', () => {
     });
     vi.stubGlobal('CSS', { registerProperty });
     expect(registerGroundColors).not.toThrow();
-    expect(registerProperty).toHaveBeenCalledTimes(2);
+    expect(registerProperty).toHaveBeenCalledTimes(3);
     vi.stubGlobal('CSS', undefined);
     expect(registerGroundColors).not.toThrow();
   });

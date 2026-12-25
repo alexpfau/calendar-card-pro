@@ -4298,7 +4298,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* The ground of a pinned title and of the line at the foot (.todo-sb-ahead): the tints over the
-       card's color, over the page's, over the system's (::after); rows fade beside them, not under
+       ground of everything pinned (styles/pinned.ts, ::after); rows fade beside them, not under
        them. A theme's value that is no color, a gradient for a card's background
        above all, voids the declaration it is read in, so under that ground lies one whose color
        nothing voids (::before). */
@@ -4325,9 +4325,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-sb-ahead::after {
       background:
         linear-gradient(var(--todo-tile-fill, transparent) 0 0),
-        linear-gradient(var(--todo-tint) 0 0),
-        linear-gradient(var(--calendar-card-background-color, var(--card-background-color)) 0 0),
-        linear-gradient(var(--primary-background-color, transparent) 0 0), Canvas;
+        linear-gradient(var(--todo-tint) 0 0), var(--calendar-card-ground), Canvas;
     }
 
     [data-pinned] > .todo-sb-tile {

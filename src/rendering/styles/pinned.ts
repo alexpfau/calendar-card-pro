@@ -17,7 +17,7 @@ export const pinnedGroundStyles = css`
      theme for a wallpaper makes the card's own background see-through. So the ground is opaque: the
      card's background, over the theme's page color, over the system's, as the card's menus are laid
      (surface.ts). A card that is not see-through shows the first of the three alone, the color
-     ha-card paints. The first two are registered as colors (registerGroundColors), so a background
+     ha-card paints. The theme's are registered as colors (registerGroundColors), so a background
      that is no color, a gradient above all, counts as none and leaves the page's.
 
      It goes on only while something is scrolled under it, or a see-through card at rest would
@@ -38,8 +38,20 @@ export const pinnedGroundStyles = css`
       linear-gradient(Canvas 0 0);
   }
 
+  /* Full size, the card lies over the window's own coat (overlay.ts), so its ground has that too and
+     nothing pinned stands out from the card around it. */
+  :host([in-overlay]) ha-card {
+    --calendar-card-ground-window: var(--ha-card-background, var(--card-background-color, #fff));
+    --calendar-card-ground:
+      linear-gradient(var(--calendar-card-ground-card, transparent) 0 0),
+      linear-gradient(var(--calendar-card-ground-window, transparent) 0 0),
+      linear-gradient(var(--calendar-card-ground-page, transparent) 0 0),
+      linear-gradient(Canvas 0 0);
+  }
+
   @media (forced-colors: active) {
-    ha-card {
+    ha-card,
+    :host([in-overlay]) ha-card {
       --calendar-card-ground-card: Canvas;
       --calendar-card-ground: none;
     }

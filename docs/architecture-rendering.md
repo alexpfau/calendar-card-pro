@@ -235,6 +235,8 @@ without the other two.
 - **A theme's background that is no color**, a gradient above all, would void the whole ground.
   `registerGroundColors` registers the two theme colors as colors, so such a value counts as clear and
   the page's color shows.
+- **Full size** lays the same layers under the whole window (`overlay.ts`), and what is pinned in its
+  card has the window's coat in its ground too, so nothing stands out inside it.
 
 ## 📰 List in Columns
 

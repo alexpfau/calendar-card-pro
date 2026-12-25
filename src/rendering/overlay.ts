@@ -150,6 +150,8 @@ const EDGE_TO_EDGE = {
   `,
   frame: css`
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    --overlay-band: block;
+    --overlay-solid-inset: 0px;
     --calendar-card-safe-area-bottom: env(safe-area-inset-bottom);
     border-radius: 0;
     box-shadow: none;
@@ -471,10 +473,53 @@ export class CardOverlay extends Shell.PopoverShell {
       width: 100%;
       height: 100%;
       overflow: hidden;
+      position: relative;
+      isolation: isolate;
       border-radius: var(--ha-card-border-radius, 12px);
       background: var(--ha-card-background, var(--card-background-color, #fff));
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
       outline: none;
+    }
+    /* A solid layer inside the frame, so a theme that makes its cards see-through does not show the
+       dashboard through the window (backlog item 928): the theme's card color, over its page's, over
+       the system's. The card paints its own background over this, and what is pinned in it stands on
+       the same layers (styles/pinned.ts). It keeps a pixel clear of the rounded edge, which another
+       layer under it would thicken on a theme that is not see-through. The band beside the card
+       where the window keeps clear of a notch takes that second coat here, cut to the band alone,
+       so it is the card's color too. */
+    .frame::before,
+    .frame::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      pointer-events: none;
+    }
+    .frame::before {
+      --calendar-card-ground-page: var(--primary-background-color);
+      --calendar-card-ground-window: var(--ha-card-background, var(--card-background-color, #fff));
+      inset: var(--overlay-solid-inset, 1px);
+      border-radius: inherit;
+      background:
+        linear-gradient(var(--calendar-card-ground-window, transparent) 0 0),
+        linear-gradient(var(--calendar-card-ground-page, transparent) 0 0), Canvas;
+    }
+    .frame::after {
+      display: var(--overlay-band, none);
+      background: var(--ha-card-background, var(--card-background-color, #fff));
+      clip-path: polygon(
+        evenodd,
+        0 0,
+        100% 0,
+        100% 100%,
+        0 100%,
+        0 0,
+        env(safe-area-inset-left) env(safe-area-inset-top),
+        calc(100% - env(safe-area-inset-right)) env(safe-area-inset-top),
+        calc(100% - env(safe-area-inset-right)) 100%,
+        env(safe-area-inset-left) 100%,
+        env(safe-area-inset-left) env(safe-area-inset-top)
+      );
     }
     /* An opener with lists keeps its sidebar: never narrower than the width it docks on, where the
        screen is as wide as that, which 92% of it is not in a band just above. One that drew the

@@ -43,7 +43,11 @@ const UNREADABLE_IMAGE =
 const SURFACE_VALUE = '--calendar-card-surface-value';
 
 /** The colors the ground under what stays in place is laid from (`styles/pinned.ts`). */
-const GROUND_COLORS = ['--calendar-card-ground-card', '--calendar-card-ground-page'];
+const GROUND_COLORS = [
+  '--calendar-card-ground-card',
+  '--calendar-card-ground-page',
+  '--calendar-card-ground-window',
+];
 
 //-----------------------------------------------------------------------------
 // SURFACE
