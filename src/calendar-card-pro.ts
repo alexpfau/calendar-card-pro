@@ -2239,6 +2239,7 @@ class CalendarCardPro extends LitElement {
       fitConfig: () => this._fitConfig,
       gridPinned: () => {
         if (this.effectiveView !== 'grid') return;
+        this._gridRoom.fitHead();
         if (!this._day.dayPending) this._gridRoom.placeHours();
         this._lanes.settleNotes();
       },

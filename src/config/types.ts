@@ -90,6 +90,12 @@ export interface Config {
    */
   readonly _dayLine?: { readonly anchorToday: boolean };
   /**
+   * Set by the card on the configuration Grid is drawn with while the height a host gives it leaves
+   * less than two hours under its dates and its all-day band, never written (`GridRoom.low`): the
+   * dates then take one line, each with a count of its all-day items, and there is no band.
+   */
+  readonly _gridLow?: boolean;
+  /**
    * Set by the card while its lists put to-dos on its days, never written (backlog item 619):
    * whether List and Columns draw the day line there, which decides how far a to-do's ring reaches
    * past an event's accent bar, and so how much later every lane starts

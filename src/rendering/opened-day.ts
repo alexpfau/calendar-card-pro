@@ -623,6 +623,7 @@ export class OpenedDayController {
       max_height: 'none',
       lanes,
       ...(this._room.rows !== null && { allday_band_max_rows: this._room.rows }),
+      ...(this._room.low && { _gridLow: true }),
     };
     return ViewConfig.resolveEffectiveConfig(
       {

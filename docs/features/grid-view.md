@@ -152,6 +152,9 @@ card_height: 600px
   never scrolls on its own. The day headers stay at the top while the hours scroll, and the band
   with them while the two take at most two thirds of the events area; past that the band scrolls
   under the headers. See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
+- **A low card keeps two hours in view.** Where less is left of them, each date takes one line, such as
+  "Mon 16", and the all-day band gives way to a count beside the date, which opens the Day Panel. Week
+  numbers and the dates' weather are left out there too.
 - **One day opens where it is worth reading.** Where its hours scroll, today opens an hour before now
   and moves on with the time, and any other day opens at its first event. Once you scroll, the hours
   stay where you put them until you turn to another day, also through another layout. Several days open at `start_time`.

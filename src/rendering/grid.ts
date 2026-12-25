@@ -2076,6 +2076,7 @@ export function gridDrawsMore(
   if (gridDays.length === 0) return false;
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
+  if (config._gridLow && layout.banners.length > 0) return true;
   const counts = isShortBand(maxRows)
     ? bandLastRows(layout).some(({ count }) => count > 0)
     : layout.hidden.some((hidden) => hidden.length > 0);
@@ -2118,8 +2119,10 @@ export function gridDrawsEvent(
 
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
-  if (layout.banners.length > 0) return true;
-  if (isShortBand(maxRows) && layout.hidden.some((hidden) => hidden.length > 0)) return true;
+  if (!config._gridLow) {
+    if (layout.banners.length > 0) return true;
+    if (isShortBand(maxRows) && layout.hidden.some((hidden) => hidden.length > 0)) return true;
+  }
 
   const band = Grid.resolveBand(
     ViewConfig.resolveTimeGridOption(config, 'start_time'),
@@ -2294,7 +2297,9 @@ export function renderGridGroupedEvents(
   const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
   const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
   const showAxisLabels = ViewConfig.resolveTimeGridOption(config, 'show_axis_labels');
-  const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
+  // Too low for a band: what it would hold is a count beside each date.
+  const low = config._gridLow === true;
+  const maxRows = low ? 0 : ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const headerGap = ViewConfig.resolveTimeGridOption(config, 'day_header_gap');
   const weekendTint = ViewConfig.resolveTimeGridOption(config, 'weekend_background_color');
   const todayTint = ViewConfig.resolveTimeGridOption(config, 'today_background_color');
@@ -2315,8 +2320,8 @@ export function renderGridGroupedEvents(
   // the day rules, so nothing of a day without them changes. A day whose to-dos need its band's
   // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
   // row only ever adds to the next, so this ends within one round per day.
-  const across = bandLanes(gridDays, config, lanes);
-  const short = isShortBand(maxRows);
+  const across = low ? undefined : bandLanes(gridDays, config, lanes);
+  const short = !low && isShortBand(maxRows);
   const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
     showLabels: config.show_labels !== false,
@@ -2351,7 +2356,7 @@ export function renderGridGroupedEvents(
     },
   });
   const leaves = todoLeavesOf(gridDays);
-  const keep = new Set<number>();
+  const keep = new Set<number>(low ? gridDays.keys() : []);
   let layout = layoutBand(gridDays, maxRows, across, keep);
   let todos = leaves?.grid(todoInput(layout));
   for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
@@ -2403,7 +2408,12 @@ export function renderGridGroupedEvents(
   // event of their own the band opens one row for it, sized by that banner as every row here is
   // by its banners. A height written for the row instead would restate the banner's padding and
   // line height, a second copy of both for the band to drift from.
-  const bandRows = Math.max(bannerRows, todos?.bandRows ?? 0, moreRows, bandOpenForNew ? 1 : 0);
+  const bandRows = Math.max(
+    bannerRows,
+    low ? 0 : (todos?.bandRows ?? 0),
+    low ? 0 : moreRows,
+    bandOpenForNew ? 1 : 0,
+  );
   const banded = bandRows > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
@@ -2584,28 +2594,29 @@ export function renderGridGroupedEvents(
       };
     }),
     ...mores.map(({ day, column, row, count, todos: own, item }) => {
-      const more = drawMore(day, column, row, count, own, count - own, item !== undefined);
+      const more = drawMore(day, column, row, count, own, count - own, low || item !== undefined);
       return {
         day,
         column,
-        end: endRow(column, 1, row, item ?? nothing, count > 0 ? more : nothing),
+        // Beside its date, where there is no band.
+        end: low ? more : endRow(column, 1, row, item ?? nothing, count > 0 ? more : nothing),
       };
     }),
     // In the order they are read, which none leaves as its column comes to hold to-dos alone: one that
     // moved would lose focus.
   ].sort((a, b) => a.column - b.column);
   const bandParts = withTodoPart(
-    [...banners.map((banner) => drawBanner(banner, banner.row)), ...ends.map(({ end }) => end)],
+    low
+      ? []
+      : [...banners.map((banner) => drawBanner(banner, banner.row)), ...ends.map(({ end }) => end)],
     todos?.band,
   );
   // One that stays keeps its element, however many banners come before it, and the panel it opened.
-  const bandKeys = [
-    ...banners.map((_banner, index) => String(index)),
-    ...ends.map(
-      ({ day, column }) =>
-        `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
-    ),
-  ];
+  const endKeys = ends.map(
+    ({ day, column }) =>
+      `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
+  );
+  const bandKeys = low ? [] : [...banners.map((_banner, index) => String(index)), ...endKeys];
   const bandItems = repeat(
     bandParts,
     (_part, index) => bandKeys[index] ?? 'todos',
@@ -2614,7 +2625,7 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}`}
+      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}`}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,
@@ -2673,21 +2684,30 @@ export function renderGridGroupedEvents(
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
       <div class="grid-head">
-        ${dayNote?.headed ? nothing : renderWeekNumbers(gridDays, config)}
+        ${dayNote?.headed || low ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
           gridDays.map((day, index) => {
+            const end = low ? ends.findIndex(({ column }) => column === index) : -1;
+            const note =
+              end < 0
+                ? dayNote?.note
+                : repeat(
+                    [ends[end]],
+                    () => endKeys[end],
+                    (count) => count.end,
+                  );
             const header = dayNote?.headed
-              ? renderUndated(day, dayNote.note, dayLabelIds[index], language)
+              ? renderUndated(day, note ?? nothing, dayLabelIds[index], language)
               : renderDayHeader(
                   day,
                   config,
                   language,
                   index,
-                  weatherForecasts,
+                  low ? undefined : weatherForecasts,
                   hass,
                   dayLabelIds[index],
                   dayAdd,
-                  dayNote?.note,
+                  note,
                 );
             return named
               ? renderNamedDay(header, day, index, lanes, (lane, at) =>
@@ -2702,7 +2722,7 @@ export function renderGridGroupedEvents(
                 )
               : header;
           }),
-          todos?.head,
+          low ? undefined : todos?.head,
         )}
       </div>
       <div class="grid-allday-row">
@@ -2838,7 +2858,7 @@ function renderWeekNumbers(
  */
 function renderUndated(
   day: Types.EventsByDay,
-  note: TemplateResult | typeof nothing,
+  note: unknown,
   dayLabelId: string | undefined,
   language: string,
 ) {
@@ -2880,7 +2900,7 @@ function renderUndated(
  * @param dayLabelId - The day's id, given only while the day's events are tap targets or the
  *   header is the day's add button
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
- * @param note - What an opened day that holds nothing says under its date
+ * @param note - What an opened day that holds nothing says under its date, or the count beside it
  * @returns Rendered header
  */
 function renderDayHeader(
@@ -2892,7 +2912,7 @@ function renderDayHeader(
   hass?: Types.Hass | null,
   dayLabelId?: string,
   dayAdd?: Activation.DayAddButtons,
-  note?: DayNote['note'],
+  note?: unknown,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);

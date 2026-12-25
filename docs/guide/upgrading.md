@@ -158,6 +158,12 @@ In a Grid with a height of its own, the all-day band takes [at most a third](/fe
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
 
+### A Low Grid Keeps Two Hours in View
+
+In a card about 250 pixels tall, Grid's dates and all-day events left a sliver of the hours. Where less than
+two hours would be left, each date now takes one line, and a count beside it stands for the day's all-day
+events; press it to see them. A card that grows with its events stays as it was.
+
 ### A Low Card Keeps Its To-do Sidebar Inside
 
 Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and

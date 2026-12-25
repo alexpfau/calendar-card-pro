@@ -486,6 +486,9 @@ state on the card and nowhere else.
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
   takes a third of the area, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
+  Where a height leaves less than two hours under the dates and one row of it, Grid draws both on one
+  line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
+  this width, so what the one line changes never brings them back.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
