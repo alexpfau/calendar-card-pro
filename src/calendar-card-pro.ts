@@ -4632,6 +4632,50 @@ class CalendarCardPro extends LitElement {
     }
   }
 
+  /** The browser's frame the card last drew in, and how often it has drawn in it. */
+  private _drawnIn: { frame: unknown; times: number } = { frame: undefined, times: 0 };
+  private _saidEndless = false;
+
+  /**
+   * Whether the card has drawn `DRAWS_PER_FRAME` times without the browser getting a frame: two
+   * measurements that undo each other, each asking for the next draw. Lit runs one draw after
+   * another without a pause, so the page would hang.
+   *
+   * @returns Whether the next draw has to wait
+   */
+  private _drawsWithoutEnd(): boolean {
+    // The time of the current frame, the same however often it is read before the next one.
+    const frame = document.timeline?.currentTime;
+    if (typeof frame !== 'number') return false;
+    if (this._drawnIn.frame !== frame) this._drawnIn = { frame, times: 0 };
+    return ++this._drawnIn.times > Constants.UI.DRAWS_PER_FRAME;
+  }
+
+  /**
+   * Draws once the browser has had a frame, or after `FRAME_WAIT` where it gives none. While the
+   * card goes on asking, every further draw waits as well, one a frame.
+   *
+   * @returns Resolves once drawn
+   */
+  private async _drawInNextFrame(): Promise<void> {
+    if (!this._saidEndless && !document.hidden) {
+      this._saidEndless = true;
+      Logger.warn('The card keeps asking to be drawn again; drawing once per frame from here on');
+    }
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, Constants.TIMING.FRAME_WAIT);
+      requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    this._drawnIn = {
+      frame: document.timeline.currentTime,
+      times: Constants.UI.DRAWS_PER_FRAME,
+    };
+    super.scheduleUpdate();
+  }
+
   /**
    * Holds the card from drawing for the first time until what it waits for is in, or
    * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
@@ -4646,6 +4690,7 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
+    if (this.hasUpdated && this._drawsWithoutEnd()) return this._drawInNextFrame();
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
     this._askZone();
