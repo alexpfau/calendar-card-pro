@@ -30,6 +30,7 @@ import {
   TemplateResult,
   css,
   html,
+  noChange,
   nothing,
   render as renderInto,
   unsafeCSS,
@@ -223,18 +224,39 @@ const CONDITIONS_EDITOR = 'ha-card-conditions-editor';
  * The one Home Assistant element this editor names besides its three components, because no
  * selector reaches it: the `condition` selector edits an automation's conditions, which have no
  * user, screen, time or location. It is defined wherever Home Assistant's card editor is open,
- * which imports it to draw every card's Visibility tab, and has kept its name and these two
- * properties since 2023.11. Checked rather than assumed, through Lit's own record of an element's
- * properties: a Home Assistant that renames it, or drops either property, gets the YAML box
- * instead (AGENTS.md, _Editor_).
+ * which imports it to draw every card's Visibility tab, and has kept its name and `conditions`
+ * since 2023.11. Checked rather than assumed, through Lit's own record of an element's
+ * properties: a Home Assistant that renames it, or drops `conditions`, gets the YAML box instead
+ * (AGENTS.md, _Editor_).
  *
  * @returns True to show it
  */
 function conditionsEditorDefined(): boolean {
+  return conditionsEditorTakes('conditions');
+}
+
+/**
+ * Whether Home Assistant's Visibility editor declares a property.
+ *
+ * @param property - The property
+ * @returns True where it is defined and declares it
+ */
+function conditionsEditorTakes(property: 'conditions' | 'hass'): boolean {
   const element = customElements.get(CONDITIONS_EDITOR) as
     { elementProperties?: ReadonlyMap<PropertyKey, unknown> } | undefined;
-  const properties = element?.elementProperties;
-  return !!properties?.has('hass') && properties.has('conditions');
+  return element?.elementProperties?.has(property) === true;
+}
+
+/**
+ * The `hass` Home Assistant's Visibility editor is handed: `hass` as it is up to 2026.12. From
+ * 2027.1 the element declares none and reads what it needs from Home Assistant's contexts, so its
+ * property is left alone.
+ *
+ * @param hass - The editor's `hass`
+ * @returns The value for its `hass` binding
+ */
+function conditionsEditorHass(hass: Types.Hass | undefined): unknown {
+  return conditionsEditorTakes('hass') ? hass : noChange;
 }
 
 /** Whether every item, and every item under an `and`, `or` or `not`, is a condition. */
@@ -895,7 +917,8 @@ export class CalendarCardProEditor extends LitElement {
       for (const element of root.querySelectorAll<HTMLElement & { hass?: unknown }>(
         '[data-hass="live"]',
       )) {
-        element.hass = element.localName === CONDITIONS_EDITOR ? this.hass : live;
+        if (element.localName !== CONDITIONS_EDITOR) element.hass = live;
+        else if (conditionsEditorTakes('hass')) element.hass = this.hass;
       }
     }
   }
@@ -1051,7 +1074,7 @@ export class CalendarCardProEditor extends LitElement {
               held.length > 0
                 ? html`<ha-card-conditions-editor
                     data-hass="live"
-                    .hass=${this.hass}
+                    .hass=${conditionsEditorHass(this.hass)}
                     .conditions=${held.map((each) => JSON.parse(each))}
                   ></ha-card-conditions-editor>`
                 : nothing
@@ -13625,7 +13648,7 @@ export class CalendarCardProEditor extends LitElement {
               id,
               html`<ha-card-conditions-editor
                 data-hass="live"
-                .hass=${this.hass}
+                .hass=${conditionsEditorHass(this.hass)}
                 .conditions=${conditions}
                 @value-changed=${(event: CustomEvent) => {
                   event.stopPropagation();
