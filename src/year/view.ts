@@ -110,7 +110,7 @@ const ICON = 12;
 type YearForm = 'planner' | 'dates' | 'columns';
 
 /** The one year of the Planner and of a list of dates. */
-const HERE = { shown: [0], ahead: [] } as const;
+const HERE = { shown: [0], ahead: [], passing: [] } as const;
 
 /** Whether a month has nothing to draw. */
 const isEmpty = ({ runs, tints, days }: MonthPlan): boolean =>
@@ -352,11 +352,13 @@ export class YearView {
     if (was === undefined) return;
     const day = this._dayRead(was);
     if (as === 'columns') {
-      // From home to home: they needn't begin with the same month.
-      if (day && this._turned !== 0) this._columns.show(day);
+      const at = was === 'dates' ? this._dates.day : day;
+      this._columns.goOn(at ?? (this._turned === 0 ? new Date() : firstOf(this._months()[0])));
       return;
     }
     if (was === 'columns') {
+      this._columns.leave();
+      this._plans.clear();
       const [{ year, month }] = this._months(0);
       const apart = day ? (Zone.year(day) - year) * 12 + Zone.month(day) - month : 0;
       this._turned = Math.floor(apart / 12);
@@ -505,7 +507,7 @@ export class YearView {
   private _planOf(turned: number): ReadonlyArray<MonthPlan> {
     const months = this._months(turned);
     const { key } = this._windowOf(months);
-    if (!this._events.has(key)) return [];
+    if (!this._events.has(key)) return this._plans.get(turned)?.last ?? [];
     const events = this._events.drawn(this._events.events(this._host.viewer(), key));
     const { config, language, hass } = {
       config: this._host.config(),
@@ -556,9 +558,12 @@ export class YearView {
     }
 
     const months = this._months();
-    const { shown, ahead } = as === 'columns' ? this._columns.years : HERE;
+    const { shown, ahead, passing } = as === 'columns' ? this._columns.years : HERE;
     const ofYear = (by: number) => (as === 'columns' ? this._months(by) : months);
     const asked = this._ask(shown.map(ofYear), ahead.map(ofYear));
+    // A year's plan goes with its events, but for one the track still scrolls away from.
+    const kept = [...shown, ...ahead, ...passing];
+    for (const by of [...this._plans.keys()]) if (!kept.includes(by)) this._plans.delete(by);
     const { loading } = this;
     const all = this._events.events(this._host.viewer());
     const events = this._events.drawn(all);

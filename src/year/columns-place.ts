@@ -14,8 +14,9 @@ export interface ColumnSizes {
   /** A month's width, and a day's height. */
   readonly width: number;
   readonly row: number;
-  /** What a day's number and weekday take at the start of its row. */
+  /** Where what is on a day begins on its row: after the day's number and weekday, or under them. */
   readonly date: number;
+  readonly stacked: boolean;
   /** The face of what is on one day and a trip's, a trip's width, and from one trip to the next. */
   readonly mark: number;
   readonly face: number;
@@ -66,8 +67,12 @@ export interface ColumnMark {
   readonly day: number;
   readonly event: CalendarEventData;
   readonly repeats: boolean;
+  /** Its face's size, where trips leave less room than one takes. */
+  readonly size?: number;
   /** What repeats on a day with something else, or on one whose row a shade's name took. */
   readonly aside?: CalendarEventData;
+  /** How many places from the month's far edge trips take there. */
+  readonly taken: number;
   readonly title?: ColumnTitle;
 }
 
@@ -93,6 +98,9 @@ const LETTERS = 44;
 /** The fewest trips side by side a month has room for, whatever its width. */
 const LEAST_LANES = 2;
 
+/** The smallest face that still says whose something is. */
+const LEAST_FACE = 10;
+
 /** The fewest letters a cut title is worth. */
 const LEAST_LETTERS = 3;
 
@@ -102,17 +110,25 @@ function says(text: string, room: number, width: (text: string) => number): bool
   return width(text) <= room || width(`${[...text].slice(0, LEAST_LETTERS).join('')}…`) <= room;
 }
 
+/** Narrower than any letter is, in pixels. */
+const NARROWEST = 2;
+
 /**
  * A title as far as it goes into a room, with an ellipsis. A line turned upright is cut here and not
  * by its style, since WebKit draws the style's ellipsis wrongly there.
  */
 function cut(text: string, room: number, width: (text: string) => number): string {
   if (width(text) <= room) return text;
-  const signs = graphemes(text);
-  const shown = () => `${signs.join('').trimEnd()}…`;
-  do signs.pop();
-  while (signs.length > 0 && width(shown()) > room);
-  return shown();
+  // No letter is as narrow as half a pixel's worth of room, so the rest of a long title is never read.
+  const signs = graphemes(text.slice(0, Math.max(1, Math.ceil(room / NARROWEST))));
+  const shown = (count: number) => `${signs.slice(0, count).join('').trimEnd()}…`;
+  let [fits, over] = [0, signs.length + 1];
+  while (over - fits > 1) {
+    const half = (fits + over) >> 1;
+    if (width(shown(half)) <= room) fits = half;
+    else over = half;
+  }
+  return shown(fits);
 }
 
 /** A title whole over two lines, broken where the longer one is shortest, or undefined. */
@@ -159,7 +175,7 @@ export function placeColumn(
   sizes: ColumnSizes,
   words: ColumnWords,
 ): PlacedColumn {
-  const { width, row, date, mark, face, pitch, icon, scale } = sizes;
+  const { width, row, date, stacked, mark, face, pitch, icon, scale } = sizes;
   const [edge, gap] = [EDGE * scale, GAP * scale];
   const cap = lanesIn(sizes, most);
   const lanes = stack(runs, cap);
@@ -187,28 +203,28 @@ export function placeColumn(
   const endOf = (day: number) => width - edge - taken[day - 1] * pitch;
   const full = new Set<number>();
 
-  const titles = titlesByEntry();
-  const marks = days.flatMap(({ once, repeats }, index): ColumnMark[] => {
+  const placed = days.flatMap(({ once, repeats }, index): ColumnMark[] => {
     const event = once[0] ?? repeats[0];
     if (!event) return [];
     const day = index + 1;
     full.add(day);
     const isRepeat = once.length === 0;
-    const aside = isRepeat ? undefined : repeats[0];
+    const whole = isRepeat ? icon : mark;
+    // Trips may leave less than a face takes; what repeats besides gives way first, then its size.
+    const room = endOf(day) - date;
+    const size = Math.max(LEAST_FACE * scale, Math.min(whole, room));
+    const aside = !isRepeat && size + gap + icon <= room ? repeats[0] : undefined;
     const text = event.summary ?? '';
-    const room = endOf(day) - date - mark - gap - (aside ? icon + gap : 0);
-    // What repeats is named once a month and whole, what happens once wherever it says something.
-    const fits = isRepeat
-      ? text !== '' && !titles(event).has(text) && words.name(text) <= room
-      : says(text, room, words.title);
-    if (isRepeat && fits) titles(event).add(text);
+    const left = room - size - gap - (aside ? icon + gap : 0);
     return [
       {
         day,
         event,
         repeats: isRepeat,
+        taken: taken[index],
+        ...(size < whole && { size }),
         ...(aside && { aside }),
-        ...(fits && { title: { text, width: room } }),
+        ...(!isRepeat && says(text, left, words.title) && { title: { text, width: left } }),
       },
     ];
   });
@@ -225,7 +241,8 @@ export function placeColumn(
       full.add(day);
       return { text, width: roomOn(day), day };
     }
-    for (let day = from; day < to; day++) {
+    // Under a date of its own a row holds one line.
+    for (let day = from; day < to && !stacked; day++) {
       if (!isFree(day) || !isFree(day + 1)) continue;
       const lines = broken(text, [roomOn(day), roomOn(day + 1)], words.title);
       if (!lines) continue;
@@ -249,14 +266,26 @@ export function placeColumn(
     }
     // Each of its days holds something. What only repeats gives way, to its icon at the row's end.
     for (let day = tint.from; day <= tint.to; day++) {
-      const at = marks.findIndex((each) => each.day === day && each.repeats);
+      // Once: another shade's name may have taken its row already.
+      const at = placed.findIndex((each) => each.day === day && each.repeats && !each.aside);
       const room = roomOn(day) - icon - gap;
       if (at < 0 || !says(text, room, words.title)) continue;
-      const { event } = marks[at];
-      marks[at] = { day, event, repeats: true, aside: event };
+      placed[at] = { ...placed[at], aside: placed[at].event };
       return { tint, name: { text, width: room, day } };
     }
     return { tint };
+  });
+
+  // What repeats is named once a month and whole, on the first row it kept.
+  const titles = titlesByEntry();
+  const marks = placed.map((each): ColumnMark => {
+    const { event, day, repeats, aside, size = icon } = each;
+    const text = event.summary ?? '';
+    if (!repeats || aside || text === '' || titles(event).has(text)) return each;
+    const room = endOf(day) - date - size - gap;
+    if (words.name(text) > room) return each;
+    titles(event).add(text);
+    return { ...each, title: { text, width: room } };
   });
 
   // A trip's title is in the trip or nowhere, by the rule the Planner's bars have: as soon as it says

@@ -99,6 +99,11 @@ export class Track {
     return [from - beside, to + count - 1 + beside];
   }
 
+  /** The month that was first before, while the track scrolls from it. */
+  get passing(): number | undefined {
+    return this._from;
+  }
+
   /** Whether somebody turned or scrolled it since a month was last brought into view. */
   get isRead(): boolean {
     return this._isRead;
@@ -207,6 +212,7 @@ export class Track {
     this._element?.removeEventListener('scroll', this._scrolled);
     this._element = undefined;
     this._placed = '';
+    this._from = undefined;
     this._end();
   }
 
@@ -215,9 +221,13 @@ export class Track {
     return this._host.rightToLeft() ? -1 : 1;
   }
 
+  /** A scroll is over: the months it passed are drawn no longer. */
   private _end(): void {
     clearTimeout(this._still);
-    this._leads = this._from = undefined;
+    this._leads = undefined;
+    if (this._from === undefined) return;
+    this._from = undefined;
+    this._host.moved();
   }
 
   private _waitStill(): void {
@@ -235,10 +245,7 @@ export class Track {
     }
     // The month it leads to is said to be first already.
     if (Math.abs(this._element!.scrollLeft - this._leads) >= 1) this._waitStill();
-    else {
-      this._end();
-      this._host.moved();
-    }
+    else this._end();
   };
 
   /** Takes in where somebody scrolled it. */

@@ -44,6 +44,11 @@ export const columnsStyles = css`
     border-inline-start: 1px solid var(--divider-color);
   }
 
+  /* Room for the fade under the last day, which it would cover else. */
+  .year-columns.scrolls .columns-month {
+    padding-bottom: 32px;
+  }
+
   .columns-month:last-child {
     border-inline-end: 1px solid var(--divider-color);
   }
@@ -96,6 +101,11 @@ export const columnsStyles = css`
     align-items: center;
     box-sizing: border-box;
     height: var(--columns-row);
+  }
+
+  .year-columns.stacked .columns-day {
+    align-items: flex-start;
+    padding-top: calc(4px * var(--year-scale));
   }
 
   .columns-day::before {
@@ -184,7 +194,7 @@ export const columnsStyles = css`
   }
 
   .columns-days > .columns-on.alone {
-    inset-inline: auto calc(4px * var(--year-scale));
+    inset-inline-start: auto;
   }
 
   /* A trip as Month draws one, upright: opaque, so nothing shows through. */
@@ -211,8 +221,13 @@ export const columnsStyles = css`
 
   .columns-label > .columns-title {
     line-height: 1;
+    text-orientation: sideways;
     text-overflow: clip;
     writing-mode: vertical-rl;
+  }
+
+  .columns-label > .columns-title.upright {
+    text-orientation: mixed;
   }
 
   /* One read from right to left is turned the other way, so that it begins at the trip's start too. */
@@ -239,6 +254,11 @@ export const columnsStyles = css`
     font-size: calc(11px * var(--year-scale));
   }
 
+  /* Two figures don't fit across it. */
+  .columns-pill.long > span {
+    writing-mode: vertical-rl;
+  }
+
   /* Days a calendar shades: behind them, with a line at the month's near edge. */
   .columns-days > .columns-shade {
     inset-inline: 0;
@@ -253,6 +273,22 @@ export const columnsStyles = css`
 
   .columns-days > .columns-shade-name.two {
     height: calc(2 * var(--columns-row));
+  }
+
+  /* Under a date that has a line of its own. */
+  .year-columns.stacked .columns-on,
+  .year-columns.stacked .columns-shade-name {
+    height: calc(var(--columns-row) - 18px * var(--year-scale));
+    margin-top: calc(18px * var(--year-scale));
+  }
+
+  /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
+  @media (forced-colors: active) {
+    .columns-day.today,
+    .columns-days > .columns-bar {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
   }
 
   @supports (color: color-mix(in srgb, red, blue)) {

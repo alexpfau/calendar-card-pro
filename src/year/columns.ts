@@ -10,7 +10,7 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { type ColumnsFit, askedMonths, fitColumns } from './columns-fit';
+import { type ColumnsFit, NAMED, askedMonths, fitColumns } from './columns-fit';
 import {
   type ColumnBar,
   type ColumnTitle,
@@ -29,6 +29,7 @@ import { weekdayForms } from './weekdays';
 import type { CalendarEventData, Config, Hass } from '../config/types';
 import { drawAvatar } from '../rendering/avatar';
 import { getTranslations } from '../translations/localize';
+import { getLocalDateKey } from '../utils/dates';
 import {
   monthChoiceLabel,
   monthHeading,
@@ -42,9 +43,6 @@ const YEAR = 12;
 
 /** How near the end of the years loaded the months in view come before the next one is asked for. */
 const LEAD = 3;
-
-/** From which width a month's name is written out. */
-const NAMED = 112;
 
 /** What of the days stays clear below the day brought into view: the fade. */
 const FADES = 32;
@@ -68,10 +66,15 @@ export interface ColumnsHost {
   plan(turned: number): ReadonlyArray<MonthPlan>;
 }
 
+/** The scripts whose signs stand upright under one another; any other line is turned whole. */
+const UPRIGHT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
 /** The years on screen, and those to load ahead, by how many on from today's each is. */
 export interface YearsInView {
   readonly shown: ReadonlyArray<number>;
   readonly ahead: ReadonlyArray<number>;
+  /** Those the track still scrolls away from, which nothing more is asked for. */
+  readonly passing: ReadonlyArray<number>;
 }
 
 const firstOf = ({ year, month }: YearMonth): Date => Zone.at(year, month, 1);
@@ -98,6 +101,8 @@ export class YearColumns {
   private readonly _placed = new Map<number, Last<PlacedColumn>>();
   /** The day whose row is still to be brought into view. */
   private _reveal: Date | undefined = new Date();
+  /** The day it was last drawn on: as another one begins, today's row comes into view at home. */
+  private _drawnOn = getLocalDateKey(this._reveal!);
   /** How far the days are scrolled, for the way back to them. */
   private _top = 0;
 
@@ -188,6 +193,19 @@ export class YearColumns {
     this._host.requestUpdate();
   }
 
+  /**
+   * Goes on from the day another form of the year was at: home, where that is this month.
+   *
+   * @param day - The day
+   */
+  goOn(day: Date): void {
+    const { count } = this._lay();
+    const { first } = this._track;
+    const [month, now] = [numberOf(day), numberOf(new Date())];
+    if (month === now && (now < first || now >= first + count)) this.goHome();
+    else this.show(day);
+  }
+
   /** The years the months in view are in, and the next ones as they come near. */
   get years(): YearsInView {
     const { count } = this._lay();
@@ -198,12 +216,16 @@ export class YearColumns {
     // At home the year before begins right beside the first month, and is asked for by who goes there.
     const near = [...(away ? [Math.max(begins, first - LEAD)] : []), Math.min(ends, last + LEAD)];
     const ahead = [...new Set(near.map((each) => this._yearOf(each)))];
-    return { shown, ahead: ahead.filter((each) => !shown.includes(each)) };
+    const from = this._track.passing;
+    const passing =
+      from === undefined ? [] : [from, from + count - 1].map((at) => this._yearOf(at));
+    return { shown, ahead: ahead.filter((each) => !shown.includes(each)), passing };
   }
 
   /** Lets go, as the card shows something else; its place is kept for the way back. */
   leave(): void {
     this._track.leave();
+    this._seen = undefined;
   }
 
   /** The years leave memory, and what was worked out from them with them. */
@@ -227,8 +249,11 @@ export class YearColumns {
     const { count, sizes } = fit;
     const [begins, ends] = this._track.ends;
     const { first } = this._track;
+    const today = getLocalDateKey(new Date());
+    if (today !== this._drawnOn && !this._track.away) this._reveal = new Date();
+    this._drawnOn = today;
     return html`<div
-      class="year-columns"
+      class=${classesOf('year-columns', { stacked: sizes.stacked, scrolls: fit.scrolls })}
       style=${styleMap({
         '--columns-month': px(fit.month),
         '--columns-row': px(sizes.row),
@@ -389,8 +414,9 @@ export class YearColumns {
     let top = isNew ? this._top : undefined;
     if (this._reveal) {
       // Whole above the fade, with the row under it, which says that there is more.
-      const below = head + (Zone.date(this._reveal) + 1) * sizes.row + FADES;
-      top = Math.max(0, below - track.clientHeight);
+      const day = Zone.date(this._reveal);
+      const least = head + (day + 1) * sizes.row + FADES - track.clientHeight;
+      top = Math.max(0, least, Math.min(top ?? track.scrollTop, (day - 1) * sizes.row));
     }
     this._track.place(track, scrolls ? top : undefined);
     if (scrolls) this._reveal = undefined;
@@ -431,7 +457,10 @@ function renderEvents(
       ><span class="columns-label"
         >${hasFace ? face(event) : nothing}${
           title
-            ? html`<span class="columns-title" dir="auto" style=${`max-height:${px(title.width)}`}
+            ? html`<span
+                class=${classesOf('columns-title', { upright: UPRIGHT.test(title.text) })}
+                dir="auto"
+                style=${`max-height:${px(title.width)}`}
                 >${title.text}</span
               >`
             : nothing
@@ -455,12 +484,17 @@ function renderEvents(
             >`
           : nothing
       }`;
-  })}${marks.map(({ day, event, repeats, aside, title }) => {
+  })}${marks.map(({ day, event, repeats, aside, title, size, taken }) => {
     // Beside the name of a shade, what repeats has its icon alone, at the end of the row.
     const alone = aside === event;
     return html`<span
       class=${classesOf('columns-on', { over: day <= over, repeats, alone })}
-      style=${styleMap({ ...colored(event), ...top(day) })}
+      style=${styleMap({
+        ...colored(event),
+        ...top(day),
+        ...(size !== undefined && { '--ccp-avatar-size': px(size) }),
+        ...(alone && fromEdge(taken)),
+      })}
       >${alone ? nothing : repeats ? icon(event) : face(event)}${title ? renderTitle(title) : nothing}${
         aside ? html`<span class="columns-aside">${icon(aside)}</span>` : nothing
       }</span
@@ -468,9 +502,9 @@ function renderEvents(
   })}${bars.map(renderBar)}${pills.map(
     (pill) =>
       html`<span
-        class=${classesOf('columns-pill', { over: pill.to <= over })}
+        class=${classesOf('columns-pill', { over: pill.to <= over, long: pill.events.length > 9 })}
         style=${styleMap({ ...across(pill), ...fromEdge(pill.lane) })}
-        >+${pill.events.length}</span
+        ><span>+${pill.events.length}</span></span
       >`,
   )}`;
 }

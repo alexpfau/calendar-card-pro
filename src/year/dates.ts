@@ -164,6 +164,8 @@ export class YearDates {
   private _open = false;
   /** The day still to be brought into view. */
   private _reveal: Date | undefined;
+  /** The day last brought into view. */
+  private _to: Date | undefined;
   /** Whether that may scroll the page, where nothing in the card scrolls the list. */
   private _movesPage = true;
   private _place: Place | undefined;
@@ -200,7 +202,7 @@ export class YearDates {
    * @param movesPage - Whether the page may be scrolled to it, where the list grows with the page
    */
   show(day: Date, movesPage = true): void {
-    this._reveal = day;
+    this._reveal = this._to = day;
     this._isRead = false;
     this._movesPage = movesPage;
   }
@@ -224,6 +226,11 @@ export class YearDates {
   /** The day somebody scrolled to, or undefined where nobody did since one was brought into view. */
   get dayRead(): Date | undefined {
     return this._isRead ? this.dayInView() : undefined;
+  }
+
+  /** The day the list is at: where somebody scrolled it to, else the one it was brought to. */
+  get day(): Date | undefined {
+    return this.dayRead ?? this._to;
   }
 
   /**

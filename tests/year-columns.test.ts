@@ -149,6 +149,21 @@ describe('the track', () => {
     expect(track.away).toBe(false);
   });
 
+  it('says which months it scrolls away from until it is over, whatever ends it', () => {
+    const track = trackOf();
+    track.place(element);
+    track.turn(1);
+    track.place(element);
+    expect(track.passing).toBe(DECEMBER);
+    // A new width ends it, and the months passed are to be drawn no longer.
+    moved.mockClear();
+    track.lay({ ...LAYOUT, count: 4, month: 200 });
+    track.place(element);
+    expect([track.passing, moved.mock.calls.length]).toEqual([undefined, 1]);
+    track.place(element);
+    expect(moved).toHaveBeenCalledTimes(1);
+  });
+
   it('scrolls to a month and to a day of it in one, as either alone stops the other', () => {
     const track = trackOf();
     track.place(element);
@@ -222,6 +237,7 @@ describe('where a month’s events stand', () => {
     pitch: 20,
     icon: 14,
     scale: 1,
+    stacked: false,
   };
   const WORDS = {
     title: (text: string) => text.length * 6,
@@ -338,6 +354,59 @@ describe('where a month’s events stand', () => {
       undefined,
       [false],
     ]);
+  });
+
+  it('has what repeats give its row to one name alone, and names it on a row it kept', () => {
+    const bins = { 13: 'Bins', 20: 'Bins', 27: 'Bins' };
+    const { marks, tints } = place({
+      repeats: bins,
+      tints: [tint('Sports day', 13, 13), tint('Exam', 13, 13)],
+    });
+    expect(tints.map(({ name }) => name?.text)).toEqual(['Sports day', undefined]);
+    expect(marks.map(({ day, aside, title }) => [day, aside?.summary, title?.text])).toEqual([
+      [13, 'Bins', undefined],
+      [20, undefined, 'Bins'],
+      [27, undefined, undefined],
+    ]);
+  });
+
+  it('keeps what repeats clear of the trips over its day', () => {
+    const { marks } = place({
+      runs: [run('Trip', 13, 21)],
+      repeats: { 13: 'Bins' },
+      tints: [tint('Sports day', 13, 13)],
+    });
+    expect([marks[0].aside?.summary, marks[0].taken]).toEqual(['Bins', 1]);
+    // Two trips on a narrow month leave 21 px: a face, and no second one.
+    const both = {
+      runs: [run('One', 12, 14), run('Two', 13, 15)],
+      once: { 13: 'Mia' },
+      repeats: { 13: 'Bins' },
+    };
+    const [narrow] = place(both, 4, { width: 103 }).marks;
+    expect([narrow.size, narrow.aside, narrow.title]).toEqual([undefined, undefined, undefined]);
+    expect(place(both, 4, { width: 95 }).marks[0].size).toBe(13);
+    expect(place(both, 4, { width: 160 }).marks[0].aside?.summary).toBe('Bins');
+  });
+
+  it('reads no more of a long title than there is room for', () => {
+    let read = 0;
+    const words = {
+      ...WORDS,
+      title: (text: string) => {
+        read += text.length;
+        return text.length * 6;
+      },
+    };
+    const long = 'x'.repeat(2000);
+    const days = Array.from({ length: 31 }, () => ({ once: [], repeats: [] }));
+    const month = { year: 2026, month: 11, days: 31, startsOn: 2 };
+    const plan: MonthPlan = { month, runs: [run(long, 1, 4)], tints: [], days };
+    const [{ title }] = placeColumn(plan, 4, SIZES, words).bars;
+    // 53 px: seven letters and the dots.
+    expect(title).toEqual({ text: `${'x'.repeat(7)}…`, width: 53 });
+    // Once whole in each of the places that ask whether it fits, and then a prefix at a time.
+    expect(read).toBeLessThan(4 * long.length + 200);
   });
 });
 

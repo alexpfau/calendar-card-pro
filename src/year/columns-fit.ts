@@ -23,6 +23,9 @@ const ROW = { least: 16, most: 56, own: 24 } as const;
 const TALL = 40;
 const LOW = 20;
 
+/** From which width a month's name is written out, and a tall row holds its day beside its date. */
+export const NAMED = 112;
+
 /** The height of the months' names, which stay as the days scroll. */
 const HEAD = 28;
 
@@ -97,6 +100,8 @@ export function fitColumns({ width, room: height, most, scale, asked }: ColumnsR
   const tier = (tall: number, usual: number, small: number) =>
     at >= TALL ? tall : at < LOW ? small : usual;
   const px = (each: number) => Math.round(each * scale);
+  // On a narrow, tall row the date has a line of its own.
+  const stacked = at >= TALL && month < NAMED * scale;
   const tallness = head + DAYS * row;
   return {
     count,
@@ -108,7 +113,8 @@ export function fitColumns({ width, room: height, most, scale, asked }: ColumnsR
     sizes: {
       width: Math.floor(month) - 1,
       row,
-      date: px(38),
+      date: px(stacked ? 8 : 38),
+      stacked,
       mark: Math.min(row - 2, px(tier(20, 18, 14))),
       face: px(tier(16, 13, 12)),
       bar: px(tier(20, 17, 16)),

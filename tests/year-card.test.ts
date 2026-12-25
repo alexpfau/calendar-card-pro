@@ -1388,6 +1388,66 @@ describe('a year as months side by side', () => {
     expect(heading(year)).toBe('Dec 2027 – Nov 2028');
   });
 
+  it.each(['Planner', 'Dates'])('comes back home after Today in %s', async (other) => {
+    const year = await mount({ year: { mode: 'month_columns' } });
+    const pick = async (name: string) => {
+      await year.press('button.mode-button');
+      const rows = year.all('[role="menuitemradio"]');
+      rows.find((each) => each.textContent!.includes(name))!.click();
+      await year.settle();
+    };
+    for (let at = 0; at < 2; at++) await year.press('.date-navigation button:nth-of-type(3)');
+    expect(heading(year)).toBe('Dec 2027 – May 2028');
+    await pick(other);
+    await year.press('.date-navigation button:nth-of-type(2)');
+    await pick('Month Columns');
+    expect(heading(year)).toBe('Dec 2026 – May 2027');
+    expect(year.one('.columns-day.today')).not.toBeNull();
+  });
+
+  it('keeps the plans of the years on its track’s page, and no others', async () => {
+    const year = await mount(COLUMNS);
+    const plans = year.card._year._view._plans;
+    for (const day of ['2010-01-05', '2030-01-05', '2050-01-05', '2070-01-05']) {
+      year.card._year.showYearOf(new Date(`${day}T12:00:00`));
+      await vi.advanceTimersByTimeAsync(300);
+      await year.settle();
+      expect(plans.size, day).toBeLessThanOrEqual(3);
+    }
+    await year.press('.date-navigation button:nth-of-type(2)');
+    expect(heading(year)).toBe('Dec 2026 – May 2027');
+  });
+
+  it('draws the events of the months it scrolls away from until they are gone', async () => {
+    answers = () => [
+      TRIP,
+      { summary: 'Fair', start: { date: '2027-08-03' }, end: { date: '2027-08-04' } },
+    ];
+    const year = await mount(COLUMNS);
+    vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(() => {});
+    for (let at = 0; at < 2; at++) {
+      year.one('.date-navigation button:nth-of-type(3)')!.click();
+      await vi.advanceTimersByTimeAsync(10);
+      await year.card.updateComplete;
+    }
+    const august = () => year.all('.columns-month')[20];
+    expect(august().getAttribute('aria-label')).toBe('August 2027');
+    expect(heading(year)).toBe('Dec 2027 – May 2028');
+    expect(august().querySelectorAll('.columns-on').length).toBeGreaterThan(0);
+  });
+
+  it('brings the new day into view as another month begins', async () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 50));
+    const year = await mount(COLUMNS);
+    const show = vi.spyOn(year.card._year._view._columns._track, 'place');
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+    year.card.requestUpdate();
+    await year.settle();
+    expect(heading(year)).toBe('Jan – Jun 2027');
+    expect(year.card._year._view._columns._reveal?.getDate() ?? 1).toBe(1);
+    show.mockRestore();
+  });
+
   it('says that nothing is there, and which year is on its way', async () => {
     answers = () => [];
     expect((await mount(COLUMNS)).text('.columns-says')).toBe(
