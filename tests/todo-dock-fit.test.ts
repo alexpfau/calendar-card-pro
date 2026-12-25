@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
 import { choiceKey, readWidth, writeView } from './helpers/device-choice';
+import { pickView } from './helpers/pick-view';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -1002,7 +1003,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     await settle([card]);
     expect(card._pages.pageRequested).toBe('2026-06-17');
 
-    card.shadowRoot!.querySelector<HTMLButtonElement>('[data-view="column"]')!.click();
+    await pickView(card, 'column');
     await settle([card]);
     expect(drawn(card)).toMatchObject({ view: 'column', docked: false });
     expect(card._pages.pageRequested).toBeNull();
@@ -1095,7 +1096,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     const card = await mount({ ...KEEPS_EVERY_DAY, todo_lists: [CHORES] }, hass);
     await widen([card], 960);
     expect(drawn(card)).toEqual({ view: 'column', days: 7, docked: false });
-    card.shadowRoot!.querySelector<HTMLElement>('[data-view="grid"]')!.click();
+    await pickView(card, 'grid');
     await settle([card]);
     expect(drawn(card)).toMatchObject({ view: 'grid', docked: true });
     (card as unknown as { _resetToConfiguration(): void })._resetToConfiguration();
@@ -1108,7 +1109,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     const hass = home();
     const card = await mount({ ...KEEPS_EVERY_DAY, todo_lists: [CHORES] }, hass);
     await widen([card], 960);
-    card.shadowRoot!.querySelector<HTMLElement>('[data-view="grid"]')!.click();
+    await pickView(card, 'grid');
     await settle([card]);
     expect(drawn(card)).toMatchObject({ view: 'grid', docked: true });
     const grid = drawn(card);

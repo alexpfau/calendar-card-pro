@@ -3741,7 +3741,7 @@ function dayColumnGutterPx(config: Types.Config, view: Types.EffectiveView): num
 }
 
 // Normalizes a view's `days_to_show` to a usable column count.
-function configuredDays(config: Types.Config, view: Types.EffectiveView): number {
+export function configuredDays(config: Types.Config, view: Types.EffectiveView): number {
   return Math.max(1, Math.floor(resolveViewOption(config, 'days_to_show', view)));
 }
 
@@ -3803,10 +3803,11 @@ export function asksForLanes(config: Types.Config, view?: Types.EffectiveView): 
  * The lanes a layout lays its days out in, and the narrowest each may be: none where it draws
  * none.
  *
- * Counted from the configuration's own `entities`, so the count is the lanes the card can draw
- * rather than those the calendar filter shows now, and pressing a chip never refits the card. The
- * card hands its fits a configuration whose `entities` are only those its visibility conditions
- * show this viewer, so a lane hidden from someone takes no room on their card.
+ * Counted from the configuration's own `entities`. The card hands its fits a configuration whose
+ * `entities` are only those its visibility conditions show this viewer, so a lane hidden from
+ * someone takes no room on their card, and which says how many of Grid's the calendar filter leaves
+ * (`_gridLanes`), so hiding someone there brings days back. List and Columns, whose days take no
+ * less room without a lane, count every one, and a press on a chip never refits them.
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - The layout fitted
@@ -3822,8 +3823,9 @@ export function laneFit(
   if (!asksForLanes(config, view)) return null;
 
   const effective = resolveEffectiveConfig(config, view);
-  const count = Lanes.laneUniverse(effective, view).length;
-  if (count === 0) return null;
+  const every = Lanes.laneUniverse(effective, view).length;
+  if (every === 0) return null;
+  const count = view === 'grid' ? Math.min(every, config._gridLanes ?? every) : every;
   // List leaves the gutter and any extra room for a to-do's ring outside `min_lane_width`.
   const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
   return { count, width: effective.min_lane_width + room };
@@ -4139,14 +4141,15 @@ export function narrowFit(
 
 /**
  * The day count a side-by-side layout draws at most: its `days_to_show`, as a whole number of at
- * least one. What When Too Narrow's "Show a list" writes as the floor.
+ * least one, or fewer where a viewer asked for fewer (`config/v8/shown.ts`). What When Too Narrow's
+ * "Show a list" writes as the floor.
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - The layout
  * @returns Its day count
  */
 export function layoutDays(config: Types.Config, view: Types.EffectiveView): number {
-  return configuredDays(config, view);
+  return Math.min(configuredDays(config, view), config._shown?.atMost?.[view] ?? Infinity);
 }
 
 //-----------------------------------------------------------------------------
@@ -4159,7 +4162,8 @@ export function layoutDays(config: Types.Config, view: Types.EffectiveView): num
  * While the toolbar's view switcher is drawn, the layouts it offers (`switcherOffers`): `view`
  * and those `view_switcher_layouts` names, in `VIEWS` order. Otherwise `view`. Either way, plus
  * list when one of them falls back to it for lack of room — that fallback draws list's own
- * options, `days_to_show` included, so list's count has to be loaded too.
+ * options, `days_to_show` included, so list's count has to be loaded too. And the views the mode
+ * menu reaches beyond those (`config/v8/shown.ts`).
  *
  * 🚨 The switcher counts only when the toolbar is shown, which `switcherOffers` sees to. The
  * shipped toolbar has `view_switcher: true` and `show: false`, so reading the switcher flag alone
@@ -4173,7 +4177,9 @@ export function layoutDays(config: Types.Config, view: Types.EffectiveView): num
  */
 export function reachableViews(config: Types.Config): ReadonlyArray<Types.EffectiveView> {
   const offered = switcherOffers(config);
-  const shown = offered.length > 0 ? offered : [config.view];
+  const beside = config._shown?.reach ?? [];
+  const switched = offered.length > 0 ? offered : [config.view];
+  const shown = [...switched, ...beside.filter((view) => !switched.includes(view))];
   const fallsBack = shown.some(
     (candidate) =>
       VIEWS_WITH_WIDTH_FALLBACK.has(candidate) &&
@@ -4199,7 +4205,10 @@ export function reachableViews(config: Types.Config): ReadonlyArray<Types.Effect
 export function loadedDaysToShow(config: Types.Config): number {
   const counted = reachableViews(config).filter((view) => view !== 'month');
   if (counted.length === 0) return config.days_to_show;
-  return Math.max(...counted.map((view) => resolveViewOption(config, 'days_to_show', view)));
+  return Math.max(
+    ...counted.map((view) => resolveViewOption(config, 'days_to_show', view)),
+    config._shown?.days ?? 0,
+  );
 }
 
 /**
@@ -4275,6 +4284,18 @@ export function smallMonthConfig(config: Types.Config): Types.Config {
     smallMonths.set(config, small);
   }
   return small;
+}
+
+/**
+ * What `month → scroll` says of the Day List beside its weeks: `auto` runs through every day where
+ * the card has the height for it, `on` in a lower one too, and `off` lists one day at a time.
+ *
+ * @param config - Configuration holding the `month:` block, merged or resolved for month
+ * @returns The answer
+ */
+export function monthScroll(config: Types.Config): 'auto' | 'on' | 'off' {
+  const block = blockValues(config, 'month') as { scroll?: unknown } | undefined;
+  return block?.scroll === 'on' || block?.scroll === 'off' ? block.scroll : 'auto';
 }
 
 /**
@@ -4409,15 +4430,22 @@ export function loadConfig(
   }
 
   const window = getTimeWindow(days, config.start_date, firstDayOfWeek, now);
-  const rows = monthPageRowsStart(
-    home ? monthHomeDay(window.start, monthOpensToday(config.start_date), now) : window.start,
-    config,
-    firstDayOfWeek,
-  );
+  const day = home
+    ? monthHomeDay(window.start, monthOpensToday(config.start_date), now)
+    : window.start;
   const others = views.some((view) => view !== 'month');
-  const pageDays = monthPageDays(config);
-
-  const rowsEnd = addDays(rows, pageDays);
+  // Weeks a viewer can count, or switch to whole months, load as far as any of that reaches.
+  const { weeks: countable, wholeMonth } = config._shown ?? {};
+  const pageDays = countable === undefined ? monthPageDays(config) : countable * 7;
+  const weekRows =
+    countable === undefined
+      ? monthPageRowsStart(day, config, firstDayOfWeek)
+      : monthRowsStart(day, firstDayOfWeek);
+  const monthRows = wholeMonth ? monthHomeRowsStart(day, firstDayOfWeek) : weekRows;
+  const rows = getCalendarDayDiff(monthRows, weekRows) > 0 ? monthRows : weekRows;
+  const weeksEnd = addDays(weekRows, pageDays);
+  const monthEnd = wholeMonth ? addDays(monthRows, MONTH_DAYS) : weeksEnd;
+  const rowsEnd = getCalendarDayDiff(weeksEnd, monthEnd) > 0 ? monthEnd : weeksEnd;
   const from = others && getCalendarDayDiff(window.start, rows) > 0 ? window.start : rows;
   const until = others && getCalendarDayDiff(rowsEnd, window.end) > 0 ? window.end : rowsEnd;
 
@@ -4427,7 +4455,12 @@ export function loadConfig(
     days_to_show: getCalendarDayDiff(from, until),
   };
   if (home) {
-    const weeks = monthStartsAtWeek(config) ? `_weeks${monthWeekRows(config)}` : '';
+    const weeks =
+      countable !== undefined
+        ? `_weeks${countable}${wholeMonth ? '+month' : ''}`
+        : monthStartsAtWeek(config)
+          ? `_weeks${monthWeekRows(config)}`
+          : '';
     loadIdentities.set(load, {
       startDate: config.start_date,
       days: others ? days : pageDays,
@@ -4520,7 +4553,7 @@ function fitColumns(config: Types.Config, widthPx: number, view: Types.Effective
     (widthPx - COLUMN_CARD_PADDING_PX + gutter - viewOverhead) / unit + 1e-9,
   );
 
-  return Math.max(0, Math.min(configuredDays(config, view), fitted));
+  return Math.max(0, Math.min(layoutDays(config, view), fitted));
 }
 
 // Clamped half-band so adjacent column-count thresholds cannot overlap.
@@ -4557,7 +4590,7 @@ export function resolveColumnFit(
   measuredWidthPx: number | null,
   previous: ColumnFit | null,
 ): ColumnFit {
-  const days = configuredDays(config, requestedView);
+  const days = layoutDays(config, requestedView);
 
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(requestedView)) {
     return { view: requestedView, columns: 0 };
@@ -4630,7 +4663,7 @@ export function columnFitCrams(
   if (measuredWidthPx === null || measuredWidthPx <= 0) return false;
   if (resolveMinDaysFallback(config, view) !== 'cramp') return false;
 
-  const floor = Math.min(resolveMinDaysToShow(config, view), configuredDays(config, view));
+  const floor = Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view));
   return fittedColumns(view, config, measuredWidthPx, current) < floor;
 }
 
@@ -4667,7 +4700,7 @@ export function resolveColumnFitIfPicked(
 
   return resolveColumnFit(view, config, measuredWidthPx, {
     view,
-    columns: configuredDays(config, view),
+    columns: layoutDays(config, view),
   });
 }
 

@@ -15,6 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { layOutMonthList } from './helpers/month-geometry';
+import { pickView } from './helpers/pick-view';
 import { memoryStorage } from './memory-storage';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -197,9 +198,7 @@ async function press(card: CardUnderTest, which: 'previous' | 'home' | 'next'): 
 }
 
 async function switchTo(card: CardUnderTest, view: Layout): Promise<void> {
-  root(card)
-    .querySelector<HTMLButtonElement>(`.view-switcher-segment[data-view="${view}"]`)!
-    .click();
+  await pickView(card, view);
   await settle(card);
   expect(card.effectiveView).toBe(view);
 }

@@ -34,6 +34,7 @@ import type { DashboardAround } from './dashboard-around';
 import { hasOwn, isConfigBlock } from './helpers';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
 import { type ChoiceStorage, ONLY_UNASSIGNED, canonicalJson, deviceStorage } from './view-choice';
+import { DEFAULT_CONFIG, toValidNumber } from '../config/config';
 import {
   type ReadProfile,
   SOURCE_PREFIX,
@@ -44,7 +45,19 @@ import {
 import type { TodoKind } from '../config/todo-config';
 import type * as Types from '../config/types';
 import { LAYOUT_NAMES, viewOf } from '../config/v8/layouts';
-import { type Raw, type Starts, kindOf, layoutModes, readStarts } from '../config/v8/resolve';
+import { PICKABLE, modeRow, offeredModes } from '../config/v8/modes';
+import { composeFullSize } from '../config/v8/overlay';
+import {
+  type Raw,
+  type Starts,
+  kindOf,
+  layoutModes,
+  narrowStart,
+  nearest,
+  readStarts,
+} from '../config/v8/resolve';
+import { WEEKS_SHOWN, placeOf } from '../config/v8/runtime';
+import { NO_PICKS, type Picks, readPicks } from '../config/v8/shown';
 import type { Layout, Mode } from '../config/v8/types';
 import { VIEWS } from '../config/views';
 import { isTodoListId } from '../todos/id';
@@ -57,6 +70,8 @@ import { fixedSidebarWidth } from '../todos/sidebar-width';
 /** What the table reads of a card, each worked out once. */
 interface Read {
   readonly config: Raw;
+  /** What the author wrote for the layout it opens in, if anything. */
+  readonly opens: unknown;
   readonly kind: TodoKind;
   readonly starts: Starts;
   readonly profiles: ReadonlyArray<ReadProfile>;
@@ -143,15 +158,15 @@ const isLayout = (value: unknown): value is Layout =>
  */
 const TABLE: Readonly<Record<string, Row>> = {
   /** The layout the switcher picked. */
-  view: ({ config, starts }, _about, value) =>
+  view: ({ opens, starts }, _about, value) =>
     isLayout(value) && starts.offered.includes(value)
-      ? says('view', starts.start, config.view)
+      ? says('view', starts.start, opens)
       : undefined,
   /** Whether To-dos is shown, apart from the layout, which stays for the way back. */
-  surface: ({ config, kind, starts }, _about, value) =>
+  surface: ({ opens, kind, starts }, _about, value) =>
     kind === 'mixed' &&
     (value === 'calendar' || (value === 'todos' && starts.offered.includes('todos')))
-      ? says('view', starts.start, config.view)
+      ? says('view', starts.start, opens)
       : undefined,
   /** The mode a layout is drawn in, by layout. */
   mode: ({ config }, about, value) => {
@@ -160,6 +175,31 @@ const TABLE: Readonly<Record<string, Row>> = {
     return offered.includes(value as Mode)
       ? says(`${about}.mode`, opens, block(config[about]).mode)
       : undefined;
+  },
+  /** How many days or weeks a mode is drawn with, by mode. */
+  count: ({ config }, about, value) => {
+    const [mode] = PICKABLE.filter((each) => each === about);
+    if (mode === undefined || !readPicks({ counts: { [mode]: value } })) return undefined;
+    const { layout } = modeRow(mode);
+    if (!offeredModes(config, layout).includes(mode)) return undefined;
+    const [key, unwritten] =
+      mode === 'weeks' ? ['count', WEEKS_SHOWN] : ['days_to_show', DEFAULT_CONFIG.days_to_show];
+    const line = nearest(config, { layout, mode }, key)?.value;
+    return says(`${layout}.${mode}.${key}`, toValidNumber(line, 1) ?? unwritten, line);
+  },
+  /** Grid's lanes, on or off in both of its modes, unless the author keeps them. */
+  lanes: ({ config }, _about, value) => {
+    if (typeof value !== 'boolean' || block(config.time_grid).lanes_switch === false) {
+      return undefined;
+    }
+    const lines = (['day', 'days'] as const).map(
+      (mode) => nearest(config, { layout: 'time_grid', mode }, 'lanes')?.value,
+    );
+    return says(
+      'time_grid.lanes',
+      lines.map((line) => line === true),
+      lines.find((line) => line !== undefined),
+    );
   },
   /**
    * Hidden or shown, by the filter's key: kept only where it differs from the start. A calendar
@@ -236,6 +276,37 @@ export interface ChoosingCard {
   readonly old?: () => OldKeys;
 }
 
+/**
+ * Where a choice was made, which says what its setting is. On the card; on a card narrow enough to
+ * start as `narrow` says, where the author's start is that one; and in full size, whose layout and
+ * modes are its own and are named apart.
+ */
+const CARD = '';
+const NARROW = 'narrow.';
+const FULL = 'full.';
+type Place = typeof CARD | typeof NARROW | typeof FULL;
+
+const readOf = (config: Raw, opens: unknown = config.view): Read => {
+  const kind = kindOf(config);
+  return {
+    config,
+    opens,
+    kind,
+    starts: readStarts(config, kind),
+    profiles: readProfiles(config.profiles),
+    todos: block(config.todos),
+  };
+};
+
+const PLACES: Readonly<Record<Place, (config: Raw) => Read>> = {
+  [CARD]: (config) => readOf(config),
+  [NARROW]: (config) => readOf(narrowStart(config).config),
+  [FULL]: (config) => readOf(composeFullSize(config)),
+};
+
+/** Full size of a card that says nothing about it. */
+let plainFullSize: Read | undefined;
+
 /** What choices are kept under: a hash of the configuration in v8's shape, or as written. */
 export const keyOf = (config: unknown): string => hashText(canonicalJson(config));
 
@@ -247,32 +318,44 @@ export const keyOf = (config: unknown): string => hashText(canonicalJson(config)
  * @returns The card
  */
 export function choosingCard(config: Raw, old?: () => OldKeys): ChoosingCard {
-  let read: Read | undefined;
+  const reads = new Map<Place, Read>();
   let keys: OldKeys | undefined;
-  const card = (): Read => {
-    if (read) return read;
-    const kind = kindOf(config);
-    const profiles = readProfiles(config.profiles);
-    read = {
-      config,
-      kind,
-      starts: readStarts(config, kind),
-      profiles,
-      todos: block(config.todos),
-    };
+  const readAt = (place: Place): Read => {
+    const known = reads.get(place);
+    if (known) return known;
+    const read = PLACES[place](config);
+    reads.set(place, read);
     return read;
   };
   return {
     key: keyOf(config),
     config,
-    places: (entity) => placesOf(card(), entity),
+    places: (entity) => placesOf(readAt(CARD), entity),
     old: old && (() => (keys ??= old())),
     author(name, { value, against }) {
-      const dot = name.indexOf('.');
-      const [row, about] = dot < 0 ? [name, ''] : [name.slice(0, dot), name.slice(dot + 1)];
+      const place = name.startsWith(FULL)
+        ? FULL
+        : against?.setting.startsWith(NARROW)
+          ? NARROW
+          : CARD;
+      const own = place === FULL ? name.slice(FULL.length) : name;
+      const dot = own.indexOf('.');
+      const [row, about] = dot < 0 ? [own, ''] : [own.slice(0, dot), own.slice(dot + 1)];
       const says = hasOwn(TABLE, row) ? TABLE[row] : undefined;
       // A choice only a newer version knows stays as it is.
-      return says ? says(card(), about, value) : (against ?? true);
+      if (!says) return against ?? true;
+      const answer = says(readAt(place), about, value);
+      if (typeof answer !== 'object') return answer;
+      // Full size is put together with its defaults, so a line there is one that says otherwise.
+      const plain =
+        place === FULL
+          ? says((plainFullSize ??= readOf(composeFullSize({}))), about, value)
+          : undefined;
+      const written =
+        typeof plain === 'object'
+          ? canonicalJson(plain.value) !== canonicalJson(answer.value)
+          : answer.written;
+      return { ...answer, setting: place + answer.setting, written };
     },
   };
 }
@@ -349,12 +432,21 @@ const choicesOf = (card: ChoosingCard, storage: ChoiceStorage | null): Choices =
 /** Values by choice, undefined for one to forget. */
 type Values = Readonly<Record<string, unknown>>;
 
-/** The values as choices, each with what it is made against; one nobody can make is left out. */
-function asChoices({ author }: ChoosingCard, values: Values): Record<string, Choice | undefined> {
+/**
+ * The values as choices, each with what it is made against; one nobody can make is left out.
+ *
+ * @param narrow - Whether they are made on a card that starts as `narrow` says
+ */
+function asChoices(
+  { author }: ChoosingCard,
+  values: Values,
+  narrow = false,
+): Record<string, Choice | undefined> {
+  const at = narrow ? { against: { setting: NARROW, value: undefined, written: false } } : {};
   return Object.fromEntries(
     Object.entries(values).flatMap(([name, value]): Array<[string, Choice | undefined]> => {
       if (value === undefined) return [[name, undefined]];
-      const against = author(name, { value });
+      const against = author(name, { value, ...at });
       if (against === undefined) return [];
       return [[name, against === true ? { value } : { value, against }]];
     }),
@@ -367,10 +459,15 @@ function asChoices({ author }: ChoosingCard, values: Values): Record<string, Cho
  *
  * @returns Whether the storage holds it now
  */
-function remember(card: ChoosingCard, values: Values, storage: ChoiceStorage | null): boolean {
+function remember(
+  card: ChoosingCard,
+  values: Values,
+  storage: ChoiceStorage | null,
+  narrow = false,
+): boolean {
   settleDraft(storage);
   const { choices = {}, older = false } = chosenOn(card, storage) ?? {};
-  const patch = { ...(older && choices), ...asChoices(card, values) };
+  const patch = { ...(older && choices), ...asChoices(card, values, narrow) };
   const taken = choose(card.key, patch, storage);
   if (taken && older) forgetOlder(card, storage);
   return taken;
@@ -380,13 +477,36 @@ function remember(card: ChoosingCard, values: Values, storage: ChoiceStorage | n
 // THE LAYOUT
 //-----------------------------------------------------------------------------
 
-/** The layout and mode each of the views drawn today stands for. */
-const DRAWN: Readonly<Record<Types.EffectiveView, { layout: Layout; mode?: Mode }>> = {
-  list: { layout: 'agenda', mode: 'list' },
-  column: { layout: 'agenda', mode: 'day_cards' },
-  grid: { layout: 'time_grid' },
-  month: { layout: 'month' },
-};
+/** Where a layout is chosen, on the card itself where neither is so. */
+export interface ChoosingPlace {
+  /** In full size, whose layout, modes, numbers and lanes are its own. */
+  readonly full?: boolean;
+  /** On a card narrow enough to start as `narrow` says. */
+  readonly narrow?: boolean;
+}
+
+/** The choices made in a place, by their own names. */
+const madeAt = (choices: Choices, { full }: ChoosingPlace): Choices =>
+  full
+    ? Object.fromEntries(
+        Object.entries(choices).flatMap(([name, choice]) =>
+          name.startsWith(FULL) ? [[name.slice(FULL.length), choice]] : [],
+        ),
+      )
+    : choices;
+
+const configAt = ({ config }: ChoosingCard, { full }: ChoosingPlace): Raw =>
+  full ? composeFullSize(config) : config;
+
+/**
+ * The layout a view stands for on a card, and the mode picked with it: undefined where the layout
+ * opens in it. Agenda's alone, since no other layout has modes in views of their own.
+ */
+function pickOf(config: Raw, view: Types.EffectiveView): { layout: Layout; mode?: Mode } {
+  const { layout, mode } = placeOf(config, view);
+  const picked = layout === 'agenda' && mode !== layoutModes(config, layout).opens;
+  return picked ? { layout, mode } : { layout };
+}
 
 /**
  * The view a device's choices come to: the layout it picked, else the card's, in the mode it picked
@@ -405,28 +525,131 @@ export function chosenView(choices: Choices, config: Raw): Types.EffectiveView |
   return viewOf({ layout, mode: mode !== undefined && offered.includes(mode) ? mode : opens });
 }
 
+/** What a device chose about the layouts of a card, or of its full size. */
+export interface ChosenLayouts {
+  readonly view?: Types.EffectiveView;
+  readonly picks: Picks;
+}
+
+/**
+ * What a device chose about the layouts: the view, and what the menu beside the date did.
+ *
+ * @param card - The card
+ * @param choices - Its choices
+ * @param at - Where they were made
+ * @returns The choices
+ */
+export function chosenLayouts(
+  card: ChoosingCard,
+  choices: Choices,
+  at: ChoosingPlace = {},
+): ChosenLayouts {
+  const made = madeAt(choices, at);
+  const under = (row: string) =>
+    Object.fromEntries(
+      Object.entries(made).flatMap(([name, { value }]) =>
+        name.startsWith(row) ? [[name.slice(row.length), value]] : [],
+      ),
+    );
+  return {
+    view: chosenView(made, configAt(card, at)),
+    picks:
+      readPicks({ modes: under('mode.'), counts: under('count.'), lanes: made.lanes?.value }) ??
+      NO_PICKS,
+  };
+}
+
+/** Remembers values about a layout where they were chosen. */
+const rememberAt = (
+  card: ChoosingCard,
+  values: Values,
+  { full, narrow }: ChoosingPlace,
+  storage: ChoiceStorage | null,
+): boolean =>
+  remember(
+    card,
+    full
+      ? Object.fromEntries(Object.entries(values).map(([name, value]) => [FULL + name, value]))
+      : values,
+    storage,
+    narrow,
+  );
+
 /**
  * Remembers the view a viewer picked: its layout, forgotten where the card opens in it, and its
- * mode, forgotten where the layout opens in it.
+ * mode, forgotten where the layout opens in it. A card with a start of its own where it is narrow
+ * has two of them, so there both are kept.
  */
 export function rememberView(
   card: ChoosingCard,
   view: Types.EffectiveView,
+  at: ChoosingPlace = {},
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  const { config } = card;
-  const { layout, mode } = DRAWN[view];
+  const config = configAt(card, at);
+  const twoStarts = narrowStart(config).config !== config;
+  const { layout, mode } = twoStarts ? placeOf(config, view) : pickOf(config, view);
   const { under } = readStarts(config, kindOf(config));
-  return remember(
+  return rememberAt(
     card,
     {
-      view: layout === under ? undefined : layout,
-      ...(mode && {
-        [`mode.${layout}`]: mode === layoutModes(config, layout).opens ? undefined : mode,
-      }),
+      view: layout === under && !twoStarts ? undefined : layout,
+      ...(layout === 'agenda' && { [`mode.${layout}`]: mode }),
     },
+    at,
     storage,
   );
+}
+
+/**
+ * Remembers what the menu beside the date changed: a mode, a number or Grid's lanes. Agenda's modes
+ * are views of their own, which {@link rememberView} keeps.
+ *
+ * @param card - The card
+ * @param was - The picks before the press
+ * @param now - The picks after it
+ * @param at - Where they are made
+ * @param storage - Where choices are kept
+ * @returns Whether the storage holds them now
+ */
+export function rememberPicks(
+  card: ChoosingCard,
+  was: Picks,
+  now: Picks,
+  at: ChoosingPlace = {},
+  storage: ChoiceStorage | null = deviceStorage(),
+): boolean {
+  const named = ({ modes, counts, lanes }: Picks): Record<string, unknown> => ({
+    ...Object.fromEntries(
+      Object.entries(modes ?? {}).flatMap(([layout, mode]) =>
+        layout === 'agenda' ? [] : [[`mode.${layout}`, mode]],
+      ),
+    ),
+    ...Object.fromEntries(
+      Object.entries(counts ?? {}).map(([mode, count]) => [`count.${mode}`, count]),
+    ),
+    lanes,
+  });
+  const [before, after] = [named(was), named(now)];
+  // Only what this press changed: full size opened on a pressed day has read none of the others.
+  const changed = Object.keys({ ...before, ...after }).filter(
+    (name) => before[name] !== after[name],
+  );
+  if (changed.length === 0) return true;
+  const values = Object.fromEntries(changed.map((name) => [name, after[name]]));
+  return rememberAt(card, values, at, storage);
+}
+
+/** Forgets what was chosen about full size's layouts, as its own Reset does. */
+export function resetFullSize(
+  card: ChoosingCard,
+  storage: ChoiceStorage | null = deviceStorage(),
+): boolean {
+  settleDraft(storage);
+  const goes = (name: string) => name.startsWith(FULL);
+  if (forgetChoices(card.key, goes, storage)) return true;
+  const left = chosenOn(card, storage);
+  return left !== undefined && !Object.keys(left.choices).some(goes);
 }
 
 //-----------------------------------------------------------------------------
@@ -570,9 +793,10 @@ function todoValues(patch: TodoChoice, before: Choices): Record<string, unknown>
 export function rememberTodos(
   card: ChoosingCard,
   patch: TodoChoice,
+  { narrow }: ChoosingPlace = {},
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  return remember(card, todoValues(patch, choicesOf(card, storage)), storage);
+  return remember(card, todoValues(patch, choicesOf(card, storage)), storage, narrow);
 }
 
 /** The width a device gave the sidebar on a page, or undefined for the card's. */
@@ -663,9 +887,9 @@ export function olderChoices(
     only,
   };
   if (drawn) {
-    const { layout, mode } = DRAWN[drawn];
+    const { layout, mode } = pickOf(config, drawn);
     if (layout !== under) values.view = layout;
-    if (mode && mode !== layoutModes(config, layout).opens) values[`mode.${layout}`] = mode;
+    if (mode) values[`mode.${layout}`] = mode;
   }
   for (const [path, width] of widths) values[widthName(path)] = width;
   const choices = Object.entries(asChoices(card, values)).filter(

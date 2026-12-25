@@ -27,6 +27,7 @@ import { CLOSE_BUTTON_CLASS } from './toolbar';
 import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
+import type { ChoosingCard } from '../utils/device-choices';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -39,6 +40,8 @@ import type * as Model from '../interaction/popover-model';
 export interface OverlayFrame {
   /** Closes the overlay. */
   close(): void;
+  /** Where full size keeps what is chosen in it on this device (`OverlayParams.choices`). */
+  readonly choices?: OverlayParams['choices'];
   /** The calendars the card that opened it hides with its legend, which it starts with hidden. */
   readonly hidden: ReadonlyArray<string>;
   /** What the opener's Only shows, which it starts with (backlog item 823); absent for everyone. */
@@ -71,6 +74,11 @@ export interface OverlayParams {
   day: Date | null;
   /** The heading pick, which Month can keep without changing the page it opens on. */
   headingDay?: Date;
+  /**
+   * The card full size's own layout, modes and numbers are remembered with, and whether it opens in
+   * them: not where a pressed day opened it, which it always does as it is set up.
+   */
+  choices?: { readonly card: ChoosingCard; readonly read: boolean };
   /** Whether that day was open on the card, so the overlay's card opens it as well. */
   opened?: boolean;
   /** The calendars the card's legend hides. */
@@ -199,6 +207,7 @@ export class CardOverlay extends Shell.PopoverShell {
     card.overlayFrame = {
       close: () => this._close(),
       hidden: params.hidden,
+      ...(params.choices && { choices: params.choices }),
       ...(params.only !== undefined && { only: params.only }),
       ...(params.todos && { todos: params.todos }),
     };

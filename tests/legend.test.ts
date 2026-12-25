@@ -37,6 +37,7 @@ import {
   readView,
   storeBeforeV8,
 } from './helpers/device-choice';
+import { LIST_ALONE } from './helpers/pick-view';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -148,6 +149,7 @@ const BASE: Partial<Types.Config> = {
   ],
   days_to_show: 3,
   toolbar: LEGEND_ONLY,
+  ...LIST_ALONE,
 };
 
 interface CardUnderTest extends HTMLElement {
@@ -1051,6 +1053,7 @@ describe('the hidden calendars a device remembers', () => {
 
   it('are not read for a card without the legend', async () => {
     const config = configFor({
+      ...LIST_ALONE,
       toolbar: { show: true, add_event: false, view_switcher: false, legend: false },
     });
     storeBeforeV8(config, { hidden: [BEN] });
@@ -1236,6 +1239,26 @@ describe('chips too wide for the heading row', () => {
     expect(button.querySelector('path')!.getAttribute('d')).toBe(mdiCalendarFilter);
   });
 
+  it('come back after a day whose name left them no room', async () => {
+    stubLayout();
+    Object.assign(layout, { card: 600, chips: 200, probe: 100 });
+    const card = await mount({ title: 'Family', view: 'month', toolbar: FOLDING });
+    const { _day: day } = card as unknown as {
+      _day: { openDay(day: Date): void; leaveDay(): void };
+    };
+    expect(chips(card)).toHaveLength(3);
+
+    layout.probe = 560;
+    day.openDay(new Date(2026, 5, 17));
+    await settle(card);
+    expect([chips(card).length, legendButton(card) !== null]).toEqual([0, true]);
+
+    layout.probe = 100;
+    day.leaveDay();
+    await settle(card);
+    expect(chips(card)).toHaveLength(3);
+  });
+
   /**
    * The width at which the switcher names its views in words beside the fullest action row: five
    * commands (the folded filter and add, then reset, refresh and search), a gap between each two
@@ -1296,7 +1319,7 @@ describe('chips too wide for the heading row', () => {
     expect(legendButton(menu)!.getAttribute('title')).toBe('My calendars');
     expect(
       root(menu).querySelectorAll('.view-switcher-segment .toolbar-button-label'),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
     expect(headingRow(menu).className).toBe(row.heading);
 
     for (const selector of ['.toolbar-actions', '.toolbar-heading']) {

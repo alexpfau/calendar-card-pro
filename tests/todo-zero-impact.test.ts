@@ -291,8 +291,19 @@
  * deep in the source, which moves the whitespace beside a week number. Its weekend dates lose their
  * inline secondary ink, as only another month's days step back, and each day of a trip says which
  * one it is, there and in the Day Panel, where it read "All day". The wide month draws four
- * lines a day here, so no day ends in "+N", and its DOM is what it was. `reconfigured-from-a-list`
+ * lines a day here, so no day ends in "+N", and its DOM is what it was. The Day
+ * List beside the weeks adds two markers around the small month's own list. `reconfigured-from-a-list`
  * takes the fingerprint by hand.
+ *
+ * The switcher's v8 entries and the mode button (backlog item 763), on purpose, on every card with
+ * a toolbar. The switcher offers Agenda, Grid and Month, by v8's names in `data-view`, where it
+ * offered List, Columns, Grid and Month, so a menu row's observer goes too. Beside the date stand
+ * the mode button, its menu of the entry's modes (for Agenda, List and Day Cards) and the hidden
+ * copies its forms are measured on, and the heading measures the date's shorter forms. The
+ * remembered choices are read more often, from the one store there was, and the card's stylesheet
+ * fingerprint changes. A card without a toolbar takes the fingerprint alone, and none asks for
+ * another day of events. `reconfigured-from-a-list` is merged: its old record, with what the card
+ * that had lists changed in between the two trees.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

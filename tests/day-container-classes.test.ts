@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EVENTS, FROZEN_NOW, buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
+import { LAYOUT_OF } from '../src/config/v8/modes';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
 import * as Grid from '../src/rendering/grid';
@@ -782,13 +783,13 @@ describe('theming.md card-mod selectors', () => {
             },
             viewSwitcher: {
               views: [
-                { view: 'list', label: 'List' },
-                { view: 'column', label: 'Columns' },
-                { view: 'grid', label: 'Grid' },
+                { view: 'agenda', label: 'Agenda' },
+                { view: 'time_grid', label: 'Grid' },
+                { view: 'month', label: 'Month' },
               ],
-              selected: view,
+              selected: LAYOUT_OF[view].layout,
               name: 'Layout',
-              currentName: 'Layout: List',
+              currentName: 'Layout: Agenda',
               inert: false,
               onSelect: noop,
             },

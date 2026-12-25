@@ -31,7 +31,7 @@ export interface Card extends HTMLElement {
   effectiveView: Types.EffectiveView;
   updateEvents(): Promise<void>;
   updateComplete: Promise<boolean>;
-  _chooseView(view: Types.EffectiveView): void;
+  _switcher: { chooseLayout(view: Types.EffectiveView): void };
 }
 
 /** Answers the resize observer the card starts, with a width a test reports. */

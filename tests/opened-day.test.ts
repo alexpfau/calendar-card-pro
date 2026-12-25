@@ -281,6 +281,38 @@ describe('a finger’s press', () => {
   });
 });
 
+describe('the dashboard', () => {
+  /** A card whose top the page has scrolled to -100 px, opened and left; where it stands each time. */
+  const visit = async (meanwhile: (scroll: (by: number) => void) => void = () => {}) => {
+    const card = await cardWithDays({ view: 'list', ...OPENS });
+    let top = -100;
+    const scroll = (by: number) => {
+      top -= by;
+    };
+    vi.spyOn(window, 'scrollBy').mockImplementation(((to: ScrollToOptions) =>
+      scroll(to.top ?? 0)) as typeof window.scrollBy);
+    const body = card.root.querySelector<HTMLElement>('ha-card')!;
+    Object.defineProperty(body, 'offsetHeight', { value: 400 });
+    vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 900, 400));
+    await card.pressDate(19);
+    const open = top;
+    meanwhile(scroll);
+    await card.key('Escape');
+    return [open, top];
+  };
+
+  it('goes back where it was as the day closes, once opening it moved it', async () => {
+    const [open, closed] = await visit();
+    expect(open).toBeGreaterThanOrEqual(0);
+    expect(closed).toBe(-100);
+  });
+
+  it('stays where the reader moved it since', async () => {
+    const [open, closed] = await visit((scroll) => scroll(30));
+    expect(closed).toBe(open - 30);
+  });
+});
+
 describe('a card in a column of its own that scrolls', () => {
   it('takes the column’s height, and scrolls the column rather than the page', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
@@ -498,7 +530,7 @@ describe('what an opened day shows', () => {
   it('keeps its date row, with the way back over it, on a card without a heading', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false }, ...OPENS });
     await card.pressDate(19);
-    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('List');
+    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('Agenda');
     expect(card.root.querySelector('.grid-day-header .day')!.textContent!.trim()).toBe('19');
     expect(card.focused()).toMatch(/day-way-back/);
   });

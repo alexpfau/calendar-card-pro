@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
+import { LIST_ALONE } from './helpers/pick-view';
 import { spyOnPopovers } from './popover-spy';
 import {
   type StoryEvent,
@@ -304,7 +305,7 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
         },
       },
     };
-    expect(controls(await mountStory(CARD, writable))).toEqual([
+    expect(controls(await mountStory({ ...CARD, ...LIST_ALONE }, writable))).toEqual([
       'Search',
       'toolbar-month-button',
       'Previous',
@@ -327,14 +328,16 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
       'Show only Birthdays',
       'Show only calendar.holidays',
       'Add event',
-      'Layout: List',
+      'Layout: Agenda',
       'layout-menu-row selected',
-      'layout-menu-row',
       'layout-menu-row',
       'layout-menu-row',
       'Refresh',
       'Search',
       'toolbar-month-button',
+      'Mode: List',
+      'layout-menu-row selected',
+      'layout-menu-row',
       'Previous',
       'Today',
       'Next',

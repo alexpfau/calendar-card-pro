@@ -52,12 +52,15 @@ interface CardUnderTest extends HTMLElement {
   updateEvents(force?: boolean): Promise<void>;
   _openOverlay(): void;
   _resetToConfiguration(): void;
-  _chooseView(view: string): void;
+  readonly _switcher: { chooseLayout(view: string): void };
 }
 
 const create = () => document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 /** What one configuration resolves to, as text: its own objects aside. */
 const text = (value: unknown) => JSON.stringify(value);
+/** The configuration as a card has read it, before what its mode menu adds. */
+const readBy = (card: CardUnderTest) =>
+  (card as unknown as { _modes: { _card: Types.Config } })._modes._card;
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -79,7 +82,7 @@ describe('the card reads what the comparison with v7.3 judged', () => {
       const judged = configure(toRuntime(upgraded));
       const card = create();
       card.setConfig(raw);
-      expect([raw, text(card.config)]).toEqual([raw, text(judged.merged)]);
+      expect([raw, text(readBy(card))]).toEqual([raw, text(judged.merged)]);
 
       let params: OverlayParams | undefined;
       card.addEventListener('show-dialog', (event) => {
@@ -97,7 +100,7 @@ describe('the card reads what the comparison with v7.3 judged', () => {
       full.setConfig(params!.config as Raw);
       const frame = params!.todos ? { todos: params!.todos } : {};
       const wanted = configure(toRuntime(composed), frame as never);
-      expect([raw, text(full.config)]).toEqual([raw, text(wanted.merged)]);
+      expect([raw, text(readBy(full))]).toEqual([raw, text(wanted.merged)]);
     }
   });
 });
@@ -363,7 +366,7 @@ describe('what a device keeps for an older card', () => {
   it('goes with the viewer’s next choice, made before it was written down', async () => {
     store();
     const card = await mount(RAW);
-    card._chooseView('month');
+    card._switcher.chooseLayout('month');
     expect([readView(choiceKey(RAW)), readHidden(choiceKey(RAW))]).toEqual([
       'month',
       CHOICE.hidden,
@@ -552,7 +555,7 @@ describe('nothing a storage holds keeps a card from drawing', () => {
       const drawn = card.shadowRoot!.textContent!;
       expect(TITLES.filter((title) => drawn.includes(title))).toEqual(TITLES);
     });
-    card._chooseView('month');
+    card._switcher.chooseLayout('month');
     card._resetToConfiguration();
     await card.updateComplete;
     card.remove();

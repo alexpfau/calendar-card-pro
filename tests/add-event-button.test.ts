@@ -27,6 +27,7 @@ import { mdiPlus } from '@mdi/js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { LIST_ALONE } from './helpers/pick-view';
 import { spyOnPopovers } from './popover-spy';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
@@ -277,6 +278,7 @@ describe('add-event button rendering', () => {
       entities: [READ_ONLY, WRITABLE],
       toolbar: ADD_ONLY,
       title: 'Family',
+      ...LIST_ALONE,
     });
     const row = header(card);
     const [actions, heading] = Array.from(row.children);
