@@ -471,8 +471,10 @@ export function findDayHit(
     }
     if (!slot || slot.kind === 'covered' || slot.kind === 'rows') continue;
 
-    const element = node as Element;
+    let element = node as Element;
     if (slot.kind === 'day') {
+      // The names of a day's lanes are its date's: the wash is drawn there.
+      if (element.matches('.grid-lane-heads')) element = element.previousElementSibling ?? element;
       return slot.lane === undefined
         ? { element, timestamp: slot.timestamp }
         : { element, timestamp: slot.timestamp, lane: slot.lane };
@@ -497,7 +499,14 @@ export function findDayHit(
         ? element
         : element.parentElement?.parentElement?.querySelector(':scope > .grid-head');
     if (!container) return undefined;
-    const found = dayInColumnAt(container.children, point, slot.among === 'children');
+    const days =
+      slot.among === 'children'
+        ? container.children
+        : // A day whose lanes are named stands over their names in a box of its own.
+          Array.from(container.children, (each) =>
+            each.matches('.grid-day-named') ? (each.firstElementChild ?? each) : each,
+          );
+    const found = dayInColumnAt(days, point, slot.among === 'children');
     return found && slot.allDay ? { ...found, allDay: true } : found;
   }
   return undefined;
@@ -660,10 +669,13 @@ export function dayAddOn(node: EventTarget | null | undefined): number | undefin
 }
 
 /** Where each view names a day, its padding included: what a finger takes for the day's date. */
-const DAY_DATES = '.date-column, .column-day-header, .grid-day-header, .month-day-list-header';
+const DAY_NAMES = '.date-column, .column-day-header, .grid-day-header, .month-day-list-header';
+
+/** The same, with the names of a day's lanes under its date, which a press takes for the date. */
+const DAY_DATES = `${DAY_NAMES}, .grid-lane-heads`;
 
 /** Everything a view may name a day by, whether or not a press on it does anything. */
-export const DAYS_NAMED = `[tabindex], ${DAY_DATES}`;
+export const DAYS_NAMED = `[tabindex], ${DAY_NAMES}`;
 
 /**
  * The day a date names, read from the day around it, for one that is no control (`dayControlOn`).
@@ -672,7 +684,7 @@ export const DAYS_NAMED = `[tabindex], ${DAY_DATES}`;
  * @returns A moment of the day, or undefined for anything else
  */
 export function dayNamedBy(element: Element): number | undefined {
-  if (!element.matches(DAY_DATES)) return undefined;
+  if (!element.matches(DAY_NAMES)) return undefined;
   for (let node: Element | null = element; node; node = node.parentElement) {
     const slot = daySlotOn(node);
     if (slot) return slot.kind === 'day' ? slot.timestamp : undefined;

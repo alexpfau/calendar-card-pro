@@ -4,8 +4,11 @@
  * under another. What a lane draws is `lanes.ts`'s.
  */
 
+import { html, nothing } from 'lit';
+
 import * as Activation from './activation';
 import { FADE, drawnScale } from './edge-fade';
+import type { NamedLanes } from './grid';
 import * as LaneRender from './lanes';
 import type * as Overlay from './overlay';
 import * as Render from './render';
@@ -14,6 +17,7 @@ import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import type { TodoHost, TodoRuntime } from '../todos/kit';
+import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Lanes from '../utils/lanes';
 import * as Visibility from '../utils/visibility';
@@ -43,9 +47,15 @@ export function shownLaneLists(
 /** What the lanes ask of the card. */
 export interface LanesHost {
   activeHiddenCalendars(): ReadonlySet<string>;
+  /** Whether one of these calendars, shown here, could not be loaded. */
+  calendarsFailed(ids: ReadonlyArray<string>): boolean;
   config(): Types.Config;
   drawnHidden(): ReadonlySet<string>;
   effectiveConfig(): Types.Config;
+  /** Whether the names of Grid's lanes scroll out of view (`ScrollController.headScrollsAway`). */
+  headScrollsAway(): boolean;
+  /** Whether the page shown lacks a calendar still to answer. */
+  pagePartial(): boolean;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
@@ -328,6 +338,38 @@ export class LanesController {
       lists,
       this._host.effectiveLanguage(),
     );
+  }
+
+  /**
+   * How Grid names its lanes under each date, unless `lane_headers: never` leaves them unnamed. One
+   * that holds nothing all day says so (`_laneAnswered`).
+   *
+   * @param heads - The lanes drawn, as `laneHeadings` heads them
+   * @returns The names, or undefined for none
+   */
+  namedLanes(heads: ReadonlyArray<LaneRender.LaneHead>): NamedLanes | undefined {
+    if (heads.length === 0) return undefined;
+    const config = this._host.effectiveConfig();
+    if (ViewConfig.resolveTimeGridOption(config, 'lane_headers') === 'never') return undefined;
+    const words = Localize.getTranslations(this._host.effectiveLanguage());
+    return {
+      of: this._host.headScrollsAway() ? undefined : heads.map(LaneRender.laneOfEvent),
+      head: (index, empty) =>
+        LaneRender.renderGridLaneHeader(
+          heads[index],
+          empty && this._laneAnswered(heads[index])
+            ? html`<span class="lane-note">${words.laneEmpty}</span>`
+            : nothing,
+        ),
+    };
+  }
+
+  /** Whether every calendar and list of a lane has answered, so what it holds is all there is. */
+  private _laneAnswered(head: LaneRender.LaneHead): boolean {
+    if (this._host.pagePartial() || this._host.calendarsFailed(head.entityIds)) return false;
+    if (this._host.todoSetup().kind === 'none') return true;
+    const chrome = this._host.todos()?.chrome?.(this._host.todoHost());
+    return chrome?.laneWaits?.(head.key) === false;
   }
 
   /**

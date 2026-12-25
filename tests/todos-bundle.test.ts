@@ -275,6 +275,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   217: ['8f49da7c76313f7c'],
   // The card's words for a year as a list of dates (backlog item 780).
   218: ['759ea26bfac0dace'],
+  // Grid's to-dos leave out what their lane's header shows, and the lists say whether a lane
+  // still waits for one (backlog item 773).
+  219: ['63c1338c3b26a2f1'],
 };
 
 describe('the kit version', () => {

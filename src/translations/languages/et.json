@@ -87,6 +87,7 @@
   "timeLeft": "veel {duration}",
   "noEvents": "Sündmusi pole",
   "noEventsLoaded": "Laaditud kalendrites sündmusi pole",
+  "laneEmpty": "Midagi pole ajastatud",
   "yearEmpty": "Nendes kalendrites pole kogu päeva ega mitmepäevaseid sündmusi",
   "yearEarlier": "Varem ({count})",
   "loading": "Kalendrisündmuste laadimine...",

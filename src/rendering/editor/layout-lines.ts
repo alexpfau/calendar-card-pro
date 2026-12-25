@@ -182,7 +182,6 @@ const UNSHOWN: ReadonlySet<string> = new Set([
   'modes',
   'arrange',
   'lanes_switch',
-  'lane_headers',
   'narrow_scroll',
   ...LAYOUT_NAMES.flatMap((layout) => modesOf(layout) as ReadonlyArray<string>),
 ]);
