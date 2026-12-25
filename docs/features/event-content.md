@@ -1318,39 +1318,36 @@ browser the same way. [Language](#language) has the whole rule.
 
 ## ⏭️ Now & Next
 
-Two lines above the days answer what is on now and what comes next, large enough to read from
-across the room. They are off by default, and turned on for the whole card with `now_next`:
+Now & Next answers above the days what is on now and what comes next, large enough to read from
+across the room. It is off by default, and turned on for the whole card with `now_next`:
 
 ```yaml
 now_next: true
 ```
 
-They stand between the header and the days, in Agenda and in Grid, wherever the days shown include
-today. Page to next week and they are gone; come back and they are there again. Month doesn't draw
-them.
+It stands on a tile between the header and the days, in Agenda and in Grid, wherever the days shown
+include today. Page to next week and it is gone; come back and it is there again. Month doesn't draw
+it. Now and Next share one line where the card is wide enough to say both without cutting anything.
 
-**Now** says one of these:
-
-- **What is on, and until when:** "Client call · until 11:00", with the avatar of whoever it belongs
-  to. Two events at once are both named, side by side where the card is wide enough, else one under
-  the other. With more, "+2 now" opens today in the
-  [Day Panel](/features/month-view#the-day-panel). A narrow card with a low height of its own names
-  one and counts the others, so its days keep some room.
-- **That nothing is:** "free until 10:30", or "free today" once nothing more begins today.
-- **Which calendar didn't load,** as "Ben unavailable". The card never calls you free while it
-  is missing a calendar.
+**Now** is there only while something is on, and says until when: "Client call · until 11:00", with the
+avatar of whoever it belongs to. Two events at once are both named, side by side where the card is
+wide enough, else one under the other. With more, "+2 now" opens today in the
+[Day Panel](/features/month-view#the-day-panel). A narrow card with a low height of its own names
+one and counts the others, so its days keep some room.
 
 **Next** is the next event to begin, "10:30 · Project review". Once today has none left, it is the
-first one of the days after, with its day: "Tomorrow · 16:00 · Piano".
+first one of the days after, with its day: "Tomorrow · 16:00 · Piano". While nothing is on, it stands
+alone, and names a calendar that didn't load after it, as "Ben unavailable".
 
 A press on either event does what a press on it below does. Hidden calendars, private titles and
 events you filter out are treated as in the days below.
 
 - **All-day events are never Now,** and neither is any event of a full day or longer. During a trip
-  the line still tells you when you are free. A long event that has a starting time can be Next.
+  only what comes next is said. A long event that has a starting time can be Next.
 - **The size** is 1.5 times `event_font_size` where the card has room for it, and less on a phone,
   though always a little larger than the events. `now_next_font_size` sets another. A long title is
-  cut, a time never is: under large text on a narrow card it moves below the title.
+  cut, a time never is: under large text on a narrow card it moves below the title. A tile without
+  room for "Next" and its event side by side puts the word above it.
 - **In a [summary](/features/summary-view)** the lines have already said what is on, so today's row
   keeps its place for what comes next.
 - **The green** of "Now" is [`now_color`](#the-now-indicator).

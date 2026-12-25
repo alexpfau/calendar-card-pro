@@ -5,14 +5,17 @@
 
 import { type CSSResult, css } from 'lit';
 
-/** The lines, their size and what one gives up where it is tight. */
+/** The tile, its lines, their size and what one gives up where it is tight. */
 export const nowNextStyles: CSSResult = css`
   /* ===== NOW & NEXT =====
    *
    * Between the header and the days, outside what scrolls. The lines are the size the card asks for
    * where there is room, and otherwise a share of its width, never less than a little over its
    * events' own. That is CSS alone: the box is measured by its container units, and nothing in it
-   * changes how wide it is. Without container units (Safari before 16) they keep the least size. */
+   * changes how wide it is. Without container units (Safari before 16) they keep the least size.
+   *
+   * They lie on a tile in the toolbar's own gray, from the header's first control to the days' end.
+   * List's days begin 8px before that. */
   .now-next {
     clear: both;
     container-type: inline-size;
@@ -27,7 +30,11 @@ export const nowNextStyles: CSSResult = css`
   }
 
   .now-next > dl {
+    box-sizing: border-box;
     margin: 0;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: var(--calendar-card-toolbar-fill);
     color: var(--calendar-card-color-event);
     font-size: var(--now-next-least);
     line-height: 1.25;
@@ -52,6 +59,48 @@ export const nowNextStyles: CSSResult = css`
 
   .now-next-line + .now-next-line {
     margin-top: 2px;
+  }
+
+  /* Both on one line where all of it fits whole (now-next-controller.ts), each as wide as what it
+     says. Measured, the tile is as wide as that takes. */
+  .now-next[data-one-line] > dl {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.6em;
+  }
+
+  .now-next[data-one-line='measured'] > dl {
+    width: max-content;
+  }
+
+  .now-next[data-one-line] .now-next-line {
+    flex: none;
+    max-width: 100%;
+    margin-top: 0;
+  }
+
+  .now-next[data-one-line]
+    :is(dd, .now-next-item, .now-next-event, .now-next-what, .now-next-title, .now-next-time) {
+    flex: none;
+  }
+
+  .now-next[data-one-line] .now-next-word::after {
+    content: none;
+  }
+
+  /* What stands beside another is set apart by a hairline in the middle of the gap between them. */
+  .now-next[data-one-line] .now-next-line + .now-next-line,
+  .now-next[data-beside] dd > * + * {
+    position: relative;
+  }
+
+  .now-next[data-one-line] .now-next-line + .now-next-line::before,
+  .now-next[data-beside] dd > * + *::before {
+    content: '';
+    position: absolute;
+    inset-block: calc(50% - 0.55em);
+    inset-inline-start: -0.8em;
+    border-inline-start: 1px solid var(--divider-color);
   }
 
   /* Both words take the width of the longer one, which each holds unseen. So what follows them starts
@@ -88,10 +137,21 @@ export const nowNextStyles: CSSResult = css`
     flex: 1 1 5.5em;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 0.5em;
+    gap: 2px 1.6em;
     min-width: 0;
     min-height: calc(1.25em + 6px);
     margin: 0;
+  }
+
+  /* Alone, Next stands above its event wherever they wouldn't both fit whole beside each other. */
+  .now-next:not(.now-next-missing) .now-next-line:only-child > dt:not(.now-next-now) + dd {
+    flex-basis: auto;
+  }
+
+  /* A word above what it says has nothing beside it to be set apart from. The dot keeps its room, so
+     hiding it never brings both back onto one line. */
+  .now-next-line[data-above] > dt > .now-next-dot {
+    visibility: hidden;
   }
 
   .now-next-event,
@@ -122,6 +182,23 @@ export const nowNextStyles: CSSResult = css`
     flex-basis: 8em;
   }
 
+  /* Which calendar is missing stands beside the event where both fit whole, else under it. As tall
+     as an event, so the controller sees both on one line. */
+  .now-next-failed {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 24px;
+    padding-block: 3px;
+  }
+
+  .now-next-missing dd {
+    flex-basis: 10em;
+  }
+
+  .now-next-missing dd > * {
+    flex: 0 1 auto;
+  }
+
   /* A line gives up its title's end first. Only where that would leave a few letters, under large
      text on a narrow card, does the time go under the title. A clock is never cut: words around one
      that is still too wide break between them. */
@@ -139,15 +216,21 @@ export const nowNextStyles: CSSResult = css`
     max-width: max-content;
   }
 
-  .now-next-words {
-    flex: none;
-    white-space: pre;
+  /* Its name gives way before the words around it do, which go under it where they must. */
+  .now-next-text {
+    display: flex;
+    flex-wrap: wrap;
   }
 
-  .now-next-text > .now-next-title {
-    display: inline-block;
-    max-width: 100%;
-    vertical-align: bottom;
+  .now-next-words {
+    min-width: 0;
+    white-space: pre-wrap;
+  }
+
+  .now-next .now-next-text > .now-next-title {
+    flex: 1 1 4em;
+    max-width: max-content;
+    white-space: nowrap;
   }
 
   /* The one part a line cuts. */
@@ -182,7 +265,8 @@ export const nowNextStyles: CSSResult = css`
     color: var(--calendar-card-color-time);
   }
 
-  /* Faces and icons stay whole; a label written in words has room for a short one. */
+  /* Faces and icons stay whole; a label written in words has room for a short one where its line
+     doesn't fit whole. */
   .now-next-label {
     display: inline-flex;
     flex: none;
@@ -196,7 +280,10 @@ export const nowNextStyles: CSSResult = css`
     margin-inline-end: 0.3em;
   }
 
-  .now-next-label > .calendar-label:not(.label-emoji) {
+  .now-next:not([data-one-line])
+    .now-next-line:not([data-whole])
+    .now-next-label
+    > .calendar-label:not(.label-emoji) {
     max-width: 6em;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -205,5 +292,12 @@ export const nowNextStyles: CSSResult = css`
   .now-next .summary-more {
     margin-inline-start: 0;
     font-size: 0.8em;
+  }
+
+  @media (forced-colors: active) {
+    .now-next > dl {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
   }
 `;

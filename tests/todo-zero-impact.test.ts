@@ -355,6 +355,9 @@
  * The editor then has a page more, Narrow Start (backlog item 788): its row under Layouts in
  * `editor-overview`, a record of its own, and in `editor-activity` what one page more reads and
  * observes. No other page's record changed.
+ *
+ * Now & Next's tile and its one line (backlog item 785) change only the card's stylesheet
+ * fingerprint: no card here turns the option on.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
