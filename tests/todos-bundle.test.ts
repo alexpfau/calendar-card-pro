@@ -240,8 +240,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The to-do surfaces fade through the card's one fade, and the strip marks no sides of its own
   // (backlog item 765).
   202: ['bb70b43654bd1a16'],
+  // A row says which day of its trip it is (backlog item 771).
+  203: ['0707f57d85143e54'],
   // A short month grid's busy days end their last to-do's line with "+N" (backlog item 775).
-  204: ['858626ba9df9708a'],
+  204: ['9e486a88764094b4'],
 };
 
 describe('the kit version', () => {

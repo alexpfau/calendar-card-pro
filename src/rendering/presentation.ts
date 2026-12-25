@@ -227,29 +227,46 @@ export function drawsTimeLeftAnywhere(config: Types.Config): boolean {
 }
 
 /**
+ * What a row's countdown counts to and from: the whole event on List's row that speaks for all of
+ * it (`Types.DayRow`), as on an unsplit row, and otherwise the row's own start and end.
+ *
+ * @param event - Event data
+ * @returns The event, with the times to count
+ */
+function countedEvent(event: Types.CalendarEventData): Types.CalendarEventData {
+  const row = event._dayOfEvent?.row;
+  if (row !== 'start' && row !== 'running') return event;
+  return {
+    ...event,
+    start: event._sourceStart ?? event.start,
+    end: event._sourceEnd ?? event.end,
+  };
+}
+
+/**
  * The countdown an event carries, or null for none: the one gate every view draws through.
  *
  * A finished event counts up instead, "13 days ago" for "in 13 days", under the same switches:
  * `show_countdown`, `show_countdown_allday`, `countdown_exact_days` and `countdown_max_days`
  * read the same either way, each as the event's calendar sets it (`countdownSettings`). An event
- * under way has neither; its place is time left's (`eventTimeLeft`).
+ * under way has neither; its place is time left's (`eventTimeLeft`). Nor has a later day of an
+ * event List splits, whose row says which day it is and leaves the count to the event's first.
  *
  * @param event - Event data
  * @param config - Card configuration, resolved for the view
  * @param language - Language code
- * @param isPastEvent - Whether the event is over, when the caller already knows
  * @returns The countdown or count-up text, or null
  */
 export function eventCountdown(
   event: Types.CalendarEventData,
   config: Types.Config,
   language: string,
-  isPastEvent: boolean = isEventPast(event),
 ): string | null {
-  if (event._isEmptyDay) return null;
+  if (event._isEmptyDay || event._dayOfEvent?.row === 'later') return null;
 
   const settings = countdownSettings(event, config);
-  const isAllDayEvent = !event.start.dateTime;
+  const counted = countedEvent(event);
+  const isAllDayEvent = !counted.start.dateTime;
   if (!settings.show_countdown || (isAllDayEvent && !settings.show_countdown_allday)) {
     return null;
   }
@@ -272,9 +289,9 @@ export function eventCountdown(
     exactDays: Boolean(settings.countdown_exact_days),
     maxDays: settings.countdown_max_days,
   };
-  return isPastEvent
-    ? FormatUtils.getCountUpString(event, language, options)
-    : FormatUtils.getCountdownString(event, language, options);
+  return isEventPast(counted)
+    ? FormatUtils.getCountUpString(counted, language, options)
+    : FormatUtils.getCountdownString(counted, language, options);
 }
 
 /**
@@ -285,6 +302,9 @@ export function eventCountdown(
  * countdown before the event, time left while it runs, a count-up once it has ended. It counts to
  * the whole event's end on the row a progress bar would fill (`EventUtils.runningEventEnd`), so a
  * day of an event split across several reads what the whole event has left.
+ *
+ * As a countdown is, it is drawn on List's first row of an event it splits, which speaks for all of
+ * it, and left out of the later ones (`countedEvent`).
  *
  * Gives way to the day counter, as the bar does: an event a day or longer that the counter counts
  * names its day there instead, "Day 2 of 3", once it has started.
@@ -302,8 +322,9 @@ export function eventTimeLeft(
   now: Date = new Date(),
 ): string | null {
   if (event._isEmptyDay || !countdownSettings(event, config).show_time_left) return null;
+  if (event._dayOfEvent?.row === 'later') return null;
   if (config.show_progress_bar && event._dayOfEvent) return null;
-  const end = EventUtils.runningEventEnd(event, now);
+  const end = EventUtils.runningEventEnd(countedEvent(event), now);
   return end ? FormatUtils.formatTimeLeft(end, now, language) : null;
 }
 
@@ -406,10 +427,11 @@ export function repeatedCountdowns(
     const countdown = eventCountdown(event, config, language);
     if (countdown === null) return;
 
+    const counted = countedEvent(event);
     const countsTheClock =
-      (event.start.dateTime !== undefined &&
-        FormatUtils.getCalendarDayDiff(now, Zone.parse(event.start.dateTime)) === 0) ||
-      FormatUtils.countsUpTheClock(event, now);
+      (counted.start.dateTime !== undefined &&
+        FormatUtils.getCalendarDayDiff(now, Zone.parse(counted.start.dateTime)) === 0) ||
+      FormatUtils.countsUpTheClock(counted, now);
     if (countdown === above && !countsTheClock && oncePerDay(settings[index])) {
       repeated.add(index);
     }
@@ -731,21 +753,25 @@ export function buildEventPresentation(
   // redundant line gone.
   //
   // Both keys read the SAME predicate from opposite sides, so no event can fall through
-  // between them or be caught by both. Note what that means once `split_multiday_events` is
-  // on: every segment spans a single day, so `isMultiDayAllDayEvent` is false for all of them
-  // and `show_single_allday_time` governs the lot -- including the middle days of a split
-  // TIMED event, which are all-day for the day they occupy. The multi-day key only ever bites
-  // on an UNSPLIT multi-day all-day event, which is the only shape that still draws an end
-  // date.
-  const shouldShowTime =
-    showTime &&
-    !(isAllDayEvent && !isMultiDayAllDayEvent && !config.show_single_allday_time) &&
-    !(isMultiDayAllDayEvent && !config.show_multiday_allday_time) &&
-    !isEmptyDay;
+  // between them or be caught by both. A day of a split event is asked about its event: its row
+  // names the event's end or which of its days it is, which nothing else on the row says, so
+  // `show_multiday_allday_time` governs every day of an all-day one, and neither key the days of
+  // a timed one, its all-day middle days included.
+  const dayRow = event._dayOfEvent?.row;
+  const hiddenAllDay =
+    dayRow !== undefined
+      ? event._sourceStart?.date !== undefined && !config.show_multiday_allday_time
+      : isAllDayEvent &&
+        !(isMultiDayAllDayEvent
+          ? config.show_multiday_allday_time
+          : config.show_single_allday_time);
+  const shouldShowTime = showTime && !hiddenAllDay && !isEmptyDay;
+
+  const eventTimeParts = FormatUtils.formatEventTimeParts(event, config, language, hass);
 
   // The countdown's place: a countdown before the event, time left while it runs, a count-up once
   // it has ended. An event is never in two of those at once, so the first that has text wins.
-  const countdown = eventCountdown(event, config, language, isPastEvent);
+  const countdown = eventCountdown(event, config, language);
   const timeLeft = countdown === null ? eventTimeLeft(event, config, language) : null;
   const countdownStr = countdown ?? timeLeft;
 
@@ -756,10 +782,10 @@ export function buildEventPresentation(
   // as it has today, and the counter from then on (`eventCountdown` gives way), where the bar
   // would have been. A row with no countdown to show before then, because it is off, out of range
   // or left out as a repeat, names its day too. `groupEventsByDay` stamps the day only in the
-  // views that draw it.
+  // views that draw it. A split row whose time names the day already does not say it twice.
   const dayOfEvent = config.show_progress_bar && !isEmptyDay ? event._dayOfEvent : undefined;
   const dayCounter =
-    dayOfEvent?.day != null
+    dayOfEvent?.day != null && !(shouldShowTime && eventTimeParts.counter)
       ? FormatUtils.formatDayOfEvent(dayOfEvent.day, dayOfEvent.days, language)
       : null;
 
@@ -790,13 +816,11 @@ export function buildEventPresentation(
       ? getNowString(language)
       : null;
 
-  const eventTimeParts = FormatUtils.formatEventTimeParts(event, config, language, hass);
-
   // The badge draws the all-day label itself, so at the TIME position the time text keeps
   // only what follows it — empty for a single-day all-day event, the end-date phrase for a
-  // multi-day one. A split middle segment of a timed event is all-day for the day it
-  // occupies, so it qualifies; an unsplit timed multi-day event carries no label and never
-  // does.
+  // multi-day one, and the day it is on a split one. A split middle segment of a timed event is
+  // all-day for the day it occupies, so it qualifies; an unsplit timed multi-day event carries no
+  // label and never does.
   //
   // At the TITLE position the time row is left exactly as it would be with no badge at all,
   // reading "All day" or "All day, until Monday, Jun 29". That is deliberate and it is what makes
@@ -829,6 +853,7 @@ export function buildEventPresentation(
           accent: badgeAccent,
           mode: badgeStyle,
           inheritsText: badgeInheritsText,
+          ...(eventTimeParts.counter && { namesDay: true }),
         }
       : undefined;
 
@@ -850,7 +875,7 @@ export function buildEventPresentation(
       : undefined;
 
   const eventTime = allDayBadge
-    ? FormatUtils.timeTextWithDuration(eventTimeParts)
+    ? FormatUtils.timeTextWithDuration(eventTimeParts, language)
     : FormatUtils.joinEventTimeParts(eventTimeParts, language);
   // `show_location_allday` and `show_description_allday` decide these; see `shownRowText`.
   const { location: eventLocation, description: eventDescription } = shownRowText(event, config);
@@ -893,7 +918,7 @@ export function buildEventPresentation(
     shouldShowTime,
     countdownStr,
     dayCounter,
-    countUp: countdown !== null && isPastEvent,
+    countUp: countdown !== null && isEventPast(countedEvent(event)),
     timeLeft: timeLeft !== null,
     progressPercentage,
     nowLabel,
@@ -949,6 +974,9 @@ export function buildEventPresentation(
  * result reads as a fault: present, absent, present. Nobody turning off all-day locations
  * is asking for that.
  *
+ * A later day of an event List splits draws neither, whatever those options say: its row is the
+ * title and which day it is, and the event's first row in view has the rest.
+ *
  * @param event - The event as grouping hands it to the views
  * @param config - Card configuration
  * @returns The two texts, each empty where the row draws none
@@ -957,6 +985,7 @@ export function shownRowText(
   event: Types.CalendarEventData,
   config: Types.Config,
 ): { location: string; description: string } {
+  if (event._dayOfEvent?.row === 'later') return { location: '', description: '' };
   const suppressAllDayRows = !event.start.dateTime && !event._splitFromTimedEvent;
   return {
     location: suppressAllDayRows && !config.show_location_allday ? '' : event.location || '',

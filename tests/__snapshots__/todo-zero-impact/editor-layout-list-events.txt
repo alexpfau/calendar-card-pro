@@ -1322,7 +1322,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-events_show_multiday_allday_time" hidden="">
                 #comment "?lit$#$"
-                #text "Their time row reads “All day, until …” and carries the end date."
+                #text "Their time row reads “All day, until …” or, on a later day, “Day 2 of 3”."
               #text "\n            "
             #comment ""
             #comment ""

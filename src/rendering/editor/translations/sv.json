@@ -1166,7 +1166,7 @@
   "month.show_single_allday_time": "Visa tid för heldagshändelser",
   "month.show_single_allday_time.helper": "Månaden delar upp en flerdagars heldagshändelse i sina dagar, så detta gäller var och en av dem.",
   "show_multiday_allday_time": "Visa tid för flerdagars heldagshändelser",
-  "show_multiday_allday_time.helper": "Deras tidsrad lyder ”Heldag, till …” och innehåller slutdatumet.",
+  "show_multiday_allday_time.helper": "Deras tidsrad lyder ”Heldag, till …” eller, en senare dag, ”Dag 2 av 3”.",
   "time_two_digit_hours": "Fyll ut timmar till två siffror",
   "time_font_size": "Tidfontstorlek",
   "time_color": "Tidfärg",
