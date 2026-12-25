@@ -411,6 +411,20 @@ describe('list view DOM', () => {
     expect(out).toMatchSnapshot();
   });
 
+  it('draws an empty today indicator position where an unwritten one is drawn', () => {
+    // `today_indicator_position:` with nothing after it reaches the card as `null`, which used to
+    // throw while today was being drawn. A dot at the default position is drawn within the date
+    // (`pairedMarker`) and an icon beside it, so each way of drawing one is covered.
+    for (const today_indicator of ['dot', 'mdi:star']) {
+      const empty = buildConfig({ today_indicator });
+      (empty as unknown as Record<string, unknown>).today_indicator_position = null;
+
+      const out = renderList(EVENTS, empty);
+      expect(out).toContain('today-indicator-container');
+      expect(out).toBe(renderList(EVENTS, buildConfig({ today_indicator })));
+    }
+  });
+
   it('renders countdown and progress bar', () => {
     // Both default to `false`. The progress bar additionally requires a *running* event, which
     // is why the fixture set contains one straddling `FROZEN_NOW` — without it this config
