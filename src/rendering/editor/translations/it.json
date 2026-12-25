@@ -586,7 +586,6 @@
   "row.starts_before": "Inizia prima delle {time}",
   "row.starts_between": "Inizia {from}–{until}",
   "row.expires": "Scade alle {time}",
-  "row.conditions": "Visibile con condizioni",
   "row.name": "{name}, voce {position}, {part}",
   "row.invalid": "Calendario non valido, voce {position}",
   "row.invalid_calendar": "Calendario non valido",

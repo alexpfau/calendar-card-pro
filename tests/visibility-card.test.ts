@@ -17,8 +17,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { spyOnPopovers } from './popover-spy';
 import type * as Types from '../src/config/types';
 import { SearchSession } from '../src/interaction/search-session';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as EventUtils from '../src/utils/events';
 import * as Logger from '../src/utils/logger';
 import { configFingerprint, writeHiddenCalendars } from '../src/utils/view-choice';
@@ -27,6 +30,7 @@ import '../src/calendar-card-pro';
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
+  deprecation: vi.fn(),
   info: vi.fn(),
   debug: vi.fn(),
   setLogLevel: vi.fn(),
@@ -99,6 +103,8 @@ interface CardUnderTest extends HTMLElement {
   hidden: boolean;
   readonly updateComplete: Promise<boolean>;
   handleAction(action: Types.ActionConfig): void;
+  readonly events: Types.CalendarEventData[];
+  _openEventDetails(event: Types.CalendarEventData, color: string | undefined): void;
   _writableCalendars: string[];
   _searchHost(): ConstructorParameters<typeof SearchSession>[0] extends () => infer H ? H : never;
   _differsFromConfiguration: boolean;
@@ -556,6 +562,125 @@ describe('judging again', () => {
     expect(
       vi.mocked(Logger.warn).mock.calls.filter((call) => String(call[0]).includes('visibility')),
     ).toEqual([]);
+  });
+});
+
+describe('an event open as a condition hides it', () => {
+  answerNullForFocusElsewhere();
+
+  /** Opens an event on a card, as Home Assistant's dialog manager would. */
+  const open = async (card: CardUnderTest, title: string, meanwhile?: () => Promise<void>) => {
+    const { opened, stop } = spyOnPopovers();
+    card._openEventDetails(
+      card.events.find((event) => event.summary === title)!,
+      undefined,
+    );
+    stop();
+    const popover = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+      hass: Types.Hass;
+      showDialog(params: unknown): void;
+      updateComplete: Promise<boolean>;
+    };
+    await meanwhile?.();
+    popover.hass = card.hass;
+    const closed = vi.fn();
+    popover.addEventListener('dialog-closed', closed);
+    popover.showDialog(opened.mock.calls[0][0]);
+    document.body.append(popover);
+    await popover.updateComplete;
+    return { popover, closed };
+  };
+  const atWork = { entities: [{ entity: ANNA, visibility: AT_WORK } as never, BEN, FAMILY] };
+
+  it('closes, and stays open for a change that hides nothing of it', async () => {
+    const card = await mount(atWork);
+    const { popover, closed } = await open(card, 'Dentist');
+    expect(popover.shadowRoot!.textContent).toContain('Dentist');
+
+    // What hides nothing of it leaves it open.
+    card.hass = makeHass({ user: 'u-ben' });
+    await settle(card);
+    expect(closed).not.toHaveBeenCalled();
+
+    card.hass = makeHass({ vacation: 'on' });
+    await settle(card);
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+    // Gone once it has played its way out.
+    await vi.waitFor(() => expect(popover.shadowRoot!.textContent).not.toContain('Dentist'));
+    expect(popover.shadowRoot!.querySelector('dialog')?.open).not.toBe(true);
+  });
+
+  it('closes for an edit of the card that hides it, and gives the card focus', async () => {
+    const card = await mount(atWork);
+    const row = [...root(card).querySelectorAll<HTMLElement>('.event')].find((each) =>
+      each.textContent!.includes('Dentist'),
+    )!;
+    row.tabIndex = 0;
+    row.focus();
+    const { popover, closed } = await open(card, 'Dentist');
+
+    card.setConfig(configFor({ entities: [{ entity: ANNA, visibility: BEN_ONLY } as never, BEN] }));
+    await settle(card);
+    expect(titles(card)).toEqual(['Football']);
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(popover.shadowRoot!.querySelector('dialog')?.open).not.toBe(true),
+    );
+    expect(root(card).activeElement?.localName).toBe('ha-card');
+  });
+
+  it('does not open where it was hidden since the press', async () => {
+    const card = await mount(atWork);
+    const { popover, closed } = await open(card, 'Dentist', async () => {
+      card.hass = makeHass({ vacation: 'on' });
+      await settle(card);
+    });
+    expect(closed).toHaveBeenCalledOnce();
+    expect(popover.shadowRoot!.textContent).not.toContain('Dentist');
+    expect(popover.shadowRoot!.querySelector('dialog')?.open).not.toBe(true);
+  });
+
+  it('leaves another calendar’s open', async () => {
+    const card = await mount(atWork);
+    const { popover, closed } = await open(card, 'Football');
+    card.hass = makeHass({ vacation: 'on' });
+    await settle(card);
+    expect(titles(card)).not.toContain('Dentist');
+    expect(closed).not.toHaveBeenCalled();
+    expect(popover.shadowRoot!.textContent).toContain('Football');
+  });
+});
+
+describe('conditions written on a calendar or list inside a profile', () => {
+  /** What the console says at every log level, the released card's included. */
+  const reported = () =>
+    vi
+      .mocked(Logger.deprecation)
+      .mock.calls.map((call) => String(call[0]))
+      .filter((message) => message.includes('"visibility"'));
+  const given = (...configs: unknown[]) => {
+    vi.mocked(Logger.deprecation).mockClear();
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    for (const config of configs) card.setConfig(config);
+    return reported();
+  };
+  const anna = { id: 'anna', calendars: [{ entity: ANNA, visibility: BEN_ONLY }, { entity: BEN }] };
+  const ben = { id: 'ben', todo_lists: [{ entity: 'todo.ben', visibility: BEN_ONLY[0] }] };
+
+  it('are reported once each on a card, by what they are on', () => {
+    const one = { config_version: 7, profiles: [anna] };
+    const both = { config_version: 7, profiles: [anna, ben] };
+    const messages = given(one, { ...one, title: 'Family' }, both);
+    expect(messages.map((message) => message.split(':')[0])).toEqual([ANNA, 'todo.ben']);
+    expect(messages[0]).toContain('Set the conditions on the profile');
+    // Another card with the line says so itself.
+    expect(given(one)).toHaveLength(1);
+  });
+
+  it('are not reported where the profile has them, or an older card its entries', () => {
+    const profiles = [{ id: 'anna', calendars: [ANNA], visibility: BEN_ONLY }];
+    expect(given({ config_version: 7, profiles })).toEqual([]);
+    expect(given(configFor())).toEqual([]);
   });
 });
 

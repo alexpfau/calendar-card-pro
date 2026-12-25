@@ -1336,6 +1336,14 @@ describe('the seams’ stylesheet', () => {
     seams.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
       ?.value;
 
+  it('lets a low card have a sidebar lower than the one a growing card gets', () => {
+    // As a min-height the 320px would run past the foot of a lower card, and take the calendar along.
+    expect(value('.todo-sidebar', 'min-height')).toBe('0');
+    expect(value('.todo-sidebar::before', 'height')).toBe('320px');
+    expect(value('.todo-sidebar::before', 'max-height')).toBe('100%');
+    expect(value('.todo-dock', 'grid-template-rows')).toBe('minmax(0, 1fr)');
+  });
+
   /**
    * Backlog item 713: the split's layout pill is pressed while a layout shows, as To-dos is while
    * To-dos shows, and is drawn so: raised in the selected segment's own values, as tall and as
