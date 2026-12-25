@@ -206,6 +206,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.grid-banner-title.own-color { --calendar-card-title-ink }',
       '.grid-container { --calendar-card-grid-now-ink }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
+      '.grid-lane-untold { background-color }',
       '.lane-cell.lane-untold::after { background-color }',
       '.lane-failed { --calendar-card-toolbar-fill }',
       '.lane-failed { --calendar-card-toolbar-fill-hover }',

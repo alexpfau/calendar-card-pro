@@ -466,6 +466,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-day-list-fit': [OUTSIDE_TEXT],
   '.lane-header': "a lane's header, which cuts only a label or a name too wide for it",
   '.lane-name': [OUTSIDE_TEXT],
+  // A name over a failed lane's note, where a card draws no names over its lanes.
+  '.grid-lane-says .lane-name': [OUTSIDE_TEXT],
   // A name in Columns' track, which takes two lines before it is cut.
   '.column-grid.with-lanes > .lane-header .lane-name': [OUTSIDE_TEXT],
   '.lane-matrix-scrolls':
