@@ -1912,6 +1912,9 @@ class CalendarCardPro extends LitElement {
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
+      monthHeightMoved: () => {
+        if (this._todoSetup.kind !== 'none') this._reconcileDock();
+      },
       monthTapLists: () =>
         this._monthCellPress(this._pressesWhere(() => false, false).date, false) === 'panel',
       pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
@@ -3800,7 +3803,9 @@ class CalendarCardPro extends LitElement {
 
   /** From which card a month opens the sidebar by itself: later where a list stands beside its weeks. */
   private get _monthOpensSidebarFrom(): number {
-    return ViewConfig.monthMode(this.config) === 'day_list' ? 1200 : 1000;
+    return ViewConfig.monthMode(this.config) === 'day_list' || this._month.monthTooLow
+      ? 1200
+      : 1000;
   }
 
   /**
@@ -6534,7 +6539,12 @@ class CalendarCardPro extends LitElement {
       // The card catches a width change that reflows every title at once; each title catches
       // its own. A transform animation resizes neither, so this cannot re-arm itself.
       this._titleScrollObserver.observe(this);
+      // A list of a month's days holds hundreds of titles, each as wide as the list leaves it: its
+      // days are watched as one.
+      const days = this.renderRoot.querySelector('.month-days > .month-days-run');
+      if (days) this._titleScrollObserver.observe(days);
       titles.forEach((title) => {
+        if (days?.contains(title)) return;
         this._titleScrollObserver?.observe(title);
         const summary = title.parentElement;
         if (summary) {

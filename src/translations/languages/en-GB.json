@@ -76,6 +76,7 @@
   "tapDate": "Tap a date to see its events",
   "nextDay": "Next: {day}",
   "backToMonth": "Back to calendar",
+  "dayList": "Days",
   "endedCount": "{count} of them ended",
   "moreAbove": "More above",
   "moreBelow": "More below",

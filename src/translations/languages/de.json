@@ -84,6 +84,7 @@
   "tapDate": "Tippe auf ein Datum, um seine Termine zu sehen",
   "nextDay": "Weiter: {day}",
   "backToMonth": "Zurück zum Kalender",
+  "dayList": "Tage",
   "endedCount": "davon beendet: {count}",
   "moreAbove": "Weiter oben mehr",
   "moreBelow": "Weiter unten mehr",

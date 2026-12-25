@@ -248,7 +248,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // how many of what it counts have ended (backlog item 775).
   205: ['483beb7c4ccdf782'],
   // The Day List beside a small month brings words of its own (backlog item 775).
-  206: ['f82075306c5ea514'],
+  206: ['b9b00407af1120a7'],
 };
 
 describe('the kit version', () => {

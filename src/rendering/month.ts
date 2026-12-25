@@ -294,7 +294,7 @@ const besideHeader = directive(
       if (!rows) {
         if (value === nothing) return nothing;
         rows = [...list.children].find(
-          (child) => !child.classList.contains('month-day-list-header'),
+          (child) => !child.matches('.month-day-list-header, .month-day-list-heading'),
         );
         if (!rows) return nothing;
         besideAnchors.set(list, rows);
@@ -2194,15 +2194,17 @@ function renderNarrowMonth(
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${
-        !narrow.short && beside === undefined
-          ? rows
-          : html`<div
-              class="month-weeks"
-              role="rowgroup"
-              ${fadeEdges({ axis: 'y', before: MONTH_WEEK_BEFORE })}
-            >
-              ${rows}
-            </div>`
+        beside !== undefined
+          ? html`<div class="month-weeks" role="rowgroup">${rows}</div>`
+          : !narrow.short
+            ? rows
+            : html`<div
+                class="month-weeks"
+                role="rowgroup"
+                ${fadeEdges({ axis: 'y', before: MONTH_WEEK_BEFORE })}
+              >
+                ${rows}
+              </div>`
       }
     </div>
   `;
@@ -2214,7 +2216,7 @@ function renderNarrowMonth(
           beside.days
             ? renderMonthDays(
                 rowsStart,
-                page,
+                page.rows,
                 config,
                 language,
                 narrow,
@@ -2226,6 +2228,7 @@ function renderNarrowMonth(
             : list()
         }
       </div>
+      <div class="month-days-status" role="status"></div>
     </div>`;
   }
   return html`${grid}${
@@ -2242,7 +2245,7 @@ function renderNarrowMonth(
  * top until the next day's takes its place, and at the end the way on to the day after them.
  *
  * @param rowsStart - The first day
- * @param page - The page, for its name and days
+ * @param weeks - The weeks it shows
  * @param config - Card configuration, resolved for month
  * @param language - Card language
  * @param narrow - What the small month draws besides its weeks
@@ -2254,7 +2257,7 @@ function renderNarrowMonth(
  */
 function renderMonthDays(
   rowsStart: Date,
-  page: MonthPage,
+  weeks: number,
   config: Types.Config,
   language: string,
   narrow: MonthNarrow,
@@ -2264,13 +2267,14 @@ function renderMonthDays(
   emptyDays: EmptyDays = 'known',
 ): TemplateResult {
   const today = Dates.startOfDay(new Date()).getTime();
-  const count = page.rows * 7;
+  const count = weeks * 7;
   const after = Dates.addDays(rowsStart, count);
   const mark = TextDirection.languageMark(language, hass);
   return html`<div
     class="month-days"
     role="region"
-    aria-label=${page.name}
+    aria-label=${Localize.getTranslations(language).dayList}
+    lang=${language}
     tabindex=${eventsTappable || narrow.dayAdd ? nothing : '0'}
     @scroll=${beside.scrolled}
     ${fadeEdges({ axis: 'y', pins: dayNamePin, before: 0 })}
@@ -2300,6 +2304,7 @@ function renderMonthDays(
             empty ? beside.emptied(day) : undefined,
             // The overdue to-dos are today's, and today has its own place here.
             day.getTime() === today,
+            true,
           )}
           <button class="month-days-back" type="button" @click=${beside.back}>
             ${Localize.getTranslations(language).backToMonth}
@@ -2336,7 +2341,7 @@ function renderMonthDays(
  * there. No fade under it, as a day chosen rests with its first row right under its name.
  */
 const dayNamePin = (region: HTMLElement) => ({
-  top: region.querySelector<HTMLElement>('.month-day-list-header')?.offsetHeight ?? 0,
+  top: region.querySelector<HTMLElement>('.month-day-list-heading')?.offsetHeight ?? 0,
 });
 
 //-----------------------------------------------------------------------------
@@ -2705,6 +2710,8 @@ function renderDayTitleFit(
  * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
  * @param emptyDays - What may be said of a day without events
  * @param emptied - What is said in its place where the calendar filter emptied the day
+ * @param overdue - Whether today's overdue entry stands with it
+ * @param headed - Whether the day's name is a heading, as in a list of several days
  * @returns The list
  */
 export function renderMonthDayList(
@@ -2724,6 +2731,7 @@ export function renderMonthDayList(
   emptyDays: EmptyDays = 'known',
   emptied?: TemplateResult,
   overdue = true,
+  headed = false,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -2790,7 +2798,7 @@ export function renderMonthDayList(
             </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);
-  const header = dayAdd
+  const named = dayAdd
     ? html`<div
         class="month-day-list-header day-add-button"
         role="button"
@@ -2802,6 +2810,16 @@ export function renderMonthDayList(
         ${dayAdd.name ? html`${alternate}${Leaves.renderOpensMark()}` : alternate}
       </div>`
     : html`<div class="month-day-list-header">${alternate}</div>`;
+  const header = headed
+    ? html`<div
+        class="month-day-list-heading"
+        role="heading"
+        aria-level="3"
+        aria-label=${titles[0]}
+      >
+        ${named}
+      </div>`
+    : named;
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
   const beside = besideHeader(leaves && overdue ? leaves.beside(todos) : nothing);
   const rowsClasses = dayListClasses(config, todoRows);

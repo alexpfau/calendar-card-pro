@@ -76,6 +76,7 @@
   "tapDate": "日付をタップすると予定が表示されます",
   "nextDay": "次へ：{day}",
   "backToMonth": "カレンダーに戻る",
+  "dayList": "日付一覧",
   "endedCount": "うち終了{count}件",
   "moreAbove": "上に続きがあります",
   "moreBelow": "下に続きがあります",

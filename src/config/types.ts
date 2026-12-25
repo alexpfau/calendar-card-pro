@@ -2768,6 +2768,9 @@ export interface Translations {
   /** From that list back to its weeks, on a button only the keyboard sees. */
   backToMonth: string;
 
+  /** That list's own name, for assistive technology: "Days". */
+  dayList: string;
+
   /** In the name of a day's "+N more": how many of what it counts have ended, with `{count}`. */
   endedCount: string;
 

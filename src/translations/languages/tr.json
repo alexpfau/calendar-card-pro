@@ -76,6 +76,7 @@
   "tapDate": "Etkinliklerini görmek için bir tarihe dokunun",
   "nextDay": "Sonraki: {day}",
   "backToMonth": "Takvime dön",
+  "dayList": "Günler",
   "endedCount": "biten: {count}",
   "moreAbove": "Yukarıda devamı var",
   "moreBelow": "Aşağıda devamı var",

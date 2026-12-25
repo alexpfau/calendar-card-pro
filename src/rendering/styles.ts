@@ -914,7 +914,7 @@ const frameStyles = css`
   .day-column[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed]::before,
-  .month-day-list[data-add-pressed] > .month-day-list-header.day-add-button::before {
+  .month-day-list[data-add-pressed] .month-day-list-header.day-add-button::before {
     transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
@@ -1049,7 +1049,7 @@ const frameStyles = css`
   .grid-allday-row[data-pinned],
   .column-grid[data-pinned] > .day-column > .column-day-header::before,
   .column-grid.with-lanes[data-pinned] > .lane-band,
-  .month-days .month-day-list-header,
+  .month-day-list-heading,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
     background-color: var(--calendar-card-background-color, var(--card-background-color));
   }
@@ -1059,7 +1059,7 @@ const frameStyles = css`
     .grid-allday-row[data-pinned],
     .column-grid[data-pinned] > .day-column > .column-day-header::before,
     .column-grid.with-lanes[data-pinned] > .lane-band,
-    .month-days .month-day-list-header,
+    .month-day-list-heading,
     .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
       background-color: transparent;
       animation: calendar-card-pinned-ground linear both;
@@ -1406,6 +1406,7 @@ const frameStyles = css`
   /* Read out rather than shown: the dates on screen, which the month names the page for, and whose
      an event is where its row draws no face or label that says so, for assistive technology. */
   .toolbar-range-text,
+  .month-days-status,
   .label-name {
     position: absolute;
     width: 1px;

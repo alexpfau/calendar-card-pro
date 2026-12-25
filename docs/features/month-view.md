@@ -494,24 +494,26 @@ month:
 
 `month → scroll` says whether the list runs on:
 
-| Option           | Type   | Default | Description                                                                                                                                 |
-| ---------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `month → scroll` | string | `auto`  | `auto`: through every day, on a card tall enough. `on`: on a lower card too. `off`: one day at a time, the one you choose, beside the month |
+| Option           | Type   | Default | Description                                                                                                                                                              |
+| ---------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `month → scroll` | string | `auto`  | `auto`: through every day, on a card tall enough. `on`: a little lower too, as long as all six weeks fit. `off`: one day at a time, the one you choose, beside the month |
 
-The card is at most as tall as the screen then, so the list always scrolls inside it.
+The card is at most as tall as the screen then, unless you write a `card_height`, so the list scrolls
+inside it.
 
 ::: details When the List Goes Under the Month
 
 - **On a low card.** The list needs about 320 pixels of height under the card's title and toolbar.
   Where a Sections slot, `card_height` or the screen gives less, it goes under the weeks, one day at
-  a time. `scroll: on` keeps it beside them down to about 140 pixels.
+  a time. `scroll: on` keeps it beside them a little lower, as long as all six weeks still fit.
 - **On a card just wide enough.** Once the list has gone under the month, it comes back about 30
   pixels wider than it left, so a card at the line does not change back and forth.
 - **Beside the [to-do sidebar](/features/todos#the-sidebar)**, the calendar's own width
   counts: three columns need a card of about 870 pixels. The sidebar opens by itself from about 1,200.
-- **From the keyboard**, Tab on a date goes to the day being read, and each day of the list ends in a
-  button back to the month that only the keyboard sees. Escape on another date returns to the
-  marked one.
+- **From the keyboard**, Tab on a date goes to the day being read, and Shift+Tab from there back to
+  the month. Each day of the list also ends in a button back to it that only the keyboard sees.
+  Escape on another date returns to the marked one, and Page Up and Page Down turn the month and
+  select its own day.
 
 :::
 

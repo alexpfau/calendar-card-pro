@@ -61,6 +61,8 @@ export interface MonthHost {
   overlayFrame(): Overlay.OverlayFrame | undefined;
   /** Whether a tap on a day of a month too low for its list lists the day in the Day Panel. */
   monthTapLists(): boolean;
+  /** Hears that Full Month gave way to a height too low for it, or came back. */
+  monthHeightMoved(): void;
   /** Runs what a press that opens a month's day does, the author's own action included. */
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
@@ -159,9 +161,14 @@ export class MonthController {
   /** Whether it has the height for it (`syncMonthRoom`): it has until a reading says otherwise. */
   private _besideFits = true;
 
-  /** Whether that height was read, and whether the list last gave way to it. */
+  /** Whether that height was read. */
   private _besideRead = false;
-  private _besideFell = false;
+
+  /**
+   * The room at which all six weeks stand whole beside the list, as last measured where they did not,
+   * for the configuration they were drawn by. Null while no height was too low for them.
+   */
+  private _besideLeast: { readonly config: Types.Config; readonly px: number } | null = null;
 
   /** The list that runs through the days beside the weeks, and the day read in it. */
   private readonly _days = new MonthDays({
@@ -188,6 +195,19 @@ export class MonthController {
     return this._besideAsked && this._besideFits;
   }
 
+  /** What `scroll` says of the Day List, from its own block where it stands in for another mode. */
+  private get _scrollAsked(): 'auto' | 'on' | 'off' {
+    return ViewConfig.monthScroll(ViewConfig.smallMonthConfig(this._host.config()));
+  }
+
+  /**
+   * Whether Full Month gave way to the Day List for want of height, whatever the width does since: what
+   * the sidebar opens by, which must not depend on the room it takes itself.
+   */
+  get monthTooLow(): boolean {
+    return !this._fullMonthFits && ViewConfig.monthMode(this._host.config()) === 'full_month';
+  }
+
   /** The same but for the height. */
   private get _besideAsked(): boolean {
     return (
@@ -199,7 +219,7 @@ export class MonthController {
 
   /** Whether that list runs through every day, rather than holding the selected one. */
   private get _runs(): boolean {
-    return this.listsBeside && ViewConfig.monthScroll(this._host.config()) !== 'off';
+    return this.listsBeside && this._scrollAsked !== 'off';
   }
 
   /** The least the day's list needs to be drawn, as last measured while it was. */
@@ -782,9 +802,15 @@ export class MonthController {
     const cell = Activation.monthCellOn(active);
     if (cell !== undefined) {
       day = new Date(cell);
-    } else if (active.closest('.month-day-list')) {
+    } else if (active.closest('.month-day-list, .month-days')) {
       const own = active.closest<HTMLElement>('[data-day]')?.dataset.day;
-      day = own === undefined ? this.monthSelectedDay() : Paging.pageStart(own);
+      day = this.monthSelectedDay();
+      // Something in the list beside the weeks takes its day along, which the next form lists then.
+      if (own !== undefined && own !== FormatUtils.getLocalDateKey(day)) {
+        day = Paging.pageStart(own);
+        this.headingSelection = null;
+        this.monthSelection = MonthDay.monthSelectionOf(day, this._host.pageShown());
+      }
     } else if (active.closest('.month-container')) {
       const key = MonthRender.monthItemDay(active.id);
       day = key === null ? null : Paging.pageStart(key);
@@ -879,51 +905,75 @@ export class MonthController {
       Logger.debug(`Month ${fits ? 'has the height for' : 'is too low for'} Full Month`);
     }
     this._holdMonthFocus();
+    const low = this.monthTooLow;
     this._fullMonthFits = fits;
     this._besideFits = beside;
+    if (low !== this.monthTooLow) this._host.monthHeightMoved();
     this._host.requestUpdate();
   }
 
   /**
-   * Whether the list has the height to stand beside the weeks. Once it gave way to a height too low,
-   * it comes back only at the width a form comes back at as well.
+   * Whether the list has the height to stand beside the weeks, whose six rows do not scroll and have to
+   * stand whole: what they lack is measured where they are drawn, and remembered for the way back.
    *
    * @param px - What the events area could take
    * @returns True where it has
    */
   private _besideFitsIn(px: number): boolean {
     const held = this._besideRead && this._besideFits;
-    const line =
-      ViewConfig.monthScroll(this._host.config()) === 'on'
-        ? EventsRoom.SCROLL_ROOM_LINE
-        : EventsRoom.ROOM_LINE;
-    const wide =
-      held || !this._besideFell || (this._monthWidthPx ?? 0) >= WideLine.WIDE_LINE.enterPx;
-    const fits = wide && EventsRoom.hasRoom(px, held, line);
+    const config = this._host.config();
+    if (this._besideLeast?.config !== config) this._besideLeast = null;
+    const weeks = this._host.renderRoot().querySelector<HTMLElement>('.month-tall > .month-weeks');
+    if (weeks) {
+      const lacks = weeks.scrollHeight - weeks.clientHeight;
+      if (lacks > 0) this._besideLeast = { config, px: px + lacks };
+      else if (px < (this._besideLeast?.px ?? 0)) this._besideLeast = null;
+    }
+    const line = this._scrollAsked === 'on' ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const least = this._besideLeast && this._besideLeast.px + (held ? 0 : line.enter - line.stay);
     this._besideRead = true;
-    this._besideFell = !fits;
-    return fits;
+    return EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);
   }
 
   /** Follows the list beside the weeks to the day selected, after every update. */
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
     if (!drawn) {
-      this._days.stop();
+      this._days.leave();
+      this._told = null;
       return;
     }
     this._awayDrawn = this.monthSelectionAway;
-    const selection = this.headingSelection ?? this.monthSelection;
-    this._days.sync(
-      selection !== null && selection === this._reading ? READ : selection,
-      this._host.pageShown(),
-      FormatUtils.getLocalDateKey(this.monthSelectedDay()),
-    );
+    const chosen = this.headingSelection ?? this.monthSelection;
+    const selection = chosen !== null && chosen === this._reading ? READ : chosen;
+    const page = this._host.pageShown();
+    this._days.sync(selection, page, FormatUtils.getLocalDateKey(this.monthSelectedDay()));
+    this._tellDay(selection, page);
+  }
+
+  /** What was selected on which page when the list was last drawn. */
+  private _told: { readonly selection: unknown; readonly page: string | null } | null = null;
+
+  /**
+   * Says a day chosen once, as a press, a page turned and Home choose one: the list went there, away
+   * from what has focus. A day read is never said, nor one that focus is about to say.
+   *
+   * @param selection - What is selected, by identity
+   * @param page - The page shown
+   */
+  private _tellDay(selection: unknown, page: string | null): void {
+    const told = this._told;
+    this._told = { selection, page };
+    if (!told || selection === READ || this.monthFocusPending) return;
+    if (told.selection === selection && told.page === page) return;
+    const status = this._host.renderRoot().querySelector('.month-days-status');
+    const cell = this.monthCellFor(this.monthSelectedDay());
+    if (status) status.textContent = cell?.getAttribute('aria-label') ?? '';
   }
 
   /** Lets go of the list beside the weeks, as the card leaves the page. */
   stopMonthDays(): void {
-    this._days.stop();
+    this._days.leave();
   }
 
   /**
@@ -938,6 +988,9 @@ export class MonthController {
     this._reading = { page: this._host.pageShown(), day };
     this.monthSelection = this._reading;
     this.headingSelection = null;
+    // What was said of a day chosen before, so choosing it again says it again.
+    const status = this._host.renderRoot().querySelector('.month-days-status');
+    if (status?.firstChild) status.textContent = '';
     const after = Paging.pageStart(day);
     if (after.getTime() === before.getTime()) return false;
     const focused = Activation.monthCellOn(this._host.focusedInCard()) !== undefined;
@@ -954,8 +1007,8 @@ export class MonthController {
   }
 
   /**
-   * Turns the page at the list's end and goes on with the day after its last. From the keyboard focus
-   * goes to that day among the weeks, since the button stays at the end of the list.
+   * Turns the page at the list's end and goes on with the day after its last. Focus on the button goes
+   * to that day among the weeks, since the button stays at the end of the list.
    *
    * @param day - The day
    * @param button - What was pressed
@@ -963,21 +1016,25 @@ export class MonthController {
   private _readOn(day: Date, button: HTMLElement): void {
     if (this._host.isBeingEdited()) return;
     const key = FormatUtils.getLocalDateKey(day);
-    const keyboard = button.matches(':focus-visible');
-    if (keyboard) this._focusSelectedDay();
+    const held = this._host.focusedInCard() === button;
+    if (held) this._focusSelectedDay(button.matches(':focus-visible'));
     this._host.goToPickedDate(key);
     this.headingSelection = null;
     this.monthSelection = MonthDay.monthSelectionOf(day, this._host.pageRequested());
     this.monthFocusDay = key;
-    this.monthFocusPending = keyboard;
+    this.monthFocusPending = held;
     this._host.requestUpdate();
   }
 
-  /** Puts focus on the selected day among the weeks, where it is the one tab stop again. */
-  private _focusSelectedDay(): void {
+  /**
+   * Puts focus on the selected day among the weeks, where it is the one tab stop again.
+   *
+   * @param scroll - Whether the dashboard may move to show it, as for a key
+   */
+  private _focusSelectedDay(scroll = true): void {
     const day = this.monthSelectedDay();
     this.monthFocusDay = FormatUtils.getLocalDateKey(day);
-    this.monthCellFor(day)?.focus();
+    this.monthCellFor(day)?.focus({ preventScroll: !scroll });
     this._host.requestUpdate();
   }
 
@@ -1312,13 +1369,23 @@ export class MonthController {
    */
   handleMonthKeyDown(ev: KeyboardEvent): boolean {
     if (this._host.effectiveView() !== 'month' || ev.defaultPrevented) return false;
+    if (ev.key === 'Tab' && this._runs && this._handleRunTab(ev)) return true;
     const timestamp = Activation.monthCellOn(ev.target);
     if (timestamp === undefined) return false;
     if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return false;
     const pages = ev.key === 'PageUp' || ev.key === 'PageDown';
     if (pages && !this._host.wantsNavigation()) return false;
 
-    if (this._runs && this._handleRunKey(ev, timestamp)) return true;
+    if (this._runs && ev.key === 'Escape') {
+      // From another day back to the selected one.
+      if (Zone.sameDay(new Date(timestamp), this.monthSelectedDay())) return false;
+      this._focusSelectedDay();
+      return takeKey(ev);
+    }
+    if (pages && this.listsBeside) {
+      if (!this._host.isBeingEdited()) this._turnMonth(ev.key === 'PageUp' ? -1 : 1);
+      return takeKey(ev);
+    }
 
     const day = new Date(timestamp);
     const monthAway = (months: number): Date => {
@@ -1348,28 +1415,45 @@ export class MonthController {
   }
 
   /**
-   * The keys a day's cell takes besides, beside a list that runs through the days: Tab goes to what
-   * the list holds from the selected day on, rather than to its first day, and Escape from another
-   * day back to the selected one.
+   * Tab between the weeks and a list that runs through the days: from a day's cell to what the list
+   * holds from the selected day on, rather than to its first day, and with Shift from there back to
+   * that day's cell. Everywhere else Tab is the browser's.
    *
    * @param ev - The keydown
-   * @param timestamp - The cell's day
    * @returns True when the key was taken
    */
-  private _handleRunKey(ev: KeyboardEvent, timestamp: number): boolean {
-    const selected = this.monthSelectedDay();
-    if (ev.key === 'Tab' && !ev.shiftKey) {
-      const target = this._days.firstTarget(FormatUtils.getLocalDateKey(selected));
-      if (!target) return false;
-      target.focus();
-    } else if (ev.key === 'Escape' && !Zone.sameDay(new Date(timestamp), selected)) {
-      this._focusSelectedDay();
-    } else {
-      return false;
+  private _handleRunTab(ev: KeyboardEvent): boolean {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return false;
+    const read = FormatUtils.getLocalDateKey(this.monthSelectedDay());
+    if (ev.shiftKey) {
+      const back = this._days.leavesFrom(ev.target, read);
+      if (back === false) return false;
+      if (back === true) this._focusSelectedDay();
+      else back.focus();
+      return takeKey(ev);
     }
-    ev.preventDefault();
-    ev.stopPropagation();
-    return true;
+    const onList = ev.target === this._days.box;
+    if (!onList && Activation.monthCellOn(ev.target) === undefined) return false;
+    const target = this._days.enter(read, onList);
+    if (!target) return false;
+    target.focus();
+    return takeKey(ev);
+  }
+
+  /**
+   * Turns to the month before or after the one the heading names, beside a list of its days: that
+   * month's own day is selected, listed and focused.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   */
+  private _turnMonth(direction: -1 | 1): void {
+    const named = Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()));
+    this._host.goToPage(Zone.at(Zone.year(named), Zone.month(named) + direction, 1));
+    this.headingSelection = this.monthSelection = null;
+    const own = this.monthOwnDay(this._host.pageRequested(), new Date());
+    this.monthFocusDay = FormatUtils.getLocalDateKey(own);
+    this.monthFocusPending = true;
+    this._host.requestUpdate();
   }
 
   /**
@@ -1404,4 +1488,11 @@ export class MonthController {
       this._host.pressMonthCell(timestamp, cell, true);
     }
   }
+}
+
+/** Takes a key, which goes no further. */
+function takeKey(ev: KeyboardEvent): true {
+  ev.preventDefault();
+  ev.stopPropagation();
+  return true;
 }

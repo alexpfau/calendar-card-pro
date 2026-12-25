@@ -76,6 +76,7 @@
   "tapDate": "Touchez une date pour voir ses événements",
   "nextDay": "Suivant : {day}",
   "backToMonth": "Retour au calendrier",
+  "dayList": "Jours",
   "endedCount": "dont terminés : {count}",
   "moreAbove": "Suite plus haut",
   "moreBelow": "Suite plus bas",

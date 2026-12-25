@@ -1162,7 +1162,7 @@ export const monthStyles: CSSResult = css`
   }
 
   .month-narrow .month-day.other-month.today > .month-date,
-  .month-narrow .month-day.other-month.month-selected > .month-date {
+  .month-narrow.month-tall .month-day.other-month.month-selected > .month-date {
     opacity: 1;
   }
 
@@ -1467,8 +1467,7 @@ export const monthStyles: CSSResult = css`
      From the wide line on, where the card has the height (MonthController.listsBeside): the weeks
      at the start, as tall as the card leaves them, and the list at the end, past a gap and a rule.
      The weeks take 46% of the calendar between 324px and 500px; where that leaves the list under
-     270px they give way, down to 280px. Neither sizes the other, and what each holds past its
-     height scrolls in it. */
+     270px they give way, down to 280px. Neither sizes the other, and the list scrolls. */
   .month-beside {
     display: grid;
     flex: 1 1 0;
@@ -1487,15 +1486,18 @@ export const monthStyles: CSSResult = css`
     border-block-end: 1px solid var(--calendar-card-month-header-rule);
   }
 
+  /* All of them, always: the list is what scrolls, and a height too low for them takes another form
+     (MonthController._besideFitsIn, which measures what they lack here). */
   .month-tall > .month-weeks {
     display: grid;
     grid-auto-rows: minmax(min-content, 1fr);
     container-type: size;
+    overflow: hidden;
+    overscroll-behavior: auto;
     scroll-snap-type: none;
   }
 
-  /* As low as a card this form is drawn in can be, a week is its number and its marks, close; where
-     there is more, they stand as far from the rule as under the list's weeks. */
+  /* In as low a card as holds them, a week is its number and its marks, close; where there is more, they stand as far from the rule as under the list's weeks. */
   .month-tall .month-day {
     padding-block: 3px;
   }
@@ -1562,11 +1564,14 @@ export const monthStyles: CSSResult = css`
 
   /* A day's name stays at the top while its rows scroll under it, on the card's own ground, and
      leaves with its day. */
-  .month-days .month-day-list-header {
+  .month-day-list-heading {
     position: sticky;
     top: 0;
     z-index: 1;
     border-block-end: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+  }
+
+  .month-day-list-heading > .month-day-list-header {
     border-radius: 0;
   }
 
@@ -1642,7 +1647,7 @@ export const monthStyles: CSSResult = css`
     }
   }
 
-  .month-day-list[data-add-pressed] > .month-day-list-header {
+  .month-day-list[data-add-pressed] .month-day-list-header {
     --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
   }
 
@@ -1661,7 +1666,7 @@ export const monthStyles: CSSResult = css`
       background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
 
-    .month-day-list[data-add-pressed] > .month-day-list-header {
+    .month-day-list[data-add-pressed] .month-day-list-header {
       --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
     }
   }

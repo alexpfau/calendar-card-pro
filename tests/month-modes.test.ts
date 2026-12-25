@@ -567,16 +567,42 @@ describe('the Day List beside the weeks', () => {
       },
     });
   });
-  afterEach(() => Reflect.deleteProperty(HTMLElement.prototype, 'offsetTop'));
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'offsetTop');
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
+  });
 
   /** The boxes of a card beside whose weeks the list has this much height. */
   const beside = (area: number): typeof heights => [
     ...small(area),
+    ['.month-tall > .month-weeks', area - 27],
     ['.month-days', area],
+    ['.month-days-day', 100],
+    ['.month-day-list-heading', 40],
     ['[data-length]', area + 140],
   ];
   const DAY_LIST = { mode: 'day_list' };
+  const NAVIGATION = { toolbar: { show: true } };
   const slot = { grid_options: { rows: 8 } };
+  const active = (card: CardUnderTest) => card.shadowRoot!.activeElement as HTMLElement;
+  const focused = (card: CardUnderTest) =>
+    /November \d+|December \d+/.exec(active(card)?.getAttribute('aria-label') ?? '')?.[0];
+  /** A key on what has focus; whether the browser still acts on it. */
+  const key = (card: CardUnderTest, name: string, shiftKey = false) =>
+    active(card).dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: name,
+        shiftKey,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+  /** The day at the list's top, by the place it was scrolled to. */
+  const listed = (card: CardUnderTest) =>
+    [...list(card).querySelectorAll<HTMLElement>('[data-day]')][
+      Math.floor(list(card).scrollTop / 100)
+    ].dataset.day;
   const list = (card: CardUnderTest) => find(card, '.month-days')!;
   const selected = (card: CardUnderTest) =>
     [...card.shadowRoot!.querySelectorAll('.month-day.month-selected')].map(
@@ -721,28 +747,212 @@ describe('the Day List beside the weeks', () => {
   it('takes the keyboard to the day read, and back to its cell', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, { event_tap_action: { action: 'more-info' } });
-    const active = () => card.shadowRoot!.activeElement as HTMLElement;
-    const key = (name: string) =>
-      active().dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: name,
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        }),
-      );
     find(card, '.month-day[tabindex="0"]')!.focus();
-    key('Tab');
-    expect(active().closest<HTMLElement>('[data-day]')!.dataset.day).toBe('2026-11-18');
-    active().closest('[data-day]')!.querySelector<HTMLElement>('.month-days-back')!.click();
-    expect(active().getAttribute('aria-label')).toContain('November 18');
+    key(card, 'Tab');
+    expect(active(card).closest<HTMLElement>('[data-day]')!.dataset.day).toBe('2026-11-18');
+    active(card).closest('[data-day]')!.querySelector<HTMLElement>('.month-days-back')!.click();
+    expect(active(card).getAttribute('aria-label')).toContain('November 18');
 
     // Escape from another day goes back to the one selected; from that one it is the card's.
-    key('ArrowRight');
+    key(card, 'ArrowRight');
     await settle(card);
-    expect(active().getAttribute('aria-label')).toContain('November 19');
-    key('Escape');
-    expect(active().getAttribute('aria-label')).toContain('November 18');
-    expect(key('Escape')).toBe(true);
+    expect(active(card).getAttribute('aria-label')).toContain('November 19');
+    key(card, 'Escape');
+    expect(active(card).getAttribute('aria-label')).toContain('November 18');
+    expect(key(card, 'Escape')).toBe(true);
+  });
+
+  it('reads a day from the moment its name has pushed the one before halfway out', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900);
+    // November 20 begins at 2500, and a name is 40 px tall.
+    scroll(card, 2479);
+    expect(selected(card)).toEqual(['November 19']);
+    scroll(card, 2480);
+    expect(selected(card)).toEqual(['November 20']);
+  });
+
+  it('reads no layout while it scrolls, and is watched as one', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900);
+    const read = vi.fn();
+    for (const name of ['offsetTop', 'offsetHeight', 'clientHeight', 'scrollHeight']) {
+      const was = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
+      define(name, function () {
+        read(name);
+        return was?.get?.call(this) ?? 0;
+      });
+    }
+    for (let top = 100; top < 3000; top += 100) scroll(card, top);
+    expect(selected(card)).toEqual(['November 24']);
+    expect(read).not.toHaveBeenCalled();
+    const watched = RecordingResizeObserver.instances.flatMap(({ targets }) => [...targets]);
+    expect(watched.some((target) => target.matches('.month-days-run'))).toBe(true);
+    expect(watched.filter((target) => target.closest('.month-days-day'))).toEqual([]);
+  });
+
+  it('stands there only where all six weeks do, which never scroll', async () => {
+    // Six weeks need 270 px under the 26 px of their names.
+    define('scrollHeight', function () {
+      return this.matches('.month-weeks') ? Math.max(270, heightOf(this)) : 0;
+    });
+    heights = beside(200);
+    const card = await mount({ ...DAY_LIST, scroll: 'on' }, 900, slot, 'grid');
+    const forms: string[] = [];
+    for (const area of [200, 312, 313, 297, 296]) {
+      await setArea(card, area, beside(area));
+      forms.push(`${area}: ${find(card, '.month-beside') ? 'beside' : 'not'}`);
+    }
+    expect(forms).toEqual(['200: not', '312: not', '313: beside', '297: beside', '296: not']);
+    const rules = declarations(cardStyles.cssText).filter(({ selectors }) =>
+      selectors.includes('.month-tall > .month-weeks'),
+    );
+    expect(rules.find(({ property }) => property === 'overflow')?.value).toBe('hidden');
+  });
+
+  it('comes back at the width it had once a low height is over', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, slot, 'grid');
+    await setWidth(card, 610);
+    await setArea(card, 280, beside(280));
+    expect(find(card, '.month-beside')).toBeNull();
+    await setArea(card, 340, beside(340));
+    expect(find(card, '.month-beside')).not.toBeNull();
+  });
+
+  it('takes the Day List’s own lines where a low Full Month draws it', async () => {
+    heights = beside(400);
+    const low = await mount({ scroll: 'off' }, 900, slot, 'grid');
+    expect(low._month.drawnMode).toBe('day_list');
+    expect(count(low, '.month-beside')).toBe(1);
+    expect(find(low, '.month-days')).toBeNull();
+    // And the sidebar opens by itself later, as three columns need it.
+    const from = (card: CardUnderTest) =>
+      (card as unknown as { _monthOpensSidebarFrom: number })._monthOpensSidebarFrom;
+    expect(from(low)).toBe(1200);
+    await setArea(low, 500, beside(500));
+    expect([low._month.drawnMode, from(low)]).toEqual(['full_month', 1000]);
+  });
+
+  it('keeps the reader in the day whose events go', async () => {
+    heights = beside(400);
+    dayPx = (index) => (index === 25 ? 300 : 100);
+    const card = await mount(DAY_LIST, 900);
+    scroll(card, 2690);
+    expect(selected(card)).toEqual(['November 20']);
+    const shrink = async (to: number) => {
+      dayPx = (index) => (index === 25 ? to : 100);
+      card.requestUpdate();
+      await settle(card);
+      return [list(card).scrollTop, ...selected(card)];
+    };
+    // 190 px into it is still in a day of 250, past one of 200, and past one of a name alone.
+    expect(await shrink(250)).toEqual([2690, 'November 20']);
+    expect(await shrink(200)).toEqual([2620, 'November 20']);
+    expect(await shrink(60)).toEqual([2500, 'November 20']);
+  });
+
+  it('is where the reader left it once a day opened in its place is closed', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, { day_tap_action: { action: 'open-day' } });
+    const opened = card as unknown as {
+      _day: { openDay(day: Date): void; leaveDay(): void };
+    };
+    scroll(card, 2530);
+    const was = list(card);
+    opened._day.openDay(new Date('2026-11-20T12:00:00Z'));
+    await settle(card);
+    expect(find(card, '.month-days')).toBeNull();
+    // The list taken away is scrolled to its top by the browser.
+    was.scrollTop = 0;
+    was.dispatchEvent(new Event('scroll'));
+    opened._day.leaveDay();
+    await settle(card);
+    expect(list(card)).not.toBe(was);
+    expect([list(card).scrollTop, ...selected(card)]).toEqual([2530, 'November 20']);
+  });
+
+  it('selects, lists and focuses one day as Page Down and Page Up turn the month', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, NAVIGATION);
+    card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')[30].focus();
+    expect(focused(card)).toBe('November 25');
+    const turned = async (name: string) => {
+      expect(key(card, name)).toBe(false);
+      await vi.advanceTimersByTimeAsync(500);
+      await settle(card);
+      return [focused(card), ...selected(card), listed(card)];
+    };
+    expect(await turned('PageDown')).toEqual(['December 1', 'December 1', '2026-12-01']);
+    expect(await turned('PageUp')).toEqual(['November 18', 'November 18', '2026-11-18']);
+  });
+
+  it('leads Shift+Tab back to the weeks from where Tab came in, and nowhere else', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, { event_tap_action: { action: 'more-info' } });
+    find(card, '.month-day[tabindex="0"]')!.focus();
+    key(card, 'Tab');
+    const first = active(card);
+    first.closest('[data-day]')!.querySelector<HTMLElement>('.month-days-back')!.focus();
+    expect(key(card, 'Tab', true)).toBe(true);
+    first.focus();
+    expect(key(card, 'Tab', true)).toBe(false);
+    expect(focused(card)).toBe('November 18');
+  });
+
+  it('hands focus on where its form or its page goes', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, NAVIGATION);
+    find(card, '[data-day="2026-11-20"] .month-days-back')!.focus();
+    await setWidth(card, 500);
+    expect(find(card, '.month-beside')).toBeNull();
+    expect([focused(card), ...selected(card)]).toEqual(['November 20', 'November 20']);
+
+    await setWidth(card, 900);
+    const next = find(card, '.month-days-next')!;
+    next.focus();
+    next.click();
+    await vi.advanceTimersByTimeAsync(500);
+    await settle(card);
+    expect([focused(card), ...selected(card)]).toEqual(['December 7', 'December 7']);
+  });
+
+  it('heads each day by its name, and says a day chosen once, never one read', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, { day_tap_action: { action: 'open-day' } });
+    expect(list(card).getAttribute('aria-label')).toBe('Days');
+    const headings = [...list(card).querySelectorAll('[role="heading"][aria-level="3"]')];
+    expect(headings).toHaveLength(42);
+    expect(headings[0].getAttribute('aria-label')).toBe('Monday, October 26, 2026');
+    expect(headings[0].querySelector('[role="button"]')).not.toBeNull();
+
+    const said = () => find(card, '.month-days-status[role="status"]')!.textContent;
+    expect(said()).toBe('');
+    await press(card, 20);
+    expect(said()).toContain('Friday, November 20, 2026');
+    scroll(card, 1000);
+    await vi.advanceTimersByTimeAsync(300);
+    await settle(card);
+    expect(said()).toBe('');
+    await press(card, 20);
+    expect(said()).toContain('Friday, November 20, 2026');
+  });
+
+  it('draws another month’s selected day in full there alone', async () => {
+    heights = beside(400);
+    const full = (card: CardUnderTest) => {
+      const date = find(card, '.month-day.other-month.month-selected > .month-date')!;
+      return declarations(cardStyles.cssText).some(
+        ({ property, value, selectors }) =>
+          property === 'opacity' &&
+          value === '1' &&
+          selectors.some((each) => each.startsWith('.') && date.matches(each)),
+      );
+    };
+    const card = await mount(DAY_LIST, 900);
+    await press(card, -5);
+    expect(full(card)).toBe(true);
+    await setWidth(card, 500);
+    expect(full(card)).toBe(false);
   });
 });
