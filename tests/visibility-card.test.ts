@@ -580,6 +580,24 @@ describe('conditions nothing can judge', () => {
     card.setConfig(configFor({ entities, title: 'Family' }));
     expect(reported()).toHaveLength(1);
     expect(reported()[0]).toMatch(/^calendar\.anna: .*state with for/);
+
+    // A profile's stand on its first calendar, else on its first list, or on itself: once each.
+    vi.mocked(Logger.deprecation).mockClear();
+    const others = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    others.setConfig({
+      config_version: 7,
+      profiles: [
+        { id: 'anna', calendars: [ANNA], todo_lists: ['todo.anna'], visibility: waits },
+        { id: 'home', todo_lists: ['todo.chores', 'todo.shopping'], visibility: waits },
+        { id: 'mia', name: 'Mia', visibility: waits },
+        { id: 'ben', calendars: [BEN], visibility: AT_WORK },
+      ],
+    });
+    expect(reported().map((message) => message.split(': ')[0])).toEqual([
+      ANNA,
+      'todo.chores',
+      'profile:mia',
+    ]);
   });
 });
 
