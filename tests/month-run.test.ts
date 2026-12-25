@@ -772,6 +772,71 @@ describe('the weeks browsed by hand', () => {
     expect(words($(card, '.toolbar-range-text'))).toBe('Oct 26 – Dec 6');
   });
 
+  it('keep the date with focus in view as the card gets lower, and say which weeks are left', async () => {
+    const card = await mount();
+    const range = () => words($(card, '.toolbar-range-text'));
+    cellOf(card, '2026-11-18').focus();
+    for (let week = 0; week < 4; week += 1) await key(card, 'ArrowDown');
+    expect([found(card), range()]).toEqual([['2026-11-09', 6], 'Nov 9 – Dec 20']);
+    const lower = async (marks: number) => {
+      marksPx = marks;
+      for (const heard of widths) heard(900);
+      await settle(card, REST);
+    };
+    await lower(80);
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-12-16');
+    expect([found(card), range()]).toEqual([['2026-11-16', 5], 'Nov 16 – Dec 20']);
+    await lower(46);
+    expect([found(card), range()]).toEqual([['2026-11-16', 6], 'Nov 16 – Dec 27']);
+
+    // With nothing in them focused they stay; under a finger they are said once it is up.
+    (card.shadowRoot!.activeElement as HTMLElement).blur();
+    await browse(card, 1);
+    await lower(80);
+    expect([found(card), range()]).toEqual([['2026-11-23', 5], 'Nov 23 – Dec 27']);
+    finger(track(card), 'touchstart', 1);
+    await browse(card, 0.3);
+    await lower(46);
+    expect([track(card).scrollTop % 100, range()]).toEqual([30, 'Nov 23 – Dec 27']);
+    finger(track(card), 'touchend', 1);
+    await settle(card, REST);
+    expect(range()).toBe('Nov 23 – Jan 3');
+  });
+
+  it('say which weeks they are however many years away, where the track is laid anew', async () => {
+    const card = await mount();
+    track(card).scrollTop += 59_000;
+    track(card).dispatchEvent(new Event('scroll'));
+    await settle(card, REST);
+    expect(seen(card)[2]).toBe('2038-02-15');
+    expect(words($(card, '.toolbar-range-text'))).toContain('Feb 15');
+  });
+
+  it('give focus to the day read on the way back from weeks far away', async () => {
+    const card = await mount();
+    const day = () => {
+      const active = card.shadowRoot!.activeElement;
+      return active && keyOf(active);
+    };
+    await browse(card, 30);
+    chip(card)!.focus();
+    chip(card)!.click();
+    await settle(card, REST);
+    expect([day(), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
+    // By the keyboard, from a date that goes with its week.
+    for (let week = 0; week < 20; week += 1) await key(card, 'ArrowDown');
+    expect(day()).toBe('2027-04-07');
+    await key(card, 'Escape');
+    await settle(card, REST);
+    expect([day(), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
+    // One that had no focus is given none.
+    (card.shadowRoot!.activeElement as HTMLElement).blur();
+    await browse(card, 30);
+    chip(card)!.click();
+    await settle(card, REST);
+    expect(day()).toBeNull();
+  });
+
   it('keep the lines at their feet clear of it too, where calendars tint their days', async () => {
     const rows = async (day_tint: boolean) => {
       const calendars = [{ entity: 'calendar.anna', day_tint }];

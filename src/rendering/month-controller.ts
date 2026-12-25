@@ -237,7 +237,7 @@ export class MonthController {
   /** The month the heading named when the running month was last drawn. */
   private _namedDrawn: number | null = null;
 
-  /** What had focus in the list as a scroll asked for a draw, which may take its month away. */
+  /** What had focus as a scroll or a way back asked for a draw, which may take it away. */
   private _focusGoes: Element | null = null;
 
   /** The first of the six weeks whose dates the toolbar says, as of when the month was last at rest. */
@@ -1147,7 +1147,8 @@ export class MonthController {
     const gone = this._focusGoes;
     this._focusGoes = null;
     if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
-      if (gone.matches('.month-return')) this.monthCellFor(day)?.focus({ preventScroll: true });
+      if (gone.matches('.month-return, .month-day'))
+        this.monthCellFor(day)?.focus({ preventScroll: true });
       else this._days.focusInstead(gone, FormatUtils.getLocalDateKey(day));
     }
     // A day pressed in another month, or one whose events have come by now: the list is at rest.
@@ -1336,7 +1337,11 @@ export class MonthController {
     }
     const cell = this.monthCellFor(day);
     if (cell) this._focusCell(cell, scroll);
-    else this.monthFocusPending = true;
+    else {
+      this.monthFocusPending = true;
+      // What has focus, the way back or a day far from here, goes with the draw that brings the cell.
+      this._focusGoes = this._host.focusedInCard();
+    }
     this._host.requestUpdate();
   }
 
