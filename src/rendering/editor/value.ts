@@ -328,7 +328,9 @@ function stripLayoutWeather(
   const held = Helpers.isConfigBlock(authored) ? authored.weather : undefined;
   if (Object.keys(weather).length === 0) return undefined;
   const shared = sharedWeather(config, view);
-  if (shared !== undefined && !Helpers.isConfigBlock(held)) {
+  // An empty line of its own already keeps the shared forecast out, so none of it comes along.
+  const inherits = !Helpers.isConfigBlock(authored) || !Helpers.hasOwn(authored, 'weather');
+  if (shared !== undefined && inherits) {
     const whole = Config.mergeConfig(shared, weather);
     return deepEqual(whole, shared) ? undefined : whole;
   }
@@ -529,7 +531,8 @@ export function toStoredConfig(
   const blocks = ViewConfig.VIEWS.flatMap((view) => {
     const blockKey = ViewConfig.viewBlockFor(view)?.blockKey;
     if (blockKey === undefined) return [];
-    const block = BLOCK_STRIPPERS[view](config, authored?.[blockKey]);
+    const before = authored && LayoutLines.writtenBefore(asRaw(config), authored, view);
+    const block = BLOCK_STRIPPERS[view](config, before);
     delete draft[blockKey];
     return [[blockKey, block] as const];
   });

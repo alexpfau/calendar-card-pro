@@ -18,10 +18,12 @@ import * as Config from '../src/config/config';
 import * as DayLine from '../src/config/day-line';
 import type * as Types from '../src/config/types';
 import { type Place, appliesToMode, modesOf, viewOf } from '../src/config/v8/layouts';
+import { composeFullSize } from '../src/config/v8/overlay';
 import { nearest } from '../src/config/v8/resolve';
 import { toRuntime } from '../src/config/v8/runtime';
 import { shapeOf } from '../src/config/v8/shape';
-import { layoutWeather, resolveEffectiveConfig } from '../src/config/view';
+import type { Mode } from '../src/config/v8/types';
+import { VIEW_BLOCKS, layoutWeather, resolveEffectiveConfig } from '../src/config/view';
 import type { IndexedField } from '../src/rendering/editor/field-index';
 import * as LayoutLines from '../src/rendering/editor/layout-lines';
 import { MODES_TO_EDIT, inMode, stateIn } from '../src/rendering/editor/one-mode';
@@ -75,6 +77,8 @@ function moved(before: unknown, after: unknown, path: string[] = []): Record<str
 function another({ node }: IndexedField, shown: unknown): unknown {
   const selector = node.selector as Raw;
   if ('boolean' in selector) return shown !== true;
+  // The card holds the fewest days to the count it shows.
+  if (node.name === 'min_days_to_show') return Number(shown) === 1 ? 2 : 1;
   if ('number' in selector) return Number(shown) === 3 ? 4 : 3;
   if ('select' in selector) {
     const options = (selector.select.options as Array<string | { value: string }>).map((option) =>
@@ -83,8 +87,17 @@ function another({ node }: IndexedField, shown: unknown): unknown {
     return options.find((option) => option !== shown);
   }
   if (!('text' in selector)) return undefined;
+  if (/(width|height|size|gap)$/.test(node.name)) return shown === '37px' ? '38px' : '37px';
   return /color/.test(node.name) ? (shown === '#123456' ? '#654321' : '#123456') : undefined;
 }
+
+const blockOf = (place: Place) => VIEW_BLOCKS[viewOf(place)!]!.blockKey;
+
+/** Where a field's line stands under its mode: a layout's own options by name, Weeks' count by its. */
+const lineOf = (place: Place, { node, dataPath }: Pick<IndexedField, 'node' | 'dataPath'>) => {
+  if (dataPath[0] !== blockOf(place)) return [...dataPath, node.name];
+  return [place.layout === 'month' && node.name === 'weeks' ? 'count' : node.name];
+};
 
 /** The fields a page of a mode's view offers for options that mode reads, each one key and no more. */
 const fieldsOf = (place: Place): IndexedField[] =>
@@ -95,8 +108,9 @@ const fieldsOf = (place: Place): IndexedField[] =>
         ? configKeys.length === 1 &&
           configKeys[0] === node.name &&
           Routing.destination(node.name, viewOf(place)!) !== undefined
-        : dataPath[0] === 'weather') &&
-      appliesToMode(dataPath[0] ?? node.name, place) &&
+        : dataPath[0] === 'weather' ||
+          (dataPath[0] === blockOf(place) && !['start', 'modes'].includes(node.name))) &&
+      appliesToMode(lineOf(place, { node, dataPath })[0], place) &&
       // One day is one day, whatever its block says.
       !(place.mode === 'day' && node.name === 'days_to_show'),
   );
@@ -121,6 +135,12 @@ const GENERATED: Raw[] = Array.from({ length: 10 }, () => {
 const MORE: Raw[] = [
   { ...ANNA, compact_events_to_show: 3, compact_days_to_show: 2, config_version: 8 },
   { ...ANNA, days_to_show: 1, config_version: 8 },
+  {
+    ...ANNA,
+    date_vertical_alignment: 'bottom',
+    today_indicator_position: '25% 35%',
+    config_version: 8,
+  },
   {
     ...ANNA,
     time_grid: { weather: { position: 'both', date: { show_low_temp: true }, event: {} } },
@@ -180,11 +200,12 @@ describe('one mode of a layout, edited by itself', () => {
         const shown = Routing.workspaceFormData(seen.config, view, seen.pending) as Raw;
         for (const { node, dataPath } of fieldsOf(place)) {
           // An empty line resets an option, which the pages of a layout show as the default as well.
-          if (nearest(yaml, place, dataPath[0] ?? node.name)?.value === null) continue;
-          const at = [...dataPath, node.name].reduce<unknown>(
-            (from, key) => (from as Raw)?.[key],
-            dataPath.length > 0 ? { weather: layoutWeather(merged, view) } : drawn,
-          );
+          if (nearest(yaml, place, lineOf(place, { node, dataPath })[0])?.value === null) continue;
+          const at = [...dataPath, node.name].reduce<unknown>((from, key) => (from as Raw)?.[key], {
+            ...drawn,
+            weather: layoutWeather(merged, view),
+            [blockOf(place)]: Value.VIEW_FORM_BLOCKS[view]?.(merged),
+          });
           const value = Routing.atPath(shown, dataPath, node.name);
           expect([name(place), card, [...dataPath, node.name], value ?? null]).toEqual([
             name(place),
@@ -232,7 +253,8 @@ describe('one mode of a layout, edited by itself', () => {
             const lines = moved(before, yaml);
             if (Object.keys(lines).length === 0) continue;
             written += 1;
-            const path = [place.layout, place.mode, ...dataPath, node.name].join('.');
+            const line = lineOf(place, field);
+            const path = [place.layout, place.mode, ...line].join('.');
             // A mode's first line for the forecast takes along what its layout says of it.
             const forecast = `${name(place)}.weather.`;
             const others = Object.keys(lines).filter((line) => line !== path);
@@ -254,10 +276,7 @@ describe('one mode of a layout, edited by itself', () => {
             // mode would have without it, and nobody wrote so, is no line of its own.
             expect([path, shownIn(after)]).toEqual([path, picked]);
             if (lines[path] === undefined) continue;
-            expect([path, nearest(yaml, place, dataPath[0] ?? node.name)?.from]).toEqual([
-              path,
-              'mode',
-            ]);
+            expect([path, nearest(yaml, place, line[0])?.from]).toEqual([path, 'mode']);
 
             const cleared = inMode(
               after,
@@ -272,6 +291,148 @@ describe('one mode of a layout, edited by itself', () => {
       expect(written).toBeGreaterThan(1500);
     },
   );
+
+  /** A write of one field in a mode, through the page's own form. */
+  const writing =
+    (place: Place, { node, dataPath }: IndexedField, value: unknown) =>
+    (seen: WriteState): WriteState => {
+      const workspace = viewOf(place)!;
+      const data = Routing.workspaceFormData(seen.config, workspace, seen.pending);
+      const frame = { workspace, schema: Routing.nestedSchema(node, dataPath), data };
+      const incoming = Routing.writePath(data, dataPath, node.name, value);
+      return { ...seen, ...Routing.applyWorkspaceChange(seen.config, frame, incoming, {}) };
+    };
+  const fieldOf = (place: Place, name: string) =>
+    fieldsOf(place).find(({ node, dataPath }) => [...dataPath, node.name].join('.') === name)!;
+
+  it('leaves a default written for the layout, once the mode’s line over it is gone', () => {
+    let checked = 0;
+    for (const place of MODES_TO_EDIT) {
+      const workspace = viewOf(place)!;
+      // Whatever a card without either line draws there, written for the layout, says nothing yet.
+      const plain = stateIn(open({ ...ANNA, view: place.layout }).state, place);
+      const shown = Routing.workspaceFormData(plain.config, workspace, {}) as Raw;
+      for (const field of fieldsOf(place)) {
+        const { node, dataPath } = field;
+        const usual = Routing.atPath(shown, dataPath, node.name);
+        const other = another(field, usual);
+        const line = lineOf(place, field);
+        if (line.length > 1 || usual === undefined || other === undefined) continue;
+        // The count of weeks is Weeks' alone.
+        if (line[0] === 'count') continue;
+        const card = {
+          ...ANNA,
+          view: place.layout,
+          [place.layout]: {
+            mode: place.mode,
+            [line[0]]: usual,
+            [place.mode]: { [line[0]]: other },
+          },
+          config_version: 8,
+        };
+        const { state, saved } = open(card);
+        const cleared = inMode(
+          state,
+          place,
+          (seen) => reset(seen, { kind: 'field', field, workspace }).state,
+        );
+        checked += 1;
+        const path = [place.layout, place.mode, line[0]].join('.');
+        expect([path, moved(saved(state), saved(cleared))]).toEqual([path, { [path]: undefined }]);
+      }
+    }
+    expect(checked).toBeGreaterThan(250);
+  });
+
+  it('keeps full size as it was as the card’s mode loses a line', () => {
+    const card = {
+      ...ANNA,
+      view: 'time_grid',
+      time_grid: { mode: 'day', show_time: true, day: { show_time: false } },
+      overlay: { show_time: false, time_grid: { mode: 'days' } },
+      config_version: 8,
+    };
+    const { state, saved } = open(card);
+    const place: Place = { layout: 'time_grid', mode: 'day' };
+    const field = fieldOf(place, 'show_time');
+    const after = saved(
+      inMode(
+        state,
+        place,
+        (seen) => reset(seen, { kind: 'field', field, workspace: 'grid' }).state,
+      ),
+    );
+    expect(after.time_grid).toEqual({ mode: 'day', show_time: true });
+    const full = (yaml: Raw) =>
+      resolveEffectiveConfig(configure(toRuntime(composeFullSize(yaml))).merged, 'grid').show_time;
+    expect([full(migrate(card)), full(after)]).toEqual([true, true]);
+  });
+
+  it('keeps a mode’s line as the other mode is drawn from then on', () => {
+    const { state, saved } = open({
+      ...ANNA,
+      view: 'time_grid',
+      time_grid: { day: { show_time: true }, days: { days_to_show: 2, show_time: false } },
+      config_version: 8,
+    });
+    const place: Place = { layout: 'time_grid', mode: 'days' };
+    const after = inMode(state, place, writing(place, fieldOf(place, 'days_to_show'), 1));
+    expect(saved(after).time_grid).toEqual({
+      day: { show_time: true },
+      days: { days_to_show: 1, show_time: false },
+    });
+  });
+
+  it.each<[string, Mode, unknown]>([
+    ['a line under the name Month’s page has for the count', 'weeks', { count: 4, weeks: 6 }],
+    ['the same the other way around', 'weeks', { weeks: 6, count: 4 }],
+    [
+      'lines only a layout has',
+      'day_list',
+      { start: 'week', mode: 'weeks', modes: ['weeks'], narrow_scroll: true, mystery: 1 },
+    ],
+    ['a mode without a value', 'day_list', null],
+    ['a mode with a text', 'day_list', ''],
+    ['an empty mode', 'day_list', {}],
+  ])('leaves %s as written', (_, mode, lines) => {
+    const card = { ...ANNA, view: 'month', month: { mode, [mode]: lines }, config_version: 8 };
+    const place: Place = { layout: 'month', mode };
+    const { state, saved } = open(card);
+    // The save of the layout's own page keeps them, whatever else is changed.
+    expect(saved(state).month).toEqual(card.month);
+    expect(saved(inMode(state, place, (seen) => seen)).month).toEqual(card.month);
+    const sized = inMode(state, place, writing(place, fieldOf(place, 'event_font_size'), '17px'));
+    expect(saved(sized).month).toEqual({
+      mode,
+      [mode]: { ...(lines as Raw | null | ''), event_font_size: '17px' },
+    });
+  });
+
+  it.each([[null], [{}]])('writes one line over a forecast the mode cleared with %j', (cleared) => {
+    let checked = 0;
+    for (const place of MODES_TO_EDIT) {
+      const field = fieldOf(place, 'weather.position');
+      if (field === undefined) continue;
+      const { state, saved } = open({
+        ...ANNA,
+        weather_entity: 'weather.home',
+        view: place.layout,
+        [place.layout]: {
+          mode: place.mode,
+          weather: { position: 'event', event: { show_temp: false, show_conditions: false } },
+          [place.mode]: { weather: cleared },
+        },
+        config_version: 8,
+      });
+      const after = saved(inMode(state, place, writing(place, field, 'event')));
+      checked += 1;
+      expect([name(place), after[place.layout][place.mode]]).toEqual([
+        name(place),
+        { weather: { position: 'event' } },
+      ]);
+    }
+    expect(checked).toBe(7);
+  });
 
   it('inherits from its layout before the card, and says where a line stands', () => {
     const { state } = open({

@@ -832,13 +832,24 @@ const seenPlace = (config: Raw): Place | undefined =>
 /** The block a mode's lines stand in while it is seen: that of the view that draws it. */
 const seenBlock = (place: Place): string => OLD_BLOCKS[viewOf(place)!].key;
 
+/** What a page's block holds of the layout, which no mode has a line for: what it opens in, and offers. */
+const OF_LAYOUT: ReadonlyArray<string> = ['mode', 'modes', 'start'];
+
 /** Weeks' count has the name Month's page keeps for it, there and nowhere else. */
 const COUNT = { yaml: 'count', page: 'weeks' } as const;
 const renamed = (place: Place, key: string, from: 'yaml' | 'page', to: 'yaml' | 'page') =>
   place.mode === 'weeks' && key === COUNT[from] ? COUNT[to] : key;
 
-/** What a page's block holds of the layout, which no mode has a line for: what it opens in, and offers. */
-const OF_LAYOUT: ReadonlyArray<string> = ['mode', 'modes', 'start'];
+/**
+ * A mode's lines as its page's block names them. One the page would take for something else, the
+ * layout's or another option under the count's name, stays out: it is no line of the page's.
+ */
+const pageLines = (place: Place, lines: unknown): Block =>
+  Object.fromEntries(
+    Object.entries(block(lines))
+      .filter(([key]) => !UNSHOWN.has(key) && !OF_LAYOUT.includes(key))
+      .map(([key, value]) => [renamed(place, key, 'yaml', 'page'), value]),
+  );
 
 /**
  * A working form as the pages of one mode edit it: the block of the view that draws the mode holds
@@ -855,13 +866,11 @@ export function seenIn<T extends object>(config: T, place: Place): T {
   const from = config as Raw;
   const lines = layoutsOf(from);
   const key = seenBlock(place);
-  const own = Object.entries(block(at(lines, [place.layout, place.mode])));
+  const own = pageLines(place, at(lines, [place.layout, place.mode]));
   // A line for the whole card that List alone reads is List's own on its page, and inherited here.
   const out: Block = { ...from, ...only(lines, LIST_ONLY) };
   delete out[key];
-  if (own.length > 0) {
-    out[key] = Object.fromEntries(own.map(([k, v]) => [renamed(place, k, 'yaml', 'page'), v]));
-  }
+  if (!isEmpty(own)) out[key] = own;
   out[HELD] = {
     ...only(lines, LAYOUT_KEYS),
     [WRITTEN]: block(from[HELD])[WRITTEN] ?? [],
@@ -871,19 +880,21 @@ export function seenIn<T extends object>(config: T, place: Place): T {
   return out as T;
 }
 
-/** The layouts of a form seen in one mode, that mode's lines back in their place. */
+/**
+ * The layouts of a form seen in one mode, with what changed of that mode's lines in their place. The
+ * others stay as written, one no page shows or the card doesn't accept included.
+ */
 function linesSeen(config: Raw, place: Place): Block {
   const path = [place.layout, place.mode];
-  const own = Object.fromEntries(
-    Object.entries(without(block(config[seenBlock(place)]), OF_LAYOUT))
-      .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => [renamed(place, key, 'page', 'yaml'), value]),
-  );
   const rest = without(restOf(writtenFor(config)), ['profiles', 'overlay']);
-  const lines = { ...rest, ...only(block(config[HELD]), LAYOUT_KEYS) };
-  if (Object.keys(own).length > 0) return withLine(lines, path, own);
-  // An empty block somebody wrote stays; one a change emptied goes, and its layout's with it.
-  return holds(lines, path) && !isEmpty(at(lines, path)) ? withLine(lines, path, undefined) : lines;
+  let lines: Block = { ...rest, ...only(block(config[HELD]), LAYOUT_KEYS) };
+  const before = pageLines(place, at(lines, path));
+  const now = without(block(config[seenBlock(place)]), OF_LAYOUT);
+  for (const key of new Set([...Object.keys(before), ...Object.keys(now)])) {
+    if (hasOwn(now, key) === hasOwn(before, key) && same(now[key], before[key])) continue;
+    lines = withLine(lines, [...path, renamed(place, key, 'page', 'yaml')], now[key]);
+  }
+  return lines;
 }
 
 /**
@@ -935,7 +946,30 @@ export function lineBlocks(config: Raw): Block {
  * @returns `true` where it does
  */
 export const writesForAll = (config: Raw, key: string): boolean =>
-  (listOf(block(config[HELD])[WRITTEN]) ?? []).includes(key);
+  (listOf(block(config[HELD])[WRITTEN]) ?? []).includes(key) ||
+  (LIST_ONLY.includes(key) && isWritten(block(config[HELD]), key));
+
+/**
+ * A view's block as the YAML held it before a change, each line looked up where it stands now: one
+ * the page took from a mode's line until then, and takes from its layout's now, was written all along.
+ *
+ * @param config - The working form after the change
+ * @param authored - The working form as the YAML gave it
+ * @param view - The view
+ * @returns The block to compare the changed one with
+ */
+export function writtenBefore(config: Raw, authored: Raw, view: Types.EffectiveView): unknown {
+  const { key } = OLD_BLOCKS[view];
+  const held = only(block(authored[HELD]), LAYOUT_KEYS);
+  // What Month opens in, and offers, is in other words there.
+  const lines = Object.keys(without(block(config[key]), OF_LAYOUT)).flatMap((option) => {
+    const path = lineIn(config, [key, option]);
+    return holds(held, path) ? [[option, at(held, path)]] : [];
+  });
+  return lines.length === 0
+    ? authored[key]
+    : { ...block(authored[key]), ...Object.fromEntries(lines) };
+}
 
 /** The configurations {@link drawn} and {@link paged} made, which read as themselves. */
 const projected = new WeakSet<object>();
