@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
-import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import * as GridModel from '../src/utils/grid';
 
 vi.mock('../src/utils/logger', () => ({
@@ -262,6 +262,56 @@ describe('a press on a day', () => {
     event.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
     event.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
     expect(heard).toEqual(['click', 'pointerdown', 'click']);
+  });
+
+  // A browser sends a tap's mouse events and click up to 80 ms after it, by then to what the opened
+  // day has under the finger.
+  const OPENINGS: ReadonlyArray<readonly [string, Record<string, unknown>, number, string?]> = [
+    ['the day a narrow month has selected', { view: 'month' }, 380],
+    ['the date over its list', { view: 'month' }, 380, '.month-day-list-header'],
+    ['a wide month’s day', { view: 'month' }, 900],
+    ['List’s date', { view: 'list' }, 900],
+    ['Day Cards’ date', { view: 'column' }, 900],
+    ['Grid’s date', { view: 'grid' }, 900],
+    [
+      'a date in the list beside a month',
+      { config_version: 8, view: 'month', month: { mode: 'day_list', scroll: 'on' } },
+      1000,
+      '[data-day="2026-03-16"] .month-day-list-header',
+    ],
+  ];
+  it.each(
+    OPENINGS.flatMap(([name, over, width, selector]) =>
+      ['touch', 'mouse', 'pen'].map((pointerType) => ({
+        name,
+        over,
+        width,
+        selector,
+        pointerType,
+      })),
+    ),
+  )('keeps the late click of a $pointerType on $name off the day it opens', async (opening) => {
+    const { over, width, selector, pointerType } = opening;
+    const events: DayEvents = [[16, 9, 11, 'Workshop']];
+    const card = await cardWithDays({ ...over, start_date: '2026-03-16' }, width, events);
+    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+    const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType };
+    const target = selector ? card.root.querySelector<HTMLElement>(selector)! : card.date(16);
+    target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    target.dispatchEvent(new PointerEvent('pointerup', pointer));
+    await vi.advanceTimersByTimeAsync(80);
+    await card.settle();
+    expect(card.day()).toBe('2026-03-16');
+
+    const event = () => card.root.querySelector<HTMLElement>('.grid-event')!;
+    event().dispatchEvent(new MouseEvent('mousedown', { ...at, detail: 1 }));
+    event().dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    await card.settle();
+    expect(card.dialogs()).toEqual([]);
+    // The next press is one of its own.
+    await vi.advanceTimersByTimeAsync(250);
+    await card.clickOn(event());
+    expect(card.dialogs()).toHaveLength(1);
   });
 
   it.each(['list', 'grid', 'month'])(
