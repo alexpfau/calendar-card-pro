@@ -332,6 +332,7 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
       'layout-menu-row selected',
       'layout-menu-row',
       'layout-menu-row',
+      'layout-menu-row',
       'Refresh',
       'Search',
       'toolbar-month-button',

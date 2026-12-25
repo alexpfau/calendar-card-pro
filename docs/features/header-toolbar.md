@@ -185,8 +185,9 @@ does nothing, and the card shows the days it opens with.
 
 ## 🔀 Switching Between Layouts
 
-The view switcher lets each device show the card as Agenda, Grid or Month without editing it, so a
-wall tablet can show Grid while a phone keeps Agenda. Agenda is List, its Summary or Day Cards, the
+The view switcher lets each device show the card as Agenda, Grid, Month or
+[Year](/features/year-view) without editing it, so a wall tablet can show Grid while a phone keeps
+Agenda. Agenda is List, its Summary or Day Cards, the
 Columns layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The
 switcher comes with the toolbar, wherever the card offers more than one layout.
 
@@ -194,14 +195,21 @@ switcher comes with the toolbar, wherever the card offers more than one layout.
 
 Each press redraws the same two days: as Columns, then as List, then as Grid again.
 
-It offers every layout by default. `view_switcher_layouts` offers those it names, and the layout in
-`view` always, whether the list names it or not; `list` and `column` both come under Agenda:
+It offers every layout by default. `view_switcher_layouts` offers those it names, from `list`,
+`column`, `grid`, `month` and `year`, and the layout in `view` always, whether the list names it or
+not; `list` and `column` both come under Agenda:
 
 ```yaml
 toolbar:
   show: true
   view_switcher_layouts: [list, grid]
 ```
+
+::: warning Changed In v8
+The switcher now offers Year too, on every card that doesn't name its layouts itself. Nothing of a
+year loads until someone opens it. To leave Year out, name the others; see
+[The View Switcher Offers Year](/guide/upgrading#the-view-switcher-offers-year).
+:::
 
 ::: warning Changed In v6
 The switcher now offers Month too. A card that can switch to Month loads its six weeks as well as
@@ -277,7 +285,8 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 - **Resizing the card counts as a change.** Even resizing it in a sections dashboard returns every
   device to `view`; see [What the Card Keeps](/features/performance#what-the-card-keeps).
 - **A layout left out is also left out of what the card loads,** so leaving `month` out keeps the
-  card's load to its own days. A list that comes to one layout, or none, draws no switcher.
+  card's load to its own days. Year asks for its events only once it is opened, so offering it costs
+  nothing. A list that comes to one layout, or none, draws no switcher.
   `view_switcher: false` turns the switcher off and keeps the list for when it is turned back on.
 - **In the editor's checkboxes** the starting layout's stays checked, and so does the last other
   one. Making the one other layout the list names the one the card opens in adds the layout it

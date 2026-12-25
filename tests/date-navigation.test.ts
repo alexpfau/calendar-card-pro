@@ -2172,7 +2172,7 @@ describe("the view switcher's words", () => {
     );
   }
 
-  const ALL_LABELS = ['Agenda', 'Grid', 'Month'];
+  const ALL_LABELS = ['Agenda', 'Grid', 'Month', 'Year'];
 
   it('are drawn from their own threshold, whatever the navigation', async () => {
     for (const navigation of [true, false]) {

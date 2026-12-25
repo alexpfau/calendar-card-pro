@@ -2810,6 +2810,12 @@ export interface Translations {
    * "{duration} kvar") or the event as the subject ("termina en {duration}").
    */
   timeLeft: string;
+  /** How many days an event runs, in Year's Dates after them: "lasts 15 days". */
+  lasts: string;
+  /** In Year's Dates, an event that began in an earlier month: "since Wed, Dec 23, until Wed, Jan 6". */
+  sinceUntil: string;
+  /** What unfolds the events of the year that are over, in Year's Dates, with their number. */
+  yearEarlier: string;
   /** The header toolbar's view switcher, one name per layout; `viewList` names Agenda's List. */
   viewAgenda: string;
   viewList: string;
@@ -2853,6 +2859,8 @@ export interface Translations {
   modeDayList: string;
   /** Year as a row of days for each month. */
   modePlanner: string;
+  /** Year as one column of dates. */
+  modeDates: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
   lineSummary: string;
@@ -2865,6 +2873,7 @@ export interface Translations {
   lineWeeks: string;
   lineDayList: string;
   linePlanner: string;
+  lineDates: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
   /** The menu's switch for List's days in columns. */

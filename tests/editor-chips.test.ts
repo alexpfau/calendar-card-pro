@@ -648,7 +648,7 @@ describe('the toolbar on Card & Header', () => {
       [...editor.shadowRoot!.querySelectorAll('.qualifier')].map((line) =>
         [...line.querySelectorAll('input')].map((input) => input.type).join(','),
       ),
-    ).toEqual(['checkbox,checkbox,checkbox,checkbox', 'radio,radio']);
+    ).toEqual(['checkbox,checkbox,checkbox,checkbox,checkbox', 'radio,radio']);
     chips(editor, 'Controls')
       .find((chip) => chip.dataset.field === 'card:toolbar.view_switcher')!
       .click();

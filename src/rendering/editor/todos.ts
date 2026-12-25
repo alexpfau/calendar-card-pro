@@ -11,7 +11,7 @@ import type { FieldId } from './field-index';
 import * as Config from '../../config/config';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
-import { VIEWS } from '../../config/views';
+import { DRAWN_VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
 
 /**
@@ -244,7 +244,7 @@ export function needsNoList(id: FieldId): boolean {
  * @returns The values
  */
 export function switcherValues(todos: boolean): ReadonlyArray<string> {
-  return todos ? [...VIEWS, 'todos'] : VIEWS;
+  return todos ? [...DRAWN_VIEWS, 'todos'] : DRAWN_VIEWS;
 }
 
 /** The setup of a card without lists, for a caller that has none to hand. */
