@@ -555,6 +555,12 @@ month:
 - **Tap a date** and the list goes to that day. The month stays where it is. Tap it again to
   [open the day](/features/actions#opening-a-day) inside the card.
 - **Tap a day's name** in the list to open that day.
+- **Scroll the month** to look ahead or back while the list stays where it is. The heading then names
+  the month of the top week, by its last day, and changes once more than half of that week has
+  scrolled away. The date picker opens on that month as well. Tap a date there and the list goes to
+  it, or tap the small button at the month's foot, such as "↑ Fri, Dec 25", to go back to the day you
+  were reading. On a low card that button takes the place of the sixth week. Scrolling the list on
+  brings the month back too.
 - **Turn the month** with the arrows, a sideways swipe or the home button, and the list goes along.
 
 `month → scroll` says whether the list runs on:
@@ -635,7 +641,9 @@ and no `tap_action`, a tap does nothing and Enter opens the panel. Space always 
 its top adds an event.
 
 In a [list beside the month](#the-list-beside-the-month), Home and End go to the first and last day of
-the month you are reading, and from there to the next one.
+the month you are reading, and from there to the next one. Tab leaves the list at the end of that month.
+In the month beside it, the arrow keys go on past the weeks on screen, and Escape goes back to the day
+you are reading.
 
 The events in a wide month's days are not stops of their own, so a busy month does not hold
 hundreds of them; the day's list reaches each one.

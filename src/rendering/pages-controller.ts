@@ -631,7 +631,10 @@ export class PagesController {
     // Home lists Month's home day on a narrow month, whichever day was selected, on home's page
     // or not, and puts a month's tab stop back on its own day. Nor does a day a switch carried here
     // carry on from it.
-    if (!this._host.isBeingEdited()) this.carriedDay = null;
+    if (!this._host.isBeingEdited()) {
+      this.carriedDay = null;
+      this._month.leaveReading();
+    }
     if (
       (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) &&
       !this._host.isBeingEdited()

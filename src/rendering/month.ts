@@ -2412,9 +2412,15 @@ function renderNarrowMonth(
     ? run.weeks.map((week) => week.map((day) => day.date))
     : MonthDay.monthRows(rowsStart, page.rows);
   // A run draws days its page doesn't hold, and asks for the to-dos of them all.
-  const runTodos = run && beside.todosOn(run.start, run.count);
-  const todosOf = (date: Date): unknown =>
-    run && runTodos?.[FormatUtils.getCalendarDayDiff(run.start, date)];
+  const runTodos = run?.spans.map(({ start, count }) => beside!.todosOn(start, count));
+  const todosOf = (date: Date): unknown => {
+    const at = run?.spans.findIndex(({ start, count }) => {
+      const day = FormatUtils.getCalendarDayDiff(start, date);
+      return day >= 0 && day < count;
+    });
+    if (at === undefined || at < 0) return undefined;
+    return runTodos![at]?.[FormatUtils.getCalendarDayDiff(run!.spans[at].start, date)];
+  };
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
@@ -2545,7 +2551,14 @@ function renderNarrowMonth(
       ${
         beside !== undefined
           ? run
-            ? html`<div class="month-weeks month-track" role="rowgroup">
+            ? html`<div
+                class=${classMap({
+                  'month-weeks': true,
+                  'month-track': true,
+                  'month-browses': run.scrolls,
+                })}
+                role="rowgroup"
+              >
                 <div class="month-track-weeks" style=${`--calendar-card-month-from:${run.from}`}>
                   ${repeat(
                     rows,
@@ -2570,6 +2583,23 @@ function renderNarrowMonth(
   if (beside) {
     return html`<div class="month-beside">
       ${grid}
+      ${
+        run?.back
+          ? html`<button
+              class="month-return"
+              type="button"
+              @pointerdown=${stopCardGesture}
+              @click=${(ev: Event) => {
+                stopCardGesture(ev);
+                beside.back();
+              }}
+            >
+              <span aria-hidden="true">${run.back}</span>
+              <span class="label-name">${Localize.getTranslations(language).backToMonth}</span>
+              ${monthDayBackTitle(narrow.selected, language)}
+            </button>`
+          : nothing
+      }
       <div class="month-side">
         ${
           run
