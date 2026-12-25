@@ -30,7 +30,7 @@ import * as Routing from './routing';
 import { entityConfigKeys } from './schemas/entity';
 import * as Synthetic from './synthetic';
 import * as TodoList from './todo-list';
-import { BLOCK_KEYS, type EditorWorkspace, storedPath } from './workspace';
+import { BLOCK_KEYS, type EditorWorkspace, LAYOUT_GROUPS, storedPath } from './workspace';
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
@@ -208,6 +208,16 @@ function removePath(draft: Draft, path: ReadonlyArray<string>): void {
 }
 
 /**
+ * Whether a layout's or a mode's own `weather:` holds a line. Written empty, or as anything but a
+ * block, it says there is no forecast.
+ *
+ * @param own - What is written
+ * @returns `true` where it holds one
+ */
+export const saysForecast = (own: unknown): boolean =>
+  Helpers.isConfigBlock(own) && Object.keys(own).length > 0;
+
+/**
  * Deletes a card field's lines in a workspace: every key it writes, each at the destination the
  * workspace routes it to, and the text held for it and for every synthetic field sharing a key.
  *
@@ -225,7 +235,15 @@ function removeField(
   if (dataPath.length > 0) {
     // A layout group's lines are the layout's own, in its block; All Layouts stores none.
     const stored = storedPath(dataPath, workspace);
-    if (stored !== undefined) for (const key of keys) removePath(draft, [...stored, key]);
+    if (stored === undefined) return;
+    // A forecast written empty is one line, which says there is none.
+    const [block, group] = stored;
+    const own = group === undefined ? undefined : Routing.atPath(draft.config, [block], group);
+    if (LAYOUT_GROUPS.has(group) && own !== undefined && !saysForecast(own)) {
+      removeInBlock(draft, block, group);
+      return;
+    }
+    for (const key of keys) removePath(draft, [...stored, key]);
     return;
   }
 

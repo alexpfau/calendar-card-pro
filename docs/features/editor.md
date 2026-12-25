@@ -406,6 +406,8 @@ and use its settings, which their pages say.
   **Remove**. A line that does nothing in its mode, such as `month → day_list → min_day_width`, is
   listed there only.
 - [Search](#search) shows a mode's own value as a result of its own.
+- **Pick From Preview** opens the mode that draws the part you pick. A small month is the Day List's,
+  also where Full Month or Weeks gave way to it.
 - Only what a mode can hold is on its pages. Whole-card settings, and the ones that belong to all of
   Month, are under **All of Month**.
 

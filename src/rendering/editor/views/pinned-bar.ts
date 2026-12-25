@@ -17,6 +17,8 @@ const PINNED = 'pinned';
 export class PinnedBar {
   private _scroller?: Element;
   private _bar?: HTMLElement;
+  /** What the bar was pinned by: a dialog that moves or widens pins it anew. */
+  private _by = '';
 
   constructor(private readonly _editor: Element) {}
 
@@ -32,8 +34,10 @@ export class PinnedBar {
     this._bar = needed ? bar : undefined;
     if (scroller !== this._scroller) {
       this._scroller?.removeEventListener('scroll', this._place);
+      window.removeEventListener('resize', this._place);
       this._scroller = scroller;
       scroller?.addEventListener('scroll', this._place, { passive: true });
+      if (scroller) window.addEventListener('resize', this._place, { passive: true });
     }
     this._place();
   }
@@ -63,12 +67,15 @@ export class PinnedBar {
       if (bar.classList.contains(PINNED)) this._release(bar);
       return;
     }
-    if (bar.classList.contains(PINNED) && bar.style.width === `${place.width}px`) return;
-    slot.style.height = `${height}px`;
+    const by = `${top}|${place.left}|${place.width}|${height}`;
+    if (bar.classList.contains(PINNED) && by === this._by) return;
     bar.classList.add(PINNED);
     Object.assign(bar.style, { top: '0', left: '0', width: `${place.width}px` });
-    // Fixed to the dialog rather than the window where that is transformed: measured, then moved.
+    // Its choices may wrap otherwise at the new width, and it is fixed to the dialog rather than the
+    // window where that is transformed: measured, then moved.
     const from = bar.getBoundingClientRect();
+    slot.style.height = `${from.height}px`;
     Object.assign(bar.style, { top: `${top - from.top}px`, left: `${place.left - from.left}px` });
+    this._by = `${top}|${place.left}|${place.width}|${from.height}`;
   };
 }

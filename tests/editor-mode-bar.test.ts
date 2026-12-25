@@ -10,6 +10,7 @@ import {
   type EditorElement,
   changeField,
   editLayout,
+  goOverview,
   goPage,
   lastConfig,
   mountEditor,
@@ -20,8 +21,10 @@ import {
 import type { FieldId } from '../src/rendering/editor/field-index';
 import { modeNameKey, placesIn, readsField } from '../src/rendering/editor/modes';
 import type { Route } from '../src/rendering/editor/navigation';
+import { PICK_PARTS } from '../src/rendering/editor/pick';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import { universeIndex } from '../src/rendering/editor/universe';
+import type { PickedPart } from '../src/rendering/editor/views/pick';
 
 const GAP = 'layout:event_gap' as FieldId;
 const SIZE = 'events:event_font_size' as FieldId;
@@ -246,6 +249,131 @@ describe('one mode’s page', () => {
   });
 });
 
+describe('a line the mode writes empty', () => {
+  const NUMBERS = 'day_header:week_number_mode' as FieldId;
+
+  it('is its own: None over Month’s week numbers, with a Reset and its word', async () => {
+    const editor = await on(card({ show_week_numbers: 'iso' }), NUMBERS, 'weeks');
+    await change(editor, NUMBERS, 'none');
+    expect(lastConfig(editor)!.month).toEqual({
+      show_week_numbers: 'iso',
+      weeks: { show_week_numbers: null },
+    });
+    expect(bar(editor)[2]).toBe('Weeks (1) *');
+    const row = () => text($(editor, setting(NUMBERS)));
+    expect(row()).toContain('Set for Weeks');
+    expect(row()).toMatch(/Reset to ISO.*, as in Month/);
+    await press(editor, focus('mode-only'));
+    expect($$(editor, '[data-setting]').map((each) => each.dataset.setting)).toEqual([NUMBERS]);
+    await press(editor, focus('mode:all'));
+    expect(row()).toContain('Weeks: None');
+    await press(editor, focus('mode:weeks'));
+    await press(editor, focus(`reset:${NUMBERS}`));
+    expect(lastConfig(editor)!.month).toEqual({ show_week_numbers: 'iso' });
+  });
+
+  it.each([
+    ['nothing', null],
+    ['an empty text', ''],
+  ])('counts one written by hand as %s, and takes it out', async (_, value) => {
+    const editor = await on(card({ event_gap: '8px', day_list: { event_gap: value } }), GAP);
+    expect(bar(editor)[3]).toBe('Day List (1)');
+    await press(editor, focus('mode:day_list'));
+    expect(text($(editor, setting(GAP)))).toContain('Set for Day List');
+    await press(editor, focus(`reset:${GAP}`));
+    expect(lastConfig(editor)!.month).toEqual({ event_gap: '8px' });
+  });
+});
+
+describe('a mode’s own forecast', () => {
+  const SHOW = 'weather:weather.position' as FieldId;
+  const weather = { position: 'event', event: { show_temp: false } };
+  const home = { weather_entity: 'weather.home' };
+  const row = (editor: EditorElement) => text($(editor, setting(SHOW)));
+
+  it.each<[string, unknown]>([
+    ['its last line', { position: 'none' }],
+    ['an empty one', null],
+  ])('is reset to Month’s as the save leaves it, by %s', async (_, own) => {
+    const editor = await on(card({ weather, weeks: { weather: own } }, home), SHOW, 'weeks');
+    expect(bar(editor)[2]).toBe('Weeks (1) *');
+    expect(row(editor)).toContain('Set for Weeks');
+    expect(row(editor)).not.toContain('same as Month');
+    expect(row(editor)).toMatch(/Reset to (?!Nowhere).*, as in Month/);
+    await press(editor, focus(`reset:${SHOW}`));
+    expect(lastConfig(editor)!.month).toEqual({ weather });
+    expect(valueOf(editor, SHOW)).toBe('event');
+  });
+
+  it('is reset to nowhere while the mode writes another line of it', async () => {
+    const own = { position: 'event', event: { show_temp: true } };
+    const editor = await on(card({ weather, weeks: { weather: own } }, home), SHOW, 'weeks');
+    expect(row(editor)).toContain('Reset (Nowhere)');
+    await press(editor, focus(`reset:${SHOW}`));
+    expect(valueOf(editor, SHOW)).toBe('none');
+  });
+});
+
+it('offers Weeks Shown in Weeks and in All alone', async () => {
+  const id = 'layout:month.weeks' as FieldId;
+  const editor = await on(card({ weeks: { count: 2 } }), 'content:show_past_events' as FieldId);
+  const drawn = async (mode: string) => {
+    await press(editor, focus(`mode:${mode}`));
+    return $(editor, setting(id)) !== null;
+  };
+  expect([await drawn('all'), await drawn('full_month'), await drawn('day_list')]).toEqual([
+    true,
+    false,
+    false,
+  ]);
+  expect(await drawn('weeks')).toBe(true);
+  await change(editor, id, 3);
+  expect(lastConfig(editor)!.month).toEqual({ weeks: { count: 3 } });
+});
+
+it('draws only the parts the mode sets while only those are asked for', async () => {
+  const id = 'events:show_location' as FieldId;
+  const month = { show_time: false, day_list: { show_location: true } };
+  const editor = await on(card(month), id, 'day_list');
+  expect($$(editor, '.chip[data-field]').length).toBeGreaterThan(3);
+  await press(editor, focus('mode-only'));
+  expect($$(editor, '.chip[data-field]').map((each) => each.dataset.field)).toEqual([id]);
+});
+
+describe('a part picked while one mode is edited', () => {
+  const pick = async (editor: EditorElement, selector: string, small: boolean) => {
+    const drawn = document.createElement('div').attachShadow({ mode: 'open' });
+    // As the card draws it: a small month, and its list after it.
+    drawn.innerHTML = `<div class="month-container${small ? ' month-narrow' : ''}"></div><p></p>`;
+    const element = drawn.querySelector('p')!;
+    const target = PICK_PARTS.find(([selectors]) => selectors.split(', ').includes(selector))![1];
+    (editor as unknown as { _pickPart(part: PickedPart): void })._pickPart({ element, target });
+    await editor.updateComplete;
+    await editor.updateComplete;
+    return (routeOf(editor) as { mode?: string }).mode ?? 'all';
+  };
+
+  it.each<[string, string, boolean, string, string]>([
+    // A small month is the Day List's, whichever mode gave way to it.
+    ['weeks', '.event', true, 'day_list', 'layout:month.weeks'],
+    ['weeks', '.event', false, 'weeks', ''],
+    ['full_month', '.month-day-list-rows', true, 'day_list', 'layout:month.narrow_card_height'],
+    // What made it small is the mode's own; the Day List has no say in it.
+    ['weeks', '.month-narrow-marks', true, 'weeks', 'layout:month.min_day_width'],
+    ['day_list', '.month-narrow-marks', true, 'all', 'layout:month.min_day_width'],
+  ])('in %s, %s (small: %s) opens in %s', async (mode, selector, small, wanted, field) => {
+    const editor = await on(card({ weeks: { count: 2 } }), GAP, mode);
+    expect(await pick(editor, selector, small)).toBe(wanted);
+    if (field.includes('width') || field.includes('height')) {
+      expect($(editor, `[data-field="${CSS.escape(field)}"]`)).not.toBeNull();
+    }
+    if (wanted !== mode) {
+      const name = { day_list: 'in Day List.', all: 'in All of Month.' }[wanted];
+      expect(text($(editor, '.live-region'))).toContain(name);
+    }
+  });
+});
+
 describe('ways to a mode’s own value', () => {
   const month = { event_gap: '6px', day_list: { event_gap: '10px' } };
   const inDayList = { kind: 'page', page: 'size_spacing', scope: 'month', mode: 'day_list' };
@@ -290,6 +418,33 @@ describe('ways to a mode’s own value', () => {
     expect(routeOf(editor)).toEqual({ kind: 'page', page: 'size_spacing', scope: 'month' });
   });
 
+  it('lands on the stored line of a value not in use, which the result says', async () => {
+    const id = 'events:location_font_size' as FieldId;
+    const month = { weeks: { show_location: false, location_font_size: '21px' } };
+    const editor = await mountEditor(card(month));
+    await changeField(editor, 'filter:search' as FieldId, 'location font');
+    const own = $(editor, focus(`result:${id}@weeks`))!;
+    expect(text(own)).toContain('Not in Use · Needs Show Location');
+    own.click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    expect(routeOf(editor)).toEqual({ ...inDayList, page: 'events', mode: 'weeks' });
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, focus(`reset:${id}`)));
+  });
+
+  it('is one result for a height and the maximum that waits behind it', async () => {
+    const month = { weeks: { card_height: '410px', card_max_height: '500px' } };
+    const editor = await mountEditor(card(month));
+    await changeField(editor, 'filter:search' as FieldId, 'card height');
+    const own = $$(editor, '[data-focus$="@weeks"]');
+    expect(own.map(text)).toEqual([expect.stringContaining('Weeks: 410px')]);
+    own[0].click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    expect(valueOf(editor, 'layout:fixed_height' as FieldId)).toBe('410px');
+    expect(bar(editor)[2]).toBe('Weeks (1) *');
+  });
+
   it('is where Undo goes, with the bar on the mode', async () => {
     const editor = await on(card(), GAP, 'weeks');
     await change(editor, GAP, '9px');
@@ -314,10 +469,35 @@ describe('the preview', () => {
     expect(want.view).toBe('month');
     expect(want.config).toMatchObject({ month: { start: 'day_list' } });
     expect(want.config).not.toHaveProperty('narrow');
-    // The mode the card opens in is the card as it opens.
+    // The mode the card opens in too, which a narrow preview would open elsewhere.
     await press(editor, focus('mode:full_month'));
-    expect(asked.mock.lastCall![0]).toBeUndefined();
+    const opened = asked.mock.lastCall![0] as { config: Record<string, unknown> };
+    expect(opened.config).toMatchObject({ month: { start: 'month' } });
+    expect(opened.config).not.toHaveProperty('narrow');
+    expect(text($(editor, '.page'))).not.toContain('The card opens in Full Month');
     expect(lastConfig(editor)).toBeUndefined();
+  });
+
+  it('is asked for the layout whose page is open, whatever a narrow card starts in', async () => {
+    const editor = await on(card({}, { narrow: { view: 'agenda', mode: 'list' } }), GAP);
+    const want = (
+      editor as unknown as { _previewedScope(): { view: string; config: object } | undefined }
+    )._previewedScope();
+    expect(want).toMatchObject({ view: 'month' });
+    expect(want!.config).not.toHaveProperty('narrow');
+    expect(text($(editor, '.page'))).not.toContain('The card opens in');
+    await goOverview(editor);
+    expect((editor as unknown as { _previewedScope(): unknown })._previewedScope()).toBeUndefined();
+  });
+
+  it('is the card as it opens in the mode it opens in, where a narrow card does as well', async () => {
+    const editor = await on(card({ mode: 'weeks' }), GAP, 'day_list');
+    const { _scopePreview: preview } = editor as unknown as {
+      _scopePreview: { sync(want?: unknown): void };
+    };
+    const asked = vi.spyOn(preview, 'sync');
+    await press(editor, focus('mode:weeks'));
+    expect(asked.mock.lastCall![0]).toBeUndefined();
   });
 });
 
@@ -326,7 +506,11 @@ describe('the bar in a dialog whose pane never scrolls', () => {
   const HEIGHT = 48;
   let scrolled = 0;
 
-  async function inDialog(pane: string): Promise<{ bar: HTMLElement; scroll(to: number): void }> {
+  async function inDialog(pane: string): Promise<{
+    bar: HTMLElement;
+    body: HTMLElement;
+    scroll(to: number): void;
+  }> {
     const editor = await on(card(), GAP, 'weeks');
     const body = document.createElement('div');
     body.style.overflowY = 'auto';
@@ -350,6 +534,7 @@ describe('the bar in a dialog whose pane never scrolls', () => {
     await editor.updateComplete;
     return {
       bar,
+      body,
       scroll: (to) => {
         scrolled = to;
         body.dispatchEvent(new Event('scroll'));
@@ -370,6 +555,16 @@ describe('the bar in a dialog whose pane never scrolls', () => {
     scroll(2060);
     expect(pinned()).toBe(false);
     expect(bar.parentElement!.style.height).toBe('');
+  });
+
+  it('is pinned anew as the dialog moves or its choices wrap otherwise', async () => {
+    const { bar, body, scroll } = await inDialog('auto');
+    scroll(201);
+    body.getBoundingClientRect = () => new DOMRect(20, 170, 360, 600);
+    bar.getBoundingClientRect = () => new DOMRect(20, 0, 360, 74);
+    window.dispatchEvent(new Event('resize'));
+    expect(bar.style.top).toBe('170px');
+    expect(bar.parentElement!.style.height).toBe('74px');
   });
 
   it('is left to the stylesheet where what could scroll does', async () => {

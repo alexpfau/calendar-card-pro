@@ -213,6 +213,8 @@ export interface OwnValue {
   readonly layout: string;
   readonly value: string;
   readonly yamlPath: string;
+  /** Stored but not in use: the setting it waits on, what that needs and the row's words for it. */
+  readonly inactive?: { readonly by: FieldId; readonly needs: string; readonly tag: string };
 }
 
 /** Everything the index reads besides the fields themselves. */
@@ -934,7 +936,8 @@ function ownRows(place: Placed, ctx: SearchCtx): SearchEntry[] {
     crumbs: [own.layout, ctx.t(page.titleKey)],
     value: own.value,
     words: interpolate(ctx.t('state.set_mode'), { mode: own.mode }),
-    status: { kind: 'live' },
+    status: own.inactive ? { kind: 'inactive', by: own.inactive.by } : { kind: 'live' },
+    ...(own.inactive && { tag: own.inactive.tag, needs: own.inactive.needs }),
     tier: 0,
     essential: false,
     stored: true,

@@ -95,9 +95,9 @@ export const placeIn = (
 export const modeNameKey = ({ mode }: Place): string =>
   `month.start.option.${START_OF[mode as keyof typeof START_OF]}.label`;
 
-/** Weeks' count has another name in Month's page. */
-const yamlKey = (place: Place, key: string) =>
-  place.mode === 'weeks' && key === 'weeks' ? 'count' : key;
+/** Weeks' count has another name in Month's page, whatever mode the page edits. */
+const yamlKey = ({ layout }: Place, key: string) =>
+  layout === 'month' && key === 'weeks' ? 'count' : key;
 
 /** The options a field of a layout's page writes in the layout's block, by their names in the YAML. */
 function linesOf(

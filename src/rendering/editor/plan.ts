@@ -87,7 +87,7 @@ import {
   todosMixed,
 } from './todos';
 import { universeIndex } from './universe';
-import { dayTapShown, deepEqual, toStoredConfig } from './value';
+import { dayTapShown, deepEqual, storedBlock, toStoredConfig } from './value';
 import { type EditorWorkspace, isLayoutCopyPath, storedPath, viewForWorkspace } from './workspace';
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
@@ -119,7 +119,7 @@ export interface PlanCtx {
    * hold a value of its own for is drawn.
    */
   readonly place?: Place;
-  /** Whether a mode's page draws only what the mode sets for itself (Only What Differs). */
+  /** Whether a mode's page draws only what the mode sets for itself (Only What's Set Here). */
   readonly onlySet?: boolean;
   /** The configuration as the editor holds it, merged with root defaults. */
   readonly config: Readonly<Types.Config>;
@@ -669,6 +669,41 @@ function entryStored(
 }
 
 /**
+ * Whether the YAML writes a field for the one mode edited, whatever the value: an empty line there
+ * (`month.weeks.show_week_numbers: null`, which Numbering's None writes) says something its layout's
+ * would otherwise. An empty forecast is no forecast, which is Show the Forecast's to say.
+ *
+ * @param field - A card field
+ * @param ctx - Plan context, one mode's
+ * @returns `true` where the mode has a line for it
+ */
+function writtenInMode(
+  field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
+  ctx: PlanCtx,
+): boolean {
+  const { key } = OLD_BLOCKS[viewForWorkspace(ctx.workspace) as Types.BlockView];
+  const path =
+    field.dataPath.length === 0 ? [key] : (storedPath(field.dataPath, ctx.workspace) ?? []);
+  if (path[1] === 'weather') {
+    const forecast = Routing.atPath(ctx.raw, [key], 'weather');
+    if (forecast !== undefined && !Reset.saysForecast(forecast))
+      return field.node.name === 'position';
+  }
+  const own = path.reduce<unknown>(
+    (from, each) => (isConfigBlock(from) ? from[each] : undefined),
+    ctx.raw,
+  );
+  return (
+    isConfigBlock(own) &&
+    field.configKeys.some(
+      (each) =>
+        own[each] !== undefined &&
+        (refinementHolds(parseFieldId(field.id).name, each, own[each]) ?? true),
+    )
+  );
+}
+
+/**
  * Whether a field is stored where this context writes it, or holds text being typed.
  *
  * @param field - The field
@@ -677,6 +712,7 @@ function entryStored(
  */
 function storedHere(field: IndexedField, ctx: PlanCtx): boolean {
   if (isEntryField(field.id)) return entryStored(field, ctx);
+  if (ctx.place !== undefined && writtenInMode(field, ctx)) return true;
   if (storedAt(ctx.raw, field, ctx.workspace)) return true;
   const key = Routing.pendingKey(field.node.name, ctx.workspace, field.dataPath);
   return ctx.pending?.[key] !== undefined;
@@ -1203,7 +1239,19 @@ export function atTodoOnlyCopy(id: FieldId, config: Readonly<Types.Config>): boo
 }
 
 /**
- * Whether Only What Differs keeps a setting: one the mode writes, or text held for it.
+ * Whether a setting drawn here has a line of its own where this context writes it.
+ *
+ * @param id - Field id
+ * @param ctx - Plan context
+ * @returns `true` where it has, or holds text being typed
+ */
+export function isSetHere(id: FieldId, ctx: PlanCtx): boolean {
+  const field = ctx.present.fields.get(id) ?? ctx.universe.fields.get(id);
+  return field !== undefined && storedHere(field, ctx);
+}
+
+/**
+ * Whether Only What's Set Here keeps a setting: one the mode writes, or text held for it.
  *
  * @param id - Field id
  * @param state - Its place in the shown set
@@ -1212,8 +1260,7 @@ export function atTodoOnlyCopy(id: FieldId, config: Readonly<Types.Config>): boo
  */
 function setsApart(id: FieldId, state: FieldState, ctx: PlanCtx): boolean {
   if (state.kind === 'inactive') return state.source === 'here';
-  const field = ctx.present.fields.get(id);
-  return state.kind === 'live' && field !== undefined && storedHere(field, ctx);
+  return state.kind === 'live' && isSetHere(id, ctx);
 }
 
 /**
@@ -1800,12 +1847,12 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
       : { kind: 'card', value: values[0], differs: true };
   }
 
-  const after = Reset.reset(impliedState(ctx), { kind: 'field', field, workspace: ctx.workspace });
-  const value = shownValue(after.state.config, ctx.workspace, field, after.state.pending);
+  const after = withoutLine(field, ctx);
+  const value = shownValue(after.config, ctx.workspace, field, after.pending);
   const { place } = ctx;
   const view = viewForWorkspace(ctx.workspace);
   if (view === undefined || !hasLayoutCopy(field)) return { kind: 'default', value };
-  if (agendaStored(field, { ...ctx, raw: after.state.config as unknown as PlanCtx['raw'] })) {
+  if (agendaStored(field, { ...ctx, raw: after.config as unknown as PlanCtx['raw'] })) {
     return place === undefined ? { kind: 'agenda', value } : { kind: 'layout', place, value };
   }
   if (divergent(field, view, ctx.raw)) return { kind: 'layout-default', view, value };
@@ -1821,12 +1868,26 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
  * @returns The value its form would show
  */
 function valueAfterReset(field: IndexedField, ctx: PlanCtx): unknown {
-  const { state } = Reset.reset(impliedState(ctx), {
-    kind: 'field',
-    field,
-    workspace: ctx.workspace,
-  });
+  const state = withoutLine(field, ctx);
   return shownValue(state.config, ctx.workspace, field, state.pending);
+}
+
+/**
+ * The state a reset of a field's line here leaves. In one mode, as its save leaves it (`one-mode.ts` ›
+ * `inMode`): a forecast block that lost its last line goes with it, and the layout's counts again.
+ *
+ * @param field - A card field
+ * @param ctx - Plan context
+ * @returns The state
+ */
+function withoutLine(field: IndexedField, ctx: PlanCtx): WriteState {
+  const target = { kind: 'field', field, workspace: ctx.workspace } as const;
+  const { state } = Reset.reset(impliedState(ctx), target);
+  if (ctx.place === undefined) return state;
+  const view = viewForWorkspace(ctx.workspace) as Types.BlockView;
+  const { key } = OLD_BLOCKS[view];
+  const own = storedBlock(state.config, view, ctx.raw[key]);
+  return { ...state, config: { ...state.config, [key]: own } };
 }
 
 /**
