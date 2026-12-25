@@ -1053,9 +1053,9 @@ describe('today’s overdue mark', () => {
     layout.line = 110;
     const card = await mount({}, EVENING, overdue(3));
     expect(all(card, '[data-stacked]').length).toBeGreaterThan(0);
-    // 50 + 6 + 36 + 12 + 36 = 140 of 170: beside "+N" and the gap.
+    // 50 + 6 + 36 + 12 + 36 = 140 of 170: beside "+N", 4px closer than the gap.
     expect(drawn(card, 9)).toEqual(['B 14:00 Dentist', '3 overdue3', '+1']);
-    expect(mark(card).style.insetInlineEnd).toBe('48px');
+    expect(mark(card).style.insetInlineEnd).toBe('44px');
     expect(mark(card).hasAttribute('data-on-line')).toBe(false);
     await resize(card, 79);
     expect(mark(card).hasAttribute('data-on-line')).toBe(true);
@@ -1077,6 +1077,19 @@ describe('today’s overdue mark', () => {
       /float: left;.*block-size: calc\(2px \+ max\(24px, 1\.8em\)\)/,
     );
     expect(rule(`${today} .summary-cell`)).toContain('clear: both');
+  });
+
+  it('has "+N" follow it 4px closer than the gap on a line, as beside a date', async () => {
+    const card = await mount({}, EVENING, overdue(3));
+    const css = [...card.shadowRoot.adoptedStyleSheets]
+      .flatMap((sheet: CSSStyleSheet) => [...sheet.cssRules])
+      .map(({ cssText }) => cssText.replace(/\s+/g, ' '));
+    const mores = css.filter((text) => text.startsWith('.summary-line > .todo-entry-date + '));
+    expect(mores.map((text) => /margin-inline-start: ([^;]*);/.exec(text)?.[1])).toEqual([
+      '-4px',
+      // What stands before it instead begins the line.
+      '0',
+    ]);
   });
 
   it('opens the overdue to-dos, not the day', async () => {

@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
-import * as EventUtils from '../src/utils/events';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -47,6 +46,12 @@ function lines({ root }: Card): string[] | null {
   );
   return [...strip.querySelectorAll('dt')].map((dt, at) => `${textOf(dt)}: ${said[at]}`);
 }
+
+/** The card's own style rules, each on one line. */
+const rules = ({ root }: Card) =>
+  [...root.adoptedStyleSheets]
+    .flatMap((sheet: CSSStyleSheet) => [...sheet.cssRules])
+    .map(({ cssText }) => cssText.replace(/\s+/g, ' '));
 
 const mount = (over: Record<string, unknown> = {}, events = DAY) =>
   cardWithDays({ view: 'list', now_next: true, ...over }, 900, events);
@@ -109,11 +114,11 @@ describe('Now & Next', () => {
       ]);
       expect(lines(card)?.[0]).toBe('Now: Client call until 10:15');
       await pass(card, 16);
-      expect(lines(card)).toEqual(['Now: free until 10:30', 'Next: 10:30 Lunch']);
+      expect(lines(card)).toEqual(['Next: 10:30 Lunch']);
       await pass(card, 15);
       expect(lines(card)).toEqual(['Now: Lunch until 10:45', 'Next: Tomorrow 8:00 School']);
       await pass(card, 15);
-      expect(lines(card)).toEqual(['Now: free today', 'Next: Tomorrow 8:00 School']);
+      expect(lines(card)).toEqual(['Next: Tomorrow 8:00 School']);
     },
   );
 
@@ -123,11 +128,11 @@ describe('Now & Next', () => {
       [16, 10 + 5 * second, 10 + 40 * second, 'Doorbell'],
       DAY[1],
     ]);
-    expect(lines(card)?.[0]).toBe('Now: free until 10:00');
+    expect(lines(card)).toEqual(['Next: 10:00 Doorbell']);
     await pass(card, 10 / 60);
     expect(lines(card)?.[0]).toBe('Now: Doorbell until 10:00');
     await pass(card, 32 / 60);
-    expect(lines(card)).toEqual(['Now: free until 12:30', 'Next: 12:30 Lunch']);
+    expect(lines(card)).toEqual(['Next: 12:30 Lunch']);
   });
 
   describe('keeps the focus', () => {
@@ -196,7 +201,7 @@ describe('Now & Next', () => {
       const card = await mount({}, [[16, 9, 10.25, 'Client call']]);
       stops(card)[0].focus();
       await pass(card, 16);
-      expect(lines(card)).toEqual(['Now: free today']);
+      expect(lines(card)).toBeNull();
       expect(focused(card)?.localName).toBe('ha-card');
     });
   });
@@ -250,6 +255,153 @@ describe('Now & Next', () => {
     }
   });
 
+  describe('stands on one line where all of it fits whole', () => {
+    /** A character is 10px at first, and the tile as wide as its room but while it is measured. */
+    let character = 10;
+    let room = 0;
+    /** What the lines were each time their height was read: how they stood, and the height held. */
+    let read: Array<[string | null, string]> = [];
+    const of = (node: Element) => node.closest<HTMLElement>('.now-next')!;
+    const taken = (node: Element) => textOf(node).length * character;
+
+    beforeEach(() => {
+      read = [];
+      character = 10;
+      const { getBoundingClientRect } = Element.prototype;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        if (this.matches('.now-next-line, .now-next dt')) return { width: taken(this) } as DOMRect;
+        if (!this.matches('.now-next > dl')) return getBoundingClientRect.call(this);
+        const width = of(this).dataset.oneLine === 'measured' ? taken(this) : room;
+        return { width } as DOMRect;
+      });
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.now-next > dl') ? room : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!this.matches('.now-next')) return 0;
+        read.push([this.getAttribute('data-one-line'), this.style.height]);
+        return 79;
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const strip = ({ root }: Card) => root.querySelector<HTMLElement>('.now-next')!;
+    const oneLine = (card: Card) => strip(card).getAttribute('data-one-line');
+    const at = async (card: Card, width: number) => {
+      room = width;
+      card.element.requestUpdate();
+      await card.settle();
+      return oneLine(card);
+    };
+
+    it.each([
+      ['one event on', DAY],
+      ['two on', [DAY[0], [16, 9.5, 12, 'Physio'], DAY[1]] as DayEvents],
+    ])(
+      'with 8px to spare to become one, and until something would be cut: %s',
+      async (_, events) => {
+        const card = await mount({}, events);
+        const all = taken(strip(card));
+        expect(await at(card, all + 7)).toBeNull();
+        expect(await at(card, all + 8)).toBe('');
+        expect(await at(card, all)).toBe('');
+        expect(await at(card, all - 1)).toBeNull();
+        expect(await at(card, all + 7)).toBeNull();
+      },
+    );
+
+    it('holds what it was as an event ends and another of its length begins', async () => {
+      const card = await mount({}, [
+        [16, 9, 10.25, 'Physio'],
+        [16, 10.25, 11.5, 'Garden'],
+        [16, 11.5, 12, 'Dinner'],
+      ]);
+      const all = taken(strip(card));
+      await at(card, all + 8);
+      await at(card, all + 2);
+      await pass(card, 16);
+      expect(lines(card)?.[0]).toBe('Now: Garden until 11:30');
+      expect(oneLine(card)).toBe('');
+    });
+
+    it('is laid out again for a font that loads late, which draws nothing', async () => {
+      const card = await mount();
+      expect(await at(card, taken(strip(card)) + 20)).toBe('');
+      const draws = vi.spyOn(card.element, 'updated');
+      for (const [px, stands] of [
+        [12, null],
+        [8, ''],
+      ] as const) {
+        character = px;
+        card.resized(strip(card).querySelector('dt')!);
+        vi.advanceTimersToNextFrame();
+        expect(oneLine(card)).toBe(stands);
+      }
+      expect(draws).not.toHaveBeenCalled();
+    });
+
+    it('cuts a label in words only on a line that doesn’t fit whole', async () => {
+      const card = await mount({
+        entities: [{ entity: 'calendar.anna', label: 'School calendar' }],
+      });
+      const whole = () =>
+        [...strip(card).querySelectorAll('.now-next-line')].map((line) =>
+          line.hasAttribute('data-whole'),
+        );
+      // "Now" is as wide as "Next" beside it where the two stand one under the other.
+      const [now, next] = [...strip(card).querySelectorAll('.now-next-line')].map(taken);
+      expect(now + 10).toBeGreaterThan(next);
+      await at(card, now + 11);
+      expect(whole()).toEqual([true, true]);
+      await at(card, now + 10);
+      expect(whole()).toEqual([false, true]);
+      const capped = rules(card).filter((rule) => /now-next-label .*max-width: 6em/.test(rule));
+      expect(capped).toHaveLength(1);
+      expect(capped[0]).toMatch(
+        /^\.now-next:not\(\[data-one-line\]\) \.now-next-line:not\(\[data-whole\]\)/,
+      );
+    });
+
+    it('has Next, alone, under its word where both don’t fit beside each other', async () => {
+      let below = 0;
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.now-next dd') ? below : 0;
+      });
+      const card = await mount({}, [DAY[1]]);
+      const line = strip(card).querySelector('.now-next-line')!;
+      expect(line.hasAttribute('data-above')).toBe(false);
+      below = 32;
+      await at(card, 300);
+      expect(line.hasAttribute('data-above')).toBe(true);
+    });
+
+    it('has nothing to join where only one of them is said', async () => {
+      const card = await mount({}, [DAY[0]]);
+      expect(await at(card, 5000)).toBeNull();
+    });
+
+    it('keeps its height until it is laid out anew, so days scrolled to their end stay', async () => {
+      const card = await mount();
+      for (const [width, stands] of [
+        [5000, ''],
+        [100, null],
+      ] as const) {
+        read = [];
+        await at(card, width);
+        expect(read[read.length - 1]).toEqual([stands, '79px']);
+        expect(strip(card).style.height).toBe('');
+      }
+    });
+  });
+
   it('names two events in progress and counts the rest, whose count opens today', async () => {
     const card = await mount({}, [
       [16, 8, 12, 'Delivery window'],
@@ -267,11 +419,25 @@ describe('Now & Next', () => {
     expect(card.dialogs()[0].title).toBe('Monday, March 16, 2026');
   });
 
-  it('has nothing to come where no more is loaded', async () => {
+  it('has nothing to come where no more is loaded, and is gone once nothing is on either', async () => {
     const card = await mount({}, [DAY[0]]);
     expect(lines(card)).toEqual(['Now: Client call until 11:00']);
     await pass(card, 61);
-    expect(lines(card)).toEqual(['Now: free today']);
+    expect(lines(card)).toBeNull();
+  });
+
+  it('says what comes next in a word of its own where nothing is on', async () => {
+    const card = await mount({ language: 'de' }, [
+      [16, 10.5, 10.75, 'Mittagessen'],
+      [17, 8, 9, 'Schule'],
+    ]);
+    expect(lines(card)).toEqual(['Als Nächstes: 10:30 Mittagessen']);
+    const spoken = card.root.querySelector('.now-next .event')?.getAttribute('aria-label');
+    expect(spoken?.replace(MARKS, '')).toMatch(/^Als Nächstes, 10:30/);
+    await pass(card, 31);
+    expect(lines(card)).toEqual(['Jetzt: Mittagessen bis 10:45', 'Danach: Morgen 8:00 Schule']);
+    await pass(card, 15);
+    expect(lines(card)).toEqual(['Als Nächstes: Morgen 8:00 Schule']);
   });
 
   it('opens an event as a press on it does elsewhere, and is plain text where none does', async () => {
@@ -299,58 +465,54 @@ describe('Now & Next', () => {
     const entities = ['calendar.anna', 'calendar.ben', 'calendar.family', 'calendar.bins'];
     const later: DayEvents = [DAY[1]];
 
-    it('never says free, and names who is missing', async () => {
+    it('names it after what comes next while nothing is on', async () => {
       const card = await mount({ entities }, later);
-      expect(lines(card)?.[0]).toBe('Now: free until 12:30');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch']);
       await fail(card, 'calendar.ben');
-      expect(lines(card)).toEqual(['Now: Ben unavailable', 'Next: 12:30 Lunch']);
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben unavailable']);
       await fail(card, 'calendar.ben', 'calendar.family');
-      expect(lines(card)?.[0]).toBe('Now: Ben, Family unavailable');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben, Family unavailable']);
       await fail(card, 'calendar.ben', 'calendar.family', 'calendar.bins');
-      expect(lines(card)?.[0]).toBe('Now: Ben, Family +1 unavailable');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben, Family +1 unavailable']);
     });
 
-    it('says nothing of a free moment while one has yet to answer', async () => {
-      const config = { entities: entities.slice(0, 2) };
-      const { hass } = (await mount(config, later)).element;
-      const answer = hass.callApi;
-      let slow: () => void = () => undefined;
-      const held = new Promise<never[]>((resolve) => {
-        slow = () => resolve([]);
-      });
-      EventUtils.clearPageStore();
-      localStorage.clear();
-      const element = document.createElement('calendar-card-pro-dev') as Card['element'];
-      element.setConfig({ view: 'list', now_next: true, ...config });
-      element.hass = {
-        ...hass,
-        callApi: (method: string, path: string) =>
-          path.includes('ben') ? held : answer(method, path),
-      };
-      document.body.append(element);
-      const said = async () => {
-        await vi.advanceTimersByTimeAsync(100);
-        await element.updateComplete;
-        return lines({ root: element.shadowRoot } as Card);
-      };
-      expect(await said()).toEqual(['Next: 12:30 Lunch']);
-      slow();
-      expect(await said()).toEqual(['Now: free until 12:30', 'Next: 12:30 Lunch']);
+    it('cuts a name too long for the tile, and leaves it whole to be read out', async () => {
+      const name = 'Donaudampfschifffahrtssicherheitsbesprechung';
+      const card = await mount(
+        { entities: ['calendar.anna', { entity: 'calendar.ben', name }] },
+        later,
+      );
+      await fail(card, 'calendar.ben');
+      const title = card.root.querySelector('.now-next-failed .now-next-title')!;
+      expect(title.textContent).toBe(name);
+      const rule = (selector: string) =>
+        rules(card).find((text) => text.startsWith(`${selector} {`)) ?? '';
+      // It may be narrower than its words, all the way up to what is as wide as the tile.
+      expect(rule('.now-next-failed')).toContain('min-width: 0');
+      expect(rule('.now-next .now-next-title')).toMatch(/min-width: 0;.*text-overflow: ellipsis/);
     });
 
-    it('still says what is on', async () => {
+    it('leaves naming it to the card’s notice where nothing is to come', async () => {
+      const card = await mount({ entities }, []);
+      await fail(card, 'calendar.ben');
+      expect(lines(card)).toBeNull();
+      expect(card.root.querySelector('.fetch-error')?.textContent).toContain('Ben');
+    });
+
+    it('names only what is on while something is', async () => {
       const card = await mount({ entities: entities.slice(0, 2) });
       await fail(card, 'calendar.ben');
       expect(lines(card)?.[0]).toContain('Client call until 11:00');
+      expect(lines(card)?.[1]).toBe('Next: 12:30 Lunch');
     });
 
-    it('says free of the calendars the filter shows', async () => {
+    it('names none the filter hides', async () => {
       const card = await mount({ entities: entities.slice(0, 2) }, later);
       await fail(card, 'calendar.ben');
       const filter = card.element._calendarFilter;
       filter.toggleCalendar(filter.filterIds[1]);
       await card.settle();
-      expect(lines(card)?.[0]).toBe('Now: free until 12:30');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch']);
     });
   });
 
