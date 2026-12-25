@@ -81,6 +81,21 @@ describe('a month opened out of Year', () => {
     expect([card.marked(), focused(card)]).toEqual(['Year', 'January 2027']);
   });
 
+  it('goes back to the year of the weeks turned to since, where Month shows the coming weeks', async () => {
+    const card = await cardWithDays({ ...YEAR, month: { mode: 'weeks' } });
+    await open(card, 'December 2026');
+    await card.click('.day-way-back');
+    expect(focused(card)).toBe('December 2026');
+    await open(card, 'December 2026');
+    for (let turn = 0; turn < 2; turn += 1) {
+      await card.click('.date-navigation-segment[aria-label="Next"]');
+    }
+    const weeks = heading(card)!;
+    expect(weeks).toMatch(/2027$/);
+    await card.click('.day-way-back');
+    expect([card.marked(), focused(card)]).toEqual(['Year', weeks]);
+  });
+
   it('is no choice of layout: the device goes on remembering Year', async () => {
     const card = await cardWithDays(PICKED);
     await pick(card, 'Year');
@@ -138,6 +153,96 @@ describe('a month opened out of Year', () => {
   });
 });
 
+describe('where the way back stands', () => {
+  /** A layout's measurements: the date in full from 600px, in its short form from 400. */
+  const measured = async (card: Card, px = 110) => {
+    const { element } = card;
+    // Nothing has a size here, so the card's own reading of it stays out.
+    element._syncMonthFit = () => undefined;
+    element._monthFit = {
+      signature: element._monthFitSignature(),
+      fullFromPx: 600,
+      fits: [600, 400, 380, 330, 280],
+    };
+    element._wayBackRoom = { name: element._wayBackName, px };
+    element.requestUpdate();
+    await card.settle();
+  };
+  const at = async (card: Card, width: number) => {
+    card.element._syncToolbarLabels(width);
+    await card.settle();
+    const button = card.root.querySelector('.day-way-back')!;
+    const inRow = button.matches('.toolbar-heading-end > .in-row:first-child');
+    expect(button.matches('.toolbar-identity > :first-child')).toBe(!inRow);
+    return inRow;
+  };
+
+  it('is in the row of ‹ ⌂ › where the short date keeps its room, the title over the date', async () => {
+    const card = await cardWithDays({ ...YEAR, view: 'month', title: 'Family' });
+    await card.pressDate(19);
+    await measured(card);
+    // Drawn from what a resize alone hears of: the button, then the date in full beside it.
+    for (const [width, inRow] of [
+      [900, true],
+      [700, true],
+      [520, true],
+      [500, false],
+      [620, true],
+    ] as const) {
+      expect(await at(card, width), String(width)).toBe(inRow);
+      expect(card.root.querySelector('.toolbar-identity > .card-header') !== null).toBe(inRow);
+    }
+  });
+
+  it('gives the date the short form for it before leaving the row', async () => {
+    const card = await cardWithDays({ ...YEAR, view: 'month' });
+    await card.pressDate(19);
+    await measured(card);
+    await at(card, 720);
+    expect(card.heading()).toBe('Thursday, March 19');
+    await at(card, 700);
+    expect(card.heading()).toContain('Thu, Mar 19');
+    await at(card, 500);
+    expect(card.heading()).toContain('Thu, Mar 19');
+  });
+
+  it('keeps focus as it moves between the two', async () => {
+    const card = await cardWithDays({ ...YEAR, view: 'month' });
+    await card.pressDate(19);
+    await measured(card);
+    for (const width of [900, 500, 900]) {
+      await at(card, width);
+      const button = card.root.querySelector<HTMLElement>('.day-way-back')!;
+      if (width === 900) button.focus();
+      expect(card.root.activeElement, String(width)).toBe(button);
+    }
+  });
+
+  it('leaves the row to the month in full beside the filter’s chips', async () => {
+    const card = await cardWithDays(YEAR);
+    await open(card, 'June 2026');
+    await measured(card);
+    const room = [710, 700, 520].map((width) => card.element._wayBackPx(width));
+    // The chips themselves need a layout to be drawn in.
+    card.element._chipsBeside = true;
+    const besideChips = [710, 700, 520].map((width) => card.element._wayBackPx(width));
+    expect([room, besideChips]).toEqual([
+      [110, 110, 110],
+      [110, 0, 0],
+    ]);
+  });
+
+  it('is at the end of the title’s line on a wide card without a toolbar', async () => {
+    const card = await cardWithDays({ ...YEAR, view: 'month', toolbar: { show: false } });
+    await card.pressDate(19);
+    const own = () => card.root.querySelector('.header-container > .day-way-back')!.className;
+    expect(own()).toBe('day-way-back in-row');
+    card.element._syncToolbarLabels(500);
+    await card.settle();
+    expect(own()).toBe('day-way-back');
+  });
+});
+
 describe('a month opened out of Year and the browser’s Back', () => {
   let history: FakeHistory;
   const step = async (card: Card, steps: number) => {
@@ -166,6 +271,16 @@ describe('a month opened out of Year and the browser’s Back', () => {
     expect([card.day(), back(card)]).toEqual(['2026-03-19', 'Month']);
     await step(card, -2);
     expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
+  });
+
+  it('comes back on Forward at the month last shown', async () => {
+    const card = await cardWithDays(YEAR);
+    await open(card, 'June 2026');
+    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await step(card, -1);
+    expect(focused(card)).toBe('July 2026');
+    await step(card, 1);
+    expect(shows(card)).toEqual(['Month', 'July 2026', 'Year']);
   });
 
   it.each([

@@ -5757,13 +5757,16 @@ class CalendarCardPro extends LitElement {
     const heading = this._monthFit
       ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
       : [];
-    const band = (width: number | null): string =>
-      width === null
-        ? ''
-        : [
-            ...thresholds.map((from) => width >= from),
-            ...heading.map((from) => this._calendarBodyWidth(width) >= from),
-          ].join();
+    const band = (width: number | null): string => {
+      if (width === null) return '';
+      const row = this._calendarBodyWidth(width);
+      const back = this._wayBackPx(row);
+      return [
+        ...thresholds.map((from) => width >= from),
+        back > 0,
+        ...heading.map((from) => row - back >= from),
+      ].join();
+    };
     const crossed = band(widthPx) !== band(this._toolbarWidthPx);
     const replanned = this._rowPlanKey(widthPx) !== this._rowPlanKey(this._toolbarWidthPx);
     // Words that overflowed at some width are tried again once the card grows past it.
@@ -5776,9 +5779,11 @@ class CalendarCardPro extends LitElement {
     // The guard's fold holds at the width it was recorded at, and only there.
     if (widthPx !== this._toolbarWidthPx) this._startFoldGuard = null;
     const shrank = widthPx < (this._toolbarWidthPx ?? 0);
+    const besideTitle = this._wayBackBesideTitle;
     this._toolbarWidthPx = widthPx;
     const unlaid = this._headerUnlaid;
     this._headerUnlaid = false;
+    if (this._wayBackName && besideTitle !== this._wayBackBesideTitle) this.requestUpdate();
     if ((crossed || replanned || outgrew || unlaid) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
     } else if (shrank && this.hasUpdated) {
@@ -7226,6 +7231,7 @@ class CalendarCardPro extends LitElement {
     this._retryHeldFocus = this._focusedInCard()?.matches('.fetch-error-retry') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
+    this._wayBackFocused = this._focusedInCard()?.matches('.day-way-back') === true;
     this._tapFocusBefore = this._focusedTapTarget();
     this._lines.beforeDraw();
     this._gridRoom.beforeDraw();
@@ -7612,6 +7618,10 @@ class CalendarCardPro extends LitElement {
     this._calendarFilter.handFocusFromChips();
     this._handFocusFromRetry();
     this._switcher.handFocusAcrossSwitcher();
+    // Moved between the row and the heading, it is another button.
+    if (this._wayBackFocused && !this._focusedInCard()) {
+      this.renderRoot.querySelector<HTMLElement>('.day-way-back')?.focus({ preventScroll: true });
+    }
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -11759,10 +11769,7 @@ class CalendarCardPro extends LitElement {
       this._scroll.areaPins,
       toolbarNow().wayBack
         ? undefined
-        : this._wayBack(
-            !Toolbar.drawsToolbar(toolbarNow()) &&
-              (this._cardWidthPx ?? 0) >= WAY_BACK_BESIDE_TITLE,
-          ),
+        : this._wayBack(this._wayBackBesideTitle && !Toolbar.drawsToolbar(toolbarNow())),
       this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
       nowNext &&
         renderNowNext(nowNext, {
@@ -12766,10 +12773,21 @@ class CalendarCardPro extends LitElement {
   /** What the way back takes of the heading row, and the name it was measured with. */
   private _wayBackRoom?: { readonly name: string; readonly px: number };
 
+  /** Whether the way back held focus as the coming render began. */
+  private _wayBackFocused = false;
+
   /** What the way back says: the view it leads to, or '' where nothing is open inside the card. */
   private get _wayBackName(): string {
     if (this._day.dayIsOpen) return this._modes.layoutName;
     return this._visit.monthIsOpen ? Localize.getTranslations(this.effectiveLanguage).viewYear : '';
+  }
+
+  /** Whether it stands at the end of the title's line, on a card without a toolbar. */
+  private get _wayBackBesideTitle(): boolean {
+    return (
+      !Config.resolveToolbar(this.config).show &&
+      (this._toolbarWidthPx ?? 0) >= WAY_BACK_BESIDE_TITLE
+    );
   }
 
   /** The way back from the day opened, or from the month under it. */
@@ -12779,23 +12797,29 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the way back stands in the row of the mode button and ‹ ⌂ ›: where the date, at least in
-   * its short form, and the mode button in full keep their room beside it. A narrower card draws it
-   * over the heading.
+   * What the way back takes of a heading row this wide, where it stands in it: where the date, at
+   * least in its short form, and the mode button in full keep their room beside it. 0 on a narrower
+   * card, which draws it over the heading, and where nothing is open inside the card. Beside the
+   * filter's chips a month is always named in full, and the chips keep their room as well.
    */
-  private get _wayBackInRow(): boolean {
+  private _wayBackPx(headingPx: number): number {
     const room = this._wayBackRoom;
     const fit = this._monthFit;
-    if (!room || room.name !== this._wayBackName || this._toolbarWidthPx === null) return false;
-    if (fit?.signature !== this._monthFitSignature()) return false;
-    const from = fit.fits?.[1] ?? fit.fullFromPx;
-    return this._calendarBodyWidth(this._toolbarWidthPx) >= from + room.px;
+    if (!room || room.name !== this._wayBackName) return 0;
+    if (fit?.signature !== this._monthFitSignature()) return 0;
+    const step = this._chipsBeside && !this._day.dayIsOpen ? 0 : 1;
+    return headingPx >= (fit.fits?.[step] ?? fit.fullFromPx) + room.px ? room.px : 0;
+  }
+
+  /** Whether it stands in the row now. */
+  private get _wayBackInRow(): boolean {
+    return this._wayBackPx(this._calendarBodyWidth(this._toolbarWidthPx ?? 0)) > 0;
   }
 
   /** The heading row's width, less what the way back takes of it. */
   private get _headingWidthPx(): number {
     const width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0);
-    return this._wayBackInRow ? width - this._wayBackRoom!.px : width;
+    return width - this._wayBackPx(width);
   }
 
   /** What the mode button says, which its width and so the date's room follow. */
@@ -12890,7 +12914,7 @@ class CalendarCardPro extends LitElement {
     const inset =
       style.direction === 'rtl' ? blockBox.right - monthBox.right : monthBox.left - blockBox.left;
     // Beside an opened day's name the chips cost theirs, and as much again as keeps the two apart.
-    const chips = this._day.dayIsOpen
+    const chips = this._wayBackName
       ? row.querySelector<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chips')
       : null;
     const chipsRoom = chips ? widthOf(chips) + 3 * gap : 0;

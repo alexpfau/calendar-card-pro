@@ -1609,7 +1609,7 @@ export class FilterController {
   /**
    * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
    * less every month in full, which the month keeps the room of while the chips show, the mode
-   * button, drawn in full beside them, and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
+   * button, drawn in full beside them, the way back before it, and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
    * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
    * the chips' box, which never shrinks below nothing: a month and arrows that already overflow
    * the row would otherwise read as no room at all, and say nothing about how much wider the card
@@ -1633,6 +1633,7 @@ export class FilterController {
     const laneStyle = getComputedStyle(lane);
     const modes = row.querySelector<HTMLElement>('.mode-button');
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
+    const back = row.querySelector<HTMLElement>('.toolbar-heading-end > .day-way-back');
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
     const monthMargin = monthBox ? computedPx(getComputedStyle(monthBox).marginInlineStart) : 0;
@@ -1643,6 +1644,7 @@ export class FilterController {
       (month + monthMargin) -
       (navigation ? widthOf(navigation) : 0) -
       (modes ? widthOf(modes) + (navigation ? 8 : 0) : 0) -
+      (back ? widthOf(back) + computedPx(getComputedStyle(back).marginInlineEnd) : 0) -
       2 * computedPx(rowStyle.columnGap) -
       computedPx(laneStyle.paddingLeft) -
       computedPx(laneStyle.paddingRight) -

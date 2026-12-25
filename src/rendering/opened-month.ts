@@ -69,6 +69,8 @@ export class OpenedMonthController {
     readonly first: Date;
     readonly top: number;
     readonly left: number;
+    /** The page the month opened on. */
+    opened: string | null;
   } | null = null;
 
   /** The month visited last, which the browser's Forward opens again. */
@@ -134,6 +136,7 @@ export class OpenedMonthController {
       first,
       top: area?.scrollTop ?? 0,
       left: area?.scrollLeft ?? 0,
+      opened: null,
     };
     this._at = location.pathname;
     this._focus = null;
@@ -145,6 +148,7 @@ export class OpenedMonthController {
       { fade: true },
     );
     this._pages.goToDay(first);
+    this._behind.opened = this._pages.pageRequested;
     this._month.takeFocusOn(first);
     hearEscape(this._opened);
     this._guard(keyboard);
@@ -170,9 +174,9 @@ export class OpenedMonthController {
   private _leave(keyboard: boolean): boolean {
     const behind = this._behind;
     if (!behind) return false;
-    const { first, page, top, left } = behind;
-    const stands = this._month.monthHolds(first);
-    const shown = stands ? first : this._host.monthShown();
+    const { page, top, left } = behind;
+    const shown = this._monthNow(behind);
+    const stands = shown === behind.first;
     const dock = this._host.drawsSidebar();
     this._putBack();
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
@@ -205,8 +209,17 @@ export class OpenedMonthController {
     this._host.reconcileDock(true);
   }
 
+  /** The month on screen: the one opened, unless another was turned to. */
+  private _monthNow({ first, opened }: { first: Date; opened: string | null }): Date {
+    // The coming weeks are of no month, so there it is the page that says so.
+    const stands = this._month.monthStartsAtWeek
+      ? this._pages.pageRequested === opened
+      : this._month.monthHolds(first);
+    return stands ? first : this._host.monthShown();
+  }
+
   private _letGo(): void {
-    this._last = this._behind?.first ?? this._last;
+    if (this._behind) this._last = this._monthNow(this._behind);
     this._behind = null;
     ignoreEscape(this._opened);
     this._unguard?.();
