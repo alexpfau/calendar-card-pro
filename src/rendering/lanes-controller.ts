@@ -410,7 +410,8 @@ export class LanesController {
 
   /**
    * How Grid names its lanes under each date, unless `lane_headers: never` leaves them unnamed. One
-   * that holds nothing all day says so (`_laneAnswered`).
+   * that holds nothing all day says so to a screen reader (`_laneAnswered`): shown, the words took a
+   * line of every lane, and its empty hours say it.
    *
    * @param heads - The lanes drawn, as `laneHeadings` heads them
    * @returns The names, or undefined for none
@@ -426,7 +427,7 @@ export class LanesController {
         LaneRender.renderGridLaneHeader(
           heads[index],
           empty && this._laneAnswered(heads[index])
-            ? html`<span class="lane-note">${words.laneEmpty}</span>`
+            ? html`<span class="label-name">${words.laneEmpty}</span>`
             : nothing,
           overdue,
         ),

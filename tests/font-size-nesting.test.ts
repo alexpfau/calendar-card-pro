@@ -909,7 +909,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
                 head: (index) =>
                   LaneRender.renderGridLaneHeader(
                     heads[index],
-                    html`<span class="lane-note">Nothing scheduled</span>`,
+                    html`<span class="label-name">Nothing scheduled</span>`,
                   ),
               }
             : undefined,
@@ -1455,7 +1455,6 @@ describe('every piece of text is sized by its own option', () => {
       'calendar-label in grid-banner-label': ['event_font_size', 'month.cell_event_font_size'],
       'lane-initial in lane-label': ['event_font_size', 'weekday_font_size'],
       'lane-name in lane-header': ['event_font_size', 'weekday_font_size'],
-      'lane-note in lane-header': ['event_font_size'],
       'calendar-label in summary': ['event_font_size'],
       // A row of the menu the configuration's own buttons fold into, its name in words: a
       // control, at Home Assistant's control size, which the menu sets for itself as the filter's
@@ -1534,6 +1533,7 @@ describe('every piece of text is sized by its own option', () => {
       'span in month-hint': ['time_font_size'],
       // The Day List beside a small month: the way on at its end in the event font, the way back in the time's
       // size, and a day the filter emptied in the event font, its button in the toolbar's own.
+      'label-name in lane-header': ['event_font_size'],
       'label-name in month-day-list-empty': ['event_font_size'],
       'span in month-day-list-empty': ['event_font_size'],
       'month-days-back in month-days-day': ['time_font_size'],

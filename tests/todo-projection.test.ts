@@ -1584,7 +1584,7 @@ describe('a calendar to-do that leaves', () => {
       await play(adds);
       listed(adds, 'Renew the car insurance')!.focus();
       await push(adds, CHORES, []);
-      expect(focused(adds)?.matches('.month-day-list-header.day-add-button')).toBe(true);
+      expect(focused(adds)?.matches('.month-day-list-header > .day-opens-apart')).toBe(true);
       adds.remove();
 
       lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
@@ -4030,7 +4030,7 @@ describe('what stays drawn as a day’s to-dos come and go', () => {
           .click();
         await play(card);
       }
-      const header = () => $(card, '.month-day-list-header.day-add-button')!;
+      const header = () => $(card, '.month-day-list-header > .day-opens-apart')!;
       const count = () => $(card, '.month-day-list .todo-entry');
       const add = header();
       const name = add.querySelector('.month-day-list-date');

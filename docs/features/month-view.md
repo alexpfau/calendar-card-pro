@@ -492,8 +492,8 @@ the wide form once it closes.
   shape. Without the tile, a selected today takes the same mark as any other day. Under a mouse,
   and while pressed, another day's number shows a faint gray tile of the same shape.
 - **Adding an event:** the toolbar's [add button](/features/actions#add-event-button) dates a new
-  event on the selected day. With `day_tap_action: add-event`, so does a press on the "No events" of
-  a day without any, and the day's name over its list
+  event on the selected day. With `day_tap_action: add-event`, so does a press beside the day's name
+  over its list, or on the "No events" of a day without any, and the name itself
   [opens the day](/features/actions#opening-a-day), where any hour adds. A press between or under the
   list's rows runs nothing, so a tap that just misses a row never opens a new event.
 - **At midnight**, a selected today moves on to the new day.

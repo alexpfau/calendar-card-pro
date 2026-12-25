@@ -967,7 +967,10 @@ class CalendarCardPro extends LitElement {
       canAdd,
       cardTaps: () => this._hasTapAction,
       fullSize: this.overlayFrame !== undefined,
-      alone: this.effectiveView === 'grid' && this._drawnGridDays === 1,
+      // Several days that a narrow card or its lanes leave room for one of still open theirs.
+      alone:
+        this.effectiveView === 'grid' &&
+        (this._day.dayIsOpen || ViewConfig.layoutDays(this._fitConfig, 'grid') === 1),
       edited,
     });
   }

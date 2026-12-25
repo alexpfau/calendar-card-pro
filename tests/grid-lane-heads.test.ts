@@ -1,7 +1,7 @@
 /**
  * Grid's lane headers (`lane_headers`, backlog item 773): each lane's avatar or label and its name
- * under every date, whose events then leave out what the header shows, and on one day alone the
- * words for a lane that holds nothing. On the mounted card, since which lanes are drawn and whether
+ * under every date, whose events then leave out what the header shows, and on one day alone what a
+ * screen reader hears of a lane that holds nothing. On the mounted card, since which lanes are drawn and whether
  * their calendars answered is the card's to say.
  */
 
@@ -45,11 +45,11 @@ const lanes = (over: Record<string, unknown> = {}, free = false) => ({
 
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
-/** Each date's lanes: their names, and what stands under them. */
+/** Each date's lanes: their names, and what is read out after them. */
 const heads = (card: Card) =>
   [...card.root.querySelectorAll('.grid-lane-heads')].map((day) =>
     [...day.querySelectorAll('.lane-header')].map((head) =>
-      ['.lane-label', '.lane-name', '.lane-note']
+      ['.lane-label', '.lane-name', '.label-name']
         .map((part) => head.querySelector(part)?.textContent?.trim())
         .filter(Boolean)
         .join(' '),
