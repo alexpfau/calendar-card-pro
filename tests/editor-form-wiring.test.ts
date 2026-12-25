@@ -25,10 +25,11 @@ import {
   entry,
   formOf,
   formsOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
   openPanels,
+  pagesOf,
   pressReset,
   resetButton,
   resultRows,
@@ -53,9 +54,7 @@ async function mount(config: Record<string, unknown>): Promise<EditorHost> {
 function reported(element: EditorHost): Array<Record<string, unknown>> {
   const seen: Array<Record<string, unknown>> = [];
   element.addEventListener('config-changed', (event) => {
-    const config = {
-      ...((event as CustomEvent).detail.config as Record<string, unknown>),
-    };
+    const config = pagesOf((event as CustomEvent).detail.config)!;
     delete config.config_version;
     seen.push(config);
   });

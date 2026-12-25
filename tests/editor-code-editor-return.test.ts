@@ -3,14 +3,13 @@
  *
  * Home Assistant opens its code editor by removing the visual one and closes it by putting the
  * same element back, without a new configuration when the YAML did not change since its last
- * edit (`hui-element-editor`). Lit draws a reattached element only when asked, and everything the
- * editor does after a render waited for one: the upgrade a configuration needs, written only while
- * attached, and the observer fitting its narrow layout and its switch rows.
+ * edit (`hui-element-editor`). Lit draws a reattached element only when asked, and what the
+ * editor does after a render waited for one, such as the observer fitting its narrow layout and its switch rows.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { mountEditor, reportsOf } from './helpers/editor-host';
+import { changeField, mountEditor, reportsOf } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 
 /** Lets each update, and anything it asked for, settle. */
@@ -21,7 +20,7 @@ afterEach(() => {
 });
 
 describe('back from the code editor', () => {
-  it('writes the upgrade YAML pasted there needs, as it comes back', async () => {
+  it('writes nothing for an older card pasted there until the next change', async () => {
     const editor = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
       profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
@@ -45,6 +44,9 @@ describe('back from the code editor', () => {
 
     document.body.appendChild(editor);
     await settle();
+    // Nor as it comes back: an older card is written in the current shape with the first change.
+    expect(reports.length - before).toBe(0);
+    await changeField(editor, 'card:title', 'Pasted');
     expect(reports.slice(before)).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
@@ -56,11 +58,15 @@ describe('back from the code editor', () => {
             calendars: [{ entity: 'calendar.anna', show_avatar: false }],
           },
         ],
-        view: 'list',
-        list: { event_font_size: '18px', show_past_events: false },
+        title: 'Pasted',
+        view: 'agenda',
+        event_font_size: '18px',
+        show_past_events: false,
+        // Grid's and Month's own values stood over the card's in version 7.
+        time_grid: { event_font_size: '12px', show_past_events: true },
+        month: { show_past_events: true },
       },
     ]);
-    expect(editor.shadowRoot!.querySelector('[data-upgrade-receipt]')).not.toBeNull();
   });
 
   it('watches its own width again as it comes back', async () => {

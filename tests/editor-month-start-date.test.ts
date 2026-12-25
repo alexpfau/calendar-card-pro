@@ -13,9 +13,9 @@ import {
   changeField,
   goOverview,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
-  reportsOf,
+  pageReportsOf as reportsOf,
   resultRows,
   searchFor,
   valueOf,
@@ -109,7 +109,7 @@ describe("Start Date on Month's page", () => {
         choices: ['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today'],
         chosen: 'default',
         helper: '',
-        facts: ['Whole Card', `${value} in List, Columns, and Grid`],
+        facts: ['Whole Card', `${value} in List, Day Cards, and Grid`],
         expression: false,
       });
       expect($(editor, '[data-focus="reset:content:start_date_mode"]')).toBeNull();
@@ -182,7 +182,7 @@ describe("Start Date on Month's page", () => {
     await editor.updateComplete;
     expect(startDate(editor)).toMatchObject({
       chosen: 'offset',
-      facts: ['Whole Card', 'Tomorrow in List, Columns, and Grid'],
+      facts: ['Whole Card', 'Tomorrow in List, Day Cards, and Grid'],
       expression: true,
     });
     expect($(editor, '[data-focus="reset:content:start_date_mode"]')).toBeNull();
@@ -210,7 +210,7 @@ describe("Start Date on Month's page", () => {
     expect(reportsOf(editor)).toEqual([]);
     expect(startDate(editor)).toMatchObject({
       chosen: 'default',
-      facts: ['Whole Card', 'Tomorrow in List, Columns, and Grid'],
+      facts: ['Whole Card', 'Tomorrow in List, Day Cards, and Grid'],
       expression: false,
     });
   });
@@ -229,7 +229,7 @@ describe("Start Date on Month's page, reached another way", () => {
     expect(startDate(editor)).toMatchObject({
       choices: ['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today'],
       chosen: 'offset',
-      facts: ['Whole Card', 'Tomorrow in List, Columns, and Grid'],
+      facts: ['Whole Card', 'Tomorrow in List, Day Cards, and Grid'],
       expression: true,
     });
     expect(valueOf(editor, 'content:start_date_offset')).toBe('today+1');
@@ -256,7 +256,7 @@ describe("Start Date on Month's page, reached another way", () => {
     ).toEqual(['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today']);
     expect([...group.querySelectorAll('.fact, .line-button')].map(text)).toEqual([
       'Whole Card',
-      'Tomorrow in List, Columns, and Grid',
+      'Tomorrow in List, Day Cards, and Grid',
     ]);
 
     // Relative to Today brings its Expression into the result, where the page would draw it.

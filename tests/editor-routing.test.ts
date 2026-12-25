@@ -11,13 +11,15 @@ import {
   fakeHass,
   formOf,
   formsOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
   openPanels,
+  pagesOf,
   pressReset,
   resetButton,
   resetButtons,
+  savedAs,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -238,14 +240,17 @@ describe('coerced-against-coerced comparisons', () => {
     }
   });
 
-  it('strips equivalent inherited lengths but keeps explicit divergent values', () => {
+  it('strips a length that changes nothing, inherited or the layout’s own default', () => {
     const config = buildConfig({
       event_spacing: 4,
       column: { event_spacing: '4px' },
       time_grid: { event_spacing: '4px', event_font_size: '12px' },
     } as unknown as Partial<Types.Config>);
     expect(Value.toStoredConfig(config).column).toBeUndefined();
-    expect(Value.toStoredConfig(config).time_grid).toEqual({ event_font_size: '12px' });
+    expect(Value.toStoredConfig(config).time_grid).toBeUndefined();
+    // Over a line for the whole card it says something.
+    const over = { ...config, event_font_size: '20px' };
+    expect(Value.toStoredConfig(over).time_grid).toEqual({ event_font_size: '12px' });
   });
 
   it('coerces the last emitted baseline as well as the next payload', () => {
@@ -389,9 +394,9 @@ describe('synthetic edits are routed as real options', () => {
   );
 
   it('routes all governed text colors together without mirroring them at root', () => {
-    const config = buildConfig({ view: 'list', event_color: '#123456' });
+    const config = buildConfig({ view: 'list' });
     const result = apply(config, 'grid', { accent_event_text: false }).config;
-    expect(result.event_color).toBe('#123456');
+    expect(result.event_color).toBe(config.event_color);
     for (const key of Synthetic.configKeysForField('accent_event_text')) {
       expect(result.time_grid).toHaveProperty(key, defaults[key]);
     }
@@ -492,17 +497,16 @@ describe('synthetic edits are routed as real options', () => {
 
 async function mount(extra: Record<string, unknown> = {}) {
   const editor = await mountEditor(
-    buildConfig({
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      view: 'grid',
-      event_font_size: '17px',
-      column: { event_font_size: '19px' },
-      time_grid: { event_font_size: '23px' },
-      // The merged top-level weather names no entity; the first write would hand its options to
-      // the layouts (`migrateWeatherFormat`), which these cases are not about.
-      weather: undefined,
-      ...extra,
-    }),
+    savedAs(
+      buildConfig({
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        view: 'grid',
+        event_font_size: '17px',
+        column: { event_font_size: '19px' },
+        time_grid: { event_font_size: '23px' },
+        ...extra,
+      }),
+    ),
     // Every setting a page can draw: these read forms the shown set would leave in Add rows.
     { hass: fakeHass(), every: true },
   );
@@ -512,7 +516,7 @@ async function mount(extra: Record<string, unknown> = {}) {
   editor.addEventListener('config-changed', (event) =>
     seen.push(
       (() => {
-        const config = structuredClone((event as CustomEvent).detail.config);
+        const config = pagesOf((event as CustomEvent).detail.config)!;
         delete config.config_version;
         return config;
       })(),
@@ -592,7 +596,7 @@ describe('rendered form frames preserve edit intent', () => {
       expect(seen).toHaveLength(1);
       expect(seen[0]).not.toHaveProperty(`${View.OVERRIDE_BLOCK_BY_VIEW[view]}.event_font_size`);
       expect(seen[0].event_font_size).toBe('17px');
-      expect(valueOf(editor, 'events:event_font_size')).toBe(view === 'grid' ? '12px' : '17px');
+      expect(valueOf(editor, 'events:event_font_size')).toBe('17px');
       // Over a second in a full local run; the limit is set for CI's slower runner under load
       // rather than for a hang.
     },
@@ -662,7 +666,7 @@ describe('rendered form frames preserve edit intent', () => {
     expect(valueOf(editor, 'events:event_font_size')).toBe('12');
     (await resetButton(editor, 'event_font_size'))!.click();
     await editor.updateComplete;
-    expect(valueOf(editor, 'events:event_font_size')).toBe('12px');
+    expect(valueOf(editor, 'events:event_font_size')).toBe('17px');
     // Over a second in a full local run; the limit is set for CI's slower runner under load
     // rather than for a hang.
   }, 30_000);
@@ -705,7 +709,10 @@ describe('rendered form frames preserve edit intent', () => {
   });
 
   it('keeps a delayed edit with its own field when a gate moves the fields around it', async () => {
-    const { editor, seen } = await mount({ view: 'list', list: { event_gap: '7px' } });
+    const { editor, seen } = await mount({
+      view: 'list',
+      list: { event_gap: '7px', additional_card_spacing: '1px' },
+    });
     await changeField(editor, 'layout:height_mode', 'fixed');
     // The form the open page draws for it, not one the harness keeps from an earlier visit.
     const spacing = editor.shadowRoot!.querySelector<FormElement>(
@@ -773,7 +780,7 @@ describe('rendered form frames preserve edit intent', () => {
     expect(seen[0].time_grid).toBeUndefined();
     expect(seen[0].column).toEqual({ event_font_size: '19px' });
     expect(seen[0].event_font_size).toBe('17px');
-    expect(valueOf(editor, 'events:event_font_size')).toBe('12px');
+    expect(valueOf(editor, 'events:event_font_size')).toBe('17px');
   });
 });
 
@@ -866,7 +873,7 @@ describe('entity subforms resolve show_location against the layer being edited',
   });
 
   it('hides the location icon in grid, whose own default draws no locations, until its block draws them', async () => {
-    const { editor } = await mountLocationCard();
+    const { editor } = await mount({ view: 'list', list: { show_location: false }, column: {} });
     await openWorkspace(editor, 'grid');
     expect(hasLocationIcon(editor)).toBe(false);
 

@@ -3,6 +3,7 @@
  */
 
 import type { HaFormSchema, SelectorSchema } from './ha-form';
+import * as LayoutLines from './layout-lines';
 import { foldsWhileTyped, normalizeFieldValue, normalizeRootValue, optionPath } from './normalize';
 import { walkSchema } from './panels';
 import * as Synthetic from './synthetic';
@@ -94,11 +95,27 @@ export function valueSource(
   const stored = storedBlocks(config)[block.blockKey];
   if (Helpers.isConfigBlock(stored) && keys.some((key) => Helpers.hasOwn(stored, key)))
     return 'own';
+  // A line for all of Agenda or the whole card counts over a default of the layout's own.
   return keys.some(
-    (key) => block.onlyKeys.includes(key) || ViewConfig.hasDivergentDefault(key, view),
+    (key) =>
+      block.onlyKeys.includes(key) ||
+      (ViewConfig.hasDivergentDefault(key, view) && !inheritsLine(config, view, key)),
   )
     ? 'default'
     : 'inherited';
+}
+
+/**
+ * Whether a layout takes an option from a line written for more than it: for all of Agenda, or for
+ * the whole card over a default of the layout's own.
+ *
+ * @param config - Merged configuration, or the stored one
+ * @param view - The layout
+ * @param key - The option
+ * @returns `true` where one decides
+ */
+export function inheritsLine(config: object, view: Types.EffectiveView, key: string): boolean {
+  return LayoutLines.inheritedLine(config as Record<string, unknown>, view, key) !== undefined;
 }
 
 /**
@@ -137,7 +154,7 @@ export function workspaceConfig(
   const root = Config.normalizeLengthOptions(
     Config.normalizeNumericOptions({
       ...Config.DEFAULT_CONFIG,
-      ...config,
+      ...LayoutLines.drawn(config),
     }),
   );
   // Shared shows the base itself, so no block is resolved over it and `view` keeps the
@@ -184,11 +201,12 @@ export function workspaceFormData(
   pending: Synthetic.PendingValues = {},
 ): Record<string, unknown> {
   const projected = workspaceConfig(config, workspace);
+  const read = LayoutLines.drawn(config);
   const blocks = Object.fromEntries(
     ViewConfig.VIEWS.flatMap((view) => {
       const block = ViewConfig.viewBlockFor(view);
       if (!block) return [];
-      const values = Value.VIEW_FORM_BLOCKS[view]?.(config);
+      const values = Value.VIEW_FORM_BLOCKS[view]?.(read);
       if (!values) return [];
       return [
         [
@@ -197,7 +215,7 @@ export function workspaceFormData(
             ...Object.fromEntries(
               Object.entries(values).map(([key, value]) => [
                 key,
-                normalizeFieldValue(config, [block.blockKey], key, value),
+                normalizeFieldValue(read, [block.blockKey], key, value),
               ]),
             ),
           },
@@ -249,8 +267,8 @@ export function workspaceFormData(
       if (
         folds ||
         Value.deepEqual(
-          normalizeFieldValue(config, target, name, text),
-          normalizeFieldValue(config, target, name, atPath(data, target, name)),
+          normalizeFieldValue(read, target, name, text),
+          normalizeFieldValue(read, target, name, atPath(data, target, name)),
         )
       ) {
         data = writePath(data, target, name, text);
@@ -375,8 +393,6 @@ export function writePath<T extends object>(
  * @param frame - Emitting form's schema, workspace, and last emitted data
  * @param incoming - Whole merged data returned by ha-form
  * @param pending - Held synthetic text
- * @param gridResetKeys - Grid options whose Shared values must not undo an explicit reset
- * @param authoredRootKeys - Root choices captured by the editor before merging defaults
  * @returns Updated raw configuration and held text
  */
 export function applyWorkspaceChange(
@@ -384,8 +400,6 @@ export function applyWorkspaceChange(
   frame: Readonly<FormFrame>,
   incoming: Readonly<Record<string, unknown>>,
   pending: Synthetic.PendingValues,
-  gridResetKeys: ReadonlySet<string> = new Set(),
-  authoredRootKeys: ReadonlySet<string> = new Set(),
 ): { config: Types.Config; pending: Record<string, string> } {
   let draft: Types.Config = { ...config };
   const held = { ...pending };
@@ -401,8 +415,9 @@ export function applyWorkspaceChange(
     if (node.name === 'past_event_opacity' && !Value.deepEqual(previousRaw, nextRaw)) {
       Config.validatePastEventOpacity(nextRaw, pendingKey(node.name, frame.workspace, path));
     }
-    const previous = normalizeFieldValue(config, path, comparisonKey, previousRaw);
-    const next = normalizeFieldValue(config, path, comparisonKey, nextRaw);
+    const read = LayoutLines.drawn(config);
+    const previous = normalizeFieldValue(read, path, comparisonKey, previousRaw);
+    const next = normalizeFieldValue(read, path, comparisonKey, nextRaw);
     const option = optionPath(path, comparisonKey);
     const textChanged = 'text' in node.selector && !Value.deepEqual(previousRaw, nextRaw);
     const heldKey = pendingKey(node.name, frame.workspace, path);
@@ -469,9 +484,6 @@ export function applyWorkspaceChange(
     // A synthetic commit can clear its pending key after accepting a coerced length.
     if (rawText !== undefined) held[heldKey] = rawText;
   }
-  if (config.view !== 'grid' && draft.view === 'grid') {
-    draft = Value.reconcileTimeGridValues(draft, gridResetKeys, authoredRootKeys);
-  }
   return { config: draft, pending: held };
 }
 
@@ -490,7 +502,7 @@ export function workspaceWeather(
   const view = viewForWorkspace(workspace);
   return view === undefined
     ? structuredClone(ViewConfig.LAYOUT_WEATHER_BASE)
-    : ViewConfig.layoutWeather(config as Types.Config, view);
+    : ViewConfig.layoutWeather(LayoutLines.drawn(config) as Types.Config, view);
 }
 
 /**
@@ -508,7 +520,7 @@ export function turnOnLayoutWeather(
 ): Types.Config {
   const view = viewForWorkspace(workspace);
   if (view === undefined || weatherEntityOf(config) === undefined) return config;
-  if (ViewConfig.layoutWeather(config, view).position !== 'none') return config;
+  if (ViewConfig.layoutWeather(LayoutLines.drawn(config), view).position !== 'none') return config;
   const block = ViewConfig.OVERRIDE_BLOCK_BY_VIEW[view] as string;
   return writePath(config, [block, 'weather'], 'position', view === 'month' ? 'event' : 'date');
 }

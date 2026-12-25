@@ -132,18 +132,20 @@ describe('setConfig and toStoredConfig round trip', () => {
     });
   });
 
-  it('keeps an explicit grid day separator equal to its divergent default', () => {
+  it('keeps a grid day separator equal to its own default over a line for the whole card', () => {
     expect(
       toStoredConfig(
         asSetConfigWould({
           entities: ['calendar.a'],
           view: 'grid',
+          day_separator_width: '3px',
           time_grid: { day_separator_width: '1px' },
         }),
       ),
     ).toEqual({
       entities: [{ entity: 'calendar.a' }],
       view: 'grid',
+      day_separator_width: '3px',
       time_grid: { day_separator_width: '1px' },
     });
   });

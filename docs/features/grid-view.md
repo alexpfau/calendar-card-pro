@@ -1044,8 +1044,8 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `progress_bar_width`       | string  | _per placement_               | `100%`                        |
 | `min_lane_width`           | number  | `112`                         | `40`                          |
 
-These defaults take precedence even when you explicitly set a different top-level value.
-For example, `event_background_opacity: 5` at the top level does not change Grid's tint,
+In YAML written for an earlier version, with `time_grid:` and no `config_version: 8`, these defaults
+take precedence even when you explicitly set a different top-level value. For example, `event_background_opacity: 5` at the top level does not change Grid's tint,
 and top-level `show_past_events: false` does not hide finished events in Grid. Set the
 Grid values in the block:
 
@@ -1058,10 +1058,9 @@ time_grid:
   show_past_events: false
 ```
 
-The visual editor
-[preserves authored values when you switch an existing card to Grid](/features/editor#switching-an-existing-card-to-grid),
-and announces any conflicts it reconciles; a YAML-only edit has no such notice. Opening an
-already-Grid card does not rewrite its configuration.
+On a card the visual editor has saved in v8's format, a top-level value takes precedence over these
+defaults instead, and Grid reads it unless `time_grid:` holds a value of its own; see
+[Switching an Existing Card to Grid](/features/editor#switching-an-existing-card-to-grid).
 
 Set any of them inside `time_grid:` to change it back. Three are worth knowing:
 

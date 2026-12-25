@@ -12,10 +12,10 @@ import {
   formOf,
   helperOf,
   labelOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
-  reportsOf,
+  pageReportsOf as reportsOf,
   valueOf,
 } from './helpers/editor-host';
 import type { FieldId } from '../src/rendering/editor/field-index';

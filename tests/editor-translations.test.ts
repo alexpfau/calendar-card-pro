@@ -104,7 +104,7 @@ describe('editor strings resolve in the requested language', () => {
     // per-key fallback those deletions rely on is already pinned above.
     // It names the Narrow Month beside the List fallback: the three layouts that change with the
     // width, and none of them alone.
-    expect(EDITOR_STRINGS['view.helper']).toContain('Columns and Grid');
+    expect(EDITOR_STRINGS['view.helper']).toContain('Day Cards and Grid');
     expect(EDITOR_STRINGS['view.helper']).toContain('Month draws the Narrow Month');
     expect(EDITOR_STRINGS['view.helper']).not.toContain('Column layout');
   });

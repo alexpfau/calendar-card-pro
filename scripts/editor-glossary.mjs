@@ -351,7 +351,7 @@ export const GLOSSARY_TERMS = [
   },
   {
     name: 'columns',
-    sense: 'the vertical divisions of the column layout',
+    sense: 'the vertical divisions of Agenda’s Day Cards',
     decided: {
       de: 'Spalten',
       et: 'Veerud',
@@ -368,8 +368,44 @@ export const GLOSSARY_TERMS = [
     rejected: {},
   },
   {
+    name: 'agenda',
+    sense: 'the layout of days with their events under them, as a list or as day cards',
+    decided: {
+      de: 'Agenda',
+      et: 'Päevakava',
+      it: 'Agenda',
+      ja: '予定',
+      ko: '일정',
+      lt: 'Darbotvarkė',
+      lv: 'Dienaskārtība',
+      nb: 'Agenda',
+      pl: 'Agenda',
+      sk: 'Agenda',
+      sv: 'Agenda',
+    },
+    rejected: {},
+  },
+  {
+    name: 'day cards',
+    sense: 'Agenda’s days side by side, once the column layout',
+    decided: {
+      de: 'Tageskarten',
+      et: 'Päevakaardid',
+      it: 'Schede giornaliere',
+      ja: '日別カード',
+      ko: '일별 카드',
+      lt: 'Dienų kortelės',
+      lv: 'Dienu kartītes',
+      nb: 'Dagskort',
+      pl: 'Karty dni',
+      sk: 'Karty dní',
+      sv: 'Dagkort',
+    },
+    rejected: {},
+  },
+  {
     name: 'list',
-    sense: 'the list layout',
+    sense: 'Agenda’s days one under another',
     decided: {
       de: 'Liste',
       et: 'Loetelu',
@@ -1360,10 +1396,10 @@ export const GLOSSARY_TERMS = [
     },
   },
   {
-    // Decided with the to-do translations (backlog item 22): the To-dos view and page, named by the
+    // Decided with the to-do translations (backlog item 22): the To-do view and page, named by the
     // card's own word for to-dos in each language, the switcher's `viewTodos`.
-    name: 'to-dos',
-    sense: 'the To-dos view and the editor page of the same name; a to-do is one item of a list',
+    name: 'to-do',
+    sense: 'the To-do view and the editor page of the same name; a to-do is one item of a list',
     decided: {
       de: 'Aufgaben',
       et: 'Ülesanded',
