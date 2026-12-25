@@ -25,6 +25,7 @@ import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import * as Toolbar from './toolbar';
+import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
@@ -360,7 +361,10 @@ export class OpenedDayController {
     if (OPENED.push(this) === 1) window.addEventListener('keydown', onPageKey);
     this._load(day);
     this._unguard?.();
-    if (!keyboard) this._unguard = guardPress(this._host.renderRoot());
+    if (!keyboard) {
+      const within = this._month.doubleTapped ? TIMING.DOUBLE_PRESS : undefined;
+      this._unguard = guardPress(this._host.renderRoot(), within);
+    }
     this._host.queueArrival();
     this._host.requestUpdate();
     Logger.debug(`Opened ${key} over ${this._host.layoutView()}`);

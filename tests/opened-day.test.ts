@@ -128,21 +128,41 @@ describe('a press on a day', () => {
     const narrow = (rest: Record<string, unknown>) => cardWithDays({ view: 'month', ...rest }, 380);
     const later = () => vi.advanceTimersByTimeAsync(500);
 
-    it('opens the day, but not as a double tap, which selects it', async () => {
+    it.each([
+      ['at once', 0],
+      ['later', 2000],
+    ])('opens the day, %s after the press that selected it', async (_when, wait) => {
       const card = await narrow({});
-      await card.pressDate(19);
       await card.pressDate(19);
       expect([card.day(), card.dialogs()]).toEqual([null, []]);
       expect(card.root.querySelector('.month-selected')!.getAttribute('aria-label')).toContain(
         'March 19',
       );
-      await later();
+      if (wait) await vi.advanceTimersByTimeAsync(wait);
       await card.pressDate(19);
       expect(card.day()).toBe('2026-03-19');
+      await later();
       await card.click('.day-way-back');
       // Another day is selected first, however soon.
       await card.pressDate(20);
       expect(card.day()).toBeNull();
+    });
+
+    it('keeps a third tap as soon off the day a double tap opened', async () => {
+      const card = await narrow({});
+      await card.pressDate(19);
+      await card.pressDate(19);
+      expect(card.day()).toBe('2026-03-19');
+      const heard: string[] = [];
+      card.root.querySelector('ha-card')!.addEventListener('click', () => heard.push('click'));
+      const third = card.root.querySelector<HTMLElement>('.content-container')!;
+      // `clickOn` lets 350 ms pass after each press.
+      await card.clickOn(third);
+      await card.clickOn(third);
+      expect(heard).toEqual([]);
+      await later();
+      await card.clickOn(third);
+      expect(heard).toEqual(['click']);
     });
 
     it('opens the day the month came up with, on the first press', async () => {
@@ -151,12 +171,14 @@ describe('a press on a day', () => {
       expect(card.day()).toBe('2026-03-16');
     });
 
-    it('runs what it is set to on the first tap of two, once', async () => {
+    it('runs what it is set to once, however many quick taps follow', async () => {
       const go = { action: 'navigate', navigation_path: '/trip/{date}' };
       const card = await narrow({ day_tap_action: go });
-      await card.pressDate(16);
-      await card.pressDate(16);
+      for (let tap = 0; tap < 3; tap += 1) await card.pressDate(16);
       expect(card.actions()).toHaveLength(1);
+      await later();
+      await card.pressDate(16);
+      expect(card.actions()).toHaveLength(2);
     });
 
     it('takes no key for the first half of a double tap', async () => {
@@ -260,9 +282,15 @@ describe('a press on a day', () => {
     expect(heard).toBe(1);
     click();
     expect(heard).toBe(1);
-    // One that scrolled instead sends no click, and leaves the next tap alone.
+    // A third as soon is one more of them. One that scrolled instead sends no click, and leaves a
+    // later tap alone.
     press();
     await vi.advanceTimersByTimeAsync(400);
+    press();
+    click();
+    expect(heard).toBe(1);
+    press();
+    await vi.advanceTimersByTimeAsync(600);
     press();
     click();
     expect(heard).toBe(2);
@@ -293,7 +321,13 @@ describe('a press on a day', () => {
     event.dispatchEvent(new MouseEvent('click', { ...at, detail: 0 }));
     expect(heard).toEqual(['click']);
 
-    await vi.advanceTimersByTimeAsync(400);
+    // One more tap as soon after that belongs to the same run, and so does its click.
+    await vi.advanceTimersByTimeAsync(250);
+    event.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    await vi.advanceTimersByTimeAsync(900);
+    event.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    expect(heard).toEqual(['click']);
+
     event.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
     event.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
     expect(heard).toEqual(['click', 'pointerdown', 'click']);
