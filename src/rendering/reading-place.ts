@@ -1,43 +1,95 @@
 /**
- * What a reader is at where the days are drawn another way: Day Cards in one row, in two or fewer of
- * them, and the list that stands in for them. The element that held focus goes, or stands for another
- * day from then on, and a page of a few days has other days on it than the list a reader scrolled
- * through.
+ * What a reader is at as the days are drawn another way: another view or mode, the sidebar beside
+ * them or not, To-do in their place and back, more columns or fewer. The element that held focus goes
+ * or stands for another day from then on, the events area is a new one or still scrolled for the view
+ * before, and a page of a few days has other days on it than the list a reader scrolled through.
+ *
+ * The row read is one for the whole card. It stays that row through views that show it without being
+ * scrolled, until somebody scrolls, turns the page or selects a day: so the way there and back ends
+ * where it began, and nothing has to say when it ends.
  */
 
 import { dayControlOn, daySlotOn, tapTargetOn } from './activation';
 import type * as Types from '../config/types';
 import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
+import { eventKey } from '../utils/event-key';
+import * as Zone from '../utils/zone';
 
 /** An event a press opens (`tapTargetOn`). */
 const EVENT = '.event-interactive';
+/** An event as drawn, or a to-do among them by its list and uid. */
+const ITEMS = `${EVENT}, [data-todo-day][data-key]`;
 /** A date a press opens (`dayControlOn`): one button, or the date beside one that adds an event. */
 const DATES = ['.day-add-button', '.day-opens-apart'];
 /** A day as each form draws it, with its slot on it (`daySlotOn`). */
-const DAY = '.day-table, .lane-day, .day-column';
+const DAY = '.day-table, .lane-day, .day-column, .grid-day-header';
+/** What a hand does as it scrolls. */
+const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
 /** The menu the form is picked in, and a row of it. */
 const MENU = 'dialog.mode-menu';
 const MENU_ROW = '[role^="menuitem"]';
 
 /** What it asks of the card. */
 export interface ReadingPlaceHost {
+  /** What decides that a place is still where the card left it: the page, and what is selected. */
+  anchors(): readonly unknown[];
+  /** Has an item's column stand first, where List's days stand side by side; whether they do. */
+  columnFirst(item: Element | null): boolean;
+  /**
+   * The row that stands first there, null where that is the page's own first, and undefined where the
+   * days don't stand side by side. A page may be drawn from a later day on, with nothing scrolled.
+   */
+  columnRow(): Element | null | undefined;
   focusedInCard(): Element | null;
+  /** The view drawn, and which of the modes that draw alike. */
+  form(): string;
   /** Whether the page asked for is the one drawn, its events in. */
   pageDrawn(): boolean;
+  pageRequested(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   /** The day of the search result ringed now, `YYYY-MM-DD`, or null. */
   ringedDay(): string | null;
 }
 
+/** What is read: an item, or where none is wholly in view, a day. */
+export interface ReadingRow {
+  /** The day, `YYYY-MM-DD`. */
+  readonly day: string;
+  readonly key?: string;
+  /** The page it was read on, which another view keeps where it holds the day. */
+  readonly page: string | null;
+}
+
+/** Where the card itself left the events area. */
+interface Left {
+  readonly area: Element;
+  readonly top: number;
+  readonly across: number;
+  /** What stood first in List's columns. */
+  readonly first: string;
+  readonly anchors: readonly unknown[];
+}
+
 interface Place {
-  /** The day, `YYYY-MM-DD`, or null where none is read. */
-  readonly day: string | null;
-  /** Whether the day is to be scrolled to. */
-  readonly scrolls: boolean;
+  /** What another form is to show first. */
+  readonly row: ReadingRow | null;
+  /** What stood at the top, read or not, which the same form has where it stood. */
+  readonly stood: ReadingRow | null;
+  /** The form it was read in. */
+  readonly form: string;
+  /** How far under the area's top it stood, and how much of the days was scrolled away. */
+  readonly under: number;
+  readonly share: number;
+  readonly across: number;
+  /** The page and the selection it is given back on; another one asked for since wins. */
+  anchors?: readonly unknown[];
+  /** Where the area was as the days began to wait for their page, and whether a hand was there since. */
+  waits?: { readonly area: Element; readonly top: number; readonly across: number };
+  handled?: boolean;
   /** What had focus, and what it stood for. */
   readonly was: Element | null;
-  readonly event?: Types.CalendarEventData;
+  readonly event?: ReadingRow;
   readonly date?: string;
   /** Whether what had focus was in view, which it then stays. */
   readonly seen: boolean;
@@ -46,11 +98,22 @@ interface Place {
   readonly menu?: Element | null;
 }
 
+const same = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.every((each, at) => each === b[at]);
+
 /** One card's. */
 export class ReadingPlace {
   constructor(private readonly _host: ReadingPlaceHost) {}
 
   private _place: Place | null = null;
+  /** What was read last, and where the card left it. */
+  private _row: ReadingRow | null = null;
+  private _left: Left | null = null;
+  /** What stands around the days, as last drawn, and the page. */
+  private _around: string | undefined;
+  private _page: string | null | undefined;
+  /** The page and what was selected, as last drawn. */
+  private _anchors: readonly unknown[] | undefined;
 
   /**
    * Somebody has put focus elsewhere in the card since, which is theirs to keep: not on a day that
@@ -63,58 +126,218 @@ export class ReadingPlace {
     this._place = { ...this._place, was: null };
   };
 
+  private readonly _handled = (): void => {
+    if (this._place) this._place.handled = true;
+  };
+
   /**
    * Notes the place, before the days are drawn another way.
    *
-   * @param scrolls - Whether the new form scrolls otherwise, so the first day in view counts too
-   * @returns The day being read: a search result's, what has focus's, or the first in view; null
-   *   where that is the first drawn, or none is read
+   * @returns What is read: a search result's day, what has focus, or the first item in view of an
+   *   area somebody scrolled; null where none is
    */
-  hold(scrolls: boolean): string | null {
+  hold(): ReadingRow | null {
+    const area = this._area;
+    // Another page or day was asked for before the place was given back: that is where the card goes.
+    if (this._place?.anchors && !same(this._place.anchors, this._host.anchors())) {
+      this._row = null;
+      this._place = { ...this._place, row: null, stood: null, anchors: undefined };
+      return null;
+    }
+    // To-do stands in the days' place, where the row waits for them.
+    if (!area) return this._place?.row ?? null;
     const active = this._host.focusedInCard();
-    const days = this._days();
-    const first = this._keyOf(days[0] ?? null);
     // A width that moves again before the page is in: what is drawn is no longer what was read.
     const owed = this._place;
     const waits = !this._host.pageDrawn() && !!active?.closest('.content-container');
     if (owed && (!active || active === owed.was || waits)) {
-      this._place = { ...owed, scrolls: owed.scrolls || scrolls };
-      return owed.day === first ? null : owed.day;
+      owed.anchors = undefined;
+      return owed.row;
     }
-    const event = tapTargetOn(active?.closest(EVENT))?.event;
+    const target = active?.closest(EVENT);
+    const event = (target && tapTargetOn(target) && this._rowOf(target)) || undefined;
     const on = DATES.find((each) => active?.closest(each));
     const date = on && this._dateOn(active!.closest(on)!);
-    const at = active && days.find((each) => each.contains(active));
-    const day =
-      this._host.ringedDay() ??
-      this._keyOf(at ?? null) ??
-      (scrolls ? this._keyOf(this._firstInView(days)) : null);
+    const at = active && this._days().find((each) => each.contains(active));
+    const ringed = this._ringed();
+    const day = at ? this._keyOf(at) : null;
+    this._row = this._read(area);
+    const page = this._host.pageRequested();
+    const row = ringed ?? event ?? (day ? { day, page } : this._row);
+    const stood = this._row ?? this._top(area);
+    const item = stood && (this._find(stood) ?? this._dayOf(stood.day));
     const menu = active?.closest(MENU);
     const seen = !!active && this._shows(active);
-    this._place = { day, scrolls, was: active, event, date, on, menu, seen };
-    if (active) this._host.renderRoot().addEventListener('focusin', this._moved);
-    return day === first ? null : day;
+    this._place = {
+      row,
+      stood,
+      form: this._host.form(),
+      under: item ? this._from(area, item) : 0,
+      share: area.scrollTop / area.scrollHeight,
+      across: area.scrollLeft,
+      was: active,
+      event,
+      date,
+      on,
+      menu,
+      seen,
+    };
+    const root = this._host.renderRoot();
+    if (active) root.addEventListener('focusin', this._moved);
+    for (const type of HANDS) root.addEventListener(type, this._handled, { passive: true });
+    return row;
+  }
+
+  /** What is read now, or was before To-do took the days' place. */
+  get row(): ReadingRow | null {
+    const area = this._area;
+    return area ? this._read(area) : (this._place?.row ?? null);
+  }
+
+  /** What was asked for with the place is all there is: a page or a day asked for from here on wins. */
+  aim(): void {
+    if (this._place) this._place.anchors ??= this._host.anchors();
   }
 
   /**
-   * Gives focus back once the days are drawn, and brings the day into view. What still has focus
+   * Before every draw: notes the place where what stands around the days changes, since that builds
+   * the events area anew.
+   *
+   * @param around - What stands there, as a key
+   */
+  beforeDraw(around: string): void {
+    if (this._around !== undefined && around !== this._around && !this._place) this.hold();
+    this._around = around;
+    this.aim();
+  }
+
+  /** Nothing is read any more, as the card goes back to its start. */
+  forget(): void {
+    this._row = this._place = null;
+  }
+
+  /**
+   * Gives focus back once the days are drawn, and brings the row into view. What still has focus
    * keeps it only where it stands for what it did; focus outside the card is never taken.
    */
   give(): void {
     const place = this._place;
-    if (!place || !this._host.pageDrawn()) return;
+    const area = this._area;
+    if (!this._host.pageDrawn()) {
+      if (place && area && !place.waits) {
+        place.waits = { area, top: area.scrollTop, across: area.scrollLeft };
+        place.handled = false;
+      }
+      return;
+    }
+    const page = this._host.pageRequested();
+    const form = this._host.form();
+    const anchors = this._host.anchors();
+    const wins = !place || (place.anchors && !same(place.anchors, anchors));
+    // Another page of Agenda starts at its top, where the one before was scrolled away.
+    const turned = page !== this._page && this._page !== undefined && AGENDA.test(form);
+    if (area && wins && turned && !this._host.ringedDay()) area.scrollTop = 0;
+    this._page = page;
+    // A day or a page somebody asked for is where they are, whatever they had scrolled to before.
+    const chose = this._anchors !== undefined && !same(this._anchors, anchors);
+    this._anchors = anchors;
+    if (!place) {
+      if (chose) this._mark(area, null);
+      return;
+    }
     this._place = null;
-    const { was } = place;
     const root = this._host.renderRoot();
     root.removeEventListener('focusin', this._moved);
-    if (place.scrolls) this._show(place.day);
+    for (const type of HANDS) root.removeEventListener(type, this._handled);
+    const { waits } = place;
+    const scrolled =
+      place.handled &&
+      area !== null &&
+      waits?.area === area &&
+      !this._isAt(area, waits.top, waits.across);
+    if (scrolled) {
+      // Somebody reads on in the days that waited, and is where they are.
+      this._row = this._left = null;
+    } else if (wins) {
+      if (area && form !== place.form && !form.startsWith('year')) {
+        area.scrollTop = area.scrollLeft = 0;
+      }
+      this._mark(area, null);
+    } else {
+      if (area) this._restore(area, place, form);
+      this._mark(area, this._row);
+    }
+    this._giveFocus(place, !scrolled);
+  }
+
+  /** Notes where the card leaves the area, and what is read there. */
+  private _mark(area: HTMLElement | null, row: ReadingRow | null): void {
+    this._row = row;
+    this._left = area && {
+      area,
+      top: area.scrollTop,
+      across: area.scrollLeft,
+      first: this._first(),
+      anchors: this._host.anchors(),
+    };
+  }
+
+  /** Whether an area is where it was, or only as far from it as days grown shorter leave it. */
+  private _isAt(area: Element, top: number, across: number): boolean {
+    return (
+      (Math.abs(top - area.scrollTop) <= 1 || (area.scrollTop < top && atFoot(area))) &&
+      Math.abs(across - area.scrollLeft) <= 1
+    );
+  }
+
+  /** The search result ringed now, or its day where it isn't drawn as something to press. */
+  private _ringed(): ReadingRow | null {
+    const day = this._host.ringedDay();
+    if (day === null) return null;
+    const ring = this._area?.querySelector('.search-ring');
+    const item = ring?.closest(ITEMS) ?? ring?.querySelector(ITEMS);
+    return (item && this._rowOf(item)) || { day, page: this._host.pageRequested() };
+  }
+
+  /** Scrolls the events area to where the row stood, or where another form draws it, to have it first. */
+  private _restore(area: HTMLElement, { under, share, across, ...was }: Place, form: string) {
+    // The year finds its own place, and knows nothing of this one.
+    if (form.startsWith('year')) return;
+    const again = form === was.form;
+    const grid = form.startsWith('grid');
+    const row = again ? was.stood : was.row;
+    const at = row && (this._find(row) ?? this._dayOf(row.day));
+    // Left scrolled for the view before, which was of other days there.
+    if (!again) area.scrollTop = area.scrollLeft = 0;
+    if (this._host.columnFirst(at)) return;
+    if (again && grid) {
+      // Its hours stand where they stood, whatever is on them.
+      area.scrollTop = share * area.scrollHeight;
+      area.scrollLeft = across;
+      return;
+    }
+    if (!at) return;
+    if (grid || form.startsWith('month')) {
+      this._reveal(at);
+      return;
+    }
+    // The page's first day with what stands above it, such as its week's number.
+    if (!again && !row.key && at === this._days()[0]) return;
+    const clear = again ? under : computedPx(getComputedStyle(area).scrollPaddingTop);
+    area.scrollTop += this._from(area, at) - clear;
+    if (!again) this._reveal(at);
+  }
+
+  private _giveFocus(place: Place, reveals: boolean): void {
+    const { was } = place;
+    const root = this._host.renderRoot();
     if (!was) return;
     const now = this._host.focusedInCard() as HTMLElement | null;
     const elsewhere = document.activeElement;
     if (now ? !!place.menu : elsewhere && elsewhere !== document.body) return;
     const go = (to: HTMLElement | null | undefined) => {
-      if (to !== now) to?.focus();
-      if (to && place.seen) this._reveal(to);
+      if (to !== now) to?.focus({ preventScroll: true });
+      if (to && place.seen && reveals) this._reveal(to);
     };
     const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
     if (place.menu) {
@@ -124,15 +347,11 @@ export class ReadingPlace {
       const checked = rows.find((row) => row.getAttribute('aria-checked') === 'true');
       (checked ?? rows[0] ?? root.querySelector<HTMLElement>('button.mode-button'))?.focus();
     } else if (place.event) {
-      // By what they say, since a page loaded anew has events of its own.
-      const said = ({ _source, _entityId }: Types.CalendarEventData) =>
-        JSON.stringify([_source, _entityId]);
-      const events = all(`.content-container ${EVENT}`).filter((each) => tapTargetOn(each));
-      const whose = said(place.event);
-      const same = events.filter((each) => said(tapTargetOn(each)!.event) === whose);
-      const start = JSON.stringify(place.event.start);
-      const there = same.find((each) => JSON.stringify(tapTargetOn(each)!.event.start) === start);
-      go(there ?? same[0] ?? now ?? events[0]);
+      // A month or a year that draws it no more has a place of its own for focus.
+      const listed = /^(month|year)/.test(this._host.form())
+        ? undefined
+        : all(`.content-container ${EVENT}`).find((each) => tapTargetOn(each));
+      go(this._find(place.event) ?? now ?? listed);
     } else if (place.date !== undefined) {
       go(
         [place.on!, ...DATES]
@@ -140,6 +359,116 @@ export class ReadingPlace {
           .find((each) => this._dateOn(each) === place.date),
       );
     }
+  }
+
+  /** What is read in the events area: the row before, unless somebody has scrolled or gone on since. */
+  private _read(area: HTMLElement): ReadingRow | null {
+    // Asked for since the last draw, which the days on screen don't show yet.
+    if (this._anchors && !same(this._anchors, this._host.anchors())) return null;
+    const left = this._left;
+    const stays =
+      left !== null &&
+      same(left.anchors, this._host.anchors()) &&
+      (this._host.form().startsWith('year') ||
+        (left.area === area &&
+          this._isAt(area, left.top, left.across) &&
+          left.first === this._first()));
+    return stays ? this._row : this._top(area);
+  }
+
+  /** What stands first in the events area where it is scrolled, or null. */
+  private _top(area: HTMLElement): ReadingRow | null {
+    if (/^(month|year)/.test(this._host.form())) return null;
+    const row = this._host.columnRow();
+    if (row !== undefined) return row && this._rowIn(row);
+    if (area.scrollTop <= 1 && Math.abs(area.scrollLeft) <= 1) return null;
+    const view = this._clear(area);
+    const whole = ({ top, bottom, left: start, right, height }: DOMRect) =>
+      height > 0 &&
+      top >= view.top - 1 &&
+      bottom <= view.bottom + 1 &&
+      start >= view.left - 1 &&
+      right <= view.right + 1;
+    // What stands in Grid's band stays there, wherever the hours are.
+    const first = this._items().find(
+      (each) => !each.closest('.grid-allday-row') && whole(each.getBoundingClientRect()),
+    );
+    if (first) return this._rowOf(first);
+    const shows = ({ top, bottom, left: start, right }: DOMRect) =>
+      bottom > view.top + 1 && top < view.bottom && right > view.left + 1 && start < view.right - 1;
+    const day = this._keyOf(
+      this._days().find((each) => shows(each.getBoundingClientRect())) ?? null,
+    );
+    return day === null ? null : { day, page: this._host.pageRequested() };
+  }
+
+  private _first(): string {
+    const at = this._host.columnRow();
+    return at ? JSON.stringify(this._rowIn(at)) : '';
+  }
+
+  /** What a row of the list draws, or its day. */
+  private _rowIn(row: Element): ReadingRow | null {
+    return this._rowOf(row.querySelector(ITEMS) ?? row);
+  }
+
+  private _rowOf(item: Element): ReadingRow | null {
+    const event = tapTargetOn(item)?.event;
+    const todo = (item as HTMLElement).dataset;
+    let day = todo.todoDay;
+    for (let at: Element | null = item; at && !day; at = at.parentElement) {
+      day = this._keyOf(at) ?? undefined;
+    }
+    day ??= event && startDay(event);
+    const key = event ? eventKey(event) : todo.key;
+    return day ? { day, key, page: this._host.pageRequested() } : null;
+  }
+
+  /** An item as drawn now: on its day, else where an event of several days is drawn first. */
+  private _find({ day, key }: ReadingRow): HTMLElement | null {
+    if (key === undefined) return null;
+    const drawn = this._items().filter((each) => {
+      const event = tapTargetOn(each)?.event;
+      return key === (event ? eventKey(event) : each.dataset.key);
+    });
+    return drawn.find((each) => this._rowOf(each)?.day === day) ?? drawn[0] ?? null;
+  }
+
+  private _dayOf(day: string): HTMLElement | null {
+    return this._days().find((each) => this._keyOf(each) === day) ?? null;
+  }
+
+  private get _area(): HTMLElement | null {
+    // Not there before the first draw.
+    const root = this._host.renderRoot() as ParentNode | undefined;
+    return root?.querySelector<HTMLElement>('.content-container') ?? null;
+  }
+
+  private _items(): HTMLElement[] {
+    const root = this._host.renderRoot();
+    return [...root.querySelectorAll<HTMLElement>(`.content-container :is(${ITEMS})`)];
+  }
+
+  /** The events area without what the fades and what stays in place cover of it. */
+  private _clear(area: HTMLElement) {
+    const { top, bottom, left, right } = area.getBoundingClientRect();
+    const clear = getComputedStyle(area);
+    const px = (value: string) => computedPx(value) * drawnAt(area);
+    return {
+      top: top + px(clear.scrollPaddingTop),
+      bottom: bottom - px(clear.scrollPaddingBottom),
+      left: left + px(clear.scrollPaddingLeft),
+      right: right - px(clear.scrollPaddingRight),
+    };
+  }
+
+  /**
+   * How far under the events area's top something stands, in the area's own pixels: full size places
+   * its card's row while the dialog is still growing.
+   */
+  private _from(area: HTMLElement, at: Element): number {
+    const by = at.getBoundingClientRect().top - area.getBoundingClientRect().top;
+    return by / drawnAt(area);
   }
 
   /**
@@ -151,29 +480,17 @@ export class ReadingPlace {
   private _past(target: Element): [number, number] | null {
     const area = target.closest<HTMLElement>('.content-container');
     if (!area) return null;
-    const clear = getComputedStyle(area);
-    const [at, view] = [target.getBoundingClientRect(), area.getBoundingClientRect()];
+    const [at, view] = [target.getBoundingClientRect(), this._clear(area)];
+    const scale = drawnAt(area);
     const past = (from: number, to: number, start: number, end: number) =>
-      from < start ? from - start : Math.max(0, Math.min(to - end, from - start));
+      (from < start ? from - start : Math.max(0, Math.min(to - end, from - start))) / scale;
     const down = area.scrollHeight - area.clientHeight > 1;
-    const across = area.scrollWidth - area.clientWidth > 1;
+    // Sideways only where a hand could: Grid hides what of its last day hangs over.
+    const across =
+      area.scrollWidth - area.clientWidth > 1 && getComputedStyle(area).overflowX !== 'hidden';
     return [
-      across
-        ? past(
-            at.left,
-            at.right,
-            view.left + computedPx(clear.scrollPaddingLeft),
-            view.right - computedPx(clear.scrollPaddingRight),
-          )
-        : 0,
-      down
-        ? past(
-            at.top,
-            at.bottom,
-            view.top + computedPx(clear.scrollPaddingTop),
-            view.bottom - computedPx(clear.scrollPaddingBottom),
-          )
-        : 0,
+      across ? past(at.left, at.right, view.left, view.right) : 0,
+      down ? past(at.top, at.bottom, view.top, view.bottom) : 0,
     ];
   }
 
@@ -213,35 +530,24 @@ export class ReadingPlace {
     const slot = daySlotOn(day);
     return slot?.kind === 'day' ? getLocalDateKey(new Date(slot.timestamp)) : null;
   }
-
-  /** The first day with an event that starts in view, else the first with any of it there. */
-  private _firstInView(days: ReadonlyArray<HTMLElement>): HTMLElement | null {
-    const area = days[0]?.closest('.content-container')?.getBoundingClientRect();
-    if (!area) return null;
-    const across = ({ left, right }: DOMRect) => right > area.left + 1 && left < area.right - 1;
-    const starts = (each: Element) => {
-      const box = each.getBoundingClientRect();
-      return box.top >= area.top - 1 && box.top < area.bottom && across(box);
-    };
-    const shows = (each: Element) => {
-      const box = each.getBoundingClientRect();
-      return box.bottom > area.top + 1 && across(box);
-    };
-    return (
-      days.find((each) => [...each.querySelectorAll('.event')].some(starts)) ??
-      days.find(shows) ??
-      null
-    );
-  }
-
-  /** Scrolls the events area, and nothing around it, to a day drawn further down. */
-  private _show(day: string | null): void {
-    const days = day === null ? [] : this._days();
-    const at = days.findIndex((each) => this._keyOf(each) === day);
-    const area = days[at]?.closest('.content-container');
-    if (!area) return;
-    const by = days[at].getBoundingClientRect().top - area.getBoundingClientRect().top;
-    // The first one with what stands above it, such as its week's number.
-    area.scrollTop = at === 0 ? 0 : area.scrollTop + Math.max(0, by);
-  }
 }
+
+/**
+ * How much of its size the events area is drawn at: less than 1 while full size, whose card is placed
+ * then, is still growing. A size is whole pixels, so what differs by less is none.
+ */
+function drawnAt(area: HTMLElement): number {
+  const scale = area.getBoundingClientRect().height / area.offsetHeight;
+  return scale > 0 && isFinite(scale) && Math.abs(scale - 1) > 0.01 ? scale : 1;
+}
+
+/** At its end, where days that turned out shorter have the browser move an area up, and no hand. */
+const atFoot = ({ scrollTop, clientHeight, scrollHeight }: Element) =>
+  scrollTop + clientHeight >= scrollHeight - 1;
+
+/** The forms that list a page's days one after another. */
+const AGENDA = /^(list|column)/;
+
+/** The day an event starts on, `YYYY-MM-DD`. */
+const startDay = ({ start }: Types.CalendarEventData): string =>
+  start.date ?? getLocalDateKey(Zone.parse(start.dateTime!));

@@ -104,7 +104,7 @@ import { type LoadedWindow, PagesController, type PagesHost } from './rendering/
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
-import { ReadingPlace, type ReadingPlaceHost } from './rendering/reading-place';
+import { ReadingPlace, type ReadingPlaceHost, type ReadingRow } from './rendering/reading-place';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import type * as SearchPanel from './rendering/search-panel';
@@ -2326,6 +2326,18 @@ class CalendarCardPro extends LitElement {
         ViewConfig.hasRoomForDays('column', this._widthConfig, this._measuredWidthPx, 3, held),
       pageDrawn: () => this._pages.pageShown === this._pages.pageRequested && !this.isLoading,
       ringedDay: () => this._searchRing?.day ?? null,
+      anchors: () => [
+        this._pages.pageRequested,
+        this._month.monthSelection,
+        this._month.headingSelection,
+      ],
+      columnRow: () => this._listColumns?.firstRow(),
+      columnFirst: (item) => this._listColumns?.columnFirst(item) === true,
+      form: () => `${this.effectiveView} ${ViewConfig.summaryLines(this.config) !== undefined}`,
+      aimPlace: () => this._reading.aim(),
+      holdPlace: () => this._reading.hold(),
+      keepDayRead: (day) => this._keepDayRead(day),
+      openOnRead: (read) => this._takeRingAlong(() => this._openOnRead(read)),
       dayCardsReachable: () => this.requestedView === 'column' || this._modes.offersView('column'),
       listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
@@ -3273,24 +3285,26 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Draws another layout for want of room or for more of it, on the page it has: a reader keeps their
-   * day and the focus where List and Day Cards take each other's place, and where Day Cards draw
-   * more days, fewer or in other rows, or their lanes' names elsewhere.
+   * place and the focus where List and Day Cards take each other's place, where Day Cards draw more
+   * days, fewer or in other rows, or their lanes' names elsewhere, and where Grid draws more days or
+   * fewer.
    *
    * @param fit - The layout
    * @returns Whether it is another than was drawn
    */
   private _redrawFit(fit: ViewConfig.ColumnFit): boolean {
-    const listsDays = (view: Types.EffectiveView) => view === 'list' || view === 'column';
+    const listsDays = (view: Types.EffectiveView) => view !== 'month' && view !== 'year';
     const drawn = this._fitDrawn;
     const reads =
       !ViewConfig.sameFit(fit, drawn) &&
       this.hasUpdated &&
       listsDays(fit.view) &&
       listsDays(drawn.view);
-    const day = reads ? this._reading.hold(fit.view !== drawn.view) : null;
+    const read = reads ? this._reading.hold() : null;
     if (!this._takeFit(fit)) return false;
     this._refitPage();
-    this._keepDayRead(day);
+    this._keepDayRead(read?.day ?? null);
+    this._reading.aim();
     return true;
   }
 
@@ -3759,13 +3773,41 @@ class CalendarCardPro extends LitElement {
     if (at >= start && at < Zone.at(Zone.year(start), Zone.month(start), Zone.date(start) + days)) {
       return;
     }
-    // Another page ends the ring of any other, so it stands aside meanwhile.
+    this._takeRingAlong(() => this._pages.openOnDate(at));
+  }
+
+  /** Opens another page, which ends the ring of any other, so this one stands aside meanwhile. */
+  private _takeRingAlong(open: () => void): void {
     const ring = this._searchRing;
     this._searchRing = null;
-    this._pages.openOnDate(at);
+    open();
     if (!ring) return;
     ring.page = this._pages.pageRequested;
     this._searchRing = ring;
+  }
+
+  /**
+   * Opens the view about to be drawn on what is read: a month and a page of weeks at its day, and
+   * any other view on the page it was read on where that holds the day, so that a list scrolled a
+   * little takes today off no other view; else on a page that starts with the day.
+   *
+   * @param read - What is read
+   */
+  private _openOnRead({ day, page }: ReadingRow): void {
+    const at = Paging.pageStart(day);
+    const view = this._layoutView;
+    const holds =
+      view !== 'month' &&
+      !this._pages.turnsByWeek &&
+      Paging.rangeContains(this._pages.pageRange(page), at);
+    if (view !== 'year' && !holds) {
+      this._pages.openOnDate(at);
+      return;
+    }
+    this._month.monthSelection = null;
+    this._month.monthFocusDay = null;
+    this._pages.carriedDay = null;
+    this._pages.goToPage(page === null ? null : Paging.pageStart(page));
   }
 
   /** Draws Day Cards again, or List in their place, as the height for them came or went. */
@@ -3783,7 +3825,7 @@ class CalendarCardPro extends LitElement {
       this._fitConfig,
       this._measuredWidthPx,
     );
-    if (!this._redrawFit(fit)) this._reading.hold(false);
+    if (!this._redrawFit(fit)) this._reading.hold();
     this.requestUpdate();
   }
 
@@ -7162,6 +7204,7 @@ class CalendarCardPro extends LitElement {
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
     this._lines.beforeDraw();
+    this._reading.beforeDraw(`${this._showsTodos} ${this._drawsSidebar}`);
     this._gridRoom.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
@@ -7444,7 +7487,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown) {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
-      this._reading.give();
+      if (!this._listColumns?.unsettled) this._reading.give();
       // Before the height is judged, which opens Day Cards on the day in view.
       this._scrollToStart();
       this._dayCards.judge();
@@ -14457,6 +14500,7 @@ class CalendarCardPro extends LitElement {
     if (parts.has('view')) this._bringViewBack();
     if (parts.has('calendars')) this._calendarFilter.resetChoices(forgotten);
     if (parts.has('today')) {
+      this._reading.forget();
       this._month.headingSelection = null;
       this._month.monthSelection = null;
       this._month.monthFocusDay = null;

@@ -276,8 +276,17 @@ column as on a narrow card, so the row read stays where it was.
   or not it is there. **Nothing the columns draw may feed what they are measured by**, so the list
   also counts as one width, whatever its columns take (`_write`).
   The room is read by `form-room.ts` › `FormRoom`, which Day Cards' floor uses too
-  (`day-cards-fit.ts` › `DayCardsFit`). What a reader is at, the day, the event, the date or the row of
-  the menu, is noted before List takes their place and given back after (`reading-place.ts`).
+  (`day-cards-fit.ts` › `DayCardsFit`).
+- **The row being read is one for the card** (`reading-place.ts` › `ReadingPlace`), so List, Day Cards,
+  Summary and Grid need no memory each. `hold` notes it before the days are drawn another way: the
+  first item wholly in view where somebody has scrolled the events area, by its calendar, owner, uid
+  and occurrence (`utils/event-key.ts`) or a to-do's list and uid, and what has focus. `give` brings
+  it back once the days stand: where it stood in the same form, first in another. It stays the row
+  read as long as the page, the selection and the scroll are what the card left them at (`anchors`,
+  `_left`), so nothing has to end it but a return to the start (`forget`). A switch asks for it itself
+  (`SwitcherController.redraw`); the sidebar and To-do, which build the events area anew, are told
+  apart before each draw (`beforeDraw`). List's columns, the Day List and the Planner know their own
+  geometry and keep places of their own.
 - **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
@@ -305,8 +314,8 @@ column as on a narrow card, so the row read stays where it was.
   grouped and limited, cut before that row (`draw`), and turns the window once its end is in view. A
   day too tall for a page goes on in the same way everywhere, so ‹ has one way back. A page counts as
   arrived only once every calendar has answered; one press waits for that. `tests/list-columns-card.test.ts`
-  › "reading on" compares what random cards show stop by stop with what one column shows. A layout switch carries the first day in view
-  (`scrolledDay`).
+  › "reading on" compares what random cards show stop by stop with what one column shows. A layout switch carries the first item in
+  view, whose column stands first again on the way back (`columnFirst`).
 - **A day opened over it** (`opened-day.ts`) takes the list off the page, so the columns let go of the
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way
   back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
