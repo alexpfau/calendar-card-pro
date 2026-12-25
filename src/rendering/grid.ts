@@ -1352,7 +1352,8 @@ function renderOverflow(
  *   owns it by, and takes a tappable banner out of the Tab order (`tabIndex: '-1'`), since its
  *   day's panel is the keyboard's way to it, and the lines a bar set in larger text takes
  *   (`rows`), and keeps its calendar label at the row's start (`labelAtStart`); a tinted range's
- *   name on the last line stands at the end of what is under it (`toEnd`)
+ *   name on the last line stands at the end of what is under it (`toEnd`), and one whose days
+ *   other ranges tint too says so (`overTints`)
  * @returns Rendered banner
  */
 export function renderBanner(
@@ -1371,6 +1372,7 @@ export function renderBanner(
     tabIndex?: string;
     rows?: number;
     toEnd?: boolean;
+    overTints?: boolean;
     labelAtStart?: boolean;
   } = {
     firstColumn: 2,
@@ -1428,15 +1430,16 @@ export function renderBanner(
         [TextScale.TEXT_SCALED_CLASS]: presentation.textScaled,
         ...(layout.className ? { [layout.className]: true } : {}),
         ...(layout.toEnd ? { 'at-foot': true } : {}),
+        ...(layout.overTints ? { 'over-tints': true } : {}),
       })}
       style=${styleMap({
         gridColumn: `${placement.columnIndex + layout.firstColumn} / span ${placement.span}`,
         ...(row === undefined
           ? {}
-          : layout.rows && layout.rows > 1
-            ? { gridRow: `${row} / span ${layout.rows}`, alignSelf: 'start' }
-            : layout.toEnd
-              ? { gridRow: `${row} / -1`, alignSelf: 'end' }
+          : layout.toEnd
+            ? { gridRow: `${row} / -1`, alignSelf: 'end' }
+            : layout.rows && layout.rows > 1
+              ? { gridRow: `${row} / span ${layout.rows}`, alignSelf: 'start' }
               : { gridRow: String(row) }),
         backgroundColor: presentation.entityAccentBackgroundColor,
         // A banner draws no bar, so it names the color its washes are in itself (OWN-COLOR

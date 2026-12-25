@@ -321,80 +321,128 @@ export const monthStyles: CSSResult = css`
 
   /* ----- A calendar's tinted days (day_tint) -----
 
-     Each week holds a wash per range, behind its days, with a line at their foot. Behind them by
-     z-index -1 in a week that is a stacking context of its own, so the weekend's shade, a pressed
-     day's wash, the date and the focus ring all paint over it. Absolute, so the grid gives it its days'
-     box and no cell moves for it. The line is a border, which forced colors keep where they take the
-     wash: its calendar's color mixed toward the theme's text, 3:1 or more on the wash and on the
-     card. */
+     Each week holds a wash per range behind its days, and each day draws the ranges' lines at its
+     own foot. The week is a stacking context, with the washes at its bottom and the cells over
+     them, both under everything else: so a weekend's shade, today's and a pressed day's paint over
+     the wash, and the dates, bars and lines over the cell, which takes no press meant for them. A
+     cell is a stacking context too, and its lines are at its bottom: over the day's color, even an
+     opaque one, and under a narrow day's number and capsule and the focus ring. A wash is absolute,
+     so the grid gives it its days' box and no cell moves for it. */
   .month-container[data-tints] .month-week {
     position: relative;
     isolation: isolate;
   }
 
+  .month-container[data-tints] .month-day {
+    position: relative;
+    z-index: -1;
+  }
+
   .month-tint {
     position: absolute;
-    z-index: -1;
+    z-index: -2;
     inset: 0;
     grid-row: 1 / -1;
     pointer-events: none;
-    --calendar-card-month-tint-line: color-mix(
+  }
+
+  /* A line is a border, which forced colors keep where they drop the wash: its calendar's color
+     mixed toward the theme's text, for 3:1 or more over three washes and a weekend's shade. Two
+     ranges on one day stand one over the other, in the room of one. */
+  .month-day.tint-first::after,
+  .month-day.tint-second::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    border-block-end: 3px solid var(--calendar-card-month-foot-line);
+  }
+
+  .month-day.tint-first::after {
+    inset-block-end: 0;
+    inset-inline: var(--calendar-card-month-foot-first-ends);
+    --calendar-card-month-foot-line: color-mix(
       in srgb,
-      var(--calendar-card-month-tint) 50%,
+      var(--calendar-card-month-foot-first) var(--calendar-card-month-foot-first-share, 50%),
+      var(--primary-text-color)
+    );
+  }
+
+  .month-day.tint-second::before {
+    inset-block-end: 3px;
+    inset-inline: var(--calendar-card-month-foot-second-ends);
+    --calendar-card-month-foot-line: color-mix(
+      in srgb,
+      var(--calendar-card-month-foot-second) var(--calendar-card-month-foot-second-share, 50%),
       var(--primary-text-color)
     );
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .month-tint {
-      --calendar-card-month-tint-line: var(--primary-text-color);
+    .month-day.tint-first::after,
+    .month-day.tint-second::before {
+      --calendar-card-month-foot-line: var(--primary-text-color);
     }
   }
 
-  /* It stops short of the days' rules where its range begins or ends, and runs to the week's edge
-     where that goes on. */
-  .month-tint::after {
-    content: '';
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline: 3px;
-    border-block-end: 3px solid var(--calendar-card-month-tint-line);
-  }
-
-  .month-tint.continues-before::after {
-    inset-inline-start: 0;
-  }
-
-  .month-tint.continues-after::after {
-    inset-inline-end: 0;
-  }
-
-  /* Two ranges on one day stand one over the other, in the room of one. */
-  .month-tint.shares-foot::after,
-  .month-narrow .month-tint::after {
+  .month-day.tint-thin::before,
+  .month-day.tint-thin::after,
+  .month-narrow .month-day.tint-first::after {
     border-block-end-width: 2px;
   }
 
-  .month-tint.second::after {
-    inset-block-end: 3px;
-  }
-
-  .month-tint.no-line::after {
-    content: none;
-  }
-
-  /* The line's room at a week's foot, taken from its lines on every page alike: the capacity and
+  /* The lines' room at a week's foot, taken from its lines on every page alike: the capacity and
      the floors are measured from the date line, so it stands with that (.month-probe). */
   .month-container[data-tints] > .month-probe[data-probe='date'] {
     padding-block-end: 8px;
   }
 
-  /* A range's name is its event's bar without the fill, a line high like any other. */
+  /* A range's name is its event's bar without the fill, a line high like any other. It stands on
+     the wash and a weekend's shade rather than on a bar's tint, so its ink takes more of the
+     theme's text than a bar's does, for 4.5:1 or more there, and where other ranges wash its days
+     too, all of it. An event_color the card writes out is taken as written. */
   .month-tint-name,
   .month-tint-beside {
     margin: 0.75px 3px;
     padding-block: 0.25px;
     line-height: 1.2;
+  }
+
+  .event.month-tint-name,
+  .event.month-tint-beside {
+    --calendar-card-accent-ink: color-mix(
+      in srgb,
+      var(--calendar-card-accent-ink-source) 35%,
+      var(--primary-text-color)
+    );
+  }
+
+  .event.month-tint-name .own-color,
+  .event.month-tint-beside .own-color {
+    --calendar-card-title-ink: color-mix(
+      in srgb,
+      var(--calendar-card-title-ink-source) 35%,
+      var(--primary-text-color)
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .event.month-tint-name,
+    .event.month-tint-beside {
+      --calendar-card-accent-ink: var(--primary-text-color);
+    }
+
+    .event.month-tint-name .own-color,
+    .event.month-tint-beside .own-color {
+      --calendar-card-title-ink: var(--primary-text-color);
+    }
+  }
+
+  .event.over-tints:is(.month-tint-name, .month-tint-beside) {
+    --calendar-card-accent-ink: var(--primary-text-color);
+  }
+
+  .event.over-tints:is(.month-tint-name, .month-tint-beside) .own-color {
+    --calendar-card-title-ink: var(--primary-text-color);
   }
 
   .month-tint-name.at-foot {

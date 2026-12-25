@@ -15,6 +15,12 @@ import type * as Types from '../config/types';
 /** The most lines a week draws one above the other, where ranges overlap. */
 export const TINT_LINES = 2;
 
+/**
+ * The most washes a day draws one over the other. Each moves the ground a name and a line are read
+ * on further from the card's, and these hold their contrast over three.
+ */
+export const TINT_WASHES = 3;
+
 /** How many days a name reads well on; more of them make no place better. */
 const NAME_DAYS = 2;
 
@@ -25,11 +31,20 @@ export interface MonthTint {
   readonly placement: Grid.BannerPlacement;
   /** Which line at the week's foot is its own, from 0; past {@link TINT_LINES} it draws none. */
   readonly lane: number;
+  /** Whether another range tints one of its days too. */
+  readonly shared: boolean;
 }
 
 /** Where a range's name stands: on a line under the dates, or beside the date of one of its days. */
 export type TintName =
-  | { readonly on: 'line'; readonly line: number; readonly column: number; readonly span: number }
+  | {
+      readonly on: 'line';
+      readonly line: number;
+      /** How many lines it takes from there: more than one in larger text. */
+      readonly lines: number;
+      readonly column: number;
+      readonly span: number;
+    }
   | { readonly on: 'date'; readonly column: number };
 
 /**
@@ -67,7 +82,17 @@ function withLanes(runs: ReadonlyArray<Grid.BannerRun>): MonthTint[] {
       rows: 1,
     })),
   );
-  return runs.map(({ event, placement }, index) => ({ event, placement, lane: lanes[index] }));
+  return runs.map(({ event, placement }, index) => ({
+    event,
+    placement,
+    lane: lanes[index],
+    shared: runs.some(
+      (run) =>
+        run.placement !== placement &&
+        run.placement.columnIndex < placement.columnIndex + placement.span &&
+        placement.columnIndex < run.placement.columnIndex + run.placement.span,
+    ),
+  }));
 }
 
 /**
@@ -93,7 +118,7 @@ export function weekTints(
 
 /**
  * A narrow month week's ranges, from the days as the Day List lists them, which split an event into
- * its days: the same event on touching days is one range.
+ * its days: the same event on touching days is one range, while the same calendars hold it.
  *
  * @param days - Each day's events, as the day model lists them
  * @param starts - Local midnights of the same days
@@ -110,7 +135,8 @@ export function narrowTints(
         (run) =>
           run.to === column - 1 &&
           run.event._entityId === event._entityId &&
-          run.event._source === event._source,
+          run.event._source === event._source &&
+          Grid.contributorsOf(run.event) === Grid.contributorsOf(event),
       );
       if (open) open.to = column;
       else runs.push({ event, from: column, to: column });
@@ -138,8 +164,12 @@ export function narrowTints(
 export interface TintRoom {
   /** Lines that fit under a date. */
   readonly capacity: number;
-  /** How many to-dos each day has to draw, by column. */
-  readonly todos: readonly number[];
+  /** The lines each day's to-dos hold, by column. */
+  readonly todos: ReadonlyArray<ReadonlySet<number>>;
+  /** How many lines each range's name takes in its calendar's text size. */
+  readonly linesOf: (tint: MonthTint) => number;
+  /** How many lines high a name beside a date may be: what the date's row holds. */
+  readonly dateLines: number;
   /** Whether the start of each day's date line is free, by column. */
   readonly dateFree: readonly boolean[];
 }
@@ -148,7 +178,8 @@ export interface TintRoom {
  * Where a week's ranges write their names, each inside its own days: on the lowest line with two
  * free days beside each other, so it stands on its line at the week's foot; else on the lowest with
  * one; else beside a date. Null where all of that is taken. A day's events and to-dos are placed
- * first, and a name takes only what they leave. The shortest range chooses first, as it has the
+ * first, and a name takes only what they leave, whole: one in larger text needs as many lines beside
+ * each other as it is tall. The shortest range chooses first, as it has the
  * fewest places: a holiday inside a break keeps the foot of its day.
  *
  * @param tints - The week's ranges
@@ -159,7 +190,7 @@ export interface TintRoom {
 export function tintNames(
   tints: ReadonlyArray<MonthTint>,
   layout: MonthWeekLayout,
-  { capacity, todos, dateFree }: TintRoom,
+  { capacity, todos, linesOf, dateLines, dateFree }: TintRoom,
 ): Array<TintName | null> {
   const free = layout.days.map((day, column) => {
     const lines = new Set(Array.from({ length: capacity - (day.more ? 1 : 0) }, (_, line) => line));
@@ -167,16 +198,19 @@ export function tintNames(
       if (!visible || !covers(item, column)) continue;
       for (let at = line; at < line + tall; at++) lines.delete(at);
     }
+    for (const track of todos[column]) lines.delete(track);
     return lines;
   });
   const dates = [...dateFree];
-  const isFree = (line: number, column: number) =>
-    free[column].has(line) && free[column].size > todos[column];
 
-  const nameOf = ({ placement: { columnIndex: from, span } }: MonthTint): TintName | null => {
+  const nameOf = (tint: MonthTint): TintName | null => {
+    const { columnIndex: from, span } = tint.placement;
+    const tall = linesOf(tint);
+    const isFree = (line: number, column: number) =>
+      Array.from({ length: tall }, (_, index) => line + index).every((at) => free[column].has(at));
     const columns = Array.from({ length: span }, (_, index) => from + index);
     let best: { line: number; column: number; span: number } | undefined;
-    for (let line = capacity - 1; line >= 0; line--) {
+    for (let line = capacity - tall; line >= 0; line--) {
       let run = 0;
       for (const column of columns) {
         run = isFree(line, column) ? run + 1 : 0;
@@ -191,10 +225,11 @@ export function tintNames(
     }
     if (best) {
       for (let column = best.column; column < best.column + best.span; column++) {
-        free[column].delete(best.line);
+        for (let at = best.line; at < best.line + tall; at++) free[column].delete(at);
       }
-      return { on: 'line', ...best };
+      return { on: 'line', lines: tall, ...best };
     }
+    if (tall > dateLines) return null;
     const column = columns.find((each) => dates[each]);
     if (column === undefined) return null;
     dates[column] = false;

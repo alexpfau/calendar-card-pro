@@ -271,6 +271,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   215: ['aeb7eaedc85fec6b'],
   // A day's date stays whole over the lanes that scroll under it (backlog item 773).
   216: ['cc206bcb281312ac'],
+  // A month day's to-dos say which lines they hold, and count a tinted day without a name (item 781).
+  217: ['f0a32cd20253d9e3'],
 };
 
 describe('the kit version', () => {

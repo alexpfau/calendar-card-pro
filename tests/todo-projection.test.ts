@@ -2077,6 +2077,65 @@ describe('a wide month', () => {
       );
     })!;
 
+  /** A holiday on Friday, June 19, of a calendar that tints its days. */
+  const holiday = (extra: Record<string, unknown> = {}) => {
+    calendarEvents = [
+      {
+        calendar: ANNA,
+        summary: 'Holiday',
+        start: { date: '2026-06-19' },
+        end: { date: '2026-06-20' },
+      },
+    ];
+    // The second date takes the corner beside each date, so a name has the lines alone.
+    return {
+      entities: [{ entity: ANNA, day_tint: true }],
+      secondary_calendar: 'hebrew',
+      ...extra,
+    };
+  };
+  const onFriday = (count: number) =>
+    Array.from({ length: count }, (_, at) => pushed(`f${at}`, `Task ${at}`, { due: '2026-06-19' }));
+
+  it('gives a tinted day’s name no line its to-dos hold, one set larger all of its own', async () => {
+    // A list's to-dos take the size of the calendar it is linked to.
+    const tall = {
+      entities: [
+        { entity: ANNA, day_tint: true },
+        { entity: BEN, text_scale: 1.65 },
+      ],
+      todo_lists: [{ entity: CHORES, link_calendar: BEN }],
+    };
+    const card = await month(2, onFriday(1), holiday(tall));
+    expect($(card, '#month-todo-2026-06-19-0')!.style.gridRow).toBe('2 / span 2');
+    expect($(card, '#month-todo-2026-06-19-more')).toBeNull();
+    expect($(card, '.month-tint-name')).toBeNull();
+    // With a line to spare it stands there, under the to-do.
+    const roomy = await month(3, onFriday(1), holiday(tall));
+    expect($(roomy, '#month-todo-2026-06-19-0')!.style.gridRow).toBe('2 / span 2');
+    expect(text($(roomy, '.month-tint-name'))).toContain('Holiday');
+  });
+
+  it.each([
+    [4, '+10 more', 3],
+    [1, '+12', 1],
+  ])(
+    'counts a tinted day without room for its name in its to-dos’ own "+N", at %i lines',
+    async (capacity, said, drawn) => {
+      const card = await month(capacity, onFriday(12), holiday());
+      const more = $(card, '#month-todo-2026-06-19-more')!;
+      expect(text(more)).toBe(said);
+      expect(more.getAttribute('aria-label')).toContain(`1 event, ${12 - drawn} to-dos`);
+      expect($(card, '.month-tint-name, .month-tint-beside')).toBeNull();
+      expect($$(card, '[id^="month-todo-2026-06-19-"]').length).toBe(drawn + 1);
+      // Without the holiday the same to-dos stand on the same lines.
+      const plain = await month(capacity, onFriday(12), { ...holiday(), entities: [BEN] });
+      expect(text($(plain, '#month-todo-2026-06-19-more'))).toBe(
+        said.replace(/\d+/, (n) => String(Number(n) - 1)),
+      );
+    },
+  );
+
   it('follows board 11: hidden events count the rest, an exact fit takes the last line, a free track says "+N more"', async () => {
     const card = await month();
     // Thursday hides two events: its own "+N more" counts its to-dos too.
