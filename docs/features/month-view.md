@@ -59,7 +59,8 @@ In the visual editor it is **Opens In**, under **Modes** at the top of Month's W
 
 Viewers go from one to another with the
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date, which each
-device remembers. `month → modes` offers them fewer, and a single mode takes the button away:
+device remembers. `month → modes` offers them fewer. With `full_month` or `day_list` alone the button
+goes; with `weeks` alone it stays, for the number of weeks:
 
 ```yaml
 month:
@@ -435,8 +436,8 @@ beside it: a card from 720 to 865 pixels wide draws the narrow form while the si
 the wide form once it closes.
 
 - **Choosing a day:** a tap selects it, and a tap on the day already selected
-  [opens it](/features/actions#opening-a-day), as its name over the list does. A double tap only
-  selects. The month opens with its `start_date` selected, or today
+  [opens it](/features/actions#opening-a-day), as its name over the list does. On another day, a
+  double tap only selects it. The month opens with its `start_date` selected, or today
   for Tomorrow, Start of Week or no `start_date`. Paging to another month selects today where the
   heading's month holds it, and otherwise the 1st, and the home and
   [reset](/features/header-toolbar#resetting-the-card) buttons go back to the day the month

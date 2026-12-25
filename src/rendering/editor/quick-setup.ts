@@ -605,11 +605,10 @@ function withUnshown(
         : [path, monthOpensIn(read)];
     return monthModeOf(line) === opens && !saysScroll(line);
   };
-  return lay(
-    kept.filter(
-      ({ path }) => !path.includes(HELD) || (others.has(path.join('.')) && !ofOpened(path)),
-    ),
-  );
+  // A block among them, a mode's forecast, stands there whole, and its lines are kept one by one.
+  const isOther = (path: ReadonlyArray<string>) =>
+    path.some((_, at) => others.has(path.slice(0, at + 1).join('.')));
+  return lay(kept.filter(({ path }) => !path.includes(HELD) || (isOther(path) && !ofOpened(path))));
 }
 
 /**

@@ -584,6 +584,29 @@ describe('what a story does with a card written by hand', () => {
     );
   });
 
+  it('keeps a forecast each mode of Month has for itself, whole, on the card and full size', () => {
+    const forecast = { position: 'event', event: { show_temp: false }, later: { on: true } };
+    const month = {
+      mode: 'full_month',
+      weeks: { weather: forecast, scroll: 'auto', later: { on: true } },
+      day_list: { weather: forecast, event_gap: '7px', scroll: 'off', narrow_scroll: 'on' },
+    };
+    const opening = opened({
+      config_version: 8,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      weather: { entity: 'weather.home' },
+      view: 'month',
+      month,
+      overlay: { view: 'month', month },
+    });
+    const built = Profiles.toNested(
+      buildQuickSetupConfig(opening, initialAnswers(opening, 'simple_agenda', {})),
+    );
+    for (const surface of [built, built.overlay as Record<string, unknown>]) {
+      expect(surface.month).toMatchObject({ weeks: month.weeks, day_list: month.day_list });
+    }
+  });
+
   it.each(STORIES.map((story) => story.id))('says of %s every line that goes', (id) => {
     const { built, listed } = build(id);
     const lines = (from: unknown, path: string[] = []): Array<[string, unknown]> =>

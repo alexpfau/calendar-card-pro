@@ -133,6 +133,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.on_calendar': '{label} on {name}',
   'audit.on_list': '{label} on {name}',
   'audit.same': 'Same as the Default',
+  'audit.start_left_out': 'Viewers Can Pick leaves it out, so Month opens in {mode}',
   'audit.inactive': 'Not in Use until {when}',
   'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
@@ -1155,6 +1156,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // layout the card opens in is always offered, and a switcher of one layout is not drawn.
   'chip.kept_starting': 'Starting Layout',
   'chip.kept_second': 'Switcher Needs Two',
+  'chip.kept_narrow': 'Narrow Start',
   // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',
@@ -1715,7 +1717,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.modes': 'Viewers Can Pick',
   'month.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'month.modes.helper':
-    'What the button beside the date offers. With only the mode Month opens in, that button goes.',
+    'What the button beside the date offers. With only Full Month or only Day List, that button goes. With only Weeks, it still sets how many weeks show.',
+  'month.modes.narrow': 'A narrow card opens in {mode}, so viewers can always pick it there.',
   'month.weeks': 'Weeks Shown',
   'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
   'month.scroll': 'Scroll Through Dates',

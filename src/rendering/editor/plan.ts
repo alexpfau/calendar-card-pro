@@ -288,6 +288,21 @@ export const MONTH_DAY_LIST_ENTRY_OPTIONS: ReadonlySet<string> = new Set([
  */
 export const MONTH_WIDE_ONLY_OPTIONS: ReadonlySet<string> = new Set(['multiday_banners']);
 
+/**
+ * The options a mode of Month never reads from its own block, though its layout has them: nothing in
+ * the Day List draws a Wide Month's day, and Weeks stands beside no list that scrolls.
+ */
+export const MONTH_UNREAD_IN_MODE: Readonly<Record<string, ReadonlyArray<string>>> = {
+  full_month: [],
+  weeks: ['scroll'],
+  day_list: [
+    ...MONTH_WIDE_ONLY_OPTIONS,
+    'min_day_width',
+    'cell_event_font_size',
+    'cell_time_font_size',
+  ],
+};
+
 /** A calendar's options Month reads in the Wide Month's days alone ({@link MONTH_WIDE_ONLY_OPTIONS}). */
 export const MONTH_WIDE_ONLY_ENTRY_OPTIONS: ReadonlySet<string> = new Set(['multiday_banners']);
 

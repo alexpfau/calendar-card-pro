@@ -1478,7 +1478,8 @@ export class MonthController {
   pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
     const last = this._pressedLast;
     const at = Date.now();
-    this._pressedLast = { day: timestamp, at };
+    // A key's or a reader's press is no half of a double tap.
+    if (!keyboard) this._pressedLast = { day: timestamp, at };
     const again =
       !keyboard &&
       this.listsMonthDay &&

@@ -185,6 +185,7 @@ import * as DayLine from '../../config/day-line';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
+import { spelledOut } from '../../config/v8/resolve';
 import * as ViewConfig from '../../config/view';
 import { resolveAvatar } from '../../rendering/avatar-shape';
 import { holdPicture, settlePictures } from '../../rendering/picture';
@@ -4551,7 +4552,8 @@ export class CalendarCardProEditor extends LitElement {
       config: Readonly<Types.Config>,
     ): ReadonlyArray<Audit.AuditLine> =>
       Audit.monthModeLines({ raw, config, entryKeys: [] }).filter(
-        (line) => line.field !== undefined,
+        ({ field, path: [, , mode, key] }) =>
+          field !== undefined && !Plan.MONTH_UNREAD_IN_MODE[mode].includes(key),
       ),
   );
 
@@ -7058,6 +7060,7 @@ export class CalendarCardProEditor extends LitElement {
             warning:
               line.unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
           }),
+          ...this._startWarning(line, ctx),
           remove: {
             label: t('reset.remove'),
             name: t('history.remove', { name: label }),
@@ -7116,6 +7119,16 @@ export class CalendarCardProEditor extends LitElement {
           ? t('value.from_yaml', { value: String(line.value) })
           : this._auditWord(field, line.value, ctx);
     return { label, value };
+  }
+
+  /** What Month opens in where the mode a line names is one viewers can't pick, as its warning. */
+  private _startWarning(
+    { applies }: Pick<Audit.AuditLine, 'applies'>,
+    ctx: SchemaCtx,
+  ): { warning?: string } {
+    if (applies === undefined) return {};
+    const mode = this._string(ctx, `month.start.option.${String(applies)}.label`);
+    return { warning: this._string(ctx, 'audit.start_left_out', { mode }) };
   }
 
   /**
@@ -8738,6 +8751,8 @@ export class CalendarCardProEditor extends LitElement {
     const workspace = ctx.workspace ?? ctx.view;
     const all = this._formDataFor(this._config!, workspace, this._pending);
     const { modes, start } = all.month as { modes: string[]; start: string };
+    const narrow = LayoutLines.narrowMonthStart(this._rawConfig);
+    const isNarrow = (mode: string) => mode === narrow && mode !== start;
     const name = fieldLabel(field, ctx.language);
     return ChipsView.qualifier({
       qualifies: field.id,
@@ -8748,14 +8763,26 @@ export class CalendarCardProEditor extends LitElement {
       choices: ViewConfig.MONTH_DEFAULTS.modes.map((mode) => ({
         value: mode,
         label: this._string(ctx, `month.start.option.${mode}.label`),
-        checked: mode === start || modes.includes(mode),
-        kept: mode === start ? this._string(ctx, 'month.start') : undefined,
+        checked: mode === start || mode === narrow || modes.includes(mode),
+        kept:
+          mode === start
+            ? this._string(ctx, 'month.start')
+            : isNarrow(mode)
+              ? this._string(ctx, 'chip.kept_narrow')
+              : undefined,
+      })),
+      notes: ViewConfig.MONTH_DEFAULTS.modes.filter(isNarrow).map((mode) => ({
+        text: this._string(ctx, 'month.modes.narrow', {
+          mode: this._string(ctx, `month.start.option.${mode}.label`),
+        }),
       })),
       line: show?.line,
       onPick: (mode) => {
-        const next = modes.includes(mode)
+        const picked = modes.includes(mode)
           ? modes.filter((each) => each !== mode)
           : [...modes, mode];
+        // A list written now offers the narrow start at every width, as its checkbox says.
+        const next = narrow === undefined ? picked : [...new Set([...picked, narrow])];
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
@@ -18374,7 +18401,7 @@ export class CalendarCardProEditor extends LitElement {
   private _auditWord(field: IndexedField, value: unknown, ctx: SchemaCtx): string {
     const word = Summary.wordValue(
       field,
-      this._throughMode(field, value),
+      this._throughMode(field, spelledOut(field.node.name, value)),
       ctx.language,
       this._describe,
     );
@@ -18589,6 +18616,7 @@ export class CalendarCardProEditor extends LitElement {
         ...(unused !== undefined && {
           warning: unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
         }),
+        ...this._startWarning(line, ctx),
       });
     }
     if (line.profileHeld && (group.kind === 'entry' || group.kind === 'todo_list')) {
@@ -18764,6 +18792,7 @@ export class CalendarCardProEditor extends LitElement {
             when: whenText(line.inactive.gate, data, ctx.language, labelOf) ?? '',
           })
         : undefined,
+      ...this._startWarning(line, ctx),
       menu: {
         name: t('summary.pair', { label: named, value }),
         stripName: this._string(ctx, 'calendars.actions', { name: named }),

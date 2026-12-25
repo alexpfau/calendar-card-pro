@@ -388,11 +388,13 @@ describe('the start and the switcher’s list', LONG, () => {
       mode: 'day_list',
       scroll: 'off',
     });
-    // A list says what viewers can pick, not what it opens in, and a mode it leaves out opens nothing.
+    // A list alone says what viewers can pick, not what it opens in; a mode it leaves out opens
+    // another.
     const startOf = (lines: Raw) => (toViews(month(lines)).month as Raw | undefined)?.start;
     expect(startOf({ modes: ['weeks'] })).toBeUndefined();
     expect(startOf({ mode: 'day_list' })).toBe('day_list');
-    expect(startOf({ mode: 'weeks', modes: ['full_month'] })).toBeUndefined();
+    expect(startOf({ mode: 'weeks', modes: ['full_month'] })).toBe('month');
+    expect(startOf({ mode: 'future' })).toBeUndefined();
   });
 
   it('writes the modes viewers can pick, and goes on opening where it did', () => {

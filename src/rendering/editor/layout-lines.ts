@@ -259,8 +259,37 @@ function startOf(own: Raw, drawn: Raw): string | undefined {
   const mode = at(own, ['month', 'mode']);
   if (mode === undefined) return undefined;
   const { opens } = layoutModes(drawn, 'month');
-  if (opens === 'full_month') return mode === 'full_month' ? 'month' : undefined;
-  return START_OF[opens as 'weeks' | 'day_list'];
+  if (opens === 'full_month' && !(modesOf('month') as unknown[]).includes(mode)) return undefined;
+  return START_OF[opens as keyof typeof START_OF];
+}
+
+/**
+ * The mode a surface writes for Month, in its page's word, where that isn't the one it opens in: one
+ * its `modes` leaves out.
+ *
+ * @param surface - The card or `overlay` as the working form holds it
+ * @returns What is written, or undefined where Month opens in it, or nothing is
+ */
+export function unopenedStart(surface: Raw): unknown {
+  const mode = at(surface[HELD], ['month', 'mode']);
+  const written = START_OF[mode as keyof typeof START_OF] ?? mode;
+  const { start } = block(surface.month);
+  return mode === undefined || start === undefined || written === start ? undefined : written;
+}
+
+/**
+ * The mode a narrow card opens Month in, in its page's word, where `narrow` names one: always
+ * offered there.
+ *
+ * @param raw - The working form
+ * @returns The mode, or undefined where a narrow card opens in no mode of Month's own
+ */
+export function narrowMonthStart(raw: Raw): string | undefined {
+  const narrow = block(raw.narrow);
+  const mode = modesOf('month').find((each) => each === narrow.mode);
+  return narrow.view === 'month' && mode !== undefined
+    ? START_OF[mode as keyof typeof START_OF]
+    : undefined;
 }
 
 /**
@@ -457,7 +486,11 @@ function picking(own: Raw, drawnBy: (own: Raw) => Raw, wanted: unknown): Block {
     ...before.filter((mode) => !isMode(mode) || isPicked(mode)),
     ...all.filter((mode) => isPicked(mode) && !before.includes(mode)),
   ];
-  const every = all.every(isPicked) && at(drawnBy(unwritten), ['month', 'modes']) === undefined;
+  // Every mode is what nothing written offers, but for a member the editor doesn't know.
+  const every =
+    all.every(isPicked) &&
+    before.every(isMode) &&
+    at(drawnBy(unwritten), ['month', 'modes']) === undefined;
   const out = every ? unwritten : withLine(own, ['month', 'modes'], modes);
   // A list that left out the mode Month opens in by default said where it opens; it goes on there.
   return layoutModes(drawnBy(out), 'month').opens === opens
@@ -696,11 +729,12 @@ function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boo
   if (!same(modes ?? null, offered ?? null) && at(lines, ['agenda', 'modes']) === undefined) {
     lines = withLine(lines, ['agenda', 'modes'], offered ?? modesOf('agenda'));
   }
-  // The mode of Month full size is written to open in stays offered there, too.
+  // The mode of Month full size is written to open in stays offered there, too, where the card's list
+  // offered it until now.
   const opened = at(lines, ['month', 'mode']);
   const mode = modesOf('month').find((each) => each === opened);
-  const held = heldBy(lines);
-  if (mode !== undefined && layoutModes(held, 'month').offered.includes(mode)) {
+  const offers = (over: Raw) => layoutModes(over, 'month').offered.includes(mode!);
+  if (mode !== undefined && offers(heldBy(lines)) && !offers(drawnOver(card)(lines))) {
     lines = alsoOffering(lines, drawnOver(card), 'month', mode);
   }
   // A line for one mode beats one for all of Agenda, wherever each stands.
@@ -860,7 +894,10 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
   const lines = view === 'month' ? sharedMonth(layoutsOf(config)) : layoutsOf(config);
   const { layout } = OLD_BLOCKS[view].place;
   if (path[0] === 'start') return [layoutModes(lines, layout).opens];
-  if (path[0] === 'modes') return [layoutModes(lines, layout).offered];
+  // A list says which mode opens as well, where no line names it.
+  if (path[0] === 'modes') {
+    return [at(lines, [layout, 'modes']) ?? null, layoutModes(lines, layout).opens];
+  }
   // The count of weeks is Weeks' alone.
   const modes = path[0] === 'weeks' ? (['weeks'] as const) : modesOf(layout);
   return modes.map((mode) => {

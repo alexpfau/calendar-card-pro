@@ -60,9 +60,13 @@ offers, **Weeks Shown** is how many [coming weeks](/features/month-view#the-comi
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
 through every day.
 
+The mode Month opens in always stays checked under Viewers Can Pick, and so does the one a
+narrow card opens in, marked **Narrow Start**.
+
 Month's pages show and edit the value its three modes share. A mode can have one of its own in YAML,
 such as `month → day_list → event_gap`. The setting then says so under it, "Day List Has Its Own:
-4px", with a **Remove** that takes that line alone.
+4px", with a **Remove** that takes that line alone. A line that does nothing in its mode, such as
+`month → day_list → min_day_width`, stands under Stored Settings only.
 
 A tap on
 an event opens its details; to change that, choose another action under **Event Tap Action** on

@@ -25,7 +25,14 @@ import {
 import { FULL_SIZE_KEY, FULL_SIZE_PATHS } from './full-size';
 import type { Gate, Prereq } from './gates';
 import type { SelectOption, SelectorSchema } from './ha-form';
-import { HELD, type START_OF, monthModeOf, otherLines, yamlLine } from './layout-lines';
+import {
+  HELD,
+  type START_OF,
+  monthModeOf,
+  otherLines,
+  unopenedStart,
+  yamlLine,
+} from './layout-lines';
 import type { PageId } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
 import { OWNER } from './profiles';
@@ -56,6 +63,8 @@ export interface AuditLine {
   readonly field?: FieldId;
   /** A line the editor owns with no one field: Card Displays, a toolbar's own buttons. */
   readonly page?: PageId | 'overview';
+  /** What applies in its place, for the mode Month opens in where `modes` leaves out the one written. */
+  readonly applies?: unknown;
   /** Stored but not in use: the gate holding it back. */
   readonly inactive?: { readonly gate: Gate; readonly unmet: Prereq };
   /**
@@ -508,7 +517,10 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   groups.push({ kind: 'agenda', workspace: 'list', lines: shared });
   for (const [block, view] of blocks) {
     const held = raw[block];
-    const own = isConfigBlock(held) ? walk(held, [block], view) : [];
+    const own = (isConfigBlock(held) ? walk(held, [block], view) : []).map((line) => {
+      const written = line.path.join('.') === 'month.start' ? unopenedStart(raw) : undefined;
+      return written === undefined ? line : { ...line, value: written, applies: line.value };
+    });
     // Month's own, then what is written for one of its modes.
     const lines =
       view === 'month' ? [...own, ...ofModes.filter((line) => line.field !== undefined)] : own;
@@ -608,6 +620,7 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
         path: line.path,
         text: line.text,
         value: line.value,
+        ...(line.applies !== undefined && { applies: line.applies }),
         alsoForFullSize: {
           field: line.field,
           view: line.view,

@@ -70,15 +70,12 @@ describe('a setting of Month’s', () => {
       const month = {
         mode,
         scroll: 'on',
-        weeks: { scroll: 'auto', event_gap: '3px' },
+        weeks: { event_gap: '3px' },
         day_list: { scroll: 'off', event_gap: '10px' },
       };
       const editor = await on(card(month), SCROLL);
       expect(valueOf(editor, SCROLL)).toBe('on');
-      expect(notes(editor, SCROLL)).toEqual([
-        'Weeks Has Its Own: Automatic Remove',
-        'Day List Has Its Own: Off Remove',
-      ]);
+      expect(notes(editor, SCROLL)).toEqual(['Day List Has Its Own: Off Remove']);
       await changeField(editor, SCROLL, 'auto');
       expect(valueOf(editor, SCROLL)).toBe('auto');
       const rest = { mode, weeks: month.weeks, day_list: month.day_list };
@@ -155,6 +152,54 @@ describe('Stored Settings', () => {
     });
   });
 
+  it('shows the mode as written, and what Month opens in where its list leaves that out', async () => {
+    const lists = { mode: 'weeks', modes: ['day_list', 'full_month'] };
+    const editor = await mountEditor(
+      card(lists, { overlay: { view: 'month', month: { ...lists, modes: ['full_month'] } } }),
+    );
+    await press(editor, '[data-focus="more:audit"]');
+    const said = (path: string) => text($(editor, `[data-audit="${path}"]`));
+    expect(said('month.mode')).toContain('Weeks');
+    expect(said('month.mode')).toContain(
+      'Viewers Can Pick leaves it out, so Month opens in Day List',
+    );
+    expect(said('overlay.month.mode')).toContain('Weeks');
+    expect(said('overlay.month.mode')).toContain('so Month opens in Full Month');
+  });
+
+  it('reads a bare on or off as the word it is', async () => {
+    const editor = await on(card({ scroll: true, day_list: { scroll: false } }), SCROLL);
+    expect(notes(editor, SCROLL)).toEqual(['Day List Has Its Own: Off Remove']);
+    await press(editor, '[data-focus="back"]').catch(() => undefined);
+    const audit = await mountEditor(card({ scroll: true, day_list: { scroll: false } }));
+    await press(audit, '[data-focus="more:audit"]');
+    const said = (path: string) => text($(audit, `[data-audit="${path}"]`));
+    expect(said('month.scroll')).toContain('Also on shorter cards');
+    expect(said('month.day_list.scroll')).toContain('Off');
+    await changeField(audit, 'card:title' as FieldId, 'Home');
+    expect(lastConfig(audit)!.month).toEqual({ scroll: true, day_list: { scroll: false } });
+  });
+
+  it('lists a line that does nothing in its mode here alone, and claims nothing beside its setting', async () => {
+    const month = {
+      weeks: { scroll: 'on' },
+      day_list: { min_day_width: 200, cell_event_font_size: '20px', multiday_banners: false },
+    };
+    const editor = await mountEditor(card(month));
+    await press(editor, '[data-focus="more:audit"]');
+    for (const [mode, lines] of Object.entries(month)) {
+      for (const key of Object.keys(lines)) {
+        expect($(editor, `[data-audit="month.${mode}.${key}"]`), key).not.toBeNull();
+      }
+    }
+    for (const id of [SCROLL, 'layout:month.min_day_width' as FieldId]) {
+      await editLayout(editor, 'month');
+      await openPageOf(editor, id);
+      expect(notes(editor, id)).toEqual([]);
+      expect($(editor, '[data-focus^="remove-mode:"]')).toBeNull();
+    }
+  });
+
   it('says nothing of a mode nobody wrote where a list alone says what Month opens in', async () => {
     const editor = await mountEditor(card({ modes: ['day_list'] }));
     await press(editor, '[data-focus="more:audit"]');
@@ -191,5 +236,80 @@ describe('Viewers Can Pick', () => {
     expect(boxes(editor).map(([, checked]) => checked)).toEqual([true, true, false]);
     await press(editor, `[data-focus="reset:${MODES}"]`);
     expect(lastConfig(editor)!.month).toEqual({ mode: 'weeks' });
+  });
+
+  const box = (mode: string) => `[data-setting="${MODES}"] input[data-value="${mode}"]`;
+
+  it.each([
+    [{ modes: ['weeks', 'day_list'] }, { mode: 'weeks' }, 'week'],
+    [{ modes: ['day_list', 'weeks'] }, { mode: 'day_list' }, 'day_list'],
+    [
+      { modes: ['weeks', 'day_list'], weeks: { count: 2 }, event_gap: '3px' },
+      { mode: 'weeks', weeks: { count: 2 }, event_gap: '3px' },
+      'week',
+    ],
+    // A mode the editor doesn't know stays where it was.
+    [
+      { modes: ['weeks', 'day_list', 'future'] },
+      { mode: 'weeks', modes: ['weeks', 'day_list', 'future', 'full_month'] },
+      'week',
+    ],
+    [
+      { mode: 'day_list', modes: ['weeks', 'day_list', 'future'] },
+      { mode: 'day_list', modes: ['weeks', 'day_list', 'future', 'full_month'] },
+      'day_list',
+    ],
+  ])('leaves the start alone as the last mode is checked: %j', async (month, saved, start) => {
+    const editor = await on(card(month), MODES);
+    await press(editor, box('month'));
+    expect(lastConfig(editor)!.month).toEqual(saved);
+    const again = await on(structuredClone(lastConfig(editor)), MODES);
+    for (const each of [editor, again]) {
+      await openPageOf(each, START);
+      expect(valueOf(each, START)).toBe(start);
+    }
+  });
+
+  it('keeps the mode a narrow card opens in, and says why', async () => {
+    const narrow = { view: 'month', mode: 'weeks', below: 900 };
+    const editor = await on(card({}, { narrow }), MODES);
+    expect(boxes(editor)).toEqual([
+      ['month', true, 'Full Month, Opens In'],
+      ['week', true, 'Weeks, Narrow Start'],
+      ['day_list', true, null],
+    ]);
+    expect(text(setting(editor, MODES))).toContain(
+      'A narrow card opens in Weeks, so viewers can always pick it there.',
+    );
+    const before = lastConfig(editor);
+    await press(editor, box('week'));
+    expect([boxes(editor)[1][1], lastConfig(editor)]).toEqual([true, before]);
+    await press(editor, box('day_list'));
+    expect(lastConfig(editor)!.month).toEqual({ modes: ['full_month', 'weeks'] });
+    // One the list already leaves out joins it with the next change.
+    const listed = await on(card({ modes: ['full_month'] }, { narrow }), MODES);
+    expect(boxes(listed)[1][1]).toBe(true);
+    await press(listed, box('day_list'));
+    expect(lastConfig(listed)!.month).toBeUndefined();
+  });
+
+  it('writes nothing into full size’s own list as something else changes', async () => {
+    for (const modes of [[], ['future'], ['full_month']]) {
+      for (const mode of ['weeks', 'day_list']) {
+        const overlay = { view: 'month', month: { mode, modes } };
+        const editor = await mountEditor(card({ event_gap: '3px' }, { overlay }));
+        await changeField(editor, 'card:title' as FieldId, 'Home');
+        expect(lastConfig(editor)).toMatchObject({ title: 'Home', overlay });
+        expect(lastConfig(editor)!.overlay).toEqual(overlay);
+      }
+    }
+    // The card's own list, which full size takes, still leaves it the mode it opens in.
+    const overlay = { view: 'month', month: { mode: 'weeks' } };
+    const editor = await on(card({}, { overlay }), MODES);
+    await press(editor, box('week'));
+    expect(lastConfig(editor)!.overlay).toEqual({
+      view: 'month',
+      month: { mode: 'weeks', modes: ['full_month', 'day_list', 'weeks'] },
+    });
   });
 });

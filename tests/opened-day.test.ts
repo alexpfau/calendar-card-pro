@@ -150,6 +150,23 @@ describe('a press on a day', () => {
       expect(card.day()).toBe('2026-03-16');
     });
 
+    it('runs what it is set to on the first tap of two, once', async () => {
+      const go = { action: 'navigate', navigation_path: '/trip/{date}' };
+      const card = await narrow({ day_tap_action: go });
+      await card.pressDate(16);
+      await card.pressDate(16);
+      expect(card.actions()).toHaveLength(1);
+    });
+
+    it('takes no key for the first half of a double tap', async () => {
+      const card = await narrow({});
+      card.date(16).focus();
+      await card.key('Enter');
+      expect(card.day()).toBeNull();
+      await card.pressDate(16);
+      expect(card.day()).toBe('2026-03-16');
+    });
+
     it('does nothing where the author turned a day’s tap off', async () => {
       const card = await narrow({ day_tap_action: { action: 'none' } });
       await card.pressDate(19);
