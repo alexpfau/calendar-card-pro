@@ -408,6 +408,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.summary-date::before, .summary-date::after':
     'invisible copies of the weekdays and months, which keep their room in every date',
   '.summary-date:not(.names-month) > .month': 'a month read out with its date, never drawn',
+  '.summary-snippet .calendar-label:not(.label-emoji)':
+    'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
   '.day-facts': 'an opened day’s forecast, week and second date, no event text',
   '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",

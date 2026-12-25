@@ -259,6 +259,8 @@ describe('the rewrite', () => {
       // An event a drag carries in Grid, drawn over the now line.
       'data-lifted',
       'data-list-head',
+      // On a Summary's line while its snippets are measured.
+      'data-measured',
       'data-month',
       'data-move-origin',
       'data-narrow',
