@@ -490,8 +490,11 @@ function stubLayout(): void {
     const classes = this.classList;
 
     if (classes.contains('toolbar-heading')) return box(0, rowEnd);
-    if (classes.contains('toolbar-month') || classes.contains('toolbar-month-probe')) {
-      return box(monthStart, monthStart + layout.probe);
+    if (classes.contains('toolbar-month')) return box(monthStart, monthStart + layout.probe);
+    if (classes.contains('toolbar-month-probe')) {
+      // The month in full, then short, then short without its year.
+      const form = [...this.parentElement!.children].indexOf(this);
+      return box(monthStart, monthStart + layout.probe * (1 - form / 4));
     }
     if (classes.contains('date-navigation')) return box(arrowsStart, arrowsStart + arrows);
     if (classes.contains('toolbar-legend')) return box(laneStart, laneEnd);
@@ -1248,7 +1251,8 @@ describe('chips too wide for the heading row', () => {
     };
     expect(chips(card)).toHaveLength(3);
 
-    layout.probe = 560;
+    // Wide in its short form too.
+    layout.probe = 720;
     day.openDay(new Date(2026, 5, 17));
     await settle(card);
     expect([chips(card).length, legendButton(card) !== null]).toEqual([0, true]);
