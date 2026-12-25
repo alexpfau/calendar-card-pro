@@ -1150,6 +1150,25 @@ export const monthStyles: CSSResult = css`
     min-width: 0;
   }
 
+  /* Forced colors take every fill away, and the small weeks are little else: a capsule keeps its
+     calendars' colors, the day selected takes the system's own pair and today a frame. */
+  @media (forced-colors: active) {
+    .month-narrow-marks {
+      forced-color-adjust: none;
+    }
+
+    .month-narrow .month-date > .day.today-tile {
+      outline: 1px solid CanvasText;
+    }
+
+    .month-narrow .month-day.month-selected .month-date > .day {
+      forced-color-adjust: none;
+      background: Highlight !important;
+      color: HighlightText !important;
+      outline: none;
+    }
+  }
+
   /* The week number, centered in its gutter beside its week, the current week's at full
      strength. */
   .month-narrow .month-week-number {
