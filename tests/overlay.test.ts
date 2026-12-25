@@ -990,6 +990,19 @@ describe('closing the overlay', () => {
     expect(overlay!.shadowRoot!.querySelector('dialog')!.open).toBe(false);
   });
 
+  it('closes over a page navigated to from inside it, and not for a change on its own', async () => {
+    await open(await mount());
+    const here = location.href;
+    window.dispatchEvent(new CustomEvent('location-changed'));
+    await settle();
+    expect(closed).toBe(0);
+    history.pushState(null, '', '/elsewhere');
+    window.dispatchEvent(new CustomEvent('location-changed'));
+    history.replaceState(null, '', here);
+    await settle();
+    expect(closed).toBe(1);
+  });
+
   it('closes for `back` inside it, rather than leaving the page', async () => {
     const back = vi.spyOn(window.history, 'back');
     const opened = await open(await mount({ hold_action: { action: 'back' } }));

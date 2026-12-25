@@ -27,6 +27,7 @@ import type { PagesController } from './pages-controller';
 import * as Toolbar from './toolbar';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
 import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
@@ -106,6 +107,8 @@ export interface OpenedDayHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
+  /** Whether this is the card opened full size, a dialog of Home Assistant's. */
+  inFullSize(): boolean;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
@@ -216,6 +219,27 @@ export class OpenedDayController {
   /** The page the view came back to, which its range names with the view until it is turned. */
   private _returned: { readonly page: string | null; readonly view: string } | null = null;
 
+  /** The day closed last, which the browser's Forward opens again. */
+  private _last: Date | null = null;
+
+  /** Whether the day still has to be told to the browser's history, once the card is on the page. */
+  private _owesEntry = false;
+
+  /** This card's day, to the browser's history (`day-history.ts`). */
+  readonly inHistory: HistoryDay = {
+    isConnected: () => this._host.isConnected(),
+    inFullSize: () => this._host.inFullSize(),
+    dialogLevels: () => handsDialogLevels(this._host.hass()?.config?.version),
+    showAgain: () => {
+      if (!this.dayIsOpen && this._last) this._open(this._last, false);
+    },
+    hide: () => {
+      // A card off the page has nothing to go back to: it only lets go of its day.
+      if (this._host.isConnected()) this._leave(false);
+      else this._close();
+    },
+  };
+
   /** The address of the page the day was opened on. */
   private _at = '';
 
@@ -309,6 +333,13 @@ export class OpenedDayController {
       this.showDay(day);
       return;
     }
+    this._open(day, keyboard);
+    // Before the first of what follows waits for anything: on the press itself.
+    void dayHistory.opened(this.inHistory);
+  }
+
+  /** Opens a day, on a press or as the browser comes back to its entry. */
+  private _open(day: Date, keyboard: boolean): void {
     const key = FormatUtils.getLocalDateKey(day);
     const card = this._card;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
@@ -352,8 +383,9 @@ export class OpenedDayController {
    * @param day - Any moment of the day
    */
   continueDay(day: Date): void {
-    this.openDay(day, true);
+    this._open(day, true);
     this._focus = null;
+    this._owesEntry = true;
   }
 
   /**
@@ -362,13 +394,19 @@ export class OpenedDayController {
    * @param keyboard - Whether a key asked for it
    */
   leaveDay(keyboard = false): void {
-    const day = this.dropDay();
-    if (!day) return;
+    if (this._leave(keyboard)) dayHistory.closed(this.inHistory);
+  }
+
+  /** Goes back, drawn first: what the browser's history owes for it is the caller's. */
+  private _leave(keyboard: boolean): boolean {
+    const day = this._close();
+    if (!day) return false;
     this._host.queueArrival();
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     // The view's own controls are under the finger now, the month's name first.
     if (!keyboard) this._unguard = guardPress(this._host.renderRoot());
+    return true;
   }
 
   /**
@@ -378,8 +416,18 @@ export class OpenedDayController {
    * @returns The day on screen, whatever day still loads, or null where none was open
    */
   dropDay(): Date | null {
+    const day = this._close();
+    // One the browser went back from may still be come forward to; it is over now.
+    dayHistory.closed(this.inHistory);
+    this._last = null;
+    return day;
+  }
+
+  /** Lets go of the day drawn. */
+  private _close(): Date | null {
     const day = this.dayDrawn;
     if (!day) return null;
+    this._last = day;
     this._asked = this._drawn = this._held = this._placed = this._focus = this._config = null;
     this._release();
     this._unguard?.();
@@ -1098,10 +1146,12 @@ export class OpenedDayController {
 
   /**
    * Lets go of the page's keys as the card leaves it. The day stays for a card put back on the page,
-   * as one is that Home Assistant set aside while hidden; going to another page ends it.
+   * as one is that Home Assistant set aside while hidden, and for the browser's Back from another
+   * page; a day without an entry ends with its page.
    */
   dayDetached(): void {
-    if (this.dayIsOpen && location.pathname !== this._at) this.dropDay();
+    const kept = dayHistory.detached(this.inHistory);
+    if (this.dayIsOpen && !kept && location.pathname !== this._at) this.dropDay();
     this._release();
   }
 
@@ -1115,8 +1165,15 @@ export class OpenedDayController {
     if (OPENED.length === 0) window.removeEventListener('keydown', onPageKey);
   }
 
-  /** Hears the page's keys again, for a card put back with its day still open. */
+  /**
+   * Hears the page's keys again, for a card put back with its day still open. Come to by a link
+   * rather than by the browser's Back, the page shows the view behind.
+   */
   dayAttached(): void {
+    if (this._owesEntry) {
+      this._owesEntry = false;
+      void dayHistory.opened(this.inHistory);
+    } else dayHistory.attached(this.inHistory);
     if (!this.dayIsOpen || OPENED.includes(this)) return;
     if (OPENED.push(this) === 1) window.addEventListener('keydown', onPageKey);
   }
