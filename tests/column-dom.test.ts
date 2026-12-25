@@ -124,6 +124,9 @@ function eventContents(container: ParentNode): string[] {
  * directly, and differentially against the list view, by the placement tests below; this
  * helper is deliberately not the thing that proves the placement happened.
  */
+/** The fixture without its event over two days. */
+const WITHOUT_TRIPS = EVENTS.filter((event) => event.summary !== 'Conference');
+
 function eventContentsAtCommonPlacement(container: ParentNode): string[] {
   return Array.from(container.querySelectorAll('.event-content')).map((element) => {
     const clone = element.cloneNode(true) as HTMLElement;
@@ -1267,14 +1270,13 @@ describe('column view DOM', () => {
       // that the two views share the rendering leaf, and `buildEventPresentation` is
       // what guarantees they share the decisions feeding it.
       //
-      // `split_multiday_events` is set on both sides so the two views group the same
-      // events. Column raises it by default (spec §D6); leaving the list on the default
-      // would make this compare a split event against an unsplit one, which is a
-      // difference in *which* events exist rather than in how the leaf renders one.
-      const config = buildConfig({ split_multiday_events: true });
+      // The conference is left out: the days of a split event read differently in the two
+      // views (`Types.DayRow`), which `tests/trip-rows.test.ts` holds. That leaves a day empty, which
+      // Columns draw by default and the list does not.
+      const config = buildConfig({ show_empty_days: true });
 
-      expect(eventContents(renderColumnContainer(EVENTS, config))).toEqual(
-        eventContents(renderListContainer(EVENTS, config)),
+      expect(eventContents(renderColumnContainer(WITHOUT_TRIPS, config))).toEqual(
+        eventContents(renderListContainer(WITHOUT_TRIPS, config)),
       );
     });
 
@@ -1299,11 +1301,11 @@ describe('column view DOM', () => {
         show_end_time: true,
         show_countdown: true,
         show_progress_bar: true,
-        split_multiday_events: true,
+        show_empty_days: true,
       });
 
-      expect(eventContentsAtCommonPlacement(renderColumnContainer(EVENTS, config))).toEqual(
-        eventContentsAtCommonPlacement(renderListContainer(EVENTS, config)),
+      expect(eventContentsAtCommonPlacement(renderColumnContainer(WITHOUT_TRIPS, config))).toEqual(
+        eventContentsAtCommonPlacement(renderListContainer(WITHOUT_TRIPS, config)),
       );
     });
 
@@ -1496,7 +1498,7 @@ describe('column view DOM', () => {
 
       // The tell of an unsplit event. Its absence is what proves the split ran, rather
       // than the event merely appearing twice for some other reason.
-      expect(column?.textContent).toContain('All day');
+      expect(column?.textContent).toContain('Day 1 of 2');
       expect(column?.textContent).not.toContain('until');
     });
 

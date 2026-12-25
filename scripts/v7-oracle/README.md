@@ -37,7 +37,7 @@ Then change `FROZEN` in `tests/v7-oracle.test.ts` to the new commit. It stands a
 node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts
 node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --allow 2,35
 node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --cards ~/private/dashboard.json
-node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --allow 2,35,E2,E4,S7 --gate
+node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --allow 2,33,35,E2,E4,S7 --gate
 ```
 
 The first line says which cards were compared, and whether that was the gate run. It exits 1 on any difference that no allowed changed default explains, and 2 where it has no card to compare. Differences are grouped by cause, which for an option is where v7.3 took its value from, with one example each; `--list` names every card and option. `--no-memory` leaves out what a device remembers, most of an ordinary run. In a test, call `compare` and `report` from `comparison.mjs`.

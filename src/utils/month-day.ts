@@ -228,6 +228,8 @@ export function monthDayLists(
     language,
     'list',
     hass,
+    // Each day is listed by itself, and holds the same rows whichever others are listed with it.
+    'eachDay',
   );
   const byDay = new Map(
     grouped.map((day) => [

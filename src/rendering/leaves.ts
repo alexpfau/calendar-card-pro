@@ -1537,6 +1537,8 @@ export interface EventContentParts {
     accent: string;
     mode: Helpers.AlldayBadgeStyle;
     inheritsText: boolean;
+    /** Whether the day of a trip follows it, which wraps before the badge is cut. */
+    namesDay?: boolean;
   };
 
   /**
@@ -1948,7 +1950,7 @@ export function renderEventContent(
   const allDayBadgeEl = allDayBadge
     ? // prettier-ignore
       html`<span
-        class=${'allday-badge allday-pill-' + allDayBadge.mode + (allDayBadge.inheritsText ? ' allday-source-text' : '')}
+        class=${'allday-badge allday-pill-' + allDayBadge.mode + (allDayBadge.inheritsText ? ' allday-source-text' : '') + (allDayBadge.namesDay ? ' allday-badge-day' : '')}
         lang=${allDayBadge.lang}
         style=${`--calendar-card-event-accent: ${allDayBadge.accent};` + (allDayBadge.inheritsText ? ' --badge-source: var(--calendar-card-color-time);' : '')}
         >${allDayBadge.label}</span

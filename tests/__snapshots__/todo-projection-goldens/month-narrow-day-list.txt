@@ -153,7 +153,7 @@
       <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, June 6, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "6"
         #text "\n    "
@@ -166,7 +166,7 @@
       <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, June 7, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "7"
         #text "\n    "
@@ -252,7 +252,7 @@
       <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, June 13, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "13"
         #text "\n    "
@@ -265,7 +265,7 @@
       <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, June 14, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "14"
         #text "\n    "
@@ -393,7 +393,7 @@
       <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "20"
         #text "\n    "
@@ -409,7 +409,7 @@
       <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "21"
         #text "\n    "
@@ -501,7 +501,7 @@
       <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 27, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "27"
         #text "\n    "
@@ -514,7 +514,7 @@
       <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 28, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day" style="color: var(--secondary-text-color); opacity: null;">
+          <span class="day">
             #comment "?lit$#$"
             #text "28"
         #text "\n    "

@@ -97,11 +97,11 @@ describe('multi-day splitting is resolved per view', () => {
   // Wednesday through Friday, inclusive — an all-day end date is exclusive.
   const conference = allDay('Conference', '2026-06-17', '2026-06-20');
 
-  it('splits in list view only when the top-level option asks for it', async () => {
-    await expect(daysShowing(conference, buildConfig({}), 'list', 'list-off')).resolves.toBe(1);
+  it('splits in list view unless the top-level option turns it off', async () => {
+    await expect(daysShowing(conference, buildConfig({}), 'list', 'list-on')).resolves.toBe(3);
     await expect(
-      daysShowing(conference, buildConfig({ split_multiday_events: true }), 'list', 'list-on'),
-    ).resolves.toBe(3);
+      daysShowing(conference, buildConfig({ split_multiday_events: false }), 'list', 'list-off'),
+    ).resolves.toBe(1);
   });
 
   it('splits in column view by default, without a top-level opt-in', async () => {

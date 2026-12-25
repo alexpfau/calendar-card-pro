@@ -4570,7 +4570,7 @@ const contentStyles = css`
      allowed to shrink below its content.
 
      align-items: that option exists to decide where an icon sits against text that may wrap
-     over several lines. A badge row cannot wrap -- the pill is nowrap and the label is one
+     over several lines. A badge row, a trip's day aside, cannot wrap -- the pill is nowrap and the label is one
      phrase -- so the only thing the setting can still decide here is what happens when the
      pill and the clock are different heights, and at that point top-alignment is simply the
      wrong answer: the pill is sized from the font and the icon from time_icon_size, so
@@ -4591,6 +4591,27 @@ const contentStyles = css`
   .time .time-actual:has(.allday-badge) {
     align-items: center;
     min-width: 0;
+  }
+
+  /* On a day of a trip the row wraps, as every badge row does in columns (columnMainStyles): what
+     follows the pill moves under it whole where it has no room beside it, since "until Friday,
+     Jan 8 · day 3 of 14" has none on a phone, and squeezed beside the pill it cut the pill's label
+     or, in large text, broke letter by letter. The icon hangs in the row's own indent, so the
+     second line starts under the pill. */
+  .time .time-actual:has(> .allday-badge-day) {
+    flex-wrap: wrap;
+  }
+
+  .time .time-actual > .allday-badge-day {
+    max-width: calc(100% - 5px);
+  }
+
+  .time .time-actual:has(> ha-icon + .allday-badge-day) {
+    margin-inline-start: calc(var(--calendar-card-icon-size-time, 14px) + 4px);
+  }
+
+  .time .time-actual:has(> .allday-badge-day) > ha-icon {
+    margin-inline-start: calc(-1 * (var(--calendar-card-icon-size-time, 14px) + 4px));
   }
 
   /* Countdown text placement. The time and countdown share one inline

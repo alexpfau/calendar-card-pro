@@ -1165,7 +1165,7 @@
   "month.show_single_allday_time": "Näita kellaaega terve päeva sündmustel",
   "month.show_single_allday_time.helper": "Kuu jagab mitmepäevase terve päeva sündmuse päevadeks, seega kehtib see igaühele neist.",
   "show_multiday_allday_time": "Näita aega mitmepäevastel terve päeva sündmustel",
-  "show_multiday_allday_time.helper": "Nende ajarida on „Kogu päev, kuni …“ ja sisaldab lõppkuupäeva.",
+  "show_multiday_allday_time.helper": "Nende ajarida on „Kogu päev, kuni …“ või hilisemal päeval „Päev 2/3“.",
   "time_two_digit_hours": "Täida tunnid kahekohaliseks",
   "time_font_size": "Kellaaja fondi suurus",
   "time_color": "Kellaaja värv",

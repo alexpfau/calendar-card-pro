@@ -1172,7 +1172,7 @@
   "month.show_single_allday_time": "終日の予定の時刻を表示",
   "month.show_single_allday_time.helper": "月表示では複数日の終日の予定を日ごとに分けるため、この設定はそのすべての日に適用されます。",
   "show_multiday_allday_time": "複数日の終日の予定の時刻を表示",
-  "show_multiday_allday_time.helper": "時刻の行は「終日、～…」となり、終了日が入ります。",
+  "show_multiday_allday_time.helper": "時刻の行は「終日、～…」、2日目以降は「2日目（全3日）」のようになります。",
   "time_two_digit_hours": "時間を2桁で表示",
   "time_font_size": "時刻の文字サイズ",
   "time_color": "時刻の色",

@@ -192,7 +192,11 @@ describe('split multi-day rows', () => {
   let instance = 0;
 
   /** One countdown per row, through the real fetch, split and grouping pipeline. */
-  async function rows(events: unknown[], overrides: Partial<Types.Config>) {
+  async function rows(
+    events: unknown[],
+    overrides: Partial<Types.Config>,
+    view: Types.EffectiveView = 'column',
+  ) {
     vi.setSystemTime(new Date('2026-08-13T11:30:00Z'));
     const config = buildConfig({
       entities: ['calendar.anna'],
@@ -208,7 +212,7 @@ describe('split multi-day rows', () => {
       `countdown-options-${instance++}`,
       'network',
     );
-    return EventUtils.groupEventsByDay(processed, config, false, 'en')
+    return EventUtils.groupEventsByDay(processed, config, false, 'en', view)
       .flatMap((day) => day.events)
       .filter((event) => !event._isEmptyDay)
       .map(
@@ -240,6 +244,8 @@ describe('split multi-day rows', () => {
       null,
       null,
     ]);
+    // List counts down on the event's first row alone; its later days are short rows.
+    expect(await rows([event], {}, 'list')).toEqual(['in 4 days', null, null, null]);
   });
 });
 
