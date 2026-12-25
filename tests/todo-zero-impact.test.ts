@@ -294,6 +294,14 @@
  * List beside the weeks adds two markers around the small month's own list. `reconfigured-from-a-list`
  * takes the fingerprint by hand.
  *
+ * A day's tap opens the day by default (backlog item 772). Each date List, Columns and Grid draw is
+ * a button named for what it does and its day, with the id its events are described by on the date
+ * inside it; Grid's and the Day List's name carry the arrow that says so; a wide month's cells no
+ * longer announce a dialog, which a press on them no longer opens; and full size takes the card's
+ * own default where it assumed `add-event`. The locale is read less, each card asking less often
+ * what a day is called. The editor warms the new default's action beside the others.
+ * `reconfigured-from-a-list` takes the same lines by hand.
+ *
  * The switcher's v8 entries and the mode button (backlog item 763), on purpose, on every card with
  * a toolbar. The switcher offers Agenda, Grid and Month, by v8's names in `data-view`, where it
  * offered List, Columns, Grid and Month, so a menu row's observer goes too. Beside the date stand

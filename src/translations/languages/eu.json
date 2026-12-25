@@ -56,6 +56,8 @@
   "moreEvents": "+{count} gehiago",
   "eventCount": "{count} gertaera",
   "eventCountOne": "{count} gertaera",
+  "dayEnded": "Amaituta: {count}",
+  "itemCount": "{count} elementu",
   "endsToday": "amaiera: gaur",
   "endsTomorrow": "amaiera: bihar",
   "dayOfEvent": "Eguna: {day}/{days}",

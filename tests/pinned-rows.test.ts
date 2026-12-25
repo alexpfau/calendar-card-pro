@@ -264,7 +264,7 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     const card = await mount({ view: 'column', card_height: '300px' }, '.column-day-header');
     const grid = $(card, '.column-grid');
     const observer = pinObserver(card, grid);
-    const headers = card.shadowRoot!.querySelectorAll('.day-column > .column-day-header');
+    const headers = card.shadowRoot!.querySelectorAll('.day-column .column-day-header');
     expect(headers.length).toBe(3);
     heights(Array.from(headers, (header, index) => [header, 50 + index] as [Element, number]));
     area(card, 162, 320);
@@ -289,7 +289,7 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     const grid = $(card, '.column-grid.with-lanes');
     const band = $(card, '.column-grid.with-lanes > .lane-band');
     const observer = pinObserver(card, grid);
-    const headers = card.shadowRoot!.querySelectorAll('.day-column > .column-day-header');
+    const headers = card.shadowRoot!.querySelectorAll('.day-column .column-day-header');
     heights([[band, 91], ...Array.from(headers, (header) => [header, 56] as [Element, number])]);
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>

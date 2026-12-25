@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 204587 9da053d157c99731
+      #adopted 202576 a97fa77732b50304
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -158,17 +158,27 @@ todos: policy and lock: dom 1, activity 1
               #text "\n    "
               #comment "?lit$#$"
               #comment ""
-              <button type="button" class="view-switcher-segment" data-view="agenda" aria-pressed="false">
+              <button type="button" class="view-switcher-segment" data-view="list" aria-pressed="false">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="toolbar-button-label">
                   #comment "?lit$#$"
-                  #text "Agenda"
+                  #text "List"
                 #comment "?lit$#$"
                 #text "\n      "
               #comment ""
               #comment ""
-              <button type="button" class="view-switcher-segment" data-view="time_grid" aria-pressed="false">
+              <button type="button" class="view-switcher-segment" data-view="column" aria-pressed="false">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="toolbar-button-label">
+                  #comment "?lit$#$"
+                  #text "Columns"
+                #comment "?lit$#$"
+                #text "\n      "
+              #comment ""
+              #comment ""
+              <button type="button" class="view-switcher-segment" data-view="grid" aria-pressed="false">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="toolbar-button-label">
@@ -546,267 +556,6 @@ todos: policy and lock: dom 1, activity 1
                       #text " 2000"
                       #comment ""
                     #comment ""
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="toolbar-month-probe">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jan"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Feb"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Mar"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Apr"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "May"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jun"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jul"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Aug"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Sep"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Oct"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Nov"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Dec"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                  #comment ""
-                  #comment ""
-                  <span class="toolbar-month-probe">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jan"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Feb"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Mar"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Apr"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "May"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jun"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jul"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Aug"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Sep"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Oct"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Nov"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Dec"
-                      #comment ""
-                    #comment ""
-                  #comment ""
                 #comment "?lit$#$"
                 <span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite">
                   #comment "?lit$#$"
@@ -818,467 +567,6 @@ todos: policy and lock: dom 1, activity 1
             #text "\n        "
             <div class="toolbar-heading-end">
               #text "\n          "
-              #comment "?lit$#$"
-              #comment "?lit$#$"
-              <div class="mode-menu-slot">
-                #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: Full Month">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  <span>
-                    #comment "?lit$#$"
-                    #text "Full Month"
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                    #text "\n    "
-                    <path d="M7,10L12,15L17,10H7Z">
-                    #text "\n  "
-                  #comment "?"
-                  #text "\n    "
-                #text "\n    "
-                <dialog class="layout-menu mode-menu" tabindex="-1" aria-label="Mode: Full Month">
-                  #text "\n      "
-                  <div class="layout-menu-list" role="menu" aria-label="Mode: Full Month">
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row selected" data-mode="full_month" aria-checked="true" autofocus="">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="6" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="3" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="6" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="3" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="6" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="3" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="6" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="3" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="6" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="10.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="10.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="10.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="10.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="10.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="18" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="21" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="18" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="21" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="18" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="21" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="18" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="21" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="18" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="21" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="25.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="25.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="11.25" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="25.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="20.5" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="25.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="29.75" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="25.5" width="7" height="2" rx="1">
-                          #comment ""
-                          #comment ""
-                          <rect x="39" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "Full Month"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "The whole month"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="layout-menu-check">
-                        #text "\n    "
-                        <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
-                        #text "\n  "
-                      #text "\n            "
-                    #comment ""
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="weeks" aria-checked="false" aria-label="Weeks, 4 Weeks. The coming weeks">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="44" height="12" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="17" width="44" height="12" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="5" y="7.25" width="23" height="3.5" rx="1.5">
-                          #comment ""
-                          #comment ""
-                          <rect x="19" y="21.25" width="24" height="3.5" rx="1.5">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "4 Weeks"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "The coming weeks"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      #text "\n            "
-                    #comment ""
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="day_list" aria-checked="false">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="8.5" y="3" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="15" y="3" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="10.5" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="8.5" y="10.5" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="15" y="10.5" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="18" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="8.5" y="18" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="15" y="18" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="25.5" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="8.5" y="25.5" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="15" y="25.5" width="4" height="3.5" rx="1" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="23" y="3" width="23" height="4.5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="23" y="10.25" width="16" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="23" y="17.5" width="20" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="23" y="24.75" width="12" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "Day List"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "A small month and its days"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      #text "\n            "
-                    #comment ""
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  <span class="toolbar-range-text" role="status">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  <span class="layout-menu-surface" aria-hidden="true">
-                  #text "\n      "
-                  <span class="layout-menu-page" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                <span class="mode-measure" aria-hidden="true">
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="full">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Full Month"
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="brief">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Full Month"
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="icon">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                      #text "\n    "
-                      <g fill="currentColor">
-                        #text "\n      "
-                        #comment "?lit$#$"
-                        #comment ""
-                        <rect x="2" y="3" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="6" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="3" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="6" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="3" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="6" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="3" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="6" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="3" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="6" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="10.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="10.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="10.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="10.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="10.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="13.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="18" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="21" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="18" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="21" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="18" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="21" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="18" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="21" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="18" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="21" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="25.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="25.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="11.25" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="25.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="20.5" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="25.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="29.75" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="25.5" width="7" height="2" rx="1">
-                        #comment ""
-                        #comment ""
-                        <rect x="39" y="28.5" width="7" height="2" rx="1" opacity=".4">
-                        #comment ""
-                        #text "\n    "
-                      #text "\n  "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                #text "\n  "
               #comment "?lit$#$"
               <div class="date-navigation" role="group" aria-labelledby="toolbar-range-text">
                 #text "\n    "
@@ -1309,7 +597,6 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n      "
                   #text "\n    "
                 #text "\n  "
-              #comment "?"
               #text "\n          "
               #comment "?lit$#$"
               #text "\n        "
@@ -1326,7 +613,7 @@ todos: policy and lock: dom 1, activity 1
         <div class="content-container">
           #comment "?lit$#$"
           #text "\n    "
-          <div class="month-container" role="grid" lang="en" aria-label="June 2026" style="--calendar-card-month-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent); --calendar-card-font-size-event: 12px; --calendar-card-font-size-time: 10px; --calendar-card-event-inline-room: 1.5px; --calendar-card-grid-text-inline-room: max(1.5px, 1.25px, 1.5px, 1.5px);">
+          <div class="month-container" role="grid" data-opens="" lang="en" aria-label="June 2026" style="--calendar-card-month-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent); --calendar-card-font-size-event: 12px; --calendar-card-font-size-time: 10px; --calendar-card-event-inline-room: 1.5px; --calendar-card-grid-text-inline-room: max(1.5px, 1.25px, 1.5px, 1.5px);">
             #text "\n      "
             #comment "?lit$#$"
             <div class="month-weekdays" role="row">
@@ -1393,7 +680,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 1, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 1, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-01" style="grid-column: 1;">
                 #text "\n      "
@@ -1413,7 +700,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 2, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 2, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-02" style="grid-column: 2;">
                 #text "\n      "
@@ -1428,7 +715,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 3, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 3, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-03" style="grid-column: 3;">
                 #text "\n      "
@@ -1443,7 +730,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 4, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 4, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-04" style="grid-column: 4;">
                 #text "\n      "
@@ -1458,7 +745,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 5, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 5, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-05" style="grid-column: 5;">
                 #text "\n      "
@@ -1473,7 +760,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 6, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 6, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-06" style="grid-column: 6;">
                 #text "\n      "
@@ -1488,7 +775,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 7, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 7, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-07" style="grid-column: 7;">
                 #text "\n      "
@@ -1531,7 +818,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 8, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 8, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-08" style="grid-column: 1;">
                 #text "\n      "
@@ -1546,7 +833,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 9, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 9, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-09" style="grid-column: 2;">
                 #text "\n      "
@@ -1561,7 +848,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 10, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 10, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-10" style="grid-column: 3;">
                 #text "\n      "
@@ -1576,7 +863,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 11, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 11, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-11" style="grid-column: 4;">
                 #text "\n      "
@@ -1591,7 +878,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 12, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 12, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-12" style="grid-column: 5;">
                 #text "\n      "
@@ -1606,7 +893,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 13, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 13, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-13" style="grid-column: 6;">
                 #text "\n      "
@@ -1621,7 +908,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 14, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 14, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-14" style="grid-column: 7;">
                 #text "\n      "
@@ -1664,7 +951,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 15, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 15, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-15" style="grid-column: 1;">
                 #text "\n      "
@@ -1679,7 +966,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-16" style="grid-column: 2;">
                 #text "\n      "
@@ -1694,7 +981,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day today " style="grid-column: 3;" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
+              <div role="gridcell" class=" month-day today " style="grid-column: 3;" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-17" style="grid-column: 3;">
                 #text "\n      "
@@ -1709,7 +996,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day tomorrow " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
+              <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-18" style="grid-column: 4;">
                 #text "\n      "
@@ -1724,7 +1011,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-owns="month-item-2026-06-19-0">
+              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-owns="month-item-2026-06-19-0">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-19" style="grid-column: 5;">
                 #text "\n      "
@@ -1739,7 +1026,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-20" style="grid-column: 6;">
                 #text "\n      "
@@ -1754,7 +1041,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-21" style="grid-column: 7;">
                 #text "\n      "
@@ -1975,7 +1262,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 22, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 22, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-22" style="grid-column: 1;">
                 #text "\n      "
@@ -1990,7 +1277,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-23" style="grid-column: 2;">
                 #text "\n      "
@@ -2005,7 +1292,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-owns="month-item-2026-06-24-0">
+              <div role="gridcell" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-owns="month-item-2026-06-24-0">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-24" style="grid-column: 3;">
                 #text "\n      "
@@ -2020,7 +1307,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 25, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 25, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-25" style="grid-column: 4;">
                 #text "\n      "
@@ -2035,7 +1322,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 26, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 26, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-26" style="grid-column: 5;">
                 #text "\n      "
@@ -2050,7 +1337,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 27, 2026, No events">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 27, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-27" style="grid-column: 6;">
                 #text "\n      "
@@ -2065,7 +1352,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 28, 2026, No events">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 28, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-28" style="grid-column: 7;">
                 #text "\n      "
@@ -2134,7 +1421,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 29, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 29, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-29" style="grid-column: 1;">
                 #text "\n      "
@@ -2149,7 +1436,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 30, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 30, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-30" style="grid-column: 2;">
                 #text "\n      "
@@ -2164,7 +1451,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 1, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 1, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-01" style="grid-column: 3;">
                 #text "\n      "
@@ -2184,7 +1471,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 2, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 2, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-02" style="grid-column: 4;">
                 #text "\n      "
@@ -2199,7 +1486,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 3, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 3, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-03" style="grid-column: 5;">
                 #text "\n      "
@@ -2214,7 +1501,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 4, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 4, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-04" style="grid-column: 6;">
                 #text "\n      "
@@ -2229,7 +1516,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 5, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 5, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-05" style="grid-column: 7;">
                 #text "\n      "
@@ -2272,7 +1559,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 1;" tabindex="-1" aria-label="Monday, July 6, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 1;" tabindex="-1" aria-label="Monday, July 6, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-06" style="grid-column: 1;">
                 #text "\n      "
@@ -2287,7 +1574,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, July 7, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, July 7, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-07" style="grid-column: 2;">
                 #text "\n      "
@@ -2302,7 +1589,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 8, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 8, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-08" style="grid-column: 3;">
                 #text "\n      "
@@ -2317,7 +1604,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 9, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 9, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-09" style="grid-column: 4;">
                 #text "\n      "
@@ -2332,7 +1619,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 10, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 10, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-10" style="grid-column: 5;">
                 #text "\n      "
@@ -2347,7 +1634,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 11, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 11, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-11" style="grid-column: 6;">
                 #text "\n      "
@@ -2362,7 +1649,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 12, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 12, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-12" style="grid-column: 7;">
                 #text "\n      "
@@ -2417,7 +1704,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 204587 9da053d157c99731
+      #adopted 202576 a97fa77732b50304
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2558,19 +1845,29 @@ todos: policy and lock: dom 1, activity 1
               #text "\n    "
               #comment "?lit$#$"
               #comment ""
-              <button type="button" class="view-switcher-segment selected" data-view="agenda" aria-pressed="true">
+              <button type="button" class="view-switcher-segment selected" data-view="list" aria-pressed="true">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="toolbar-button-label">
                   #comment "?lit$#$"
-                  #text "Agenda"
+                  #text "List"
                 #comment "?lit$#$"
                 <span class="view-switcher-probe" aria-hidden="true">
                 <span class="view-switcher-probe view-switcher-page" aria-hidden="true">
                 #text "\n      "
               #comment ""
               #comment ""
-              <button type="button" class="view-switcher-segment" data-view="time_grid" aria-pressed="false">
+              <button type="button" class="view-switcher-segment" data-view="column" aria-pressed="false">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="toolbar-button-label">
+                  #comment "?lit$#$"
+                  #text "Columns"
+                #comment "?lit$#$"
+                #text "\n      "
+              #comment ""
+              #comment ""
+              <button type="button" class="view-switcher-segment" data-view="grid" aria-pressed="false">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="toolbar-button-label">
@@ -2946,267 +2243,6 @@ todos: policy and lock: dom 1, activity 1
                       #text " 2000"
                       #comment ""
                     #comment ""
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="toolbar-month-probe">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jan"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Feb"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Mar"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Apr"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "May"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jun"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jul"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Aug"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Sep"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Oct"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Nov"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Dec"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                  #comment ""
-                  #comment ""
-                  <span class="toolbar-month-probe">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jan"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Feb"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Mar"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Apr"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "May"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jun"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jul"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Aug"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Sep"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Oct"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Nov"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Dec"
-                      #comment ""
-                    #comment ""
-                  #comment ""
                 #comment "?lit$#$"
                 <span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite">
                   #comment "?lit$#$"
@@ -3218,187 +2254,6 @@ todos: policy and lock: dom 1, activity 1
             #text "\n        "
             <div class="toolbar-heading-end">
               #text "\n          "
-              #comment "?lit$#$"
-              #comment "?lit$#$"
-              <div class="mode-menu-slot">
-                #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  <span>
-                    #comment "?lit$#$"
-                    #text "List"
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                    #text "\n    "
-                    <path d="M7,10L12,15L17,10H7Z">
-                    #text "\n  "
-                  #comment "?"
-                  #text "\n    "
-                #text "\n    "
-                <dialog class="layout-menu mode-menu" tabindex="-1" aria-label="Mode: List">
-                  #text "\n      "
-                  <div class="layout-menu-list" role="menu" aria-label="Mode: List">
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row selected" data-mode="list" aria-checked="true" autofocus="">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="44" height="4.5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="10.25" width="29" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="17.5" width="38" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="24.75" width="22" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "List"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "Events in order"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="layout-menu-check">
-                        #text "\n    "
-                        <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
-                        #text "\n  "
-                      #text "\n            "
-                    #comment ""
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="day_cards" aria-checked="false">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="17.5" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="33" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="17.5" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="33" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "Day Cards"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "A column per day"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      #text "\n            "
-                    #comment ""
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  <span class="toolbar-range-text" role="status">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  <span class="layout-menu-surface" aria-hidden="true">
-                  #text "\n      "
-                  <span class="layout-menu-page" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                <span class="mode-measure" aria-hidden="true">
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="full">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <span>
-                      #comment "?lit$#$"
-                      #text "List"
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="brief">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <span>
-                      #comment "?lit$#$"
-                      #text "List"
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="icon">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                      #text "\n    "
-                      <g fill="currentColor">
-                        #text "\n      "
-                        #comment "?lit$#$"
-                        #comment ""
-                        <rect x="2" y="3" width="44" height="4.5" rx="2">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="10.25" width="29" height="4.5" rx="2" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="17.5" width="38" height="4.5" rx="2" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="24.75" width="22" height="4.5" rx="2" opacity=".4">
-                        #comment ""
-                        #text "\n    "
-                      #text "\n  "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                #text "\n  "
               #comment "?lit$#$"
               <div class="date-navigation" role="group" aria-labelledby="toolbar-range-text">
                 #text "\n    "
@@ -3429,7 +2284,6 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n      "
                   #text "\n    "
                 #text "\n  "
-              #comment "?"
               #text "\n          "
               #comment "?lit$#$"
               #text "\n        "
@@ -3464,33 +2318,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="2" id="calendar-card-day-2026-06-17">
+              <td style="position: relative;" class="date-column " rowspan="2">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Wed"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Wednesday, June 17, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "17"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-17">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Wed"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "17"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -3679,33 +2538,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="5" id="calendar-card-day-2026-06-18">
+              <td style="position: relative;" class="date-column " rowspan="5">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Thu"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Thursday, June 18, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "18"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-18">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Thu"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "18"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -4121,33 +2985,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="1" id="calendar-card-day-2026-06-19">
+              <td style="position: relative;" class="date-column " rowspan="1">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Fri"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Friday, June 19, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "19"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-19">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Fri"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "19"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -4287,7 +3156,6 @@ todos: policy and lock: dom 1, activity 1
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8"
   ],
   "storageAfter": {
@@ -4301,8 +3169,8 @@ todos: policy and lock: dom 1, activity 1
     "config": 14,
     "config.country": 14,
     "language": 13,
-    "locale": 36,
-    "locale.first_weekday": 29,
+    "locale": 35,
+    "locale.first_weekday": 28,
     "locale.time_format": 7,
     "localize": 6,
     "states": 7,
@@ -4345,7 +3213,6 @@ todos: policy and lock: dom 1, activity 1
   ],
   "storage": [
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8"

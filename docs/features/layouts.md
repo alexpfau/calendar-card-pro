@@ -29,6 +29,8 @@ view: column
 - **One card can offer all four.** With the [toolbar](/features/header-toolbar) on, the view
   switcher offers every layout, and each device remembers the one picked on it until the card is
   edited.
+- **The agenda has a short form.** [Summary](/features/summary-view), `agenda → mode: summary`,
+  takes List's place and draws each day in a line or a few, for a small card.
 - **To-dos come along.** On a card with [to-do lists](/features/todos), every layout shows a
   day's dated to-dos among its events, and the switcher offers the To-dos view after the layouts.
 

@@ -470,9 +470,12 @@ describe('the card around the add-event button', () => {
     expect(handleAction).toHaveBeenCalledTimes(2);
   });
 
+  /** Days that are no buttons, which the card would host in its place. */
+  const NO_DAYS = { day_tap_action: { action: 'none' } };
+
   it.each([
-    ['the button is off', { entities: [WRITABLE] }],
-    ['no calendar accepts events', { entities: [READ_ONLY], toolbar: ADD_ONLY }],
+    ['the button is off', { entities: [WRITABLE], ...NO_DAYS }],
+    ['no calendar accepts events', { entities: [READ_ONLY], toolbar: ADD_ONLY, ...NO_DAYS }],
   ])('stays a button when %s', async (_name, overrides) => {
     const card = await mount({ ...overrides, ...TAPPABLE });
 

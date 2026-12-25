@@ -96,7 +96,7 @@ usually Home Assistant's. Without it, that card shows the device's time zone.
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-size of about 1194 KB, its language file at up to 12 KB, the editor at 848 KB, an editor language
+size of about 1218 KB, its language file at up to 12 KB, the editor at 871 KB, an editor language
 file at up to 87 KB and the to-do file at 506 KB, once per version before the browser caches
 them.
 
@@ -106,7 +106,7 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to about 349 KB, its language file to at most 3 KB, the editor to 248 KB, an
+That brings the card to about 357 KB, its language file to at most 3 KB, the editor to 256 KB, an
 editor language file to at most 21 KB and the to-do file to 142 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::

@@ -37,7 +37,8 @@ export const WEEKS_SHOWN = 4;
 
 /**
  * The mode each of today's views draws: the one its layout opens in, where the view draws that one,
- * else the one v7's block for it speaks for.
+ * else the one v7's block for it speaks for, or another the view draws where the card offers only
+ * that.
  *
  * @param config - A configuration in v8's shape
  * @param view - The view
@@ -45,9 +46,35 @@ export const WEEKS_SHOWN = 4;
  */
 export function placeOf(config: Raw, view: Types.EffectiveView): Place {
   const { place } = OLD_BLOCKS[view];
-  const opens = { layout: place.layout, mode: layoutModes(config, place.layout).opens };
-  return viewOf(opens) === view ? opens : place;
+  const { layout } = place;
+  const { opens, offered } = layoutModes(config, layout);
+  const drawn = [opens, ...(offered.includes(place.mode) ? [] : offered)].find(
+    (mode) => viewOf({ layout, mode }) === view,
+  );
+  return drawn === undefined ? place : { layout, mode: drawn };
 }
+
+/**
+ * What List's block says where Agenda is drawn as its Summary, over anything the card says for all
+ * its layouts: what Summary leaves out and List would otherwise go by, in measuring its lanes,
+ * folding its days or keeping a clock. `null` is a compact limit nobody wrote.
+ */
+const SUMMARY_LEAVES_OUT = {
+  lanes: false,
+  day_line: false,
+  compact_days_to_show: null,
+  compact_events_to_show: null,
+  compact_events_complete_days: false,
+  compact_card_height: null,
+  compact_card_max_height: null,
+  show_countdown: false,
+  show_countdown_allday: false,
+  show_time_left: false,
+  show_progress_bar: false,
+};
+
+/** The size of a Summary's day number where no line says one: its date is one line, not three. */
+const SUMMARY_DAY_SIZE = '20px';
 
 /**
  * A view's block, from the lines v8 finds for it.
@@ -70,6 +97,13 @@ export function viewBlock(
   displayOptions(place).forEach((key) => take(key));
   VIEW_BLOCKS[view]!.onlyKeys.forEach((key) => take(key));
   take('weather');
+  if (place.mode === 'summary') {
+    Object.assign(block, SUMMARY_LEAVES_OUT, { mode: 'summary' });
+    take('lines');
+    if (nearest(config, place, 'day_font_size')?.value == null) {
+      block.day_font_size = SUMMARY_DAY_SIZE;
+    }
+  }
   if (view === 'grid') {
     // One day is a grid of one day, with everything a grid of several reads.
     for (const key of VIEW_BLOCKS.grid!.onlyKeys) {

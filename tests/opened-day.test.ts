@@ -50,6 +50,23 @@ describe('a press on a day', () => {
     expect(card.focusedDay()).toBe('Thursday, March 19, 2026');
   });
 
+  it.each(['list', 'column', 'grid', 'month'])(
+    'opens it from %s on a card that writes nothing of a day’s tap',
+    async (view) => {
+      const card = await cardWithDays({ view });
+      await card.pressDate(19);
+      expect(card.day()).toBe('2026-03-19');
+    },
+  );
+
+  it('stays the card’s where its own tap runs something, or a day’s is turned off', async () => {
+    const tap = { action: 'navigate', navigation_path: '/there' };
+    const tapped = await cardWithDays({ view: 'list', tap_action: tap });
+    expect(() => tapped.date(19)).toThrow('no control');
+    const off = await cardWithDays({ view: 'list', day_tap_action: { action: 'none' } });
+    expect(() => off.date(19)).toThrow('no control');
+  });
+
   it('loads nothing for a day of the page it is on', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     const before = card.loads();
@@ -128,6 +145,49 @@ describe('a press on a day', () => {
     event.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
     expect(heard).toEqual(['click', 'pointerdown', 'click']);
   });
+
+  it.each(['list', 'grid', 'month'])(
+    'keeps its click from a link around the card, in %s, where the panel opens instead too',
+    async (view) => {
+      for (const low of [false, true]) {
+        const card = await cardWithDays({ view, card_height: '140px' });
+        const area = card.root.querySelector<HTMLElement>('.content-container')!;
+        Object.defineProperty(area, 'clientHeight', { value: low ? 90 : 600 });
+        const link = document.createElement('a');
+        link.href = '#linked';
+        const heard: boolean[] = [];
+        link.addEventListener('click', (ev) => heard.push(ev.defaultPrevented));
+        card.element.replaceWith(link);
+        link.append(card.element);
+        await card.settle();
+
+        const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+        const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+        const press = async (target: HTMLElement) => {
+          target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+          target.dispatchEvent(new PointerEvent('pointerup', pointer));
+          // The card holds the pointer, so the browser aims the click at the card itself.
+          const click = new MouseEvent('click', { ...at, detail: 1 });
+          card.root.querySelector('ha-card')!.dispatchEvent(click);
+          await card.settle();
+          return click.defaultPrevented;
+        };
+        expect(await press(card.date(19))).toBe(true);
+        expect(heard).toEqual([]);
+        expect(card.day()).toBe(low ? null : '2026-03-19');
+        expect(card.dialogs()).toHaveLength(low ? 1 : 0);
+
+        // What is no day keeps its click, which the link follows.
+        await vi.advanceTimersByTimeAsync(1000);
+        await press(card.root.querySelector<HTMLElement>('ha-card')!);
+        expect(heard).toEqual([false]);
+        link.remove();
+        card.dialogs().length = 0;
+        stopDays();
+        startDays();
+      }
+    },
+  );
 
   it('is what a "+N" in the hours leads to, through the Day Panel', async () => {
     const grid = { view: 'grid', time_grid: { max_simultaneous_events: 1 } };

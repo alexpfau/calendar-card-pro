@@ -69,6 +69,8 @@
   "moreEvents": "Veel +{count}",
   "eventCount": "{count} sündmust",
   "eventCountOne": "{count} sündmus",
+  "dayEnded": "Lõppenud: {count}",
+  "itemCount": "{count} kirjet",
   "endsToday": "lõpeb täna",
   "endsTomorrow": "lõpeb homme",
   "dayOfEvent": "Päev {day}/{days}",

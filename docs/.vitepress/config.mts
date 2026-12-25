@@ -120,6 +120,7 @@ const EXAMPLE_STORIES_MATCH = `^(${EXAMPLE_STORIES.map((story) => story.link).jo
 const LAYOUTS = [
   { text: 'Choose a Layout', link: '/features/layouts' },
   { text: 'List', link: '/features/list-view' },
+  { text: 'Summary', link: '/features/summary-view' },
   { text: 'Columns', link: '/features/column-view' },
   { text: 'Grid', link: '/features/grid-view' },
   { text: 'Month', link: '/features/month-view' },

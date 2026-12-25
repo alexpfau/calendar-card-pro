@@ -20,7 +20,7 @@ todos: policy and lock: dom 1, activity 7
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 204587 9da053d157c99731
+      #adopted 202576 a97fa77732b50304
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -53,19 +53,29 @@ todos: policy and lock: dom 1, activity 7
               #text "\n    "
               #comment "?lit$#$"
               #comment ""
-              <button type="button" class="view-switcher-segment selected" data-view="agenda" aria-pressed="true">
+              <button type="button" class="view-switcher-segment selected" data-view="list" aria-pressed="true">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="toolbar-button-label">
                   #comment "?lit$#$"
-                  #text "Agenda"
+                  #text "List"
                 #comment "?lit$#$"
                 <span class="view-switcher-probe" aria-hidden="true">
                 <span class="view-switcher-probe view-switcher-page" aria-hidden="true">
                 #text "\n      "
               #comment ""
               #comment ""
-              <button type="button" class="view-switcher-segment" data-view="time_grid" aria-pressed="false">
+              <button type="button" class="view-switcher-segment" data-view="column" aria-pressed="false">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="toolbar-button-label">
+                  #comment "?lit$#$"
+                  #text "Columns"
+                #comment "?lit$#$"
+                #text "\n      "
+              #comment ""
+              #comment ""
+              <button type="button" class="view-switcher-segment" data-view="grid" aria-pressed="false">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="toolbar-button-label">
@@ -448,267 +458,6 @@ todos: policy and lock: dom 1, activity 7
                       #text " 2000"
                       #comment ""
                     #comment ""
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="toolbar-month-probe">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jan"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Feb"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Mar"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Apr"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "May"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jun"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jul"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Aug"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Sep"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Oct"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Nov"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Dec"
-                      #comment ""
-                      #comment ""
-                      #text " 2000"
-                      #comment ""
-                    #comment ""
-                  #comment ""
-                  #comment ""
-                  <span class="toolbar-month-probe">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jan"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Feb"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Mar"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Apr"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "May"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jun"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Jul"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Aug"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Sep"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Oct"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Nov"
-                      #comment ""
-                    #comment ""
-                    #comment ""
-                    <span>
-                      #comment "?lit$#$"
-                      #comment ""
-                      <span class="toolbar-month-name">
-                        #comment "?lit$#$"
-                        #text "Dec"
-                      #comment ""
-                    #comment ""
-                  #comment ""
                 #comment "?lit$#$"
                 <span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite">
                   #comment "?lit$#$"
@@ -760,187 +509,6 @@ todos: policy and lock: dom 1, activity 7
             <div class="toolbar-heading-end">
               #text "\n          "
               #comment "?lit$#$"
-              #comment "?lit$#$"
-              <div class="mode-menu-slot">
-                #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  <span>
-                    #comment "?lit$#$"
-                    #text "List"
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                    #text "\n    "
-                    <path d="M7,10L12,15L17,10H7Z">
-                    #text "\n  "
-                  #comment "?"
-                  #text "\n    "
-                #text "\n    "
-                <dialog class="layout-menu mode-menu" tabindex="-1" aria-label="Mode: List">
-                  #text "\n      "
-                  <div class="layout-menu-list" role="menu" aria-label="Mode: List">
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row selected" data-mode="list" aria-checked="true" autofocus="">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="44" height="4.5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="10.25" width="29" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="17.5" width="38" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="24.75" width="22" height="4.5" rx="2" opacity=".4">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "List"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "Events in order"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="layout-menu-check">
-                        #text "\n    "
-                        <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
-                        #text "\n  "
-                      #text "\n            "
-                    #comment ""
-                    #comment ""
-                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="day_cards" aria-checked="false">
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                        #text "\n    "
-                        <g fill="currentColor">
-                          #text "\n      "
-                          #comment "?lit$#$"
-                          #comment ""
-                          <rect x="2" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="17.5" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="33" y="3" width="13" height="5" rx="2">
-                          #comment ""
-                          #comment ""
-                          <rect x="2" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="17.5" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #comment ""
-                          <rect x="33" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                          #comment ""
-                          #text "\n    "
-                        #text "\n  "
-                      #text "\n              "
-                      <span class="layout-menu-label">
-                        #comment "?lit$#$"
-                        #text "Day Cards"
-                        <span class="mode-line">
-                          #comment "?lit$#$"
-                          #text "A column per day"
-                      #text "\n              "
-                      #comment "?lit$#$"
-                      #text "\n            "
-                    #comment ""
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n        "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  <span class="toolbar-range-text" role="status">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  <span class="layout-menu-surface" aria-hidden="true">
-                  #text "\n      "
-                  <span class="layout-menu-page" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                <span class="mode-measure" aria-hidden="true">
-                  #comment "?lit$#$"
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="full">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <span>
-                      #comment "?lit$#$"
-                      #text "List"
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="brief">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <span>
-                      #comment "?lit$#$"
-                      #text "List"
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                  #comment ""
-                  <span class="mode-control mode-button" data-form="icon">
-                    #comment "?lit$#$"
-                    #comment "?lit$#$"
-                    <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                      #text "\n    "
-                      <g fill="currentColor">
-                        #text "\n      "
-                        #comment "?lit$#$"
-                        #comment ""
-                        <rect x="2" y="3" width="44" height="4.5" rx="2">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="10.25" width="29" height="4.5" rx="2" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="17.5" width="38" height="4.5" rx="2" opacity=".4">
-                        #comment ""
-                        #comment ""
-                        <rect x="2" y="24.75" width="22" height="4.5" rx="2" opacity=".4">
-                        #comment ""
-                        #text "\n    "
-                      #text "\n  "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
-                      #text "\n    "
-                      <path d="M7,10L12,15L17,10H7Z">
-                      #text "\n  "
-                    #comment "?"
-                  #comment ""
-                #text "\n  "
-              #comment "?lit$#$"
               <div class="date-navigation" role="group" aria-labelledby="toolbar-range-text">
                 #text "\n    "
                 #comment "?lit$#$"
@@ -970,7 +538,6 @@ todos: policy and lock: dom 1, activity 7
                     #text "\n      "
                   #text "\n    "
                 #text "\n  "
-              #comment "?"
               #text "\n          "
               #comment "?lit$#$"
               #text "\n        "
@@ -1005,33 +572,38 @@ todos: policy and lock: dom 1, activity 7
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="2" id="calendar-card-day-2026-06-17">
+              <td style="position: relative;" class="date-column " rowspan="2">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Wed"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Wednesday, June 17, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "17"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-17">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Wed"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "17"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -1220,33 +792,38 @@ todos: policy and lock: dom 1, activity 7
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="5" id="calendar-card-day-2026-06-18">
+              <td style="position: relative;" class="date-column " rowspan="5">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Thu"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Thursday, June 18, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "18"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-18">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Thu"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "18"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -1662,33 +1239,38 @@ todos: policy and lock: dom 1, activity 7
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="1" id="calendar-card-day-2026-06-19">
+              <td style="position: relative;" class="date-column " rowspan="1">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Fri"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Friday, June 19, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "19"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-19">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Fri"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "19"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -1788,8 +1370,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 198,
-    "locale.first_weekday": 141,
+    "locale": 192,
+    "locale.first_weekday": 135,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -1889,6 +1471,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -1966,9 +1549,7 @@ todos: policy and lock: dom 1, activity 7
   "storage": [
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
@@ -1984,8 +1565,7 @@ todos: policy and lock: dom 1, activity 7
     "setItem calendar_card_pro_view_choice_v8 {\"version\":1,\"choices\":{\"powicia9\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice_v8",
     "removeItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8"
+    "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
     "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
@@ -2004,8 +1584,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 198,
-    "locale.first_weekday": 141,
+    "locale": 192,
+    "locale.first_weekday": 135,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2105,6 +1685,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -2182,9 +1763,7 @@ todos: policy and lock: dom 1, activity 7
   "storage": [
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
@@ -2200,8 +1779,7 @@ todos: policy and lock: dom 1, activity 7
     "setItem calendar_card_pro_view_choice_v8 {\"version\":1,\"choices\":{\"98nngnb6\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice_v8",
     "removeItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8"
+    "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
     "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
@@ -2220,8 +1798,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 198,
-    "locale.first_weekday": 141,
+    "locale": 192,
+    "locale.first_weekday": 135,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2321,6 +1899,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -2398,9 +1977,7 @@ todos: policy and lock: dom 1, activity 7
   "storage": [
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
@@ -2416,8 +1993,7 @@ todos: policy and lock: dom 1, activity 7
     "setItem calendar_card_pro_view_choice_v8 {\"version\":1,\"choices\":{\"nfxd9pam\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice_v8",
     "removeItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8"
+    "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
     "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
@@ -2436,8 +2012,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 198,
-    "locale.first_weekday": 141,
+    "locale": 192,
+    "locale.first_weekday": 135,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2537,6 +2113,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -2614,9 +2191,7 @@ todos: policy and lock: dom 1, activity 7
   "storage": [
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
@@ -2632,8 +2207,7 @@ todos: policy and lock: dom 1, activity 7
     "setItem calendar_card_pro_view_choice_v8 {\"version\":1,\"choices\":{\"o9y6agba\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice_v8",
     "removeItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8"
+    "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
     "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
@@ -2652,8 +2226,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 198,
-    "locale.first_weekday": 141,
+    "locale": 192,
+    "locale.first_weekday": 135,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2753,6 +2327,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -2830,9 +2405,7 @@ todos: policy and lock: dom 1, activity 7
   "storage": [
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
@@ -2848,8 +2421,7 @@ todos: policy and lock: dom 1, activity 7
     "setItem calendar_card_pro_view_choice_v8 {\"version\":1,\"choices\":{\"f9jja8\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice_v8",
     "removeItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8"
+    "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
     "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
@@ -2868,8 +2440,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 198,
-    "locale.first_weekday": 141,
+    "locale": 192,
+    "locale.first_weekday": 135,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2969,6 +2541,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -3046,9 +2619,7 @@ todos: policy and lock: dom 1, activity 7
   "storage": [
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
@@ -3064,8 +2635,7 @@ todos: policy and lock: dom 1, activity 7
     "setItem calendar_card_pro_view_choice_v8 {\"version\":1,\"choices\":{\"eibo1rbk\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice_v8",
     "removeItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8"
+    "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
     "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
@@ -3084,8 +2654,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 198,
-    "locale.first_weekday": 141,
+    "locale": 192,
+    "locale.first_weekday": 135,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -3185,6 +2755,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -3262,9 +2833,7 @@ todos: policy and lock: dom 1, activity 7
   "storage": [
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
     "getItem calendar_card_pro_view_choice_v8",
@@ -3280,8 +2849,7 @@ todos: policy and lock: dom 1, activity 7
     "setItem calendar_card_pro_view_choice_v8 {\"version\":1,\"choices\":{\"m9fn57c6\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice_v8",
     "removeItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8"
+    "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
     "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",

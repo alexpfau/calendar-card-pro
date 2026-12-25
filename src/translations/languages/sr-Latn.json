@@ -48,6 +48,8 @@
   "moreEvents": "Još +{count}",
   "eventCount": "{count} događaja",
   "eventCountOne": "{count} događaj",
+  "dayEnded": "Završeno: {count}",
+  "itemCount": "Stavke: {count}",
   "endsToday": "završava se danas",
   "endsTomorrow": "završava se sutra",
   "dayOfEvent": "Dan {day} od {days}",

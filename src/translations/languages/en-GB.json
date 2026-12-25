@@ -48,6 +48,8 @@
   "moreEvents": "+{count} more",
   "eventCount": "{count} events",
   "eventCountOne": "{count} event",
+  "dayEnded": "{count} ended",
+  "itemCount": "{count} items",
   "endsToday": "ends today",
   "endsTomorrow": "ends tomorrow",
   "dayOfEvent": "Day {day} of {days}",

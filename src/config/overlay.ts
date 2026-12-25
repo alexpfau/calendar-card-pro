@@ -20,16 +20,6 @@ import { eventActionKind } from '../interaction/event-action-kind';
 import * as Helpers from '../utils/helpers';
 
 /**
- * What the overlay assumes where the card says nothing: a tap or a drag on a day adds an event
- * there, so its Grid draws one, as `day_tap_action: add-event` does. A card's own `day_tap_action`
- * replaces it only where it runs something on a day (`PRESS_ACTIONS`), and the `overlay:` block's
- * always does, `none` included.
- */
-export const OVERLAY_ASSUMES: Readonly<Record<string, unknown>> = {
-  day_tap_action: { action: Constants.ADD_EVENT_ACTION },
-};
-
-/**
  * What the overlay changes in the card's configuration before its own `overlay:` block: Grid on
  * a week, with the toolbar's date navigation and a switcher offering every layout, so Month is a
  * press away. The rest of the toolbar the card asks for comes along.
@@ -107,8 +97,9 @@ export const DAY_COUNT_OPTIONS: ReadonlyArray<string> = ['days_to_show'];
  * there. The overlay's card takes the card's own only where it does; one that leaves the press to
  * the card's `tap_action` or `hold_action` (`eventActionKind`, `dayActionKind`: `none`, a bare
  * action, or one the card runs itself) is left out, so the overlay's card takes its default, as a
- * card that never set one does: a tap on an event opens it, a tap on a day adds an event there
- * (`OVERLAY_ASSUMES`), and a hold on an event runs nothing. A card whose every tap opens the
+ * card that never set one does: a tap on an event opens it, a tap on a day opens the day inside the
+ * overlay, whose hours take a new event (`day-press.ts`), and a hold on an event runs nothing. A
+ * card whose every tap opens the
  * overlay sets such a value for the small card, and inside the overlay that tap becomes `none`
  * (`withoutOverlayAction`), which would leave its events and days doing nothing there. The
  * `overlay:` block may set any of them again, `none` included.
@@ -197,12 +188,12 @@ function withoutOverlayAction(config: Record<string, unknown>): void {
 }
 
 /**
- * The configuration the overlay's card is given: what it assumes where the card says nothing
- * (`OVERLAY_ASSUMES`); the card's own, without its `overlay:` block, Home Assistant's own keys
- * (`HA_CARD_KEYS`), its size, its compact limits, its day count and the press actions that leave
- * the press to the card (`PRESS_ACTIONS`); then the overlay's defaults
- * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside, and
- * whose own `size` is the overlay's (`overlaySize`).
+ * The configuration the overlay's card is given: the card's own, without its `overlay:` block,
+ * Home Assistant's own keys (`HA_CARD_KEYS`), its size, its compact limits, its day count and the
+ * press actions that leave the press to the card (`PRESS_ACTIONS`); then the overlay's defaults
+ * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside, and whose
+ * own `size` is the overlay's (`overlaySize`). Where neither says anything of a day's tap, a day
+ * opens, and only a `tap_action` under `overlay:` goes before that.
  * Blocks merge option by option, as `setConfig` merges a card's over the defaults, so
  * `overlay: { toolbar: { search: false } }` keeps the rest of the toolbar. The overlay action is
  * taken out last, wherever it was written.
@@ -240,10 +231,12 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
       delete own.entities;
     }
   }
-  const merged = Config.mergeConfig(
-    Config.mergeConfig(Config.mergeConfig(OVERLAY_ASSUMES, base), OVERLAY_DEFAULTS),
-    own,
-  );
+  const merged = Config.mergeConfig(Config.mergeConfig(base, OVERLAY_DEFAULTS), own);
+  // A day opens at full size whatever the small card's own tap runs: that tap is the small card's.
+  // One written under `overlay:` is full size's, and goes before the day as it does on any card.
+  if (merged.day_tap_action === undefined && own.tap_action === undefined) {
+    merged.day_tap_action = { action: Constants.OPEN_DAY_ACTION };
+  }
   delete merged.overlay;
   withoutOverlayAction(merged);
   return merged;

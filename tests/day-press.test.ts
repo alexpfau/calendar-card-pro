@@ -65,7 +65,7 @@ describe('what a press on a day does: its date, its empty space, an hour', () =>
     ['a day alone in Grid is open already', { alone: true }, 'card card card'],
     ['full size adds at an hour', { fullSize: true }, 'open open add'],
     ['full size with nothing to add to', { fullSize: true, canAdd: false }, 'open open card'],
-    ['a day alone in full size', { fullSize: true, alone: true }, 'card card add'],
+    ['a day alone in full size', { fullSize: true, alone: true }, 'add card add'],
     ['editing does nothing', { edited: true, written: true }, 'card card card'],
     [
       'editing holds back the author’s action',

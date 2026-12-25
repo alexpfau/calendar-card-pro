@@ -252,6 +252,8 @@ describe('Pick From Preview part map', () => {
     }> = [
       { view: 'list' },
       { view: 'list', overrides: { show_week_numbers: null } },
+      // List as Agenda's Summary, each day in short lines (backlog item 769).
+      { view: 'list', overrides: { agenda: { mode: 'summary' } } },
       // Each with Calendar Lanes on, which List draws as a column and Columns as a row per lane.
       { view: 'list', overrides: { lanes: true } },
       { view: 'column', overrides: { lanes: true } },
@@ -296,7 +298,7 @@ describe('Pick From Preview part map', () => {
       }
       card.remove();
     }
-    // The denominator: eleven renders of four layouts drew a card worth checking.
+    // The denominator: twelve renders of four layouts drew a card worth checking.
     expect(elements).toBeGreaterThan(300);
     // Each selector of a group on its own, so one gone stale beside a live one still fails.
     expect(
@@ -332,6 +334,7 @@ describe('Pick From Preview part map', () => {
       '.column-day-header ⊃ div.day',
       '.column-day-header ⊃ div.month',
       '.column-day-header ⊃ div.weekday',
+      '.column-day-header ⊃ svg.day-opens-mark',
       '.custom-button ⊃ ha-icon.custom-button-icon',
       '.date-column ⊃ div.day',
       '.date-column ⊃ div.month',
@@ -383,6 +386,7 @@ describe('Pick From Preview part map', () => {
       '.month-date ⊃ span.month-date-month',
       '.month-date ⊃ span.month-first-day',
       '.month-date ⊃ span.month-first-over',
+      '.month-day-list ⊃ svg.day-opens-mark',
       '.month-day-list-date ⊃ span.month-day-list-form',
       '.month-day-list-date ⊃ span.month-day-list-name',
       '.month-day-list-date ⊃ span.month-day-list-rest',
@@ -393,6 +397,7 @@ describe('Pick From Preview part map', () => {
       '.month-weekdays ⊃ div.month-weekday.weekend',
       '.progress-bar ⊃ div.progress-bar-filled',
       '.separator-cell ⊃ div.separator-line',
+      '.summary-snippet .month-line-time ⊃ span.summary-clock',
       '.time ⊃ ha-icon',
       '.time ⊃ span',
       '.time ⊃ span.time-end',
@@ -452,6 +457,8 @@ describe('Pick From Preview part map', () => {
       '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
       '.lane-rule separators:lane_separator_width',
       '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',
+      '.summary-snippet .month-line-title events:event_font_size',
+      '.summary-snippet .month-line-time, .summary-day-of events:time_font_size',
       '.month-line-title, .month-bar .grid-banner-title layout:month.cell_event_font_size',
       '.event-title, .grid-banner-title events:event_font_size',
       '.time-left events:show_time_left',
