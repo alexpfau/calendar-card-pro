@@ -75,5 +75,7 @@
   "moreAbove": "위에 더 있음",
   "moreBelow": "아래에 더 있음",
   "moreLeft": "왼쪽에 더 있음",
-  "moreRight": "오른쪽에 더 있음"
+  "moreRight": "오른쪽에 더 있음",
+  "dayContinues": "{day} 계속",
+  "listColumns": "목록을 열로 표시"
 }

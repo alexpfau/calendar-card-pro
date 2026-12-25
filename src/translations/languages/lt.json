@@ -83,5 +83,7 @@
   "moreAbove": "Daugiau aukščiau",
   "moreBelow": "Daugiau žemiau",
   "moreLeft": "Daugiau kairėje",
-  "moreRight": "Daugiau dešinėje"
+  "moreRight": "Daugiau dešinėje",
+  "dayContinues": "{day} tęsiasi",
+  "listColumns": "Sąrašas stulpeliais"
 }

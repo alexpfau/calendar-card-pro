@@ -75,5 +75,7 @@
   "moreAbove": "Altro sopra",
   "moreBelow": "Altro sotto",
   "moreLeft": "Altro a sinistra",
-  "moreRight": "Altro a destra"
+  "moreRight": "Altro a destra",
+  "dayContinues": "{day} continua",
+  "listColumns": "Lista in colonne"
 }

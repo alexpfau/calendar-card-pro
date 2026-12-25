@@ -75,5 +75,7 @@
   "moreAbove": "Још изнад",
   "moreBelow": "Још испод",
   "moreLeft": "Још лево",
-  "moreRight": "Још десно"
+  "moreRight": "Још десно",
+  "dayContinues": "{day} се наставља",
+  "listColumns": "Листа у колонама"
 }

@@ -83,5 +83,7 @@
   "moreAbove": "Meira fyrir ofan",
   "moreBelow": "Meira fyrir neðan",
   "moreLeft": "Meira til vinstri",
-  "moreRight": "Meira til hægri"
+  "moreRight": "Meira til hægri",
+  "dayContinues": "{day} heldur áfram",
+  "listColumns": "Listi í dálkum"
 }

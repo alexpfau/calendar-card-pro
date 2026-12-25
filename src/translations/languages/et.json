@@ -96,5 +96,7 @@
   "moreAbove": "Üleval on veel",
   "moreBelow": "All on veel",
   "moreLeft": "Vasakul on veel",
-  "moreRight": "Paremal on veel"
+  "moreRight": "Paremal on veel",
+  "dayContinues": "{day} jätkub",
+  "listColumns": "Loetelu veergudes"
 }

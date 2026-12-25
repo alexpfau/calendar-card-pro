@@ -75,5 +75,7 @@
   "moreAbove": "Další nahoře",
   "moreBelow": "Další dole",
   "moreLeft": "Další vlevo",
-  "moreRight": "Další vpravo"
+  "moreRight": "Další vpravo",
+  "dayContinues": "{day} pokračuje",
+  "listColumns": "Seznam ve sloupcích"
 }

@@ -75,5 +75,7 @@
   "moreAbove": "Còn nữa ở trên",
   "moreBelow": "Còn nữa ở dưới",
   "moreLeft": "Còn nữa bên trái",
-  "moreRight": "Còn nữa bên phải"
+  "moreRight": "Còn nữa bên phải",
+  "dayContinues": "{day} còn tiếp",
+  "listColumns": "Danh sách theo cột"
 }

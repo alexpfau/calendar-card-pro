@@ -75,5 +75,7 @@
   "moreAbove": "עוד למעלה",
   "moreBelow": "עוד למטה",
   "moreLeft": "עוד משמאל",
-  "moreRight": "עוד מימין"
+  "moreRight": "עוד מימין",
+  "dayContinues": "{day}: המשך",
+  "listColumns": "רשימה בעמודות"
 }

@@ -75,5 +75,7 @@
   "moreAbove": "Ďalšie vyššie",
   "moreBelow": "Ďalšie nižšie",
   "moreLeft": "Ďalšie vľavo",
-  "moreRight": "Ďalšie vpravo"
+  "moreRight": "Ďalšie vpravo",
+  "dayContinues": "{day} pokračuje",
+  "listColumns": "Zoznam v stĺpcoch"
 }

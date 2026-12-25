@@ -83,5 +83,7 @@
   "moreAbove": "Més a dalt",
   "moreBelow": "Més a baix",
   "moreLeft": "Més a l'esquerra",
-  "moreRight": "Més a la dreta"
+  "moreRight": "Més a la dreta",
+  "dayContinues": "{day} continua",
+  "listColumns": "Llista en columnes"
 }

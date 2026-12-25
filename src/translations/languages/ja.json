@@ -75,5 +75,7 @@
   "moreAbove": "上に続きがあります",
   "moreBelow": "下に続きがあります",
   "moreLeft": "左に続きがあります",
-  "moreRight": "右に続きがあります"
+  "moreRight": "右に続きがあります",
+  "dayContinues": "{day}の続き",
+  "listColumns": "リストを列で表示"
 }

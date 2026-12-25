@@ -83,5 +83,7 @@
   "moreAbove": "Meer hierboven",
   "moreBelow": "Meer hieronder",
   "moreLeft": "Meer links",
-  "moreRight": "Meer rechts"
+  "moreRight": "Meer rechts",
+  "dayContinues": "{day} gaat verder",
+  "listColumns": "Lijst in kolommen"
 }

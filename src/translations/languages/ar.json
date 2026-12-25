@@ -88,5 +88,7 @@
   "moreAbove": "المزيد في الأعلى",
   "moreBelow": "المزيد في الأسفل",
   "moreLeft": "المزيد إلى اليسار",
-  "moreRight": "المزيد إلى اليمين"
+  "moreRight": "المزيد إلى اليمين",
+  "dayContinues": "{day} يتبع",
+  "listColumns": "قائمة في أعمدة"
 }

@@ -75,5 +75,7 @@
   "moreAbove": "Yukarıda devamı var",
   "moreBelow": "Aşağıda devamı var",
   "moreLeft": "Solda devamı var",
-  "moreRight": "Sağda devamı var"
+  "moreRight": "Sağda devamı var",
+  "dayContinues": "{day} devam ediyor",
+  "listColumns": "Sütunlu liste"
 }

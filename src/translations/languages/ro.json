@@ -75,5 +75,7 @@
   "moreAbove": "Mai multe mai sus",
   "moreBelow": "Mai multe mai jos",
   "moreLeft": "Mai multe la stânga",
-  "moreRight": "Mai multe la dreapta"
+  "moreRight": "Mai multe la dreapta",
+  "dayContinues": "{day} continuă",
+  "listColumns": "Listă pe coloane"
 }

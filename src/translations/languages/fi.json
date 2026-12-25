@@ -96,5 +96,7 @@
   "moreAbove": "Lisää ylempänä",
   "moreBelow": "Lisää alempana",
   "moreLeft": "Lisää vasemmalla",
-  "moreRight": "Lisää oikealla"
+  "moreRight": "Lisää oikealla",
+  "dayContinues": "{day} jatkuu",
+  "listColumns": "Lista sarakkeissa"
 }

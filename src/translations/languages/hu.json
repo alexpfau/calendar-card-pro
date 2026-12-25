@@ -75,5 +75,7 @@
   "moreAbove": "Továbbiak fent",
   "moreBelow": "Továbbiak lent",
   "moreLeft": "Továbbiak balra",
-  "moreRight": "Továbbiak jobbra"
+  "moreRight": "Továbbiak jobbra",
+  "dayContinues": "{day} folytatódik",
+  "listColumns": "Lista oszlopokban"
 }

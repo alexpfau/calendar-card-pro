@@ -75,5 +75,7 @@
   "moreAbove": "Ще вище",
   "moreBelow": "Ще нижче",
   "moreLeft": "Ще ліворуч",
-  "moreRight": "Ще праворуч"
+  "moreRight": "Ще праворуч",
+  "dayContinues": "{day}: продовження",
+  "listColumns": "Список у стовпцях"
 }

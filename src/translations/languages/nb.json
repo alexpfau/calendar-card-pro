@@ -75,5 +75,7 @@
   "moreAbove": "Mer ovenfor",
   "moreBelow": "Mer nedenfor",
   "moreLeft": "Mer til venstre",
-  "moreRight": "Mer til høyre"
+  "moreRight": "Mer til høyre",
+  "dayContinues": "{day} fortsetter",
+  "listColumns": "Liste i kolonner"
 }

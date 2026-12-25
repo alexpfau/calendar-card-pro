@@ -88,5 +88,7 @@
   "moreAbove": "上方還有更多內容",
   "moreBelow": "下方還有更多內容",
   "moreLeft": "左側還有更多內容",
-  "moreRight": "右側還有更多內容"
+  "moreRight": "右側還有更多內容",
+  "dayContinues": "{day}未完",
+  "listColumns": "分欄顯示列表"
 }

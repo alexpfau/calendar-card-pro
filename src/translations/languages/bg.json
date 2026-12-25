@@ -88,5 +88,7 @@
   "moreAbove": "Още нагоре",
   "moreBelow": "Още надолу",
   "moreLeft": "Още наляво",
-  "moreRight": "Още надясно"
+  "moreRight": "Още надясно",
+  "dayContinues": "{day} продължава",
+  "listColumns": "Списък в колони"
 }

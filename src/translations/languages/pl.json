@@ -83,5 +83,7 @@
   "moreAbove": "Więcej powyżej",
   "moreBelow": "Więcej poniżej",
   "moreLeft": "Więcej po lewej",
-  "moreRight": "Więcej po prawej"
+  "moreRight": "Więcej po prawej",
+  "dayContinues": "{day}: ciąg dalszy",
+  "listColumns": "Lista w kolumnach"
 }

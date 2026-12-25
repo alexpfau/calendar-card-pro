@@ -83,5 +83,7 @@
   "moreAbove": "Gehiago gorago",
   "moreBelow": "Gehiago beherago",
   "moreLeft": "Gehiago ezkerrean",
-  "moreRight": "Gehiago eskuinean"
+  "moreRight": "Gehiago eskuinean",
+  "dayContinues": "{day}: jarraitzen du",
+  "listColumns": "Zerrenda zutabeetan"
 }
