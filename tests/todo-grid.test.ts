@@ -1264,7 +1264,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     };
     const card = await mount(config);
     const notes = (of = card) =>
-      $$(of, '.lane-header').map((head) => head.querySelector('.lane-note') !== null);
+      $$(of, '.lane-header').map((head) => head.querySelector('.label-name') !== null);
     expect(notes()).toEqual([false, false]);
     await push(card, CHORES, [pushed('g1', 'Call the dentist', { due: '2026-06-17' })]);
     expect(notes()).toEqual([false, false]);

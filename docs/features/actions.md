@@ -161,7 +161,8 @@ Wherever a day shows no event, in every layout:
   quarter hour; the day's header; and the empty part of the all-day band above it, which adds an
   all-day event. In the grid you can also [draw the event](#drawing-an-event-in-grid-view).
 - **[Month view](/features/month-view):** the empty part of a wide month's day, and on a narrow
-  month, where a tap on a day selects it, the "No events" line of a day without any. A press
+  month, where a tap on a day selects it, the line beside the day's name over its list and the
+  "No events" line of a day without any. A press
   between or under the list's rows runs nothing, not even `tap_action`, so a tap that just misses a
   row never opens a new event. The day's name at the top of the
   [Day Panel](/features/month-view#the-day-panel) adds too.
@@ -169,8 +170,10 @@ Wherever a day shows no event, in every layout:
   the day's name at the top of that list adds. The list of dates has a button for each day instead.
 
 **The date itself opens the day.** With `add-event`, a tap on the date, or on a wide month's number,
-[opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
-day.
+[opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. It is
+the same with [lanes](/features/lanes), and where a grid of several days has room for one. On a day
+that is open already, as in Grid's **Day**, the date adds like the rest of its header. With one of
+Home Assistant's actions the date runs that action like the rest of the day.
 
 A tap on an event is never the day's: the tap is the event's unless its `event_tap_action` is
 `none`, and the card's then. Nor do a grid's `+N` block, which stands for several events, the week numbers,

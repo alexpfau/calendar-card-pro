@@ -553,18 +553,8 @@ export const gridStyles: CSSResult = css`
     text-align: right;
   }
 
-  .grid-lane-heads .lane-unmarked > .lane-name,
-  .grid-lane-heads .lane-note {
+  .grid-lane-heads .lane-unmarked > .lane-name {
     grid-column: 1 / -1;
-  }
-
-  .grid-lane-heads .lane-note {
-    font-size: 0.917em;
-    font-weight: 400;
-    line-height: 1.2;
-    color: var(--secondary-text-color);
-    overflow-wrap: anywhere;
-    hyphens: auto;
   }
 
   @container (max-width: 4em) {

@@ -3052,7 +3052,8 @@ function renderDayTitleFit(
  * where that fits and in a shorter form where it does not, then its rows, or the card's "no
  * events" where it has none. Its own space is the day's: a press on its name, or on the list of a
  * day with nothing to list, runs `day_tap_action`, and where that runs something its name is a
- * button that runs it on the day, as List's dates are. Among its rows, there, a press is a row's
+ * button that runs it on the day, as List's dates are. Where that adds an event, the date alone
+ * opens the day, and the line beside it adds. Among its rows, there, a press is a row's
  * or nothing, between them and under them alike.
  *
  * The rows sit in a box that takes the room the card leaves the list (`.month-day-list-rows`), on
@@ -3173,18 +3174,32 @@ export function renderMonthDayList(
             </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);
-  const named = dayAdd
+  const label = dayAdd ? (Activation.dayButtonName(dayAdd, timestamp) ?? nothing) : nothing;
+  // Where the rest of the day adds an event, the date alone is the button, as in every view.
+  const date = dayAdd?.apart
     ? html`<div
-        class="month-day-list-header day-add-button"
+        class="day-opens-apart"
         role="button"
         tabindex="0"
-        aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}
-        aria-describedby=${dayAdd.label ? (labelId ?? nothing) : nothing}
+        aria-label=${label}
         .calendarCardDayAdd=${timestamp}
       >
         ${alternate}
       </div>`
-    : html`<div class="month-day-list-header">${alternate}</div>`;
+    : alternate;
+  const whole = dayAdd?.apart ? undefined : dayAdd;
+  const named = whole
+    ? html`<div
+        class="month-day-list-header day-add-button"
+        role="button"
+        tabindex="0"
+        aria-label=${label}
+        aria-describedby=${whole.label ? (labelId ?? nothing) : nothing}
+        .calendarCardDayAdd=${timestamp}
+      >
+        ${alternate}
+      </div>`
+    : html`<div class="month-day-list-header">${date}</div>`;
   const header = headed
     ? html`<div
         class="month-day-list-heading"
