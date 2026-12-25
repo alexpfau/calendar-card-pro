@@ -344,8 +344,8 @@ profiles:
 
 - **Assigned to** shows on lists whose integration keeps notes, on a card with two or more
   profiles. Every profile counts, one that is a single list included: on a card of two plain
-  lists, Shopping and Household, a to-do on either can be assigned to Shopping or to Household,
-  though such a card draws no filter and so no Only. Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
+  lists, Shopping and Household, a to-do on either can be assigned to Shopping or to Household.
+  Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
   apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
 - Two cards sharing a list agree on assignees when their profiles have the same ids.
 - `todos → assignees: false` turns assigning off.
@@ -433,8 +433,7 @@ What changes on screen:
   dropped it.
 - **The filter's button and Only.** A card whose toolbar shows the calendar filter, with two or
   more profiles, offers Only in the filter's menu. With to-do lists or three chips it draws the
-  filter's button even where its chips all fit. A card of plain lists alone draws no filter, as
-  before.
+  filter's button even where its chips all fit.
 - **Assigned to and Priority.** On a card with two or more profiles, which includes two plain
   lists, to-dos on lists that keep notes offer **Assigned to** and **Priority** in their details,
   even where the card draws no filter. `todos → assignees: false` turns both off, unless

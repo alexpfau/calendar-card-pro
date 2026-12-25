@@ -504,6 +504,9 @@ Private** sets `private: true` on that calendar as one undo step; see
   keeps its place where that means the same in v8, and moves into its layout's block where it was
   written under `list:` or `column:`.
 - Comments go, as with every card Home Assistant's visual editors save.
+- A line `card_id` comes with it, such as `card_id: k3f9x2ab`. It tells a card from others much like
+  it, so each device keeps [what it remembers](/features/header-toolbar#what-each-device-remembers)
+  when you edit several at once. You never have to set it.
 - What the card never drew goes too, without a notice:
   - [deprecated options](#deprecated-options)
   - an entry naming no calendar or to-do list

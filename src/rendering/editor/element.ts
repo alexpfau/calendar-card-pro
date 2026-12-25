@@ -46,6 +46,7 @@ import { Announcer } from './announce';
 import * as Audit from './audit';
 import * as Buttons from './buttons';
 import * as CalendarList from './calendar-list';
+import { withCardId } from './card-id';
 import * as Chips from './chips';
 import * as Colors from './colors';
 import * as CreateInHa from './create-in-ha';
@@ -3590,14 +3591,20 @@ export class CalendarCardProEditor extends LitElement {
     const stored = Value.toStoredConfig(config, this._authoredRootKeys, this._rawConfig);
     // Open Day chosen while it was the default is no choice against a card's tap set later.
     if (!Helpers.hasOwn(stored, 'day_tap_action')) this._authoredRootKeys.delete('day_tap_action');
+    this._store(stored);
+  }
+
+  /**
+   * Adopts what an edit made and tells Home Assistant, where it moved anything.
+   *
+   * @param stored - The YAML after the edit
+   */
+  private _store(stored: Record<string, unknown>): void {
+    const moved = !Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {});
+    const written = moved ? withCardId(stored) : stored;
     // A pruned override must stop owning its value locally too, before any HA echo.
-    this._adopt(stored);
-
-    if (Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {})) {
-      return;
-    }
-
-    this._send(stored);
+    this._adopt(written);
+    if (moved) this._send(written);
   }
 
   /**
@@ -8670,8 +8677,8 @@ export class CalendarCardProEditor extends LitElement {
       })),
       notes: [
         { text: this._string(ctx, 'toolbar.legend.helper') },
-        // On a card with to-do lists and a calendar it hides lists from the calendar too.
-        ...(Chips.isLegendField(id) && Todos.todosMixed(this._config!)
+        // On a card with to-do lists it hides lists too.
+        ...(Chips.isLegendField(id) && Todos.todosApply(this._config!)
           ? [{ text: this._string(ctx, 'toolbar.legend.helper_todos') }]
           : []),
       ],
@@ -17626,7 +17633,12 @@ export class CalendarCardProEditor extends LitElement {
             [toolbar.addEvent, 'toolbar.controls.add_event'],
             [Config.switcherOffers(merged).length > 0, 'toolbar.view_switcher'],
             [toolbar.modeButton, 'toolbar.mode_button'],
-            [toolbar.legend !== false, 'toolbar.legend'],
+            // Drawn from two calendars or lists on (`FilterController.offersFilter`).
+            [
+              toolbar.legend !== false &&
+                answers.calendars.length + Todos.todoSetupOf(merged).lists.length > 1,
+              'toolbar.legend',
+            ],
             [toolbar.reset, 'toolbar.controls.reset'],
             [toolbar.refresh, 'toolbar.controls.refresh'],
             [toolbar.overlay, 'toolbar.controls.overlay'],
@@ -17958,7 +17970,7 @@ export class CalendarCardProEditor extends LitElement {
     // The working form of exactly what is sent (backlog item 821), so the editor holds the
     // entries in the order, and under the profiles, that Home Assistant's echo will hand back.
     const nested = Profiles.toNested(
-      QuickSetup.buildQuickSetupConfig(session.opening, session.answers, session.found),
+      withCardId(QuickSetup.buildQuickSetupConfig(session.opening, session.answers, session.found)),
     );
     const stored = Profiles.toWorking(nested);
     this._quickSetup = undefined;
@@ -19093,9 +19105,7 @@ export class CalendarCardProEditor extends LitElement {
         stored[key] = serialized[key];
       }
     }
-    this._adopt(stored);
-    if (Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {})) return;
-    this._send(stored);
+    this._store(stored);
   }
 
   /**
@@ -19114,7 +19124,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!this._prepareForWrite()) return;
 
     // A first write can migrate a pre-v5 card; move within what that produced.
-    const next = make(this._rawConfig) ?? structuredClone(this._rawConfig);
+    const next = withCardId(make(this._rawConfig) ?? structuredClone(this._rawConfig));
     if (left !== undefined) this._authoredRootKeys.delete(left);
     if (added !== undefined) this._authoredRootKeys.add(added);
 
