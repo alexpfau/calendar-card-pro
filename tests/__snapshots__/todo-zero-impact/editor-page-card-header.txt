@@ -704,7 +704,7 @@ dom 2: switcher names todos
                 #comment ""
                 <p class="hint">
                   #comment "?lit$#$"
-                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit."
+                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on."
                 #comment ""
                 #text "\n    "
                 #comment "?lit$#$"
@@ -1600,7 +1600,7 @@ dom 2: switcher names todos
                 #comment ""
                 <p class="hint">
                   #comment "?lit$#$"
-                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit."
+                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on."
                 #comment ""
                 #text "\n    "
                 #comment "?lit$#$"

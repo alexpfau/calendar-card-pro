@@ -635,7 +635,7 @@ describe('Card & Header on a card with lists', () => {
         ),
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
-      'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
+      'Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on.',
       'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
     ]);
 
@@ -661,6 +661,7 @@ describe('Card & Header on a card with lists', () => {
     expect(controls(editor)).toEqual([
       'card:toolbar.todos: Sidebar Button',
       'card:toolbar.add_event: Add Button',
+      'card:toolbar.legend: Calendar Filter',
       'card:toolbar.reset: Reset',
       'card:toolbar.refresh: Refresh',
       'card:toolbar.search: Search',
@@ -673,7 +674,7 @@ describe('Card & Header on a card with lists', () => {
         ),
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
-      'Appears once the card has a calendar: View Switcher, Mode Button, Calendar Filter, Date Navigation.',
+      'Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.',
     ]);
     const hint = [
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
@@ -703,12 +704,13 @@ describe('Card & Header on a card with lists', () => {
     expect(chips(alone)).toEqual([
       'actions:overlay.toolbar.todos',
       'actions:overlay.toolbar.add_event',
+      'actions:overlay.toolbar.legend',
       'actions:overlay.toolbar.reset',
       'actions:overlay.toolbar.refresh',
       'actions:overlay.toolbar.search',
     ]);
     expect(gated(alone)).toEqual([
-      'Appears once the card has a calendar: View Switcher, Mode Button, Calendar Filter, Date Navigation.',
+      'Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.',
     ]);
 
     const beside = await mountEditor(mixed(overlay));

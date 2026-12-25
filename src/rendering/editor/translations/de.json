@@ -953,7 +953,7 @@
   "toolbar.add_event.helper": "Erscheint nur, wenn ein Kalender der Karte neue Termine annimmt.",
   "toolbar.add_event.todos": "Knopf „Hinzufügen“",
   "toolbar.legend": "Kalenderfilter",
-  "toolbar.legend.helper": "Blendet Kalender auf diesem Gerät aus. Wo die Kalender-Chips nicht passen, erscheint stattdessen das Menü.",
+  "toolbar.legend.helper": "Blendet Kalender auf diesem Gerät aus. Wo die Kalender-Chips nicht passen, erscheint stattdessen das Menü. Der Filter erscheint ab zwei Kalendern oder Listen zum Ausblenden, als Chips ab zwei Profilen.",
   "toolbar.legend.helper_todos": "Blendet auch To-do-Listen aus, auch in der Ansicht „Aufgaben“, die den Filter immer als Menü zeigt.",
   "toolbar.todos": "Seitenleisten-Knopf",
   "toolbar.todos.helper": "Blendet die Aufgaben-Seitenleiste und die Listenleiste der Ansicht „Aufgaben“ gemeinsam ein oder aus, wo die Karte breit genug ist.",

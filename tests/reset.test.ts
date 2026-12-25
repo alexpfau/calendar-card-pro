@@ -412,13 +412,23 @@ describe('the reset button', () => {
     });
     expect(resetButton(allOut)).toBeNull();
 
-    // The control: one calendar still listed is a legend, and a reason to reset.
+    // One left is nothing to choose from, so there is no filter either.
     document.body.innerHTML = '';
     const oneListed = await mount({
+      ...LIST_ALONE,
       toolbar: { ...COMMANDS_ONLY, legend: 'chips' },
       entities: [{ entity: ANNA, show_in_legend: false }, BEN],
     });
-    expect(resetButton(oneListed)).not.toBeNull();
+    expect(resetButton(oneListed)).toBeNull();
+
+    // The control: two still listed are a legend, and a reason to reset.
+    document.body.innerHTML = '';
+    const twoListed = await mount({
+      ...LIST_ALONE,
+      toolbar: { ...COMMANDS_ONLY, legend: 'chips' },
+      entities: [{ entity: ANNA, show_in_legend: false }, BEN, 'calendar.leo'],
+    });
+    expect(resetButton(twoListed)).not.toBeNull();
   });
 
   it('leads the end of the action row, with refresh after it and search last', async () => {

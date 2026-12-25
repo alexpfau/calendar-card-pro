@@ -1446,26 +1446,28 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
       : PROFILE_SETTINGS;
   // Those two switches are drawn only while the toolbar shows a calendar filter, and Hidden by
   // Default only while the filter lists this profile. A row for one the page does not draw waits
-  // on the control that would draw it. A lists-only card never draws Calendar Filter, so that wait
-  // is a calendar, as Starting Layout's is.
+  // on the control that would draw it.
   const toolbar = Config.resolveToolbar(ctx.config);
   const filterDrawn = toolbar.show && toolbar.legend !== false;
-  const listsAlone = todoOnly(ctx.config);
   const filterBy: FieldId | undefined = filterDrawn
     ? undefined
     : toolbar.show
-      ? listsAlone
-        ? HAS_CALENDAR.field
-        : 'card:toolbar.legend'
+      ? 'card:toolbar.legend'
       : 'card:toolbar.show';
-  const filterGate = filterBy === HAS_CALENDAR.field ? CALENDAR_GATE : CALENDAR_FILTER_GATE;
   const filterWait =
     filterBy === undefined
       ? undefined
       : {
           status: { kind: 'gated' as const, by: filterBy },
-          tag: Plan.needsTag(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)),
-          needs: needsText(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)) ?? '',
+          tag: Plan.needsTag(
+            CALENDAR_FILTER_GATE,
+            { card: ctx.data },
+            ctx.language,
+            labelNamer(ctx),
+          ),
+          needs:
+            needsText(CALENDAR_FILTER_GATE, { card: ctx.data }, ctx.language, labelNamer(ctx)) ??
+            '',
         };
   // Show is still on the page, so Hidden by Default waits on it rather than on a calendar's field.
   const showNeeds = ctx.t('profiles.show_in_legend');
