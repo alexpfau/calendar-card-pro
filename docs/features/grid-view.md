@@ -915,7 +915,8 @@ time_grid:
   and only with it), so a narrow five-day grid
   becomes a one-day view of today, with its now line.
 - `min_days_fallback` decides what happens when even `min_days_to_show` does not fit:
-  - `list`, the default, switches to the list layout.
+  - `list`, the default, switches to the list layout. Lanes alone never do that: one day
+    [shows them all, scrolling sideways](/features/lanes#how-narrow-a-lane-may-be).
   - `cramp` keeps the grid: each day keeps `min_day_width`, or what its
     [lanes](/features/lanes#how-narrow-a-lane-may-be) need where that is more, and the days
     scroll sideways while the hours stay at the start. A touch swipe scrolls the days, and a

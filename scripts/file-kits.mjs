@@ -1,11 +1,11 @@
 /**
- * Builds `dialogs.js` as a file that is handed what it shares with the card.
+ * Builds the files that are handed what they share with the card: `dialogs.js` and `year.js`.
  *
- * The dialogs' modules import the card's by name, as any module does, and a test runs them so. In
- * the built file a second copy of those would draw with another Lit and hold the page's state twice,
- * and an import of the card's file would run the card twice (`rollup.config.mjs`). So the build
- * leaves these imports out of the file and turns the file into one function, `install`, which
- * takes them as an object: the kit, `cardKit` in `src/utils/dialogs-loader.ts`.
+ * Their modules import the card's by name, as any module does, and a test runs them so. In the
+ * built file a second copy of those would draw with another Lit and hold the page's state twice, and
+ * an import of the card's file would run the card twice (`rollup.config.mjs`). So the build leaves
+ * these imports out of the file and turns the file into one function, `install`, which takes them as
+ * an object: the kit, `cardKit` in the file's loader.
  *
  * The kit and the imports are held to each other here, by name and by module, both ways.
  */
@@ -18,23 +18,43 @@ import ts from 'typescript';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
-/** The entry, and every module of the dialogs' own; no other module of `src/` may be in the file. */
-export const DIALOG_MODULES = [
-  'src/dialogs/index.ts',
-  'src/interaction/event-map.ts',
-  'src/interaction/popover-model.ts',
-  'src/interaction/rrule.ts',
-  'src/rendering/date-field-picker.ts',
-  'src/rendering/date-picker.ts',
-  'src/rendering/day-panel.ts',
-  'src/rendering/event-popover.ts',
-  'src/rendering/overlay.ts',
-  'src/rendering/popover-shell.ts',
-  'src/rendering/search-panel.ts',
-];
-/** Names alone, which the card and the dialogs each carry. */
-const IN_BOTH = 'src/rendering/dialog-names.ts';
-const KIT = 'src/utils/dialogs-loader.ts';
+/**
+ * One such file. `modules` is its entry and every module of its own: no other module of `src/` may
+ * be in it, but for those `inBoth`, which the card and the file each carry. `kit` is its loader, and
+ * `opens` how the card reaches it.
+ */
+export const DIALOGS = {
+  file: 'dialogs.js',
+  name: 'DIALOGS',
+  modules: [
+    'src/dialogs/index.ts',
+    'src/interaction/event-map.ts',
+    'src/interaction/popover-model.ts',
+    'src/interaction/rrule.ts',
+    'src/rendering/date-field-picker.ts',
+    'src/rendering/date-picker.ts',
+    'src/rendering/day-panel.ts',
+    'src/rendering/event-popover.ts',
+    'src/rendering/overlay.ts',
+    'src/rendering/popover-shell.ts',
+    'src/rendering/search-panel.ts',
+  ],
+  // Names alone.
+  inBoth: ['src/rendering/dialog-names.ts'],
+  kit: 'src/utils/dialogs-loader.ts',
+  opens: '`_withDialogs`',
+};
+
+/** Year, which a card loads when somebody first opens it. */
+export const YEAR = {
+  file: 'year.js',
+  name: 'YEAR',
+  modules: ['src/year/index.ts', 'src/year/events.ts', 'src/year/months.ts', 'src/year/plan.ts'],
+  inBoth: [],
+  kit: 'src/utils/year-loader.ts',
+  opens: '`loadYear`',
+};
+
 /** Icons: paths the build picks from the package, each file its own. */
 const PACKAGES_IN_FILE = ['@mdi/js'];
 
@@ -48,16 +68,17 @@ const moduleOf = (specifier, from) =>
 /**
  * The kit as the loader writes it: each name, and the module it comes from.
  *
+ * @param of - The file it is handed to
  * @returns Modules by name
  */
-export function readKit() {
-  const ast = parse(KIT);
+export function readKit({ kit: loader }) {
+  const ast = parse(loader);
   const fail = (what) => {
-    throw new Error(`${KIT} › cardKit: ${what}`);
+    throw new Error(`${loader} › cardKit: ${what}`);
   };
   const imported = new Map();
   for (const node of ast.statements.filter(ts.isImportDeclaration)) {
-    const module = moduleOf(node.moduleSpecifier.text, join(ROOT, KIT));
+    const module = moduleOf(node.moduleSpecifier.text, join(ROOT, loader));
     const bindings = node.importClause?.namedBindings;
     if (!bindings) continue;
     if (ts.isNamespaceImport(bindings)) imported.set(bindings.name.text, { module, all: true });
@@ -89,26 +110,27 @@ export function readKit() {
 }
 
 /**
- * What both files carry to tell that they belong together: a hash of the dialogs' sources, which
- * say how they are opened, and of the kit's names. Read once a build, or once a watch, so that a
+ * What the file and the card carry to tell that they belong together: a hash of the file's sources,
+ * which say how it is used, and of its kit's names. Read once a build, or once a watch, so that a
  * change rebuilding one of the two leaves them a pair.
  *
+ * @param of - The file
  * @param version - The card's version
  * @returns The stamp
  */
-export function dialogsStamp(version) {
+export function stampOf(of, version) {
   const hash = createHash('sha256').update(version);
-  for (const path of [...DIALOG_MODULES, IN_BOTH])
+  for (const path of [...of.modules, ...of.inBoth])
     hash.update(readFileSync(join(ROOT, path), 'utf8'));
   return hash
-    .update([...readKit().keys()].join())
+    .update([...readKit(of).keys()].join())
     .digest('hex')
     .slice(0, 12);
 }
 
 /**
- * Lit's own short names, which a dialog's shortened member must not take: the dialogs extend Lit's
- * element in another file than the one Lit is in, so terser sees neither beside the other.
+ * Lit's own short names, which a shortened member of such a file must not take: what extends Lit's
+ * element there is in another file than Lit, so terser sees neither beside the other.
  *
  * @returns The names
  */
@@ -125,17 +147,19 @@ export function litNames() {
 }
 
 /**
- * The plugin that builds `dialogs.js`.
+ * The plugin that builds such a file.
  *
+ * @param of - The file
  * @returns The plugin
  */
-export function installWithKit() {
+export function installWithKit(of) {
+  const { file, modules, inBoth, kit: loader } = of;
   let kit;
   return {
     name: 'install-with-kit',
     buildStart() {
-      this.addWatchFile(join(ROOT, KIT));
-      kit = readKit();
+      this.addWatchFile(join(ROOT, loader));
+      kit = readKit(of);
     },
     resolveId(specifier, importer) {
       if (!importer) return null;
@@ -144,20 +168,20 @@ export function installWithKit() {
     },
     buildEnd(error) {
       if (error) return;
-      const own = new Set([...DIALOG_MODULES, IN_BOTH].map((path) => join(ROOT, path)));
+      const own = new Set([...modules, ...inBoth].map((path) => join(ROOT, path)));
       const strays = [...this.getModuleIds()].filter((id) => {
         if (id.startsWith('\0') || own.has(id) || this.getModuleInfo(id)?.isExternal) return false;
         return !PACKAGES_IN_FILE.some((name) => id.includes(`/node_modules/${name}/`));
       });
       if (strays.length > 0) {
         this.error(
-          `dialogs.js holds modules of the card: ${strays.join(', ')}. Hand what it uses of them ` +
-            `through the kit (${KIT}), or add a module of the dialogs' own to DIALOG_MODULES.`,
+          `${file} holds modules of the card: ${strays.join(', ')}. Hand what it uses of them ` +
+            `through the kit (${loader}), or add a module of its own to ${of.name}.modules.`,
         );
       }
     },
     renderChunk(code) {
-      const ast = ts.createSourceFile('dialogs.js', code, ts.ScriptTarget.Latest, true);
+      const ast = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
       const asked = new Map();
       const wrong = [];
       const ask = (name, module) => {
@@ -186,7 +210,7 @@ export function installWithKit() {
           });
           head.push(`const { ${names.join(', ')} } = kit;`);
         } else if (ts.isExportDeclaration(node)) {
-          if (node.moduleSpecifier) this.error('dialogs.js hands on an import of the card as is');
+          if (node.moduleSpecifier) this.error(`${file} hands on an import of the card as is`);
           exported = node.exportClause.elements.map((one) => [
             one.name.text,
             (one.propertyName ?? one.name).text,
@@ -213,10 +237,10 @@ export function installWithKit() {
       })(ast);
       const unused = [...kit.keys()].filter((name) => !asked.has(name));
       if (wrong.length > 0)
-        this.error(`The kit (${KIT}) lacks what a dialog uses: ${wrong.join(', ')}`);
+        this.error(`The kit (${loader}) lacks what ${file} uses: ${wrong.join(', ')}`);
       if (unused.length > 0)
-        this.error(`The kit (${KIT}) holds what no dialog uses: ${unused.join(', ')}`);
-      if (!stamp || !exported) this.error('src/dialogs/index.ts exports no STAMP');
+        this.error(`The kit (${loader}) holds what ${file} doesn't use: ${unused.join(', ')}`);
+      if (!stamp || !exported) this.error(`${modules[0]} exports no STAMP`);
       const given = exported.filter(([name]) => name !== 'STAMP');
       return {
         code:
@@ -230,21 +254,22 @@ export function installWithKit() {
 }
 
 /**
- * Fails the card's build where it holds a module of the dialogs, which an import by value brings
+ * Fails the card's build where it holds a module of such a file, which an import by value brings
  * back in whole.
  *
+ * @param of - The file
  * @returns The plugin
  */
-export function withoutDialogs() {
-  const own = DIALOG_MODULES.map((path) => join(ROOT, path));
+export function withoutFile({ file, modules, opens }) {
+  const own = modules.map((path) => join(ROOT, path));
   return {
-    name: 'without-dialogs',
+    name: `without-${file}`,
     buildEnd(error) {
       const held = error ? [] : own.filter((path) => this.getModuleInfo(path));
       if (held.length > 0) {
         this.error(
-          `The card holds modules of dialogs.js: ${held.join(', ')}. Import their types alone, and ` +
-            'open them through `_withDialogs`.',
+          `The card holds modules of ${file}: ${held.join(', ')}. Import their types alone, and ` +
+            `reach them through ${opens}.`,
         );
       }
     },

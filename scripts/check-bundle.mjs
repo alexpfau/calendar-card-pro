@@ -47,6 +47,7 @@ const VARIANTS = {
     todos: 'todos.js',
     zone: 'zone.js',
     dialogs: 'dialogs.js',
+    year: 'year.js',
     label: 'production',
   },
   'calendar-card-pro-dev.js': {
@@ -56,6 +57,7 @@ const VARIANTS = {
     todos: 'todos-dev.js',
     zone: 'zone-dev.js',
     dialogs: 'dialogs-dev.js',
+    year: 'year-dev.js',
     label: 'dev',
   },
 };
@@ -851,11 +853,12 @@ function findVariant(jsFiles) {
     todos,
     zone,
     dialogs,
+    year,
     label,
   } = VARIANTS[card];
   const languages = languageCodes().map((code) => `${prefix}${code}.js`);
   const cardLanguages = cardLanguageCodes().map((code) => `${cardPrefix}${code.toLowerCase()}.js`);
-  const expected = [card, ...cardLanguages, editor, ...languages, todos, zone, dialogs];
+  const expected = [card, ...cardLanguages, editor, ...languages, todos, zone, dialogs, year];
   const unexpected = jsFiles.filter((f) => !expected.includes(f));
 
   // Exactly the card, the matching editor and one file per shipped editor language.
@@ -863,7 +866,7 @@ function findVariant(jsFiles) {
     error(
       `dist/${file}`,
       `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos}, ${zone}, ` +
-        `${dialogs}, ` +
+        `${dialogs}, ${year}, ` +
         `${cardLanguages.length} card language files named ${cardPrefix}<code>.js and ` +
         `${languages.length} editor language files named ${prefix}<code>.js. Either a build ` +
         'code-split (which is what reintroduces the ?hacstag= double-evaluation trap) or this ' +
@@ -920,6 +923,14 @@ function findVariant(jsFiles) {
     );
   }
 
+  if (!jsFiles.includes(year)) {
+    error(
+      'dist/',
+      `holds ${card} but not ${year}. A card fetches it when somebody opens Year, so nothing ` +
+        'fails until then — and then no year is drawn',
+    );
+  }
+
   return {
     card,
     editor,
@@ -930,6 +941,7 @@ function findVariant(jsFiles) {
     todos,
     zone,
     dialogs,
+    year,
     label,
   };
 }
@@ -1728,14 +1740,15 @@ function checkDialogsName(file, ast, variant, dialogsAst) {
 }
 
 /**
- * What `dialogs.js` must and must not hold: no import of any kind and no Lit, both of which the
- * card hands it, and no Day.js locale.
+ * What a file that is handed what it shares with the card, `dialogs.js` or `year.js`, must and must
+ * not hold: no import of any kind and no Lit, both of which the card hands it, and no Day.js locale;
+ * and the stamp the card knows it by, beside the function that takes the kit.
  *
- * @param file - The dialogs' file
+ * @param file - The file
  * @param code - Its text
  * @param ast - Its AST
  */
-function checkDialogsFile(file, code, ast) {
+function checkHandedFile(file, code, ast) {
   let imports = 0;
   walk(ast.body, (node) => {
     if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration') imports += 1;
@@ -1744,10 +1757,19 @@ function checkDialogsFile(file, code, ast) {
     error(
       `dist/${file}`,
       'imports a module or carries a Lit of its own. It takes what it shares with the card from ' +
-        'the kit (scripts/dialogs-kit.mjs); a second Lit draws with another build',
+        'the kit (scripts/file-kits.mjs); a second Lit draws with another build',
     );
   }
   if (dayjsLocalesIn(ast).length > 0) error(`dist/${file}`, 'holds Day.js locale data');
+  const exported = exportedConstants(ast);
+  if (!/^[0-9a-f]{12}$/.test(exported.get('STAMP') ?? '') || !exported.has('install')) {
+    error(
+      `dist/${file}`,
+      `exports ${[...exported.keys()].join(', ') || 'nothing'} and the stamp ` +
+        `${JSON.stringify(exported.get('STAMP'))}, where the card looks for install() and a stamp ` +
+        'of twelve digits. rollup.config.mjs writes the stamp in',
+    );
+  }
 }
 
 /**
@@ -2127,8 +2149,10 @@ function main() {
     const language = editorLanguage || cardLanguage;
 
     const bytes = Buffer.byteLength(code);
-    // The time-zone engine is small by design, and `checkZoneFile` holds it to what it must be.
-    if (!language && file !== variant?.zone && bytes < STUB_MAX_BYTES) {
+    // The time-zone engine is small by design, and Year's file until it draws; `checkZoneFile` and
+    // `checkHandedFile` hold them to what they must be.
+    const small = [variant?.zone, variant?.year].includes(file);
+    if (!language && !small && bytes < STUB_MAX_BYTES) {
       error(
         `dist/${file}`,
         `is only ${bytes} B — too small to be a real build, so it is a stub or a facade. The ` +
@@ -2203,8 +2227,8 @@ function main() {
       continue;
     }
 
-    if (variant && file === variant.dialogs) {
-      checkDialogsFile(file, code, ast);
+    if (variant && (file === variant.dialogs || file === variant.year)) {
+      checkHandedFile(file, code, ast);
       if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast));
       continue;
     }

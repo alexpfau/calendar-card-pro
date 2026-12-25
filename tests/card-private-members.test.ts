@@ -80,6 +80,28 @@ describe('cardPrivateMembers', () => {
     });
   });
 
+  it('keeps what the card and Year call on each other, which are two files', () => {
+    const files = (dir: string) => ({
+      [`${dir}/view.ts`]: `
+        export interface ViewHost { sourcesOf(): string }
+        export class ViewController {
+          private _drawn = 0;
+          constructor(private readonly _host: ViewHost) {}
+          drawAll() { this._drawn += this._host.sourcesOf().length; }
+        }`,
+      'card.ts': `
+        class Card {
+          private readonly _view = new ViewController(this._makeHost());
+          private _makeHost(): ViewHost { return { sourcesOf: () => '' }; }
+          public draw() { this._view.drawAll(); }
+        }`,
+    });
+    const names = (dir: string) => cardPrivateMembers(tree(files(dir))).names;
+    expect(names('rendering')).toEqual(expect.arrayContaining(['drawAll', 'sourcesOf', '_drawn']));
+    expect(names('year').filter((name) => !name.startsWith('_'))).toEqual([]);
+    expect(names('year')).toContain('_drawn');
+  });
+
   it('renames what the card and a controller call on each other, where nothing else uses the name', () => {
     const files = {
       'controller.ts': `

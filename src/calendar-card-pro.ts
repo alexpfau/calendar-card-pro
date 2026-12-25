@@ -2191,6 +2191,7 @@ class CalendarCardPro extends LitElement {
       requestUpdate: () => this.requestUpdate(),
       safeHass: () => this.safeHass,
       scheduleGridScaleSync: () => this._scheduleGridScaleSync(),
+      dayLanesScroll: () => this._scroll.dayLanesScroll,
       scrollsSideways: () => this._scroll.scrollsSideways,
       searchRing: () => this._searchRing,
       searchRingPending: () => this._searchRingPending,
@@ -6410,10 +6411,11 @@ class CalendarCardPro extends LitElement {
     // holding its days is crammed, which decides whether its days scroll sideways at
     // `min_day_width` (`_scroll.daysScroll`, backlog item 663) and so whether it swipes, with or without
     // the date navigation. A list's lanes too, which fit the width side by side, scrolling, or
-    // not at all.
+    // not at all, and how wide a grid's day is whose lanes scroll (backlog item 773).
     const shownBefore = this._shownColumnCount;
     const swipeBefore = this._swipe.swipeAvailable;
-    const daysScrollBefore = this._scroll.daysScroll;
+    const daysScrollBefore = this._scroll.daysScrollPx;
+    const dayLanesBefore = this._day.dayLanes;
     const lanesBefore = this._lanes.listLaneMode;
 
     const previousWidth = this._measuredWidthPx;
@@ -6441,7 +6443,8 @@ class CalendarCardPro extends LitElement {
       if (
         this._shownColumnCount !== shownBefore ||
         this._swipe.swipeAvailable !== swipeBefore ||
-        this._scroll.daysScroll !== daysScrollBefore ||
+        this._scroll.daysScrollPx !== daysScrollBefore ||
+        this._day.dayLanes !== dayLanesBefore ||
         lanesNow !== lanesBefore
       ) {
         this.requestUpdate();
@@ -8073,7 +8076,7 @@ class CalendarCardPro extends LitElement {
       Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
     const canSwipe = this._swipe.swipeStartsAt(ev);
-    const swipeable = canSwipe && this._swipe.swipeAvailable;
+    const swipeable = canSwipe && this._swipe.swipesFrom(path ?? this._pathOf(ev) ?? []);
     const edges =
       canSwipe && ev.pointerType === 'touch' && this._swipe.edgeSwipeAvailable
         ? ScrollEdge.scrollEdges(ev)
@@ -10937,7 +10940,7 @@ class CalendarCardPro extends LitElement {
       ),
       this._pages.pageLoads && !this.isInitialLoad,
       this._refreshPhase,
-      this._swipe.swipeAvailable,
+      this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
       this._tapControl(),
       this._weatherStale(Date.now()),
       this._lanes.listLanesScroll,

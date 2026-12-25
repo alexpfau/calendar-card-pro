@@ -725,6 +725,31 @@ describe('what an opened day shows', () => {
     expect(await drawn(lanes({ day: { lanes: true } }, false))).toBe(true);
   });
 
+  it('draws every lane where two have room, and scrolls those that don’t fit', async () => {
+    const people = Array.from({ length: 8 }, (_, at) => ({
+      entity: `calendar.person_${at}`,
+      lane: `Person ${at}`,
+    }));
+    const opened = async (width: number) => {
+      const card = await cardWithDays(
+        { view: 'list', lanes: true, entities: people, ...OPENS },
+        width,
+      );
+      await card.pressDate(19);
+      const track = card.root.querySelector<HTMLElement>('.grid-container')!.style;
+      return { lanes: card.element._day.dayConfig.lanes, track: track.gridTemplateColumns };
+    };
+    const phone = await opened(366);
+    expect(phone.lanes).toBe(true);
+    expect(Number(/minmax\((\d+)px/.exec(phone.track)?.[1])).toBeGreaterThanOrEqual(8 * 64);
+    expect(await opened(900)).toEqual({
+      lanes: true,
+      track: 'max-content repeat(1, minmax(0, 1fr))',
+    });
+    // No room for two: everyone's events in one day.
+    expect((await opened(200)).lanes).toBe(false);
+  });
+
   it('settles on one number of rows where the row that would not fit is the tallest', async () => {
     const card = await cardWithDays({ view: 'grid', ...OPENS });
     const area = card.root.querySelector<HTMLElement>('.content-container')!;

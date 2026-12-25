@@ -39,6 +39,7 @@ import {
   appliesToView,
   describeColumnLayoutBands,
   entityScopeFor,
+  fitAtWidth,
   resolveColumnFit,
   resolveEffectiveConfig,
 } from '../src/config/view';
@@ -1485,6 +1486,33 @@ describe('editor: the width table', () => {
 
     const rows = widthTableRows(ctx(config));
     expect(rows[rows.length - 1].layout).toBe('2 columns, scrolling sideways');
+  });
+
+  it('says that Grid’s lanes scroll below what they need, down to the width of a day without', () => {
+    const lanes = (count: number) =>
+      buildConfig({
+        view: 'grid',
+        days_to_show: 2,
+        entities: Array.from({ length: count }, (_, at) => `calendar.person_${at}`),
+        lanes: true,
+      });
+    const rows = (count: number) =>
+      widthTableRows({ ...ctx(lanes(count)), view: 'grid' }).map((row) => row.layout);
+
+    expect(rows(8)).toEqual(['2 columns', '1 column', '1 column, lanes scroll', 'as a list']);
+    // One lane needs no more than its day.
+    expect(rows(1)).toEqual(['2 columns', '1 column', 'as a list']);
+    const [, day, scrolls, list] = widthTableRows({ ...ctx(lanes(8)), view: 'grid' });
+    const { bands, fallbackBelowPx } = describeColumnLayoutBands(lanes(8), 'grid');
+    expect(day.width).toBe(`≥ ${bands[1].minWidthPx} px`);
+    expect(scrolls.width).toBe(`≥ ${fallbackBelowPx} px`);
+    expect(list.width).toBe(`< ${fallbackBelowPx} px`);
+    expect(fitAtWidth(lanes(8), 'grid', fallbackBelowPx)).toEqual({
+      kind: 'days',
+      days: 1,
+      lanes: 'scroll',
+    });
+    expect(fitAtWidth(lanes(8), 'grid', bands[1].minWidthPx)).toEqual({ kind: 'days', days: 1 });
   });
 
   it('says "1 column" rather than "1 columns"', () => {

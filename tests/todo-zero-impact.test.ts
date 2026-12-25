@@ -328,6 +328,10 @@
  * The editor then gained List's Columns Side by Side and Height in One Column, under a heading of
  * their own on List's Size & Spacing, which every workspace's search finds. The hidden warm-up form
  * meets List's group before the toolbar's, so its nodes come in another order.
+ *
+ * Grid's lanes that scroll under one day (backlog item 773) change the card's stylesheet
+ * fingerprint, in `reconfigured-from-a-list` by hand, and the line under Minimum Lane Width, which
+ * the search records hold. Nothing drawn moved.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -1651,8 +1655,8 @@ describe('a card without a to-do list, against the same build', () => {
       byUrl: [
         'src/calendar-card-pro.ts',
         'src/translations/language-file.ts',
-        // What a press opens, on every card (`dialogs.js`).
-        'src/utils/dialogs-loader.ts',
+        // What a press opens, on every card (`dialogs.js`), and Year where it is opened (`year.js`).
+        'src/utils/kit-file.ts',
         'src/utils/todos-loader.ts',
         'src/utils/zone-loader.ts',
       ],

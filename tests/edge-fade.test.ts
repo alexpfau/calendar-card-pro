@@ -138,6 +138,24 @@ describe('how long the fade is', () => {
     expect(under()).toBe(false);
   });
 
+  it('says that something has scrolled past the start, whichever side that is', () => {
+    const wide = { client: [300, 300], scroll: [900, 300] } as Sizes;
+    const beside = (element: HTMLElement) => element.hasAttribute('data-scrolled-beside');
+    const element = region({ axis: 'both' }, wide);
+    expect(beside(element)).toBe(false);
+    scrollTo(element, 0, 40);
+    expect([beside(element), element.hasAttribute('data-scrolled-under')]).toEqual([true, false]);
+    scrollTo(element, 0, 0);
+    expect(beside(element)).toBe(false);
+    // Right to left the start is on the right, and the area scrolls to negative offsets.
+    const rtl = region({ axis: 'both' }, wide);
+    rtl.style.direction = 'rtl';
+    measureEdges(rtl);
+    expect(beside(rtl)).toBe(false);
+    scrollTo(rtl, 0, -40);
+    expect(beside(rtl)).toBe(true);
+  });
+
   it('is 24px on a row of small controls, and never over a third of a region', () => {
     const row = { client: [300, 40], scroll: [600, 40] } as Sizes;
     expect(mask(region({ axis: 'x', small: true }, row))).toContain('calc(100% - 24px)');
@@ -187,6 +205,21 @@ describe('what a fade leaves alone', () => {
     expect(element.style.getPropertyValue('mask-composite')).toBe('intersect, add');
     // What is scrolled into view keeps clear of all of it, by the fade and a focus ring's 4px.
     expect(element.style.getPropertyValue('scroll-padding')).toBe('36px 36px 56px 106px');
+  });
+
+  it('leaves what stays at the top whole sideways, and fades it downward as ever', () => {
+    const element = region(
+      { axis: 'both', pins: () => ({ top: 50, still: 40, start: 70 }) },
+      { scroll: [900, 900] },
+    );
+    scrollTo(element, 200, 200);
+    const [down, still, across] = mask(element).split(/, (?=linear)/);
+    expect(down).toContain('to bottom');
+    expect(still).toBe('linear-gradient(#000 0 0)');
+    expect(across).toContain('to right');
+    expect(element.style.getPropertyValue('mask-size')).toBe('100% 100%, 100% 40px, 100% 100%');
+    // Down cuts both; the still part adds to the sideways fade alone.
+    expect(element.style.getPropertyValue('mask-composite')).toBe('intersect, add, add');
   });
 
   it('is no longer at the start than the room before whole columns', () => {
@@ -246,6 +279,29 @@ describe('what a fade leaves alone', () => {
     expect(element.scrollTop).toBe(110.5);
     button.dispatchEvent(new Event('focusout', { bubbles: true }));
     expect(padding()).toBe('26px 0px 26px 0px');
+  });
+
+  it('brings what a side edge cuts into view, which Chromium leaves there', () => {
+    const element = region(
+      { axis: 'x', pins: () => ({ start: 40 }) },
+      { client: [300, 300], scroll: [900, 300] },
+    );
+    scrollTo(element, 0, 100);
+    const button = element.querySelector('button')!;
+    Object.defineProperty(button, 'offsetWidth', { value: 60 });
+    vi.spyOn(button, 'matches').mockReturnValue(true);
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+    const drawnAt = vi.spyOn(button, 'getBoundingClientRect');
+    const focusAt = (left: number) => {
+      drawnAt.mockReturnValue(new DOMRect(left, 0, 60, 30));
+      button.dispatchEvent(new Event('focusin', { bubbles: true }));
+      return element.scrollLeft;
+    };
+    // Its end at 330 comes to 264, clear of the fade and a focus ring's 4px.
+    expect(focusAt(270)).toBe(166);
+    // Under what stays at the start: from 30 to 76, the fade and the ring beside those 40px.
+    expect(focusAt(30)).toBe(120);
+    expect(focusAt(120)).toBe(120);
   });
 
   it('is not drawn while something held over the region follows a pointer', () => {
