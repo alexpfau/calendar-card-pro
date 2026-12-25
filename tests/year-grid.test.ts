@@ -82,9 +82,9 @@ describe('the count of what each day holds', () => {
     holds.read(months, events, ['config']);
     expect(count).not.toHaveBeenCalled();
     vi.advanceTimersToNextTimer();
-    expect([count.mock.calls.length, holds.all]).toEqual([1, undefined]);
+    expect([count.mock.calls.length, holds.of(months)]).toEqual([1, undefined]);
     vi.runAllTimers();
-    expect(holds.all?.map((month) => month.length)).toEqual(months.map(({ days }) => days));
+    expect(holds.of(months)?.map((month) => month.length)).toEqual(months.map(({ days }) => days));
     expect(count.mock.calls.map(([, start]) => start)).toEqual(
       months.map(({ year, month }) => new Date(year, month, 1)),
     );
@@ -97,13 +97,17 @@ describe('the count of what each day holds', () => {
   it('stands until the next one is in, and not over another year', () => {
     holds.read(months, [event('Trip')], []);
     vi.runAllTimers();
-    const before = holds.all;
+    const before = holds.of(months);
     holds.read(months, [event('Trip'), event('Call')], []);
-    expect(holds.all).toBe(before);
+    expect(holds.of(months)).toBe(before);
     vi.runAllTimers();
-    expect(holds.all![0][0].events).toBe(2);
-    holds.read(yearMonths('current', at(2027, 12, 9)), [], []);
-    expect(holds.all).toBeUndefined();
+    expect(holds.of(months)![0][0].events).toBe(2);
+    // The next year is asked about before it has anything to count.
+    const next = yearMonths('current', at(2027, 12, 9));
+    expect(holds.of(next)).toBeUndefined();
+    holds.read(next, [], []);
+    vi.runAllTimers();
+    expect(holds.of(next)![0][0].events).toBe(0);
   });
 
   it('starts over where its events change on the way, and ends where it is let go', () => {
@@ -115,6 +119,6 @@ describe('the count of what each day holds', () => {
     holds.read(months, [event('Trip')], []);
     holds.forget();
     vi.runAllTimers();
-    expect([counted.mock.calls.length, holds.all]).toEqual([1, undefined]);
+    expect([counted.mock.calls.length, holds.of(months)]).toEqual([1, undefined]);
   });
 });

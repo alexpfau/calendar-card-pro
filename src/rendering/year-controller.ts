@@ -36,6 +36,8 @@ export interface YearControllerHost {
     days: number,
   ): { events: number; todos: number; name: string }[];
   daysTodosSay(start: Date, days: number): string;
+  /** Whether every to-do list on the card has answered. */
+  todosIn(): boolean;
   /** Lists events that had no room in a year, beside what stands for them. */
   openEventsPanel(
     events: () => Types.CalendarEventData[],
@@ -131,6 +133,7 @@ export class YearController {
       connected: () => this._host.isConnected(),
       headed: () => Config.resolveToolbar(this._host.config()).show,
       counts: (events, start, days) => this._host.countDays(events, start, days),
+      todosIn: () => this._host.todosIn(),
       todosSay: (start, days) => this._host.daysTodosSay(start, days),
       rightToLeft: () => this._host.cardRightToLeft(),
       enterDay: (day, cell) => this._host.pressMonthCell(day, cell, true),
@@ -209,6 +212,11 @@ export class YearController {
    */
   yearEvents(filtered = true): Types.CalendarEventData[] {
     return this._view?.everything(filtered) ?? [];
+  }
+
+  /** Whether all that a day's list can hold is in. */
+  get yearComplete(): boolean {
+    return this._view?.complete === true;
   }
 
   /** The cell of a day in a year drawn as a grid, where focus comes back to. */

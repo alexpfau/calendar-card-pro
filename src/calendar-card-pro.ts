@@ -1814,6 +1814,7 @@ class CalendarCardPro extends LitElement {
     ev: PointerEvent,
   ): { path: ReadonlyArray<EventTarget>; lifts: boolean; handedTo?: EventTarget } | undefined {
     const path = this._pathOf(ev);
+    if (path && ev.pointerType === 'touch' && this._yearDays) return this._yearPressPath(ev, path);
     if (!path || ev.pointerType !== 'touch' || this.effectiveView !== 'grid') {
       return path && { path, lifts: true };
     }
@@ -1836,6 +1837,24 @@ class CalendarCardPro extends LitElement {
       `A touch reached an event it is not on; ${targetUnder ? 'reading it from under the finger' : 'it lifts nothing'}`,
     );
     return targetUnder ? { path: own, lifts: true, handedTo: hit.element } : { path, lifts: false };
+  }
+
+  /**
+   * The same in a year, whose days are small and whose short months end in empty space: a finger that
+   * a browser hands to a day near it, but which is on none or on another, is read from where it is.
+   */
+  private _yearPressPath(
+    ev: PointerEvent,
+    path: ReadonlyArray<EventTarget>,
+  ): { path: ReadonlyArray<EventTarget>; lifts: boolean; handedTo?: EventTarget } {
+    const [handedTo] = path;
+    const under =
+      Activation.monthCellOn(handedTo) === undefined
+        ? undefined
+        : Activation.elementUnder(this.renderRoot, { x: ev.clientX, y: ev.clientY });
+    return !under || (handedTo as Node).contains(under)
+      ? { path, lifts: true }
+      : { path: Activation.composedPathOf(under), lifts: true, handedTo };
   }
 
   /**
@@ -2241,6 +2260,8 @@ class CalendarCardPro extends LitElement {
         (this._todosOn(start, days) ?? [])
           .map((todos) => todoLeaves(todos)?.narrow(todos, []).name ?? '')
           .join('|'),
+      todosIn: () =>
+        !this._todoDays || this._todos?.searchTodos?.(this._todoHost).loading === false,
       openEventsPanel: (events, title, from, anchor) =>
         this._openDayPanel(from, anchor, false, false, { events, title }),
       monthOpener: () =>
@@ -6178,9 +6199,10 @@ class CalendarCardPro extends LitElement {
       this._todoSetup.kind === 'none' && this.effectiveView === 'month'
         ? null
         : { view: this.effectiveView, anchor, day };
-    if (this._yearDays) {
+    // A month's name, which a key pressed, is a stop of its own; the rest belongs to a day.
+    if (this._yearDays && !(anchor instanceof HTMLButtonElement)) {
       (this._year.yearCell(day) ?? anchor).focus({ preventScroll: true });
-    } else if (returnToAnchor) {
+    } else if (returnToAnchor || this._yearDays) {
       anchor.focus({ preventScroll: true });
     } else {
       this._month.monthFocusDay = FormatUtils.getLocalDateKey(day);
@@ -6351,7 +6373,7 @@ class CalendarCardPro extends LitElement {
   /** What the list of a day says where a year holds nothing on it, or can't say so yet. */
   private _yearDayEmpty(): TemplateResult {
     const words = Localize.getTranslations(this.effectiveLanguage);
-    const text = this._year.yearLoads
+    const text = !this._year.yearComplete
       ? words.loading
       : this._year.yearFailures.length > 0
         ? words.noEventsLoaded

@@ -90,7 +90,8 @@ says; with `add-event`, the day's name at the top of that list adds an event the
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
 the month, and Page Up and Page Down turn a year. Space lists the day, and Enter does what a tap on a
 day does in the other layouts, so it opens the day unless you changed that. Left of the 1st is the
-month's name, where Enter goes to the month. A screen reader hears how much each day holds.
+month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
+hears how much each day holds, and whose it is.
 :::
 
 ## 📃 A Year as a List of Dates

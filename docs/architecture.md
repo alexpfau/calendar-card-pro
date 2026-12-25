@@ -580,7 +580,9 @@ so the card's own recognizer runs them. A day of the Planner is listed whatever 
 says (`_dayPressOn`), in the Day Panel, which reads the year's events in place of the page's
 (`_drawnEvents`). How much each list holds is counted by that same reading, a month at a time once the
 year is on screen (`year/holds.ts`): a day is named with it, and a mark opens itself only where it is all
-its day holds. Until it is counted, a mark lists its day.
+its day holds. It is counted only once every
+calendar and to-do list has answered, those outside `year.sources` too; until then a mark lists its
+day, and no day is said to be empty.
 
 ### The To-do File
 

@@ -139,6 +139,10 @@ export const yearStyles = css`
     cursor: pointer;
   }
 
+  .year-month-name {
+    scroll-margin-block: var(--year-dates) 32px;
+  }
+
   .year-day:focus,
   .year-month-name:focus {
     outline: none;

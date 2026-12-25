@@ -5,6 +5,7 @@
  */
 
 import { type TemplateResult, html, nothing } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { PlannerHeights } from './heights';
@@ -63,6 +64,8 @@ export interface PlannerDraw {
   readonly config: Config;
   /** What each day's list holds, month by month; undefined until it is counted. */
   readonly holds?: ReadonlyArray<ReadonlyArray<DayHolds>>;
+  /** Whether no calendar failed, so that a day without events has none. */
+  readonly sure: boolean;
   /** The day Tab goes to, by its first moment. */
   readonly stop: number;
   /** Whether a press on an event does anything. */
@@ -141,7 +144,7 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
       draw.says === undefined
         ? nothing
         : html`<div class="year-says"><span role="status">${draw.says}</span></div>`
-    }${plan.map(({ month }, at) => {
+    }${repeat(plan, monthKey, ({ month }, at) => {
       const first = Zone.at(month.year, month.month, 1);
       // The days that are over: all of an earlier month, none where today isn't in the year.
       const over = at < thisMonth ? month.days : at === thisMonth ? now.day - 1 : 0;
@@ -151,7 +154,7 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
         style=${styleMap({ height: `${heights.months[at]}px` })}
       >
         <div class="year-name" role="rowheader">
-          ${renderMonthName(draw, first)}${
+          ${renderMonthName(draw, at, first)}${
             at === 0 || month.month === 0
               ? html`<span>${monthHeadingYear(first, language)}</span>`
               : nothing
@@ -163,29 +166,55 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
   </div>`;
 }
 
-/** A month's name, which opens the month where viewers can go to Month. */
-function renderMonthName({ press, language }: PlannerDraw, first: Date) {
+/** A month keeps its elements as the year turns or a month ends, so what has focus stays its day. */
+const monthKey = ({ month: { year, month } }: MonthPlan): number => year * 12 + month;
+
+/** The names Space went down on. */
+const spaceOn = new WeakSet<EventTarget>();
+
+/**
+ * A month's name, which opens the month where viewers can go to Month. Space on it lists what had no
+ * row in the month, as each "+N more" does for its own days, which no key reaches.
+ */
+function renderMonthName(draw: PlannerDraw, at: number, first: Date) {
+  const { press, language, separator, more } = draw;
   const name = monthChoiceLabel(first, language);
-  if (!press.month) return html`<b>${name}</b>`;
+  const hidden = draw.placed[at].pills.flatMap(({ events }) => events);
+  if (!press.month && !hidden.length) return html`<b>${name}</b>`;
+  const list = (from: HTMLElement) => press.more(hidden, first, draw.plan[at].month.days, from);
+  const space = (ev: KeyboardEvent, run: (on: HTMLElement) => void) => {
+    if (ev.key !== ' ' || !hidden.length) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    run(ev.currentTarget as HTMLElement);
+  };
   return html`<button
     class="year-month-name"
     type="button"
     tabindex="-1"
-    aria-label=${monthHeading(first, language)}
+    aria-label=${[monthHeading(first, language), hidden.length ? more(hidden.length) : '']
+      .filter(Boolean)
+      .join(separator)}
     .calendarCardYearMonth=${first.getTime()}
     @pointerdown=${stopCardGesture}
+    @keydown=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.add(on))}
+    @keyup=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.delete(on) && list(on))}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
-      press.month!(first);
+      if (press.month) press.month(first);
+      else list(ev.currentTarget as HTMLElement);
     }}
   >
     <b>${name}</b>
   </button>`;
 }
 
-/** What a day is read with: its date, how much its list holds, and what the year draws of it. */
+/**
+ * What a day is read with: its date, how much its list holds, and what the year draws of it, each
+ * calendar's after its name.
+ */
 function dayName(
-  { plan, language, separator, config, holds }: PlannerDraw,
+  { plan, language, separator, config, holds, sure, looks }: PlannerDraw,
   at: number,
   day: number,
 ): string {
@@ -198,10 +227,16 @@ function dayName(
   ];
   const listed = holds?.[at]?.[day - 1];
   const date = Zone.at(month.year, month.month, day);
-  return [
-    monthCellName(date, listed?.events, language, config) + (listed?.name ?? ''),
-    ...events.map(({ summary }) => summary ?? ''),
-  ]
+  // That nothing is on a day can be said only where every calendar answered.
+  const count = listed && (listed.events > 0 || sure) ? listed.events : undefined;
+  let last: string | undefined;
+  const said = events.map((event) => {
+    const { whose } = looks.of(event);
+    const named = whose && whose !== last ? `${whose}: ` : '';
+    last = whose;
+    return named + (event.summary ?? '');
+  });
+  return [monthCellName(date, count, language, config) + (listed?.name ?? ''), ...said]
     .filter(Boolean)
     .join(separator);
 }

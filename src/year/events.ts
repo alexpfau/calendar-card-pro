@@ -208,6 +208,12 @@ export class YearEvents {
     return [...this._drawn(ask)].some((id) => load.pending.has(id) && !load.answered.has(id));
   }
 
+  /** The calendars that have still to answer for the first time, those the year doesn't draw too. */
+  get waiting(): ReadonlyArray<string> {
+    const { load } = this._shown ?? {};
+    return load ? [...load.pending.keys()].filter((id) => !load.answered.has(id)) : [];
+  }
+
   /** The calendars that failed, those the year doesn't draw among them, since a day lists them. */
   get failed(): ReadonlyArray<string> {
     return [...(this._shown?.load.failed ?? [])];
