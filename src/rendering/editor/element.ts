@@ -8508,8 +8508,8 @@ export class CalendarCardProEditor extends LitElement {
       })),
       notes: [
         { text: this._string(ctx, 'toolbar.legend.helper') },
-        // On a card with to-do lists and a calendar it hides lists from the calendar too.
-        ...(Chips.isLegendField(id) && Todos.todosMixed(this._config!)
+        // On a card with to-do lists it hides lists too.
+        ...(Chips.isLegendField(id) && Todos.todosApply(this._config!)
           ? [{ text: this._string(ctx, 'toolbar.legend.helper_todos') }]
           : []),
       ],
@@ -17381,7 +17381,12 @@ export class CalendarCardProEditor extends LitElement {
             [toolbar.navigation && toolbar.search, 'toolbar.controls.search'],
             [toolbar.addEvent, 'toolbar.controls.add_event'],
             [Config.switcherOffers(merged).length > 0, 'toolbar.view_switcher'],
-            [toolbar.legend !== false, 'toolbar.legend'],
+            // Drawn from two calendars or lists on (`FilterController.offersFilter`).
+            [
+              toolbar.legend !== false &&
+                answers.calendars.length + Todos.todoSetupOf(merged).lists.length > 1,
+              'toolbar.legend',
+            ],
             [toolbar.reset, 'toolbar.controls.reset'],
             [toolbar.refresh, 'toolbar.controls.refresh'],
             [toolbar.overlay, 'toolbar.controls.overlay'],

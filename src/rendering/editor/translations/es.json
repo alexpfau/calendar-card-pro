@@ -959,7 +959,7 @@
   "toolbar.add_event.helper": "Solo se muestra cuando un calendario de la tarjeta acepta eventos nuevos.",
   "toolbar.add_event.todos": "Botón Añadir",
   "toolbar.legend": "Filtro de calendarios",
-  "toolbar.legend.helper": "Oculta calendarios en este dispositivo. Los chips pasan al menú cuando no caben.",
+  "toolbar.legend.helper": "Oculta calendarios en este dispositivo. Los chips pasan al menú cuando no caben. Aparece si hay dos o más calendarios o listas que ocultar, y como chips a partir de dos perfiles.",
   "toolbar.legend.helper_todos": "También oculta listas de tareas, también en la vista Tareas, donde el filtro es siempre un menú.",
   "toolbar.todos": "Botón de barra lateral",
   "toolbar.todos.helper": "Muestra u oculta a la vez la barra lateral de tareas y la columna de listas de la vista Tareas cuando la tarjeta es lo bastante ancha.",

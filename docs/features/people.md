@@ -433,8 +433,7 @@ What changes on screen:
   dropped it.
 - **The filter's button and Only.** A card whose toolbar shows the calendar filter, with two or
   more profiles, offers Only in the filter's menu. With to-do lists or three chips it draws the
-  filter's button even where its chips all fit. A card of plain lists alone draws no filter, as
-  before.
+  filter's button even where its chips all fit.
 - **Assigned to and Priority.** On a card with two or more profiles, which includes two plain
   lists, to-dos on lists that keep notes offer **Assigned to** and **Priority** in their details,
   even where the card draws no filter. `todos → assignees: false` turns both off, unless

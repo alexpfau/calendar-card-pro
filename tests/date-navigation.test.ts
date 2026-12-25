@@ -2011,7 +2011,11 @@ describe("the month's short form", () => {
     expect(chipsFrom).toBeGreaterThan(fullFrom());
 
     try {
-      const card = await mount({ toolbar: { ...NAVIGATION_ONLY, legend: 'chips' }, ...LIST_ALONE });
+      const card = await mount({
+        entities: ['calendar.anna', 'calendar.ben'],
+        toolbar: { ...NAVIGATION_ONLY, legend: 'chips' },
+        ...LIST_ALONE,
+      });
       await measure(card, chipsFrom + 100);
       await runFrames(card);
       expect(heading(card).className).toBe('card-toolbar toolbar-heading chips-shown');
@@ -2021,7 +2025,7 @@ describe("the month's short form", () => {
       // with them is in full, though it would be short without them.
       await measure(card, fullFrom() - 1);
       expect(heading(card).className).toBe('card-toolbar toolbar-heading chips-shown');
-      expect(root(card).querySelectorAll('.toolbar-heading .legend-chip')).toHaveLength(1);
+      expect(root(card).querySelectorAll('.toolbar-heading .legend-chip')).toHaveLength(2);
       expect(month(card)).toBe('June 2026');
       expect(childTexts(reserve(card))).toEqual(MONTHS_2000);
 

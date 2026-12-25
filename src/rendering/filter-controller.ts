@@ -412,35 +412,15 @@ export class FilterController {
 
   /**
    * Whether the card offers Only (backlog items 823, 782): on every card with a legend and two or
-   * more profiles, but one of plain lists, which draws no filter to choose Only in
-   * (`plainListsCard`), and one without lists where fewer than two profiles hold a calendar, which
-   * leaves Only nothing to leave out.
+   * more profiles, but one without lists where fewer than two profiles hold a calendar, which leaves
+   * Only nothing to leave out.
    */
   get wantsOnly(): boolean {
     const config = this._host.config();
     return (
       this.wantsLegend &&
       (config._profiles?.profiles.length ?? 0) > 1 &&
-      !this.plainListsCard &&
       (this._host.todoSetup().kind !== 'none' || Profiles.filterUnits(config.entities).length > 1)
-    );
-  }
-
-  /**
-   * Whether the card is lists alone, each profile one list and no one else: what an older card of
-   * lists upgrades to. It draws no filter, as such a card drew none: the sidebar's own blocks
-   * already show them. A profile that groups lists, links a person, or holds none (someone to-dos
-   * are assigned to) needs one.
-   */
-  get plainListsCard(): boolean {
-    return (
-      this._host.todoSetup().kind === 'todo-only' &&
-      (this._host
-        .config()
-        ._profiles?.profiles.every(
-          (profile) => profile.lists.length === 1 && profile.person === undefined,
-        ) ??
-        false)
     );
   }
 
@@ -824,11 +804,29 @@ export class FilterController {
   /**
    * Whether the configuration asks for the calendar legend, in either form, and leaves it a
    * calendar to list. A card whose every calendar is left out with `show_in_legend: false` has
-   * no legend: nothing drawn, no hidden calendars read, and nothing for a reset to undo.
+   * no legend: nothing drawn, no hidden calendars read, and nothing for a reset to undo. One with a
+   * single thing to hide reads them, since this device may have hidden it (`offersFilter`).
    */
   get wantsLegend(): boolean {
     const toolbar = Config.resolveToolbar(this._host.config());
     return toolbar.show && toolbar.legend !== false && this.filterIds.length > 0;
+  }
+
+  /**
+   * Whether the card has a filter for anyone: two calendars or lists to hide, or one that is hidden
+   * or starts so, which has to stay in reach. What this viewer's conditions leave of them decides
+   * whether it is drawn (`filterLegend`).
+   */
+  get offersFilter(): boolean {
+    if (!this.wantsLegend) return false;
+    const split = this._splitSources;
+    const count = this.filterIds.reduce((sum, id) => sum + (split.get(id)?.length ?? 1), 0);
+    return (
+      count > 1 ||
+      this.hiddenCalendars.size > 0 ||
+      this._startHiddenCalendars().length > 0 ||
+      this._startHiddenLists().length > 0
+    );
   }
 
   /** Whether the configuration asks for the legend as chips, which fold where they do not fit. */
@@ -843,7 +841,11 @@ export class FilterController {
    * names it: the name the configuration gives it, else Home Assistant's. While the card is
    * being edited every calendar is shown and nothing
    * toggles. Folded into a button under `menu`, and under `chips` while they did not all fit
-   * at this width (`syncLegendFit`).
+   * at this width (`syncLegendFit`) or fewer than two profiles have one, since a chip turns a whole
+   * profile on and off.
+   *
+   * None where this viewer has a single calendar or list to hide, unless it is hidden, or starts
+   * so, and has to stay in reach. An open menu that just showed it keeps its button until it closes.
    *
    * @returns Legend description for the wrapper, or undefined for none
    */
@@ -969,13 +971,31 @@ export class FilterController {
     const chips = projection
       ? [...calendars, ...own].sort((a, b) => rankOf(a) - rankOf(b))
       : [...calendars, ...own];
-    const signature = this.legendSignature(Legend.legendItems({ calendars: chips, lists: loose }));
-    const folded = !this._wantsLegendChips || this._legendFoldedFor(signature);
+    const items = Legend.legendItems({ calendars: chips, lists: loose });
+    const startsHidden = new Set([...this._startHiddenCalendars(), ...this._startHiddenLists()]);
+    const chosen = this.onlyActive;
+    if (
+      items.length < 2 &&
+      chosen === null &&
+      !items.some((item) => !item.shown || Profiles.keyHidden(startsHidden, item.id)) &&
+      !this.menuOpen
+    ) {
+      return undefined;
+    }
+    const drawn = chips.length + loose.length;
+    // Only one of several, or the to-dos nobody took, is something to show alone.
+    const offersOnly = this.wantsOnly && (drawn > 1 || chosen !== null || this._offersUnassigned);
+    const signature = this.legendSignature(items);
+    const folded =
+      !this._wantsLegendChips ||
+      (projection ? chips.length : drawn) < 2 ||
+      this._legendFoldedFor(signature);
     // A strip is judged for these chips at the width they were measured at (`syncLegendFit`).
     const scrolls = !folded && this._legendStrip === signature;
     // Folded, or beside a strip, the button counts what it lists, since neither shows them all;
-    // one alone keeps the plain name, which "1 calendars" would read worse than.
-    const counts = chips.length + loose.length;
+    // one alone keeps the plain name, which "1 calendars" would read worse than. A menu that lists
+    // one profile's calendars and lists counts those.
+    const counts = drawn === 1 && !offersOnly ? items.length : drawn;
     const counted = (folded || scrolls) && counts > 1;
 
     return {
@@ -999,14 +1019,14 @@ export class FilterController {
       ...(counted && {
         totalName: translations.filterTotal.replace('{count}', String(counts)),
       }),
-      startsHidden: new Set([...this._startHiddenCalendars(), ...this._startHiddenLists()]),
+      startsHidden,
       hiddenName: translations.filterHidden,
       scopeText: lists.length > 0 ? translations.filterScopeLists : translations.filterScope,
       status: this._status,
       inert: this._host.isBeingEdited(),
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
-      ...(this.wantsOnly && { only: this._legendOnly(translations, chips.length) }),
+      ...(offersOnly && { only: this._legendOnly(translations, chips.length) }),
       onToggle: (id) => this.toggleCalendar(id),
       // Grid counts its days anew by who is left (`_syncGridLanes`).
       onClosed: () => {
@@ -1700,8 +1720,9 @@ export class FilterController {
    * Hands focus across where the render just made folded the legend's chips into the filter's
    * button, or unfolded them, while one held it: a chip's to the button, and the button's back to
    * the chip it came from, else the first chip, so a keyboard is not dropped at the start of the
-   * page (backlog item 670); a button drawn again elsewhere takes it back. Focus that survived
-   * the render is left alone.
+   * page (backlog item 670); a button drawn again elsewhere takes it back. A filter that went with
+   * the last thing hidden hands it to the row's next control, else the card. Focus that survived the
+   * render is left alone.
    */
   handFocusFromChips(): void {
     const before = this._chipFocusBefore;
@@ -1722,7 +1743,12 @@ export class FilterController {
         ...root.querySelectorAll<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chip'),
       ];
       const target =
-        chips.find((chip) => chip.dataset.calendar === this._chipFoldedFrom) ?? chips[0];
+        chips.find((chip) => chip.dataset.calendar === this._chipFoldedFrom) ??
+        chips[0] ??
+        root.querySelector<HTMLElement>(
+          '.toolbar-start > button, .view-switcher-segment[aria-pressed="true"], .view-switcher-pill, .toolbar-end > button',
+        ) ??
+        root.querySelector<HTMLElement>('ha-card');
       this._chipFoldedFrom = null;
       target?.focus({ preventScroll: true });
       return;

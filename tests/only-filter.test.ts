@@ -490,7 +490,8 @@ describe('Only', () => {
     expect(Object.keys(chips(two))).toHaveLength(2);
     expect($(two, '.legend-button')).toBeNull();
     // Leo holds nothing, so Only has nobody to leave out.
-    const empty = await card([anna, { id: 'leo', name: 'Leo' }], 'menu');
+    const both = { ...anna, calendars: [ANNA, 'calendar.ben'] };
+    const empty = await card([both, { id: 'leo', name: 'Leo' }], 'menu');
     expect($(empty, '.legend-button')).not.toBeNull();
     expect($(empty, '.legend-menu-only')).toBeNull();
     expect($(await card([anna, ben], 'menu'), '.legend-menu-only')).not.toBeNull();
@@ -535,6 +536,7 @@ describe('Only', () => {
         config_version: 7,
         profiles: [
           { id: 'anna', name: 'Anna', calendars: [ANNA] },
+          { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
           { id: 'trips', name: 'Trips', show_in_legend: false, calendars: ['calendar.leo'] },
         ],
         entities: undefined,
@@ -548,10 +550,10 @@ describe('Only', () => {
     expect(hidden()).toEqual([]);
     expect(button().classList).not.toContain('filtered');
     await onlyFromMenu(card, 'Anna');
-    expect(hidden()).toEqual(['profile:trips']);
+    expect(hidden()).toEqual(['profile:ben', 'profile:trips']);
     expect(button().classList).toContain('filtered');
     expect(button().getAttribute('aria-label')).toMatch(/\. Only Anna$/);
-    // Every row of the menu is shown, and Show all still has a profile to bring back.
+    // Show all has a profile to bring back that the menu does not list.
     const showAll = $(card, '[data-action="show-all"]')!;
     expect(showAll.hasAttribute('aria-disabled')).toBe(false);
     showAll.click();
@@ -560,7 +562,7 @@ describe('Only', () => {
     expect(button().classList).not.toContain('filtered');
   });
 
-  it('is not offered on a card of plain lists, which draws no filter, a stored choice ignored', async () => {
+  it('is offered on a card of two plain lists, and a choice left on the device counts', async () => {
     // Each profile one list and no one else: what an older card of lists upgrades to.
     const at = home();
     const plain = { entities: [], todo_lists: [CHORES, ERRANDS], toolbar: { show: true } };
@@ -570,20 +572,24 @@ describe('Only', () => {
     await settle([first]);
     const all = rows(first);
     expect(all).toBeGreaterThan(0);
-    expect($(first, '.legend-button, .legend-chip')).toBeNull();
+    expect($(first, '.legend-button')).not.toBeNull();
+    expect($(first, '.legend-chip')).toBeNull();
     const fingerprint = (first as unknown as { _configFingerprint: string })._configFingerprint;
     first.remove();
 
-    // A choice left on the device, as another card once wrote it, chooses nothing here.
-    expect(writeOnlyChoice(fingerprint, 'profile:chores')).toBe(true);
+    const profiles = (first as unknown as { config: { _profiles: { profiles: { id: string }[] } } })
+      .config._profiles.profiles;
+    const only = `profile:${profiles[0].id}`;
+    expect(writeOnlyChoice(fingerprint, only)).toBe(true);
     const again = await mount(plain, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([again]);
     expect(
       (again as unknown as { _calendarFilter: { onlyActive: string | null } })._calendarFilter
         .onlyActive,
-    ).toBeNull();
-    expect(rows(again)).toBe(all);
+    ).toBe(only);
+    expect(rows(again)).toBeLessThan(all);
+    expect(rows(again)).toBeGreaterThan(0);
   });
 
   it('is not offered on a card with lists and one profile, Only being that profile', async () => {

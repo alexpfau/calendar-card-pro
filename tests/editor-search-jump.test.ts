@@ -847,7 +847,7 @@ describe('a profile filter the page does not draw', () => {
     expect(spoken(editor)).toBe('Hidden by Default needs Show in Calendar Filter.');
   });
 
-  it('opens Calendars when a lists-only card has no calendar filter', async () => {
+  it('opens the toolbar’s Calendar Filter on a lists-only card too', async () => {
     const editor = await mountEditor(
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
@@ -868,12 +868,9 @@ describe('a profile filter the page does not draw', () => {
     );
     await searchFor(editor, 'show in calendar filter');
     const hit = resultRows(editor).find((each) => each.key.includes('show_in_legend'));
-    expect(hit?.tag).toBe('Needs a calendar on the card');
+    expect(hit?.tag).toBe('Needs a calendar filter in the toolbar');
     await chooseResult(editor, hit!.key);
-    expect(editor.shadowRoot!.activeElement).toBe(
-      $(editor, '[data-heading="calendars"] > .profiles-head > .heading'),
-    );
-    expect($(editor, '[data-field="card:toolbar.legend"]')).toBeNull();
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-field="card:toolbar.legend"]'));
     expect($(editor, '[data-focus="profile-filter"]')).toBeNull();
   });
 
