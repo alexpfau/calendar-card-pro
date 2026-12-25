@@ -411,12 +411,12 @@ function fieldTexts(
     }
   }
   // Of an action's choices those the card names itself, as Home Assistant has no word for them.
-  // Not the day's stand-in for the card's own tap, which says what applies and isn't chosen.
+  // The day's stand-in for the card's own tap has a name alone: no YAML says it.
   const actions = 'ui_action' in node.selector ? (node.selector.ui_action?.actions ?? []) : [];
   for (const action of actions) {
-    if (!LABELED_ACTIONS.includes(action) || action === CARD_TAP_ACTION) continue;
+    if (!LABELED_ACTIONS.includes(action)) continue;
     text.push(
-      [action, 'option'],
+      [action === CARD_TAP_ACTION ? undefined : action, 'option'],
       [EditorLocalize.lookup(language, cardActionLabelKey(action)), 'option'],
     );
   }
@@ -667,10 +667,12 @@ function standing(
   const own = present.get(place.id);
   if (own) {
     // A whole-card setting is worded as its home holds and draws it, where its result opens:
-    // Month's page reads Tomorrow and Start of Week as Today, and offers neither.
+    // Month's page reads Tomorrow and Start of Week as Today, and offers neither. An action's own
+    // choices are this card's: a day's has one more where the card's tap is set.
     const home = keepsNoLayoutCopy(place.id);
+    const any = home && !('ui_action' in own.node.selector);
     return {
-      field: (home ? universeIndex(ctx.language, 'shared').fields.get(place.id) : undefined) ?? own,
+      field: (any ? universeIndex(ctx.language, 'shared').fields.get(place.id) : undefined) ?? own,
       status: { kind: state.kind === 'add' ? 'add' : 'live' },
       data: home ? sharedData(ctx) : ctx.data,
     };

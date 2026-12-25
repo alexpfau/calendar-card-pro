@@ -755,13 +755,23 @@ describe('the day tap action in the editor', () => {
 
   it('is found by the names and the YAML values of its own actions', async () => {
     const { element } = await mount({});
+    const found = async (editor: typeof element, words: string) => {
+      await searchFor(editor, words);
+      return resultRows(editor).some(({ id }) => id === 'actions:day_tap_action');
+    };
     for (const words of ['open day panel', 'day-panel']) {
-      await searchFor(element, words);
-      expect(
-        resultRows(element).map(({ key }) => key),
-        words,
-      ).toEqual(expect.arrayContaining([expect.stringContaining('day_tap_action')]));
+      expect(await found(element, words), words).toBe(true);
     }
+    expect(await found(element, 'else open day')).toBe(false);
+    const own = await mount({ tap_action: { action: 'navigate', navigation_path: '/there' } });
+    expect(await found(own.element, 'else open day')).toBe(true);
+  });
+
+  it('leaves an action of the same name alone in the YAML', async () => {
+    const written = { action: 'card-tap', data: { id: 'kept' } };
+    const { element, reported } = await mount({ hold_action: written, day_tap_action: written });
+    await changeField(element, 'card:title', 'Family');
+    expect(last(reported)).toMatchObject({ hold_action: written, day_tap_action: written });
   });
 
   it('writes nothing for a day once the card’s own tap is gone', async () => {

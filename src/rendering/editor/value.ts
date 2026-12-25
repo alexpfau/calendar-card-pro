@@ -541,7 +541,10 @@ export function toStoredConfig(
   if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
-    if (Helpers.isConfigBlock(value) && value.action === CARD_TAP_ACTION) continue;
+    // What stands in for the card's tap is never written; a line that says so in YAML is left alone.
+    const standsIn =
+      key === 'day_tap_action' && Helpers.isConfigBlock(value) && value.action === CARD_TAP_ACTION;
+    if (standsIn && !holdsLine(authored, key, value)) continue;
     // Open Day is the default, but only written does it go before a tap of the card's own.
     const chosen =
       key === 'day_tap_action' && authoredRootKeys.has(key) && cardTapIsSet(config.tap_action);
