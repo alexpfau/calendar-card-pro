@@ -320,6 +320,60 @@ describe('a failed calendar’s lane in Grid', () => {
     expect(all('.grid-lane-says .lane-name').map(text)).toEqual(['Anna']);
   });
 
+  it('leaves it to the foot where the words don’t fit in the hours, or a to-do of the day stands there', async () => {
+    const { card, all, settle } = await failed();
+    const area = all('.content-container')[0];
+    const size = { visible: 200, note: 60 };
+    const sized = (name: 'clientHeight' | 'offsetHeight', of: (element: Element) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return of(this);
+      });
+    sized('clientHeight', (element) => (element === area ? size.visible : 0));
+    sized('offsetHeight', (element) => {
+      if (element.classList.contains('grid-day-body')) return 900;
+      return element.parentElement?.classList.contains('grid-lane-says') ? size.note : 0;
+    });
+    const boxes = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    boxes.mockImplementation(function (this: Element) {
+      if (this.classList.contains('grid-day-body')) return new DOMRect(0, 70, 400, 900);
+      if (this.classList.contains('grid-lane-untold')) return new DOMRect(0, 70, 200, 900);
+      if (this.classList.contains('todo-grid-marker')) {
+        return new DOMRect(Number((this as HTMLElement).dataset.x), 300, 90, 20);
+      }
+      return new DOMRect(0, 0, 400, size.visible);
+    });
+    const redraw = async () => {
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle();
+    };
+    await redraw();
+    expect(told(all)).toEqual(LANES);
+    // 70 px of dates and 24 px from the top leave 46 of 140.
+    size.visible = 140;
+    await redraw();
+    expect(all('.grid-lane-says')).toHaveLength(0);
+    expect(all('.grid-lane-untold')).toHaveLength(2);
+    expect(told(all).foot).toHaveLength(1);
+    size.visible = 200;
+    await redraw();
+    expect(told(all)).toEqual(LANES);
+
+    // Ben's to-do beside it, then one in it.
+    const layer = all('.grid-container')[0].appendChild(document.createElement('div'));
+    layer.className = 'todo-grid-day';
+    layer.dataset.column = '0';
+    const mark = layer.appendChild(document.createElement('button'));
+    mark.className = 'todo-grid-marker';
+    mark.dataset.x = '210';
+    await redraw();
+    expect(told(all)).toEqual(LANES);
+    mark.dataset.x = '10';
+    await redraw();
+    expect(all('.grid-lane-says')).toHaveLength(0);
+    expect(told(all).foot).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
   it('leaves it to the card’s foot where an earlier load still says what is on', async () => {
     const down = new Set<string>();
     const { card, all, settle } = await mount(

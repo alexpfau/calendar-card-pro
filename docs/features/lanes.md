@@ -178,7 +178,9 @@ lane_separator_color: '#03a9f440'
   column view.
 - A lane whose calendar [couldn't be loaded](/features/performance#when-a-calendar-fails-to-load) says
   "Unavailable" beside its name, with a **Retry** button. In grid view it says so in the lane's hours,
-  which are shaded; where the card still shows its events from before, the line at the card's foot says it.
+  which are shaded. The line at the card's foot says it instead where the card still shows its events
+  from before, where the hours have no room for the words, and where the lane holds a timed to-do on the
+  first day.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
   between its slices.
 

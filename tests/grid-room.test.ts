@@ -375,6 +375,58 @@ describe('where one day’s hours open', () => {
     expect(top()).toBeCloseTo(at(9), 1);
   });
 
+  it('is the first hour again where several days follow one', async () => {
+    const { card, area, scroll, top } = await opened();
+    const days = async (days_to_show: number) => {
+      card.element.setConfig({ entities: ['calendar.anna'], ...day({ days_to_show }) });
+      await card.settle();
+    };
+    expect(top()).toBeGreaterThan(0);
+    // As Chromium does, which keeps what is in view still while the dates change their height.
+    area().scrollTop -= 16;
+    await days(3);
+    expect(top()).toBe(0);
+    // Theirs from there on.
+    area().scrollTop = 90;
+    await redraw(card);
+    expect(top()).toBe(90);
+    await days(1);
+    await scroll(40);
+    await days(3);
+    expect(top()).toBe(0);
+  });
+
+  it('leaves the days behind an opened one where they were scrolled', async () => {
+    const { card, area, scroll, top } = await opened({ days_to_show: 3 });
+    area().scrollTop = 90;
+    await card.pressDate(17);
+    expect(card.day()).toBe('2026-03-17');
+    await scroll(200);
+    await card.click('.day-way-back');
+    expect(top()).toBe(90);
+  });
+
+  it('brings a focused event back that went out of view as the hours began to scroll', async () => {
+    const { card, area, size, top } = await opened({}, EVENTS, 1000);
+    expect(top()).toBe(0);
+    const early = card.root.querySelector<HTMLElement>('.grid-event')!;
+    early.tabIndex = 0;
+    vi.spyOn(early, 'matches').mockReturnValue(true);
+    const boxed = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    // The rows that come over the hours take it under them in the same moment.
+    let under = 0;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return this === early
+        ? new DOMRect(0, 20 - under - area().scrollTop, 90, 20)
+        : boxed.call(this);
+    });
+    early.focus();
+    size.visible = 300;
+    under = -400;
+    await redraw(card);
+    expect(420 - top()).toBeLessThanOrEqual(290);
+  });
+
   it('is the first hour over several days, as it was', async () => {
     const { top } = await opened({ days_to_show: 2 });
     expect(top()).toBe(0);

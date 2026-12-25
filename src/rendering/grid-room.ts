@@ -112,6 +112,9 @@ export class GridRoom {
   /** What had the keyboard's focus in view, until a hand scrolls past it. */
   private _inView: Element | null = null;
 
+  /** The events area while all of one day's hours fit in it. */
+  private _fitted: HTMLElement | null = null;
+
   /** Whether the hours go on with the time, which takes a redraw each minute. */
   followsNow = false;
 
@@ -195,6 +198,7 @@ export class GridRoom {
     this._watch(null);
     this._hear(null);
     this._seen = null;
+    this._fitted = null;
     this.placesHours = false;
     this._handledAt = -Infinity;
     this.rows = this._row = null;
@@ -378,7 +382,7 @@ export class GridRoom {
     const slot = daySlotOn(bodies[0]);
     if (!area || bodies.length !== 1 || slot?.kind !== 'time') {
       this._hear(null);
-      this._seen = null;
+      this._leaveDay(area);
       this.placesHours = false;
       this._follow(false);
       return;
@@ -397,6 +401,9 @@ export class GridRoom {
     if (!same) this._place = { key, minute: null };
     const most = area.scrollHeight - clientHeight;
     this.placesHours = most > 0;
+    // All of it was in view while there was nothing to scroll, and nobody heard where focus went.
+    if (most > 0 && this._fitted === area) this._inView = this._host.focusedInCard();
+    this._fitted = most > 0 ? null : area;
     this._hear(this.placesHours ? area : null);
     const [body] = bodies;
     const scale = drawnScale(area);
@@ -428,6 +435,18 @@ export class GridRoom {
     if (same) this._keepFocusInView();
     if (this._focusOut()?.out === 0) this._inView = this._host.focusedInCard();
     this._follow(!this.hourRead && this.placesHours && Zone.sameDay(day, new Date()));
+  }
+
+  /** Takes back the scroll the hours of one day had, as several days open at their first hour. */
+  private _leaveDay(area: HTMLElement | null): void {
+    if (area && this._seen?.area === area) area.scrollTop = 0;
+    this.leaveScroll();
+  }
+
+  /** Leaves the area where it is scrolled to: the days behind an opened one have theirs back. */
+  leaveScroll(): void {
+    this._seen = null;
+    this._fitted = null;
   }
 
   /** How far down the area the hours open, in pixels. */

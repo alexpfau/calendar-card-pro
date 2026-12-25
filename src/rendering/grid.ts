@@ -3276,12 +3276,14 @@ function renderDayBody(
   const laneBox = (index: number) =>
     styleMap({ '--lane': String(index), '--lanes': String(lanes.length) });
   const untold = lanes.flatMap(({ failed }, index) =>
-    failed ? [html`<div class="grid-lane-untold" style=${laneBox(index)}></div>`] : [],
+    failed
+      ? [html`<div class="grid-lane-untold" data-lane=${index} style=${laneBox(index)}></div>`]
+      : [],
   );
   const says = lanes.flatMap(({ failed, name }, index) =>
-    failed && columnIndex === 0
+    failed && !failed.quiet && columnIndex === 0
       ? [
-          html`<div class="grid-lane-says" style=${laneBox(index)}>
+          html`<div class="grid-lane-says" data-lane=${index} style=${laneBox(index)}>
             <div>
               ${ofLane ? nothing : html`<span class="lane-name" aria-hidden="true">${name}</span>`}
               ${failed.note(true)}

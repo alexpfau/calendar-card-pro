@@ -359,7 +359,9 @@ layout engine.
   without the status, so a screen reader is told once. The name is the heading profile's
   (`headingProfile` in `lanes.ts`), never one the viewer's conditions hide (`isHiddenProfile`).
   Where another profile's calendar is what failed there (`LaneHead.holdsOthers`), the notice stays at
-  the foot, which names the calendar.
+  the foot, which names the calendar. Grid says it in the lane's hours, on the first day, where the
+  words fit whole and cover no timed to-do of the lane (`LanesController.settleNotes`); elsewhere the
+  lane is shaded alone, and the foot says it.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column

@@ -2238,7 +2238,9 @@ class CalendarCardPro extends LitElement {
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
       gridPinned: () => {
-        if (this.effectiveView === 'grid' && !this._day.dayPending) this._gridRoom.placeHours();
+        if (this.effectiveView !== 'grid') return;
+        if (!this._day.dayPending) this._gridRoom.placeHours();
+        this._lanes.settleNotes();
       },
       gridLanesToHave: () => this._lanes.gridLanesToHave,
       focusedInCard: () => this._focusedInCard(),
@@ -7492,6 +7494,7 @@ class CalendarCardPro extends LitElement {
       this._gridRoom.fitBand();
       this._gridRoom.placeHours();
     }
+    if (calendarShown && this.effectiveView === 'grid') this._lanes.settleNotes();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =

@@ -1017,6 +1017,7 @@ export class OpenedDayController {
       area.style.setProperty('overflow-anchor', 'none');
       area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
+      this._room.leaveScroll();
       requestAnimationFrame(() =>
         requestAnimationFrame(() => area.style.removeProperty('overflow-anchor')),
       );
