@@ -631,7 +631,8 @@ export function settleDashboard(
   const paired = pairCards(
     (before?.cards ?? []).map(([key, , id]) => ({ ...remembered(key), id })),
     stand.map(({ key, outline }, place) => ({ key, outline, id: cards[place].id })),
-    (key) => hasOwn(memory.cards, key),
+    // One with choices of its own from v7 has a past as well, and the newer one.
+    (key) => hasOwn(memory.cards, key) || stand.some((one) => one.key === key && one.older),
   );
   for (const { key, outline, author, older } of stand) {
     const record = memory.cards[key] as CardRecord | undefined;

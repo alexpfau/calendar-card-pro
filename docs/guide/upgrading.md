@@ -27,8 +27,9 @@ keeps the layout, hidden calendars and other choices made on it, and an edit tak
 about the setting you changed; see
 [What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). To bring a device
 back, turn on the [reset button](/features/header-toolbar#resetting-the-card), `toolbar → reset`, and
-press it there. Choices made with v7 come along, unless you edit the card before the device has shown
-it with v8.
+press it there. Choices made with v7 come along. If you edit the card before a device has shown it
+with v8, they do where the device has shown it with v7.3; a device that comes from v7.2 or older
+starts over once.
 
 ### A Tap on a Day Opens It
 

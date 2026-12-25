@@ -9,9 +9,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as v7 from './fixtures/v7-oracle/reader.mjs';
+import { storeBeforeV8 } from './helpers/device-choice';
 import { memoryStorage } from './memory-storage';
+import { migrate as intoProfiles } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
+import { migrate } from '../src/config/v8/migrate';
 import { CARD_MEMORY_STORAGE_KEY } from '../src/utils/card-memory';
+import { DASHBOARD_NOTE_KEY, reduced } from '../src/utils/dashboard-note';
 import * as DeviceChoices from '../src/utils/device-choices';
 import '../src/calendar-card-pro';
 
@@ -707,5 +712,142 @@ describe('looking at the dashboard', () => {
     open(many.map((config) => ({ ...config, height: '300px' })));
     await settle();
     expect(device.writes).toBe(2);
+  });
+});
+
+describe('the first save in v8, before this device came back', () => {
+  const V7: Config = {
+    type: TYPE,
+    config_version: 7,
+    view: 'list',
+    days_to_show: 5,
+    profiles: CARD.profiles,
+    tap_action: { action: 'url', url_path: '/a?token=1' },
+    toolbar: { show: true, view_switcher: true, legend: 'chips' },
+  };
+  const SAVED: Config = { ...migrate(V7), title: 'Hall' };
+  const CHOICE = { view: 'month', hidden: [BEN] };
+  /** What v7.3 leaves on a device that saw these cards. */
+  const note = (cards: Config[], path = 'home') => {
+    const noted = cards.map((written) => {
+      const { config, receipt } = intoProfiles(written);
+      const [key, was] = [v7.fingerprint(config), v7.fingerprint(written)];
+      const older = was !== key && { was: [was, receipt.successors] };
+      return { key, config: reduced(config), ...older };
+    });
+    localStorage.setItem(
+      DASHBOARD_NOTE_KEY,
+      JSON.stringify({ version: 1, dashboards: [[path, TYPE, noted]] }),
+    );
+  };
+
+  it('starts over without a note', () => {
+    storeBeforeV8(V7, CHOICE);
+    expect(shows(open([SAVED])[0])).toEqual(['list', []]);
+  });
+
+  it('keeps everything with one, from the first draw on, and lets go of the note', async () => {
+    storeBeforeV8(V7, CHOICE);
+    note([V7]);
+    const [card] = open([SAVED]);
+    expect(shows(card)).toEqual(['month', [BEN]]);
+    await settle();
+    expect(localStorage.getItem(DASHBOARD_NOTE_KEY)).toBeNull();
+    expect(shows(open([{ ...SAVED, title: 'Den' }])[0])).toEqual(['month', [BEN]]);
+  });
+
+  it('drops the choice whose setting that save changed', () => {
+    storeBeforeV8(V7, CHOICE);
+    note([V7]);
+    expect(shows(open([{ ...SAVED, view: 'time_grid' }])[0])).toEqual(['grid', [BEN]]);
+  });
+
+  it('knows a card written before profiles, whose choices are kept under its YAML', () => {
+    const old = { type: TYPE, entities: ['calendar.anna', 'calendar.ben'], toolbar: V7.toolbar };
+    storeBeforeV8(old, { view: 'month', hidden: ['calendar.ben'] });
+    note([old]);
+    expect(shows(open([{ ...migrate(old), title: 'Hall' }])[0])).toEqual(['month', [BEN]]);
+  });
+
+  it('tells two alike apart, one edited', () => {
+    const other = { ...V7, days_to_show: 7 };
+    storeBeforeV8(V7, CHOICE);
+    note([V7, other]);
+    const cards = open([{ ...migrate(other), title: 'Den' }, V7]);
+    expect(cards.map(shows)).toEqual([
+      ['list', []],
+      ['month', [BEN]],
+    ]);
+  });
+
+  it('knows a card that took an id with that save, or an id alone', () => {
+    for (const saved of [
+      { ...SAVED, card_id: 'k3f9x2ab' },
+      { ...V7, card_id: 'k3f9x2ab' },
+    ]) {
+      localStorage.clear();
+      storeBeforeV8(V7, CHOICE);
+      note([V7]);
+      expect(shows(open([saved])[0])).toEqual(['month', [BEN]]);
+    }
+  });
+
+  it('keeps the note of a dashboard not opened yet, and none once v7’s choices are all found', async () => {
+    const [kitchen, hall] = [V7, { ...V7, title: 'Kitchen', days_to_show: 9 }];
+    storeBeforeV8(kitchen, CHOICE);
+    storeBeforeV8(hall, { view: 'grid', hidden: [] });
+    note([kitchen], 'kitchen');
+    const { dashboards } = JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!);
+    note([hall], 'hall');
+    const both = JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!);
+    both.dashboards.push(...dashboards);
+    localStorage.setItem(DASHBOARD_NOTE_KEY, JSON.stringify(both));
+    const noted = () =>
+      JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY) ?? '{"dashboards":[]}').dashboards.map(
+        ([path]: [string]) => path,
+      );
+    expect(noted()).toEqual(['hall', 'kitchen']);
+    const edited = { ...migrate(kitchen), title: 'Den' };
+    expect(shows(open([edited], { path: 'kitchen' })[0])).toEqual(['month', [BEN]]);
+    await settle();
+    expect(noted()).toEqual(['hall']);
+    expect(shows(open([{ ...migrate(hall), title: 'Den' }], { path: 'hall' })[0])[0]).toBe('grid');
+    await settle();
+    expect(noted()).toEqual([]);
+  });
+
+  it('leaves no note, and reads none, where nobody ever chose anything', async () => {
+    note([V7]);
+    const read = vi.spyOn(JSON, 'parse');
+    expect(shows(open([SAVED])[0])).toEqual(['list', []]);
+    expect(read.mock.calls.filter(([text]) => text.includes('dashboards'))).toEqual([]);
+    read.mockRestore();
+    await settle();
+    const left = [DASHBOARD_NOTE_KEY, CARD_MEMORY_STORAGE_KEY].map((key) =>
+      localStorage.getItem(key),
+    );
+    expect(left).toEqual([null, null]);
+  });
+
+  it('goes by what this version knows, on a device that was back on v7.3 for a while', async () => {
+    storeBeforeV8(V7, CHOICE);
+    open([V7]);
+    await settle();
+    // Back there, somebody picks another layout, and v7.3 notes the dashboard again.
+    storeBeforeV8(V7, { view: 'grid', hidden: [] });
+    note([{ ...V7, title: 'Older' }]);
+    expect(shows(open([V7])[0])).toEqual(['month', [BEN]]);
+    await settle();
+    expect(localStorage.getItem(DASHBOARD_NOTE_KEY)).toBeNull();
+    // Edited there, too: known by the record of the last visit here.
+    expect(shows(open([{ ...V7, title: 'Hall' }])[0])).toEqual(['month', [BEN]]);
+  });
+
+  it('takes what v7 kept for the card as it is now over an older note', () => {
+    const edited = { ...V7, title: 'Hall' };
+    storeBeforeV8(V7, CHOICE);
+    note([V7]);
+    storeBeforeV8(edited, { view: 'grid', hidden: [] });
+    expect(shows(open([edited])[0])).toEqual(['grid', []]);
   });
 });

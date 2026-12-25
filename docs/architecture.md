@@ -278,6 +278,7 @@ src/
     ├── card-memory.ts            # What a device's viewers chose, kept across an edit
     ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
     ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
+    ├── dashboard-note.ts         # Reads what v7.3 noted of a dashboard's cards, once
     ├── todo-choice.ts            # The to-do choices, and the two the card reads itself
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order

@@ -31,10 +31,17 @@ import {
 import { hashText, idOf, outlineOf, withoutId } from './card-pairing';
 import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
+import { type NotedCard, forgetNote, forgetNoted, notedCards } from './dashboard-note';
 import { hasOwn, isConfigBlock } from './helpers';
 import { columnsLimit } from './list-columns';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
-import { type ChoiceStorage, ONLY_UNASSIGNED, canonicalJson, deviceStorage } from './view-choice';
+import {
+  type ChoiceStorage,
+  ONLY_UNASSIGNED,
+  canonicalJson,
+  configFingerprint,
+  deviceStorage,
+} from './view-choice';
 import { DEFAULT_CONFIG, toValidNumber } from '../config/config';
 import {
   type ReadProfile,
@@ -1081,6 +1088,56 @@ function settleOn(
 }
 
 /**
+ * What v7.3 noted of a dashboard this version has not seen, or undefined. Without a choice of v7's
+ * left on the device, there is nothing it could help find.
+ */
+const notedOf = (
+  { path, cards }: DashboardAround,
+  storage: ChoiceStorage,
+): ReadonlyArray<NotedCard> | undefined =>
+  knowsDashboard(path, storage) || !holdsOld(storage, true)
+    ? undefined
+    : notedCards(path, cards[0]?.type, storage);
+
+/**
+ * The same from where v7.3 left the dashboard, if it noted it: settled as it was then, with what v7
+ * kept for its cards, and then as it is. A card nobody edited since, but for the id it may have
+ * taken, stands for itself in both.
+ */
+function settleFrom(
+  around: DashboardAround,
+  upgrade: Upgrade,
+  storage: ChoiceStorage,
+  target: ChoiceStorage,
+): ReturnType<typeof settleOn> {
+  const noted = notedOf(around, storage);
+  if (!noted) return settleOn(around, upgrade, storage, target);
+  const unedited = new Map(around.cards.map((one) => [configFingerprint(withoutId(one)), one]));
+  const notes = new Map<Raw, NotedCard>();
+  const cards = noted.map((note) => {
+    const same = unedited.get(note.key) ?? (note.was && unedited.get(note.was[0]));
+    if (same) return same;
+    // An id there is a fingerprint of one, which no card has.
+    const config = withoutId(note.config) as Raw;
+    notes.set(config, note);
+    return config;
+  });
+  const upgradeNoted: Upgrade = (written) => {
+    const note = notes.get(written);
+    const card = upgrade(written);
+    if (!note) return card;
+    const [key, successors] = note.was ?? [note.key, {}];
+    return { ...card, old: () => ({ profiles: note.key, written: key, successors }) };
+  };
+  const before = settleOn({ ...around, since: 0, cards }, upgradeNoted, storage, target);
+  const after = settleOn(around, upgrade, target, target);
+  return {
+    changed: before.changed || after.changed,
+    carried: [...before.carried, ...after.carried],
+  };
+}
+
+/**
  * Settles the dashboard around a card in this page's memory alone, before the card first draws:
  * where the device has seen the dashboard and not the card, which may then be one that was edited.
  * {@link settleAround} writes it down once the cards have drawn.
@@ -1105,7 +1162,8 @@ export function draftAround(
     settleOn(around, upgrade, storage, storage);
   });
   if (!isUnsettled(around) || drafted.has(around.cards)) return;
-  if (knowsCard(card.key, storage) || !knowsDashboard(around.path, storage)) return;
+  if (knowsCard(card.key, storage)) return;
+  if (!knowsDashboard(around.path, storage) && !notedOf(around, storage)) return;
   drafted.add(around.cards);
   const draft: Draft = {
     storage,
@@ -1113,13 +1171,14 @@ export function draftAround(
     settle: () => void settleAround(around, upgrade, storage),
   };
   drafts.set(around.cards, draft);
-  if (settleOn(around, upgrade, storage, drafting(draft)).changed) changes += 1;
+  if (settleFrom(around, upgrade, storage, drafting(draft)).changed) changes += 1;
 }
 
 /**
  * Settles the dashboard around a card and writes it down, once for each state of it, with what v7
- * kept for its cards. Not on a device that remembers no choice yet ({@link remembersAny}). A look of its own at the storage, not the draft's: another tab may have
- * written since.
+ * kept for its cards. Not on a device that remembers no choice yet ({@link remembersAny}). A look
+ * of its own at the storage, not the draft's: another tab may have written since. v7.3's note goes as
+ * soon as it has served, or can't.
  *
  * @param around - The dashboard
  * @param upgrade - Makes a card of a configuration as written
@@ -1131,7 +1190,11 @@ export function settleAround(
   upgrade: Upgrade,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  if (!storage || !isUnsettled(around) || around.editing || !remembersAny(storage)) return false;
+  if (!storage || !isUnsettled(around) || around.editing) return false;
+  if (!remembersAny(storage)) {
+    forgetNote(storage);
+    return false;
+  }
   settled.add(around.cards);
   let refused = false;
   const trying = (write: () => void) => {
@@ -1142,14 +1205,20 @@ export function settleAround(
       throw error;
     }
   };
-  const { changed, carried } = settleOn(around, upgrade, storage, {
+  const { changed, carried } = settleFrom(around, upgrade, storage, {
     getItem: (name) => storage.getItem(name),
     setItem: (name, text) => trying(() => storage.setItem(name, text)),
     removeItem: (name) => trying(() => storage.removeItem(name)),
   });
-  if (!refused) drafts.delete(around.cards);
+  if (!refused) {
+    drafts.delete(around.cards);
+    if (knowsDashboard(around.path, storage)) {
+      forgetNoted(around.path, around.cards[0]?.type, storage);
+    }
+  }
+  for (const card of changed ? carried : []) forgetOlder(card, storage);
+  if (!holdsOld(storage, true)) forgetNote(storage);
   if (!changed) return false;
-  for (const card of carried) forgetOlder(card, storage);
   if (!drafted.has(around.cards)) changes += 1;
   return true;
 }
