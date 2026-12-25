@@ -5621,6 +5621,7 @@ class CalendarCardPro extends LitElement {
     }
 
     this._endGesture();
+    this._forgetDropped();
     this._derivedClick = null;
     this._spaceArmedOn = null;
     this._swipe.swipeArrival = null;
@@ -9414,12 +9415,37 @@ class CalendarCardPro extends LitElement {
     }
   }
 
-  /** Ends a press that lost its ground, with none of what it would have run, its click included. */
+  /** The contact of a press that ended before it was let go (`_dropPress`), if its click may come. */
+  private _dropped: number | null = null;
+
+  /**
+   * Ends a press that lost its ground, with none of what it would have run. The browser derives the
+   * click from where the contact is let go, which by then may be on something else, so that click is
+   * kept from the whole card.
+   */
   private _dropPress(): void {
-    const element = this._pointerHandedTo ?? this._pointerTapTarget?.element ?? null;
+    const contact = this._activePointerId;
     this._endGesture();
-    this._derivedClick = { element, deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW };
+    this._forgetDropped();
+    this._dropped = contact;
+    window.addEventListener('click', this._droppedClick, true);
+    window.addEventListener('pointerdown', this._forgetDropped, true);
   }
+
+  private readonly _droppedClick = (ev: MouseEvent): void => {
+    const contact = (ev as PointerEvent).pointerId ?? this._dropped;
+    // A click of no count is a key's or assistive technology's.
+    if (ev.detail === 0 || contact !== this._dropped || !ev.composedPath().includes(this)) return;
+    this._forgetDropped();
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  };
+
+  private readonly _forgetDropped = (): void => {
+    this._dropped = null;
+    window.removeEventListener('click', this._droppedClick, true);
+    window.removeEventListener('pointerdown', this._forgetDropped, true);
+  };
 
   /**
    * Geometric leave is not a gesture end while the card still holds capture.

@@ -640,6 +640,134 @@ describe('moving an event in a grid by drag', () => {
       expect(writes()).toEqual([dentistMovedTo('2026-06-17T15:00:00Z', '2026-06-17T16:00:00Z')]);
     });
 
+    it('goes on through a scroll in a scaled dashboard, and one that leaves a pinned card', async () => {
+      const { card, writes } = await mount(DETAILS);
+      const area = card.shadowRoot!.querySelector('.content-container')!;
+      layOut(card, () => [0, -0.9 * area.scrollTop]);
+      const boxOf = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+        this: Element,
+      ) {
+        return this === area ? new DOMRect(0, 0, 450, 270) : boxOf.call(this);
+      });
+      Object.defineProperty(area, 'offsetWidth', { configurable: true, value: 500 });
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      area.scrollTop = 100;
+      document.documentElement.scrollTop = 44;
+      pointer(dentist, 'pointermove', X(0), Y(14, 30));
+      pointer(dentist, 'pointerup', X(0), Y(14, 30));
+      document.documentElement.scrollTop = 0;
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T15:30:00Z', '2026-06-17T16:30:00Z')]);
+    });
+
+    it('ends where a scroll cannot have carried the hours as far as they went', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      const area = ran.card.shadowRoot!.querySelector('.content-container')!;
+      layOut(ran.card, () => [0, area.scrollTop ? -60 : 0]);
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      area.scrollTop = 40;
+      pointer(dentist, 'pointermove', X(0), Y(14, 40));
+      pointer(dentist, 'pointerup', X(0), Y(14, 40));
+      await nothingOf(ran, actions);
+    });
+
+    it('ends where a card that grows cuts the scroll of its hours short', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      const area = ran.card.shadowRoot!.querySelector('.content-container')!;
+      let visible = 300;
+      Object.defineProperty(area, 'scrollHeight', { configurable: true, value: 900 });
+      Object.defineProperty(area, 'clientHeight', { configurable: true, get: () => visible });
+      layOut(ran.card, () => [0, -area.scrollTop]);
+      area.scrollTop = 200;
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30) - 200);
+      pointer(dentist, 'pointermove', X(0), Y(14, 50) - 200);
+      expect(drawn(ran.card)).toHaveLength(1);
+      // Someone scrolls on, and the card grows: the browser holds the scroll to what is left of it.
+      visible = 650;
+      area.scrollTop = 250;
+      pointer(dentist, 'pointermove', X(0) + 1, Y(14, 50) - 200);
+      pointer(dentist, 'pointerup', X(0) + 1, Y(14, 50) - 200);
+      await nothingOf(ran, actions);
+    });
+
+    it('ends as the grid draws other hours in the same place', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      layOut(ran.card);
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      ran.card.setConfig({
+        entities: [ANNA],
+        days_to_show: 3,
+        show_empty_days: true,
+        view: 'grid',
+        time_grid: { start_time: '06:00', end_time: '21:00' },
+        ...DETAILS,
+      });
+      await settle();
+      await ran.card.updateComplete;
+      pointer(dentist, 'pointermove', X(0), Y(14, 51));
+      pointer(dentist, 'pointerup', X(0), Y(14, 51));
+      await nothingOf(ran, actions);
+    });
+
+    it('keeps the click of a finger let go where it was from what came under it, and no other', async () => {
+      const { card, writes, dialogs } = await mount(DETAILS);
+      layOut(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30), 'touch', 1);
+      hold();
+      await arrive(card, [DENTIST, FAIR]);
+      const fair = card.shadowRoot!.querySelector('.grid-banner')!;
+      const clicked = (pointerId: number) => {
+        const click = new MouseEvent('click', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          detail: 1,
+        });
+        fair.dispatchEvent(Object.assign(click, { pointerId }));
+        return click.defaultPrevented;
+      };
+      // Not moved, it is let go over the event that came, which a browser clicks.
+      pointer(card.shadowRoot!.querySelector('ha-card')!, 'pointerup', X(0), Y(14, 30), 'touch', 1);
+      expect(clicked(1)).toBe(true);
+      await settle();
+      expect(writes()).toEqual([]);
+      expect(dialogs).toEqual([]);
+      // It was that one click.
+      clicked(1);
+      await settle();
+      expect(dialogs).toHaveLength(1);
+    });
+
+    it('lets the click of the next press through', async () => {
+      const { card, dialogs } = await mount(DETAILS);
+      layOut(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      await arrive(card, [DENTIST, FAIR]);
+      pointer(dentist, 'pointermove', X(0), Y(15, 31));
+      pointer(document.body, 'pointerup', X(0), Y(15, 31));
+      const fair = card.shadowRoot!.querySelector('.grid-banner')!;
+      pointer(fair, 'pointerdown', X(0), 60);
+      const click = new MouseEvent('click', { bubbles: true, composed: true, detail: 1 });
+      pointer(fair, 'pointerup', X(0), 60);
+      fair.dispatchEvent(Object.assign(click, { pointerId: 1 }));
+      await settle();
+      expect(dialogs).toHaveLength(1);
+    });
+
     it('ends as the element that captured the pointer is replaced', async () => {
       const ran = await mount(DETAILS);
       const { card } = ran;
