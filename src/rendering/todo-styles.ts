@@ -272,6 +272,7 @@ export const todoSeamStyles: CSSResult = css`
   .todo-dock {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 16px;
     flex: 1 1 auto;
     min-height: 0;
@@ -304,9 +305,19 @@ export const todoSeamStyles: CSSResult = css`
 
   .todo-sidebar {
     position: relative;
-    min-height: 320px;
+    min-height: 0;
     border-radius: var(--ha-card-border-radius, 12px);
     background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  }
+
+  /* The least the sidebar takes on a card that grows. Not its min-height, which a card with a lower
+     height of its own could not take back: both columns would run past its foot, where nothing
+     scrolls to them. */
+  .todo-sidebar::before {
+    content: '';
+    display: block;
+    height: 320px;
+    max-height: 100%;
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {

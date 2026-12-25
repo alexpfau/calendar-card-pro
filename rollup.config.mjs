@@ -19,7 +19,14 @@ import {
   preTextViolations,
   sourceWhiteSpacePreRules,
 } from './scripts/compact-payloads.mjs';
-import { dialogsStamp, installWithKit, litNames, withoutDialogs } from './scripts/dialogs-kit.mjs';
+import {
+  DIALOGS,
+  YEAR,
+  installWithKit,
+  litNames,
+  stampOf,
+  withoutFile,
+} from './scripts/file-kits.mjs';
 
 // Use the existing NODE_ENV variable for both purposes
 const isProd = process.env.NODE_ENV === 'prod';
@@ -38,6 +45,8 @@ const todosFile = `todos${suffix}.js`;
 const zoneFile = `zone${suffix}.js`;
 // The dialogs, which the card fetches once it has drawn (`src/dialogs/index.ts`).
 const dialogsFile = `dialogs${suffix}.js`;
+// Year, which a card fetches when it is first opened (`src/year/index.ts`).
+const yearFile = `year${suffix}.js`;
 // Each editor language ships as a file of its own beside the editor, `editor-de.js` and so on
 // (`emitEditorLanguages`), and the editor builds their URLs from this prefix.
 const languagePrefix = `editor${suffix}-`;
@@ -401,6 +410,12 @@ function keyEditorStates() {
 const EDITOR_SOURCES = `${sep}rendering${sep}editor${sep}`;
 
 /**
+ * Where Year's sources live. What the card and Year call on each other is in two files, each
+ * renamed by itself, so those names stay as written.
+ */
+const YEAR_SOURCES = `${sep}year${sep}`;
+
+/**
  * Every `.ts` file under a directory.
  *
  * @param dir - Directory to walk
@@ -449,7 +464,9 @@ function hostTypeOf(node) {
 function controllerMembers(files) {
   const controllers = new Set();
   const hosts = new Set();
-  const own = files.filter(({ path }) => !path.includes(EDITOR_SOURCES));
+  const own = files.filter(
+    ({ path }) => !path.includes(EDITOR_SOURCES) && !path.includes(YEAR_SOURCES),
+  );
   for (const { ast } of own) {
     const interfaces = new Set(
       ast.statements.filter(ts.isInterfaceDeclaration).map((n) => n.name.text),
@@ -720,7 +737,7 @@ export function createBuildPlugins({
   compactPayloads = true,
   editor = false,
   todos = false,
-  dialogs = false,
+  handed = false,
 } = {}) {
   const currentMembers = editor ? editorPrivateMembers : () => cardMemberPattern(todos);
   const renamed = editor || isProd ? currentMembers() : undefined;
@@ -768,8 +785,11 @@ export function createBuildPlugins({
       './zone-dev.js': `./${zoneFile}`,
       // And `dialogs.js`, which `src/utils/dialogs-loader.ts` names the same way.
       './dialogs-dev.js': `./${dialogsFile}`,
-      // What tells the card that a `dialogs.js` was built with it.
-      DIALOGS_STAMP: dialogsStamp(version),
+      // And `year.js`, which `src/utils/year-loader.ts` names.
+      './year-dev.js': `./${yearFile}`,
+      // What tells the card that a file was built with it.
+      DIALOGS_STAMP: stampOf(DIALOGS, version),
+      YEAR_STAMP: stampOf(YEAR, version),
     }),
     json({ exclude: compactPayloads ? EDITOR_TRANSLATION_GLOB : undefined }),
     esbuild({
@@ -826,7 +846,7 @@ export function createBuildPlugins({
       ...(renamed
         ? {
             mangle: {
-              properties: { regex: renamed, ...(dialogs && { reserved: litNames() }) },
+              properties: { regex: renamed, ...(handed && { reserved: litNames() }) },
             },
           }
         : {}),
@@ -876,13 +896,13 @@ const cleanDist = {
 
 /**
  * Every file this build writes into `dist/`, which `cleanDist` keeps: the card, the editor, each
- * editor and card language, `todos.js` and `zone.js`. A file left out would be deleted by every card-only rebuild of
+ * editor and card language, `todos.js`, `zone.js`, `dialogs.js` and `year.js`. A file left out would be deleted by every card-only rebuild of
  * a watch, since the watcher rebuilds only the configuration whose inputs moved.
  *
  * @returns File names
  */
 export function distFiles() {
-  return [cardFile, editorFile, ...languageFiles(), todosFile, zoneFile, dialogsFile];
+  return [cardFile, editorFile, ...languageFiles(), todosFile, zoneFile, dialogsFile, yearFile];
 }
 
 /**
@@ -1000,7 +1020,8 @@ export default [
     onwarn: failOnCycle,
     plugins: [
       cleanDist,
-      withoutDialogs(),
+      withoutFile(DIALOGS),
+      withoutFile(YEAR),
       ...createBuildPlugins(),
       emitCardLanguages({ version, prefix: cardLanguagePrefix }),
     ],
@@ -1036,6 +1057,13 @@ export default [
     input: 'src/dialogs/index.ts',
     output: output(dialogsFile),
     onwarn: failOnCycle,
-    plugins: [installWithKit(), ...createBuildPlugins({ dialogs: true })],
+    plugins: [installWithKit(DIALOGS), ...createBuildPlugins({ handed: true })],
+  },
+  // And a sixth, the same way (`src/utils/year-loader.ts`).
+  {
+    input: 'src/year/index.ts',
+    output: output(yearFile),
+    onwarn: failOnCycle,
+    plugins: [installWithKit(YEAR), ...createBuildPlugins({ handed: true })],
   },
 ];

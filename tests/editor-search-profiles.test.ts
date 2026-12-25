@@ -261,20 +261,18 @@ describe('filter switches while the calendar filter is off', () => {
     });
   });
 
-  it('waits on a calendar when a lists-only card has no calendar filter to turn on', () => {
+  it('waits on Calendar Filter on a lists-only card too', () => {
     const lists = { id: 'anna', name: 'Anna', todo_lists: ['todo.groceries'] };
     expect(filterRows({ show: true, legend: false }, 'hidden by default', lists)).toEqual([
       expect.objectContaining({
         setting: 'hidden_by_default',
-        status: { kind: 'gated', by: 'card:entities' },
-        needs: 'a calendar on the card',
-        tag: 'Needs a calendar on the card',
+        status: { kind: 'gated', by: 'card:toolbar.legend' },
+        tag: 'Needs a calendar filter in the toolbar',
       }),
     ]);
     expect(filterRows({ show: true, legend: false }, 'calendar filter', lists)[0]).toMatchObject({
       setting: 'show_in_legend',
-      status: { kind: 'gated', by: 'card:entities' },
-      needs: 'a calendar on the card',
+      status: { kind: 'gated', by: 'card:toolbar.legend' },
     });
     // The toolbar switch is still drawn, so a hidden toolbar keeps waiting on it.
     expect(filterRows({ show: false }, 'hidden by default', lists)[0]?.status).toEqual({

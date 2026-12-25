@@ -349,7 +349,10 @@ describe('add-event button rendering', () => {
     ],
     ['leads the row while the filter shows as chips', 'chips', ['add-event-button']],
   ] as const)('%s', async (_name, legend, expected) => {
-    const card = await mount({ entities: [WRITABLE], toolbar: { ...ADD_ONLY, legend } });
+    const card = await mount({
+      entities: [WRITABLE, WRITABLE_2],
+      toolbar: { ...ADD_ONLY, legend },
+    });
     const start = card.shadowRoot!.querySelector('.toolbar-actions > .toolbar-start')!;
     // A child's own class: a `.toolbar-button` is told apart by its second.
     const kinds = Array.from(start.children).map((child) =>
