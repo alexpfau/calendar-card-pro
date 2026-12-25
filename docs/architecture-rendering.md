@@ -279,6 +279,10 @@ layout engine.
   resolves each lane's name, label and accent, and which of a day's events go into it
   (`eventsByLane`). With lanes on, `groupEventsByDay` merges duplicates only within a lane
   (`drawsInLane`), and the fit counts a grid day as wide as its lanes (`ViewConfig.laneFit`).
+  Lanes never send Grid to the list: one day holds them all and scrolls sideways
+  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date, its all-day band and the
+  axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
+  sideways fade (`FadePins.still`).
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column

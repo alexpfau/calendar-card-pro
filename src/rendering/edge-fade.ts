@@ -426,9 +426,10 @@ class Region {
         top + target.offsetHeight,
       );
     }
-    if (measured.maxX && this._roomX < measured.longX) {
+    // Sideways always: Chromium leaves what is cut by the edge where it is.
+    if (measured.maxX) {
       const start = (item.left - region.left) / scale;
-      const clear = this._roomX + RING;
+      const clear = Math.min(this._roomX, measured.longX) + RING;
       element.scrollLeft += past(
         pin.left + clear,
         element.clientWidth - pin.right - clear,

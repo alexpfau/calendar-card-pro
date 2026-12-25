@@ -3915,8 +3915,10 @@ function gridDayRoomPx(config: Types.Config, widthPx: number): number {
 
 /** The narrowest lane of one day alone: an author's `min_lane_width`, else {@link DAY_LANE_PX}. */
 function dayLanePx(config: Types.Config): number {
-  const width = resolveEffectiveConfig(config, 'grid').min_lane_width;
-  return width === TIME_GRID_DEFAULT_OVERRIDES.min_lane_width ? DAY_LANE_PX : width;
+  const own = blockValues(config, 'grid');
+  return own && Helpers.hasOwn(own, 'min_lane_width')
+    ? resolveEffectiveConfig(config, 'grid').min_lane_width
+    : DAY_LANE_PX;
 }
 
 /**

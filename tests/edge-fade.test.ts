@@ -263,6 +263,29 @@ describe('what a fade leaves alone', () => {
     expect(padding()).toBe('26px 0px 26px 0px');
   });
 
+  it('brings what a side edge cuts into view, which Chromium leaves there', () => {
+    const element = region(
+      { axis: 'x', pins: () => ({ start: 40 }) },
+      { client: [300, 300], scroll: [900, 300] },
+    );
+    scrollTo(element, 0, 100);
+    const button = element.querySelector('button')!;
+    Object.defineProperty(button, 'offsetWidth', { value: 60 });
+    vi.spyOn(button, 'matches').mockReturnValue(true);
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+    const drawnAt = vi.spyOn(button, 'getBoundingClientRect');
+    const focusAt = (left: number) => {
+      drawnAt.mockReturnValue(new DOMRect(left, 0, 60, 30));
+      button.dispatchEvent(new Event('focusin', { bubbles: true }));
+      return element.scrollLeft;
+    };
+    // Its end at 330 comes to 264, clear of the fade and a focus ring's 4px.
+    expect(focusAt(270)).toBe(166);
+    // Under what stays at the start: from 30 to 76, the fade and the ring beside those 40px.
+    expect(focusAt(30)).toBe(120);
+    expect(focusAt(120)).toBe(120);
+  });
+
   it('is not drawn while something held over the region follows a pointer', () => {
     const element = region(DOWN);
     scrollTo(element, 300);
