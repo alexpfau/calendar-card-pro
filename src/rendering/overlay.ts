@@ -236,10 +236,14 @@ export class CardOverlay extends Shell.PopoverShell {
   /** Closes the overlay, once, playing its way out. */
   private _close(): void {
     if (this._closing || !this._params) return;
-    window.removeEventListener('location-changed', this._onPageChanged);
     const day = this._card?.dayInHistory;
     if (day) dayHistory.frameCloses(day);
     this._finish();
+  }
+
+  public override disconnectedCallback(): void {
+    window.removeEventListener('location-changed', this._onPageChanged);
+    super.disconnectedCallback();
   }
 
   /** The address it was opened at. */

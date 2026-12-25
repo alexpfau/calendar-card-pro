@@ -292,6 +292,9 @@
  * one it is, there and in the Day Panel, where it read "All day". The wide month draws four
  * lines a day here, so no day ends in "+N", and its DOM is what it was. `reconfigured-from-a-list`
  * takes the fingerprint by hand.
+ *
+ * An opened full size hears the page change under it (backlog item 772), one listener more in
+ * `overlay-open`, taken away as it leaves the page. No card without a day open adds one.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
