@@ -52,7 +52,11 @@ export const MEASURED = 'data-measured';
 /** The line beside a date below which the date goes above it, in the titles' size. */
 const LEAST_LINE_EM = 12;
 
-/** How much longer the line has to be for the date to come back beside it, in pixels. */
+/**
+ * How much longer the line has to be for the date to come back beside it, in pixels. So that a width
+ * at the threshold doesn't flicker, a card that grew into this band keeps its dates above and may
+ * hold other events on a day, or a trip on another one, than a card drawn at that width.
+ */
 const STACK_HYSTERESIS = 8;
 
 /** Kept free at a line's end, so rounding never wraps its last snippet. */
@@ -367,7 +371,7 @@ export class SummaryController {
       gap: this._gap,
       more: this._mores.get(widest(line)) ?? 0,
       lines: pass.lines,
-      beyond: (line.calendarCardSummary?.beyond.count ?? 0) > 0,
+      beyond: (line.calendarCardSummary?.ended ?? 0) > 0,
       moreApart: this._stacked,
       keep: [...new Set([held, ...placed('first')])].filter((at) => at >= 0),
       last: placed('last').filter((at) => at >= 0),
@@ -670,8 +674,7 @@ function say({ line, more, elements }: Day, over: ReadonlyArray<HTMLElement>, pa
   const { focused, lines } = pass;
   const shown = elements.filter((element) => !over.includes(element));
   const words = line.calendarCardSummary;
-  const beyond = words?.beyond ?? { count: 0, ended: 0 };
-  const count = over.length + beyond.count;
+  const count = over.length + (words?.ended ?? 0);
   // All of a day's snippets on as many lines as they take leave nothing worth counting.
   if (!words || count === 0 || (lines === 0 && shown.length > 0)) {
     // Its last snippet takes the focus of a "+N" the line no longer needs.
@@ -680,7 +683,7 @@ function say({ line, more, elements }: Day, over: ReadonlyArray<HTMLElement>, pa
     return;
   }
   const has = (name: string) => over.filter(({ classList }) => classList.contains(name)).length;
-  const ended = beyond.ended + has('past-event');
+  const ended = words.ended + has('past-event');
   const as = shown.length > 0 ? 'more' : ended === count ? 'ended' : count > 1 ? 'items' : 'more';
   const text = words.text(count, as);
   if (more.textContent !== text) more.textContent = text;

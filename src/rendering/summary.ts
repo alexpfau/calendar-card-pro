@@ -30,17 +30,13 @@ import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
-/** What a day lists beyond its snippets: the events that have ended and any other left out. */
-export interface SummaryBeyond {
-  readonly count: number;
-  /** How many of them have ended. */
-  readonly ended: number;
-}
-
 /** A day of the Summary as the card hands it to the renderer. */
 export interface SummaryDays {
-  /** What the day's panel lists that its snippets don't stand for. */
-  beyond(day: Types.EventsByDay): SummaryBeyond;
+  /**
+   * How many of a day's events are over and have no snippet, which its "+N" counts as well. What a
+   * limit or a skip takes away is no part of it, as List doesn't show that either.
+   */
+  ended(day: Types.EventsByDay): number;
   /** Opens the day's panel from its "+N". */
   more(date: Date, button: HTMLElement): void;
 }
@@ -62,7 +58,8 @@ export interface SummaryWords {
   /** The day's items in all. */
   readonly items: number;
   readonly order: SummaryOrder;
-  readonly beyond: SummaryBeyond;
+  /** How many are over and have no snippet. */
+  readonly ended: number;
   /** The number it shows: "+3", or "3 ended" and "5 items" where no snippet stands before it. */
   text(count: number, as: 'more' | 'ended' | 'items'): string;
   /** Its name: what it counts, the day, and how many of them have ended. */
@@ -414,7 +411,7 @@ function wordsOf(
   day: Types.EventsByDay,
   items: number,
   events: ReadonlyArray<Types.CalendarEventData>,
-  beyond: SummaryBeyond,
+  ended: number,
   language: string,
   hass?: Types.Hass | null,
 ): SummaryWords {
@@ -431,7 +428,7 @@ function wordsOf(
     day: day.timestamp,
     items,
     order: placesOf(events, hass),
-    beyond,
+    ended,
     // Left to right in either direction, so "+3" never reads "3+".
     text: (count, as) => (as === 'more' ? `\u2066+${count}\u2069` : said(KEYS[as], count)),
     name: (count, as, ended, todos) =>
@@ -466,9 +463,9 @@ export function renderSummaryCell(
   hass?: Types.Hass | null,
   eventsTappable = false,
 ): TemplateResult {
-  const beyond = summary.beyond(day);
+  const ended = summary.ended(day);
   // A day whose events have all ended says so in place of "No events".
-  const own = beyond.count > 0 ? day.events.filter((event) => !event._isEmptyDay) : day.events;
+  const own = ended > 0 ? day.events.filter((event) => !event._isEmptyDay) : day.events;
   // School holidays behind what is only on this day, its to-dos included.
   const short = own.filter((event) => !standsLast(event));
   const long = own.filter(standsLast);
@@ -482,15 +479,13 @@ export function renderSummaryCell(
     return later ? html`${draw(events[index])}${draw(later)}` : draw(events[index]);
   };
   const count =
-    events.filter((event) => !event._isEmptyDay).length +
-    beyond.count +
-    (leaves?.count(day.todos) ?? 0);
+    events.filter((event) => !event._isEmptyDay).length + ended + (leaves?.count(day.todos) ?? 0);
   return html`<td class="summary-cell">
     <div
       class="summary-line"
       role="group"
       aria-labelledby=${dayLabelId}
-      .calendarCardSummary=${wordsOf(day, count, events, beyond, language, hass)}
+      .calendarCardSummary=${wordsOf(day, count, events, ended, language, hass)}
     >
       ${
         leaves

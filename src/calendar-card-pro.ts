@@ -5901,8 +5901,8 @@ class CalendarCardPro extends LitElement {
     return { ...whole, filter_duplicates, ...(grid && { multiday_banners }) };
   }
 
-  /** How many events each day's panel lists, and how many of them are over, by date. */
-  private readonly _summaryCounts = new Map<string, { all: number; ended: number }>();
+  /** How many of each day's events are over, by date. */
+  private readonly _summaryEnded = new Map<string, number>();
 
   /**
    * The days of Agenda's Summary, with those everything on is over, which List leaves out and a
@@ -5913,7 +5913,7 @@ class CalendarCardPro extends LitElement {
    */
   private _summaryGrouped(): Types.EventsByDay[] {
     const days = this.groupedEvents;
-    this._summaryCounts.clear();
+    this._summaryEnded.clear();
     if (this.effectiveView !== 'list' || ViewConfig.summaryLines(this.config) === undefined) {
       return days;
     }
@@ -5956,12 +5956,17 @@ class CalendarCardPro extends LitElement {
         (event) => !event._standsOnce || at === 0 || EventUtils.beginsOn(event, key),
       ).length;
       const ended = Math.max(0, all - (on.get(key) ?? 0));
-      this._summaryCounts.set(key, { all, ended });
+      this._summaryEnded.set(key, ended);
       if (all > 0 && ended === all) over.push(date);
     });
-    const ended = withEndedDays(days, over, config, this.effectiveLanguage, this.hass);
+    // List draws nothing for a day a calendar's limit empties, and it is not a free one either.
+    const kept = withEndedDays(days, over, config, this.effectiveLanguage, this.hass).filter(
+      ({ events, timestamp }) =>
+        events.length > 0 ||
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))),
+    );
     return standOnce(
-      ended,
+      kept,
       {
         until: FormatUtils.getLocalDateKey(Dates.addDays(start, span)),
         placeOf: this._summary.placeOf,
@@ -5973,7 +5978,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What the days of Agenda's Summary leave to their panels, and what opens one.
+   * What the days of Agenda's Summary count beyond their snippets, and what opens their panels.
    *
    * @param days - The days drawn
    * @returns The Summary's days, or undefined where a List is drawn
@@ -5982,14 +5987,9 @@ class CalendarCardPro extends LitElement {
     if (days.length === 0 || ViewConfig.summaryLines(this.config) === undefined) {
       return undefined;
     }
-    const drawn = eventCounts(days);
     return {
-      beyond: ({ timestamp }) => {
-        const key = FormatUtils.getLocalDateKey(new Date(timestamp));
-        const { all, ended } = this._summaryCounts.get(key) ?? { all: 0, ended: 0 };
-        const count = Math.max(0, all - (drawn.get(key) ?? 0));
-        return { count, ended: Math.min(count, ended) };
-      },
+      ended: ({ timestamp }) =>
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))) ?? 0,
       more: (date, button) => this._openDayPanel(date, button, false, true),
     };
   }

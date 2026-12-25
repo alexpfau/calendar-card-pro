@@ -332,8 +332,8 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 - **`utils/summary-fit.ts` decides**, from measured widths alone: as many of the day's items as the
   lines hold, in the day's order; among the ways to hold that many, the fewest cut titles, then the
   least taken off them. `planDay` is pure, so a rule is tested without a card.
-- **"+N"** is what the day's panel lists less what the lines draw (`_summaryDays`), so ended events
-  the list leaves out are counted and said.
+- **"+N"** is what the lines have no room for and what is over (`_summaryEnded`), which List leaves out.
+  What a calendar's limit or `skip_first_events` takes away is in neither, though the day's panel lists it.
 - **Who gets a place first** is `placesOf` (`rendering/summary.ts`): a birthday, then the
   appointment that is on or comes next, then the day's order. It decides what is drawn, never where, so a
   day's lines read in List's order, but for what runs for more than a week, which stands last and only

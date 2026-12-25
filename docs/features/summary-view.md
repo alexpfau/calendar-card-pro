@@ -99,7 +99,7 @@ agenda:
 ## ➕ What "+N" Opens
 
 "+3" counts everything of the day its lines leave out: more events, to-dos, and events that have
-already ended. A press opens the whole day in a panel. A day whose events are all over stays on the
+already ended. What a calendar's own limit or `skip_first_events` leaves out isn't counted, as in List. A press opens the whole day in a panel. A day whose events are all over stays on the
 card and reads "3 ended" instead.
 
 A press on the date [opens the day](/features/actions#opening-a-day) with its hours, and with Back

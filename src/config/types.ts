@@ -2205,7 +2205,7 @@ export interface CalendarEventData {
  * or on the next of its days with room for it.
  */
 export interface StandsOnce {
-  /** What tells it from the card's others. */
+  /** What tells it from the card's others, those alike in all but their order included. */
   readonly key: string;
   /** The later dates it may stand on, and how it is drawn there. */
   readonly days: ReadonlyArray<string>;

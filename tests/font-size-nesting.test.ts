@@ -890,7 +890,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
               heads.length > 0 ? { heads, scrolls: false } : undefined,
               (config as unknown as Record<string, unknown>)[SUMMARY]
                 ? {
-                    beyond: ({ events }) => ({ count: events[0]?._isEmptyDay ? 0 : 1, ended: 0 }),
+                    ended: ({ events }) => (events[0]?._isEmptyDay ? 0 : 1),
                     more: () => undefined,
                   }
                 : undefined,

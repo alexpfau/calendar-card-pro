@@ -577,6 +577,23 @@ describe('a Summary’s days', () => {
     expect(annas(past)).toEqual(['8 A Holidays until Fri, Dec 18']);
   });
 
+  it.each<readonly [string, string, string]>([
+    // Of one calendar, one title and one start, neither with an id.
+    ['that end on other days', '2026-12-12', '2026-12-13'],
+    ['alike in everything', '2026-12-13', '2026-12-13'],
+  ])('have two trips %s on a day each', async (_what, one, other) => {
+    const trip = (end: string): Entry => [ANNA, 'Trip', '2026-12-09', end, { uid: '' }];
+    const card = await mount({}, [trip(one), trip(other), ...FULL.slice(0, 2)]);
+    await resize(card, 230);
+    const until = (end: string) => Number(end.slice(-2)) - 1;
+    expect(annas(card)).toEqual([
+      `10 A Trip Dec 9 – ${until(one)}`,
+      `11 A Trip Dec 9 – ${until(other)}`,
+    ]);
+    expect(words(more(card, 9))).toBe('+1');
+    expect(more(card, 10).hidden && more(card, 11).hidden).toBe(true);
+  });
+
   it('have two of them on two days where one line has no room for both', async () => {
     const card = await mount({}, [HOLIDAYS, SCHOOL]);
     await resize(card, 230);
@@ -667,6 +684,8 @@ describe('a Summary’s days', () => {
     draws.mockClear();
     const card = await mount({}, [HOLIDAYS, SCHOOL, SKI, ...FULL]);
     expect(draws.mock.calls.length).toBe(without + 1);
+    // None of them in the 8px past the threshold at which the dates go above their lines, where a
+    // card that grew keeps them there on purpose (`STACK_HYSTERESIS`).
     const places = new Set<string>();
     for (const line of [900, 620, 480, 400, 300, 230, 175, 300, 620]) {
       draws.mockClear();
@@ -690,6 +709,26 @@ describe('a Summary’s days', () => {
       [ANNA, 'Recital', '2026-12-14T17:00', '2026-12-14T18:00'],
     ]);
     expect(page(card)).toEqual(['9 A Holidays until Fri, Dec 18', '12 A 9:00 Dentist']);
+  });
+
+  it('count nothing in "+N" that a limit or another card has', async () => {
+    const recital: Entry = [ANNA, 'Recital', '2026-12-10T17:00', '2026-12-10T18:00'];
+    const lunch: Entry = [BEN, 'Lunch', ...LUNCH];
+    // Anna's one event is the break. Friday isn't free, and List draws nothing for it.
+    const profiles = [annaWith({ compact_events_to_show: 1 }), benWith({})];
+    const capped = await mount({ profiles, show_empty_days: true, days_to_show: 3 }, [
+      HOLIDAYS,
+      recital,
+      [ANNA, 'Dentist', '2026-12-11T09:00', '2026-12-11T10:00'],
+      lunch,
+    ]);
+    expect(page(capped)).toEqual(['9 A Holidays until Fri, Dec 18', '10 B 12:00 Lunch']);
+    const second = await mount({ skip_first_events: 1 }, [HOLIDAYS, DAYS[2], lunch]);
+    expect(page(second)).toEqual(['9 B 14:00 Dentist', '10 B 12:00 Lunch']);
+    // What has ended still counts, and what has no room.
+    const ended = await mount({ profiles }, [HOLIDAYS, DAYS[0], ...FULL.slice(0, 2)]);
+    await resize(ended, 230);
+    expect(page(ended)[0]).toBe('9 B 14:00 Quarterly planning +2');
   });
 
   it('name a month on its first day, and the first day’s unless a heading does', async () => {

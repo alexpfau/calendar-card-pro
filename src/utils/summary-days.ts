@@ -47,18 +47,20 @@ export function standOnce(
 ): Types.EventsByDay[] {
   const today = FormatUtils.getLocalDateKey(new Date());
   const later = new Map<string, Types.CalendarEventData[]>();
+  const alike = new Map<string, number>();
   const drawn = days.map((day) => {
     const date = keyOf(day);
     const events = day.events.map((event) => {
       const once = EventUtils.onceFrom(event, date, until, hass);
       if (!once) return event;
       const source = { _sourceStart: event.start, _sourceEnd: event.end };
-      const key = [
-        event._entityId,
-        event._source?.uid,
-        event._source?.summary,
-        event.start.dateTime ?? event.start.date,
-      ].join('\n');
+      // A calendar may send two of one title and one start, without an id to tell them apart.
+      const { uid, summary } = event._source ?? {};
+      const { start, end } = event;
+      const same = JSON.stringify([event._entityId, uid, summary, start, end]);
+      const nth = alike.get(same) ?? 0;
+      alike.set(same, nth + 1);
+      const key = `${same}${nth}`;
       // Someone who leaves at a time of day leaves on that day, a night's work begins on its evening,
       // and a day that is over is no place to go.
       const free =
