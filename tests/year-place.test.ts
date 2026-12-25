@@ -121,6 +121,27 @@ describe('trips', () => {
   });
 });
 
+describe('what stands in a narrow day', () => {
+  it('is a face no wider than its bar, with what that leaves on either side', () => {
+    const [bar] = place(plan([run('Break', 1, 1, { before: true })]), 4, {
+      day: 16,
+      barFace: 13,
+    }).bars;
+    expect(bar).toMatchObject({ faces: 1, arrows: false, pad: 1 });
+    const both = { ...run('Trip', 1, 1), event: event('Trip', { _mergedFrom: [{}, {}] as never }) };
+    const faces = (day: number) => place(plan([both]), 4, { day, barFace: 13 }).bars[0].faces;
+    expect([faces(40), faces(16)]).toEqual([2, 1]);
+  });
+
+  it('is a number that is never cut', () => {
+    const many = Array.from({ length: 110 }, (_, at) => run(`R${at}`, 31, 31, { after: true }));
+    const [pill] = place(plan(many), 4, { day: 16 }).pills;
+    // "+107" is 24 px of words here, and stays inside the month.
+    expect(pill.width).toBeGreaterThanOrEqual(24 + 4);
+    expect(pill.x + pill.width).toBeLessThanOrEqual(31 * 16);
+  });
+});
+
 describe('what happens once', () => {
   it('is one mark on its day, with its title up to the next one', () => {
     const { marks } = place(plan([], { 3: ['Mia', 'Ben'], 5: ['In-service day'], 30: ['Leo'] }));
@@ -183,10 +204,33 @@ describe('what repeats', () => {
     expect(icons(5, 34)).toEqual([1, 14, 14]);
   });
 
-  it('stands on the marks’ line where there is no other, on days without a mark', () => {
-    const { icons, names } = place(plan([], { 3: ['Mia'] }, EVERY), 4, { day: 20, icons: 'line' });
-    expect(icons.map(({ day }) => day)).toEqual([10, 17, 24]);
+  it('has its icon on every day of it on the marks’ line too, where a title ends before it', () => {
+    const { icons, marks, names } = place(plan([], { 3: ['Mia'], 8: ['Grandmother'] }, EVERY), 4, {
+      day: 20,
+      icons: 'line',
+    });
+    // On the day of a mark it takes the weekday's place.
+    expect(icons.map(({ day, x }) => [day, x !== undefined])).toEqual([
+      [3, false],
+      [10, true],
+      [17, true],
+      [24, true],
+    ]);
+    expect(marks[1].x + 16 + 5 + (marks[1].title?.width ?? 0)).toBeLessThanOrEqual(icons[1].x! - 5);
     // Its name stands after the icon, not on it.
-    expect(names[0].x).toBeGreaterThan(icons[0].x! + 14);
+    expect(names[0].x).toBeGreaterThan(icons[1].x! + 14);
+  });
+
+  it('is named once a month where a rule gives one of them a look of its own', () => {
+    const entry = { entity: 'calendar.anna' };
+    const month = plan([], {}, EVERY);
+    const days = month.days.map((each, at) => ({
+      ...each,
+      repeats: each.repeats.map((one) => ({
+        ...one,
+        _matchedConfig: at === 2 ? { ...entry, label: 'mdi:star', _baseEntry: entry } : entry,
+      })),
+    }));
+    expect(place({ ...month, days } as MonthPlan).names).toHaveLength(1);
   });
 });

@@ -9,7 +9,14 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import type { PlannerHeights } from './heights';
 import type { YearLooks } from './looks';
-import type { IconsAt, PlacedBar, PlacedIcons, PlacedMark, PlacedMonth, PlacedPill } from './place';
+import type {
+  PlaceSizes,
+  PlacedBar,
+  PlacedIcons,
+  PlacedMark,
+  PlacedMonth,
+  PlacedPill,
+} from './place';
 import type { MonthPlan } from './plan';
 import type { WeekdayForm } from './weekdays';
 import type { CalendarEventData } from '../config/types';
@@ -31,7 +38,8 @@ export interface PlannerDraw {
   readonly placed: ReadonlyArray<PlacedMonth>;
   readonly looks: YearLooks;
   readonly heights: PlannerHeights;
-  readonly icons: IconsAt;
+  /** The sizes its events were placed with (`placeMonth`). */
+  readonly sizes: PlaceSizes;
   readonly weekdays: WeekdayForm;
   /** The first day of the week, 0 for Sunday. */
   readonly firstDay: number;
@@ -76,8 +84,8 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
     '--year-marks': px(size.marks),
     '--year-bar': px(size.bar),
     '--year-title': px(size.title),
-    '--year-face': px(size.face),
-    '--year-bar-face': px(size.barFace),
+    '--year-face': px(draw.sizes.face),
+    '--year-bar-face': px(draw.sizes.barFace),
   };
   return html`<div
     class="year-planner"
@@ -141,7 +149,10 @@ function dayName({ plan, language, separator }: PlannerDraw, at: number, day: nu
 }
 
 function renderDays(draw: PlannerDraw, at: number, today: number | null, over: number) {
-  const { weekdays, icons: iconsAt } = draw;
+  const {
+    weekdays,
+    sizes: { icons: iconsAt },
+  } = draw;
   const { month } = draw.plan[at];
   const icons = new Map(draw.placed[at].icons.map((each) => [each.day, each]));
   return DATES.slice(0, month.days).map((day) => {
@@ -156,14 +167,16 @@ function renderDays(draw: PlannerDraw, at: number, today: number | null, over: n
       >${weekdays.names[weekday]}</span
     >`;
     const own = icons.get(day);
-    const drawn = own && iconsAt !== 'line' ? renderIcons(draw, own, day <= over) : nothing;
+    const drawn = own && own.x === undefined ? renderIcons(draw, own, day <= over) : nothing;
     return html`<div
       class=${classes.filter(Boolean).join(' ')}
       role="cell"
       aria-current=${day === today ? 'date' : nothing}
       aria-label=${dayName(draw, at, day)}
     >
-      <div class="year-day-head">${name}${iconsAt === 'beside' ? drawn : nothing}</div>
+      <div class="year-day-head">
+        ${iconsAt === 'line' && drawn !== nothing ? nothing : name}${iconsAt === 'below' ? nothing : drawn}
+      </div>
       ${iconsAt === 'below' ? drawn : nothing}
     </div>`;
   });
@@ -200,11 +213,9 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
   return html`<div class="year-items" aria-hidden="true">
     ${bars.map((bar) => renderBar(draw, bar, bar.run.to <= over, bottom(bar.row)))}${pills.map(
       (pill) => renderPill(draw, pill, pill.to <= over, bottom(rows - 1)),
-    )}${marks.map((mark) => renderMark(draw, mark, mark.day <= over))}${
-      draw.icons === 'line'
-        ? icons.map((each) => renderIcons(draw, each, each.day <= over))
-        : nothing
-    }${names.map(
+    )}${marks.map((mark) => renderMark(draw, mark, mark.day <= over))}${icons.map((each) =>
+      each.x === undefined ? nothing : renderIcons(draw, each, each.day <= over),
+    )}${names.map(
       ({ text, x, day }) =>
         html`<span
           class=${day <= over ? 'year-repeat over' : 'year-repeat'}
@@ -216,7 +227,7 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
 }
 
 function renderBar({ looks }: PlannerDraw, bar: PlacedBar, over: boolean, bottom: string) {
-  const { run, x, width, inside, after, arrows } = bar;
+  const { run, x, width, inside, after, arrows, pad } = bar;
   const look = looks.of(run.event);
   const classes = [
     'year-bar',
@@ -228,8 +239,13 @@ function renderBar({ looks }: PlannerDraw, bar: PlacedBar, over: boolean, bottom
   const color = { '--year-color': look.color, bottom };
   return html`<span
       class=${classes.filter(Boolean).join(' ')}
-      style=${styleMap({ ...color, 'inset-inline-start': px(x), width: px(width) })}
-      >${faces(look.faces, 3)}${
+      style=${styleMap({
+        ...color,
+        'inset-inline-start': px(x),
+        width: px(width),
+        'padding-inline': px(pad),
+      })}
+      >${faces(look.faces, bar.faces)}${
         inside ? html`<span class="year-title" dir="auto">${inside.text}</span>` : nothing
       }</span
     >${

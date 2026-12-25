@@ -122,6 +122,10 @@ class Last<T> {
     }
     return this._value!;
   }
+
+  forget(): void {
+    this._from = this._value = undefined;
+  }
 }
 
 const firstOf = ({ year, month }: YearMonth) => Zone.at(year, month, 1);
@@ -130,7 +134,14 @@ const firstOf = ({ year, month }: YearMonth) => Zone.at(year, month, 1);
 export class YearView {
   constructor(private readonly _host: YearHost) {}
 
-  private readonly _events = new YearEvents(() => this._host.requestUpdate());
+  private readonly _events = new YearEvents(
+    () => this._host.requestUpdate(),
+    // What was worked out from the years goes with them.
+    () => {
+      this._plan.forget();
+      this._placed.forget();
+    },
+  );
   private readonly _form = new WideForm();
   private readonly _plan = new Last<{ plan: MonthPlan[]; rows: number[]; repeats: boolean }>();
   private readonly _placed = new Last<PlacedMonth[]>();
@@ -359,13 +370,19 @@ export class YearView {
     const looks = new YearLooks(this._host.config(), language, hass);
     for (const event of events) looks.of(event);
     const more = (count: number) => words.moreEvents.replace('{count}', () => String(count));
-    const placed = this._place(plan, heights, looks, {
+    // Nothing round is wider than its day, whatever the text's size: what stands on touching days
+    // stays apart.
+    const within = (px: number, less = 1) => Math.max(1, Math.min(px, Math.floor(day - less)));
+    const sizes: PlaceSizes = {
       day,
       scale,
-      face: Math.min(size.face, Math.max(ICON * scale, Math.floor(day - 1))),
-      barFace: size.barFace,
-      icon: ICON * scale,
+      face: within(size.face),
+      barFace: within(size.barFace, 3),
+      icon: within(ICON * scale),
       icons,
+    };
+    const placed = this._place(plan, heights, looks, {
+      ...sizes,
       family: look.family,
       weekdays: weekdays.names.map(weekdayWidth),
       more,
@@ -398,7 +415,7 @@ export class YearView {
             placed,
             looks,
             heights,
-            icons,
+            sizes,
             weekdays,
             firstDay,
             weekend,
