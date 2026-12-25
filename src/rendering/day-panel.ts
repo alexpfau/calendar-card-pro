@@ -34,6 +34,7 @@ import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { DAY_PANEL_TAG } from './dialog-names';
 import { fadeEdges } from './edge-fade';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
@@ -49,10 +50,13 @@ import * as Constants from '../config/constants';
 import { dayRowsClasses } from '../config/day-line';
 import * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
+import { deepActiveElement } from '../utils/focus';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
 import { type RingTarget, isRingTarget, ringTargetOf } from '../utils/search';
 import type { SecondaryText } from '../utils/secondary-date';
 import * as TitleFit from '../utils/title-fit';
+
+export { DAY_PANEL_TAG } from './dialog-names';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -263,9 +267,6 @@ export interface DayPanelParams {
 //-----------------------------------------------------------------------------
 // CONSTANTS
 //-----------------------------------------------------------------------------
-
-/** The panel's element name; the production build drops `-dev`, as it does for the card. */
-export const DAY_PANEL_TAG = 'calendar-card-pro-dev-day';
 
 /** The panel's width beside "+N more". */
 const PANEL_WIDTH = 360;
@@ -734,7 +735,7 @@ export class DayPanel extends Shell.PopoverShell {
       return;
     }
     const { row, event, at } = watched;
-    const active = Shell.deepActiveElement();
+    const active = deepActiveElement();
     const nowhere =
       !active ||
       active === document.body ||
