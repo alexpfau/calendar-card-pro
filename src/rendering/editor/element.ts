@@ -3571,6 +3571,8 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _report(config: Types.Config): void {
     const stored = Value.toStoredConfig(config, this._authoredRootKeys, this._rawConfig);
+    // Open Day chosen while it was the default is no choice against a card's tap set later.
+    if (!Helpers.hasOwn(stored, 'day_tap_action')) this._authoredRootKeys.delete('day_tap_action');
     // A pruned override must stop owning its value locally too, before any HA echo.
     this._adopt(stored);
 
@@ -3637,6 +3639,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     this._config = {
       ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(this._rawConfig),
       ...(this._rawConfig as unknown as Types.Config),
     };
     if (!Array.isArray(this._config.entities)) this._config.entities = [];
@@ -18824,7 +18827,11 @@ export class CalendarCardProEditor extends LitElement {
     for (const key of Object.keys(next)) {
       if (!Helpers.hasOwn(before, key)) this._authoredRootKeys.add(key);
     }
-    const merged = { ...Config.DEFAULT_CONFIG, ...next } as Types.Config;
+    const merged = {
+      ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(next),
+      ...next,
+    } as Types.Config;
     const serialized = Value.toStoredConfig(merged, this._authoredRootKeys, next);
     const stored: Record<string, unknown> = {};
     for (const key of Object.keys(next)) {

@@ -1903,6 +1903,7 @@ class CalendarCardPro extends LitElement {
       monthHolds: (day) => this._month.monthHolds(day),
       queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
       cardDayKey: (now) => this._dayKey(now),
+      cardDrawn: () => this.updateComplete,
       configFingerprint: () => this._configFingerprint,
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,

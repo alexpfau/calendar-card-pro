@@ -38,6 +38,8 @@ export interface PagesHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   cardDayKey(now: Date): string;
+  /** Resolves once the card has drawn what it was asked to. */
+  cardDrawn(): Promise<unknown>;
   effectiveConfig(): Types.Config;
   /** The configuration last worked out for the view on screen, with the days it asks for. */
   effectiveConfigCache(): { readonly configuredDays: number } | undefined;
@@ -768,20 +770,34 @@ export class PagesController {
 
   private _loadSoon?: ReturnType<typeof setTimeout>;
 
+  /** Counts up as a load is asked for or dropped, so one still waiting for its draw can tell. */
+  private _loadsAsked = 0;
+
   /**
    * Loads the page once no press has asked for another number of days for a moment. As a whole and
    * past the cache: what was loaded for this number earlier may hold an event deleted since.
+   *
+   * The moment begins once the press is drawn. Where a draw takes longer than the wait, on a slow
+   * tablet, the wait ran out behind it and Safari loaded before it took the next press.
    */
   loadPageSoon(): void {
     this.dropLoadSoon();
-    this._loadSoon = setTimeout(() => {
-      if (this.pageRequested === null) this._host.setHomeStale(false);
-      this._host.updateEvents('network');
-    }, Constants.TIMING.COUNT_LOAD_DELAY);
+    const asked = this._loadsAsked;
+    void Promise.resolve()
+      .then(() => this._host.cardDrawn())
+      .catch(() => undefined)
+      .then(() => {
+        if (asked !== this._loadsAsked) return;
+        this._loadSoon = setTimeout(() => {
+          if (this.pageRequested === null) this._host.setHomeStale(false);
+          this._host.updateEvents('network');
+        }, Constants.TIMING.COUNT_LOAD_DELAY);
+      });
   }
 
   /** Forgets that load: another reads the same configuration, or the card left the page. */
   dropLoadSoon(): void {
+    this._loadsAsked += 1;
     clearTimeout(this._loadSoon);
     this._loadSoon = undefined;
   }
