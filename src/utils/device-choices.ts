@@ -274,6 +274,8 @@ export interface ChoosingCard {
   readonly places: (entity: string) => ReadonlyArray<string>;
   /** What v7 kept its choices under, for a card v7 may have drawn. */
   readonly old?: () => OldKeys;
+  /** The dashboard it stands on, while it does and is no preview. */
+  around?: DashboardAround;
 }
 
 /**
@@ -398,33 +400,39 @@ export function chosenOn(
   const stored = recall(card.key, storage);
   if (!stored || !storage) return undefined;
   const { edited } = stored;
-  const recalled =
-    stored.known || !drafts.has(storage) ? stored : (recall(card.key, drafting(storage)) ?? stored);
+  const draft = stored.known ? undefined : draftOf(card);
+  const recalled = (draft && recall(card.key, drafting(draft))) ?? stored;
   const older = saysSomething(card, recalled) ? undefined : olderChoices(card, storage);
   return { choices: older ?? recalled.choices, older: older !== undefined, edited };
 }
 
 /**
- * What a dashboard was settled to before its cards drew, by the storage it is to be written to: a
- * card may turn out to be a preview, so until then it is this page's alone. It stays where the
- * storage refuses it, so that the page shows what its cards should remember all the same.
+ * What a dashboard was settled to before its cards drew, by the dashboard. A card may turn out to be
+ * a preview, so until then it is this page's alone, and there only for the cards that stand on the
+ * dashboard ({@link ChoosingCard.around}): no other card reads it or writes it down. It stays where
+ * the storage refuses it, so that the page shows what its cards should remember all the same.
  */
-const drafts = new WeakMap<ChoiceStorage, { text: string | null; readonly settle: () => void }>();
+interface Draft {
+  readonly storage: ChoiceStorage;
+  text: string | null;
+  readonly settle: () => void;
+}
+const drafts = new WeakMap<object, Draft>();
+
+const draftOf = ({ around }: ChoosingCard): Draft | undefined => around && drafts.get(around.cards);
 
 /** A storage whose card memory is the draft's: read from it, written to it alone. */
-const drafting = (storage: ChoiceStorage): ChoiceStorage => ({
-  getItem: (name) => {
-    const draft = name === CARD_MEMORY_STORAGE_KEY ? drafts.get(storage) : undefined;
-    return draft ? draft.text : storage.getItem(name);
-  },
-  setItem: (_name, text) => void Object.assign(drafts.get(storage) ?? {}, { text }),
-  removeItem: () => void Object.assign(drafts.get(storage) ?? {}, { text: null }),
+const drafting = (draft: Draft): ChoiceStorage => ({
+  getItem: (name) => (name === CARD_MEMORY_STORAGE_KEY ? draft.text : draft.storage.getItem(name)),
+  setItem: (_name, text) => void (draft.text = text),
+  removeItem: () => void (draft.text = null),
 });
 
-/** Writes down what is only drafted, before anything a viewer does is written on top of it. */
-const settleDraft = (storage: ChoiceStorage | null): void => {
-  if (storage) drafts.get(storage)?.settle();
-};
+/**
+ * Writes down what is only drafted of the card's own dashboard, before anything a viewer does on the
+ * card is written on top of it.
+ */
+const settleDraft = (card: ChoosingCard): void => draftOf(card)?.settle();
 
 const choicesOf = (card: ChoosingCard, storage: ChoiceStorage | null): Choices =>
   chosenOn(card, storage)?.choices ?? {};
@@ -465,7 +473,7 @@ function remember(
   storage: ChoiceStorage | null,
   narrow = false,
 ): boolean {
-  settleDraft(storage);
+  settleDraft(card);
   const { choices = {}, older = false } = chosenOn(card, storage) ?? {};
   const patch = { ...(older && choices), ...asChoices(card, values, narrow) };
   const taken = choose(card.key, patch, storage);
@@ -645,7 +653,7 @@ export function resetFullSize(
   card: ChoosingCard,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  settleDraft(storage);
+  settleDraft(card);
   const goes = (name: string) => name.startsWith(FULL);
   if (forgetChoices(card.key, goes, storage)) return true;
   const left = chosenOn(card, storage);
@@ -706,41 +714,87 @@ export const startsHidden = (config: Raw): string[] =>
       ...lists.map(({ entity }) => entity),
     ]);
 
-/** What of a hidden set differs from the start, as values, everything stored before forgotten. */
+/**
+ * What of a hidden set differs from the start, as values, everything stored before forgotten.
+ *
+ * The set names a profile where all its calendars are hidden, however they came to be. A calendar
+ * hidden by itself keeps its own row under that name for as long as it is hidden, since the next
+ * edit may move it, and a profile hidden through such rows alone gets none.
+ *
+ * @param before - What was stored
+ * @param pressed - The keys hidden just now, which say what was hidden by itself where the set does
+ *   not
+ */
 function filterValues(
-  { places }: ChoosingCard,
+  { config, places }: ChoosingCard,
   hidden: Iterable<string>,
   start: ReadonlyArray<string>,
   before: Choices,
+  pressed: ReadonlyArray<string> = [],
 ): Record<string, unknown> {
   const now = new Set<string>();
-  const sources = new Map<string, string[]>();
-  for (const key of hidden) {
+  const sources = new Map<string, Set<string>>();
+  const hide = (entity: string, id: string) =>
+    sources.set(entity, (sources.get(entity) ?? new Set()).add(id));
+  const sourceOf = (key: string) => {
     const [, id, entity] = SOURCE.exec(key) ?? [];
-    if (entity === undefined) now.add(key);
-    else sources.set(entity, [...(sources.get(entity) ?? []), id]);
+    return entity === undefined ? undefined : { id, entity };
+  };
+  for (const key of hidden) {
+    const source = sourceOf(key);
+    if (source) hide(source.entity, source.id);
+    else now.add(key);
   }
+  const inProfile = (id: string) => now.has(profileKey(id));
+  for (const name of filterNames(before)) {
+    const { value } = before[name];
+    if (!isHiddenSource(value)) continue;
+    const entity = name.slice(FILTER.length + SOURCE_PREFIX.length);
+    for (const id of hiddenPlaces(value, places(entity))) if (inProfile(id)) hide(entity, id);
+  }
+  for (const key of pressed) {
+    const source = sourceOf(key);
+    if (source && inProfile(source.id)) hide(source.entity, source.id);
+  }
+  const throughSources = new Set(
+    readProfiles(config.profiles)
+      .filter(
+        ({ profile, calendars }) =>
+          before[FILTER + profileKey(profile.id)]?.value !== 'hidden' &&
+          calendars.length > 0 &&
+          calendars.every(({ entity }) => sources.get(entity)?.has(profile.id)),
+      )
+      .map(({ profile }) => profileKey(profile.id)),
+  );
   const then = new Set(start);
   const values: Record<string, unknown> = {};
   for (const name of filterNames(before)) values[name] = undefined;
-  for (const key of now) if (!then.has(key)) values[FILTER + key] = 'hidden';
+  for (const key of now) {
+    if (!then.has(key) && !throughSources.has(key)) values[FILTER + key] = 'hidden';
+  }
   for (const key of then) if (!now.has(key)) values[FILTER + key] = 'shown';
   for (const [entity, ids] of sources) {
-    values[FILTER + SOURCE_PREFIX + entity] = { in: ids, of: places(entity) };
+    values[FILTER + SOURCE_PREFIX + entity] = { in: [...ids], of: places(entity) };
   }
   return values;
 }
 
-/** Remembers what the filter hides, and what Only shows, undefined for everyone. */
+/**
+ * Remembers what the filter hides, and what Only shows, undefined for everyone.
+ *
+ * @param pressed - The keys hidden just now, if any
+ */
 export function rememberFilter(
   card: ChoosingCard,
   hidden: Iterable<string>,
   start: ReadonlyArray<string>,
   only: string | undefined,
   storage: ChoiceStorage | null = deviceStorage(),
+  pressed: ReadonlyArray<string> = [],
 ): boolean {
+  settleDraft(card);
   const before = choicesOf(card, storage);
-  return remember(card, { ...filterValues(card, hidden, start, before), only }, storage);
+  return remember(card, { ...filterValues(card, hidden, start, before, pressed), only }, storage);
 }
 
 /** What Only shows on a device, or undefined for everyone. */
@@ -834,7 +888,7 @@ export function resetChoices(
   path: string | undefined,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  settleDraft(storage);
+  settleDraft(card);
   const here = widthName(path);
   const goes = (name: string) => !name.startsWith(widthName('')) || name === here;
   const chosen = chosenOn(card, storage);
@@ -980,18 +1034,22 @@ function settleOn(
  */
 export function draftAround(
   around: DashboardAround,
-  { key }: ChoosingCard,
+  card: ChoosingCard,
   upgrade: Upgrade,
   storage: ChoiceStorage | null = deviceStorage(),
 ): void {
-  if (!storage || !isUnsettled(around) || drafted.has(around.cards) || around.editing) return;
-  if (knowsCard(key, storage) || !knowsDashboard(around.path, storage)) return;
+  if (!storage || around.editing) return;
+  card.around = around;
+  if (!isUnsettled(around) || drafted.has(around.cards)) return;
+  if (knowsCard(card.key, storage) || !knowsDashboard(around.path, storage)) return;
   drafted.add(around.cards);
-  drafts.set(storage, {
+  const draft: Draft = {
+    storage,
     text: storage.getItem(CARD_MEMORY_STORAGE_KEY),
     settle: () => void settleAround(around, upgrade, storage),
-  });
-  if (settleOn(around, upgrade, storage, drafting(storage)).changed) changes += 1;
+  };
+  drafts.set(around.cards, draft);
+  if (settleOn(around, upgrade, storage, drafting(draft)).changed) changes += 1;
 }
 
 /**
@@ -1025,7 +1083,7 @@ export function settleAround(
     setItem: (name, text) => trying(() => storage.setItem(name, text)),
     removeItem: (name) => trying(() => storage.removeItem(name)),
   });
-  if (!refused) drafts.delete(storage);
+  if (!refused) drafts.delete(around.cards);
   if (!changed) return false;
   for (const card of carried) forgetOlder(card, storage);
   if (!drafted.has(around.cards)) changes += 1;

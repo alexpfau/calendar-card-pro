@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import { CARD_MEMORY_STORAGE_KEY } from '../src/utils/card-memory';
+import * as DeviceChoices from '../src/utils/device-choices';
 import '../src/calendar-card-pro';
 
 type Config = Record<string, unknown>;
@@ -26,6 +27,7 @@ interface Card extends HTMLElement {
   readonly _calendarFilter: {
     readonly activeHiddenCalendars: ReadonlySet<string>;
     _hideCalendars(next: ReadonlySet<string>, message: string): void;
+    toggleCalendar(key: string): void;
   };
   readonly _switcher: { chooseLayout(view: string): void };
   _resetToConfiguration(): void;
@@ -164,6 +166,58 @@ describe('an edit of the card', () => {
     expect([shows(card), device.writes]).toEqual([['month', [BEN]], 1]);
   });
 
+  it('is not written for a preview by a press on a card that stands elsewhere', async () => {
+    await chosen();
+    const before = device.getItem(CARD_MEMORY_STORAGE_KEY);
+    const [preview] = open([{ ...CARD, title: 'Hall' }]);
+    preview.preview = true;
+    await settle();
+    // Another card, with no dashboard around it, such as one in a pop-up.
+    const other = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    const config = { ...CARD, title: 'Pop-up', days_to_show: 2 };
+    other.setConfig(config);
+    other.hass = hass();
+    document.body.append(other);
+    other._switcher.chooseLayout('grid');
+    await settle();
+    expect(device.getItem(CARD_MEMORY_STORAGE_KEY)).not.toBe(before);
+    const again = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    again.setConfig(CARD);
+    again.hass = hass();
+    document.body.append(again);
+    expect(shows(again)).toEqual(['month', [BEN]]);
+  });
+
+  it.each([
+    ['turned out to be a preview', (card: Card) => (card.preview = true)],
+    ['left the page', (card: Card) => card.remove()],
+  ])('is let go of by a card that %s', async (_what, go) => {
+    await chosen();
+    const before = device.getItem(CARD_MEMORY_STORAGE_KEY);
+    const [card] = open([{ ...CARD, title: 'Hall' }]);
+    go(card);
+    await card.updateComplete;
+    // What a press on it came to, if there were one.
+    const { _choosing: choosing } = card as unknown as { _choosing: DeviceChoices.ChoosingCard };
+    DeviceChoices.resetChoices(choosing, '/home');
+    expect(device.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(before);
+  });
+
+  it('is written with a press on the card itself, and not once the card has left', async () => {
+    await chosen();
+    const [card] = open([{ ...CARD, title: 'Hall' }]);
+    device.writes = 0;
+    const around = card.getRootNode() as ShadowRoot;
+    card.remove();
+    await settle();
+    expect(device.writes).toBe(0);
+    around.append(card);
+    card._switcher.chooseLayout('grid');
+    expect(device.writes).toBe(2);
+    const [next] = open([{ ...CARD, title: 'Hall' }]);
+    expect(shows(next)).toEqual(['grid', [BEN]]);
+  });
+
   it('shows on a storage that takes nothing, on every load', async () => {
     await chosen();
     device.refuses = 'writing';
@@ -189,6 +243,68 @@ describe('an edit of the card', () => {
     const zoe = { id: 'zoe', name: 'Zoe', calendars: ['calendar.school'] };
     const [last] = open([{ ...before, profiles: [anna, ben, zoe] }]);
     expect(hides(last)).toEqual(['profile:zoe']);
+  });
+
+  describe('that moves a calendar on, one edit after the other,', () => {
+    const profile = (id: string, ...calendars: string[]) => ({
+      id,
+      name: id,
+      calendars: calendars.map((name) => `calendar.${name}`),
+    });
+    const holding = (...profiles: Config[]): Config => ({ ...CARD, profiles });
+    /** The calendars hidden, whatever the filter calls them, once the card is on the page. */
+    const load = async (config: Config) => {
+      const [card] = open([config]);
+      const first = hides(card);
+      await settle();
+      expect(hides(card)).toEqual(first);
+      return card;
+    };
+    const press = (card: Card, key: string) => card._calendarFilter.toggleCalendar(key);
+    const TWO = holding(profile('anna', 'anna'), profile('ben', 'ben', 'work'));
+
+    it('leaves it hidden where it was its profile’s only one while someone pressed another', async () => {
+      press(await load(TWO), 'source:ben/calendar.ben');
+      const alone = holding(profile('anna', 'anna'), profile('ben', 'work'), profile('ivy', 'ben'));
+      const card = await load(alone);
+      expect(hides(card)).toEqual(['profile:ivy']);
+      press(card, 'profile:anna');
+      expect(hides(card)).toEqual(['profile:ivy', 'profile:anna']);
+      press(card, 'profile:anna');
+      const back = await load(
+        holding(profile('anna', 'anna', 'ben'), profile('ben', 'work'), profile('ivy', 'home')),
+      );
+      expect(hides(back)).toEqual(['source:anna/calendar.ben']);
+    });
+
+    it('leaves both hidden that were hidden one by one, till their profile’s chip was gray', async () => {
+      const card = await load(TWO);
+      press(card, 'source:ben/calendar.ben');
+      press(card, 'source:ben/calendar.work');
+      expect(hides(card)).toEqual([BEN]);
+      press(card, 'profile:anna');
+      press(card, 'profile:anna');
+      const moved = holding(profile('anna', 'anna', 'work'), profile('ben', 'ben', 'home'));
+      expect(hides(await load(moved))).toEqual([
+        'source:ben/calendar.ben',
+        'source:anna/calendar.work',
+      ]);
+    });
+
+    it('shows one that was hidden with its whole profile, which is the profile’s choice', async () => {
+      press(await load(TWO), BEN);
+      const moved = holding(profile('anna', 'anna', 'work'), profile('ben', 'ben'));
+      expect(hides(await load(moved))).toEqual([BEN]);
+    });
+
+    it('shows one somebody showed again', async () => {
+      press(await load(TWO), 'source:ben/calendar.ben');
+      const alone = holding(profile('anna', 'anna'), profile('ben', 'work'), profile('ivy', 'ben'));
+      const card = await load(alone);
+      press(card, 'profile:ivy');
+      expect(hides(card)).toEqual([]);
+      expect(hides(await load({ ...alone, title: 'Hall' }))).toEqual([]);
+    });
   });
 
   it('of the layout takes the layout alone', async () => {
@@ -449,6 +565,7 @@ describe('a choice always shows at once', () => {
     const edited = { ...CARD, title: 'Hall' };
     const [card] = open([edited]);
     expect(shows(card)).toEqual(['month', [BEN]]);
+    await settle();
     document.body.append(stale.host);
     old._switcher.chooseLayout('grid');
     old._calendarFilter._hideCalendars(new Set(), '');

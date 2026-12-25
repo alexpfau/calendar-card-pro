@@ -1245,7 +1245,7 @@ export class FilterController {
       id,
     );
     const next = Profiles.withKeysShown(this.hiddenCalendars, [id], !shown, this._splitSources);
-    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`);
+    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`, shown ? [id] : []);
   }
 
   /**
@@ -1257,7 +1257,7 @@ export class FilterController {
    */
   showCalendars(ids: ReadonlyArray<string>, shown: boolean): void {
     const next = Profiles.withKeysShown(this.hiddenCalendars, ids, shown, this._splitSources);
-    this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`);
+    this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`, shown ? [] : ids);
   }
 
   /**
@@ -1314,8 +1314,14 @@ export class FilterController {
    *
    * @param next - Entity ids of the calendars to hide, each one the legend lists
    * @param message - What changed, for the log
+   * @param pressed - The keys it hides just now: one calendar of a profile is hidden by itself, also
+   *   where that leaves the set the profile's name alone
    */
-  private _hideCalendars(next: ReadonlySet<string>, message: string): void {
+  private _hideCalendars(
+    next: ReadonlySet<string>,
+    message: string,
+    pressed: ReadonlyArray<string> = [],
+  ): void {
     if (this._host.isBeingEdited()) {
       Logger.debug('Not hiding calendars while the card is being edited');
       return;
@@ -1334,7 +1340,7 @@ export class FilterController {
       this._status = this._shownNow();
       this._onlyChanged();
     }
-    this._remember();
+    this._remember(pressed);
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);
   }
@@ -1343,13 +1349,22 @@ export class FilterController {
    * Remembers what the filter shows on this device, the chips' choices and Only in one write. Only
    * what differs from the configured start is stored, so a reset and a choice that came back to it
    * read alike.
+   *
+   * @param pressed - The keys hidden just now
    */
-  private _remember(): void {
+  private _remember(pressed?: ReadonlyArray<string>): void {
     const card = this._host.choosing();
     if (card === null) return;
     const only = this._only ?? undefined;
     this._hiddenMatchesStorage = this._host.kept(
-      DeviceChoices.rememberFilter(card, this.hiddenCalendars, this._startHidden(), only),
+      DeviceChoices.rememberFilter(
+        card,
+        this.hiddenCalendars,
+        this._startHidden(),
+        only,
+        undefined,
+        pressed,
+      ),
     );
   }
 

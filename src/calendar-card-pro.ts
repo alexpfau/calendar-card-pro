@@ -4852,9 +4852,7 @@ class CalendarCardPro extends LitElement {
       CalendarChanges.CALENDARS_CHANGED_EVENT,
       this._handleCalendarsChanged,
     );
-    if (this._settleTimer !== undefined) this._pendingSettle = true;
-    clearTimeout(this._settleTimer);
-    this._settleTimer = undefined;
+    this._leaveDashboard();
     window.removeEventListener(
       Legend.LEGEND_CHANGED_EVENT,
       this._calendarFilter.handleLegendChanged,
@@ -6418,6 +6416,7 @@ class CalendarCardPro extends LitElement {
       this._reconcileDock();
     }
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
+      this._leaveDashboard();
       this._swipe.bodyArrival = undefined;
       this._swipe.swipeMotion?.cancel();
       this._swipe.swipeMotion = null;
@@ -9138,6 +9137,18 @@ class CalendarCardPro extends LitElement {
       if (around) DeviceChoices.settleAround(around, upgradeWritten);
       DeviceChoices.carryOlder(card);
     }, SETTLE_DELAY);
+  }
+
+  /**
+   * Lets go of the dashboard around the card, which left it or turned out to be a preview: nothing
+   * drafted of it is read or written for this card any more. It is looked at again once the card is
+   * back.
+   */
+  private _leaveDashboard(): void {
+    clearTimeout(this._settleTimer);
+    this._settleTimer = undefined;
+    if (this._choosing) this._choosing.around = undefined;
+    this._pendingSettle = this._readsChoices;
   }
 
   /**

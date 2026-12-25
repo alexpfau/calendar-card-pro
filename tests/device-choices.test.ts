@@ -474,6 +474,22 @@ describe('choosing', () => {
     expect(kept()).toEqual({});
   });
 
+  it('a profile hidden whole stays so beside a calendar in it hidden by itself', () => {
+    const one = (...calendars: string[]) => ({ ...CARD, profiles: [{ id: 'ivy', calendars }] });
+    const own = choosingCard(one('calendar.x'));
+    rememberFilter(own, ['profile:ivy'], [], undefined, storage);
+    choose(
+      own.key,
+      { 'filter.source:calendar.x': { value: { in: ['ivy'], of: ['ivy'] } } },
+      storage,
+    );
+    settle([one('calendar.x')]);
+    rememberFilter(own, ['profile:ivy'], [], 'profile:ivy', storage);
+    const grown = one('calendar.x', 'calendar.y');
+    settle([grown]);
+    expect(chosenHidden(choosingCard(grown), keptBy(grown), [])).toContain('profile:ivy');
+  });
+
   it('a person added to the card starts as written, whatever was chosen for the others', () => {
     settle([CARD]);
     rememberFilter(card, [], startsHidden(CARD), undefined, storage);
@@ -625,45 +641,66 @@ describe('a dashboard', () => {
       const before = timesSettled();
       const text = storage.getItem(CARD_MEMORY_STORAGE_KEY);
       const around = { path, since: (since += 1), editing, cards: [config] };
-      draftAround(around, choosingCard(config), upgrade, storage);
+      const card = choosingCard(config);
+      draftAround(around, card, upgrade, storage);
       expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(text);
-      return timesSettled() - before;
+      return [timesSettled() - before, chosenOn(card, storage)?.choices.view?.value];
     };
-    expect(draft('home', CARD)).toBe(0);
+    expect(draft('home', CARD)).toEqual([0, undefined]);
     settle([CARD]);
     rememberView(choosingCard(CARD), 'month', {}, storage);
     expect([draft('home', CARD), draft('wall', edited), draft('home', edited, true)]).toEqual([
-      0, 0, 0,
+      [0, 'month'],
+      [0, undefined],
+      [0, undefined],
     ]);
+    expect(draft('home', edited)).toEqual([1, 'month']);
+    // The same card elsewhere on the page, in a pop-up, stands on no dashboard.
     expect(chosenOn(choosingCard(edited), storage)?.choices).toEqual({});
-    expect(draft('home', edited)).toBe(1);
-    expect(chosenOn(choosingCard(edited), storage)?.choices.view.value).toBe('month');
   });
 
   it('that is drafted is written down with the first choice, and that on top', () => {
     const edited = { ...CARD, title: 'Kitchen' };
+    const card = choosingCard(edited);
     settle([CARD]);
     rememberView(choosingCard(CARD), 'month', {}, storage);
     const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
-    draftAround(around, choosingCard(edited), upgrade, storage);
-    rememberFilter(choosingCard(edited), ['profile:ben'], [], undefined, storage);
+    draftAround(around, card, upgrade, storage);
+    rememberFilter(card, ['profile:ben'], [], undefined, storage);
     expect(Object.keys(keptBy(edited)).sort()).toEqual(['filter.profile:ben', 'view']);
     expect(keptBy(CARD)).toEqual({});
   });
 
-  it('that is drafted is reset for good', () => {
+  it('that is drafted is written down by no card but its own', () => {
     const edited = { ...CARD, title: 'Kitchen' };
+    const elsewhere = { ...CARD, title: 'Hall' };
     settle([CARD]);
     rememberView(choosingCard(CARD), 'month', {}, storage);
     const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
     draftAround(around, choosingCard(edited), upgrade, storage);
-    expect(resetChoices(choosingCard(edited), '/home', storage)).toBe(true);
+    rememberView(choosingCard(elsewhere), 'grid', {}, storage);
+    resetChoices(choosingCard(elsewhere), '/home', storage);
+    rememberFilter(choosingCard(elsewhere), ['profile:ben'], [], undefined, storage);
+    expect(Object.keys(keptBy(elsewhere))).toEqual(['filter.profile:ben']);
+    expect(keptBy(CARD).view?.value).toBe('month');
+    expect(keptBy(edited)).toEqual({});
+  });
+
+  it('that is drafted is reset for good', () => {
+    const edited = { ...CARD, title: 'Kitchen' };
+    const card = choosingCard(edited);
+    settle([CARD]);
+    rememberView(choosingCard(CARD), 'month', {}, storage);
+    const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
+    draftAround(around, card, upgrade, storage);
+    expect(resetChoices(card, '/home', storage)).toBe(true);
     settleAround(around, upgrade, storage);
-    expect(chosenOn(choosingCard(edited), storage)?.choices).toEqual({});
+    expect(chosenOn(card, storage)?.choices).toEqual({});
   });
 
   it('and shows what it was settled to where the storage takes nothing', () => {
     const edited = { ...CARD, title: 'Kitchen' };
+    const card = choosingCard(edited);
     settle([CARD]);
     rememberView(choosingCard(CARD), 'month', {}, storage);
     const full = {
@@ -674,9 +711,9 @@ describe('a dashboard', () => {
       removeItem: () => {},
     };
     const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
-    draftAround(around, choosingCard(edited), upgrade, full);
+    draftAround(around, card, upgrade, full);
     settleAround(around, upgrade, full);
-    expect(chosenOn(choosingCard(edited), full)?.choices.view.value).toBe('month');
+    expect(chosenOn(card, full)?.choices.view.value).toBe('month');
   });
 });
 
