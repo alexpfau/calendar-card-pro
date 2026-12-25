@@ -725,6 +725,7 @@ describe('the first save in v8, before this device came back', () => {
     tap_action: { action: 'url', url_path: '/a?token=1' },
     toolbar: { show: true, view_switcher: true, legend: 'chips' },
   };
+  const PEOPLE = CARD.profiles as Config[];
   const SAVED: Config = { ...migrate(V7), title: 'Hall' };
   const CHOICE = { view: 'month', hidden: [BEN] };
   /** What v7.3 leaves on a device that saw these cards. */
@@ -841,6 +842,109 @@ describe('the first save in v8, before this device came back', () => {
       await openEdited(V7, 'hall');
       expect(noted()).toEqual([]);
     });
+  });
+
+  describe('two cards the note says the same of', () => {
+    // It leaves out where a tap leads, and both start with Ben hidden.
+    const at = (url_path: string): Config => ({
+      ...V7,
+      tap_action: { action: 'url', url_path },
+      profiles: [PEOPLE[0], { ...PEOPLE[1], hidden_by_default: true }],
+    });
+    const [KITCHEN, GUEST] = [at('/kitchen'), at('/guest')];
+    const orders = [
+      ['first', [KITCHEN, GUEST]],
+      ['last', [GUEST, KITCHEN]],
+    ] as const;
+
+    it.each(orders)('give nobody the other’s, the one that is gone %s', async (_name, were) => {
+      storeBeforeV8(KITCHEN, { view: 'month', hidden: [] });
+      note([...were]);
+      const edited = { ...migrate(GUEST), title: 'Den' };
+      expect(shows(open([edited])[0])).toEqual(['list', [BEN]]);
+      await settle();
+      expect(shows(open([edited])[0])).toEqual(['list', [BEN]]);
+      // The other's stays where v7 kept it, for its deletion to be undone.
+      expect(shows(open([KITCHEN])[0])).toEqual(['month', []]);
+    });
+
+    it.each(orders)('keep each its own, the one with a choice %s and not edited', (_name, were) => {
+      storeBeforeV8(KITCHEN, { view: 'month', hidden: [] });
+      note([...were]);
+      const edited = { ...migrate(GUEST), title: 'Den' };
+      expect(open([KITCHEN, edited]).map(shows)).toEqual([
+        ['month', []],
+        ['list', [BEN]],
+      ]);
+    });
+  });
+
+  it('forgets nothing v7 kept while the storage takes nothing new', async () => {
+    const edited = { ...V7, title: 'Hall' };
+    storeBeforeV8(V7, { view: 'month', hidden: [] });
+    storeBeforeV8(edited, { view: 'grid', hidden: [BEN] });
+    note([V7]);
+    const full = vi.spyOn(device, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(shows(open([edited])[0])).toEqual(['grid', [BEN]]);
+    await settle();
+    expect(localStorage.getItem(DASHBOARD_NOTE_KEY)).not.toBeNull();
+    full.mockRestore();
+    for (let load = 0; load < 2; load++) {
+      expect(shows(open([edited])[0])).toEqual(['grid', [BEN]]);
+      await settle();
+    }
+    expect(localStorage.getItem(DASHBOARD_NOTE_KEY)).toBeNull();
+  });
+
+  it('reads past what is damaged in it, one card at a time', async () => {
+    const attic = { ...V7, title: 'Attic', days_to_show: 9 };
+    storeBeforeV8(V7, CHOICE);
+    storeBeforeV8(attic, { hidden: [BEN] });
+    note([V7, attic, { ...attic, title: 'Porch' }]);
+    const written = JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!);
+    const [, second, third] = written.dashboards[0][2];
+    // What a card before profiles became, with a number where a list belongs.
+    Object.assign(second, { key: 'x', was: [second.key, { [BEN]: 17 }] });
+    third.config = 17;
+    localStorage.setItem(DASHBOARD_NOTE_KEY, JSON.stringify(written));
+    const cards = open([SAVED, { ...migrate(attic), title: 'Den' }]);
+    expect(cards.map(shows)).toEqual([
+      ['month', [BEN]],
+      ['list', []],
+    ]);
+  });
+
+  it.each([
+    ['nobody chose anything', undefined],
+    ['v7’s choices were all found', CHOICE],
+  ])('leaves one of a later version alone where %s', async (_name, choice) => {
+    if (choice) storeBeforeV8(V7, choice);
+    note([V7]);
+    const later = JSON.stringify({
+      ...JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!),
+      version: 9,
+    });
+    localStorage.setItem(DASHBOARD_NOTE_KEY, later);
+    expect(shows(open([V7])[0])).toEqual(choice ? ['month', [BEN]] : ['list', []]);
+    await settle();
+    expect(localStorage.getItem(DASHBOARD_NOTE_KEY)).toBe(later);
+  });
+
+  it('asks once for all cards whether there is anything to start from', () => {
+    const cards = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({ ...V7, title: `Card ${at}` }));
+    const reads = (count: number) => {
+      const read = vi.spyOn(device, 'getItem');
+      open(cards(count));
+      const asked = read.mock.calls.filter(([key]) => /choice|memory|dashboards/.test(key)).length;
+      read.mockRestore();
+      return asked;
+    };
+    const one = reads(1);
+    // Fewer than the six for each card there were before the note.
+    expect(reads(11) - one).toBe(10 * 4);
   });
 
   it('leaves no note, and reads none, where nobody ever chose anything', async () => {

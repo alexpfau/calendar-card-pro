@@ -28,7 +28,7 @@ import {
   recall,
   settleDashboard,
 } from './card-memory';
-import { hashText, idOf, outlineOf, withoutId } from './card-pairing';
+import { type Outline, hashText, idOf, outlineOf, withoutId } from './card-pairing';
 import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
 import { type NotedCard, forgetNote, forgetNoted, notedCards } from './dashboard-note';
@@ -1043,6 +1043,10 @@ export function carryOlder(
 /** The states of dashboards this page has settled, and those it has drafted, each once. */
 const settled = new WeakSet<object>();
 const drafted = new WeakSet<object>();
+/** Those this device has nothing to draft from, which one card finds out for all of them. */
+const strange = new WeakSet<object>();
+/** Those whose device remembers nothing, after v7.3's note was let go. */
+const tidied = new WeakSet<object>();
 let changes = 0;
 
 /** How many times settling a dashboard changed what is remembered, since the page was loaded. */
@@ -1060,33 +1064,6 @@ type Upgrade = (written: Raw) => ChoosingCard;
 /** Each card's configuration brought up to date, which is the slow part, once. */
 const upgraded = new WeakMap<object, ChoosingCard & Pick<ReadCard, 'outline'>>();
 
-/** Settles a dashboard on a storage (`card-memory.ts` › `settleDashboard`), v7's records with it. */
-function settleOn(
-  around: DashboardAround,
-  upgrade: Upgrade,
-  storage: ChoiceStorage,
-  target: ChoiceStorage,
-): { readonly changed: boolean; readonly carried: ReadonlyArray<ChoosingCard> } {
-  const carried: ChoosingCard[] = [];
-  const cards = around.cards.map((written): DashboardCard => ({
-    // With its id, so a card that takes one is read again and its place holds it.
-    written: hashText(canonicalJson(written)),
-    id: idOf(written),
-    read: () => {
-      let card = upgraded.get(written);
-      if (!card) {
-        const made = upgrade(written);
-        upgraded.set(written, (card = { ...made, outline: outlineOf(made.config) }));
-      }
-      // One there is a record of is looked at when it draws, since the record may be nonsense.
-      const older = knowsCard(card.key, storage) ? undefined : olderChoices(card, storage);
-      if (older) carried.push(card);
-      return { ...card, older };
-    },
-  }));
-  return { changed: settleDashboard(around, cards, target), carried };
-}
-
 /**
  * What v7.3 noted of a dashboard this version has not seen, or undefined. Without a choice of v7's
  * left on the device, there is nothing it could help find.
@@ -1099,41 +1076,98 @@ const notedOf = (
     ? undefined
     : notedCards(path, cards[0]?.type, storage);
 
+/** The cards v7.3 noted, by the fingerprint v7 kept each one's choices under. */
+interface LeftCard extends ChoosingCard {
+  readonly outline: Outline;
+  readonly choices?: Choices;
+}
+
 /**
- * The same from where v7.3 left the dashboard, if it noted it: settled as it was then, with what v7
- * kept for its cards, and then as it is. A card nobody edited since stands for itself in both.
+ * The cards of a dashboard as v7.3 noted them, with what v7 kept for each. The note leaves out what
+ * an action carries, so two cards may read the same there; each stays a card of its own, by v7's
+ * fingerprint. A card nobody edited since stands for itself.
  */
-function settleFrom(
+function leftBy(
+  around: DashboardAround,
+  upgrade: Upgrade,
+  storage: ChoiceStorage,
+): ReadonlyArray<LeftCard> | undefined {
+  const noted = notedOf(around, storage);
+  if (!noted) return undefined;
+  try {
+    const unedited = new Map(around.cards.map((one) => [configFingerprint(one), one]));
+    return noted.map((note) => {
+      const same = unedited.get(note.key) ?? (note.was && unedited.get(note.was[0]));
+      if (same) return outlined(same, upgrade);
+      // An id there is a fingerprint of one, which no card has.
+      const made = upgrade(withoutId(note.config) as Raw);
+      const [written, successors] = note.was ?? [note.key, {}];
+      const card: ChoosingCard = {
+        ...made,
+        key: `v7:${note.key}`,
+        old: () => ({ profiles: note.key, written, successors }),
+      };
+      const choices = olderChoices(card, storage);
+      return { ...card, outline: outlineOf(made.config), choices };
+    });
+  } catch {
+    // A note nobody could read helps nobody.
+    return undefined;
+  }
+}
+
+/** A card's upgraded configuration with its outline, worked out once. */
+function outlined(written: Raw, upgrade: Upgrade): ChoosingCard & Pick<ReadCard, 'outline'> {
+  let card = upgraded.get(written);
+  if (!card) {
+    const made = upgrade(written);
+    upgraded.set(written, (card = { ...made, outline: outlineOf(made.config) }));
+  }
+  return card;
+}
+
+/**
+ * Settles a dashboard on a storage (`card-memory.ts` › `settleDashboard`), v7's records with it, in
+ * one write. One this version has not seen starts from how v7.3 noted it, if it did.
+ *
+ * @returns Whether anything changed, and v7's records that are stored in their new place by now
+ */
+function settleOn(
   around: DashboardAround,
   upgrade: Upgrade,
   storage: ChoiceStorage,
   target: ChoiceStorage,
-): ReturnType<typeof settleOn> {
-  const noted = notedOf(around, storage);
-  if (!noted) return settleOn(around, upgrade, storage, target);
-  const unedited = new Map(around.cards.map((one) => [configFingerprint(one), one]));
-  const notes = new Map<Raw, NotedCard>();
-  const cards = noted.map((note) => {
-    const same = unedited.get(note.key) ?? (note.was && unedited.get(note.was[0]));
-    if (same) return same;
-    // An id there is a fingerprint of one, which no card has.
-    const config = withoutId(note.config) as Raw;
-    notes.set(config, note);
-    return config;
-  });
-  const upgradeNoted: Upgrade = (written) => {
-    const note = notes.get(written);
-    const card = upgrade(written);
-    if (!note) return card;
-    const [key, successors] = note.was ?? [note.key, {}];
-    return { ...card, old: () => ({ profiles: note.key, written: key, successors }) };
-  };
-  const before = settleOn({ ...around, since: 0, cards }, upgradeNoted, storage, target);
-  const after = settleOn(around, upgrade, target, target);
-  return {
-    changed: before.changed || after.changed,
-    carried: [...before.carried, ...after.carried],
-  };
+): { readonly changed: boolean; readonly carried: ReadonlyArray<ChoosingCard> } {
+  const read: ChoosingCard[] = [];
+  const cards = around.cards.map((written): DashboardCard => ({
+    // With its id, so a card that takes one is read again and its place holds it.
+    written: hashText(canonicalJson(written)),
+    id: idOf(written),
+    read: () => {
+      const card = outlined(written, upgrade);
+      // One there is a record of is looked at when it draws, since the record may be nonsense.
+      const older = knowsCard(card.key, storage) ? undefined : olderChoices(card, storage);
+      if (older) read.push(card);
+      return { ...card, older };
+    },
+  }));
+  const left = leftBy(around, upgrade, storage);
+  const found: ChoosingCard[] = [];
+  const changed = settleDashboard(
+    around,
+    cards,
+    target,
+    undefined,
+    left && {
+      cards: left,
+      found: (was, key) => {
+        const card = left.find((one) => one.key === was);
+        if (card?.choices && knowsCard(key, target)) found.push(card);
+      },
+    },
+  );
+  // A storage that took nothing holds none, and one with too many cards may have left some out.
+  return { changed, carried: [...read.filter(({ key }) => knowsCard(key, target)), ...found] };
 }
 
 /**
@@ -1160,9 +1194,12 @@ export function draftAround(
     // Nothing was kept for any of its cards, so none has to read its choices again.
     settleOn(around, upgrade, storage, storage);
   });
-  if (!isUnsettled(around) || drafted.has(around.cards)) return;
+  if (!isUnsettled(around) || drafted.has(around.cards) || strange.has(around.cards)) return;
   if (knowsCard(card.key, storage)) return;
-  if (!knowsDashboard(around.path, storage) && !notedOf(around, storage)) return;
+  if (!knowsDashboard(around.path, storage) && !notedOf(around, storage)) {
+    strange.add(around.cards);
+    return;
+  }
   drafted.add(around.cards);
   const draft: Draft = {
     storage,
@@ -1170,7 +1207,7 @@ export function draftAround(
     settle: () => void settleAround(around, upgrade, storage),
   };
   drafts.set(around.cards, draft);
-  if (settleFrom(around, upgrade, storage, drafting(draft)).changed) changes += 1;
+  if (settleOn(around, upgrade, storage, drafting(draft)).changed) changes += 1;
 }
 
 /**
@@ -1191,7 +1228,8 @@ export function settleAround(
 ): boolean {
   if (!storage || !isUnsettled(around) || around.editing) return false;
   if (!remembersAny(storage)) {
-    forgetNote(storage);
+    if (!tidied.has(around.cards)) forgetNote(storage);
+    tidied.add(around.cards);
     return false;
   }
   settled.add(around.cards);
@@ -1204,7 +1242,7 @@ export function settleAround(
       throw error;
     }
   };
-  const { changed, carried } = settleFrom(around, upgrade, storage, {
+  const { changed, carried } = settleOn(around, upgrade, storage, {
     getItem: (name) => storage.getItem(name),
     setItem: (name, text) => trying(() => storage.setItem(name, text)),
     removeItem: (name) => trying(() => storage.removeItem(name)),

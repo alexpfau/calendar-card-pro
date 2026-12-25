@@ -89,27 +89,44 @@ const fingerprint = (text: string) => `~${configFingerprint(text)}`;
 /** The note last looked at, since every card of a dashboard asks for the same one. */
 let looked: { text: string | null; dashboards: ReadonlyArray<NotedDashboard> } | undefined;
 
-const isNotedCard = (one: unknown): one is NotedCard =>
-  isConfigBlock(one) &&
-  typeof one.key === 'string' &&
-  isConfigBlock(one.config) &&
-  (one.was === undefined ||
-    (Array.isArray(one.was) && typeof one.was[0] === 'string' && isConfigBlock(one.was[1])));
+const isTexts = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((one) => typeof one === 'string');
+
+const isWas = (was: unknown): was is NonNullable<NotedCard['was']> =>
+  Array.isArray(was) &&
+  typeof was[0] === 'string' &&
+  isConfigBlock(was[1]) &&
+  Object.values(was[1]).every(isTexts);
+
+/** A card of the note, without what it was before where that can't be read; none for any other. */
+function readCard(one: unknown): NotedCard[] {
+  if (!isConfigBlock(one) || typeof one.key !== 'string' || !isConfigBlock(one.config)) return [];
+  const { key, config, was } = one;
+  return [{ key, config, ...(isWas(was) && { was }) }];
+}
+
+/** The note in a text, or undefined for anything but one of the version read here. */
+function noteIn(text: string | null): Readonly<Record<string, unknown>> | undefined {
+  try {
+    const note: unknown = JSON.parse(text ?? 'null');
+    return isConfigBlock(note) && note.version === VERSION ? note : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function read(storage: ChoiceStorage): ReadonlyArray<NotedDashboard> {
   try {
     const text = storage.getItem(DASHBOARD_NOTE_KEY);
     if (looked?.text === text) return looked.dashboards;
-    looked = { text, dashboards: [] };
-    const note: unknown = JSON.parse(text ?? 'null');
-    if (isConfigBlock(note) && note.version === VERSION && Array.isArray(note.dashboards)) {
-      const dashboards = note.dashboards.filter(
-        (one): one is NotedDashboard =>
-          Array.isArray(one) && Array.isArray(one[2]) && one[2].every(isNotedCard),
-      );
-      looked = { text, dashboards };
-    }
-    return looked.dashboards;
+    const listed = noteIn(text)?.dashboards;
+    const dashboards = (Array.isArray(listed) ? listed : []).flatMap((one): NotedDashboard[] =>
+      Array.isArray(one) && Array.isArray(one[2])
+        ? [[one[0], one[1], one[2].flatMap(readCard)]]
+        : [],
+    );
+    looked = { text, dashboards };
+    return dashboards;
   } catch {
     return [];
   }
@@ -123,10 +140,10 @@ export const notedCards = (
 ): ReadonlyArray<NotedCard> | undefined =>
   read(storage).find((one) => one[0] === path && one[1] === type)?.[2];
 
-/** Forgets the whole note, where there is one. */
+/** Forgets the whole note, where there is one. One another version wrote is not this one's to end. */
 export function forgetNote(storage: ChoiceStorage): void {
   try {
-    if (storage.getItem(DASHBOARD_NOTE_KEY) !== null) storage.removeItem(DASHBOARD_NOTE_KEY);
+    if (noteIn(storage.getItem(DASHBOARD_NOTE_KEY))) storage.removeItem(DASHBOARD_NOTE_KEY);
   } catch {
     // It stays, and is read by nobody.
   }

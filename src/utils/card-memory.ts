@@ -547,6 +547,17 @@ export interface DashboardCard {
 }
 
 /**
+ * A dashboard as another version left it, for one this version has not seen: its cards as they
+ * stood, which take part like cards this version knew. Nothing of them is written unless one is
+ * found again.
+ */
+export interface DashboardBefore {
+  readonly cards: ReadonlyArray<Required<Omit<KnownCard, 'id'>> & { readonly choices?: Choices }>;
+  /** Told of each that was found again, by its fingerprint and the card's now, once that is stored. */
+  readonly found: (was: string, key: string) => void;
+}
+
+/**
  * Whether the device has seen a dashboard. Where it has not, no card of it can have been edited,
  * and there is no hurry to settle it.
  */
@@ -588,6 +599,7 @@ function knownAsWritten({ cards }: Memory, dashboard: Dashboard | undefined): Ma
  * @param cards - Every card of ours its configuration holds, in order
  * @param storage - Where choices are kept
  * @param now - When it is looked at
+ * @param left - The dashboard as another version left it, used where this one has not seen it
  * @returns Whether anything changed, and every card on the page has to read its choices again
  */
 export function settleDashboard(
@@ -595,6 +607,7 @@ export function settleDashboard(
   cards: ReadonlyArray<DashboardCard>,
   storage: ChoiceStorage | null = deviceStorage(),
   now: number = Date.now(),
+  left?: DashboardBefore,
 ): boolean {
   if (!storage || cards.length > MAX_CARDS) return false;
   const read = new Map<string, ReadCard>();
@@ -628,8 +641,9 @@ export function settleDashboard(
       ? readOnce(card)
       : { ...remembered(key), author: undefined, older: undefined };
   });
+  const were = before || !left ? undefined : left.cards;
   const paired = pairCards(
-    (before?.cards ?? []).map(([key, , id]) => ({ ...remembered(key), id })),
+    were ?? (before?.cards ?? []).map(([key, , id]) => ({ ...remembered(key), id })),
     stand.map(({ key, outline }, place) => ({ key, outline, id: cards[place].id })),
     // One with choices of its own from v7 has a past as well, and the newer one.
     (key) => hasOwn(memory.cards, key) || stand.some((one) => one.key === key && one.older),
@@ -638,8 +652,14 @@ export function settleDashboard(
     const record = memory.cards[key] as CardRecord | undefined;
     const was = record ? undefined : paired.get(key);
     if (was !== undefined && author) {
-      const from = memory.cards[was];
-      const earlier = [was, ...(from.earlier ?? [])].filter((one) => one !== key);
+      const from = memory.cards[was] ?? {
+        choices: were?.find((one) => one.key === was)?.choices ?? {},
+        seen: now,
+      };
+      // What another version called it says nothing here.
+      const earlier = [...(were ? [] : [was]), ...(from.earlier ?? [])].filter(
+        (one) => one !== key,
+      );
       const choices = carry(from.choices, author, now);
       memory.cards[key] = { ...from, choices, earlier: earlier.slice(0, MAX_EARLIER), seen: now };
     }
@@ -659,5 +679,7 @@ export function settleDashboard(
   };
   const stands = standing(memory.dashboards);
   for (const was of paired.values()) if (!stands.has(was)) delete memory.cards[was];
-  return write(storage, memory, now) && !same;
+  if (!write(storage, memory, now)) return false;
+  if (were) for (const [key, was] of paired) left?.found(was, key);
+  return !same;
 }
