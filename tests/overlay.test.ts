@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { declarations } from './helpers/css-declarations';
 import { choiceKey, writeHidden, writeRaw } from './helpers/device-choice';
+import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { pickView } from './helpers/pick-view';
 import { memoryStorage } from './memory-storage';
@@ -1177,6 +1178,24 @@ describe('how the overlay opens and closes', () => {
     )!;
     expect(fills.value).toBe('100vw');
     expect(fills.index).toBeGreaterThan(docks.index);
+  });
+
+  it('is solid from edge to edge under a theme that makes its cards see-through (backlog item 928)', async () => {
+    fakeCanvas();
+    let background = 'rgba(0, 0, 0, 0)';
+    computesBackground(
+      (element) => element.classList.contains('frame'),
+      () => ({ background, page: 'rgb(1, 2, 3)' }),
+    );
+    const element = await openFrom();
+    const frame = element.shadowRoot!.querySelector<HTMLElement>('.frame')!;
+    // On the frame itself, so no edge of it is left out.
+    expect(frame.style.backgroundColor).toBe('rgb(1, 2, 3)');
+
+    // Another theme while it is open: an opaque one leaves the window to the stylesheet.
+    background = 'rgb(255, 255, 255)';
+    element.hass = { ...element.hass!, themes: { darkMode: false } } as Types.Hass;
+    await vi.waitFor(() => expect(frame.style.backgroundColor).toBe(''));
   });
 
   it('marks the dialog of an opener with lists, and no other', async () => {

@@ -16,4 +16,6 @@
  */
 export const STAMP = 'YEAR_STAMP';
 
+export { YearEvents } from './events';
 export { yearMonths } from './months';
+export { planYear } from './plan';

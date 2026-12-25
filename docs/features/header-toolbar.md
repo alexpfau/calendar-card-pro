@@ -772,8 +772,9 @@ back within a day, and what it cleared is there again. To bring one device back 
   configuration is exactly the same.
 - **On a dashboard Home Assistant or a template puts together**, such as a generated view or a card
   inside a template card. Any edit starts such a card over.
-- **On a device that hadn't shown the dashboard since it was updated to v8** when you edited the
-  card. From then on it keeps its choices.
+- **On a device that comes from v7.2 or older** and hadn't shown the dashboard with v8 when you
+  edited the card. One that has shown it with v7.3 keeps its choices, and every device does from its
+  first visit with v8 on.
 
 :::
 

@@ -27,8 +27,9 @@ keeps the layout, hidden calendars and other choices made on it, and an edit tak
 about the setting you changed; see
 [What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). To bring a device
 back, turn on the [reset button](/features/header-toolbar#resetting-the-card), `toolbar → reset`, and
-press it there. Choices made with v7 come along, unless you edit the card before the device has shown
-it with v8.
+press it there. Choices made with v7 come along. If you edit the card before a device has shown it
+with v8, they do where the device has shown it with v7.3; a device that comes from v7.2 or older
+starts over once.
 
 ### A Tap on a Day Opens It
 
@@ -137,6 +138,14 @@ toolbar:
   show: true
   mode_button: false # or true, where view_switcher is false
 ```
+
+### Low Day Cards Turn Into a List
+
+A Columns card with a fixed number of rows on a Sections dashboard shows a list where the rows leave
+hardly any room under the dates. With a toolbar with arrows, a card wide enough for one or two days needs
+five rows for its columns, and a wider one four. The same holds at full size and in a panel view with a `card_height`. A card that grows with
+its events doesn't change. To see Day Cards again, give the card another row; see
+[Cards Too Low for Day Cards](/features/column-view#cards-too-low-for-day-cards).
 
 ### A Shortened Month Has No Dot
 

@@ -63,6 +63,18 @@ export const ROOM_LINE: RoomLine = { enter: UI.EVENTS_ROOM_ENTER, stay: UI.EVENT
 /** Full Month's, in a height a host sets. */
 export const MONTH_ROOM_LINE: RoomLine = { enter: UI.MONTH_ROOM_ENTER, stay: UI.MONTH_ROOM_STAY };
 
+/** Day Cards', in a height a host sets. */
+export const DAY_CARDS_ROOM_LINE: RoomLine = {
+  enter: UI.DAY_CARDS_ROOM_ENTER,
+  stay: UI.DAY_CARDS_ROOM_STAY,
+};
+
+/** The same with three days or more across. */
+export const DAY_CARDS_WIDE_ROOM_LINE: RoomLine = {
+  enter: UI.DAY_CARDS_WIDE_ROOM_ENTER,
+  stay: UI.DAY_CARDS_WIDE_ROOM_STAY,
+};
+
 /** The least a form asked to scroll in any height still needs: two rows of what it lists. */
 export const SCROLL_ROOM_LINE: RoomLine = {
   enter: UI.SCROLL_ROOM_ENTER,
@@ -142,6 +154,43 @@ export class GivenUp {
 export function withoutPadding(box: HTMLElement, height: number): number {
   const { paddingTop, paddingBottom } = getComputedStyle(box);
   return height - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
+}
+
+/**
+ * What a card leaves empty under its events area, where a cap keeps the area from filling it: the
+ * room under the last box laid out in each box around the area, up to the card.
+ *
+ * @param area - The events area
+ * @param card - `ha-card`
+ * @returns The room in the card's own CSS pixels
+ */
+export function unusedUnder(area: HTMLElement, card: HTMLElement): number {
+  if (!getComputedStyle(area).maxHeight.endsWith('px')) return 0;
+  let px = 0;
+  for (let box: HTMLElement = area; box !== card;) {
+    const around = box.parentElement;
+    if (!around) return 0;
+    const style = getComputedStyle(around);
+    const foot =
+      around.getBoundingClientRect().bottom -
+      (parseFloat(style.paddingBottom) || 0) -
+      (parseFloat(style.borderBottomWidth) || 0);
+    const last = [...around.children].reduce((bottom, child) => {
+      const own = getComputedStyle(child);
+      const laid = own.display !== 'none' && !/^(absolute|fixed)$/.test(own.position);
+      return laid
+        ? Math.max(
+            bottom,
+            child.getBoundingClientRect().bottom + (parseFloat(own.marginBottom) || 0),
+          )
+        : bottom;
+    }, box.getBoundingClientRect().bottom);
+    px += Math.max(0, foot - last);
+    box = around;
+  }
+  // The boxes are measured as drawn, a scaled dialog or dashboard included.
+  const scale = card.getBoundingClientRect().height / card.offsetHeight || 1;
+  return px / scale;
 }
 
 /**

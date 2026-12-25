@@ -66,7 +66,8 @@ src/
 │   ├── pick-watch.ts             # Lets a search's pick go once the user turns to something else
 │   ├── ripple-release.ts         # Ends the ripple's press where its own end never arrives
 │   ├── rrule.ts                  # Home Assistant's repeat rules: read, written, worded
-│   └── search-session.ts         # A search's year-wide load and its rows
+│   ├── search-session.ts         # A search's rows, and the panel open on it
+│   └── wide-events.ts            # Whole calendars over a long window, for a search and for Year
 ├── rendering/                    # UI rendering code
 │   ├── editor/                   # Schema-driven configuration editor (its own bundle)
 │   │   ├── index.ts              # Build entry and public surface of the editor
@@ -134,7 +135,7 @@ src/
 │   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
 │   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
-│   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
+│   ├── surface.ts                # Opaque menus, switcher and pinned ground under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events
@@ -222,7 +223,9 @@ src/
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── year/                         # `year.js`: only a card that shows Year loads it
 │   ├── index.ts                  # What the file gives the card, and its stamp
-│   └── months.ts                 # The twelve months a year holds, as plain numbers
+│   ├── events.ts                 # The years a card loads, and what a viewer sees of them
+│   ├── months.ts                 # The twelve months a year holds, as plain numbers
+│   └── plan.ts                   # A year's runs of days, what happens once and what repeats
 ├── translations/                 # Localization support
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
@@ -282,6 +285,7 @@ src/
     ├── card-memory.ts            # What a device's viewers chose, kept across an edit
     ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
     ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
+    ├── dashboard-note.ts         # Reads what v7.3 noted of a dashboard's cards, once
     ├── todo-choice.ts            # The to-do choices, and the two the card reads itself
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
@@ -527,6 +531,13 @@ The layout Year is `year.js`, built from `src/year/index.ts`. A card asks for it
 Year (`utils/year-loader.ts`), once per page, and a card that never does loads nothing for it. It is
 built and checked as the dialogs' file is: its modules import the card's, the build hands those over
 as a kit, and a stamp ties it to the card it was built with.
+
+Its events are a load of their own as well (`year/events.ts`), one plain request per calendar for
+twelve months, in memory only and never part of the card's ordinary load. Search's load is the same
+one (`interaction/wide-events.ts`). A year keeps all that its calendars send, though it draws only
+what lasts a day or longer: a pressed day lists everything on it, and which events those are changes
+with the filter, with conditions and with copies on two calendars, long after the load. What it draws
+goes through the card's own grouping (`year/plan.ts`), as Month's does.
 
 ### The To-do File
 
