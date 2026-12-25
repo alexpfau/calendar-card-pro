@@ -24,6 +24,7 @@ import { state } from 'lit/decorators.js';
 
 import { OVERLAY_TAG } from './dialog-names';
 import * as Shell from './popover-shell';
+import { layWindow } from './surface';
 import { CLOSE_BUTTON_CLASS } from './toolbar';
 import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
@@ -143,6 +144,9 @@ const EDGE_TO_EDGE = {
   `,
   frame: css`
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    --overlay-band: block;
+    position: relative;
+    isolation: isolate;
     --calendar-card-safe-area-bottom: env(safe-area-inset-bottom);
     border-radius: 0;
     box-shadow: none;
@@ -255,6 +259,7 @@ export class CardOverlay extends Shell.PopoverShell {
     this._entering = false;
     const frame = this._frame;
     if (!frame) return;
+    layWindow(frame);
     const card = this._card;
     if (card?.isConnected) {
       const rect = card.getBoundingClientRect();
@@ -350,7 +355,14 @@ export class CardOverlay extends Shell.PopoverShell {
    * @returns Whether the overlay draws
    */
   protected shouldUpdate(changed: PropertyValues): boolean {
-    if (changed.has('hass') && this._card) this._card.hass = this.hass;
+    if (changed.has('hass') && this._card) {
+      this._card.hass = this.hass;
+      // Another theme's colors are on the page by the next frame.
+      const was = changed.get('hass') as Types.Hass | undefined;
+      if (was && was.themes !== this.hass?.themes) {
+        requestAnimationFrame(() => this._frame && layWindow(this._frame));
+      }
+    }
     return !(changed.size === 1 && changed.has('hass'));
   }
 
@@ -468,6 +480,31 @@ export class CardOverlay extends Shell.PopoverShell {
       background: var(--ha-card-background, var(--card-background-color, #fff));
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
       outline: none;
+    }
+    /* The band beside the card where the window keeps clear of a notch. On a see-through theme the
+       card paints its background once more over the window's solid color (layWindow), so the band
+       does too, cut to itself. */
+    .frame::after {
+      content: '';
+      display: var(--overlay-band, none);
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      pointer-events: none;
+      background: var(--ha-card-background, var(--card-background-color, #fff));
+      clip-path: polygon(
+        evenodd,
+        0 0,
+        100% 0,
+        100% 100%,
+        0 100%,
+        0 0,
+        env(safe-area-inset-left) env(safe-area-inset-top),
+        calc(100% - env(safe-area-inset-right)) env(safe-area-inset-top),
+        calc(100% - env(safe-area-inset-right)) 100%,
+        env(safe-area-inset-left) 100%,
+        env(safe-area-inset-left) env(safe-area-inset-top)
+      );
     }
     /* An opener with lists keeps its sidebar: never narrower than the width it docks on, where the
        screen is as wide as that, which 92% of it is not in a band just above. One that drew the
