@@ -3,9 +3,11 @@
  * take of it. One day opened over another view and Grid itself are drawn by the same rule.
  */
 
+import { daySlotOn } from './activation';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
+import { getLocalDateKey } from '../utils/format';
 
 /** The share of the events area the all-day band may take. */
 const BAND_SHARE = 1 / 3;
@@ -15,6 +17,8 @@ const columnOf = (more: Element): number => Number((more as HTMLElement).style.g
 
 /** What it asks of the card. */
 export interface GridRoomHost {
+  /** The card's own configuration, a new object whenever it is set. */
+  config(): Types.Config;
   /** Focuses the card itself, where nothing in it is left to focus. */
   focusCard(): void;
   focusedInCard(): Element | null;
@@ -34,14 +38,15 @@ export class GridRoom {
   /** The rows the all-day band has room for, or null before it was drawn in a height of its own. */
   rows: number | null = null;
 
-  /** The tallest of its rows since these days were drawn at this width, which every one gets. */
-  private _row: { readonly key: string; readonly px: number } | null = null;
+  /** The tallest of its rows since these days were drawn at this size, which every one gets. */
+  private _row: {
+    readonly key: string;
+    readonly config: Types.Config;
+    readonly px: number;
+  } | null = null;
 
-  /** What names the days drawn (`fitBand`). */
-  private _days = (): string => '';
-
-  /** The events area watched for its height, which the band is a share of. */
-  private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
+  /** The band watched, whose rows can grow by themselves, and the area it takes a share of. */
+  private _watched: { readonly band: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
   /** The "+N more" that has focus as the card is drawn, and the column it counts. */
   private _more: { readonly button: Element; readonly column: number } | null = null;
@@ -97,6 +102,17 @@ export class GridRoom {
     else this._host.focusCard();
   }
 
+  /**
+   * Finds focus a place after the Day Panel a "+N more" opened, where that is gone: as if it had
+   * focus as it went.
+   *
+   * @param button - The "+N more"
+   */
+  focusAfter(button: Element): void {
+    this._more = { button, column: columnOf(button) };
+    this.keepMoreFocus();
+  }
+
   /** Lets go of it all, where Grid is no longer what the card draws. */
   rest(): void {
     this._watch(null);
@@ -109,14 +125,11 @@ export class GridRoom {
    * leaves the hours without theirs. Only in an area whose height its content doesn't decide, and
    * not under a hand moving an event, whose hour would move with the rows over it.
    *
-   * Counted in the tallest row the band has had for these days at this width, never in the tallest
+   * Counted in the tallest row the band has had for these days at this size, never in the tallest
    * one drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
    * height, a to-do could leave for want of room, and come back for the room it left, without end.
-   *
-   * @param days - Names the days drawn, asked only where there is a row to count
    */
-  fitBand(days: () => string): void {
-    this._days = days;
+  fitBand(): void {
     if (this._host.held()) return;
     const area = this._area;
     const band = area?.querySelector<HTMLElement>('.grid-allday-band');
@@ -139,13 +152,20 @@ export class GridRoom {
       .filter((track) => track > 0);
     // A single row that holds everything fits whatever the height becomes.
     const single = tracks.length < 2 && !band.querySelector('.grid-more');
-    this._watch(single ? null : area);
+    this._watch(single ? null : band, area);
     if (single || area.clientHeight <= 0) return;
     const drawn = Math.max(...tracks);
     if (!Number.isFinite(drawn)) return;
-    const key = `${days()} ${area.clientWidth}`;
-    const row = Math.max(drawn, this._row?.key === key ? this._row.px : 0);
-    this._row = { key, px: row };
+    const config = this._host.config();
+    const days = [...area.querySelectorAll('.grid-day-body')].map((day) => {
+      const slot = daySlotOn(day);
+      return slot?.kind === 'time' ? getLocalDateKey(new Date(slot.timestamp)) : '';
+    });
+    const item = band.querySelector('.grid-banner, .todo-grid-pill, .grid-more') ?? band;
+    const key = [...days, area.clientWidth, getComputedStyle(item).fontSize].join();
+    const was = this._row;
+    const row = Math.max(drawn, was?.key === key && was.config === config ? was.px : 0);
+    this._row = { key, config, px: row };
     const gap = computedPx(rowsIn.rowGap);
     const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
     const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
@@ -155,16 +175,20 @@ export class GridRoom {
     this._host.requestUpdate();
   }
 
-  /** Hears the events area's height change on its own, as a card's slot or the window does. */
-  private _watch(area: HTMLElement | null): void {
-    if (this._watched?.area === area) return;
+  /**
+   * Hears the area's height change on its own, as a card's slot or the window does, and the band's, as
+   * text sized by the window does.
+   */
+  private _watch(band: HTMLElement | null, area: HTMLElement | null = null): void {
+    if (this._watched?.band === band) return;
     this._watched?.observer.disconnect();
     this._watched = null;
-    if (!area || typeof ResizeObserver === 'undefined') return;
+    if (!band || !area || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
-      if (this._host.isConnected()) this.fitBand(this._days);
+      if (this._host.isConnected()) this.fitBand();
     });
     observer.observe(area);
-    this._watched = { area, observer };
+    observer.observe(band);
+    this._watched = { band, observer };
   }
 }

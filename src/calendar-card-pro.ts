@@ -2672,6 +2672,7 @@ class CalendarCardPro extends LitElement {
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** How many rows Grid's all-day band takes of a height of its own. */
   private readonly _gridRoom: GridRoom = new GridRoom({
+    config: () => this.config,
     focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusedInCard: () => this._focusedInCard(),
     heightGiven: () =>
@@ -6478,6 +6479,12 @@ class CalendarCardPro extends LitElement {
             this._dayPanelOrigin = null;
             const lost = origin && !origin.anchor.isConnected ? origin.day : undefined;
             this._todos?.panelClosed?.(this._todoHost, lost);
+            if (!lost || this._todos || this.effectiveView !== 'grid') return;
+            // Once closing has put focus back, which finds no count to put it on.
+            requestAnimationFrame(() => {
+              if (this.ownerDocument.activeElement !== this.ownerDocument.body) return;
+              if (origin?.anchor) this._gridRoom.focusAfter(origin.anchor);
+            });
           };
         },
         activate: (target, origin, gesture, stack) =>
@@ -7429,7 +7436,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     this._gridRoom.keepMoreFocus();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
-    else if (!this._day.dayIsOpen) this._gridRoom.fitBand(() => this._pages.pageShown ?? '');
+    else if (!this._day.dayIsOpen) this._gridRoom.fitBand();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =

@@ -143,4 +143,47 @@ describe('the all-day band’s share', () => {
     await redraw(card);
     expect(card.element._gridRoom._watched).toBeNull();
   });
+
+  it('counts what grew by itself, and a new day’s rows afresh', async () => {
+    const TOMORROW: DayEvents = FAIRS.map(([, from, to, title]) => [17, from, to, title] as const);
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, [
+      ...FAIRS,
+      ...TOMORROW,
+    ]);
+    layOut(card);
+    let track = 20;
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-allday-band')
+        ? ({ gridTemplateRows: `${track}px ${track}px`, rowGap: '2px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    await redraw(card);
+    expect(drawn(card)).toBe(4);
+    track = 40;
+    card.resized(card.root.querySelector('.grid-allday-band')!);
+    await card.settle();
+    expect(drawn(card)).toBe(2);
+    // The same day keeps its tallest row, another one doesn't, on the page the card opens on too.
+    track = 20;
+    await redraw(card);
+    expect(drawn(card)).toBe(2);
+    vi.setSystemTime(new Date(2026, 2, 17, 0, 5));
+    await redraw(card);
+    expect(drawn(card)).toBe(4);
+  });
+
+  it('keeps the button of a count as more events find room', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, FAIRS);
+    const { area, size } = layOut(card, 60);
+    rows();
+    await redraw(card);
+    const more = card.root.querySelector('.grid-more')!;
+    expect(more.textContent).toContain('5');
+    size.visible = 220;
+    card.resized(area);
+    await card.settle();
+    expect(card.root.querySelector('.grid-more')).toBe(more);
+    expect(more.textContent).toContain('3');
+  });
 });

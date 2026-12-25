@@ -15,7 +15,6 @@
 
 import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
-import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -2462,9 +2461,9 @@ export function renderGridGroupedEvents(
   // day that is today needs no dot to say where its line begins.
   const pillShown = showAxisLabels && nowLine !== null && ViewConfig.axisHoldsNowPill(config);
 
-  // What the band holds, keyed by its column where one moves, so a "+N more" that goes to another day
+  // What the band holds, its counts keyed by their column, so a "+N more" that goes to another day
   // or lane is a new button, and a Day Panel it opened goes with the old one.
-  const bandItems = withTodoPart(
+  const bandParts = withTodoPart(
     [
       ...banners.map((banner) => {
         const { columnIndex, span } = banner.placement;
@@ -2490,25 +2489,35 @@ export function renderGridGroupedEvents(
         );
       }),
       ...mores.map((more) =>
-        keyed(
-          across ? across[more.column].key : more.day.timestamp,
-          renderBandMore(
-            more.column,
-            more.row,
-            new Date(more.day.timestamp),
-            more.count,
-            more.todos
-              ? (leaves?.more(more.day.todos, layout.hidden[more.column], more.todos) ?? '')
-              : '',
-            language,
-            hass,
-            openDay,
-            across?.[more.column],
-          ),
+        renderBandMore(
+          more.column,
+          more.row,
+          new Date(more.day.timestamp),
+          more.count,
+          more.todos
+            ? (leaves?.more(more.day.todos, layout.hidden[more.column], more.todos) ?? '')
+            : '',
+          language,
+          hass,
+          openDay,
+          across?.[more.column],
         ),
       ),
     ],
     todos?.band,
+  );
+  // One that stays keeps its element, however many banners come before it, and the panel it opened.
+  const bandKeys = [
+    ...banners.map((_banner, index) => String(index)),
+    ...mores.map(
+      ({ day, column }) =>
+        `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
+    ),
+  ];
+  const bandItems = repeat(
+    bandParts,
+    (_part, index) => bandKeys[index] ?? 'todos',
+    (part) => part,
   );
 
   return html`
