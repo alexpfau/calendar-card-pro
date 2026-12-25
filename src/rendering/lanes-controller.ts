@@ -84,7 +84,7 @@ export interface LaneFailures {
   /** Whether an earlier load of a calendar is still what the card draws of it. */
   known(id: string): boolean;
   /** What a lane says of it, by its name and calendars (`Render.renderLaneFailure`). */
-  note(name: string, ids: ReadonlyArray<string>): TemplateResult;
+  note(name: string, ids: ReadonlyArray<string>, aloud: boolean): TemplateResult;
 }
 
 /**
@@ -378,7 +378,7 @@ export class LanesController {
         ? {
             ...head,
             failed: {
-              note: failures.note(head.name, head.entityIds),
+              note: (aloud) => failures.note(head.name, head.entityIds, aloud),
               known: head.entityIds.every((id) => failures.known(id)),
             },
           }

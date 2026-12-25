@@ -73,7 +73,11 @@ export interface LaneHead {
    * Set where every calendar of the lane failed to load: what its header says after its name, and
    * whether an earlier load still says which of its days hold nothing (`LanesController.tellFailures`).
    */
-  readonly failed?: { readonly note: TemplateResult; readonly known: boolean };
+  readonly failed?: {
+    /** @param aloud - Whether a screen reader is told, which one of the lane's headers does */
+    readonly note: (aloud: boolean) => TemplateResult;
+    readonly known: boolean;
+  };
 
   /**
    * The letters its header draws where it has no label or avatar: its name's initials in the
@@ -94,7 +98,25 @@ function admittedBy(entry: Types.EntityConfig): Types.CalendarEventData {
 }
 
 /**
- * The name of a profile's lane: the profile's (`config/profiles.ts` › `profileNameOn`).
+ * The profile that heads a profile's lane: its own, or, where that is hidden from this viewer and
+ * others share its lane, the first of those they see.
+ *
+ * @param key - The lane's key
+ * @param config - Configuration resolved for the layout
+ * @returns The profile, or undefined for a lane that is no profile's
+ */
+function headingProfile(key: string, config: Types.Config): Types.Profile | undefined {
+  const own = Profiles.profileOfKey(key, config);
+  if (own === undefined || !Profiles.isHiddenProfile(own, config)) return own;
+  const owners = laneOwners(config, key);
+  return config._profiles?.profiles.find(
+    (profile) => owners.has(profile.id) && !Profiles.isHiddenProfile(profile, config),
+  );
+}
+
+/**
+ * The name of a profile's lane: that of the profile heading it (`config/profiles.ts` ›
+ * `profileNameOn`).
  *
  * @param key - The lane's key
  * @param config - Configuration resolved for the layout
@@ -106,7 +128,7 @@ function identityLaneName(
   config: Types.Config,
   hass?: Types.Hass | null,
 ): string | undefined {
-  const profile = Profiles.profileOfKey(key, config);
+  const profile = headingProfile(key, config);
   return profile && Profiles.profileNameOn(profile, config, hass);
 }
 
@@ -162,8 +184,8 @@ function sharedByName(key: string, config: Types.Config): boolean {
 }
 
 /**
- * The avatar a lane's header draws: the profile the lane is keyed by, its own or the one other
- * profiles share it with (backlog item 821, A12). Its rows leave theirs to the header only where
+ * The avatar a lane's header draws: that of the profile heading it, whose own lane it is or which
+ * other profiles share it with (backlog item 821, A12). Its rows leave theirs to the header only where
  * the lane holds that one profile alone; in a lane several profiles share, each row keeps its own.
  * A lane named by text draws no avatar.
  *
@@ -179,7 +201,7 @@ function laneAvatar(
   hass: Types.Hass | null | undefined,
   language: string | undefined,
 ): LaneHead['avatar'] {
-  const profile = Profiles.profileOfKey(lane.key, config) ?? soleHolder(lane.key, config);
+  const profile = headingProfile(lane.key, config) ?? soleHolder(lane.key, config);
   if (profile === undefined || avatarOffEverywhere(profile.id, config)) return undefined;
   const data = profileAvatar(profile, config, hass, language);
   if (data === undefined) return undefined;
@@ -444,6 +466,7 @@ function laneMark(head: LaneHead): unknown {
  * @param index - Its place among the lanes drawn, from 0
  * @param gridRow - The row it heads, where it stands at the start of a column view's lane row
  * @param slot - The day slot it carries, where a press on it must not reach a day it covers
+ * @param again - Whether another header of the lane stands above it, over the row of days before
  * @returns The header
  */
 export function renderLaneHeader(
@@ -451,6 +474,7 @@ export function renderLaneHeader(
   index: number,
   gridRow?: number,
   slot?: DaySlot,
+  again = false,
 ): TemplateResult {
   const style = styleMap({
     '--calendar-card-lane-accent': head.accent,
@@ -466,7 +490,7 @@ export function renderLaneHeader(
       <span class="lane-label" aria-hidden="true">${laneMark(head)}</span
       ><span class="lane-says"
         ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span
-        >${head.failed.note}</span
+        >${head.failed.note(!again)}</span
       >
     </div>`;
   }

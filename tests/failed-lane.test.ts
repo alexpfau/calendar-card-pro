@@ -163,3 +163,103 @@ it('is said at the card’s foot by a layout that draws no such lanes', async ()
     expect(told(all)).toEqual({ lanes: [], foot: ["Couldn't load: Anna"] });
   }
 });
+
+/** Three profiles, the first drawing in the second's lane, which this viewer does not see. */
+const SHARED = (ben: object = {}) => ({
+  entities: undefined,
+  config_version: 8,
+  profiles: [
+    { id: 'anna', name: 'Anna', lane: 'ben', calendars: [ANNA] },
+    { id: 'ben', name: 'Ben', visibility: [{ condition: 'user', users: ['u-ben'] }], ...ben },
+    { id: 'mia', name: 'Mia', calendars: [WORK] },
+  ],
+});
+const LAYOUTS = {
+  list: { view: 'agenda', agenda: { mode: 'list' } },
+  column: { view: 'agenda', agenda: { mode: 'day_cards' } },
+  grid: { view: 'time_grid', time_grid: { mode: 'days' } },
+};
+
+describe.each(Object.keys(LAYOUTS) as Array<keyof typeof LAYOUTS>)(
+  'a lane shared with a profile the viewer may not see, in %s',
+  (layout) => {
+    const heads = (all: (selector: string) => HTMLElement[]) => [
+      ...new Set(
+        all('.lane-header').map(
+          (head) =>
+            `${text(head.querySelector('.lane-avatar'))} ${text(head.querySelector('.lane-name'))}`,
+        ),
+      ),
+    ];
+
+    it('is headed by the first of its profiles they do see, whose failure it says', async () => {
+      for (const ben of [
+        { calendars: [BEN] },
+        // Going by its calendar, or its id where that is hidden.
+        { calendars: [BEN], name: undefined },
+        // A lane of others, with no calendar of its own and no chip.
+        { show_in_legend: false },
+      ]) {
+        const { card, all, settle } = await mount(
+          { ...LAYOUTS[layout], ...SHARED(ben) },
+          new Set([ANNA]),
+        );
+        expect(heads(all)).toEqual(['A Anna', 'M Mia']);
+        expect(text(card.shadowRoot!.querySelector('ha-card'))).not.toMatch(/\bben\b/i);
+        expect(told(all)).toEqual(
+          layout === 'grid' ? { lanes: [], foot: ["Couldn't load: calendar.anna"] } : LANES,
+        );
+        // Seen, the lane is Ben's again.
+        card.hass = { ...card.hass, user: { id: 'u-ben' } } as unknown as Types.Hass;
+        await settle();
+        expect(heads(all)[0]).toMatch(/^. (Ben|calendar\.ben)$/);
+        card.remove();
+      }
+    });
+
+    it('keeps a name written for it that is no profile’s', async () => {
+      const profiles = SHARED({ calendars: [BEN], lane: 'Kids' }).profiles.map((profile) =>
+        profile.id === 'anna' ? { ...profile, lane: 'Kids' } : profile,
+      );
+      const { all } = await mount({ ...LAYOUTS[layout], ...SHARED(), profiles }, new Set<string>());
+      expect(heads(all).map((head) => head.trim())).toContain('Kids');
+    });
+  },
+);
+
+it('is told to a screen reader once where Day Cards draw two rows, with a Retry in each', async () => {
+  const { all } = await mount(
+    {
+      view: 'agenda',
+      config_version: 8,
+      days_to_show: 7,
+      agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows' } },
+    },
+    new Set([ANNA]),
+    undefined,
+    780,
+  );
+  expect(all('.column-grid')).toHaveLength(2);
+  expect(all('.lane-failed-word')).toHaveLength(2);
+  expect(all('.fetch-error-retry').map((button) => button.getAttribute('aria-label'))).toEqual(
+    Array(2).fill('Anna, calendar unavailable, Retry'),
+  );
+  expect(all('.column-grid')[0].querySelectorAll('[role="status"]')).toHaveLength(1);
+  expect(told(all)).toEqual(LANES);
+});
+
+it('asks for nothing again while a Retry is under way, the to-dos included', async () => {
+  const { card, all, settle } = await mount({ view: 'column' }, new Set([ANNA]));
+  const asked = vi.spyOn(card as unknown as { _requestRefresh(): void }, '_requestRefresh');
+  const retry = all('.fetch-error-retry')[0];
+  retry.click();
+  retry.click();
+  await settle();
+  expect(retry.getAttribute('aria-disabled')).toBe('true');
+  retry.click();
+  expect(asked).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(8000);
+  await card.updateComplete;
+  retry.click();
+  expect(asked).toHaveBeenCalledTimes(2);
+});

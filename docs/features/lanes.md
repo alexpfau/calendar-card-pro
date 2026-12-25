@@ -59,7 +59,8 @@ profiles:
 - A profile hidden by the [calendar filter](/features/header-toolbar#showing-hiding-calendars)
   takes its lane with it, and the other lanes widen. A profile its
   [visibility conditions](/features/people#who-sees-a-profile) hide takes its lane with it too,
-  for the people who do not see it.
+  for the people who do not see it. Where others share its lane, the lane stays for them, under the
+  name and avatar of the first of those they see.
 
 :::
 

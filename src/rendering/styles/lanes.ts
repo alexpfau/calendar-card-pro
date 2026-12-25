@@ -674,21 +674,24 @@ export const laneStyles: CSSResult = css`
     inset-inline-start: 32px;
   }
 
+  /* The note goes under the name where the two have no room beside each other, and wraps in turn
+     where it has none for itself. */
   .column-grid.names-over > .lane-header > .lane-says {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 2px 8px;
     min-width: 0;
   }
 
   .column-grid.names-over .lane-says > .lane-name {
-    min-width: 2em;
+    min-width: 0;
   }
 
   .column-grid.names-over .lane-failed {
-    flex: none;
-    flex-direction: row;
+    flex-flow: row wrap;
     gap: 0;
+    min-width: 0;
   }
 
   .column-grid.names-over .lane-failed-dot {

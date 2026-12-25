@@ -990,6 +990,7 @@ function renderDayRow(
           before + index,
           laneRow(index, namesOver) - +namesOver,
           Activation.OFF_DAYS,
+          second,
         ),
       )}
     </div>

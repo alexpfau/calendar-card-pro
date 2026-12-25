@@ -3846,13 +3846,14 @@ class CalendarCardPro extends LitElement {
     return {
       failed: new Set(failed),
       known: (id) => this._drawnLoadedAt[id] !== undefined,
-      note: (name, ids) =>
+      note: (name, ids, aloud) =>
         Render.renderLaneFailure(
           name,
           ids,
           this.effectiveLanguage,
           this._refreshPhase !== 'idle',
           this._failuresSaid,
+          aloud,
           () => this._retryFailed(),
         ),
     };
@@ -13123,6 +13124,11 @@ class CalendarCardPro extends LitElement {
   private _retryFailed(): void {
     if (this._isBeingEdited) {
       Logger.debug('Not retrying while the card is being edited');
+      return;
+    }
+    // Drawn unavailable then, it stays focusable and still hears a press.
+    if (this._refreshPhase !== 'idle') {
+      Logger.debug('Not retrying: the last refresh is still showing');
       return;
     }
     // Year asks the calendars that failed, and no other.

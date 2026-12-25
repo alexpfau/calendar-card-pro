@@ -656,6 +656,7 @@ function renderRetry(
  * @param language - Language code for translations
  * @param busy - Whether a refresh someone asked for is under way
  * @param said - Moves each time a refresh someone asked for ends in a failure
+ * @param aloud - Whether it is a status, which one of a lane's headers is where it has several
  * @param retry - Asks again
  * @returns The note
  */
@@ -665,15 +666,20 @@ export function renderLaneFailure(
   language: string,
   busy: boolean,
   said: number,
+  aloud: boolean,
   retry: () => void,
 ): TemplateResult {
   const words = Localize.getTranslations(language);
   const spoken = `${name}, ${words.laneUnavailableSpoken}`;
   return html`<span class="lane-failed" lang=${language}
     ><span class="lane-failed-word" aria-hidden="true">${words.laneUnavailable}</span
-    ><span class="lane-failed-dot" aria-hidden="true"> · </span
-    ><span class="lane-failed-status" role="status">${keyed(said, html`${spoken}`)}</span
-    >${renderRetry(words.retry, `${spoken}, ${words.retry}`, ids, busy, retry)}</span
+    ><span class="lane-failed-dot" aria-hidden="true"> · </span>${
+      aloud
+        ? html`<span class="lane-failed-status" role="status"
+            >${keyed(said, html`${spoken}`)}</span
+          >`
+        : nothing
+    }${renderRetry(words.retry, `${spoken}, ${words.retry}`, ids, busy, retry)}</span
   >`;
 }
 
