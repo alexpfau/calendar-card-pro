@@ -352,6 +352,13 @@ layout engine.
   divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
   lanes as their columns in place of the days, an event several lanes hold spans neighbors
   (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).
+  A lane whose every calendar failed says so in its header, through `LanesController.tellFailures`
+  and `Render.renderLaneFailure` in List and Columns alike, and the notice at the card's foot leaves
+  out what a lane told (`toldInLanes`). A header drawn once more, over Day Cards' second row, says it
+  without the status, so a screen reader is told once. The name is the heading profile's
+  (`headingProfile` in `lanes.ts`), never one the viewer's conditions hide (`isHiddenProfile`).
+  Where another profile's calendar is what failed there (`LaneHead.holdsOthers`), the notice stays at
+  the foot, which names the calendar.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column

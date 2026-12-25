@@ -59,12 +59,16 @@ export function wordValue(
     return refined === undefined ? on : `${on}, ${lookup(language, refined)}`;
   }
   if ('select' in selector && selector.select?.multiple) {
+    // What Returns, which may name one part alone, or something the card does not know.
+    if (field.node.name === 'to') return describe?.(field, value);
     return Array.isArray(value)
       ? listWords(field, value, (selector.select.options ?? []) as Options, language)
       : undefined;
   }
   if ('select' in selector) {
     const options = (selector.select?.options ?? []) as Options;
+    // The name of On Which Devices' second answer, which stands for conditions and is none.
+    if (field.node.name === 'devices' && value === 'some') return describe?.(field, value);
     for (const option of options) {
       if (typeof option === 'string') {
         if (option === value) return option;
@@ -72,6 +76,8 @@ export function wordValue(
         return option.label;
       }
     }
+    // Not one of its choices but what one of them holds, as On Which Devices' conditions.
+    if (typeof value === 'object' && value !== null) return describe?.(field, value);
     return value === undefined || value === null || value === '' ? undefined : String(value);
   }
   if ('number' in selector) {

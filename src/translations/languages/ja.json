@@ -89,6 +89,7 @@
   "hideAll": "すべて非表示",
   "filterScope": "この端末のすべてのレイアウトでカレンダーを非表示にします。",
   "filterScopeLists": "この端末のすべてのレイアウトでカレンダーとToDoリストを非表示にします。",
+  "filterScopeFullSize": "この画面でのみ有効です。拡大表示を閉じると、これらの選択は破棄されます。",
   "calendarsHidden": "フィルターによってすべてのカレンダーが非表示になっています。",
   "filterProfiles": "プロファイル",
   "filterSources": "{name}: カレンダーとリスト",
@@ -129,5 +130,7 @@
   "freeUntil": "{time}まで空き",
   "freeToday": "今日は空き",
   "moreNow": "現在他{count}件",
-  "calendarUnavailable": "{name}は利用不可"
+  "calendarUnavailable": "{name}は利用不可",
+  "laneUnavailable": "利用不可",
+  "laneUnavailableSpoken": "カレンダーは利用不可"
 }

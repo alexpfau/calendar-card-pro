@@ -97,6 +97,7 @@
   "hideAll": "Alles verbergen",
   "filterScope": "Verbergt kalenders in alle indelingen, op dit apparaat.",
   "filterScopeLists": "Verbergt kalenders en takenlijsten in alle indelingen, op dit apparaat.",
+  "filterScopeFullSize": "Alleen in dit venster. Bij het sluiten van de volledige grootte vervallen deze keuzes.",
   "calendarsHidden": "Alle kalenders zijn verborgen door het filter.",
   "filterProfiles": "Profielen",
   "filterSources": "{name}: kalenders en lijsten",
@@ -137,5 +138,7 @@
   "freeUntil": "vrij tot {time}",
   "freeToday": "vandaag vrij",
   "moreNow": "+{count} nu",
-  "calendarUnavailable": "{name} niet beschikbaar"
+  "calendarUnavailable": "{name} niet beschikbaar",
+  "laneUnavailable": "Niet beschikbaar",
+  "laneUnavailableSpoken": "kalender niet beschikbaar"
 }

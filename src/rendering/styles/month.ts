@@ -1714,6 +1714,7 @@ export const monthStyles: CSSResult = css`
   /* The name's rule in line with the one under the weekday names. */
   .month-side .month-day-list-header {
     padding-block: 0 4px;
+    line-height: 1.2;
   }
 
   .month-days {

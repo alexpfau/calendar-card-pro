@@ -25,6 +25,8 @@ const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   todoListKeys: '_todoListKeys',
   ruleKeys: '_ruleKeys',
   ruleLabelModes: '_ruleLabelModes',
+  returnSome: '_returnSome',
+  returnConditions: '_returnConditions',
 };
 
 /** Every other field, by why Undo leaves it. */
@@ -309,6 +311,8 @@ describe('the undo state policy', () => {
     state._buttonKeys = [98];
     state._ruleKeys = new Map([[97, [96]]]);
     state._ruleLabelModes = new Map([['moved', 'icon']]);
+    state._returnSome = true;
+    state._returnConditions = ['moved'];
     state._restore(snapshot);
     for (const [member, field] of Object.entries(SNAPSHOT_FIELDS)) {
       expect(asHeld(state[field]), member).toEqual(snapshot[member as keyof Snapshot]);

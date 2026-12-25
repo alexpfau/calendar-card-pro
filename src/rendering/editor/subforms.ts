@@ -40,6 +40,8 @@ export interface ChassisSchemas {
   profileAvatarSize: ReadonlyArray<HaFormSchema>;
   /** A profile's Who Sees It as YAML, where Home Assistant's Visibility editor cannot draw it */
   profileVisibility: ReadonlyArray<HaFormSchema>;
+  /** On Which Devices' conditions as YAML, where that editor cannot draw them */
+  idleReturnDevices: ReadonlyArray<HaFormSchema>;
 }
 
 /** The label path of Add's picker: `profiles.pick`. */
@@ -120,6 +122,11 @@ export const PROFILE_VISIBILITY_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'visibility', titleKey: 'profiles.who_sees_it', selector: { object: {} } },
 ];
 
+/** On Which Devices' YAML box under Only Some, where Home Assistant's editor cannot draw it. */
+export const IDLE_RETURN_DEVICES_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'devices', titleKey: 'idle_return.devices', selector: { object: {} } },
+];
+
 /** A picture avatar's height where it leads a title. */
 const PROFILE_AVATAR_SIZE: ReadonlyArray<HaFormSchema> = [
   { name: 'avatar_size', selector: { text: {} } },
@@ -186,6 +193,7 @@ export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>)
     profileAvatarKind: [select(language, 'avatar_kind', AVATAR_KINDS, 'profile_form.avatar_kind')],
     profileAvatarSize: PROFILE_AVATAR_SIZE,
     profileVisibility: PROFILE_VISIBILITY_SCHEMA,
+    idleReturnDevices: IDLE_RETURN_DEVICES_SCHEMA,
   };
 }
 

@@ -2918,8 +2918,15 @@ describe('editor: the Card & Header panel', () => {
    */
   it('closes the panel with the toolbar', () => {
     const head = ['title', 'title_font_size', 'title_color', 'background_color', 'now_next'];
+    // Then what a narrow card opens in, drawn on a page of its own.
+    const narrow = ['narrow', 'view'];
     for (const view of VIEWS) {
-      expect(namesIn(buildConfig({ view })), `${view} view`).toEqual([...head, 'toolbar', 'show']);
+      expect(namesIn(buildConfig({ view })), `${view} view`).toEqual([
+        ...head,
+        'toolbar',
+        'show',
+        ...narrow,
+      ]);
       expect(
         namesIn(buildConfig({ view, toolbar: { show: true } })),
         `${view} view, toolbar on`,
@@ -2938,6 +2945,7 @@ describe('editor: the Card & Header panel', () => {
         'navigation',
         'view_switcher_layouts',
         'size',
+        ...narrow,
       ]);
       // Which layouts the switcher offers is offered only while it is on.
       expect(
@@ -3004,6 +3012,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3027,6 +3037,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3079,6 +3091,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3107,6 +3121,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);

@@ -89,6 +89,7 @@
   "hideAll": "Nascondi tutti",
   "filterScope": "Nasconde calendari in tutti i layout, su questo dispositivo.",
   "filterScopeLists": "Nasconde calendari e liste di attività in tutti i layout, su questo dispositivo.",
+  "filterScopeFullSize": "Solo in questa finestra. Chiudendo la dimensione intera queste scelte vengono scartate.",
   "calendarsHidden": "Il filtro nasconde tutti i calendari.",
   "filterProfiles": "Profili",
   "filterSources": "{name}: calendari e liste",
@@ -129,5 +130,7 @@
   "freeUntil": "libero fino a {time}",
   "freeToday": "libero oggi",
   "moreNow": "+{count} ora",
-  "calendarUnavailable": "non disponibile: {name}"
+  "calendarUnavailable": "non disponibile: {name}",
+  "laneUnavailable": "Non disponibile",
+  "laneUnavailableSpoken": "calendario non disponibile"
 }

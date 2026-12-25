@@ -89,6 +89,7 @@
   "hideAll": "Sakrij sve",
   "filterScope": "Skriva kalendare u svim rasporedima na ovom uređaju.",
   "filterScopeLists": "Skriva kalendare i popise obaveza u svim rasporedima na ovom uređaju.",
+  "filterScopeFullSize": "Samo u ovom prozoru. Zatvaranjem pune veličine ovi se odabiri odbacuju.",
   "calendarsHidden": "Filtar skriva sve kalendare.",
   "filterProfiles": "Profili",
   "filterSources": "{name}: kalendari i popisi",
@@ -129,5 +130,7 @@
   "freeUntil": "slobodno do {time}",
   "freeToday": "danas slobodno",
   "moreNow": "+{count} sad",
-  "calendarUnavailable": "nedostupno: {name}"
+  "calendarUnavailable": "nedostupno: {name}",
+  "laneUnavailable": "Nedostupno",
+  "laneUnavailableSpoken": "kalendar nedostupan"
 }

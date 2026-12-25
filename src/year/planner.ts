@@ -117,7 +117,7 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
     '--year-icons': px(size.icons),
     '--year-marks': px(size.marks),
     '--year-bar': px(size.bar),
-    '--year-title': px(size.title),
+    '--year-title': px(size.text),
     '--year-face': px(draw.sizes.face),
     '--year-bar-face': px(draw.sizes.barFace),
   };
@@ -452,7 +452,7 @@ function renderBar(
   over: boolean,
   bottom: string,
 ) {
-  const { run, x, width, inside, after, arrows, pad } = bar;
+  const { run, x, width, inside, arrows, pad } = bar;
   const look = looks.of(run.event);
   const tap = eventTapTarget(run.event, look.color, tappable);
   const classes = [
@@ -465,35 +465,20 @@ function renderBar(
   ];
   const color = { '--year-color': look.color, bottom };
   return html`<span
-      class=${classes.filter(Boolean).join(' ')}
-      style=${styleMap({
-        ...color,
-        'inset-inline-start': px(x),
-        width: px(width),
-        'padding-inline': px(pad),
-      })}
-      .calendarCardEventTap=${tap}
-      .calendarCardDaySlot=${COVERED}
-      .calendarCardYearDays=${onDays(run)}
-      >${faces(look.faces, bar.faces)}${
-        inside ? html`<span class="year-title" dir="auto">${inside.text}</span>` : nothing
-      }</span
-    >${
-      after
-        ? html`<span
-            class=${`year-bar-title${tap ? ' opens' : ''}${over ? ' over' : ''}`}
-            .calendarCardEventTap=${tap}
-            .calendarCardDaySlot=${COVERED}
-            .calendarCardYearDays=${onDays(run)}
-            style=${styleMap({
-              ...color,
-              'inset-inline-start': px(x + width),
-              'max-width': px(after.width),
-            })}
-            ><span class="year-title" dir="auto">${after.text}</span></span
-          >`
-        : nothing
-    }`;
+    class=${classes.filter(Boolean).join(' ')}
+    style=${styleMap({
+      ...color,
+      'inset-inline-start': px(x),
+      width: px(width),
+      'padding-inline': px(pad),
+    })}
+    .calendarCardEventTap=${tap}
+    .calendarCardDaySlot=${COVERED}
+    .calendarCardYearDays=${onDays(run)}
+    >${bar.faces > 0 ? faces(look.faces, bar.faces) : nothing}${
+      inside ? html`<span class="year-title" dir="auto">${inside.text}</span>` : nothing
+    }</span
+  >`;
 }
 
 /** What had no row: how many, over the days it covers, and a dot for each calendar. */

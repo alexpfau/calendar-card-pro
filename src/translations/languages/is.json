@@ -97,6 +97,7 @@
   "hideAll": "Fela öll",
   "filterScope": "Felur dagatöl í öllum útlitum í þessu tæki.",
   "filterScopeLists": "Felur dagatöl og verkefnalista í öllum útlitum í þessu tæki.",
+  "filterScopeFullSize": "Aðeins í þessum glugga. Þegar fullri stærð er lokað er þessu vali hent.",
   "calendarsHidden": "Sían felur öll dagatöl.",
   "filterProfiles": "Prófílar",
   "filterSources": "{name}: dagatöl og listar",
@@ -137,5 +138,7 @@
   "freeUntil": "laust til {time}",
   "freeToday": "laust í dag",
   "moreNow": "+{count} núna",
-  "calendarUnavailable": "ekki tiltækt: {name}"
+  "calendarUnavailable": "ekki tiltækt: {name}",
+  "laneUnavailable": "Ekki tiltækt",
+  "laneUnavailableSpoken": "dagatal ekki tiltækt"
 }

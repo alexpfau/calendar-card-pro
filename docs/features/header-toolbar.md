@@ -373,6 +373,54 @@ edit of the card only the one it is about; see
 
 :::
 
+## 📲 Starting Another Way on a Narrow Card
+
+One card can open in Day Cards on the wall and in List on a phone. `narrow` says what the card opens
+in where it is narrow:
+
+```yaml
+type: custom:calendar-card-pro
+config_version: 8
+view: agenda
+agenda:
+  mode: day_cards
+narrow:
+  view: agenda
+  mode: list
+profiles:
+  - calendars:
+      - calendar.anna
+```
+
+| Option           | Type   | Default          | Description                                                                                      |
+| ---------------- | ------ | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `narrow → view`  | string | same as `view`   | The layout a narrow card opens in: `agenda`, `time_grid`, `month`, `year`, or `todos` with lists |
+| `narrow → mode`  | string | the layout's own | One of that layout's modes, such as `day_cards`, `day` or `weeks`                                |
+| `narrow → below` | number | `600`            | The card is narrow below this many pixels of its own width                                       |
+
+In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then the
+mode, for Grid and Month, and **Narrower Than**.
+
+- **It is the card's own width that counts**, not the screen's. A phone held upright is narrow, and so
+  is a card in a dashboard column under 600 px.
+- **It is decided once, as the card loads.** Turning the device, resizing the window or opening the
+  to-do sidebar changes nothing.
+- **What someone picked on their device goes first.** The [reset button](#resetting-the-card) brings
+  that device back to this start.
+- **The layout and the mode are always offered there.** A narrow card has them in its
+  [view switcher](#switching-between-layouts) and its mode button, even where your lists leave them
+  out. On a wide card the lists stay as you wrote them.
+- **At full size** the card opens in what `overlay` says, on a phone as well.
+
+::: details When a Mode Doesn't Fit a Narrow Card
+
+- Full Month becomes the [narrow month](/features/month-view#the-narrow-month), whatever its mode says.
+  Weeks draws its weeks over the day's list.
+- `mode` is read only beside `view`. One the layout doesn't have is left out, and the layout opens in
+  its own.
+
+:::
+
 ## 🔄 Refreshing the Events
 
 The refresh button loads the events again now, rather than at the next `refresh_interval`. It
@@ -763,8 +811,10 @@ very setting you change starts over, on every device:
 | `todos → sidebar_width`                                        | the sidebar's width                          |
 | `todos → default_sort`                                         | each list's order                            |
 
-The full-size card's own choices answer the same way to what you set under `overlay`. A layout picked
-on a card narrow enough to start as `narrow` says answers to that start and not to `view`.
+[Full size](/features/actions#opening-the-card-full-size) remembers a layout of its own, beside the
+card's. What is chosen there answers the same way to what you set under `overlay`. A layout picked
+on a card narrow enough to start as
+[`narrow`](#starting-another-way-on-a-narrow-card) says answers to that start and not to `view`.
 
 A calendar hidden by itself, inside its profile, stays hidden when you move it to another profile. A
 choice also goes when what it is about leaves the card, such as a profile you remove. Take an edit
@@ -880,6 +930,8 @@ idle_return:
   minutes: 5
   devices: all
 ```
+
+In the visual editor, it is **Return to Start** on the **Taps & Refresh** page.
 
 ::: warning Name Your Devices
 `devices: all` includes the phones that show this card. Without `devices`, nothing goes back anywhere.

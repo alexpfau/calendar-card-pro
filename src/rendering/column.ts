@@ -534,7 +534,7 @@ function renderColumnLaneCells(
         run,
       );
     return html`<div
-      class=${lane ? 'lane-cell' : 'lane-cell lane-across'}
+      class=${lane ? LaneRender.laneCellClass(lane.head, events) : 'lane-cell lane-across'}
       data-lane=${lane?.head.key ?? nothing}
       role=${grouped ? 'group' : nothing}
       aria-labelledby=${grouped ? ofEvent.id : nothing}
@@ -990,6 +990,7 @@ function renderDayRow(
           before + index,
           laneRow(index, namesOver) - +namesOver,
           Activation.OFF_DAYS,
+          second,
         ),
       )}
     </div>

@@ -50,8 +50,9 @@ import {
   modesOf,
   viewOf,
 } from '../../config/v8/layouts';
+import { openingMode } from '../../config/v8/modes';
 import { composeFullSize } from '../../config/v8/overlay';
-import { type Raw, isWritten, layoutModes, nearest } from '../../config/v8/resolve';
+import { type Raw, isWritten, layoutModes, narrowStart, nearest } from '../../config/v8/resolve';
 import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
 import type { Layout, Mode, View } from '../../config/v8/types';
@@ -77,6 +78,9 @@ export const HELD = '_layouts';
 
 /** Where {@link HELD} keeps which options the card writes for every layout. */
 const WRITTEN = 'written';
+
+/** What a narrow card opens in, which {@link HELD} keeps as the YAML writes it. */
+const NARROW_START = 'narrow';
 
 /**
  * Where {@link HELD} keeps the count of days a surface was read with, which tells whether Grid drew
@@ -106,7 +110,8 @@ const UNDER = 'under';
  * @returns `true` where it does
  */
 export function holdsLayoutLines(raw: Raw): boolean {
-  return Object.keys(block(raw[HELD])).some((key) => key !== WRITTEN && key !== EMPTY);
+  const aside = [WRITTEN, EMPTY, NARROW_START];
+  return Object.keys(block(raw[HELD])).some((key) => !aside.includes(key));
 }
 
 /**
@@ -450,6 +455,101 @@ function offersOf(surface: Surface, overlay: Raw, mixed: boolean): Offers {
   return { list: every ? undefined : list, fullOnly };
 }
 
+/**
+ * The members of `narrow` its page cannot show: a layout or a mode v8 has no such name for, the
+ * mode of a layout whose modes the page has no choice for, and a width that is no number above 0,
+ * which the card reads as none. They stay as written, and {@link otherLines} lists them.
+ */
+function narrowAside(narrow: Raw): ReadonlyArray<string> {
+  const layout = LAYOUT_NAMES.find((each) => each === narrow.view);
+  const aside = {
+    view: !VIEW_NAMES.includes(narrow.view as View),
+    mode:
+      layout !== undefined &&
+      (layout === 'year' || !(modesOf(layout) as unknown[]).includes(narrow.mode)),
+    below: !(typeof narrow.below === 'number' && narrow.below > 0),
+  };
+  return Object.entries(aside).flatMap(([key, is]) => (is && hasOwn(narrow, key) ? [key] : []));
+}
+
+/**
+ * What a narrow card opens in as its page shows it: the layout by the page it has, so Agenda's mode
+ * is List or Columns itself, the Summary with List, whose page it is on, and any other layout's mode
+ * as the YAML names it, without what no choice there stands for ({@link narrowAside}).
+ *
+ * @param config - A configuration in v8's shape
+ * @returns The block, or undefined where the card writes none
+ */
+function narrowOf(config: Raw): unknown {
+  const { narrow } = config;
+  if (!isConfigBlock(narrow)) return narrow;
+  const shown = without(narrow, narrowAside(narrow));
+  if (narrow.view !== 'agenda') {
+    const page = VIEWS.find((view) => NEW_VIEW[view] === shown.view);
+    return page === undefined ? shown : { ...shown, view: page };
+  }
+  const { opens } = layoutModes(narrowStart(config).config, 'agenda');
+  const page = VIEWS.find((view) => MODE_OF[view as keyof typeof MODE_OF] === opens) ?? 'list';
+  return { ...without(shown, ['mode']), view: page };
+}
+
+/**
+ * The start for a narrow card back in the YAML's words. What the page left alone keeps its spelling,
+ * another layout drops the mode, which was the one before it, and a mode the layout has not, as a
+ * form drawn for the layout before might still send, changes nothing. The card offers a start on
+ * the cards that take it, so no list of layouts or modes changes with it.
+ *
+ * @param working - The card as the pages hold it
+ * @returns The block, or undefined for none
+ */
+function narrowLines(working: Raw): unknown {
+  const held = block(working[HELD])[NARROW_START];
+  const before = block(
+    narrowOf({ ...only(block(working[HELD]), LAYOUT_KEYS), narrow: held ?? undefined }),
+  );
+  const { narrow } = working;
+  const now = block(narrow);
+  if (same(now, before)) return held === undefined ? narrow : held;
+  // A block without a layout does nothing, so none is left.
+  if (now.view === undefined && before.view !== undefined) return undefined;
+  const moved = (key: string) => !same(now[key] ?? null, before[key] ?? null);
+  let next: Block = { ...block(held) };
+  if (moved('view')) {
+    const named = MODE_OF[now.view as keyof typeof MODE_OF];
+    const view = NEW_VIEW[now.view as string] ?? now.view;
+    next = { view, ...(named && { mode: named }), ...without(next, ['view', 'mode']) };
+  }
+  if (moved('mode')) {
+    const layout = LAYOUT_NAMES.find((each) => each === next.view);
+    if (now.mode === undefined) delete next.mode;
+    else if (layout && (modesOf(layout) as unknown[]).includes(now.mode)) next.mode = now.mode;
+  }
+  if (moved('below')) {
+    if (now.below === undefined) delete next.below;
+    else next.below = now.below;
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
+ * Whether a narrow card that starts in a mode draws it: one day for the whole card leaves Grid no
+ * Several Days.
+ *
+ * @param config - The working form, as stored or merged with the defaults
+ * @param view - The layout, by its page
+ * @param mode - The mode
+ * @returns `true` where it does
+ */
+export function narrowDraws(config: Raw, view: Types.BlockView, mode: Mode): boolean {
+  const { layout } = OLD_BLOCKS[view].place;
+  const start = narrowStart({
+    ...only(block(config[HELD]), LAYOUT_KEYS),
+    days_to_show: config.days_to_show,
+    narrow: { view: layout, mode },
+  });
+  return openingMode(start.config, layout) === mode;
+}
+
 //-----------------------------------------------------------------------------
 // THE YAML TO THE PAGES
 //-----------------------------------------------------------------------------
@@ -513,9 +613,12 @@ export function toViews(config: Raw): Block {
   const written = Object.keys(config).filter(
     (key) => hasOwn(Config.DEFAULT_CONFIG, key) && !LIST_ONLY.includes(key),
   );
+  const { narrow } = config;
+  if (narrow !== undefined) out[NARROW_START] = narrowOf(config);
   const empty = LINE_DEFAULT_KEYS.filter((key) => config[key] === null);
   out[HELD] = {
     ...block(out[HELD]),
+    ...(narrow !== undefined && { [NARROW_START]: narrow }),
     [WRITTEN]: written.sort(),
     ...(empty.length > 0 && { [EMPTY]: empty }),
   };
@@ -765,6 +868,9 @@ export function toLayouts(working: Raw): Block {
   const itself = (lines: Raw) => lines;
   const then = (lines: Raw) => ({ ...lines, ...countOf(working[HELD]) });
   const own = linesOf(working, itself, then, false, mixed, fullHeld);
+  const narrow = narrowLines(working);
+  if (narrow === undefined) delete rest[NARROW_START];
+  else rest[NARROW_START] = narrow;
   const fullOnly = block(working.todos).view_in === 'full_size';
   if (overlay !== undefined || !hasOwn(working, 'overlay')) {
     const full = fullSizeOf({ ...rest, ...own }, own, overlay ?? {}, block(working[HELD]), mixed);
@@ -1351,6 +1457,10 @@ export function otherLines(surface: Raw, card?: Raw): Array<{ path: Path; value:
     }
   };
   walk(held, [], LAYOUT_NAMES);
+  const narrow = card === undefined ? block(block(surface[HELD])[NARROW_START]) : {};
+  for (const key of narrowAside(narrow)) {
+    lines.push({ path: [HELD, NARROW_START, key], value: narrow[key] });
+  }
   return lines;
 }
 

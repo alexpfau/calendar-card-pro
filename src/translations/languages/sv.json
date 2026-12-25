@@ -89,6 +89,7 @@
   "hideAll": "Göm alla",
   "filterScope": "Döljer kalendrar i alla layouter på den här enheten.",
   "filterScopeLists": "Döljer kalendrar och att-göra-listor i alla layouter på den här enheten.",
+  "filterScopeFullSize": "Bara i det här fönstret. När full storlek stängs försvinner de här valen.",
   "calendarsHidden": "Alla kalendrar döljs av filtret.",
   "filterProfiles": "Profiler",
   "filterSources": "{name}: kalendrar och listor",
@@ -129,5 +130,7 @@
   "freeUntil": "ledigt till {time}",
   "freeToday": "ledigt i dag",
   "moreNow": "+{count} nu",
-  "calendarUnavailable": "otillgänglig: {name}"
+  "calendarUnavailable": "otillgänglig: {name}",
+  "laneUnavailable": "Otillgänglig",
+  "laneUnavailableSpoken": "kalendern är otillgänglig"
 }
