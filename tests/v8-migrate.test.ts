@@ -584,6 +584,9 @@ describe('Grid’s lanes', () => {
     // The card's own width sized List's lanes alone.
     expect(grid({ lanes: true, min_lane_width: 90 })).toBe(40);
     expect(grid({ time_grid: { lanes: true, min_lane_width: 90 } })).toBe(90);
+    // A width the card can't use leaves v7's own in force.
+    expect(grid({ time_grid: { lanes: true, min_lane_width: 0 } })).toBe(40);
+    expect(grid({ time_grid: { lanes: true, min_lane_width: 'wide' } })).toBe(40);
   });
 
   it('get no line where Grid draws none, or the card was written for v8', () => {

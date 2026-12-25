@@ -846,6 +846,10 @@
   "time_grid.show_now_line.helper": "Ezkutatu egiten da oraingo unea erakutsitako orduetatik kanpo dagoenean.",
   "time_grid.allday_band_max_rows": "Egun osoko errenkadak, gehienez",
   "time_grid.allday_band_max_rows.helper": "Banda guztiak sartzen ez direnean, azken errenkadak “+N gehiago” erakusten du.",
+  "time_grid.lane_headers": "Erreien goiburuak",
+  "time_grid.lane_headers.helper": "Errei bakoitzaren avatarra eta izena dataren azpian.",
+  "time_grid.lane_headers.option.auto.label": "Erakutsi beti",
+  "time_grid.lane_headers.option.never.label": "Ez erakutsi inoiz",
   "time_grid.overlap_layout": "Antolaketa",
   "time_grid.overlap_layout.helper": "Pilatuta aukerak gertaera bat marrazten du barruan hasten den gertaera luzeago baten gainean; Elkarren ondoan aukerak zutabea zatitzen du.",
   "time_grid.overlap_layout.option.cascade.label": "Pilatuta",
@@ -953,7 +957,7 @@
   "lanes.helper": "Egutegi bakoitzak bere lekua mantentzen du egun bakoitzean; errei bera duten egutegiek bakarra partekatzen dute.",
   "lanes.aliases": "pertsonak, pertsona, zutabe bat pertsonako, elkarren ondoan, familia, erreiak, posizio finkoa",
   "min_lane_width": "Errearen gutxieneko zabalera",
-  "min_lane_width.helper": "Balio lehenetsia 112px da Zerrendan eta 40px Saretan, edo 64px egun bakarra erakusten duenean.",
+  "min_lane_width.helper": "Balio lehenetsia 112px da Zerrendan eta 56px Saretan, edo 64px egun bakarra erakusten duenean.",
   "lanes_fallback": "Erreiak sartzen ez direnean",
   "lanes_fallback.option.scroll.label": "Korritu alboetara",
   "lanes_fallback.option.list.label": "Erakutsi zerrenda soila",
@@ -1654,5 +1658,6 @@
   "rules.field.color": "Kolorea",
   "rules.fold.offer": "Sarrera hauek ({count}) etiketa edo kolore bat ematen diete {name} egutegiko gertaerei beren hitzen arabera. Bildu arauetan aukerak sarrera bakar bihurtzen ditu, bakoitzeko arau batekin: gertaera guztiak orain bezala marrazten dira, eta {name} egutegiaren goiburuak eta iragazkiaren puntuak bere itxura erakusten dute orduan.",
   "rules.fold.button": "Bildu arauetan",
-  "rules.fold.done": "{name} arauetan bildu da"
+  "rules.fold.done": "{name} arauetan bildu da",
+  "view.option.year.label": "Urtea"
 }

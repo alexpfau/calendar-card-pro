@@ -136,7 +136,9 @@ describe('right-to-left mirroring', () => {
       ".time-beside-title > .summary-row.title-wrap[data-title-fit='rtl'] > .title-aside { left: var(--calendar-card-title-row-room, 0px) }",
       ".time-beside-title > .summary-row.title-wrap[data-title-fit='ltr'][data-title-cut=''] > .summary::before { float: right }",
       ".time-beside-title > .summary-row.title-wrap[data-title-fit='rtl'][data-title-cut=''] > .summary::before { float: left }",
-      // Grid keeps a title on the dashboard's side, one rule per direction.
+      // Grid keeps the names of its lanes, and a title, on the dashboard's side, one rule per direction.
+      '.grid-lane-heads > .lane-header:dir(ltr) > .lane-name { text-align: left }',
+      '.grid-lane-heads > .lane-header:dir(rtl) > .lane-name { text-align: right }',
       '.grid-event-disclosure .summary:dir(ltr) > .event-title { text-align: left }',
       '.grid-event-disclosure .summary:dir(rtl) > .event-title { text-align: right }',
     ]);

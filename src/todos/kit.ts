@@ -597,6 +597,13 @@ export interface TodoChrome {
     readonly canAdd?: boolean;
     readonly label?: { readonly members: TodoListLabel; readonly entity: string };
   }>;
+  /**
+   * Whether a list drawn in a lane has yet to answer, or can't: the lane is then never said to hold
+   * nothing (backlog item 773).
+   *
+   * @param lane - The lane's key
+   */
+  laneWaits?(lane: string): boolean;
 }
 
 /** A press on the calendar that opens the add form (spec §10.3). */

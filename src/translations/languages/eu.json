@@ -74,6 +74,7 @@
   "timeLeft": "Amaitzeko: {duration}",
   "noEvents": "Ez dago gertaerarik",
   "noEventsLoaded": "Ez dago gertaerarik kargatutako egutegietan",
+  "laneEmpty": "Ez dago ezer programatuta",
   "yearEmpty": "Ez dago egun osoko edo hainbat eguneko gertaerarik egutegi hauetan",
   "yearEarlier": "Lehenago ({count})",
   "loading": "Egutegiko gertaerak kargatzen...",

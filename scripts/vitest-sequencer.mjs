@@ -59,8 +59,8 @@ import { relative, sep } from 'node:path';
  *
  * `todo-zero-impact` raised by the half its control added (backlog item 793), measured locally.
  *
- * `editor-layout-lines`, `editor-layout-pages` and `editor-opens-v8` measured locally (backlog item
- * 790), where files already in this table took what it says.
+ * `editor-layout-lines`, `editor-layout-pages` and `editor-opens-v8` (backlog item 790) and
+ * `editor-one-mode` (764) measured locally, where files already in this table took what it says.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -100,6 +100,7 @@ export const WEIGHTS = {
   'tests/todo-dock-month-press-3.test.ts': 33,
   'tests/todo-dock-month-press-4.test.ts': 33,
   'tests/editor-view-withholding.test.ts': 32,
+  'tests/editor-one-mode.test.ts': 32,
   'tests/editor-search-aliases.test.ts': 30,
   'tests/editor-hass-read-set.test.ts': 28,
   'tests/editor-schema.test.ts': 27,

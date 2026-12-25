@@ -164,11 +164,32 @@ afterEach(async () => {
 });
 
 describe('a card that opens in another layout', () => {
-  it('fetches nothing of Year, asks for no year and offers none', async () => {
+  it('offers Year, and fetches nothing of it before somebody opens it', async () => {
     const list = await mount({ view: undefined });
-    expect(list.text('.view-switcher')).not.toContain('Year');
+    expect(list.text('.view-switcher')).toContain('Year');
     await mount({ view: 'month', views: ['month', 'year'] });
     expect([fetchFile.mock.calls.length, forYear().length]).toEqual([0, 0]);
+  });
+
+  it('opens Year from the switcher, comes back to it on this device, and to the card’s own on Reset', async () => {
+    const config = { view: undefined };
+    const first = await mount(config);
+    await first.press('.view-switcher [data-view="year"]');
+    await vi.advanceTimersByTimeAsync(500);
+    expect([first.card.effectiveView, fetchFile.mock.calls.length]).toEqual(['year', 1]);
+    expect(names(first)).toHaveLength(12);
+    first.card.remove();
+
+    const again = await mount(config);
+    expect(again.card.effectiveView).toBe('year');
+    await again.press('.reset-button');
+    expect(again.card.effectiveView).toBe('list');
+    expect(again.one('[data-view="agenda"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('has none where the list of layouts leaves it out', async () => {
+    const list = await mount({ view: undefined, views: ['agenda', 'month'] });
+    expect(list.text('.view-switcher')).not.toContain('Year');
   });
 });
 

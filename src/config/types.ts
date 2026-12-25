@@ -931,6 +931,12 @@ export interface TimeGridOverrides extends SharedViewOverrides {
    */
   overlap_layout?: TimeGridOverlapLayout;
 
+  /**
+   * Whether each lane is named under its day's date: `auto`, by its profile's avatar and its name,
+   * the avatar alone where fewer than three letters would fit, or `never`.
+   */
+  lane_headers?: 'auto' | 'never';
+
   /** Rows the band may grow to before the remaining banners are dropped. */
   allday_band_max_rows?: number;
 
@@ -941,7 +947,7 @@ export interface TimeGridOverrides extends SharedViewOverrides {
    */
   multiday_banners?: boolean;
 
-  /** Grid's `min_lane_width`: Grid has a default of its own, 40px, and ignores the card's. */
+  /** Grid's `min_lane_width`: Grid has a default of its own, 56px, and ignores the card's. */
   min_lane_width?: number;
 
   /**
@@ -2722,6 +2728,8 @@ export interface Translations {
   noEvents: string;
   /** What an empty day says instead while a calendar shown could not be loaded (backlog item 782). */
   noEventsLoaded: string;
+  /** What a lane of one day says that holds nothing. */
+  laneEmpty: string;
   /** Said over a year that holds nothing Year draws. */
   yearEmpty: string;
   error: string;

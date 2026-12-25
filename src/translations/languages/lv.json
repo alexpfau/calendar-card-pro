@@ -74,6 +74,7 @@
   "timeLeft": "vēl {duration}",
   "noEvents": "Nav notikumu",
   "noEventsLoaded": "Nav notikumu no ielādētajiem kalendāriem",
+  "laneEmpty": "Nekas nav ieplānots",
   "yearEmpty": "Šajos kalendāros nav visas dienas vai vairāku dienu notikumu",
   "yearEarlier": "Agrāk ({count})",
   "loading": "Ielādē kalendāra notikumus...",

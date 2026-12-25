@@ -40,6 +40,11 @@ function svgDataUri(svg: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
+/** The layouts Agenda draws as modes of its own. */
+const VIEWS_OF_AGENDA: ReadonlyArray<Types.SwitcherEntry> = ViewConfig.VIEWS.filter(
+  (view) => OLD_BLOCKS[view].place.layout === 'agenda',
+);
+
 /**
  * A layout's name where it stands on its own, as a page's title: List and Day Cards are Agenda's,
  * and say so.
@@ -50,7 +55,7 @@ function svgDataUri(svg: string): string {
  */
 export function layoutName(language: string, view: Types.SwitcherEntry): string {
   const name = lookup(language, `view.option.${view}.label`) ?? humanize(view);
-  return view !== 'todos' && OLD_BLOCKS[view].place.layout === 'agenda'
+  return VIEWS_OF_AGENDA.includes(view)
     ? `${lookup(language, 'layouts.agenda') ?? 'Agenda'}${SUMMARY_SEPARATOR}${name}`
     : name;
 }
@@ -329,8 +334,8 @@ const layoutSchema = Helpers.memoizeLast(
     }
 
     // A fixed place in every day per lane, built in every layout and withheld where it has no
-    // effect by `VIEW_SCOPE`. How narrow a lane may be, and what List does once its lanes no
-    // longer fit, only while there are lanes to size; no ceiling, for the reason
+    // effect by `VIEW_SCOPE`. How narrow a lane may be, what List does once its lanes no longer
+    // fit and whether Grid names them, only while there are lanes; no ceiling, for the reason
     // `densityFields` gives.
     schema.push(bool('lanes'));
     if (lanes) {
@@ -341,6 +346,13 @@ const layoutSchema = Helpers.memoizeLast(
         },
         select(language, 'lanes_fallback', ['scroll', 'list']),
       );
+      if (view === 'grid' && blockKey !== undefined) {
+        schema.push(
+          blockScope(blockKey, [
+            select(language, 'lane_headers', ['auto', 'never'], `${blockKey}.lane_headers`),
+          ]),
+        );
+      }
     }
 
     return schema;
@@ -471,13 +483,15 @@ function cardConfig(ctx: SchemaCtx): Types.Config {
 }
 
 /**
- * The layouts the card can show: those the switcher offers, or the one it opens in.
+ * The layouts the card can show that change with its width by days or by form: those the switcher
+ * offers, or the one it opens in. Year is none of them.
  *
  * @param config - Merged configuration
  * @returns The layouts, in `VIEWS` order where the switcher offers several
  */
-export function cardLayouts(config: Types.Config): ReadonlyArray<Types.EffectiveView> {
-  const offered = Config.switcherOffers(config);
+export function cardLayouts(config: Types.Config): ReadonlyArray<Types.BlockView> {
+  const offers = Config.switcherOffers(config);
+  const offered = ViewConfig.VIEWS.filter((view) => offers.includes(view));
   if (offered.length > 0) return offered;
   return [ViewConfig.VIEWS.find((view) => view === config.view) ?? 'list'];
 }

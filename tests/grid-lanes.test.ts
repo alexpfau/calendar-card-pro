@@ -151,10 +151,10 @@ describe('a grid drawing lanes', () => {
   });
 
   it('keeps each lane its min_lane_width in a crammed day, so none narrows past it', () => {
-    // Three lanes at 40px make a day 120px, wider than the grid's 100px min_day_width.
+    // Three lanes at 56px make a day 168px, wider than the grid's 100px min_day_width.
     const config = cardConfig({ lanes: true, time_grid: { min_days_fallback: 'cramp' } });
     const grid = renderGrid(config, true).querySelector<HTMLElement>('.grid-container')!;
-    expect(grid.style.gridTemplateColumns).toContain('minmax(120px, 1fr)');
+    expect(grid.style.gridTemplateColumns).toContain('minmax(168px, 1fr)');
   });
 
   it('reads `lanes` from the grid’s own block over the card’s', () => {

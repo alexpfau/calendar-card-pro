@@ -335,6 +335,15 @@
  *
  * An opened full size hears the page change under it (backlog item 772), one listener more in
  * `overlay-open`, taken away as it leaves the page. No card without a day open adds one.
+ *
+ * Year then joined what a switcher offers where its author wrote no list (backlog item 777): one
+ * segment more in every record that draws one, `reconfigured-from-a-list` by hand, one row more in
+ * its folded menu for that menu's observer, and, where the wider switcher leaves the row no room, the
+ * add button in the row's menu. In the editor it is one checkbox more under View Switcher offers. The
+ * variant whose list names To-dos writes it as v8's `views`, since a list in v7's words has no Year.
+ *
+ * The names under Grid's dates then change that fingerprint again, `reconfigured-from-a-list` by
+ * hand, and Lane Headers is found by every workspace's search.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -918,13 +927,8 @@ const VARIANTS: ReadonlyArray<
   ['view: todos', (config) => ({ ...config, view: 'todos' })],
   [
     'switcher names todos',
-    (config) => ({
-      ...config,
-      toolbar: {
-        ...(config.toolbar as object),
-        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'todos'],
-      },
-    }),
+    // In v8's words: a list in v7's could name every layout but Year.
+    (config) => ({ ...config, views: ['agenda', 'time_grid', 'month', 'year', 'todos'] }),
   ],
   [
     'todos: policy and lock',
@@ -1503,13 +1507,7 @@ const WITHOUT_TODOS: Readonly<Record<string, ReadonlyArray<Lay>>> = {
     (config) => ({ ...config, view: 'list' }),
   ],
   'switcher names todos': [
-    (config) => ({
-      ...config,
-      toolbar: {
-        ...(config.toolbar as object),
-        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
-      },
-    }),
+    (config) => ({ ...config, views: ['agenda', 'time_grid', 'month', 'year'] }),
   ],
 };
 

@@ -1300,7 +1300,7 @@
   "lanes.helper": "각 캘린더가 매일 자신의 구역을 유지합니다. 같은 레인을 지정한 캘린더는 하나를 공유합니다.",
   "lanes.aliases": "사람, 인물, 사람별 열, 나란히, 가족, 레인, 고정 위치",
   "min_lane_width": "최소 레인 너비",
-  "min_lane_width.helper": "기본값은 목록에서 112px, 그리드에서 40px이며 하루만 표시할 때는 64px입니다.",
+  "min_lane_width.helper": "기본값은 목록에서 112px, 그리드에서 56px이며 하루만 표시할 때는 64px입니다.",
   "lanes_fallback": "레인이 들어가지 않을 때",
   "lanes_fallback.option.scroll.label": "가로로 스크롤",
   "lanes_fallback.option.list.label": "일반 목록 표시",
@@ -1343,6 +1343,10 @@
   "time_grid.show_now_line.helper": "현재 시각이 표시된 시간 범위를 벗어나면 숨겨집니다.",
   "time_grid.allday_band_max_rows": "종일 이벤트 최대 행 수",
   "time_grid.allday_band_max_rows.helper": "하루의 종일 배너가 모두 들어가지 않으면 마지막 행에 “+N개 더”가 표시됩니다.",
+  "time_grid.lane_headers": "레인 머리글",
+  "time_grid.lane_headers.helper": "날짜 아래에 각 레인의 아바타와 이름을 표시합니다.",
+  "time_grid.lane_headers.option.auto.label": "항상 표시",
+  "time_grid.lane_headers.option.never.label": "표시 안 함",
   "time_grid.overlap_layout": "배치",
   "time_grid.overlap_layout.helper": "‘겹쳐 표시’는 더 긴 이벤트 안에서 시작하는 이벤트를 그 위에 겹쳐 그리고, ‘나란히 표시’는 열을 나눕니다.",
   "time_grid.overlap_layout.option.cascade.label": "겹쳐 표시",
@@ -1653,5 +1657,6 @@
   "rules.fold.offer": "이 {count}개 항목은 {name}의 이벤트에 단어별로 레이블이나 색상을 지정합니다. 규칙으로 합치기를 하면 각각 규칙 하나를 가진 항목 하나가 됩니다. 모든 이벤트는 지금처럼 표시되며, {name}의 제목과 필터 점은 캘린더 자체의 모양을 보여 줍니다.",
   "rules.fold.button": "규칙으로 합치기",
   "rules.fold.done": "{name}을(를) 규칙으로 합쳤습니다",
-  "rules.kept": "카드가 이 규칙을 읽을 수 없으므로 YAML에 적힌 그대로 유지됩니다."
+  "rules.kept": "카드가 이 규칙을 읽을 수 없으므로 YAML에 적힌 그대로 유지됩니다.",
+  "view.option.year.label": "연도"
 }

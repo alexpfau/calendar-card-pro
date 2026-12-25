@@ -35,7 +35,7 @@ import {
   validateBlockWeather,
   validateColumnOverrides,
 } from '../view';
-import { VIEWS } from '../views';
+import { DRAWN_VIEWS, VIEWS } from '../views';
 
 type Names = ReadonlyArray<unknown>;
 
@@ -138,7 +138,11 @@ function reportLines(raw: Raw, prefix: string, isOld: boolean, hasLists: boolean
     );
   }
   const offers: ReadonlyArray<readonly [string, unknown[], Names]> = [
-    ['toolbar.view_switcher_layouts', unknownSwitcherViews(raw as unknown as Types.Config), VIEWS],
+    [
+      'toolbar.view_switcher_layouts',
+      unknownSwitcherViews(raw as unknown as Types.Config),
+      DRAWN_VIEWS,
+    ],
     [
       'views',
       Array.isArray(raw.views)

@@ -794,6 +794,10 @@
   "time_grid.show_now_line.helper": "Döljs när den aktuella tiden ligger utanför timmarna som visas.",
   "time_grid.allday_band_max_rows": "Flest heldagsrader",
   "time_grid.allday_band_max_rows.helper": "Om inte alla banderoller för en dag ryms visar sista raden ”+N till”.",
+  "time_grid.lane_headers": "Banrubriker",
+  "time_grid.lane_headers.helper": "Profilbild och namn för varje bana under datumet.",
+  "time_grid.lane_headers.option.auto.label": "Visa alltid",
+  "time_grid.lane_headers.option.never.label": "Visa aldrig",
   "time_grid.overlap_layout": "Placering",
   "time_grid.overlap_layout.helper": "Staplade ritar en händelse ovanpå en längre händelse som den börjar inuti; Sida vid sida delar upp kolumnen.",
   "time_grid.overlap_layout.option.cascade.label": "Staplade",
@@ -901,7 +905,7 @@
   "lanes.helper": "Varje kalender behåller sin egen del av varje dag; kalendrar med samma bana delar en.",
   "lanes.aliases": "personer, person, kolumn per person, sida vid sida, familj, banor, fast position",
   "min_lane_width": "Minsta banbredd",
-  "min_lane_width.helper": "Standard är 112 px i listan och 40 px i tidsrutnätet, eller 64 px när det visar en dag.",
+  "min_lane_width.helper": "Standard är 112 px i listan och 56 px i tidsrutnätet, eller 64 px när det visar en dag.",
   "lanes_fallback": "När banorna inte får plats",
   "lanes_fallback.option.scroll.label": "Rulla dem i sidled",
   "lanes_fallback.option.list.label": "Visa vanlig lista",
@@ -1653,5 +1657,6 @@
   "rules.fold.offer": "De här {count} posterna ger händelserna i {name} en etikett eller en färg efter sina ord. Slå ihop till regler gör dem till en post med en regel var: varje händelse ritas som nu, och rubriken och filterpricken för {name} visar sedan dess eget utseende.",
   "rules.fold.button": "Slå ihop till regler",
   "rules.fold.done": "{name} ihopslagen till regler",
-  "rules.kept": "Kortet kan inte läsa den här regeln, så den behålls som den står i YAML."
+  "rules.kept": "Kortet kan inte läsa den här regeln, så den behålls som den står i YAML.",
+  "view.option.year.label": "År"
 }

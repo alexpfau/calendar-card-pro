@@ -793,6 +793,10 @@
   "time_grid.show_now_line.helper": "Tiek paslēpta, ja pašreizējais laiks ir ārpus rādītajām stundām.",
   "time_grid.allday_band_max_rows": "Visvairāk visas dienas rindu",
   "time_grid.allday_band_max_rows.helper": "Ja ne visi dienas banerji ietilpst, pēdējā rindā tiek rādīts „Vēl +N“.",
+  "time_grid.lane_headers": "Joslu galvenes",
+  "time_grid.lane_headers.helper": "Katras joslas avatārs un nosaukums zem datuma.",
+  "time_grid.lane_headers.option.auto.label": "Vienmēr rādīt",
+  "time_grid.lane_headers.option.never.label": "Nekad nerādīt",
   "time_grid.overlap_layout": "Izvietojums",
   "time_grid.overlap_layout.helper": "„Sakrauti“ attēlo notikumu pāri garākam notikumam, kurā tas sākas; „Blakus“ sadala kolonnu.",
   "time_grid.overlap_layout.option.cascade.label": "Sakrauti",
@@ -900,7 +904,7 @@
   "lanes.helper": "Katrs kalendārs katrā dienā saglabā savu daļu; kalendāri ar vienu joslu to izmanto kopīgi.",
   "lanes.aliases": "cilvēki, persona, kolonna katrai personai, blakus, ģimene, joslas, fiksēta vieta",
   "min_lane_width": "Minimālais joslas platums",
-  "min_lane_width.helper": "Noklusējums ir 112px sarakstā un 40px laika režģī, bet, rādot vienu dienu, 64px.",
+  "min_lane_width.helper": "Noklusējums ir 112px sarakstā un 56px laika režģī, bet, rādot vienu dienu, 64px.",
   "lanes_fallback": "Ja joslas neietilpst",
   "lanes_fallback.option.scroll.label": "Ritināt uz sāniem",
   "lanes_fallback.option.list.label": "Rādīt parasto sarakstu",
@@ -1653,5 +1657,6 @@
   "rules.field.color": "Krāsa",
   "rules.fold.offer": "Šie ieraksti ({count}) piešķir kalendāra {name} notikumiem etiķeti vai krāsu pēc to vārdiem. Apvienot noteikumos pārvērš tos vienā ierakstā ar noteikumu katram: visi notikumi tiek zīmēti kā tagad, un kalendāra {name} virsraksts un filtra punkts pēc tam rāda tā paša izskatu.",
   "rules.fold.button": "Apvienot noteikumos",
-  "rules.fold.done": "{name} apvienots noteikumos"
+  "rules.fold.done": "{name} apvienots noteikumos",
+  "view.option.year.label": "Gads"
 }

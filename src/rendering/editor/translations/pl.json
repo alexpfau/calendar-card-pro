@@ -792,6 +792,10 @@
   "time_grid.show_now_line.helper": "Ukrywana, gdy bieżący czas wypada poza wyświetlanymi godzinami.",
   "time_grid.allday_band_max_rows": "Najwięcej wierszy całodniowych",
   "time_grid.allday_band_max_rows.helper": "Gdy nie wszystkie banery dnia się mieszczą, ostatni wiersz pokazuje „+N więcej”.",
+  "time_grid.lane_headers": "Nagłówki pasów",
+  "time_grid.lane_headers.helper": "Awatar i nazwa każdego pasa pod datą.",
+  "time_grid.lane_headers.option.auto.label": "Zawsze pokazuj",
+  "time_grid.lane_headers.option.never.label": "Nigdy nie pokazuj",
   "time_grid.overlap_layout": "Rozmieszczenie",
   "time_grid.overlap_layout.helper": "„Warstwowo” rysuje wydarzenie na dłuższym, w którym się zaczyna; „Obok siebie” dzieli kolumnę.",
   "time_grid.overlap_layout.option.cascade.label": "Warstwowo",
@@ -899,7 +903,7 @@
   "lanes.helper": "Każdy kalendarz zachowuje własny fragment każdego dnia; kalendarze z tym samym pasem dzielą jeden.",
   "lanes.aliases": "osoby, osoba, kolumna na osobę, obok siebie, rodzina, pasy, stała pozycja",
   "min_lane_width": "Minimalna szerokość pasa",
-  "min_lane_width.helper": "Domyślnie 112px na liście i 40px w siatce czasu, a 64px, gdy pokazuje jeden dzień.",
+  "min_lane_width.helper": "Domyślnie 112px na liście i 56px w siatce czasu, a 64px, gdy pokazuje jeden dzień.",
   "lanes_fallback": "Gdy pasy się nie mieszczą",
   "lanes_fallback.option.scroll.label": "Przewijaj je w bok",
   "lanes_fallback.option.list.label": "Pokaż zwykłą listę",
@@ -1652,5 +1656,6 @@
   "rules.fold.offer": "Te wpisy ({count}) nadają wydarzeniom {name} etykietę lub kolor według ich słów. Scal w reguły zamienia je w jeden wpis z regułą dla każdego: każde wydarzenie wygląda jak teraz, a nagłówek i kropka filtra {name} pokazują wtedy jego własny wygląd.",
   "rules.fold.button": "Scal w reguły",
   "rules.fold.done": "Scalono {name} w reguły",
-  "rules.kept": "Karta nie potrafi odczytać tej reguły, więc pozostaje taka, jak zapisano w YAML."
+  "rules.kept": "Karta nie potrafi odczytać tej reguły, więc pozostaje taka, jak zapisano w YAML.",
+  "view.option.year.label": "Rok"
 }

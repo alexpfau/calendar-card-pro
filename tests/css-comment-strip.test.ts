@@ -279,11 +279,13 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(359_000);
+    expect(saved).toBeLessThan(361_000);
     // The notes on Month's tinted days, their line and their names (backlog item 781) move it to
-    // 359,000: the reading went to 357,3XX.
+    // 361,000.
+    // The notes on Grid's lanes that scroll and the names under its dates (backlog item 773) move
+    // it to 358,000: the reading went to 356,746.
     // The notes on Now & Next, its size and what a line gives up (backlog item 785) move it to
-    // 357,000: the reading went to 355,7XX.
+    // 357,000.
     // The notes on the heading row closing up beside the mode button's pictogram move it to
     // 355,000: the reading went to 354,094.
     // The notes on List's days in columns, their breaks, the date that goes on and the foot

@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 223586 519b535a41a9af22
+      #adopted 222146 b2c67045abb20989
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -186,6 +186,16 @@ todos: policy and lock: dom 1, activity 1
                 <span class="toolbar-button-label">
                   #comment "?lit$#$"
                   #text "Month"
+                #comment "?lit$#$"
+                #text "\n      "
+              #comment ""
+              #comment ""
+              <button type="button" class="view-switcher-segment" data-view="year" aria-pressed="false">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="toolbar-button-label">
+                  #comment "?lit$#$"
+                  #text "Year"
                 #comment "?lit$#$"
                 #text "\n      "
               #comment ""
@@ -1986,6 +1996,7 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",

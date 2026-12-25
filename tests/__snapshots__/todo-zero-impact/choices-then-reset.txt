@@ -20,7 +20,7 @@ todos: policy and lock: dom 1, activity 7
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 223586 519b535a41a9af22
+      #adopted 222146 b2c67045abb20989
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -81,6 +81,16 @@ todos: policy and lock: dom 1, activity 7
                 <span class="toolbar-button-label">
                   #comment "?lit$#$"
                   #text "Month"
+                #comment "?lit$#$"
+                #text "\n      "
+              #comment ""
+              #comment ""
+              <button type="button" class="view-switcher-segment" data-view="year" aria-pressed="false">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="toolbar-button-label">
+                  #comment "?lit$#$"
+                  #text "Year"
                 #comment "?lit$#$"
                 #text "\n      "
               #comment ""
@@ -1954,6 +1964,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -2172,6 +2183,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #1 created by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
@@ -2394,6 +2406,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -2612,6 +2625,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #1 created by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
@@ -2834,6 +2848,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -3054,6 +3069,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -3144,11 +3160,11 @@ todos: policy and lock: dom 1, activity 7
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_card_memory",
-    "setItem calendar_card_pro_card_memory {\"cards\":{\"271xpcbfvjm\":{\"choices\":{\"view\":{\"value\":\"month\",\"against\":{\"setting\":\"view\",\"value\":\"agenda\",\"written\":true}}},\"seen\":1781690401100}},\"dashboards\":{},\"at\":1781690401100,\"version\":1}",
+    "setItem calendar_card_pro_card_memory {\"cards\":{\"1o0ku95dak3\":{\"choices\":{\"view\":{\"value\":\"month\",\"against\":{\"setting\":\"view\",\"value\":\"agenda\",\"written\":true}}},\"seen\":1781690401100}},\"dashboards\":{},\"at\":1781690401100,\"version\":1}",
     "getItem calendar_card_pro_card_memory",
     "getItem calendar_card_pro_card_memory",
     "getItem calendar_card_pro_card_memory",
-    "setItem calendar_card_pro_card_memory {\"cards\":{\"271xpcbfvjm\":{\"choices\":{\"view\":{\"value\":\"month\",\"against\":{\"setting\":\"view\",\"value\":\"agenda\",\"written\":true}},\"filter.profile:ben\":{\"value\":\"hidden\",\"against\":{\"setting\":\"profile:ben.hidden_by_default\",\"value\":false,\"written\":false}}},\"seen\":1781690402100}},\"dashboards\":{},\"at\":1781690402100,\"version\":1}",
+    "setItem calendar_card_pro_card_memory {\"cards\":{\"1o0ku95dak3\":{\"choices\":{\"view\":{\"value\":\"month\",\"against\":{\"setting\":\"view\",\"value\":\"agenda\",\"written\":true}},\"filter.profile:ben\":{\"value\":\"hidden\",\"against\":{\"setting\":\"profile:ben.hidden_by_default\",\"value\":false,\"written\":false}}},\"seen\":1781690402100}},\"dashboards\":{},\"at\":1781690402100,\"version\":1}",
     "getItem calendar_card_pro_card_memory",
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
@@ -3272,6 +3288,7 @@ todos: policy and lock: dom 1, activity 7
     "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #1 created by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",

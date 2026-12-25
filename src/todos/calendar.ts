@@ -810,9 +810,9 @@ export function createCalendar(
 
   /**
    * Today's overdue entry: "⊙ N" on its warning tint, its words kept for assistive technology
-   * alone, on today's date in List and Columns (backlog item 493), and beside the day's title in the
-   * Day Panel and the Day List (backlog item 553). A button that opens Overdue's peek (backlog item
-   * 602), wherever it is drawn.
+   * alone, on today's date in List and Columns (backlog item 493), on today's line in a Summary, and
+   * beside the day's title in the Day Panel and the Day List (backlog item 553). A button that opens
+   * Overdue's peek (backlog item 602), wherever it is drawn.
    */
   const datedEntry = (day: CalendarDay) => {
     const { session } = day;

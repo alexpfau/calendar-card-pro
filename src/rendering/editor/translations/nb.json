@@ -795,6 +795,10 @@
   "time_grid.show_now_line.helper": "Skjules når klokken er utenfor timene som vises.",
   "time_grid.allday_band_max_rows": "Flest heldagsrader",
   "time_grid.allday_band_max_rows.helper": "Hvis ikke alle bannerne for en dag får plass, viser siste rad «+N til».",
+  "time_grid.lane_headers": "Baneoverskrifter",
+  "time_grid.lane_headers.helper": "Profilbildet og navnet til hver bane under datoen.",
+  "time_grid.lane_headers.option.auto.label": "Vis alltid",
+  "time_grid.lane_headers.option.never.label": "Vis aldri",
   "time_grid.overlap_layout": "Plassering",
   "time_grid.overlap_layout.helper": "«Stablet» tegner en hendelse over en lengre hendelse den starter inni; «Side ved side» deler kolonnen.",
   "time_grid.overlap_layout.option.cascade.label": "Stablet",
@@ -902,7 +906,7 @@
   "lanes.helper": "Hver kalender beholder sin egen del av hver dag; kalendere med samme bane deler én.",
   "lanes.aliases": "personer, person, kolonne per person, side om side, familie, baner, fast plassering",
   "min_lane_width": "Minste banebredde",
-  "min_lane_width.helper": "Standard er 112 px i listen og 40 px i tidsrutenettet, eller 64 px når det viser én dag.",
+  "min_lane_width.helper": "Standard er 112 px i listen og 56 px i tidsrutenettet, eller 64 px når det viser én dag.",
   "lanes_fallback": "Når banene ikke får plass",
   "lanes_fallback.option.scroll.label": "Rull dem sidelengs",
   "lanes_fallback.option.list.label": "Vis vanlig liste",
@@ -1654,5 +1658,6 @@
   "rules.fold.offer": "Disse {count} oppføringene gir hendelsene i {name} en etikett eller en farge etter ordene deres. Slå sammen til regler gjør dem til én oppføring med én regel hver: alle hendelser tegnes som nå, og overskriften og filterprikken til {name} viser da kalenderens eget utseende.",
   "rules.fold.button": "Slå sammen til regler",
   "rules.fold.done": "{name} slått sammen til regler",
-  "rules.kept": "Kortet kan ikke lese denne regelen, så den beholdes slik den står i YAML."
+  "rules.kept": "Kortet kan ikke lese denne regelen, så den beholdes slik den står i YAML.",
+  "view.option.year.label": "År"
 }

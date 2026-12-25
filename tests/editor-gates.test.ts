@@ -139,6 +139,7 @@ const GRID_ONLY = [
   'layout:time_grid.today_background_color',
   'layout:time_grid.show_now_line',
   'layout:time_grid.allday_band_max_rows',
+  'layout:time_grid.lane_headers',
   'layout:time_grid.overlap_layout',
   'layout:time_grid.max_simultaneous_events',
 ];
@@ -1076,7 +1077,7 @@ describe('the universe', () => {
       shared: { card: 188, calendar: 40 },
       list: { card: 221, calendar: 40 },
       column: { card: 210, calendar: 39 },
-      grid: { card: 207, calendar: 38 },
+      grid: { card: 208, calendar: 38 },
       month: { card: 154, calendar: 34 },
     });
   });
@@ -1471,7 +1472,7 @@ describe('the gate table', () => {
       },
       min_lane_width: {
         kind: 'gate',
-        fields: ['layout:min_lane_width', 'layout:lanes_fallback'],
+        fields: ['layout:min_lane_width', 'layout:lanes_fallback', 'layout:time_grid.lane_headers'],
         requires: [p('layout:lanes', true, ON)],
       },
       lane_rules: {

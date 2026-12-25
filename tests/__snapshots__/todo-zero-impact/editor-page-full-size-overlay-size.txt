@@ -672,6 +672,19 @@
                     #comment "?lit$#$"
                     #text "\n          "
                   #comment ""
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="year" data-value="year" data-focus="qualifier:actions:overlay.toolbar.view_switcher:year">
+                      @checked true
+                      @value "year"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Year"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"

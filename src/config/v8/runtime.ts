@@ -30,7 +30,7 @@ import { toValidNumber } from '../config';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
 import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
-import { VIEWS } from '../views';
+import { DRAWN_VIEWS, VIEWS } from '../views';
 
 /**
  * The weeks Weeks shows where nobody wrote a count: about a month ahead. A card upgraded from
@@ -167,10 +167,7 @@ export function namedLayouts(config: Raw, views: ReadonlyArray<View>): Types.Swi
           ? agenda
           : view === 'todos'
             ? [view]
-            : // The switcher offers Year on a card that opens in it (`config.ts` › `offeredViews`).
-              view === 'year'
-              ? []
-              : [drawnBy(config, view) ?? []].flat(),
+            : [drawnBy(config, view) ?? []].flat(),
       ),
     ),
   ];
@@ -180,7 +177,7 @@ export function namedLayouts(config: Raw, views: ReadonlyArray<View>): Types.Swi
 function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
   const layouts = new Set<unknown>(namedLayouts(config, readStarts(config, kind).ordered));
   const every =
-    VIEWS.every((view) => layouts.has(view)) && (kind === 'none' || layouts.has('todos'));
+    DRAWN_VIEWS.every((view) => layouts.has(view)) && (kind === 'none' || layouts.has('todos'));
   return every && !(config.view === 'todos' && [...layouts][0] !== 'list')
     ? undefined
     : [...layouts];

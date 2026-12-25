@@ -183,6 +183,11 @@ export interface TodoGridInput {
   /** The lanes each day is divided among, by key, in order; empty for none. */
   readonly lanes: ReadonlyArray<string>;
   /**
+   * What each lane's header shows alone, by place, while headers are drawn: a to-do in the lane
+   * leaves that out, and its profile's avatar, as in {@link TodoRows}.
+   */
+  readonly laneHeads?: ReadonlyArray<{ readonly label?: TodoRows['laneLabel'] }>;
+  /**
    * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
    * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
    * nothing at 1 (backlog item 680).
@@ -282,7 +287,8 @@ export interface TodoLeaves {
   /**
    * Today's overdue entry on its date (backlog item 493), as "⊙ N" whose name keeps its words, or
    * `nothing` on any other day: drawn by the card in a part of its own after a List day's date or a
-   * Columns day's header, so its coming and going replaces nothing of the date.
+   * Columns day's header, or on a Summary day's line before "+N", so its coming and going replaces
+   * nothing of the date.
    */
   dated(todos: unknown): unknown;
 }

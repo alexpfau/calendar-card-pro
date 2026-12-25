@@ -230,6 +230,7 @@ export const TIME_GRID_ONLY_KEYS = [
   'show_now_line',
   'max_simultaneous_events',
   'overlap_layout',
+  'lane_headers',
   'allday_band_max_rows',
   'axis_width',
   'show_axis_labels',
@@ -1091,6 +1092,7 @@ export const TIME_GRID_DEFAULTS = {
   show_now_line: true,
   max_simultaneous_events: 3,
   overlap_layout: 'cascade',
+  lane_headers: 'auto',
   allday_band_max_rows: 3,
   axis_width: 'max-content',
   show_axis_labels: true,
@@ -1275,6 +1277,10 @@ export function normalizeTimeGridValue(
 
   if (key === 'overlap_layout') {
     return value === 'cascade' || value === 'columns' ? value : fallback;
+  }
+
+  if (key === 'lane_headers') {
+    return value === 'never' ? value : fallback;
   }
 
   if (typeof fallback === 'boolean') {
@@ -2110,7 +2116,7 @@ function hasOverride(overrides: Types.ColumnOverrides, key: keyof Types.ColumnOv
  * view's blank `past_event_opacity` would read 60 under a card-wide 100, a blank
  * `countdown_max_days` would lift a card-wide limit for that view alone, and a blank
  * `today_date_scale` would draw today at its usual size under a card-wide 1.25, and a blank
- * `min_lane_width` would give Grid List's 112px in place of its own 40px. The resolver and the
+ * `min_lane_width` would give Grid List's 112px in place of its own 56px. The resolver and the
  * editor's stored blocks both ask this, so a value the card ignores is never shown as the view's
  * own.
  *
@@ -2243,9 +2249,10 @@ export const COLUMN_DEFAULT_OVERRIDES: {
  * `event_tap_action: details` a tap opens the event's details, which show it, and
  * `time_grid: { show_location: true }` draws it in the block again.
  *
- * `min_lane_width` is 40px against List's 112px. A list's lane holds a full row of text beside its
- * neighbors, a grid's a positioned block a tap opens, whose lane its picture and color already
- * say; at 40px four lanes keep a week of seven days on a 1,207px card.
+ * `min_lane_width` is 56px against List's 112px. A list's lane holds a full row of text beside its
+ * neighbors, a grid's a positioned block a tap opens, whose lane the header over it names; at 56px a
+ * short name fits beside its avatar there. v7's was 40px, which a card from then has written for it
+ * where it draws lanes (`v8/migrate.ts` › `keepLaneWidth`).
  *
  * 🚨 `split_multiday_events` is deliberately **not** here. Grid ignores it entirely, via
  * `VIEW_SCOPE`, rather than defaulting it off — a default in this table is overridable
@@ -2271,8 +2278,8 @@ export const TIME_GRID_DEFAULT_OVERRIDES: {
   show_location: false,
   show_past_events: true,
   // A day's slice of the hours carries positioned blocks rather than a full text list, so it can
-  // be far narrower than a list's lane: four lanes keep seven days on a 1,207px card.
-  min_lane_width: 40,
+  // be far narrower than a list's lane: as wide as a short name takes over it.
+  min_lane_width: 56,
 };
 
 /**

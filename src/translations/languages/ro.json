@@ -66,6 +66,7 @@
   "timeLeft": "încă {duration}",
   "noEvents": "Nu sunt evenimente",
   "noEventsLoaded": "Nu sunt evenimente din calendarele încărcate",
+  "laneEmpty": "Nimic programat",
   "yearEmpty": "Nu sunt evenimente de o zi întreagă sau de mai multe zile din aceste calendare",
   "yearEarlier": "Mai devreme ({count})",
   "loading": "Încărcare evenimente de calendar...",

@@ -66,6 +66,7 @@
   "timeLeft": "{duration} 남음",
   "noEvents": "일정 없음",
   "noEventsLoaded": "불러온 캘린더에 일정 없음",
+  "laneEmpty": "일정 없음",
   "yearEmpty": "이 캘린더에 종일 또는 여러 날 일정 없음",
   "yearEarlier": "이전 일정 ({count})",
   "loading": "캘린더 일정을 불러오는 중...",

@@ -800,6 +800,10 @@
   "time_grid.show_now_line.helper": "現在時刻が表示中の時間帯に含まれないときは表示されません。",
   "time_grid.allday_band_max_rows": "終日欄の最大行数",
   "time_grid.allday_band_max_rows.helper": "その日のバナーがすべて収まらない場合は、最後の行に「他N件」と表示されます。",
+  "time_grid.lane_headers": "レーンの見出し",
+  "time_grid.lane_headers.helper": "日付の下に各レーンのアバターと名前を表示します。",
+  "time_grid.lane_headers.option.auto.label": "常に表示",
+  "time_grid.lane_headers.option.never.label": "常に非表示",
   "time_grid.overlap_layout": "配置",
   "time_grid.overlap_layout.helper": "「重ねる」は、長い予定の途中で始まる予定をその上に重ねて表示します。「横に並べる」は日の列を分割します。",
   "time_grid.overlap_layout.option.cascade.label": "重ねる",
@@ -907,7 +911,7 @@
   "lanes.helper": "各カレンダーが毎日の中で自分の枠を保ちます。同じレーンを指定したカレンダーは1つを共有します。",
   "lanes.aliases": "人, 人物, 人ごとの列, 横並び, 家族, レーン, 固定位置",
   "min_lane_width": "レーンの最小幅",
-  "min_lane_width.helper": "デフォルトはリストで112px、グリッドで40px（1日だけのときは64px）です。",
+  "min_lane_width.helper": "デフォルトはリストで112px、グリッドで56px（1日だけのときは64px）です。",
   "lanes_fallback": "レーンが収まらないとき",
   "lanes_fallback.option.scroll.label": "横にスクロール",
   "lanes_fallback.option.list.label": "通常のリストを表示",
@@ -1658,5 +1662,6 @@
   "rules.fold.offer": "これら {count} 件のエントリは、{name} の予定に単語でラベルや色を付けています。「ルールにまとめる」で、それぞれ 1 つのルールを持つ 1 件のエントリになります。予定の表示は今と同じで、{name} の見出しとフィルターの点はカレンダー自身の見た目になります。",
   "rules.fold.button": "ルールにまとめる",
   "rules.fold.done": "{name} をルールにまとめました",
-  "rules.kept": "このルールはカードが読めないため、YAML に書かれたまま保持されます。"
+  "rules.kept": "このルールはカードが読めないため、YAML に書かれたまま保持されます。",
+  "view.option.year.label": "年"
 }

@@ -186,9 +186,9 @@ afterEach(() => {
 });
 
 describe('what there is to choose', () => {
-  it('names Agenda, Grid and Month, and Agenda’s modes in the menu', async () => {
+  it('names Agenda, Grid, Month and Year, and Agenda’s modes in the menu', async () => {
     const card = await mount(config());
-    expect(entries(card)).toEqual(['Agenda', 'Grid', 'Month']);
+    expect(entries(card)).toEqual(['Agenda', 'Grid', 'Month', 'Year']);
     expect(label(card)).toBe('List');
     expect(button(card)!.getAttribute('aria-label')).toBe('Mode: List');
     expect(rows(card)).toEqual([
@@ -768,7 +768,7 @@ describe('over an opened day', () => {
     await press(card, '.day-way-back');
     expect(label(card)).toBe('Full Month');
     await press(card, '.view-switcher-segment[data-view="time_grid"]');
-    expect(label(card)).toBe('7 Days · Lanes');
+    expect(label(card)).toBe(`${days(card)} Days · Lanes`);
   });
 
   it('turns off lanes the card names by itself, and keeps that', async () => {

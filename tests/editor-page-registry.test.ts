@@ -404,7 +404,12 @@ const APPROVED_MAP: ReadonlyArray<
     ['layout:time_grid.show_now_line A G', 'events:now_color A'],
   ],
   // Where each calendar's events sit in a day, before how events sharing a time sit together.
-  ['Event Appearance', 'Calendars Side by Side', '', ['layout:lanes E SLCG']],
+  [
+    'Event Appearance',
+    'Calendars Side by Side',
+    '',
+    ['layout:lanes E SLCG', 'layout:time_grid.lane_headers A G'],
+  ],
   [
     'Event Appearance',
     'Overlapping Events',
@@ -875,10 +880,10 @@ describe('the page registry places every built field exactly once', () => {
     // then Mode Button, on both toolbars.
     // Then the modes of Month viewers can pick (backlog item 775).
     // Then List's columns with the height it takes in one (item 768).
-    // Then Now & Next and its font size (backlog item 785).
-    // Then a calendar's Shade Its Days, in Month (backlog item 781).
-    expect(BUILT.size).toBe(319);
-    expect(PLACED).toHaveLength(319);
+    // Then Now & Next and its font size (backlog item 785), and the names of Grid's lanes (773).
+    // Then a calendar's Shade Its Days, in Month and Year (backlog item 781).
+    expect(BUILT.size).toBe(320);
+    expect(PLACED).toHaveLength(320);
   });
 
   it('has no field built but unplaced', () => {

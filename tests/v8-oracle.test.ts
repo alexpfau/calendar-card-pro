@@ -22,7 +22,7 @@ const SOME = CARDS.filter(
 );
 
 /** The changes v8.0 makes on purpose that reach what this reads. */
-const ALLOW = [2, 9, 14, 35, 'E2', 'E4', 'S7'];
+const ALLOW = [2, 9, 10, 14, 35, 'E2', 'E4', 'S7'];
 
 describe('every card draws what it drew', () => {
   const holds = (cards: Card[], memory: boolean) => {
