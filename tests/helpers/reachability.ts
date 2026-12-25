@@ -30,7 +30,12 @@ import type { HaFormSchema } from '../../src/rendering/editor/ha-form';
 import { TOPIC_PAGES, placementOf } from '../../src/rendering/editor/pages';
 import { leavesKeptOut } from '../../src/rendering/editor/plan';
 import { toWorking } from '../../src/rendering/editor/profiles';
-import { type EditorWorkspace, WORKSPACES } from '../../src/rendering/editor/workspace';
+import {
+  type EditorWorkspace,
+  WORKSPACES,
+  isAgendaView,
+  scopeOf,
+} from '../../src/rendering/editor/workspace';
 
 /** The files the walk is split into, `<REACH_PREFIX>-<n>.test.ts`. */
 export const REACH_SHARDS = 3;
@@ -236,13 +241,23 @@ export function reachShard(url: string): void {
           if (page === 'overview' || page === 'unplaced') continue;
           // A topic is the layout's, opened from its page; Whole Card's pages from the overview.
           const topic = TOPIC_PAGES.some((each) => each.id === page);
-          if (topic) await click(editor, `[data-focus="layout:${workspace}"]`);
+          const layout = scopeOf(workspace);
+          if (topic) await click(editor, `[data-focus="layout:${layout}"]`);
           await click(editor, `[data-focus="nav:${page}"]`);
-          visits += 1;
-          for (const clash of sharedNames(editor)) clashes.add(`${page} ${clash}`);
-          await unfoldAll(editor);
-          for (const id of reached(editor, nodes, colors)) found.add(id);
-          for (const clash of sharedNames(editor)) clashes.add(`${page} ${clash}`);
+          // Agenda's topics on both: the mode the state's view draws, whose lines the state has, and
+          // all of them, with what no mode has for itself.
+          const modes =
+            topic && isAgendaView(workspace)
+              ? ['all', { list: 'list', column: 'day_cards' }[workspace]]
+              : [undefined];
+          for (const mode of modes) {
+            if (mode) await click(editor, `[data-focus="mode:${mode}"]`);
+            visits += 1;
+            for (const clash of sharedNames(editor)) clashes.add(`${page} ${clash}`);
+            await unfoldAll(editor);
+            for (const id of reached(editor, nodes, colors)) found.add(id);
+            for (const clash of sharedNames(editor)) clashes.add(`${page} ${clash}`);
+          }
           await click(editor, '[data-focus="back-top"]');
           if (topic) await click(editor, '[data-focus="back-top"]');
         }

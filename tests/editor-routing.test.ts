@@ -697,15 +697,15 @@ describe('rendered form frames preserve edit intent', () => {
     await openPageOf(editor, 'events:event_font_size');
     const root = editor.shadowRoot!;
     const old = formOf(editor, 'events:event_font_size')!;
-    // The page moves to the same topic in Columns, and the form drawn for Grid reports its edit
+    // The page moves to the same topic in Agenda, and the form drawn for Grid reports its edit
     // before the page redraws.
-    root.querySelector<HTMLButtonElement>('[data-focus="also:column"]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-focus="also:agenda"]')!.click();
     emitChange(old, { 'events:event_font_size': '24px' });
     await editor.updateComplete;
     expect(seen).toHaveLength(1);
     expect(seen[0].time_grid).toMatchObject({ event_font_size: '24px' });
     expect(seen[0].column).toMatchObject({ event_font_size: '19px' });
-    expect(valueOf(editor, 'events:event_font_size')).toBe('19px');
+    expect(seen[0]).not.toHaveProperty('agenda');
   });
 
   it('keeps a delayed edit with its own field when a gate moves the fields around it', async () => {
@@ -713,6 +713,7 @@ describe('rendered form frames preserve edit intent', () => {
       view: 'list',
       list: { event_gap: '7px', additional_card_spacing: '1px' },
     });
+    await editLayout(editor, 'list');
     await changeField(editor, 'layout:height_mode', 'fixed');
     // The form the open page draws for it, not one the harness keeps from an earlier visit.
     const spacing = editor.shadowRoot!.querySelector<FormElement>(

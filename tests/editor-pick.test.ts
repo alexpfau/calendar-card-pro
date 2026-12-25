@@ -171,7 +171,7 @@ describe('Pick From Preview', () => {
     await press(card, 'month');
     expect(card.effectiveView).toBe('month');
     // Even the authored layout's page has precedence over a temporary choice.
-    $(editor, '[data-focus="layout:list"]')!.click();
+    $(editor, '[data-focus="layout:agenda"]')!.click();
     await settle(editor, card);
     expect(card.effectiveView).toBe('list');
     $(editor, '[data-focus="back-top"]')!.click();
@@ -358,7 +358,7 @@ describe('Pick From Preview', () => {
     expect(jump?.getAttribute('data-field')).toBe('card:toolbar.view_switcher_layouts');
     expect(
       editor.shadowRoot!.querySelectorAll('[data-composed="layouts"] input[type="checkbox"]'),
-    ).toHaveLength(5);
+    ).toHaveLength(4);
     expect(said).toContain('Showing Card & Header › Toolbar.');
   });
 
@@ -513,7 +513,7 @@ describe('Pick From Preview', () => {
     fire(preview.shadowRoot!.querySelector('.event-title')!, 'click');
     await settle(editor, preview);
     expect($(editor, '.page')?.getAttribute('data-page')).toBe('events');
-    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
+    expect(text($(editor, '.page-title'))).toBe('Event Appearance · Day Cards');
   });
 
   it('switches to Grid for a part only Grid’s scope holds, and says so', async () => {
@@ -645,8 +645,10 @@ describe('the preview in Home Assistant’s dialog', () => {
     await press('layout:shared');
     expect(last()).toEqual(month);
     await press('back-top');
-    // Columns, which the switcher does not offer, is drawn without the switcher.
-    await press('layout:column');
+    // Day Cards, which the switcher does not offer, is drawn without the switcher.
+    await press('layout:agenda');
+    await press('nav:events');
+    await press('mode:day_cards');
     const columns = pagesOf(migrate({ ...month, view: 'column' }))!;
     expect(last()).toMatchObject({
       ...columns,

@@ -1,4 +1,4 @@
-# editor: layout list / weather
+# editor: layout agenda / weather
 dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
 ## dom 1
 <head>
@@ -30,13 +30,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n    "
             <div class="page-titles">
               #text "\n      "
-              <h2 class="page-title" tabindex="-1" aria-label="Weather, Agenda · List">
+              <h2 class="page-title" tabindex="-1" aria-label="Weather, Agenda">
                 #comment "?lit$#$"
                 #text "Weather"
               #text "\n      "
               <span class="page-sub" aria-hidden="true">
                 #comment "?lit$#$"
-                #text "Agenda · List"
+                #text "Agenda"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
@@ -81,6 +81,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
           <p class="page-line also-for">
             #text "\n    "
             <span>
@@ -90,16 +91,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #comment ""
               #comment "?lit$#$"
-              <button type="button" class="link" data-focus="also:column">
-                #text "\n              "
-                #comment "?lit$#$"
-                #text "Day Cards"
-                #text "\n            "
-              #comment ""
-              #comment ""
-              #comment "?lit$#$"
-              <span aria-hidden="true">
-                #text " · "
               <button type="button" class="link" data-focus="also:grid">
                 #text "\n              "
                 #comment "?lit$#$"
@@ -119,11 +110,66 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n  "
           #text " "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="mode-slot">
+            #text "\n    "
+            <div role="group" class="mode-bar" aria-label="Editing">
+              #text "\n      "
+              <span class="mode-lead" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "Editing:"
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:all" aria-pressed="true">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "All of Agenda"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:list" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "List"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:summary" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Summary"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:day_cards" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Day Cards"
+                #text "\n          "
+              #comment ""
+              #text "\n    "
+            #text "\n  "
+          #comment "?lit$#$"
+          <div class="mode-line">
+            #text "\n    "
+            <p class="page-line">
+              <span>
+                #comment "?lit$#$"
+                #text "A change here applies in every mode, except where one has its own value."
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n  "
+          #comment "?"
+          #comment "?"
+          #text " "
+          #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           #text " "
+          #comment "?lit$#$"
           #comment "?lit$#$"
           #comment ""
           <section class="page-group" data-heading="heading.forecast">
@@ -329,6 +375,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?"
             #text "\n  "
           #comment ""
+          #comment "?"
           #text "\n      "
           #comment "?lit$#$"
           <button type="button" class="nav-row continue-row" data-focus="continue">
@@ -341,7 +388,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n      "
               <span class="nav-title">
                 #comment "?lit$#$"
-                #text "Agenda · Day Cards · Which Events"
+                #text "Grid · Which Events"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"

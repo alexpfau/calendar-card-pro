@@ -3,6 +3,7 @@
  */
 
 import type { HaFormSchema } from './ha-form';
+import type { Edited } from './layout-lines';
 import { buildActionsSchema } from './schemas/actions';
 import { calendarsSubforms } from './schemas/calendars';
 import { buildCardSchema, cardSubforms } from './schemas/card';
@@ -67,6 +68,11 @@ export interface SchemaCtx {
    * (`modes.ts`): `config` is then what that mode reads. No builder asks; what writes does.
    */
   place?: Place;
+  /**
+   * What the page edits, where the editor's state is read and written as something else sees it: the
+   * one mode, or all of Agenda's together (`one-mode.ts`).
+   */
+  edited?: Edited;
 }
 
 /**

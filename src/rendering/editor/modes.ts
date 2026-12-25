@@ -11,17 +11,17 @@
  */
 
 import { type IndexedField, parseFieldId } from './field-index';
-import { START_OF, pageViewOf } from './layout-lines';
+import { type Edited, pageViewOf, wordOf } from './layout-lines';
 import { destination } from './routing';
-import { type EditorWorkspace, LAYOUT_GROUPS } from './workspace';
+import { LAYOUT_GROUPS, type Scope } from './workspace';
 import { LAYOUTS, OLD_BLOCKS, type Place, appliesToMode, modesOf } from '../../config/v8/layouts';
 import type { Layout, Mode } from '../../config/v8/types';
 
 /** The scopes whose topics have the bar, each with its layout. */
-const BAR_SCOPES: Partial<Record<EditorWorkspace, Layout>> = { month: 'month' };
+const BAR_SCOPES: Partial<Record<Scope, Layout>> = { agenda: 'agenda', month: 'month' };
 
 /** The scopes whose topics have the bar, in the switcher's order. */
-export const MODE_SCOPES = Object.keys(BAR_SCOPES) as ReadonlyArray<EditorWorkspace>;
+export const MODE_SCOPES = Object.keys(BAR_SCOPES) as ReadonlyArray<Scope>;
 
 /**
  * What a mode never reads though its layout has it, beyond `config/v8/layouts.ts`: nothing in
@@ -69,10 +69,18 @@ const OF_LAYOUT: ReadonlySet<string> = new Set(['start', 'modes', 'mode']);
  * @param scope - The scope
  * @returns The modes, none for a scope without the bar
  */
-export function placesIn(scope: EditorWorkspace | undefined): ReadonlyArray<Place> {
-  const layout = scope && BAR_SCOPES[scope];
-  return layout === undefined ? [] : modesOf(layout).map((mode) => ({ layout, mode }));
-}
+export const placesIn = (scope: Scope | undefined): ReadonlyArray<Place> =>
+  (scope && PLACES.get(scope)) ?? NONE;
+
+/** One object per mode, and one for all of Agenda: what a page is built from is compared by it. */
+const PLACES: ReadonlyMap<Scope, ReadonlyArray<Place>> = new Map(
+  (Object.entries(BAR_SCOPES) as [Scope, Layout][]).map(([scope, layout]) => [
+    scope,
+    modesOf(layout).map((mode) => ({ layout, mode })),
+  ]),
+);
+const NONE: ReadonlyArray<Place> = [];
+const ALL_OF_AGENDA: Edited = { layout: 'agenda' };
 
 /**
  * A scope's mode by its name.
@@ -81,10 +89,19 @@ export function placesIn(scope: EditorWorkspace | undefined): ReadonlyArray<Plac
  * @param mode - The mode's name, as the YAML has it
  * @returns The mode, or undefined where the scope has no bar or no such mode
  */
-export const placeIn = (
-  scope: EditorWorkspace | undefined,
-  mode: Mode | undefined,
-): Place | undefined => placesIn(scope).find((place) => place.mode === mode);
+export const placeIn = (scope: Scope | undefined, mode: Mode | undefined): Place | undefined =>
+  placesIn(scope).find((place) => place.mode === mode);
+
+/**
+ * What a scope's page edits: the one mode it names, or all of Agenda's together, whose lines two views
+ * share (`one-mode.ts`). Undefined where the page's block is the scope's own lines already.
+ *
+ * @param scope - The scope
+ * @param mode - The mode, where the page edits one by itself
+ * @returns What it edits
+ */
+export const editedIn = (scope: Scope | undefined, mode: Mode | undefined): Edited | undefined =>
+  placeIn(scope, mode) ?? (scope === 'agenda' ? ALL_OF_AGENDA : undefined);
 
 /**
  * A mode's name in the editor's strings, the one the card's own menu has: "Day List".
@@ -92,8 +109,8 @@ export const placeIn = (
  * @param place - The mode
  * @returns The string's key
  */
-export const modeNameKey = ({ mode }: Place): string =>
-  `month.start.option.${START_OF[mode as keyof typeof START_OF]}.label`;
+export const modeNameKey = ({ layout, mode }: Place): string =>
+  `${layout === 'agenda' ? 'list' : layout}.start.option.${wordOf(mode)}.label`;
 
 /** Weeks' count has another name in Month's page, whatever mode the page edits. */
 const yamlKey = ({ layout }: Place, key: string) =>
@@ -156,4 +173,18 @@ export function isOnlyOf(
   const { own } = LAYOUTS[place.layout].modes[place.mode];
   const lines = linesOf(field, place);
   return lines.length > 0 && lines.every((key) => own.includes(key));
+}
+
+/**
+ * The modes of Agenda that read a setting, for the page of all of them, where not every one does.
+ *
+ * @param field - The field
+ * @returns The modes, in the menu's order; undefined where all of them read it, or it is the card's
+ */
+export function readersOf(
+  field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
+): ReadonlyArray<Place> | undefined {
+  const places = placesIn('agenda');
+  const readers = places.filter((place) => readsField(field, place));
+  return readers.length === 0 || readers.length === places.length ? undefined : readers;
 }

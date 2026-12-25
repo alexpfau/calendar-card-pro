@@ -416,7 +416,7 @@ export const GATES: Readonly<Record<string, Gate>> = {
     fields: ['card:narrow.mode'],
     requires: [
       phrased(
-        oneOf('card:narrow.view', 'month', 'grid'),
+        oneOf('card:narrow.view', 'agenda', 'grid', 'month'),
         'gate.needs.narrow_mode',
         'gate.when.narrow_mode',
       ),
@@ -427,7 +427,7 @@ export const GATES: Readonly<Record<string, Gate>> = {
     fields: ['card:narrow.below'],
     requires: [
       phrased(
-        noneOf('card:narrow.view', 'list', 'same'),
+        noneOf('card:narrow.view', 'agenda', 'same'),
         'gate.needs.narrow_start',
         'gate.when.narrow_start',
       ),

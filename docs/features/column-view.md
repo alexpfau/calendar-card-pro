@@ -133,7 +133,7 @@ card with room for all seven draws one row.
 | ------------------------------ | ------ | ------- | --------------------------------------------------------------------------------------------------------------------- |
 | `agenda → day_cards → arrange` | string | `strip` | `strip` keeps the days in one row. `two_rows` lets them take a second one where the first has no room for all of them |
 
-In the visual editor it is **Rows of Days**, on Day Cards' Size & Spacing under **Narrow Cards**.
+In the visual editor it is **Rows of Days**, on Agenda's Size & Spacing under **Narrow Cards**.
 
 ::: details More About Two Rows
 
@@ -182,7 +182,7 @@ overlapped. Each day now keeps `min_day_width`, and the days scroll sideways ins
 
 ### Setting It in the Visual Editor
 
-On Columns' Size & Spacing, under **Narrow Cards**, **When Too Narrow** sets both options as one
+On Agenda's Size & Spacing, under **Narrow Cards**, **When Too Narrow** sets both options as one
 choice:
 
 - **Show fewer days, then a list**, the default, writes nothing, or a `min_days_to_show` below the
@@ -388,10 +388,10 @@ a row across its days, as tall as its events, so no width decides it; see
 [A Row per Lane in Column View](/features/lanes#a-row-per-lane-in-column-view).
 
 ::: tip Hidden When Editing Column View
-Columns' pages leave these controls out. Stored values are preserved and still apply where they
+With **Day Cards** picked in the bar at the top, Agenda's pages leave these controls out. Stored values are preserved and still apply where they
 are read: in List, which the card falls back to, the banner option in Grid and Month, and
 `min_lane_width` in Grid. To
-change them, open that layout under **Layouts**; the card keeps opening in its own layout.
+change them, pick **All of Agenda** there or open Grid or Month under **Layouts**; the card keeps opening in its own layout.
 A calendar's own compact limit and banner option are on its page under **Calendars**, which
 holds the options of every layout the card can show and says which layouts each applies to.
 See [Options for the Selected View](/features/editor#options-for-the-selected-view).

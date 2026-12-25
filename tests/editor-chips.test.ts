@@ -348,10 +348,10 @@ describe('the event-part chips', () => {
     await editLayout(editor, 'column');
     await goPage(editor, 'events');
     expect(read(editor, 'Visible Event Parts')[3]).toBe('Location ✓');
-    expect(lines(editor)[0]).toBe('Chosen Here: Location (On)');
+    expect(lines(editor)[0]).toBe('Set for Day Cards: Location (On)');
     // A chip's name carries its state words, as any field's does.
     expect(chips(editor, 'Visible Event Parts')[3].getAttribute('aria-label')).toBe(
-      'Location, Set',
+      'Location, Set for Day Cards',
     );
 
     await editLayout(editor, 'list');
@@ -375,7 +375,7 @@ describe('the event-part chips', () => {
       list: { show_countdown: true },
     });
     expect(lines(editor).slice(0, 2)).toEqual([
-      'Chosen Here: Countdown (On)',
+      'Set for List: Countdown (On)',
       'From Layout Defaults: Location (Off)',
     ]);
     expect(
@@ -648,7 +648,7 @@ describe('the toolbar on Card & Header', () => {
       [...editor.shadowRoot!.querySelectorAll('.qualifier')].map((line) =>
         [...line.querySelectorAll('input')].map((input) => input.type).join(','),
       ),
-    ).toEqual(['checkbox,checkbox,checkbox,checkbox,checkbox', 'radio,radio']);
+    ).toEqual(['checkbox,checkbox,checkbox,checkbox', 'radio,radio']);
     chips(editor, 'Controls')
       .find((chip) => chip.dataset.field === 'card:toolbar.view_switcher')!
       .click();

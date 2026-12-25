@@ -121,7 +121,7 @@ describe('field ids', () => {
       `Field ids: ${leaves} leaves over ${DISTINCT.length} distinct corpus states, ` +
         `${EVERY_FIELD.size} ids in all.`,
     );
-    // 223 without Month or the name on List's month separator, Arrow & Chip Size and a calendar's
+    // 224 without Month or the name on List's month separator, Arrow & Chip Size and a calendar's
     // Private among them.
     // Month adds its own eight: its two narrow card heights, Minimum Day Width, its two shadings,
     // the two font sizes of its days, and Layouts in Switcher. List's month separator adds three:
@@ -153,8 +153,9 @@ describe('field ids', () => {
     // viewers can pick (775), and List's columns with its height in one (768). Then Now & Next and its
     // font size (785), the names of Grid's lanes (773) and Day Cards' rows (770). Then a calendar's
     // Shade Its Days (781). Then a narrow card's start: its layout, mode and width (788), and Return
-    // to Start's three (786).
-    expect(EVERY_FIELD.size).toBe(316);
+    // to Start's three (786). Then which mode Agenda opens in, which viewers can pick, and Summary's
+    // Lines per Day (764).
+    expect(EVERY_FIELD.size).toBe(319);
   });
 
   it('do not depend on the editor language', () => {

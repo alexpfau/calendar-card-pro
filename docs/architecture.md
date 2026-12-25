@@ -385,7 +385,7 @@ A switch away from home carries the date in view, and a page's load holds the we
 its day falls in, or under `month → start: week` the weeks from its own, so that switch lands on the same load wherever the next layout's days lie in
 those weeks. A day picked on a narrow month at home, or days running past the weeks, are loaded
 as any page is. The editor's
-scope is separate again: opening List's page exposes its controls without changing the layout.
+scope is separate again: opening Agenda's page exposes its controls without changing the layout.
 
 ## 🧱 Configuration Layers & Editor Adoption
 
@@ -430,15 +430,17 @@ resolved configuration is never changed in place.
   `layout-lines.ts` is the lens between those and v8's blocks per layout and mode. The working form
   keeps v8's lines whole beside the pages' blocks, under a key that is never sent, and a write moves
   only the lines a page changed: each back to where it stood, a new one to its page's home. So a
-  line for all of Agenda, for a mode no page shows yet, or for Year survives every save. `drawn()`
+  line of a mode nobody edited, or for Year, survives every save. `drawn()`
   answers what a layout draws, through the card's own rule for which value wins, for every place
   that reads; it is never written from. `tests/editor-layout-lines.test.ts` proves that an unchanged
   card comes back as it was, and `tests/editor-saves-v8.test.ts` that a first save draws the same.
 - **One mode's own lines.** `one-mode.ts` runs any page's read or write on the working form as one
   mode sees it (`seenIn`): its view's block holds that mode's lines alone and the rest is inherited,
-  so routing, resets and the save's rule need nothing for modes. `seenOut` puts the lines back under
+  so routing, resets and the save's rule need nothing for modes. Seen as all of Agenda, the blocks of
+  the two views that draw its modes hold what the modes share. `seenOut` puts the lines back under
   the mode. `modes.ts` says which layouts offer it, by the bar at the top of their topics, and what
-  a mode reads; the open mode is part of the route, so Back, Undo and a link carry it.
+  a mode reads; `homeMode` says which mode Agenda's topics open on, where the card says more for the mode
+  it opens in than for all of Agenda; the open mode is part of the route, so Back, Undo and a link carry it.
   `tests/editor-one-mode.test.ts` holds it to what the card draws.
 - **Authored values.** Authorship is captured from raw input before defaults are merged, and
   `_report` updates the editor's own state before forms reopen or Home Assistant echoes the save.

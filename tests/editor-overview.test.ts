@@ -92,8 +92,13 @@ describe('Layouts and the preview', () => {
         ];
       }),
     ).toEqual([
-      ['list', 'List', 'List Settings', 'List Days stacked, one per row'],
-      ['column', 'Day Cards', 'Day Cards Settings', 'Day Cards Days side by side'],
+      // One row for Agenda, whose page has List, Summary and Day Cards.
+      [
+        'list',
+        'Agenda',
+        'Agenda Settings',
+        'Agenda Your days in order: a list, a summary or side by side',
+      ],
       ['grid', 'Grid', 'Grid Settings', 'Grid Days side by side on an hour axis'],
       ['month checked', 'Month', 'Month Settings', 'Month A whole month, a row per week'],
     ]);
@@ -153,7 +158,7 @@ describe('Layouts and the preview', () => {
       'Date range, filters and empty days',
     );
     await press(hours, 'back-top');
-    await press(hours, 'layout:column');
+    await press(hours, 'layout:agenda');
     expect(text($(hours, '[data-focus="nav:which_events"] .nav-summary'))).toBe(
       'Date range, filters and empty days',
     );
@@ -202,11 +207,11 @@ describe('Layouts and the preview', () => {
       expect([previewed(editor), line(editor)], row).toEqual([undefined, undefined]);
     }
     await goOverview(editor);
-    // The card opens in To-dos, so List's page draws List, though To-dos returns to it.
-    await press(editor, 'layout:list');
+    // The card opens in To-dos, so Agenda's page draws List, though To-dos returns to it.
+    await press(editor, 'layout:agenda');
     expect([previewed(editor), line(editor)]).toEqual([
       'list',
-      'Preview shows List · The card opens in To-do',
+      'Preview shows Agenda · The card opens in To-do',
     ]);
     await press(editor, 'back-top');
     await press(editor, 'layout:grid');
@@ -242,27 +247,25 @@ describe('Layouts and the preview', () => {
     expect(text($(editor, '.page-sub'))).toBe('Grid');
     // Moving by heading names the layout too.
     expect($(editor, '.page-title')!.getAttribute('aria-label')).toBe('Event Appearance, Grid');
-    expect(text($(editor, '.also-for'))).toBe(
-      'Also for: List · Day Cards · Month · Layout Defaults',
-    );
+    expect(text($(editor, '.also-for'))).toBe('Also for: Agenda · Month · Layout Defaults');
     expect(text($(editor, '[data-focus="continue"]'))).toBe('Continue with Grid · Size & Spacing');
     expect(previewed(editor)).toBe('grid');
     expect(line(editor)).toBe('Preview shows Grid · The card opens in Month');
-    await press(editor, 'also:column');
-    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
+    await press(editor, 'also:agenda');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda');
     expect(text($(editor, '.page-title'))).toBe('Event Appearance');
-    // Columns is not offered by the switcher, so its preview draws none.
+    // The switcher offers List, so the preview keeps it.
     expect((editor as unknown as Previewing)._previewedScope()?.config).toMatchObject({
-      toolbar: { view_switcher: false },
+      toolbar: { view_switcher: true },
     });
     // The last topic of a layout walks on to the next layout's first.
     await press(editor, 'continue');
     expect(text($(editor, '.page-title'))).toBe('Size & Spacing');
     await press(editor, 'continue');
-    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda');
     expect(text($(editor, '.page-title'))).toBe('Weather');
     // Layout Defaults has no Weather to jump to.
-    expect(text($(editor, '.also-for'))).toBe('Also for: List · Grid · Month');
+    expect(text($(editor, '.also-for'))).toBe('Also for: Grid · Month');
     await press(editor, 'continue');
     expect(text($(editor, '.page-sub'))).toBe('Grid');
     expect(text($(editor, '.page-title'))).toBe('Which Events');
@@ -289,12 +292,12 @@ describe('Layouts and the preview', () => {
   });
 
   it('opens a result under the layout it belongs to, a calendar’s and a stored one not in use too', async () => {
-    // Stored but not in use: Event Appearance under List, the card's layout, not the whole card.
+    // Stored but not in use: Event Appearance under Agenda, the card's layout, not the whole card.
     const list = await mountEditor({ ...LIST_CARD, description_color: 'red' });
     await searchFor(list, 'description color');
     const inactive = resultRows(list).find((row) => row.id === 'events:description_color')!;
     await chooseResult(list, inactive.key);
-    expect(text($(list, '.page-sub'))).toBe('Agenda · List');
+    expect(text($(list, '.page-sub'))).toBe('Agenda');
     expect($(list, '.also-for')).not.toBeNull();
     // A calendar option only List offers, on a Grid card, which falls back to List on a narrow
     // screen: the calendar's page, which draws it.
@@ -848,9 +851,9 @@ describe('the starting layout', () => {
       entities: ['calendar.anna'],
       toolbar: { show: true, view_switcher_layouts: ['list', 'grid'] },
     });
-    await changeField(editor, 'display:view', 'column');
+    await changeField(editor, 'display:view', 'month');
     const notice = () => editor.shadowRoot!.querySelector('.layouts-offered')?.textContent?.trim();
-    expect(notice()).toBe('The layout switcher now offers List, Day Cards, and Grid.');
+    expect(notice()).toBe('The layout switcher now offers Agenda, Grid, and Month.');
     // Back to a layout it already offers: nothing new to say.
     await changeField(editor, 'display:view', 'grid');
     expect(notice()).toBeUndefined();

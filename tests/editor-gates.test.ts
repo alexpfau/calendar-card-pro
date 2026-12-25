@@ -105,6 +105,11 @@ const LIST_ONLY = [
   // Its days in columns, and the card's height while they stand in one.
   'layout:list.columns',
   'layout:list.narrow_card_height',
+  // Agenda's, which its page builds in its first view.
+  'layout:list.start',
+  'layout:list.modes',
+  // Summary's, which is drawn as its first view is.
+  'layout:list.lines',
 ];
 
 /** Offered only in Columns. */
@@ -449,7 +454,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'overlay.toolbar.view_switcher': [true, false],
   'overlay.toolbar.mode_button': ['auto', true, false],
   // In the pages' words, and a layout no page has yet.
-  'narrow.view': [undefined, 'list', 'column', 'grid', 'month', 'year'],
+  'narrow.view': [undefined, 'agenda', 'grid', 'month', 'year'],
   weather_entity: [undefined, '', 'weather.home'],
   'weather.position': [undefined, 'none', 'date', 'event', 'both'],
   'weather.date.show_uv_index': [undefined, true, false],
@@ -475,6 +480,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
   // A number as text counts, and what is none of them reads as one column.
   'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
+  'list.lines': [undefined, 0, 1, 2, 3, '2', 4],
   'column.arrange': [undefined, 'strip', 'two_rows', 'three_rows'],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
   'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
@@ -1092,7 +1098,7 @@ describe('the universe', () => {
     // Then Return to Start's three, in every scope (backlog item 786).
     expect(sizes).toEqual({
       shared: { card: 194, calendar: 40 },
-      list: { card: 227, calendar: 40 },
+      list: { card: 230, calendar: 40 },
       column: { card: 217, calendar: 39 },
       grid: { card: 214, calendar: 38 },
       month: { card: 160, calendar: 34 },
@@ -1418,7 +1424,9 @@ describe('the gate table', () => {
       narrow_mode: {
         kind: 'gate',
         fields: ['card:narrow.mode'],
-        requires: [p('card:narrow.view', 'month', ['grid', 'month'], 'gate.needs.narrow_mode')],
+        requires: [
+          p('card:narrow.view', 'agenda', ['agenda', 'grid', 'month'], 'gate.needs.narrow_mode'),
+        ],
       },
       narrow_below: {
         kind: 'gate',
@@ -1426,8 +1434,8 @@ describe('the gate table', () => {
         requires: [
           p(
             'card:narrow.view',
-            'list',
-            ['list', 'column', 'grid', 'month', 'year'],
+            'agenda',
+            ['agenda', 'grid', 'month', 'year'],
             'gate.needs.narrow_start',
           ),
         ],

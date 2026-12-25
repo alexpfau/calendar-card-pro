@@ -115,13 +115,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     const editor = await mountEditor(mixed());
     const root = editor.shadowRoot!;
     const radios = [...root.querySelectorAll<HTMLInputElement>('.layout-block input[type=radio]')];
-    expect(radios.map((radio) => radio.value)).toEqual([
-      'list',
-      'column',
-      'grid',
-      'month',
-      'todos',
-    ]);
+    expect(radios.map((radio) => radio.value)).toEqual(['list', 'grid', 'month', 'todos']);
     const links = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
     expect(links).toHaveLength(1);
     const todoRadio = radios[radios.length - 1];
@@ -913,15 +907,16 @@ describe('the Day Line on Event Appearance', () => {
       'events:day_line_mode',
     ]);
     expect(valueOf(editor, 'events:day_line_mode')).toBe('auto');
-    // Each stores itself in the layout the editor opens on, which wins over the top level's.
+    // Each stores itself in the layout the editor opens on, Agenda, which wins over the top level's.
     const stored = () =>
-      (lastConfig(editor)?.list as Record<string, unknown> | undefined)?.day_line;
+      (lastConfig(editor)?.agenda as Record<string, unknown> | undefined)?.day_line;
     await changeField(editor, 'events:day_line_mode', 'off');
     expect(stored()).toBe(false);
     await changeField(editor, 'events:day_line_mode', 'on');
     expect(stored()).toBe(true);
+    // Automatic is what applies without a line.
     await changeField(editor, 'events:day_line_mode', 'auto');
-    expect(stored()).toBe('auto');
+    expect(stored()).toBeUndefined();
     expect(lastConfig(editor)).not.toHaveProperty('day_line');
     editor.remove();
     // Built in every scope the line applies in, on that card alone.
