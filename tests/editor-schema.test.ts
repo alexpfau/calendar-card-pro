@@ -697,6 +697,7 @@ describe('editor: the grid block as the form shows it', () => {
       show_now_line: true,
       max_simultaneous_events: 3,
       overlap_layout: 'cascade',
+      lane_headers: 'auto',
       allday_band_max_rows: 3,
       axis_width: 'max-content',
       show_axis_labels: true,
@@ -2091,6 +2092,8 @@ describe('editor: the panel set', () => {
         column: { min_days_fallback: 'cramp', min_days_to_show: 2 },
         time_grid: { min_days_fallback: 'cramp', min_days_to_show: 2 },
       }),
+      // Lane Headers, once Grid draws lanes.
+      buildConfig({ view: 'grid', lanes: true }),
       // The UV threshold is held back until UV is on, in both groups.
       buildConfig({
         weather_entity: 'weather.home',
@@ -5218,8 +5221,9 @@ function editorOptions(): Map<string, string[]> {
     buildConfig({ view: 'column', column: { min_days_fallback: 'cramp', min_days_to_show: 2 } }),
     buildConfig({ weather: { entity: 'weather.home' } }),
     buildConfig({ view: 'column', weather: { entity: 'weather.home' } }),
-    // Calendar Lanes on, the one state that builds When Lanes Don't Fit.
+    // Calendar Lanes on, the one state that builds When Lanes Don't Fit and Grid's Lane Headers.
     buildConfig({ lanes: true }),
+    buildConfig({ view: 'grid', lanes: true }),
   ] as Types.Config[];
 
   const found = new Map<string, string[]>();
@@ -5272,6 +5276,7 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // the default that leaves the option unset (backlog item 663).
     min_days_fallback: { field: 'narrow_fit', editorOnly: ['fewer'] },
     overlap_layout: { field: 'overlap_layout' },
+    lane_headers: { field: 'lane_headers' },
     // Card-level and per-calendar share the field name. The per-calendar dropdown adds
     // `inherit`, which is the absent key rather than a mode of its own, so the card-level
     // control is the one whose vocabulary must match the union exactly.
