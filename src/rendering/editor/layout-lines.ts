@@ -21,6 +21,7 @@
  * DOM-free. Nothing here changes what it is given.
  */
 
+import { normalizeRootValue } from './normalize';
 import * as Config from '../../config/config';
 import { LINE_DEFAULT_KEYS } from '../../config/day-line';
 import type { TodoKind } from '../../config/todo-config';
@@ -36,13 +37,26 @@ import {
   VIEW_NAMES,
   isDisplayOption,
   modesOf,
+  viewOf,
 } from '../../config/v8/layouts';
 import { composeFullSize } from '../../config/v8/overlay';
 import { type Raw, isWritten, layoutModes, nearest } from '../../config/v8/resolve';
-import { placeOf, viewBlock } from '../../config/v8/runtime';
+import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
 import type { Layout, Mode, View } from '../../config/v8/types';
-import { VIEW_BLOCKS, VIEW_SCOPE } from '../../config/view';
+import {
+  type COLUMN_DEFAULTS,
+  type MONTH_DEFAULTS,
+  type TIME_GRID_DEFAULTS,
+  VIEW_BLOCKS,
+  VIEW_SCOPE,
+  layoutWeather,
+  resolveColumnOption,
+  resolveEffectiveConfig,
+  resolveMinDaysToShow,
+  resolveMonthOption,
+  resolveTimeGridOption,
+} from '../../config/view';
 import { VIEWS } from '../../config/views';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 import { canonicalJson } from '../../utils/view-choice';
@@ -261,31 +275,23 @@ interface Surface {
   readonly full: boolean;
 }
 
-/** The layout a surface opens in, by its page: Agenda by the mode it opens in. */
+/** The layout a surface opens in, by its page, as the card reads it: undefined while unwritten. */
 function viewOfSurface({ own, drawn, full }: Surface): unknown {
-  const agenda = layoutModes(drawn, 'agenda').opens === 'day_cards' ? 'column' : 'list';
-  switch (own.view) {
-    case undefined:
-      return full || agenda === 'list' ? undefined : agenda;
-    case 'agenda':
-      return agenda;
-    case 'time_grid':
-      return 'grid';
-    default:
-      return own.view;
-  }
+  if (own.view === 'todos') return own.view;
+  const opens = openingView(drawn);
+  return own.view === undefined && (full || opens === 'list') ? undefined : opens;
 }
 
 const listOf = (value: unknown): ReadonlyArray<unknown> | undefined =>
   Array.isArray(value) ? (value as unknown[]) : undefined;
 
 /** The members of `views` a page has a checkbox for. */
-const isShown = (member: unknown) => member !== 'year' && VIEW_NAMES.includes(member as View);
+const isShown = (member: unknown): member is View =>
+  member !== 'year' && VIEW_NAMES.includes(member as View);
 
 /**
- * The switcher's list as its checkboxes read it: the author's order, Agenda as List and Columns as
- * far as viewers can pick them, the one it opens in first, since To-dos leads back to the first
- * layout the list names.
+ * The switcher's list as its checkboxes read it, in the author's order and the card's own names for
+ * it (`runtime.ts` › `namedLayouts`).
  *
  * @param surface - The surface
  * @param mixed - Whether the card holds calendars and lists
@@ -294,20 +300,8 @@ const isShown = (member: unknown) => member !== 'year' && VIEW_NAMES.includes(me
 function switcherOf({ own, drawn }: Surface, mixed: boolean): string[] | undefined {
   const views = listOf(own.views);
   if (views === undefined && listOf(at(own, ['agenda', 'modes'])) === undefined) return undefined;
-  const { opens, offered } = layoutModes(drawn, 'agenda');
-  const agenda = VIEWS.filter(
-    (view) => (view === 'list' || view === 'column') && offered.includes(MODE_OF[view]),
-  );
-  if (opens === 'day_cards') agenda.reverse();
-  const every: ReadonlyArray<unknown> = mixed ? VIEW_NAMES : LAYOUT_NAMES;
-  return [
-    ...new Set(
-      (views ?? every).filter(isShown).flatMap((view) => {
-        if (view === 'agenda') return agenda;
-        return view === 'time_grid' ? 'grid' : (view as string);
-      }),
-    ),
-  ];
+  const every: ReadonlyArray<View> = mixed ? VIEW_NAMES : LAYOUT_NAMES;
+  return namedLayouts(drawn, (views ?? every).filter(isShown));
 }
 
 /**
@@ -418,7 +412,7 @@ function alsoOffering(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, mode
   const modes = listOf(at(drawnBy(own), [layout, 'modes']));
   return modes === undefined || modes.includes(mode)
     ? { ...own }
-    : withLine(own, [layout, 'modes'], inMenuOrder([...modes, mode], layout));
+    : withLine(own, [layout, 'modes'], [...modes, mode]);
 }
 
 /** Takes Agenda's mode and modes to where the mode opens and is offered. */
@@ -430,32 +424,28 @@ function openIn(own: Raw, drawnBy: (own: Raw) => Raw, mode: Mode): Block {
   return opens(unwritten) ? unwritten : withLine(offered, ['agenda', 'mode'], mode);
 }
 
-const inMenuOrder = (modes: ReadonlyArray<unknown>, layout: Layout = 'agenda'): unknown[] => {
-  const all = modesOf(layout);
-  const known = all.filter((mode) => modes.includes(mode));
-  return [...known, ...modes.filter((mode) => !all.includes(mode as Mode))];
-};
-
-/** Agenda's modes with List and Columns offered as asked, Summary going with List. */
+/**
+ * Agenda's modes with List and Columns offered as asked, in the author's order. A mode without a
+ * checkbox, Summary, stays as it is.
+ */
 function offeredModes(own: Raw, drawnBy: (own: Raw) => Raw, list: boolean, column: boolean): Block {
   const drawn = drawnBy(own);
   const all: ReadonlyArray<unknown> = modesOf('agenda');
   const before = listOf(at(drawn, ['agenda', 'modes'])) ?? all;
-  const drop = [...(list ? [] : ['list', 'summary']), ...(column ? [] : ['day_cards'])];
-  const add = [
-    ...(list && !before.includes('list') ? ['list', 'summary'] : []),
-    ...(column ? ['day_cards'] : []),
-  ];
-  const modes = inMenuOrder([
-    ...new Set([...before.filter((mode) => !drop.includes(mode as string)), ...add]),
-  ]);
-  if (same(modes, inMenuOrder(before))) return { ...own };
+  const wanted: Readonly<Record<string, boolean>> = { list, day_cards: column };
+  const modes = before.filter((mode) => wanted[mode as string] ?? true);
+  for (const mode of all) if (wanted[mode as string] && !modes.includes(mode)) modes.push(mode);
+  if (same(modes, before)) return { ...own };
   // Every mode is what nothing written offers, except where full size takes the card's fewer.
   const unwritten = withLine(own, ['agenda', 'modes'], undefined);
-  const every = same(modes, all) && at(drawnBy(unwritten), ['agenda', 'modes']) === undefined;
+  const every =
+    all.every((mode) => modes.includes(mode)) &&
+    at(drawnBy(unwritten), ['agenda', 'modes']) === undefined;
   const out = every ? unwritten : withLine(own, ['agenda', 'modes'], modes);
   const opens = at(drawn, ['agenda', 'mode']) ?? 'list';
-  return modes.includes(opens) ? out : withLine(out, ['agenda', 'mode'], modes[0]);
+  if (modes.includes(opens)) return out;
+  // It opens in what a checkbox still offers, never in a mode nothing draws yet.
+  return withLine(out, ['agenda', 'mode'], list ? 'list' : 'day_cards');
 }
 
 /**
@@ -749,6 +739,63 @@ export function drawn<T extends object>(config: T): T {
   projections.set(config, out);
   projections.set(out, out);
   return out as T;
+}
+
+/** What the card reads for an option of a view's page, or a part of its `weather`, in one mode. */
+function answer(config: Raw, view: Types.EffectiveView, [key, ...rest]: Path): unknown {
+  const read = config as unknown as Types.Config;
+  if (key === 'weather') return at(layoutWeather(read, view), rest);
+  if (key === 'min_days_to_show') return resolveMinDaysToShow(read, view);
+  if (!VIEW_BLOCKS[view]!.onlyKeys.includes(key)) {
+    return normalizeRootValue(key, (resolveEffectiveConfig(read, view) as unknown as Raw)[key]);
+  }
+  if (view === 'column') return resolveColumnOption(read, key as keyof typeof COLUMN_DEFAULTS);
+  if (view === 'grid') return resolveTimeGridOption(read, key as keyof typeof TIME_GRID_DEFAULTS);
+  return resolveMonthOption(read, key as keyof typeof MONTH_DEFAULTS);
+}
+
+/** The same in every mode of the view's layout, each read as though the layout opened in it. */
+function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] {
+  const lines = layoutsOf(config);
+  const { layout } = OLD_BLOCKS[view].place;
+  if (path[0] === 'start') return [layoutModes(lines, layout).opens];
+  return modesOf(layout).map((mode) => {
+    const drawnAs = viewOf({ layout, mode });
+    if (drawnAs === undefined) {
+      const line = nearest(lines, { layout, mode }, path[0]);
+      return line ? at({ line: line.value }, ['line', ...path.slice(1)]) : config[path[0]];
+    }
+    const opened = { ...lines, [layout]: { ...without(block(lines[layout]), ['modes']), mode } };
+    return answer(
+      { ...config, [OLD_BLOCKS[drawnAs].key]: viewBlock(opened, drawnAs) },
+      drawnAs,
+      path,
+    );
+  });
+}
+
+/** A copy without a line, the blocks around it kept however empty. */
+function cut(from: Raw, [key, ...rest]: Path): Block {
+  return rest.length === 0 ? without(from, [key]) : { ...from, [key]: cut(block(from[key]), rest) };
+}
+
+/**
+ * Whether a line of a page's block says anything: whether the card would read another value without
+ * it, in any mode it reaches. The one question a save asks before it leaves a line out.
+ *
+ * @param config - The configuration as the editor holds it, merged with the defaults, the line in it
+ * @param view - The page's view
+ * @param path - The line's keys inside the view's block
+ * @returns `false` where the card draws the same without it
+ */
+export function saysSomething(
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
+  path: Path,
+): boolean {
+  const from = config as unknown as Raw;
+  const rest = cut(from, [OLD_BLOCKS[view].key, ...path]);
+  return !same(answers(from, view, path), answers(rest, view, path));
 }
 
 /**

@@ -278,7 +278,7 @@
   "gate.needs.calendar": "en kalender på kortet",
   "gate.needs.no_todo_list": "et kort uten gjøremålslister",
   "view": "Startlayout",
-  "view.aliases": "Kortet viser",
+  "view.aliases": "Kortet viser, Kolonner",
   "layouts.agenda": "Agenda",
   "view.option.list.label": "Liste",
   "view.option.list.description": "Dager stablet, én per rad",

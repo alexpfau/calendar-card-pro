@@ -277,7 +277,7 @@
   "gate.needs.calendar": "kalendorius kortelėje",
   "gate.needs.no_todo_list": "kortelė be užduočių sąrašų",
   "view": "Pradinis išdėstymas",
-  "view.aliases": "Kortelėje rodomas išdėstymas",
+  "view.aliases": "Kortelėje rodomas išdėstymas, Stulpeliai",
   "layouts.agenda": "Darbotvarkė",
   "view.option.list.label": "Sąrašas",
   "view.option.list.description": "Dienos viena po kitos, po vieną eilutėje",

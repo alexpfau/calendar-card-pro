@@ -12,6 +12,7 @@ import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import type * as Types from '../src/config/types';
 import { VIEW_BLOCKS } from '../src/config/view';
 import { VIEWS } from '../src/config/views';
+import { fullSizeSummary } from '../src/rendering/editor/full-size';
 import { fromAgenda, toLayouts, toViews, yamlLine } from '../src/rendering/editor/layout-lines';
 import { toNested, toWorking } from '../src/rendering/editor/profiles';
 
@@ -226,6 +227,33 @@ describe('the start and the switcher’s list', LONG, () => {
     expect(start('month', dayCards)).toEqual({ view: 'month', agenda: { mode: 'day_cards' } });
   });
 
+  it('leaves a mode without a checkbox, and the author’s order, as they are', () => {
+    const modes = (list: string[], own?: string[]) =>
+      (
+        after(
+          { ...base, view: 'agenda', agenda: { mode: 'day_cards', ...(own && { modes: own }) } },
+          layouts(list),
+        ).agenda as Raw
+      ).modes;
+    const rest = ['grid', 'month'];
+    expect(modes(['column', ...rest], ['day_cards', 'list', 'summary'])).toEqual([
+      'day_cards',
+      'summary',
+    ]);
+    expect(modes(['column', 'list', ...rest], ['day_cards'])).toEqual(['day_cards', 'list']);
+    expect(modes(['column', ...rest])).toEqual(['summary', 'day_cards']);
+  });
+
+  it('shows a start in Year as the List it draws, on the card and full size, and keeps the line', () => {
+    const card = { ...base, view: 'year', overlay: { view: 'year' } };
+    const working = toViews(card);
+    expect([working.view, (working.overlay as Raw).view]).toEqual(['list', 'list']);
+    expect(fullSizeSummary(working).view).toBe('list');
+    expect(toLayouts(working)).toEqual(card);
+    const answer = read(card, {}) as unknown as Surfaces;
+    expect([answer.card.start, answer.full.start]).toEqual(['year', 'year']);
+  });
+
   it('offers the mode Month’s First Week picks, and shows the one it opens in', () => {
     const month = (lines: Raw) => ({ ...base, view: 'month', month: lines });
     const pick = (card: Raw, start: string | undefined) => {
@@ -239,11 +267,11 @@ describe('the start and the switcher’s list', LONG, () => {
     const weeks = month({ mode: 'weeks', modes: ['weeks'], weeks: { count: 3 } });
     expect(pick(weeks, 'month')).toEqual({
       mode: 'full_month',
-      modes: ['full_month', 'weeks'],
+      modes: ['weeks', 'full_month'],
       weeks: { count: 3 },
     });
     expect(pick(weeks, undefined)).toEqual({
-      modes: ['full_month', 'weeks'],
+      modes: ['weeks', 'full_month'],
       weeks: { count: 3 },
     });
     expect(pick(month({ modes: ['full_month'] }), 'week')).toEqual({
@@ -275,7 +303,9 @@ describe('the start and the switcher’s list', LONG, () => {
           }) as Raw;
           const after = read(saved, {}) as unknown as Surfaces;
           const at = JSON.stringify([card, view, lists]);
-          expect([at, after.card.start]).toEqual([at, view]);
+          // A card that opens in Year draws List until Year is built, so picking List says nothing.
+          const stays = view === 'list' && card.view === 'year';
+          expect([at, after.card.start]).toEqual([at, stays ? 'year' : view]);
           const kept = (lists ?? list ?? before.card.offers) as string[];
           expect([at, after.card.offers]).toEqual([
             at,
@@ -313,7 +343,8 @@ describe('the start and the switcher’s list', LONG, () => {
           }) as Raw;
           const after = read(saved, {}) as unknown as Surfaces;
           const at = JSON.stringify([card, view, lists]);
-          expect([at, after.full.start]).toEqual([at, view]);
+          const stays = view === 'list' && (migrate(card).overlay as Raw)?.view === 'year';
+          expect([at, after.full.start]).toEqual([at, stays ? 'year' : view]);
           expect([at, after.full.offers]).toEqual([
             at,
             expect.arrayContaining([

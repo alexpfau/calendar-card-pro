@@ -276,7 +276,7 @@
   "gate.needs.calendar": "kalender kaardil",
   "gate.needs.no_todo_list": "kaart ilma ülesannete loenditeta",
   "view": "Algpaigutus",
-  "view.aliases": "Kaardil kuvatav paigutus",
+  "view.aliases": "Kaardil kuvatav paigutus, Veerud",
   "layouts.agenda": "Päevakava",
   "view.option.list.label": "Loetelu",
   "view.option.list.description": "Päevad üksteise all, üks rea kohta",

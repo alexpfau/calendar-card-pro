@@ -2367,9 +2367,13 @@ Six things are easy to get wrong:
   shows, for all of Agenda or for a mode without a page, has to survive every save;
   `tests/editor-layout-lines.test.ts` and `tests/editor-saves-v8.test.ts` hold both over every card
   in the corpus, and `tests/editor-opens-v8.test.ts` that opening a card sends nothing.
-- **Minimizing must not eat what the user wrote.** `toStoredConfig` drops a default-valued
-  line only when the write changed it; a line the YAML already holds stays, so a later
-  default change cannot move the card. That needs the stored YAML as its third argument
+- **Minimizing must not eat what the user wrote.** One rule (`value.ts` › `stripBlock`): a line the
+  YAML already holds stays exactly as written, an empty or a rejected one included, so a later
+  default change cannot move the card; a line the write changed goes only where the card would draw
+  the same without it, in every mode it reaches (`layout-lines.ts` › `saysSomething`, which asks the
+  card's own resolver). Never compare a layout's line with a shipped default: a mode's line can cover
+  one of its layout's. `tests/editor-saves-v8.test.ts` holds a save to the card's own upgrade line
+  for line, so a loss nothing draws fails too. That needs the stored YAML as its third argument
   (`_rawConfig`), and every editor write passes it. A new write path that omits it
   compiles, passes every type check, and silently drops `show_month: true` on the next
   edit; `tests/editor-keeps-authored-defaults.test.ts` fails if `_report` does. What a page

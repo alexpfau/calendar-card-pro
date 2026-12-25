@@ -17504,18 +17504,31 @@ export class CalendarCardProEditor extends LitElement {
       if (line.page !== undefined) {
         return Audit.buttonNames(value, t('toolbar.buttons.untitled'));
       }
+      if (full !== undefined) return full(value).value;
       return field === undefined ? Audit.plainValue(value) : this._auditWord(field, value, ctx);
     };
+    const full =
+      line.alsoForFullSize === undefined
+        ? undefined
+        : (value: unknown) =>
+            this._fullSizeLineWords({ text: line.text, value }, line.alsoForFullSize!, ctx);
     const label =
-      line.page !== undefined
-        ? t(key === 'view' ? 'view' : 'toolbar.buttons.heading')
-        : field === undefined
-          ? key
-          : fieldLabel(field, ctx.language);
-    const setting =
-      group.kind === 'layout'
-        ? t('audit.in_layout', { label, layout: this._layoutName(ctx)(group.workspace) })
-        : label;
+      full !== undefined
+        ? full(line.value).label
+        : line.page !== undefined
+          ? t(key === 'view' ? 'view' : 'toolbar.buttons.heading')
+          : field === undefined
+            ? line.text
+            : fieldLabel(field, ctx.language);
+    const layout =
+      field === undefined
+        ? undefined
+        : group.kind === 'agenda'
+          ? t('layouts.agenda')
+          : group.kind === 'layout'
+            ? this._layoutName(ctx)(group.workspace)
+            : undefined;
+    const setting = layout === undefined ? label : t('audit.in_layout', { label, layout });
     const to =
       next === undefined || next === null || next === ''
         ? key === 'title'

@@ -375,6 +375,68 @@ describe('a line for all of Agenda', () => {
   });
 });
 
+describe('a line that covers another', () => {
+  const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
+  it('stays where it is set to the built-in default, and goes where nothing is behind it', async () => {
+    const card: Raw = {
+      config_version: 8,
+      profiles: PROFILES,
+      view: 'time_grid',
+      time_grid: { mode: 'day', hour_height: '66px', day: { hour_height: '55px' } },
+    };
+    const { editor, reports } = await mount(card);
+    await editLayout(editor, 'grid');
+    const height = 'layout:time_grid.hour_height';
+    await changeField(editor, height, '48px');
+    expect(reports[0]).toEqual({
+      ...card,
+      time_grid: { mode: 'day', hour_height: '66px', day: { hour_height: '48px' } },
+    });
+    expect(valueOf(editor, height)).toBe('48px');
+
+    const alone = await mount({ ...card, time_grid: { hour_height: '66px' } });
+    await editLayout(alone.editor, 'grid');
+    await changeField(alone.editor, height, '48px');
+    expect(alone.reports[0]).not.toHaveProperty('time_grid');
+  });
+
+  it('keeps a mode’s forecast off over the layout’s', async () => {
+    const card: Raw = {
+      config_version: 8,
+      profiles: PROFILES,
+      weather_entity: 'weather.home',
+      view: 'time_grid',
+      time_grid: {
+        mode: 'day',
+        weather: { position: 'date' },
+        day: { weather: { position: 'event' } },
+      },
+    };
+    const { editor, reports } = await mount(card);
+    await editLayout(editor, 'grid');
+    await changeField(editor, 'weather:weather.position', 'none');
+    expect((reports[0] as Raw).time_grid).toEqual({
+      ...card.time_grid,
+      day: { weather: { position: 'none' } },
+    });
+    expect(valueOf(editor, 'weather:weather.position')).toBe('none');
+  });
+
+  it('stays an empty line where the day line’s gap shows for it', async () => {
+    const card: Raw = {
+      config_version: 8,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.anna'] }],
+      event_gap: null,
+      event_background_opacity: 20,
+      show_week_numbers: '',
+    };
+    const { editor, reports } = await mount(card);
+    await changeField(editor, 'card:title', 'Family');
+    expect(reports).toEqual([{ ...card, title: 'Family' }]);
+  });
+});
+
 describe('full size’s switcher where the card offers List alone', () => {
   it('shows Day Cards unchecked, and a change to another layout leaves it so', async () => {
     const layouts = 'actions:overlay.toolbar.view_switcher_layouts';

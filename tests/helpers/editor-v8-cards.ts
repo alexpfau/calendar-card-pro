@@ -74,6 +74,22 @@ export const V8_HAND: ReadonlyArray<Raw> = [
     view: 'time_grid',
     time_grid: { mode: 'day', day: { days_to_show: 2 }, days: { days_to_show: 5 } },
   }),
+  // Empty lines that say something: List without Agenda's forecast, a mode's default over a line.
+  card({
+    weather_entity: 'weather.home',
+    agenda: { weather: { position: 'date' }, list: { weather: {} } },
+  }),
+  card({
+    view: 'time_grid',
+    time_grid: { mode: 'day', hour_height: '66px', day: { hour_height: null } },
+  }),
+  card({
+    view: 'month',
+    month: { mode: 'weeks', cell_event_font_size: '18px', weeks: { cell_event_font_size: null } },
+  }),
+  card({ event_gap: null, event_background_opacity: 20, show_week_numbers: '' }),
+  card({ event_gap: null, overlay: { view: 'agenda', event_background_opacity: 0 } }),
+  card({ overlay: { view: 'year' } }),
   card({ agenda: { modes: ['list'] }, overlay: { event_gap: '3px' } }),
   card({ agenda: 'orange', time_grid: null, month: { min_day_width: 90 } }),
   card({ agenda: {}, overlay: {} }),

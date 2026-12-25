@@ -240,14 +240,17 @@ describe('coerced-against-coerced comparisons', () => {
     }
   });
 
-  it('strips equivalent inherited lengths but keeps explicit divergent values', () => {
+  it('strips a length that changes nothing, inherited or the layout’s own default', () => {
     const config = buildConfig({
       event_spacing: 4,
       column: { event_spacing: '4px' },
       time_grid: { event_spacing: '4px', event_font_size: '12px' },
     } as unknown as Partial<Types.Config>);
     expect(Value.toStoredConfig(config).column).toBeUndefined();
-    expect(Value.toStoredConfig(config).time_grid).toEqual({ event_font_size: '12px' });
+    expect(Value.toStoredConfig(config).time_grid).toBeUndefined();
+    // Over a line for the whole card it says something.
+    const over = { ...config, event_font_size: '20px' };
+    expect(Value.toStoredConfig(over).time_grid).toEqual({ event_font_size: '12px' });
   });
 
   it('coerces the last emitted baseline as well as the next payload', () => {

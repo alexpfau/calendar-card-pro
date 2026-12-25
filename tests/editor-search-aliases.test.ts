@@ -441,3 +441,32 @@ describe('aliases in each editor language', () => {
     },
   );
 });
+
+// Day Cards was called Columns until v8, by each language's word for it (backlog item 790).
+describe('the names layouts had before v8', () => {
+  const COLUMNS: Readonly<Record<string, string>> = {
+    en: 'Columns',
+    de: 'Spalten',
+    es: 'Columnas',
+    et: 'Veerud',
+    eu: 'Zutabeak',
+    it: 'Colonne',
+    ja: '列',
+    ko: '열',
+    lt: 'Stulpeliai',
+    lv: 'Kolonnas',
+    nb: 'Kolonner',
+    pl: 'Kolumny',
+    sk: 'Stĺpce',
+    sv: 'Kolumner',
+  };
+
+  it('are known for every language the editor is translated into', () => {
+    const translated = Object.keys(EDITOR_LANGUAGE_STRINGS).filter((code) => code !== 'en-gb');
+    expect(Object.keys(COLUMNS).sort()).toEqual(['en', ...translated].sort());
+  });
+
+  it.each(Object.entries(COLUMNS))('find Starting Layout in %s', (language, word) => {
+    expect(hits(language, word, 'overview')).toContain('starting_layout');
+  });
+});

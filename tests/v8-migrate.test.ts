@@ -339,6 +339,11 @@ describe('what a card opens in and offers', () => {
       { month: { start: 'week' } },
       { month: { mode: 'weeks', weeks: { count: 6 } } },
     ],
+    [
+      'a start at the 1st, written',
+      { month: { start: 'month' } },
+      { month: { mode: 'full_month' } },
+    ],
     ['a count that waits', { month: { weeks: '3' } }, { month: { weeks: { count: 3 } } }],
     ['a count that is none', { month: { weeks: 'x' } }, {}],
     [
@@ -401,6 +406,11 @@ describe('what a card opens in and offers', () => {
         overlay: { views: ['agenda', 'time_grid', 'month', 'year'] },
       },
     ],
+    [
+      'To-dos on the card, the default, written',
+      { todos: { view_in: 'card' } },
+      { views: ['agenda', 'time_grid', 'month', 'year', 'todos'] },
+    ],
   ])('with lists: %s', (_name, card, now) => {
     expect(upgraded({ ...LISTS, ...card })).toEqual(now);
   });
@@ -418,7 +428,7 @@ describe('what a card opens in and offers', () => {
 
   it.each<[string, Raw, Raw | undefined]>([
     ['nothing written', {}, undefined],
-    ['Grid', { overlay: { view: 'grid' } }, undefined],
+    ['Grid, the default, written', { overlay: { view: 'grid' } }, { view: 'time_grid' }],
     ['Month', { overlay: { view: 'month' } }, { view: 'month' }],
     ['List', { overlay: { view: 'list' } }, { view: 'agenda' }],
     [

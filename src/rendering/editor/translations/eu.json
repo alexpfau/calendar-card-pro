@@ -297,7 +297,7 @@
   "gate.needs.calendar": "egutegi bat txartelean",
   "gate.needs.no_todo_list": "egitekoen zerrendarik gabeko txartel bat",
   "view": "Hasierako antolamendua",
-  "view.aliases": "txartelak erakusten du, ikuspegia, antolamendua",
+  "view.aliases": "txartelak erakusten du, ikuspegia, antolamendua, Zutabeak",
   "layouts.agenda": "Agenda",
   "view.option.list.label": "Zerrenda",
   "view.option.list.description": "Egunak bata bestearen azpian, bat errenkada bakoitzeko",

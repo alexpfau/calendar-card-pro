@@ -7,7 +7,7 @@
 import { FULL_SIZE_KEY, FULL_SIZE_TOOLBAR_KEYS, fullSizeToolbarConfig } from './full-size';
 import * as LayoutLines from './layout-lines';
 import { LEGEND_OFF, normalizeRootValue } from './normalize';
-import { applySyntheticChange, isSet, isSyntheticKey } from './synthetic';
+import { applySyntheticChange, isSyntheticKey } from './synthetic';
 import { todosApply } from './todos';
 import * as Config from '../../config/config';
 import * as DayLine from '../../config/day-line';
@@ -72,7 +72,7 @@ export function equalConfigs(
 }
 
 /**
- * Whether a value is one the stored YAML already holds, unchanged, at this key.
+ * Whether the stored YAML already holds a line exactly so, an empty one included.
  *
  * 🚨 This is the one exception to minimizing on write, and it is what keeps an explicit
  * `show_month: true` from disappearing when someone edits the title. A default-valued line
@@ -83,28 +83,9 @@ export function equalConfigs(
  * The baseline is the YAML as the editor last received or wrote it, never the merged
  * configuration, where every default is present. It moves with each write, so an option
  * edited back to its default is minimized as before: the line was changed, and the change
- * is what decides. An unset value — absent, null or empty — is never kept by this; it was
- * not a setting.
+ * is what decides.
  *
  * @param authored - The stored block or configuration this value belongs to, if any
- * @param key - Key within it
- * @param value - The value about to be written
- * @returns `true` when the YAML holds this exact value at this key
- */
-function unchangedFromAuthored(authored: unknown, key: string, value: unknown): boolean {
-  return (
-    Helpers.isConfigBlock(authored) &&
-    Helpers.hasOwn(authored, key) &&
-    isSet(value) &&
-    deepEqual(authored[key], value)
-  );
-}
-
-/**
- * Whether the YAML holds a line exactly so, an empty one included, which {@link
- * unchangedFromAuthored} takes for no setting.
- *
- * @param authored - The stored block this value belongs to, if any
  * @param key - Key within it
  * @param value - The value about to be written
  * @returns `true` when the YAML holds this exact line
@@ -115,46 +96,6 @@ function holdsLine(authored: unknown, key: string, value: unknown): boolean {
     Helpers.hasOwn(authored, key) &&
     deepEqual(authored[key], value)
   );
-}
-
-/**
- * Whether a value reads as itself, so that resolving it rejected or repaired nothing.
- *
- * 🚨 Asked before keeping a held line that resolves to its default, because a rejected value
- * resolves there too: `slot_minutes: 45` and `min_day_width: 0` fall back to the default and
- * would otherwise be kept as written, labeled as the layout's own and listed by Customized
- * Only, while the card draws the default. A number or a switch written as text, as YAML and
- * the form hand them over, still reads as itself.
- *
- * @param value - The value as written
- * @param resolved - What the card resolves it to
- * @returns `true` when the card uses the value as written
- */
-function readsAsWritten(value: unknown, resolved: unknown): boolean {
-  if (deepEqual(value, resolved)) return true;
-  if (typeof value !== 'string') return false;
-  // A number in any notation the card parses as that number: `140.0`, `0140`, `+140`.
-  if (typeof resolved === 'number') return value.trim() !== '' && Number(value) === resolved;
-  return typeof resolved === 'boolean' && value.trim() === String(resolved);
-}
-
-/**
- * Whether a value is a bare length the card reads in pixels: `14`, or `'14'` as the form hands it
- * over, drawn as `14px`.
- *
- * 🚨 Asked of a held line that resolves to its default, because unlike a rejected value it still
- * says something: `column: { event_font_size: 14 }` is the layout's own 14px, which stays put when
- * the card-wide size moves, as a `14px` line does. Resolving to the default is no reason to drop
- * it, and labeling it as inherited would offer no reset for a line the YAML holds.
- *
- * @param value - The value as written
- * @param resolved - What the card resolves it to
- * @returns `true` when the card draws the value as that many pixels
- */
-function readsInPixels(value: unknown, resolved: unknown): boolean {
-  const text =
-    typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : null;
-  return text !== null && text !== '' && resolved === `${text}px`;
 }
 
 /**
@@ -173,233 +114,105 @@ export function changedKeys(
   return [...keys].filter((key) => !deepEqual(previous[key], next[key]));
 }
 
-/**
- * What stripping one layout's own block needs to know about that layout.
- */
-interface StrippedBlock {
-  /**
-   * The layout. Which options its block may override, which of those it gives a default of its
-   * own, and what it inherits without a line all come from the view registry, so this cannot
-   * disagree with the card (`ViewConfig.inheritedViewValue`).
-   */
-  readonly view: Types.EffectiveView;
-  /** The block's configuration key. */
-  readonly blockKey: 'column' | 'time_grid' | 'month';
-  /** Options only this layout reads, with their defaults. */
-  readonly defaults: Readonly<Record<string, unknown>>;
-  /** Resolves one of those options as the card does before using it. */
-  normalize(key: string, value: unknown): unknown;
-  /**
-   * Whether a value set for an option the layout gives a default of its own
-   * (`ViewConfig.hasDivergentDefault`) is kept even where it equals what the
-   * layout would use without it. Grid's are: the editor once wrote them when switching a card to
-   * Grid, so that the layout's own look shows in its own workspace as set there, and the stored
-   * blocks that came of it are left alone (see `reconcileTimeGridValues`).
-   */
-  readonly keepsDivergentOverrides: boolean;
-  /**
-   * Answers for a key the generic rule cannot, or `undefined` to let it decide.
-   *
-   * @returns `true` to keep the line, `false` to drop it
-   */
-  special?(
-    config: Readonly<Types.Config>,
-    key: string,
-    value: unknown,
-    held: boolean,
-    authored: unknown,
-  ): boolean | undefined;
-}
+/** How each layout resolves an option only it reads, before using it. */
+const NORMALIZED: Readonly<
+  Record<'column' | 'grid' | 'month', (key: string, value: unknown) => unknown>
+> = {
+  column: (key, value) =>
+    key in ViewConfig.COLUMN_DEFAULTS && key !== 'min_days_to_show'
+      ? ViewConfig.normalizeColumnValue(key as keyof typeof ViewConfig.COLUMN_DEFAULTS, value)
+      : value,
+  grid: (key, value) =>
+    key in ViewConfig.TIME_GRID_DEFAULTS
+      ? ViewConfig.normalizeTimeGridValue(key as keyof typeof ViewConfig.TIME_GRID_DEFAULTS, value)
+      : value,
+  month: (key, value) =>
+    key in ViewConfig.MONTH_DEFAULTS
+      ? ViewConfig.normalizeMonthValue(key as keyof typeof ViewConfig.MONTH_DEFAULTS, value)
+      : value,
+};
 
 /**
- * Strips redundant entries from one layout's own block, `column:`, `time_grid:` or `month:`.
+ * One layout's own block as it is stored.
  *
- * One rule for all three. A line the YAML already holds, and the card reads as written, is kept as
- * written, default or not, so a save rewrites only what it changed. A held bare length at its default
- * is kept too, stored the way the block stores any other value of that option. Any other value equal to its
- * default, or to what the layout would inherit, is dropped; a value the card rejects resolves to
- * the default and goes with it. Anything else is stored as the card resolves it, which turns a
- * number typed as text, or a bare length, into what the card declares.
+ * One rule, for every line of it. A line the YAML already holds stays as written, whatever it says,
+ * so a save rewrites only what was changed. A changed one goes only where the card would draw the
+ * same without it, in every mode it reaches (`LayoutLines.saysSomething`): what stands behind a line
+ * is what the next block out says, never the shipped default as such. Anything else is stored as the
+ * card resolves it, which turns a number typed as text, or a bare length, into what the card
+ * declares.
  *
  * @param config - Merged configuration, defaults already applied
  * @param authored - The block as the YAML holds it
- * @param layout - What sets this layout's block apart
+ * @param view - The layout, but List, whose lines are all kept ({@link stripListDefaults})
  * @returns The minimal block, or `undefined` when nothing in it is doing anything
  */
-function stripBlockDefaults(
+function stripBlock(
   config: Readonly<Types.Config>,
   authored: unknown,
-  layout: StrippedBlock,
+  view: 'column' | 'grid' | 'month',
 ): Record<string, unknown> | undefined {
-  const block = config[layout.blockKey];
+  const { blockKey, overrideKeys, onlyKeys } = ViewConfig.viewBlockFor(view)!;
+  const block = config[blockKey];
+  if (!Helpers.isConfigBlock(block)) return undefined;
 
-  if (!Helpers.isConfigBlock(block)) {
-    return undefined;
-  }
-
-  const overrideKeys = new Set<string>(ViewConfig.viewBlockFor(layout.view)!.overrideKeys);
   const result: Record<string, unknown> = {};
-
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
-    if (ViewConfig.inheritsInView(key, value)) continue;
-
-    const held = unchangedFromAuthored(authored, key, value);
-    // Forms generate synthetic field names; one the YAML itself holds is a misplaced line the
-    // user wrote, kept for the misplaced-option notice like any other (backlog item 192). A key
-    // the block owns is never one, though it may share a synthetic field's name.
-    const owned = key in layout.defaults || overrideKeys.has(key);
-    if (isSyntheticKey(key) && !owned && !held) continue;
-
-    if (key === 'weather' && Helpers.isConfigBlock(value)) {
-      const kept = stripLayoutWeather(value, authored, sharedWeather(config, layout.view));
-      if (kept !== undefined) result[key] = kept;
-      continue;
-    }
-
-    const special = layout.special?.(config, key, value, held, authored);
-    if (special !== undefined) {
-      if (special) result[key] = value;
-      continue;
-    }
-
-    if (key in layout.defaults) {
-      // Compared as the card resolves it, not as typed: the render path coerces before use, so
-      // `"140"` and `140` are the same setting and neither is worth storing at the default.
-      const resolved = layout.normalize(key, value);
-      if (held && readsAsWritten(value, resolved)) result[key] = value;
-      else if (held && readsInPixels(value, resolved)) result[key] = resolved;
-      else if (!deepEqual(layout.defaults[key], resolved)) result[key] = resolved;
-      continue;
-    }
-
-    if (overrideKeys.has(key)) {
-      if (layout.keepsDivergentOverrides && ViewConfig.hasDivergentDefault(key, layout.view)) {
-        result[key] = value;
-        continue;
-      }
-      // A line for all of Agenda, or one for the card over a default of the layout's, comes first.
-      const line = LayoutLines.inheritedLine(asRaw(config), layout.view, key);
-      const inherited = line ? line.value : ViewConfig.inheritedViewValue(config, key, layout.view);
-      const resolved = normalizeRootValue(key, value);
-      const kept = held && (readsAsWritten(value, resolved) || readsInPixels(value, resolved));
-      if (!kept && deepEqual(normalizeRootValue(key, inherited), resolved)) continue;
+    if (holdsLine(authored, key, value)) {
       result[key] = value;
       continue;
     }
-
-    result[key] = value;
+    if (ViewConfig.inheritsInView(key, value)) continue;
+    if (key === 'weather' && Helpers.isConfigBlock(value)) {
+      const kept = stripLayoutWeather(config, view, value, authored);
+      if (kept !== undefined) result[key] = kept;
+      continue;
+    }
+    // Forms generate synthetic field names. A key the block owns is never one, though it may share
+    // a synthetic field's name, and any other is a misplaced line, kept for its notice.
+    const owned = overrideKeys.includes(key) || onlyKeys.includes(key);
+    if (!owned && isSyntheticKey(key)) continue;
+    if (owned && !LayoutLines.saysSomething(config, view, [key])) continue;
+    result[key] = NORMALIZED[view](key, value);
   }
-
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-const COLUMN_BLOCK: StrippedBlock = {
-  view: 'column',
-  blockKey: 'column',
-  defaults: ViewConfig.COLUMN_DEFAULTS,
-  normalize: (key, value) =>
-    ViewConfig.normalizeColumnValue(key as keyof typeof ViewConfig.COLUMN_DEFAULTS, value),
-  keepsDivergentOverrides: false,
-  // Decided by asking the resolver: the floor's default is dynamic (one, or every day under
-  // cramp, never more than `days_to_show`), and it parses, floors and clamps, so a line is
-  // redundant only where removing it resolves the same. A held one stays whatever it says: only an
-  // unwritten floor follows the toolbar, and one above the day count waits for more days.
-  special: (config, key, value, _held, authored) => {
-    if (key !== 'min_days_to_show') return undefined;
-    return holdsLine(authored, key, value) || !resolvesTheSameWithout(config, key);
-  },
-};
-
-const TIME_GRID_BLOCK: StrippedBlock = {
-  view: 'grid',
-  blockKey: 'time_grid',
-  defaults: ViewConfig.TIME_GRID_DEFAULTS,
-  normalize: (key, value) =>
-    ViewConfig.normalizeTimeGridValue(key as keyof typeof ViewConfig.TIME_GRID_DEFAULTS, value),
-  keepsDivergentOverrides: true,
-  // The card validates the bounds as a pair. Keep a rejected authored value exactly as written
-  // until its own field is edited, so the raw editor can show what made both bounds fall back.
-  special: (_config, key, value, _held, authored) =>
-    (key === 'start_time' || key === 'end_time') && holdsLine(authored, key, value)
-      ? true
-      : undefined,
-};
-
-const MONTH_BLOCK: StrippedBlock = {
-  view: 'month',
-  blockKey: 'month',
-  defaults: ViewConfig.MONTH_DEFAULTS,
-  normalize: (key, value) =>
-    ViewConfig.normalizeMonthValue(key as keyof typeof ViewConfig.MONTH_DEFAULTS, value),
-  keepsDivergentOverrides: false,
-};
-
 /**
- * Strips redundant entries from a `column:` block.
+ * A `column:` block as it is stored ({@link stripBlock}).
  *
  * @param config - Merged configuration, defaults already applied
- * @param authored - The `column:` block as the YAML holds it; an entry it holds unchanged is
- *   kept, as written, where the card reads it as written
+ * @param authored - The `column:` block as the YAML holds it
  * @returns The minimal block, or `undefined` when nothing in it is doing anything
  */
-export function stripColumnDefaults(
+export const stripColumnDefaults = (
   config: Readonly<Types.Config>,
   authored?: unknown,
-): Record<string, unknown> | undefined {
-  return stripBlockDefaults(config, authored, COLUMN_BLOCK);
-}
+): Record<string, unknown> | undefined => stripBlock(config, authored, 'column');
 
 /**
- * Whether removing an override leaves the resolved column floor unchanged.
+ * A `time_grid:` block as it is stored ({@link stripBlock}).
  *
  * @param config - Merged configuration, defaults already applied
- * @param key - Override key to test
- * @returns `true` when the line is doing nothing
- */
-function resolvesTheSameWithout(config: Readonly<Types.Config>, key: string): boolean {
-  const without = { ...(config.column as Record<string, unknown>) };
-  delete without[key];
-
-  return (
-    ViewConfig.resolveMinDaysToShow(LayoutLines.drawn(config)) ===
-    ViewConfig.resolveMinDaysToShow(
-      LayoutLines.drawn({
-        ...config,
-        column: without as Types.ColumnOverrides,
-      }),
-    )
-  );
-}
-
-/**
- * Strips redundant entries from a `time_grid:` block.
- *
- * @param config - Merged configuration, defaults already applied
- * @param authored - The `time_grid:` block as the YAML holds it; an entry it holds unchanged
- *   is kept, as written, where the card reads it as written
+ * @param authored - The `time_grid:` block as the YAML holds it
  * @returns The minimal block, or `undefined` when nothing in it is doing anything
  */
-export function stripTimeGridDefaults(
+export const stripTimeGridDefaults = (
   config: Readonly<Types.Config>,
   authored?: unknown,
-): Record<string, unknown> | undefined {
-  return stripBlockDefaults(config, authored, TIME_GRID_BLOCK);
-}
+): Record<string, unknown> | undefined => stripBlock(config, authored, 'grid');
 
 /**
- * Strips redundant entries from a `month:` block.
+ * A `month:` block as it is stored ({@link stripBlock}).
  *
  * @param config - Merged configuration, defaults already applied
- * @param authored - The `month:` block as the YAML holds it; an entry it holds unchanged is
- *   kept, as written, where the card reads it as written
+ * @param authored - The `month:` block as the YAML holds it
  * @returns The minimal block, or `undefined` when nothing in it is doing anything
  */
-export function stripMonthDefaults(
+export const stripMonthDefaults = (
   config: Readonly<Types.Config>,
   authored?: unknown,
-): Record<string, unknown> | undefined {
-  return stripBlockDefaults(config, authored, MONTH_BLOCK);
-}
+): Record<string, unknown> | undefined => stripBlock(config, authored, 'month');
 
 /**
  * Strips a `list:` block to what the user actually authored.
@@ -438,10 +251,13 @@ export function stripListDefaults(
   const result: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
-    if (ViewConfig.inheritsInView(key, value)) continue;
-    if (isSyntheticKey(key) && !unchangedFromAuthored(authored, key, value)) continue;
+    if (holdsLine(authored, key, value)) {
+      result[key] = value;
+      continue;
+    }
+    if (ViewConfig.inheritsInView(key, value) || isSyntheticKey(key)) continue;
     if (key === 'weather' && Helpers.isConfigBlock(value)) {
-      const kept = stripLayoutWeather(value, authored, sharedWeather(config, 'list'));
+      const kept = stripLayoutWeather(config, 'list', value, authored);
       if (kept !== undefined) result[key] = kept;
       continue;
     }
@@ -453,32 +269,51 @@ export function stripListDefaults(
 }
 
 /**
- * A layout's own `weather:`, minimized against what a layout's weather starts from: every part's
- * shipped details, and the position `none`. A line the YAML holds unchanged is kept.
+ * A layout's own `weather:` after a change to it, by the rule every line follows ({@link
+ * stripBlock}), an option at a time.
  *
- * A forecast for all of Agenda gives way to one of a mode's own as a whole, so a mode's first line
- * takes the rest of it along, and none of its lines is minimized: what it left out would be off.
+ * The nearest forecast counts as a whole: one for all of Agenda gives way to a mode's own, so a
+ * mode's first line takes the rest of it along, and a block left with nothing to say still keeps
+ * the one behind it out, unless its last line was taken out by a reset.
  *
+ * @param config - Merged configuration, the block in it
+ * @param view - The layout
  * @param weather - The block's `weather:`
  * @param authored - The block as the YAML holds it
- * @param shared - The forecast all of Agenda has, if any
  * @returns What to store, or `undefined` for nothing
  */
 function stripLayoutWeather(
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
   weather: Readonly<Record<string, unknown>>,
   authored: unknown,
-  shared?: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> | undefined {
-  if (shared !== undefined && Object.keys(weather).length > 0) {
-    if (Helpers.isConfigBlock(authored) && Helpers.isConfigBlock(authored.weather)) return weather;
+  const held = Helpers.isConfigBlock(authored) ? authored.weather : undefined;
+  if (Object.keys(weather).length === 0) return undefined;
+  const shared = sharedWeather(config, view);
+  if (shared !== undefined && !Helpers.isConfigBlock(held)) {
     const whole = Config.mergeConfig(shared, weather);
     return deepEqual(whole, shared) ? undefined : whole;
   }
-  return stripPresentationDefaults(
-    weather,
-    ViewConfig.LAYOUT_WEATHER_BASE as Record<string, unknown>,
-    Helpers.isConfigBlock(authored) ? authored.weather : undefined,
-  );
+
+  const says = (...path: string[]) => LayoutLines.saysSomething(config, view, ['weather', ...path]);
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(weather)) {
+    if (value === undefined) continue;
+    if (holdsLine(held, key, value)) result[key] = value;
+    else if ((WEATHER_GROUPS as readonly string[]).includes(key) && Helpers.isConfigBlock(value)) {
+      const heldGroup = Helpers.isConfigBlock(held) ? held[key] : undefined;
+      const group = Object.fromEntries(
+        Object.entries(value).filter(
+          ([option, setting]) =>
+            setting !== undefined && (holdsLine(heldGroup, option, setting) || says(key, option)),
+        ),
+      );
+      if (Object.keys(group).length > 0) result[key] = group;
+    } else if (says(key)) result[key] = value;
+  }
+  if (Object.keys(result).length > 0) return result;
+  return says() ? weather : undefined;
 }
 
 const asRaw = (config: Readonly<Types.Config>) =>
@@ -582,10 +417,13 @@ function retainDayLineValues(
   } as Types.Config);
   for (const key of DayLine.LINE_DEFAULT_KEYS) {
     const value = draft[key];
-    const own =
-      authoredRootKeys.has(key) || (authored !== undefined && Helpers.hasOwn(authored, key));
-    if (own && value !== undefined && value !== null) stored[key] = value;
-    else if (Helpers.hasOwn(brought, key) && deepEqual(value, brought[key])) delete stored[key];
+    const written = authored !== undefined && Helpers.hasOwn(authored, key);
+    const shown = Helpers.hasOwn(brought, key) && deepEqual(value, brought[key]);
+    // An empty line, which the line's value shows for as well, stays as written.
+    if (written && shown) stored[key] = authored[key];
+    else if ((written || authoredRootKeys.has(key)) && value !== undefined && value !== null) {
+      stored[key] = value;
+    } else if (shown) delete stored[key];
   }
 }
 
@@ -596,7 +434,7 @@ function retainDayLineValues(
  * because a view with a different default would otherwise stop following it
  * ({@link retainAuthoredSharedValues}). And any value the stored YAML already holds,
  * unchanged, is kept where it equals a default, so an edit rewrites only what it changed
- * ({@link unchangedFromAuthored}).
+ * ({@link holdsLine}).
  *
  * @param config - Merged configuration as the form sees it
  * @param authoredRootKeys - Raw root presence plus later root edits; never merged defaults
@@ -611,7 +449,10 @@ export function toStoredConfig(
 ): Record<string, unknown> {
   const draft = { ...(config as unknown as Record<string, unknown>) };
   delete draft[Config.PICKER_CALENDAR_KEY];
-  if (Config.toValidPercentage(draft.past_event_opacity) === undefined) {
+  if (
+    Config.toValidPercentage(draft.past_event_opacity) === undefined &&
+    !holdsLine(authored, 'past_event_opacity', draft.past_event_opacity)
+  ) {
     delete draft.past_event_opacity;
   }
 
@@ -632,19 +473,26 @@ export function toStoredConfig(
     return [[blockKey, block] as const];
   });
 
-  const weather = stripWeatherDefaults(config, authored?.weather);
+  /** A block left as the YAML holds it, or what a change left of it. */
+  const unlessHeld = (key: 'weather' | 'toolbar' | 'overlay', strip: () => unknown): unknown =>
+    holdsLine(authored, key, config[key]) ? config[key] : strip();
+
+  const weather = unlessHeld('weather', () => stripWeatherDefaults(config, authored?.weather));
   delete draft.weather;
 
-  const toolbar = stripToolbarDefaults(config, authored?.toolbar);
+  const toolbar = unlessHeld('toolbar', () => stripToolbarDefaults(config, authored?.toolbar));
   delete draft.toolbar;
 
-  const overlay = stripOverlayDefaults(config, authored?.overlay);
+  const overlay = unlessHeld('overlay', () => stripOverlayDefaults(config, authored?.overlay));
   delete draft.overlay;
 
   // A card with lists minimizes its `todos:` against the to-do defaults, which live outside
   // `DEFAULT_CONFIG`; on any other card the block stays as written (spec §18.5, §21).
   const lists = todosApply(config);
-  const todos = lists ? stripTodosDefaults(draft.todos, authored?.todos) : undefined;
+  const todos =
+    lists && !holdsLine(authored, 'todos', draft.todos)
+      ? stripTodosDefaults(draft.todos, authored?.todos)
+      : draft.todos;
 
   const minimized = Helpers.filterDefaultValues(
     draft,
@@ -656,7 +504,7 @@ export function toStoredConfig(
     if (lists && key === 'todos') {
       if (todos !== undefined) stored.todos = todos;
     } else if (Helpers.hasOwn(minimized, key)) stored[key] = minimized[key];
-    else if (unchangedFromAuthored(authored, key, draft[key])) stored[key] = draft[key];
+    else if (holdsLine(authored, key, draft[key])) stored[key] = draft[key];
   }
   retainAuthoredSharedValues(stored, draft, authoredRootKeys);
   if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
@@ -664,7 +512,7 @@ export function toStoredConfig(
   for (const [key, value] of atomic) {
     if (
       value !== undefined &&
-      (!deepEqual(value, Config.DEFAULT_CONFIG[key]) || unchangedFromAuthored(authored, key, value))
+      (!deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))
     ) {
       stored[key] = value;
     }
@@ -1022,11 +870,7 @@ export function stripToolbarDefaults(
       key === 'view_switcher_layouts' &&
       Array.isArray(value) &&
       !value.includes('todos');
-    if (
-      !saysNoTodos &&
-      deepEqual(defaults[key], value) &&
-      !unchangedFromAuthored(authored, key, value)
-    ) {
+    if (!saysNoTodos && deepEqual(defaults[key], value) && !holdsLine(authored, key, value)) {
       continue;
     }
     result[key] = value;
@@ -1067,7 +911,7 @@ export function stripTodosDefaults(block: unknown, authored?: unknown): unknown 
     if (
       Helpers.hasOwn(defaults, key) &&
       deepEqual(defaults[key], value) &&
-      !unchangedFromAuthored(authored, key, value)
+      !holdsLine(authored, key, value)
     ) {
       continue;
     }
@@ -1178,7 +1022,7 @@ function stripOverlayToolbar(
   const opens = overlayView(config);
   for (const key of FULL_SIZE_TOOLBAR_KEYS) {
     const value = kept[key];
-    if (value === undefined || unchangedFromAuthored(authored, key, value)) continue;
+    if (value === undefined || holdsLine(authored, key, value)) continue;
     const without: Record<string, unknown> = { ...toolbar };
     delete without[key];
     const inherited = fullSizeToolbarForm({
@@ -1231,10 +1075,10 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
     if (value === undefined) continue;
-    if (key === 'view' && value === 'grid' && !unchangedFromAuthored(authored, key, value)) {
+    if (key === 'view' && value === 'grid' && !holdsLine(authored, key, value)) {
       continue;
     }
-    if (key === 'size' && value === 'panel' && !unchangedFromAuthored(authored, key, value)) {
+    if (key === 'size' && value === 'panel' && !holdsLine(authored, key, value)) {
       continue;
     }
     result[key] = value;
@@ -1257,8 +1101,7 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
     }
     if (!Helpers.isConfigBlock(holder) || !Helpers.hasOwn(holder, key)) continue;
     const value = holder[key];
-    if (!deepEqual(value, overlayDefault(path)) || unchangedFromAuthored(held, key, value))
-      continue;
+    if (!deepEqual(value, overlayDefault(path)) || holdsLine(held, key, value)) continue;
     // Copied on the way down, so the merged configuration's own blocks are not changed.
     let copy: Record<string, unknown> = result;
     for (const each of parents) {
@@ -1329,10 +1172,7 @@ function stripPresentationDefaults(
 
       for (const [option, setting] of Object.entries(value)) {
         if (setting === undefined) continue;
-        if (
-          deepEqual(groupDefaults[option], setting) &&
-          !unchangedFromAuthored(authoredGroup, option, setting)
-        )
+        if (deepEqual(groupDefaults[option], setting) && !holdsLine(authoredGroup, option, setting))
           continue;
         group[option] = setting;
       }
@@ -1341,7 +1181,7 @@ function stripPresentationDefaults(
       continue;
     }
 
-    if (deepEqual(defaults[key], value) && !unchangedFromAuthored(authored, key, value)) continue;
+    if (deepEqual(defaults[key], value) && !holdsLine(authored, key, value)) continue;
     result[key] = value;
   }
 

@@ -277,7 +277,7 @@
   "gate.needs.calendar": "kalendár na karte",
   "gate.needs.no_todo_list": "karta bez zoznamov úloh",
   "view": "Počiatočné rozloženie",
-  "view.aliases": "Karta zobrazuje",
+  "view.aliases": "Karta zobrazuje, Stĺpce",
   "layouts.agenda": "Agenda",
   "view.option.list.label": "Zoznam",
   "view.option.list.description": "Dni pod sebou, jeden na riadok",

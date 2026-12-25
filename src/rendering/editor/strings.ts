@@ -500,7 +500,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The overview's frame heading as well, over a group with no visible label of its own.
   view: 'Starting Layout',
   // Its name before v6.
-  'view.aliases': 'card displays',
+  'view.aliases': 'card displays, columns',
   // Agenda holds two of the layouts below, List and Day Cards, which its rows are named with.
   'layouts.agenda': 'Agenda',
   'view.option.list.label': 'List',

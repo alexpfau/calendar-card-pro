@@ -276,7 +276,7 @@
   "gate.needs.calendar": "kalendarz na karcie",
   "gate.needs.no_todo_list": "karta bez list zadań",
   "view": "Układ początkowy",
-  "view.aliases": "Karta wyświetla",
+  "view.aliases": "Karta wyświetla, Kolumny",
   "layouts.agenda": "Agenda",
   "view.option.list.label": "Lista",
   "view.option.list.description": "Dni jeden pod drugim, po jednym w wierszu",

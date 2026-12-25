@@ -278,7 +278,7 @@
   "gate.needs.calendar": "ein Kalender auf der Karte",
   "gate.needs.no_todo_list": "eine Karte ohne To-do-Listen",
   "view": "Startlayout",
-  "view.aliases": "Karte zeigt",
+  "view.aliases": "Karte zeigt, Spalten",
   "layouts.agenda": "Agenda",
   "view.option.list.label": "Liste",
   "view.option.list.description": "Tage untereinander, einer pro Zeile",

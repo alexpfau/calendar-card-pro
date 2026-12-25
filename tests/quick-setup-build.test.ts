@@ -18,10 +18,11 @@ import {
   initialAnswers,
   isFreshCard,
   opensFullSize,
+  replacements,
   startedWith,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
-import { STORIES, storyById } from '../src/rendering/editor/stories';
+import { STORIES, type StoryId, storyById } from '../src/rendering/editor/stories';
 
 /** A configuration as the editor holds it once open (`profiles.ts` › `open`). */
 const opened = (raw: Record<string, unknown>) => Profiles.open(raw).working;
@@ -524,6 +525,75 @@ describe('buildQuickSetupConfig', () => {
   });
 });
 
+describe('what a story does with a card written by hand', () => {
+  const card = {
+    config_version: 8,
+    profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+    view: 'time_grid',
+    agenda: { event_gap: '9px', modes: ['summary'], summary: { lines: 2 }, list: { tomorrow: 1 } },
+    time_grid: { mode: 'day', lanes_switch: false, hour_height: '66px', day: { slot_minutes: 30 } },
+    month: { scroll: 'on', weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
+    year: { max_rows: 4 },
+    overlay: {
+      external_tool: { on: true },
+      event_font_size: '20px',
+      year: { max_rows: 3 },
+      agenda: { summary: { lines: 5 } },
+    },
+  };
+  const build = (story: StoryId) => {
+    const opening = opened(card);
+    const built = buildQuickSetupConfig(opening, initialAnswers(opening, story, {}));
+    return { built, listed: replacements(opening, built).map(({ line }) => line.text) };
+  };
+
+  it('keeps what no page shows, on the card and full size, and replaces what the review lists', () => {
+    const { built, listed } = build('simple_agenda');
+    expect(Profiles.toNested(built)).toMatchObject({
+      agenda: { summary: { lines: 2 }, list: { tomorrow: 1 } },
+      time_grid: { lanes_switch: false },
+      month: { scroll: 'on', weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
+      year: { max_rows: 4 },
+      overlay: {
+        external_tool: { on: true },
+        year: { max_rows: 3 },
+        agenda: { summary: { lines: 5 } },
+      },
+    });
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        'view',
+        'agenda.event_gap',
+        'time_grid.mode',
+        'time_grid.hour_height',
+        'overlay.event_font_size',
+      ]),
+    );
+  });
+
+  it.each(STORIES.map((story) => story.id))('says of %s every line that goes', (id) => {
+    const { built, listed } = build(id);
+    const lines = (from: unknown, path: string[] = []): Array<[string, unknown]> =>
+      typeof from === 'object' && from !== null && !Array.isArray(from)
+        ? Object.entries(from).flatMap(([key, value]) => lines(value, [...path, key]))
+        : [[path.join('.'), from]];
+    const after = new Map(lines(Profiles.toNested(built)));
+    const gone = lines(card)
+      .filter(([path, value]) => !path.startsWith('profiles') && after.get(path) !== value)
+      .map(([path]) => path)
+      // The modes Agenda offers are said by the switcher's own row.
+      .filter((path) => path !== 'agenda.modes');
+    expect(
+      gone.filter((path) => !listed.some((line) => `${path}.`.startsWith(`${line}.`))),
+    ).toEqual([]);
+    // A mode the story opens is a page's then: its lines are the story's to set.
+    const weeks = (Profiles.toNested(built).month as Record<string, unknown> | undefined)?.weeks;
+    expect(listed.includes('month.weeks.event_gap')).toBe(
+      (weeks as Record<string, unknown> | undefined)?.event_gap === undefined,
+    );
+  });
+});
+
 describe('opensFullSize', () => {
   it('reads a tap or hold on the card, and the shown toolbar’s button or one of its own', () => {
     const overlay = { action: 'overlay' };
@@ -801,10 +871,10 @@ describe('buildQuickSetupConfig on a card with to-do lists', () => {
     expect(built.view).toBe('grid');
   });
 
-  it('changes nothing for a card without lists, whatever to-do keys it holds', () => {
+  it('keeps the to-do keys of a card without lists, which no page shows there', () => {
     const without = { ...OPENING, todo_lists: [], todos: { sidebar: 'open' } };
     const built = build({ ...without, toolbar: { show: true, todos: true } });
-    expect(toolbarOf(built)).toEqual({ show: true, legend: 'chips', reset: true });
+    expect(toolbarOf(built)).toEqual({ show: true, legend: 'chips', reset: true, todos: true });
     expect(built.todo_lists).toEqual([]);
     expect(built.todos).toEqual({ sidebar: 'open' });
   });

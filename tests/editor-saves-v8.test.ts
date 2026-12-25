@@ -70,6 +70,31 @@ const drawnBy = (config: Raw) => {
   return answer;
 };
 
+/**
+ * What a first save writes for a card but its title: the card's own upgrade, line for line. Three
+ * things alone are spelled another way: every profile's id is written, a calendar or list that says
+ * nothing but its entity is written as that, and a profile's empty list isn't written.
+ */
+const asSaved = (upgraded: Raw, saved: Raw): Raw => {
+  const child = (item: unknown) =>
+    typeof item === 'object' && item !== null && Object.keys(item).join() === 'entity'
+      ? (item as Raw).entity
+      : item;
+  const children = (items: unknown) =>
+    Array.isArray(items) ? (items.length > 0 ? items.map(child) : undefined) : items;
+  return {
+    ...omit(upgraded, 'title'),
+    ...(Array.isArray(upgraded.profiles) && {
+      profiles: (upgraded.profiles as Raw[]).map((profile, at) => ({
+        ...profile,
+        id: profile.id ?? (saved.profiles as Raw[])[at]?.id,
+        calendars: children(profile.calendars),
+        todo_lists: children(profile.todo_lists),
+      })),
+    }),
+  };
+};
+
 /** The places where two answers differ, so a failure names the option rather than the card. */
 function differences(before: unknown, after: unknown, path = ''): string[] {
   if (Object.is(before, after)) return [];
@@ -108,6 +133,8 @@ describe('the first change someone saves', () => {
           expect(saved).toMatchObject({ config_version: 8, title: TITLE });
           expect(shapeOf(saved)).toBe('v8');
           expect(JSON.stringify(saved)).not.toMatch(/_layouts|_ownerId/);
+          // Nothing goes and nothing comes but the change, drawn or not.
+          expect(differences(asSaved(migrate(asWritten), saved), omit(saved, 'title'))).toEqual([]);
           expect(differences(drawnBy(migrate(asWritten)), drawnBy(saved))).toEqual([]);
           editor.undo();
           expect(editor.sent[1]).toEqual(asWritten);

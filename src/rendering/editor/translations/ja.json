@@ -281,7 +281,7 @@
   "gate.needs.calendar": "カード上のカレンダー",
   "gate.needs.no_todo_list": "ToDoリストのないカード",
   "view": "初期レイアウト",
-  "view.aliases": "表示方法, 表示形式, ビュー, 開始レイアウト, 既定のレイアウト",
+  "view.aliases": "表示方法, 表示形式, ビュー, 開始レイアウト, 既定のレイアウト, 列",
   "layouts.agenda": "予定",
   "view.option.list.label": "リスト",
   "view.option.list.description": "1行に1日ずつ縦に並べる",

@@ -273,8 +273,7 @@ describe('a kept view value is the view’s own', () => {
     const month = { cell_event_font_size: 12, event_font_size: '14' };
     const config = merged({ view: 'column', column, month });
 
-    // A length only the layout reads is stored as the card reads it, as any other value of it is.
-    const stored = { column, month: { cell_event_font_size: '12px', event_font_size: '14' } };
+    const stored = { column, month };
     expect(storedViewBlocks(config)).toEqual(stored);
     expect(valueSource(config, 'column', 'event_font_size')).toBe('own');
     expect(valueSource(config, 'month', 'cell_event_font_size')).toBe('own');
@@ -316,31 +315,33 @@ describe('the serializer’s authored baseline', () => {
     });
   });
 
-  /**
-   * A rejected value resolves to the default too, so holding it is not enough: the card draws
-   * the default, and the line goes on the next save, as it always did, and is never shown as
-   * the layout's own.
-   */
-  it('still drops a held view value the card rejects for its default', () => {
+  it('leaves a held value the card rejects as written, and drops one written fresh', () => {
     const grid = { slot_minutes: 45, overlap_layout: 'column' };
     const column = { min_day_width: 0 };
     const month = { min_day_width: 0, cell_event_font_size: 'big' };
     const config = merged({ days_to_show: 7, time_grid: grid, column, month });
 
-    expect(stripTimeGridDefaults(config, grid)).toBeUndefined();
-    expect(stripColumnDefaults(config, column)).toBeUndefined();
-    expect(stripMonthDefaults(config, month)).toBeUndefined();
-    expect(storedViewBlocks(config)).toEqual({});
+    expect(stripTimeGridDefaults(config, grid)).toEqual(grid);
+    expect(stripColumnDefaults(config, column)).toEqual(column);
+    expect(stripMonthDefaults(config, month)).toEqual(month);
+    expect(storedViewBlocks(config)).toEqual({ time_grid: grid, column, month });
+    expect(stripTimeGridDefaults(config)).toBeUndefined();
+    expect(stripColumnDefaults(config)).toBeUndefined();
+    expect(stripMonthDefaults(config)).toBeUndefined();
   });
 
-  it('keeps nothing that was not a setting or that the card no longer reads', () => {
+  it('keeps an empty line and a rejected one, and nothing the card no longer reads', () => {
     const authored = {
       show_week_numbers: null,
       past_event_opacity: 'half',
       max_events_to_show: 5,
     };
 
-    expect(toStoredConfig(merged(authored), new Set(), authored)).toEqual({ entities: [] });
+    expect(toStoredConfig(merged(authored), new Set(), authored)).toEqual({
+      entities: [],
+      show_week_numbers: null,
+      past_event_opacity: 'half',
+    });
   });
 
   it('keeps a root line where the minimized one would have been', () => {

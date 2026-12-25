@@ -33,6 +33,7 @@ import {
   NARROW_CARD_KEYS,
   OLD_BLOCKS,
   type Place,
+  VIEW_NAMES,
   modesOf,
 } from './layouts';
 import { composeFullSize, stripLayout } from './overlay';
@@ -636,6 +637,9 @@ function withoutAnswered(old: Raw, added: Raw): Raw {
 const countsWeeks = (month: unknown) =>
   Number.isFinite(Number.parseFloat(String(block(month).weeks)));
 
+/** Whether a month's block, in v7's shape, says that it starts at the 1st, as it does by default. */
+const saysMonth = (month: unknown) => block(month).start === 'month';
+
 /** What the card opens in, offers and leads back to. */
 function writeCardStarts(card: Block, old: Raw, was: OldSurface, kind: TodoKind): void {
   const fullOnly = kind !== 'none' && onlyInFullSize(old);
@@ -646,12 +650,17 @@ function writeCardStarts(card: Block, old: Raw, was: OldSurface, kind: TodoKind)
     const todos = !fullOnly && (was.listed.includes('todos') || (onTodos && kind === 'mixed'));
     card.views = viewsFor(was, todos, onTodos ? NEW_VIEW[was.under] : undefined);
   } else if (fullOnly) card.views = [...EVERY_LAYOUT];
+  // `todos.view_in: card`, the default, said again where it was written: To-dos is offered here.
+  else if (kind === 'mixed' && block(old.todos).view_in === 'card') card.views = [...VIEW_NAMES];
   const modes = agendaModes(was);
   if (modes) within(card, 'agenda').modes = modes;
   if (was.under === 'column' || (modes && !modes.includes('list'))) {
     within(card, 'agenda').mode = 'day_cards';
   }
-  if (was.byWeek) within(card, 'month').mode = 'weeks';
+  // The default start is said again where it was written, so a later default can't move the card.
+  if (was.byWeek || saysMonth(old.month)) {
+    within(card, 'month').mode = was.byWeek ? 'weeks' : 'full_month';
+  }
   // A count that only waits for that is kept as well.
   if (was.byWeek || countsWeeks(old.month)) within(card, 'month', 'weeks').count = was.weeks;
 }
@@ -679,7 +688,8 @@ function writeFullStarts(
   was: OldSurface,
   day: boolean,
 ): void {
-  if (was.under !== 'grid' || day) overlay.view = NEW_VIEW[was.under];
+  const written = isView(block(old.overlay).view);
+  if (was.under !== 'grid' || day || written) overlay.view = NEW_VIEW[was.under];
   if (day) within(overlay, 'time_grid').mode = 'day';
 
   const cards = block(card.agenda);
@@ -704,7 +714,7 @@ function writeFullStarts(
   const month = block(old.overlay).month;
   const ownStart = month !== undefined && (!isConfigBlock(month) || month.start !== undefined);
   const newMode = block(added.month).mode !== undefined;
-  const mode = was.byWeek !== on.byWeek || (newMode && ownStart);
+  const mode = was.byWeek !== on.byWeek || (newMode && ownStart) || saysMonth(month);
   if (mode) within(overlay, 'month').mode = was.byWeek ? 'weeks' : 'full_month';
   // A count written away in `overlay` stays away, whatever a new line says on the card.
   const counts = block(block(card.month).weeks).count;

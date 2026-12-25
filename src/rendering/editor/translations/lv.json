@@ -276,7 +276,7 @@
   "gate.needs.calendar": "kalendārs kartē",
   "gate.needs.no_todo_list": "karte bez darāmo lietu sarakstiem",
   "view": "Sākotnējais izkārtojums",
-  "view.aliases": "Kartē rādāmais izkārtojums",
+  "view.aliases": "Kartē rādāmais izkārtojums, Kolonnas",
   "layouts.agenda": "Dienaskārtība",
   "view.option.list.label": "Saraksts",
   "view.option.list.description": "Dienas cita zem citas, pa vienai rindā",

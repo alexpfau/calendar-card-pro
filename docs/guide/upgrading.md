@@ -7,6 +7,19 @@ and how to go back to the previous version if you need to.
 
 ## 📐 Upgrading From v7 to v8
 
+### Before You Try v8
+
+You can go back to v7 as long as you haven't saved a card in v8's visual editor. Installing v8, or
+only opening a card in the editor, changes no YAML, and v7 draws the card as before.
+
+**A card you saved in v8's editor can't be shown by v7.** In its place v7 says "This card was saved
+with a newer version of Calendar Card Pro. Update Calendar Card Pro to view it." There is no way to
+turn such a card back but your own copy of its YAML, so keep one before you edit:
+
+1. Open the dashboard, then **Edit dashboard → ⋮ → Raw configuration editor**.
+2. Copy everything into a file.
+3. To go back, install v7 again and paste the card's old YAML in the same editor.
+
 ### A List Shows a Trip on Every Day It Covers
 
 An event over several days had one row in a List, on its first day in view. It now has a row on
@@ -113,10 +126,7 @@ overlay:
 The editor opens a card from any earlier version without a word and without a change. The first
 change you make and save writes the whole card in v8's format, with `config_version: 8` and a block
 per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
-looks as it did. **v7 can't read a card saved this way** and
-shows a notice in its place, so copy your YAML from the dashboard's
-**Raw configuration editor** before you edit a card you may want to take back to v7. A card you never
-edit keeps its YAML, and both versions read it.
+looks as it did. v7 can't show a card saved this way; see [Before You Try v8](#before-you-try-v8).
 
 ## 🪪 Upgrading to Profiles in v7.2
 

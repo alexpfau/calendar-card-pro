@@ -245,6 +245,8 @@ agenda:
   every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
   and a button such as **Show All 12** lists the rest.
+- **Lines in your YAML that no page of the editor shows stay**, on the card and under `overlay:`, such
+  as `agenda → summary` or an option the editor doesn't know.
 - **Whether events can be changed is not part of the look.** **Allow Editing Events** and **Allow
   Deleting Events** keep your card's values, including any set for full size, so a shared screen
   that cannot delete events still cannot after **Apply**.
@@ -480,12 +482,17 @@ Private** sets `private: true` on that calendar as one undo step; see
 
 ::: details What the First Save Keeps & Leaves Out
 
-- Every option you wrote stays, including one set to its default, such as `show_month: true`. It
+- Every line you wrote stays as you wrote it, including one set to its default, such as
+  `show_month: true`, one left empty, and one the card can't use, such as `axis_width: 4rem`. It
   keeps its place where that means the same in v8, and moves into its layout's block where it was
   written under `list:` or `column:`.
 - Comments go, as with every card Home Assistant's visual editors save.
-- What the card never drew goes too: [deprecated options](#deprecated-options), a value the card
-  can't read, such as `axis_width: 4rem`, an empty block, and an entry naming no calendar.
+- What the card never drew goes too, without a notice:
+  - [deprecated options](#deprecated-options)
+  - an entry naming no calendar or to-do list
+  - a `weather:` block with no entity to draw from
+  - a line under `overlay:` that full size never reads, such as `todo_lists`
+  - an older line that says something else than a v8 line on the same card, where the v8 line counts
 - Later saves remove a line you wrote only when you change that option. Setting an option back to
   its default in the editor removes the line, except where the default a layout inherits is another
   one.

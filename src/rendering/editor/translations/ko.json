@@ -1197,7 +1197,7 @@
   "setting.about": "{label} 정보",
   "color.emerald": "에메랄드",
   "view": "시작 레이아웃",
-  "view.aliases": "카드 표시, 표시 방식, 보기 방식, 기본 레이아웃",
+  "view.aliases": "카드 표시, 표시 방식, 보기 방식, 기본 레이아웃, 열",
   "view.option.month.label": "월",
   "view.option.month.description": "한 달 전체, 한 주에 한 줄",
   "view.option.todos.label": "할 일",

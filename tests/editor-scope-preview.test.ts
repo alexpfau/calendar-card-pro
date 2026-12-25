@@ -28,7 +28,8 @@ function fakeCard(): FakeCard {
   card.calls = [];
   // By page, as these tests write a card.
   card.setConfig = (config) => {
-    const pages = pagesOf(config as Record<string, unknown>)!;
+    const given = config as Record<string, unknown>;
+    const pages = given.config_version === 8 ? pagesOf(given)! : { ...given };
     delete pages.config_version;
     card.calls.push(pages);
   };

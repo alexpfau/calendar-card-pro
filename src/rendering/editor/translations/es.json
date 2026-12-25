@@ -296,7 +296,7 @@
   "gate.needs.calendar": "un calendario en la tarjeta",
   "gate.needs.no_todo_list": "una tarjeta sin listas de tareas",
   "view": "Diseño inicial",
-  "view.aliases": "la tarjeta muestra, vista, disposición",
+  "view.aliases": "la tarjeta muestra, vista, disposición, Columnas",
   "layouts.agenda": "Agenda",
   "view.option.list.label": "Lista",
   "view.option.list.description": "Días apilados, uno por fila",

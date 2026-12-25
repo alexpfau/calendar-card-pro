@@ -275,7 +275,7 @@
   "gate.needs.calendar": "un calendario nella scheda",
   "gate.needs.no_todo_list": "una scheda senza liste di attività",
   "view": "Layout iniziale",
-  "view.aliases": "La scheda mostra",
+  "view.aliases": "La scheda mostra, Colonne",
   "layouts.agenda": "Agenda",
   "view.option.list.label": "Lista",
   "view.option.list.description": "Giorni impilati, uno per riga",

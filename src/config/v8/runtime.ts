@@ -22,7 +22,7 @@ import {
   viewOf,
 } from './layouts';
 import { type Raw, kindOf, layoutModes, nearest, readStarts } from './resolve';
-import type { Layout } from './types';
+import type { Layout, View } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
@@ -84,21 +84,35 @@ const drawnBy = (config: Raw, layout: Layout) =>
   viewOf({ layout, mode: layoutModes(config, layout).opens });
 
 /**
- * The layouts a card offers as `toolbar.view_switcher_layouts` has always named them, or undefined
- * where that is every one: Agenda as List and Columns, as far as its modes are offered, the one it
- * opens in first, since To-dos leads back to the first the list names.
+ * Views as `toolbar.view_switcher_layouts` has always named them: Agenda as List and Columns, as far
+ * as its modes are offered, the one it opens in first, since To-dos leads back to the first the list
+ * names. One nothing draws yet is left out.
+ *
+ * @param config - A configuration in v8's shape: the card's, or full size's
+ * @param views - Members of `views`
+ * @returns The names, each once
  */
-function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
-  const { ordered } = readStarts(config, kind);
+export function namedLayouts(config: Raw, views: ReadonlyArray<View>): Types.SwitcherEntry[] {
   const { opens, offered } = layoutModes(config, 'agenda');
   const agenda = [opens, ...offered]
     .map((mode) => viewOf({ layout: 'agenda', mode }))
     .filter((view) => view !== undefined);
-  const layouts = new Set<unknown>(
-    ordered.flatMap((view) =>
-      view === 'agenda' ? agenda : view === 'todos' ? [view] : (drawnBy(config, view) ?? []),
+  return [
+    ...new Set(
+      views.flatMap((view): Types.SwitcherEntry[] =>
+        view === 'agenda'
+          ? agenda
+          : view === 'todos'
+            ? [view]
+            : [drawnBy(config, view) ?? []].flat(),
+      ),
     ),
-  );
+  ];
+}
+
+/** The layouts a card offers in those names, or undefined where that is every one. */
+function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
+  const layouts = new Set<unknown>(namedLayouts(config, readStarts(config, kind).ordered));
   const every =
     VIEWS.every((view) => layouts.has(view)) && (kind === 'none' || layouts.has('todos'));
   return every && !(config.view === 'todos' && [...layouts][0] !== 'list')

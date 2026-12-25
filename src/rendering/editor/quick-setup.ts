@@ -21,8 +21,9 @@
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
 import * as Days from './calendar-days';
-import { HELD, holdsLayoutLines } from './layout-lines';
+import { HELD, holdsLayoutLines, otherLines, settled } from './layout-lines';
 import * as Profiles from './profiles';
+import * as Routing from './routing';
 import { gridBand } from './split-review';
 import { type Story, type StoryId, storyById } from './stories';
 import * as Synthetic from './synthetic';
@@ -513,11 +514,6 @@ export function buildQuickSetupConfig(
   for (const [key, value] of Object.entries(opening)) {
     if (key !== 'type' && !ownedByCard(key)) desired[key] = structuredClone(value);
   }
-  // A story replaces what the layouts' pages show. Year has none yet, so it stays as written.
-  const held = opening[HELD];
-  if (Helpers.isConfigBlock(held) && held.year !== undefined) {
-    desired[HELD] = { year: structuredClone(held.year) };
-  }
   carryTodoChoices(opening, desired);
   nestCalendars(
     opening,
@@ -525,8 +521,71 @@ export function buildQuickSetupConfig(
     new Set(storyColors(opening, answers).map(({ calendar }) => calendar)),
   );
 
-  const merged = { ...Config.DEFAULT_CONFIG, ...desired } as unknown as Types.Config;
-  return Value.toStoredConfig(merged, new Set(Object.keys(desired)), desired);
+  const whole = withUnshown(opening, desired);
+  const merged = { ...Config.DEFAULT_CONFIG, ...whole } as unknown as Types.Config;
+  return Value.toStoredConfig(merged, new Set(Object.keys(whole)), whole);
+}
+
+/**
+ * The lines a story may replace, on the card and under `overlay:`: those of the card's own options.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @returns The lines, each with its group, in the order Stored Settings lists them
+ */
+function ownedLines(
+  opening: Readonly<Record<string, unknown>>,
+): Array<{ readonly line: AuditLine; readonly group: AuditGroup }> {
+  return auditGroups({
+    raw: opening,
+    config: { ...Config.DEFAULT_CONFIG, ...opening } as unknown as Types.Config,
+    entryKeys: [],
+  })
+    .filter((group) => REPLACED_GROUPS.has(group.kind))
+    .flatMap((group) => group.lines.map((line) => ({ line, group })))
+    .filter(({ line: { path } }) => {
+      if (path[0] === 'entities' || !ownedByCard(path[0])) return false;
+      // The card picker's own annotations go without a word.
+      return path[0] === HELD || !path[0].startsWith('_');
+    });
+}
+
+/** Whether a page of the editor shows a line, so a story that sets another look replaces it. */
+const isShown = (line: AuditLine): boolean =>
+  line.field !== undefined || line.page !== undefined || line.alsoForFullSize?.field !== undefined;
+
+/**
+ * What a story built, with the lines of the card no page shows as they were: those of a mode without
+ * a page, and those the editor doesn't know. What a layout opens in and offers is the story's to
+ * say, and so is a mode it opens, whose lines a page then shows; the review lists each of those that
+ * goes ({@link replacements}).
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param built - What the story, the answers and the user's keys make
+ * @returns The configuration, a new object
+ */
+function withUnshown(
+  opening: Readonly<Record<string, unknown>>,
+  built: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const starts = (path: ReadonlyArray<string>) => ['mode', 'modes'].includes(path[path.length - 1]);
+  const kept = ownedLines(opening)
+    .map(({ line }) => line)
+    .filter((line) => !isShown(line) && !starts(line.path))
+    .filter(({ path }) => valueAt(built, path) === undefined);
+  const lay = (lines: ReadonlyArray<AuditLine>) =>
+    lines.reduce<Record<string, unknown>>(
+      (config, { path, value }) =>
+        Routing.writePath(config, path.slice(0, -1), path[path.length - 1], structuredClone(value)),
+      { ...built },
+    );
+  // A line of the mode the story opens would be that page's now, over what the story sets there.
+  const read = settled(lay(kept));
+  const full = Helpers.isConfigBlock(read.overlay) ? read.overlay : {};
+  const others = new Set([
+    ...otherLines(read).map(({ path }) => path.join('.')),
+    ...otherLines(full, read).map(({ path }) => ['overlay', ...path].join('.')),
+  ]);
+  return lay(kept.filter(({ path }) => !path.includes(HELD) || others.has(path.join('.'))));
 }
 
 /**
@@ -880,6 +939,7 @@ const REPLACED_GROUPS: ReadonlySet<AuditGroup['kind']> = new Set([
   'agenda',
   'layout',
   'full_size',
+  'kept',
 ]);
 
 /** One setting Apply replaces: the card's line as it was, and what Apply leaves there. */
@@ -892,10 +952,11 @@ export interface Replacement {
 }
 
 /**
- * The settings Apply replaces on a card that has some: each line the card stores for a control of
- * its own, at its top level (whole-card or shared), in a layout's block or in `overlay:`, that the built configuration holds otherwise
- * or not at all. Calendars keep their own settings, and Home Assistant's lines stay, so neither is
- * listed; the card's type, version and calendar list are no setting.
+ * The settings Apply replaces on a card that has some: every line of the card's own options, at its
+ * top level (whole-card or shared), in a layout's block or in `overlay:`, that the built
+ * configuration holds otherwise or not at all, so nothing goes that isn't listed. Calendars keep
+ * their own settings, and Home Assistant's lines stay, so neither is listed; the card's type,
+ * version and calendar list are no setting.
  *
  * @param opening - The configuration as Quick Setup found it, as the YAML holds it
  * @param built - What Apply writes
@@ -905,25 +966,9 @@ export function replacements(
   opening: Readonly<Record<string, unknown>>,
   built: Readonly<Record<string, unknown>>,
 ): Replacement[] {
-  const groups = auditGroups({
-    raw: opening,
-    config: { ...Config.DEFAULT_CONFIG, ...opening } as unknown as Types.Config,
-    entryKeys: [],
-  });
-  const replaced: Replacement[] = [];
-  for (const group of groups) {
-    // The full-size card's own settings too: Apply writes `overlay:` anew, keeping only the lines
-    // `keptOptions` keeps. Calendars and to-do lists keep their own, so neither is listed.
-    if (!REPLACED_GROUPS.has(group.kind)) continue;
-    for (const line of group.lines) {
-      if (line.field === undefined && line.page === undefined) continue;
-      const next = valueAt(built, line.path);
-      if (!Value.equalConfigs({ value: line.value }, { value: next })) {
-        replaced.push({ line, group, next });
-      }
-    }
-  }
-  return replaced;
+  return ownedLines(opening)
+    .map(({ line, group }) => ({ line, group, next: valueAt(built, line.path) }))
+    .filter(({ line, next }) => !Value.equalConfigs({ value: line.value }, { value: next }));
 }
 
 /**

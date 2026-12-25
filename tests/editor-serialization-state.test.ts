@@ -73,10 +73,11 @@ describe.each(['list', 'column', 'grid', 'month'] as const)(
 );
 
 it.each([false, true])(
-  'retains an explicit divergent Grid default (echo=%s)',
+  'keeps Grid’s own default where it is set over a line for the whole card (echo=%s)',
   async (echo) => {
     const { editor, reports } = await mount({
       view: 'grid',
+      event_font_size: '16px',
       time_grid: { event_font_size: '18px' },
     });
     await changeField(editor, 'events:event_font_size', '12px');
