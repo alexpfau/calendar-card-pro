@@ -68,6 +68,9 @@ agenda:
 already ended. A press opens the whole day in a panel. A day whose events are all over stays on the
 card and reads "3 ended" instead.
 
+A press on the date [opens the day](/features/actions#opening-a-day) with its hours, and with Back
+to the summary.
+
 Each event and to-do is pressed on its own, as everywhere on the card, and opens its
 [details](/features/actions#event-details) unless `event_tap_action` says otherwise.
 
