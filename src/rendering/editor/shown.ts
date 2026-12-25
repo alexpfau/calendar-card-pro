@@ -126,18 +126,10 @@ export function stateFacts(
     case 'full-size-default':
       facts.push({ kind: 'source', text: t('state.full_size_default') });
       break;
-    case 'layout-default':
-      if (words.ignored !== undefined) {
-        facts.push({
-          kind: 'layout',
-          view: words.view,
-          text: interpolate(t('state.ignored'), {
-            layout: layout(words.view),
-            value: word(words.ignored),
-          }),
-        });
-      }
+    case 'from-agenda':
+      facts.push({ kind: 'source', text: t('state.from_agenda') });
       break;
+    case 'layout-default':
     case undefined:
       break;
   }
@@ -171,7 +163,7 @@ export function stateFacts(
 
 /**
  * The one word a search result says about a setting's state, as its facts do: "Set", "Whole Card",
- * "From All Layouts", "From the Card", "Set for Full Size", "Full-Size Default", or nothing at the
+ * "From Layout Defaults", "From Agenda", "From the Card", "Set for Full Size", "Full-Size Default", or nothing at the
  * default.
  *
  * @param state - What `plan.ts` › `stateOf` found
@@ -193,6 +185,8 @@ export function stateText(state: StateWords | undefined, t: Translate): string |
       return words.stored ? t('state.set') : t('state.whole_card');
     case 'from-all-layouts':
       return t('state.from_all_layouts');
+    case 'from-agenda':
+      return t('state.from_agenda');
     case 'follows-card':
       return t('state.from_card');
     case 'set-full-size':

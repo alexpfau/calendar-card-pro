@@ -81,7 +81,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.general': 'General',
   'heading.todo_text': 'To-do Text',
   'heading.todo_text.helper':
-    'The size of each to-do’s title, of its due time and notes, and whether hours get two digits, in the To-dos view.',
+    'The size of each to-do’s title, of its due time and notes, and whether hours get two digits, in the To-do view.',
   'heading.date': 'Date',
   'heading.forecast': 'Forecast',
   'heading.taps': 'Taps',
@@ -111,6 +111,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.none': 'No Stored Settings',
   'audit.whole_note': 'One value for every layout.',
   'audit.all_layouts_note': 'Every layout uses these unless it has its own.',
+  'audit.agenda_note': 'List and Day Cards use these unless one has its own.',
   'audit.reset_all': 'Reset All in {layout}',
   'audit.reset_all_done': 'Reset every value stored for {layout}.',
   'audit.change_here': 'Change Here',
@@ -253,8 +254,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The Sidebar Button's row on the To-dos page while the toolbar it sits in is hidden.
   'state.toolbar_off': 'Toolbar off',
   // Under a Grid setting while Layout Defaults stores a value Grid's own default overrides.
-  'state.ignored': "Uses {layout}'s Default, Not {value} From Layout Defaults",
   'state.from_all_layouts': 'From Layout Defaults',
+  // On List's and Day Cards' pages, a value the YAML writes for all of Agenda.
+  'state.from_agenda': 'From Agenda',
   // Under a setting some layout draws nothing for: "Not in Grid". A whole-card one says it on
   // every page, a per-layout one on Layout Defaults.
   'state.not_in': 'Not in {layouts}',
@@ -277,7 +279,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.layout_own': '{layout} Has Its Own: {value}',
   'state.layout_default': '{layout} Default: {value}',
   // Under Start Date on Month's page, where Month reads the stored start date as Today: what the
-  // other layouts start on, "Start of Week in List, Columns, and Grid".
+  // other layouts start on, "Start of Week in List, Day Cards, and Grid".
   'state.start_date_layouts': '{value} in {layouts}',
   'state.set_on_calendars': 'Set on Calendars:',
   // The button under a stored field. Reset keeps the setting on the page and names the value it
@@ -301,6 +303,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A value the YAML holds for a setting a gate withholds; the gate line above it says why.
   'inactive.line': 'Stored but not in use: {label} ({value})',
   'inactive.line_top': 'Stored but not in use: {label} ({value}), from Layout Defaults',
+  'inactive.line_agenda': 'Stored but not in use: {label} ({value}), from Agenda',
+  'inactive.line_agenda_bare': 'Stored but not in use: {label}, from Agenda',
   'inactive.line_bare': 'Stored but not in use: {label}',
   'inactive.line_top_bare': 'Stored but not in use: {label}, from Layout Defaults',
   // The preference under More, remembered in this browser (`prefs.ts`).
@@ -331,8 +335,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'history.paste': 'Paste Settings Into {name}',
   'history.move': 'Move {name}',
   'history.apply': 'Apply {story}',
-  'history.upgrade': 'Upgrade This Card',
-  'history.upgrade_share': 'Use Upgraded Settings for Every Layout',
   'history.add': 'Add {name}',
   // Pick From Preview, beside Undo and Redo while Home Assistant's dialog shows the card: its
   // button, the line that says a pick is on (Click where there is a pointer to hover, Tap on a
@@ -498,28 +500,25 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The overview's frame heading as well, over a group with no visible label of its own.
   view: 'Starting Layout',
   // Its name before v6.
-  'view.aliases': 'card displays',
+  'view.aliases': 'card displays, columns',
+  // Agenda holds two of the layouts below, List and Day Cards, which its rows are named with.
+  'layouts.agenda': 'Agenda',
   'view.option.list.label': 'List',
   'view.option.list.description': 'Days stacked, one per row',
-  'view.option.column.label': 'Columns',
+  'view.option.column.label': 'Day Cards',
   'view.option.column.description': 'Days side by side',
   'view.option.grid.label': 'Grid',
   'view.option.grid.description': 'Days side by side on an hour axis',
   'view.option.month.label': 'Month',
   'view.option.month.description': 'A whole month, a row per week',
-  // On a card with to-do lists and a calendar: the To-dos view, a sibling of the layouts in the
+  // On a card with to-do lists and a calendar: the To-do view, a sibling of the layouts in the
   // Layouts block and the switcher, never a layout of its own.
-  'view.option.todos.label': 'To-dos',
+  'view.option.todos.label': 'To-do',
   'view.option.todos.description': 'Every to-do list, to work through',
   'view.helper':
-    'When space is tight, Columns and Grid give up columns or fall back to List, with List’s own settings, and Month draws the Narrow Month.',
+    'When space is tight, Day Cards and Grid give up columns or fall back to List, with List’s own settings, and Month draws the Narrow Month.',
   'value_source.card': 'Applies to the whole card.',
   'value_source.reset': 'Reset {option}',
-  'grid_reconciliation.title': 'Existing Values Kept for Grid',
-  'grid_reconciliation.message':
-    'Grid kept your existing values for: {options}. Use Reset in Grid to use its default for an option.',
-  'grid_reconciliation.dismiss': 'Dismiss',
-  'grid_reconciliation.see': 'See What Grid Keeps',
 
   // --- Misplaced options (backlog item 192) -----------------------------------
   //
@@ -624,20 +623,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.next': 'Next',
   'quick_setup.cancel': 'Cancel',
   'quick_setup.apply': 'Apply',
-  'upgrade.title': 'Upgraded.',
-  'upgrade.list': '{options} now apply to List, as before. The card looks the same.',
-  'upgrade.list_one': '{options} now applies to List, as before. The card looks the same.',
-  'upgrade.shared': '{options} now apply to every layout, unless a layout has its own.',
-  'upgrade.shared_one': '{options} now applies to every layout, unless a layout has its own.',
-  'upgrade.same': 'The card looks the same.',
-  'upgrade.weather':
-    'Weather is now set per layout: List, Columns and Grid keep what the card showed, and Month is off.',
-  'upgrade.weather_some':
-    'Weather is now set per layout: the top-level weather options now apply to {layouts}.',
-  'upgrade.weather_none': 'Weather is now set per layout.',
-  'upgrade.weather_dropped': 'Lines the card ignored are gone: {lines}.',
-  'upgrade.share': 'Use Them for Every Layout',
-  'upgrade.share_one': 'Use It for Every Layout',
   // A calendar's show_location or show_description false keeps the field out of the agenda, and
   // no longer out of an event's details, which only Private does (`hidden-details.ts`).
   'upgrade.details_title': 'Event details changed.',
@@ -652,9 +637,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'config_migration.future_title': 'This Card Uses a Newer Configuration',
   'config_migration.future_message':
     'This editor supports configuration version {current}, but the card uses version {version}. Update Calendar Card Pro before editing it.',
-  'config_migration.invalid_title': 'Configuration Version Is Invalid',
-  'config_migration.invalid_message':
-    'The card has an invalid configuration version ({value}). Correct it in YAML before using the visual editor.',
 
   // --- Width table ----------------------------------------------------------
   'width_table.title': 'This card renders',
@@ -698,7 +680,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
 
   // --- Spacing --------------------------------------------------------------
   day_spacing: 'Day Spacing',
-  'day_spacing.helper': 'Gap between days. In column layout this is the gutter between columns.',
+  'day_spacing.helper': 'Gap between days. In Day Cards this is the gutter between columns.',
   event_gap: 'Event Gap',
   'event_gap.helper': 'Zero joins a day’s events into one block.',
   event_spacing: 'Event Spacing',
@@ -796,11 +778,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.edit_row': 'Edit {row}',
   'profiles.private_named': '{name}, private',
   'profiles.summary.empty': 'No calendars or lists',
-  'profiles.upgrade':
-    'This card was written in an older format. It looks the same, and Save writes the new one.',
-  'profiles.upgrade.link': 'What Changed',
-  'profiles.upgrade.left_out':
-    'Saving leaves out what drew nothing on this card: {items}. Copy it from the YAML first if you need it.',
   'profiles.move_to': 'Move To…',
   // Named by the words it shows first, as the strip's other moves are (`strip.move_top`).
   'profiles.move_to_named': 'Move To…: {name}',
@@ -1076,7 +1053,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Takes the list off the card while it has no open to-dos. It stays in the filter and in Completed, + still offers it, and its first new to-do brings it back.',
   'todo_list.show_in_calendar': 'Show on Calendar Days',
   'todo_list.show_in_calendar.helper':
-    'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-dos view.',
+    'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-do view.',
   // Under Show on Calendar Days while a layout draws lanes and the list has none.
   'todo_list.show_in_calendar.needs_lane':
     'Needs a lane to show in {layouts}. Choose one under its profile’s Lane.',
@@ -1096,18 +1073,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.facts_note': 'Set by its integration.',
   // What a card with lists can need saying (spec §18.6).
   'hint.todos_not_in_switcher':
-    'To-dos isn’t in the layout switcher, so this card has no To-dos view. Undated to-dos then show only in the sidebar, which needs a wide card.',
-  'hint.add_todos_to_switcher': 'Add To-dos to Switcher',
-  'hint.todos_added_to_switcher': 'Added To-dos to the layout switcher.',
-  // Under Offered On's Full Size Only, where the card opened full size offers no To-dos view
-  // either: nothing opens it, with the settings that would as buttons, or its own switcher leaves
-  // To-dos out.
+    'To-do isn’t in the layout switcher, so this card has no To-do view. Undated to-dos then show only in the sidebar, which needs a wide card.',
+  'hint.add_todos_to_switcher': 'Add To-do to Switcher',
+  'hint.todos_added_to_switcher': 'Added To-do to the layout switcher.',
+  // Under Offered On's Full Size Only, where nothing opens the card full size, with the settings
+  // that would as buttons.
   'hint.todos_full_size_unopened':
-    'Offered On keeps the To-dos view for the card opened full size, and nothing opens the card full size, so it has no To-dos view. Undated to-dos then show only in the sidebar, which needs a wide card.',
-  'hint.todos_not_in_full_size_switcher':
-    'Offered On keeps the To-dos view for the card opened full size, and To-dos isn’t in its layout switcher, so the card has no To-dos view. Undated to-dos then show only in the sidebar, which needs a wide card.',
-  'hint.add_todos_to_full_size_switcher': 'Add To-dos to Full-Size Switcher',
-  'hint.todos_added_to_full_size_switcher': 'Added To-dos to the full-size layout switcher.',
+    'Offered On keeps the To-do view for the card opened full size, and nothing opens the card full size, so it has no To-do view. Undated to-dos then show only in the sidebar, which needs a wide card.',
   'hint.todos_lock_invalid':
     '{setting} is written as {value}, which isn’t on or off, so it reads as on.',
   'hint.todos_read_only_version':
@@ -1174,8 +1146,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // layout the card opens in is always offered, and a switcher of one layout is not drawn.
   'chip.kept_starting': 'Starting Layout',
   'chip.kept_second': 'Switcher Needs Two',
-  // Why the card's To-dos checkbox stays unchecked: Offered On keeps the view for full size.
-  'chip.kept_full_size': 'Full Size Only',
   // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',
@@ -1926,11 +1896,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
   // A second line under Calendar Filter's forms on a card with to-do lists.
   'toolbar.legend.helper_todos':
-    'Also hides to-do lists, in the To-dos view too, where the filter is always a menu.',
+    'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
   // The to-do sidebar's button, first in the toolbar on a card with to-do lists.
   'toolbar.todos': 'Sidebar Button',
   'toolbar.todos.helper':
-    'Shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough.',
+    'Shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough.',
   'toolbar.todos.aliases': 'sidebar, side panel, dock, rail',
   'toolbar.legend.option.off.label': 'Off',
   'toolbar.legend.option.menu.label': 'Menu',
@@ -1940,7 +1910,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overlay.view.helper': 'The others are a press away on its toolbar.',
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
-    'In List, Columns and Grid. Where fewer fit, Columns and Grid show as many as fit.',
+    'In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
   // How large it is drawn: a panel over the dimmed dashboard, or the whole screen edge to edge.
   'overlay.size': 'Size',
   'overlay.size.helper':
@@ -1965,7 +1935,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.controls.hint': 'Pressed controls show in the toolbar. Search needs Date Navigation.',
   // After it on a card with to-do lists, or in its place on one with lists alone.
   'toolbar.controls.hint_todos':
-    'Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+    'Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
   'toolbar.controls.add_event': 'Add Event',
   'toolbar.controls.reset': 'Reset',
   'toolbar.controls.refresh': 'Refresh',
@@ -1999,17 +1969,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   //
   // The To-dos page, which only a card with to-do lists has: how the sidebar starts, how to-dos show on
   // calendar days, and who can change them (spec §18.3).
-  'page.todos': 'To-dos',
-  'page.todos.description': 'Sidebar, To-dos view, calendar days and changing to-dos',
+  'page.todos': 'To-do',
+  'page.todos.description': 'Sidebar, To-do view, calendar days and changing to-dos',
   'page.todos.aliases': 'task, tasks, reminder, reminders, checklist, chores, errands, to-do view',
   'heading.todos_sidebar': 'Sidebar',
-  'heading.todos_view': 'To-dos View',
+  'heading.todos_view': 'To-do View',
   'heading.todos_text_spacing': 'Text & Spacing',
   'heading.todos_in_calendar': 'In the Calendar',
   'heading.todos_changing': 'Changing To-dos',
   'todos.sidebar': 'Sidebar',
   'todos.sidebar.helper':
-    'Beside the calendar, and as the To-dos view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px and beside Columns or Grid where they would drop below three days; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
+    'Beside the calendar, and as the To-do view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px and beside Day Cards or Grid where they would drop below three days; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
   'todos.sidebar.option.auto.label': 'Automatic',
   'todos.sidebar.option.open.label': 'Open',
   'todos.sidebar.option.closed.label': 'Closed',
@@ -2034,7 +2004,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Automatic scales the sidebar from 256 to 320 pixels. Enter a width to set the card’s default. Resizing on the dashboard applies only in that browser.',
   'todos.view_in': 'Offered On',
   'todos.view_in.helper':
-    'Full Size Only keeps the To-dos view, and To-dos in the switcher, for the card opened full size. The card itself then shows its to-dos on its days and in the sidebar.',
+    'Full Size Only keeps the To-do view, and To-do in the switcher, for the card opened full size. The card itself then shows its to-dos on its days and in the sidebar.',
   'todos.view_in.option.card.label': 'Card & Full Size',
   'todos.view_in.option.full_size.label': 'Full Size Only',
   'todos.view_in.aliases': 'small card, compact card, overlay, to-dos entry',
@@ -2044,7 +2014,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.all_min_rows.aliases': 'max items, limit, how many, compact',
   'todos.sidebar_density': 'Density',
   'todos.sidebar_density.helper':
-    'Default fits the room around your lists; Compact fits more to-dos with smaller text. Both set the sidebar and the To-dos view’s list rail.',
+    'Default fits the room around your lists; Compact fits more to-dos with smaller text. Both set the sidebar and the To-do view’s list rail.',
   'todos.sidebar_density.option.default.label': 'Default',
   'todos.sidebar_density.option.compact.label': 'Compact',
   'todos.sidebar_density.aliases': 'dense, spacing, zoom, smaller, fit more',
@@ -2081,7 +2051,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.default_sort.option.custom.label': 'Custom Order',
   'todos.show_notes': 'Show Notes',
   'todos.show_notes.helper':
-    'A to-do’s notes show under its title in the To-dos view, up to eight lines.',
+    'A to-do’s notes show under its title in the To-do view, up to eight lines.',
   'todos.show_notes.aliases': 'description, details',
   'todos.allow_edit': 'Allow Editing To-dos',
   'todos.allow_edit.helper':
@@ -2309,7 +2279,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'show_time_left.helper': 'Such as “47 min left”, on an event that has started.',
   show_progress_bar: 'Show Progress Bar',
   'show_progress_bar.helper':
-    'In List and Columns, an event lasting a day or longer shows a day counter, such as “Day 2 of 3”, instead.',
+    'In List and Day Cards, an event lasting a day or longer shows a day counter, such as “Day 2 of 3”, instead.',
   show_now_indicator: 'Show Now Indicator',
   'show_now_indicator.helper':
     'Puts a green “Now” before the time of events that are happening right now and are shorter than a full day.',
@@ -2385,7 +2355,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'weather.event.helper': "The forecast for each event's own start time.",
   'event.show_conditions': 'Show Conditions Beside Events',
   'event.show_conditions.helper':
-    'On a line of its own, as in Columns and Grid, the icon always shows and this adds the condition in words.',
+    'On a line of its own, as in Day Cards and Grid, the icon always shows and this adds the condition in words.',
   'event.show_temp': 'Show Temperature',
   'event.show_uv_index': 'Show UV Index Beside Events',
   'event.uv_index_threshold': 'UV Index Threshold Beside Events',
@@ -2395,7 +2365,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'For an all-day event, or one further ahead than the hourly forecast reaches.',
   // List's; Columns and Grid always draw it so.
   'event.own_line': 'On a Line of Its Own',
-  'event.own_line.helper': 'Under the time, as in Columns and Grid.',
+  'event.own_line.helper': 'Under the time, as in Day Cards and Grid.',
   'event.icon_size': 'Icon Size Beside Events',
   'event.font_size': 'Font Size Beside Events',
   'event.color': 'Color Beside Events',
@@ -2493,8 +2463,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Phrased as what the option *does* apply to, never as "this does nothing".
   // A column card renders as a list on a card too narrow for its fewest columns, so a
   // list-only option on a column card is still the live control for what that card shows there.
-  'scope.column_list_only':
-    'Applies to the list and column layouts, not to the time grid or the month.',
+  'scope.column_list_only': 'Applies to List and Day Cards, not to Grid or Month.',
   'scope.column_list_only.split_multiday_events':
     'Grid and Month derive daily coverage themselves. All-day events span the days they ' +
     'cover; timed events are drawn on each day they touch.',
@@ -2509,7 +2478,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'scope.grid_list_only': 'Applies to the list and time grid layouts.',
   'scope.list_only': 'Applies to the list layout, which this card also uses on narrow screens.',
   'scope.list_only.today_indicator_position':
-    'Applies to the list layout — column layout places the indicator for you.',
+    'Applies to List — Day Cards places the indicator for you.',
   'scope.list_only.compact_events_to_show':
     'Applies to the list layout. Capping events per card would empty columns rather ' +
     'than shorten the card.',

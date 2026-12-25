@@ -15,14 +15,13 @@ import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { STORY_GUIDES, readGuideCard } from './guide-config';
-import { CURRENT_CONFIG_VERSION, LAYERED_CONFIG_VERSION } from '../src/config/config';
 import {
   DEFAULT_CONFIG,
   DEPRECATED_CONFIG_MAP,
   DEPRECATED_ENTITY_CONFIG_MAP,
   normalizeEntities,
 } from '../src/config/config';
-import { migrate } from '../src/config/migrate';
+import { PROFILES_CONFIG_VERSION, migrate } from '../src/config/migrate';
 import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
 import { flattenProfiles, readProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
@@ -36,7 +35,6 @@ import {
   reachableViews,
   viewBlockFor,
 } from '../src/config/view';
-import { ambiguousRootKeys } from '../src/rendering/editor/value';
 import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
 import { hasOwn, isConfigBlock } from '../src/utils/helpers';
 
@@ -189,14 +187,6 @@ function problems(card: Card): string[] {
     });
   });
 
-  // Without a layered `config_version` a root key that a view defaults differently makes the
-  // editor migrate a card the reader has just pasted.
-  const ambiguous = ambiguousRootKeys(card);
-  const version = card.config_version;
-  if (ambiguous.length > 0 && !(typeof version === 'number' && version >= LAYERED_CONFIG_VERSION)) {
-    out.push(`no config_version beside ${ambiguous.join(', ')}`);
-  }
-
   // A root value never reaches a view whose block carries its own default for that key, so
   // a page describing it as card-wide would be describing nothing in that view.
   const merged = buildConfig(card as unknown as Partial<Types.Config>);
@@ -261,7 +251,6 @@ describe('the Example Stories cards', () => {
         'month.time_position is not read there',
         'entities[0].hue is dropped',
         'deprecated entities[0].max_events_to_show',
-        'no config_version beside show_location',
         'show_location is shadowed in grid by its default',
       ].sort(),
     );
@@ -270,7 +259,7 @@ describe('the Example Stories cards', () => {
   it('trips the rules on what a planted card opens full size with, its `overlay:` block', () => {
     const planted: Card = {
       type: 'custom:calendar-card-pro',
-      config_version: CURRENT_CONFIG_VERSION,
+      config_version: PROFILES_CONFIG_VERSION,
       toolbar: { show: true, overlay: true },
       overlay: {
         view: 'month',
@@ -290,7 +279,7 @@ describe('the Example Stories cards', () => {
   it('accepts a to-do story while still catching misspelled to-do options', () => {
     const card = {
       type: 'custom:calendar-card-pro',
-      config_version: CURRENT_CONFIG_VERSION,
+      config_version: PROFILES_CONFIG_VERSION,
       todo_lists: [{ entity: 'todo.shopping', show_in_calendar: false }],
       todos: { sidebar: 'closed', show_notes: true },
     };
@@ -307,7 +296,7 @@ describe('the Example Stories cards', () => {
   it('rejects to-do options written inside overlay even when the opener has to-dos', () => {
     const card = {
       type: 'custom:calendar-card-pro',
-      config_version: CURRENT_CONFIG_VERSION,
+      config_version: PROFILES_CONFIG_VERSION,
       toolbar: { show: true, overlay: true },
       todo_lists: [{ entity: 'todo.anna' }],
       todos: { sidebar: 'open' },
@@ -327,7 +316,7 @@ describe('the Example Stories cards', () => {
     expect(
       problems({
         type: 'custom:calendar-card-pro',
-        config_version: CURRENT_CONFIG_VERSION,
+        config_version: PROFILES_CONFIG_VERSION,
         todo_lists: [{ entity: 'todo.shopping' }],
         todos,
       }),
@@ -345,8 +334,8 @@ describe('the Example Stories cards', () => {
         ? flattenProfiles(config.profiles, config.accent_color).todo_lists
         : normalizeTodoLists(config.todo_lists);
       expect(entities.length + lists.length).toBeGreaterThan(0);
-      // The current version, or the editor upgrades the card the reader has just pasted.
-      expect(config.config_version).toBe(CURRENT_CONFIG_VERSION);
+      // The pages print version 7's shape, which every later version reads as it is.
+      expect(config.config_version).toBe(PROFILES_CONFIG_VERSION);
       expect(problems(config)).toEqual([]);
       // What full size opens with is a card of its own, every layout a press away on its switcher.
       // A card-wide value a layout's own default shadows there is left alone: the page

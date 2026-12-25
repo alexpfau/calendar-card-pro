@@ -1,0 +1,920 @@
+/**
+ * v8's layouts as the editor holds them while its pages are one per view: List, Columns, Grid and
+ * Month.
+ *
+ * The YAML holds a block per layout with a block per mode (`config/v8/types.ts`). The editor's
+ * working form (`profiles.ts`) lays that out as it lays the profiles out: each page's own lines in
+ * the block its view has always read, `list`, `column`, `time_grid` and `month`, on the card and in
+ * `overlay`, and what the card opens in and offers as the starting layout, the switcher's list and
+ * Offered On. Beside them stands {@link HELD}, the layouts exactly as the YAML writes them.
+ *
+ * {@link toViews} reads the one from the other, and {@link toLayouts} writes a change back: it takes
+ * the YAML as held, looks for the lines that differ from what `toViews` would read there, and moves
+ * those alone, each to where it stood, or a new one to its page's place. So a line no page shows
+ * (`agenda.summary`, `year`, a value of Day's own) stays as it is, and a configuration nobody
+ * changed comes back as it was.
+ *
+ * A page's own line is not all that decides an option: a line for all of Agenda reaches List and
+ * Day Cards, and one for the whole card reaches every layout, over a layout's own default. What a
+ * layout draws is read through {@link drawn}, which asks the card's own rule (`config/v8/runtime.ts`).
+ *
+ * DOM-free. Nothing here changes what it is given.
+ */
+
+import { normalizeRootValue } from './normalize';
+import * as Config from '../../config/config';
+import { LINE_DEFAULT_KEYS } from '../../config/day-line';
+import type { TodoKind } from '../../config/todo-config';
+import { todoListIds } from '../../config/todo-config';
+import type * as Types from '../../config/types';
+import {
+  DAYS_FIT_KEYS,
+  LAYOUT_NAMES,
+  LIST_READS_FOR_AGENDA,
+  NARROW_CARD_KEYS,
+  OLD_BLOCKS,
+  type Place,
+  VIEW_NAMES,
+  isDisplayOption,
+  modesOf,
+  viewOf,
+} from '../../config/v8/layouts';
+import { composeFullSize } from '../../config/v8/overlay';
+import { type Raw, isWritten, layoutModes, nearest } from '../../config/v8/resolve';
+import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
+import { V8_CONFIG_VERSION } from '../../config/v8/shape';
+import type { Layout, Mode, View } from '../../config/v8/types';
+import {
+  type COLUMN_DEFAULTS,
+  type MONTH_DEFAULTS,
+  type TIME_GRID_DEFAULTS,
+  VIEW_BLOCKS,
+  VIEW_SCOPE,
+  layoutWeather,
+  resolveColumnOption,
+  resolveEffectiveConfig,
+  resolveMinDaysToShow,
+  resolveMonthOption,
+  resolveTimeGridOption,
+} from '../../config/view';
+import { VIEWS } from '../../config/views';
+import { hasOwn, isConfigBlock } from '../../utils/helpers';
+import { canonicalJson } from '../../utils/view-choice';
+
+/** The working form's member that keeps the layouts as the YAML writes them. Never written. */
+export const HELD = '_layouts';
+
+/** Where {@link HELD} keeps which options the card writes for every layout. */
+const WRITTEN = 'written';
+
+/**
+ * Whether the YAML writes anything for a layout, a line no page shows included.
+ *
+ * @param raw - The working form
+ * @returns `true` where it does
+ */
+export function holdsLayoutLines(raw: Raw): boolean {
+  return Object.keys(block(raw[HELD])).some((key) => key !== WRITTEN);
+}
+
+/**
+ * Whether a surface's switcher list only says which of Agenda's modes are offered: the YAML writes
+ * no list of views, so To-do is offered as soon as the card holds a list.
+ *
+ * @param surface - The card or `overlay` as the working form holds it
+ * @returns `true` where it does
+ */
+export const offersByModes = (surface: Raw): boolean =>
+  !Array.isArray(block(surface[HELD]).views) &&
+  Array.isArray(block(surface.toolbar).view_switcher_layouts);
+
+type Block = Record<string, unknown>;
+type Path = ReadonlyArray<string>;
+
+const block = (value: unknown): Block => (isConfigBlock(value) ? value : {});
+const same = (a: unknown, b: unknown) => a === b || canonicalJson(a) === canonicalJson(b);
+const isEmpty = (value: unknown) => isConfigBlock(value) && Object.keys(value).length === 0;
+const isView = (value: unknown): value is Types.EffectiveView =>
+  VIEWS.includes(value as Types.EffectiveView);
+
+/**
+ * The options List alone reads, which an older card wrote for every layout. No page but List's could
+ * show such a line, so it is List's own, and is changed and taken out where it stands.
+ */
+const LIST_ONLY: ReadonlyArray<string> = Object.keys(VIEW_SCOPE).filter(
+  (key) => VIEW_SCOPE[key].size === 1 && VIEW_SCOPE[key].has('list'),
+);
+
+/** What of a surface the layouts' lines are: what `HELD` keeps. */
+const LAYOUT_KEYS: ReadonlyArray<string> = ['view', 'views', ...LAYOUT_NAMES, ...LIST_ONLY];
+const VIEW_BLOCK_KEYS: ReadonlyArray<string> = VIEWS.map((view) => OLD_BLOCKS[view].key);
+
+const only = (from: Raw, keys: ReadonlyArray<string>): Block =>
+  Object.fromEntries(Object.entries(from).filter(([key]) => keys.includes(key)));
+const without = (from: Raw, keys: ReadonlyArray<string>): Block =>
+  Object.fromEntries(Object.entries(from).filter(([key]) => !keys.includes(key)));
+
+//-----------------------------------------------------------------------------
+// PATHS
+//-----------------------------------------------------------------------------
+
+function at(from: unknown, path: Path): unknown {
+  return path.reduce<unknown>((value, key) => block(value)[key], from);
+}
+
+function holds(from: unknown, path: Path): boolean {
+  const parent = at(from, path.slice(0, -1));
+  return isConfigBlock(parent) && hasOwn(parent, path[path.length - 1]);
+}
+
+/** A copy with a line written at a path, or taken out where there is no value, and blocks it empties. */
+function withLine(from: Raw, path: Path, value: unknown): Block {
+  const [key, ...rest] = path;
+  const out: Block = { ...from };
+  const inner =
+    rest.length === 0
+      ? value
+      : value === undefined && !isConfigBlock(out[key])
+        ? out[key]
+        : withLine(block(out[key]), rest, value);
+  if (inner === undefined || (value === undefined && isEmpty(inner))) delete out[key];
+  else out[key] = inner;
+  return out;
+}
+
+//-----------------------------------------------------------------------------
+// A PAGE'S OWN LINES
+//-----------------------------------------------------------------------------
+
+/** What a mode's or a layout's block holds that no page of today's four shows. */
+const UNSHOWN: ReadonlySet<string> = new Set([
+  'mode',
+  'modes',
+  'columns',
+  'arrange',
+  'lanes_switch',
+  'lane_headers',
+  'scroll',
+  'count',
+  'narrow_scroll',
+  ...LAYOUT_NAMES.flatMap((layout) => modesOf(layout) as ReadonlyArray<string>),
+]);
+
+const FIT: ReadonlyArray<string> = DAYS_FIT_KEYS;
+const NARROW: ReadonlyArray<string> = NARROW_CARD_KEYS;
+const LIST_READS: ReadonlyArray<string> = LIST_READS_FOR_AGENDA;
+
+/**
+ * Where a view's page writes an option that has no line of its own yet: in its mode's block, where
+ * a layout is shown as two pages or one mode alone reads the option, else for the layout.
+ *
+ * @param view - The page's view
+ * @param key - The option
+ * @returns Its path
+ */
+function homeOf(view: Types.EffectiveView, key: string): Path {
+  if (view === 'month') {
+    return NARROW.includes(key) ? ['month', 'day_list', key] : ['month', key];
+  }
+  if (view === 'grid') return FIT.includes(key) ? ['time_grid', 'days', key] : ['time_grid', key];
+  if (view === 'column') return ['agenda', 'day_cards', key];
+  return LIST_READS.includes(key) ? ['agenda', key] : ['agenda', 'list', key];
+}
+
+/** The blocks a view's own lines stand in, nearest first, and which of their keys are its. */
+function ownBlocks(
+  place: Place,
+  view: Types.EffectiveView,
+): Array<[Path, (key: string) => boolean]> {
+  const { layout, mode } = place;
+  if (view === 'column') return [[['agenda', 'day_cards'], () => true]];
+  if (view === 'list') {
+    return [
+      // List's height once its days stand in columns, which nothing draws yet.
+      [['agenda', 'list'], (key) => key !== 'narrow_card_height'],
+      [['agenda'], (key) => LIST_READS.includes(key)],
+      [[], (key) => LIST_ONLY.includes(key)],
+    ];
+  }
+  const { onlyKeys } = VIEW_BLOCKS[view]!;
+  const known = (key: string) =>
+    key === 'weather' || isDisplayOption(place, key) || onlyKeys.includes(key);
+  // Day is one day whatever it says, so the count its page shows is the other mode's.
+  const ofDays = (key: string) => mode === 'day' && key === 'days_to_show';
+  const apart: [Path, (key: string) => boolean] =
+    view === 'grid'
+      ? [['time_grid', 'days'], (key) => FIT.includes(key) || ofDays(key)]
+      : [['month', 'day_list'], (key) => NARROW.includes(key)];
+  return [
+    [[layout, mode], (key) => known(key) && key !== 'start' && !ofDays(key)],
+    apart,
+    [[layout], () => true],
+  ];
+}
+
+/**
+ * A view's own lines on a surface, each with where it stands: the nearest one of the blocks its
+ * page writes in, so what the page shows as its own is what decides there.
+ *
+ * @param surface - The card or `overlay`, in v8's shape
+ * @param drawn - What tells the mode the view draws: the surface itself, or full size composed
+ * @param view - The view
+ * @returns The lines' places by option
+ */
+function ownLines(surface: Raw, drawn: Raw, view: Types.EffectiveView): Map<string, Path> {
+  const lines = new Map<string, Path>();
+  for (const [path, takes] of ownBlocks(placeOf(drawn, view), view)) {
+    for (const key of Object.keys(block(at(surface, path)))) {
+      if (!UNSHOWN.has(key) && !lines.has(key) && takes(key)) lines.set(key, [...path, key]);
+    }
+  }
+  if (view === 'month') {
+    lines.delete('start');
+    lines.delete('weeks');
+    if (holds(surface, ['month', 'weeks', 'count']))
+      lines.set('weeks', ['month', 'weeks', 'count']);
+  }
+  return lines;
+}
+
+/**
+ * Month's start as its page shows it: the mode it opens in, where the surface says something of it,
+ * unwritten for the Day List, which no page opens in.
+ *
+ * @param own - The surface
+ * @param drawn - What it draws: itself, or full size composed
+ * @returns The start, or undefined where the surface leaves it as it is
+ */
+function startOf(own: Raw, drawn: Raw): string | undefined {
+  const mode = at(own, ['month', 'mode']);
+  if (mode === undefined && listOf(at(own, ['month', 'modes'])) === undefined) return undefined;
+  const { opens } = layoutModes(drawn, 'month');
+  if (opens === 'weeks') return 'week';
+  return opens === 'full_month' && mode === 'full_month' ? 'month' : undefined;
+}
+
+//-----------------------------------------------------------------------------
+// WHAT OPENS & WHAT IS OFFERED
+//-----------------------------------------------------------------------------
+
+const NEW_VIEW: Readonly<Record<string, View>> = {
+  list: 'agenda',
+  column: 'agenda',
+  grid: 'time_grid',
+  month: 'month',
+  todos: 'todos',
+};
+
+/** The mode that List or Columns is. */
+const MODE_OF = { list: 'list', column: 'day_cards' } as const;
+
+/** One surface with what tells it apart: full size takes a layout's `mode` and `modes` from the card. */
+interface Surface {
+  readonly own: Raw;
+  readonly drawn: Raw;
+  readonly full: boolean;
+}
+
+/** The layout a surface opens in, by its page, as the card reads it: undefined while unwritten. */
+function viewOfSurface({ own, drawn, full }: Surface): unknown {
+  if (own.view === 'todos') return own.view;
+  const opens = openingView(drawn);
+  return own.view === undefined && (full || opens === 'list') ? undefined : opens;
+}
+
+const listOf = (value: unknown): ReadonlyArray<unknown> | undefined =>
+  Array.isArray(value) ? (value as unknown[]) : undefined;
+
+/** The members of `views` a page has a checkbox for. */
+const isShown = (member: unknown): member is View =>
+  member !== 'year' && VIEW_NAMES.includes(member as View);
+
+/**
+ * The switcher's list as its checkboxes read it, in the author's order and the card's own names for
+ * it (`runtime.ts` › `namedLayouts`).
+ *
+ * @param surface - The surface
+ * @param mixed - Whether the card holds calendars and lists
+ * @returns The list, or undefined where nothing is written
+ */
+function switcherOf({ own, drawn }: Surface, mixed: boolean): string[] | undefined {
+  const views = listOf(own.views);
+  if (views === undefined && listOf(at(own, ['agenda', 'modes'])) === undefined) return undefined;
+  const every: ReadonlyArray<View> = mixed ? VIEW_NAMES : LAYOUT_NAMES;
+  return namedLayouts(drawn, (views ?? every).filter(isShown));
+}
+
+/**
+ * The layouts full size offers where `overlay` names none and the card's own modes of Agenda narrow
+ * them, which full size takes from the card.
+ *
+ * @param held - The card's layouts as the working form keeps them ({@link HELD})
+ * @param overlay - The card's `overlay`, as the working form holds it
+ * @returns The list, or undefined where every layout is offered or `overlay` says which
+ */
+export function inheritedLayouts(held: unknown, overlay: unknown): string[] | undefined {
+  const card = only(block(held), LAYOUT_KEYS);
+  if (listOf(at(card, ['agenda', 'modes'])) === undefined) return undefined;
+  if (at(overlay, ['toolbar', 'view_switcher_layouts']) !== undefined) return undefined;
+  const drawn = composed(card, only(block(block(overlay)[HELD]), LAYOUT_KEYS));
+  return switcherOf({ own: drawn, drawn, full: true }, false);
+}
+
+/** Whether To-dos is offered on a surface: a card that starts on it always offers it. */
+const offersTodos = (own: Raw) =>
+  own.view === 'todos' || (listOf(own.views)?.includes('todos') ?? true);
+
+/** What a surface's checkboxes and Offered On say. */
+interface Offers {
+  readonly list?: ReadonlyArray<string>;
+  /** Offered On's Full Size Only: the card leaves To-dos out and full size offers it. */
+  readonly fullOnly: boolean;
+}
+
+function offersOf(surface: Surface, overlay: Raw, mixed: boolean): Offers {
+  const list = switcherOf(surface, mixed);
+  const fullOnly =
+    !surface.full && mixed && !offersTodos(surface.own) && offersTodos({ ...overlay, view: '' });
+  // Offered On says that To-dos is left out, and every layout there is no list to say.
+  const every = fullOnly && VIEWS.every((view) => list?.includes(view));
+  return { list: every ? undefined : list, fullOnly };
+}
+
+//-----------------------------------------------------------------------------
+// THE YAML TO THE PAGES
+//-----------------------------------------------------------------------------
+
+const kindOf = (config: Raw): TodoKind => {
+  if (todoListIds(config.todo_lists).length === 0) return 'none';
+  return Array.isArray(config.entities) && config.entities.length > 0 ? 'mixed' : 'todo-only';
+};
+
+/** Full size as the card composes it, without who it shows, which says nothing of a layout. */
+const composed = (card: Raw, overlay: Raw): Raw =>
+  composeFullSize({ ...without(card, ['profiles', 'entities', 'todo_lists']), overlay });
+
+/** One surface's lines as its pages hold them. */
+function surfaceToViews(from: Raw, surface: Surface, overlay: Raw, mixed: boolean): Block {
+  const out: Block = {};
+  const views: Block = {};
+  for (const view of VIEWS) {
+    const lines = [...ownLines(surface.own, surface.drawn, view)];
+    const own: Block = Object.fromEntries(lines.map(([key, path]) => [key, at(surface.own, path)]));
+    const start = view === 'month' ? startOf(surface.own, surface.drawn) : undefined;
+    if (start !== undefined) own.start = start;
+    if (Object.keys(own).length > 0) views[OLD_BLOCKS[view].key] = own;
+  }
+  const opens = viewOfSurface(surface);
+  const { list, fullOnly } = offersOf(surface, overlay, mixed);
+  for (const [key, value] of Object.entries(from)) {
+    if (key === 'view') out.view = opens;
+    else if (key === 'agenda') Object.assign(out, only(views, ['list', 'column']));
+    else if (LIST_ONLY.includes(key)) Object.assign(out, only(views, ['list']));
+    else if (LAYOUT_KEYS.includes(key)) Object.assign(out, only(views, [key]));
+    else out[key] = value;
+  }
+  if (opens !== undefined) out.view = opens;
+  if (list !== undefined) out.toolbar = { ...block(out.toolbar), view_switcher_layouts: list };
+  if (fullOnly) out.todos = { ...block(out.todos), view_in: 'full_size' };
+  const held = only(from, LAYOUT_KEYS);
+  if (Object.keys(held).length > 0) out[HELD] = held;
+  return out;
+}
+
+/**
+ * A configuration's layouts as the editor's pages hold them.
+ *
+ * @param config - A configuration in v8's shape, its calendars and lists laid out flat
+ * @returns The working form; a new object
+ */
+export function toViews(config: Raw): Block {
+  const mixed = kindOf(config) === 'mixed';
+  const overlay = isConfigBlock(config.overlay) ? config.overlay : undefined;
+  const card: Surface = { own: config, drawn: config, full: false };
+  const out = surfaceToViews(config, card, overlay ?? {}, mixed);
+  if (overlay) {
+    const full: Surface = { own: overlay, drawn: composed(config, overlay), full: true };
+    out.overlay = surfaceToViews(overlay, full, {}, mixed);
+  }
+  const written = Object.keys(config).filter(
+    (key) => hasOwn(Config.DEFAULT_CONFIG, key) && !LIST_ONLY.includes(key),
+  );
+  out[HELD] = { ...block(out[HELD]), [WRITTEN]: written.sort() };
+  return out;
+}
+
+//-----------------------------------------------------------------------------
+// THE PAGES TO THE YAML
+//-----------------------------------------------------------------------------
+
+/** A layout's modes with one more among them, where its list leaves it out. */
+function alsoOffering(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, mode: Mode): Block {
+  const modes = listOf(at(drawnBy(own), [layout, 'modes']));
+  return modes === undefined || modes.includes(mode)
+    ? { ...own }
+    : withLine(own, [layout, 'modes'], [...modes, mode]);
+}
+
+/** Takes Agenda's mode and modes to where the mode opens and is offered. */
+function openIn(own: Raw, drawnBy: (own: Raw) => Raw, mode: Mode): Block {
+  const opens = (from: Raw) => layoutModes(drawnBy(from), 'agenda').opens === mode;
+  if (opens(own)) return { ...own };
+  const offered = alsoOffering(own, drawnBy, 'agenda', mode);
+  const unwritten = withLine(offered, ['agenda', 'mode'], undefined);
+  return opens(unwritten) ? unwritten : withLine(offered, ['agenda', 'mode'], mode);
+}
+
+/**
+ * Agenda's modes with List and Columns offered as asked, in the author's order. A mode without a
+ * checkbox, Summary, stays as it is.
+ */
+function offeredModes(own: Raw, drawnBy: (own: Raw) => Raw, list: boolean, column: boolean): Block {
+  const drawn = drawnBy(own);
+  const all: ReadonlyArray<unknown> = modesOf('agenda');
+  const before = listOf(at(drawn, ['agenda', 'modes'])) ?? all;
+  const wanted: Readonly<Record<string, boolean>> = { list, day_cards: column };
+  const modes = before.filter((mode) => wanted[mode as string] ?? true);
+  for (const mode of all) if (wanted[mode as string] && !modes.includes(mode)) modes.push(mode);
+  if (same(modes, before)) return { ...own };
+  // Every mode is what nothing written offers, except where full size takes the card's fewer.
+  const unwritten = withLine(own, ['agenda', 'modes'], undefined);
+  const every =
+    all.every((mode) => modes.includes(mode)) &&
+    at(drawnBy(unwritten), ['agenda', 'modes']) === undefined;
+  const out = every ? unwritten : withLine(own, ['agenda', 'modes'], modes);
+  const opens = at(drawn, ['agenda', 'mode']) ?? 'list';
+  if (modes.includes(opens)) return out;
+  // It opens in what a checkbox still offers, never in a mode nothing draws yet.
+  return withLine(out, ['agenda', 'mode'], list ? 'list' : 'day_cards');
+}
+
+/**
+ * A surface whose switcher offers what its checkboxes say. What no checkbox stands for, Year above
+ * all, stays as it is, offered where it was.
+ */
+function offering(
+  own: Raw,
+  drawnBy: (own: Raw) => Raw,
+  { list, fullOnly }: Offers,
+  mixed: boolean,
+): Block {
+  const every = list === undefined;
+  const names = every ? VIEWS : list;
+  const todos = !fullOnly && (every ? mixed : names.includes('todos'));
+  let out: Block = { ...own };
+  if (names.includes('list') || names.includes('column')) {
+    const { opens } = layoutModes(drawnBy(own), 'agenda');
+    out = offeredModes(own, drawnBy, names.includes('list'), names.includes('column'));
+    // It opens as it did where it still can, though a list of one mode said so before.
+    if (layoutModes(drawnBy(out), 'agenda').offered.includes(opens)) {
+      out = openIn(out, drawnBy, opens);
+    }
+  }
+  const before = listOf(own.views);
+  const unshown = before?.filter((member) => !isShown(member)) ?? ['year'];
+  const shown = [...new Set(names.map((name) => NEW_VIEW[name] ?? name))];
+  const views: unknown[] = shown.includes('todos')
+    ? [...shown, ...unshown]
+    : [...shown, ...unshown, ...(todos ? ['todos'] : [])];
+  if (!todos) views.splice(0, views.length, ...views.filter((view) => view !== 'todos'));
+  const all = (mixed ? VIEW_NAMES : LAYOUT_NAMES).every((view) => views.includes(view));
+  // To-dos leads back to the first layout named, so there the order says something.
+  const unwritten = (every && !fullOnly) || (all && own.view !== 'todos');
+  if (unwritten) delete out.views;
+  else out.views = views;
+  return out;
+}
+
+/**
+ * One surface's lines back in their places.
+ *
+ * @param working - The card or `overlay` as the pages hold it
+ * @param drawnBy - What the surface's own lines draw, composed for full size
+ * @param full - Whether it is `overlay`
+ * @param mixed - Whether the card holds calendars and lists
+ * @param overlay - `overlay` as it is written, for what Offered On says
+ * @returns The surface's `view`, `views` and layouts' blocks
+ */
+function linesOf(
+  working: Raw,
+  drawnBy: (own: Raw) => Raw,
+  full: boolean,
+  mixed: boolean,
+  overlay: Raw,
+): Block {
+  const held = only(block(working[HELD]), LAYOUT_KEYS);
+  let own: Block = held;
+  const surface = (): Surface => ({ own, drawn: drawnBy(own), full });
+
+  // Each view's lines, against the YAML as held: the same mode, so the same places.
+  const before = surface();
+  for (const view of VIEWS) {
+    const places = ownLines(held, before.drawn, view);
+    const lines = block(working[OLD_BLOCKS[view].key]);
+    for (const key of new Set([...places.keys(), ...Object.keys(lines)])) {
+      if (view === 'month' && key === 'start') continue;
+      const path = places.get(key);
+      const value = hasOwn(lines, key) ? lines[key] : undefined;
+      if (path !== undefined && value !== undefined && same(value, at(held, path))) continue;
+      if (path === undefined && value === undefined) continue;
+      const home =
+        view === 'month' && key === 'weeks' ? ['month', 'weeks', 'count'] : homeOf(view, key);
+      own = withLine(own, path ?? home, value);
+    }
+  }
+  const start = block(working.month).start;
+  if (start !== startOf(own, drawnBy(own))) {
+    const mode = start === 'week' ? 'weeks' : 'full_month';
+    own = withLine(own, ['month', 'mode'], start === undefined ? undefined : mode);
+    // A mode the layout doesn't offer is offered with it, as the switcher's list keeps the start.
+    if (start !== startOf(own, drawnBy(own))) own = alsoOffering(own, drawnBy, 'month', mode);
+  }
+
+  if (working.view !== viewOfSurface(surface())) {
+    const view = working.view;
+    if (view === undefined) {
+      delete own.view;
+      if (!full) own = openIn(own, drawnBy, 'list');
+    } else {
+      own.view = isView(view) ? NEW_VIEW[view] : view;
+      if (view === 'list' || view === 'column') own = openIn(own, drawnBy, MODE_OF[view]);
+    }
+  }
+
+  const list = listOf(block(working.toolbar).view_switcher_layouts) as string[] | undefined;
+  const wasOnly = offersOf(before, overlay, mixed).fullOnly;
+  const saysOnly = !full && block(working.todos).view_in === 'full_size';
+  // Checking To-dos in the switcher takes Full Size Only back, as Offered On does.
+  const fullOnly = saysOnly && !(wasOnly && list?.includes('todos'));
+  const wanted: Offers = { list, fullOnly };
+  const now = offersOf(surface(), overlay, mixed);
+  if (!same(now.list ?? null, wanted.list ?? null) || now.fullOnly !== fullOnly) {
+    // What the surface opens in is always offered, whether the list names it or not.
+    const composedNow = drawnBy(own);
+    const opens = viewOfSurface({ own: composedNow, drawn: composedNow, full: false }) ?? VIEWS[0];
+    const offered =
+      list !== undefined && isView(opens) && !list.includes(opens) ? [...list, opens] : list;
+    own = offering(own, drawnBy, { list: offered, fullOnly }, mixed);
+  }
+  return own;
+}
+
+/** Everything of a surface but what the pages hold in the views' words. */
+function restOf(working: Raw): Block {
+  const out = without(working, [HELD, 'view', ...VIEW_BLOCK_KEYS]);
+  for (const [key, gone] of [
+    ['toolbar', 'view_switcher_layouts'],
+    ['todos', 'view_in'],
+  ] as const) {
+    const held = out[key];
+    if (!isConfigBlock(held) || !hasOwn(held, gone)) continue;
+    const rest = without(held, [gone]);
+    if (Object.keys(rest).length > 0) out[key] = rest;
+    else delete out[key];
+  }
+  return out;
+}
+
+/** A surface with its lines where the working form's stood, so a save keeps the order it finds. */
+function inPlace(working: Raw, rest: Raw, own: Raw): Block {
+  const out: Block = {};
+  const all = { ...rest, ...own };
+  const put = (key: string) => {
+    if (hasOwn(all, key)) out[key] = all[key];
+  };
+  for (const key of Object.keys(working)) {
+    if (key === 'view') ['view', 'views'].forEach(put);
+    else if (key === 'list' || key === 'column') ['agenda', ...LIST_ONLY].forEach(put);
+    else if (key === HELD) LAYOUT_KEYS.forEach(put);
+    else put(key);
+  }
+  Object.keys(all).forEach(put);
+  return out;
+}
+
+/**
+ * The editor's working form with its layouts as v8's YAML writes them.
+ *
+ * @param working - The working form, or any configuration in the views' words
+ * @returns A configuration in v8's shape, its calendars and lists still flat; a new object
+ */
+export function toLayouts(working: Raw): Block {
+  const mixed = kindOf(working) === 'mixed';
+  const rest: Block = without(restOf(working), ['overlay']);
+  const overlay = isConfigBlock(working.overlay) ? working.overlay : undefined;
+  const fullHeld = only(block(overlay?.[HELD]), LAYOUT_KEYS);
+  const own = linesOf(working, (lines) => lines, false, mixed, fullHeld);
+  const fullOnly = block(working.todos).view_in === 'full_size';
+  if (overlay !== undefined || !hasOwn(working, 'overlay')) {
+    const full = fullSizeOf({ ...rest, ...own }, own, overlay ?? {}, block(working[HELD]), mixed);
+    if (fullOnly && !offersTodos({ ...full, view: '' })) {
+      // Full Size Only says that full size offers To-dos.
+      full.views = [...listOf(full.views)!, 'todos'];
+    }
+    // A block whose last line a page took out goes with it; one written empty stays.
+    const emptied = isEmpty(full) && Object.keys(fullHeld).length > 0;
+    if (!emptied && (overlay !== undefined || !isEmpty(full))) rest.overlay = full;
+  } else if (hasOwn(working, 'overlay')) rest.overlay = working.overlay;
+  const version = working.config_version;
+  if (typeof version !== 'number' || version <= V8_CONFIG_VERSION) {
+    rest.config_version = V8_CONFIG_VERSION;
+  }
+  return inPlace(working, rest, own);
+}
+
+/**
+ * `overlay` in v8's shape, over a card that may have changed under it. What full size takes from
+ * the card and the card's page has just changed, a mode Agenda opens in or a line for one mode of it,
+ * is written out where full size showed something else.
+ */
+function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boolean): Block {
+  const drawnBy = (lines: Raw) => composed(card, { ...restOf(working), ...lines });
+  let lines = linesOf(working, drawnBy, true, mixed, {});
+  // What the card's own modes narrow or widen now, full size goes on offering as it did.
+  const modes = at(own, ['agenda', 'modes']);
+  const offered = at(cardHeld, ['agenda', 'modes']);
+  if (!same(modes ?? null, offered ?? null) && at(lines, ['agenda', 'modes']) === undefined) {
+    lines = withLine(lines, ['agenda', 'modes'], offered ?? modesOf('agenda'));
+  }
+  // A line for one mode beats one for all of Agenda, wherever each stands.
+  for (const mode of ['list', 'day_cards'] as const) {
+    for (const key of Object.keys(block(at(own, ['agenda', mode])))) {
+      const path = ['agenda', mode, key];
+      if (holds(cardHeld, path) || !isWritten(at(lines, ['agenda']), key)) continue;
+      if (!isWritten(at(lines, ['agenda', mode]), key)) {
+        lines = withLine(lines, path, at(lines, ['agenda', key]));
+      }
+    }
+  }
+  return inPlace(working, restOf(working), lines);
+}
+
+/**
+ * A working form as opening its YAML would give it, after a change: what the editor holds and what
+ * it wrote are then one thing.
+ *
+ * @param working - The working form
+ * @returns It, its layouts read again
+ */
+export const settled = (working: Raw): Block => {
+  const read = toViews(toLayouts(working));
+  if (!hasOwn(working, 'config_version')) delete read.config_version;
+  return read;
+};
+
+/**
+ * The working form without a line no page shows ({@link otherLines}), and without the blocks it
+ * empties.
+ *
+ * @param working - The working form
+ * @param path - The line's keys, {@link HELD} among them
+ * @returns A new working form
+ */
+export const withoutOther = (working: Raw, path: Path): Block => withLine(working, path, undefined);
+
+//-----------------------------------------------------------------------------
+// WHAT A LAYOUT DRAWS
+//-----------------------------------------------------------------------------
+
+/**
+ * The options a configuration writes for every layout. The editor's is merged with the card's
+ * defaults, so what is written is what {@link HELD} noted, and any value a change made since, which
+ * differs from its default. What the day line brings differs too, and is never written.
+ */
+function writtenFor(config: Raw): Block {
+  const noted = listOf(block(config[HELD])[WRITTEN]) ?? [];
+  const defaults = Config.DEFAULT_CONFIG as unknown as Raw;
+  return Object.fromEntries(
+    Object.entries(config).filter(
+      ([key, value]) =>
+        noted.includes(key) ||
+        !hasOwn(defaults, key) ||
+        (!(LINE_DEFAULT_KEYS as ReadonlyArray<string>).includes(key) &&
+          !same(value ?? null, defaults[key] ?? null)),
+    ),
+  );
+}
+
+/** The configurations {@link drawn} made, which read as themselves. */
+const projections = new WeakMap<object, Raw>();
+const layouts = new WeakMap<object, Block>();
+
+/** The layouts of a configuration the editor holds, in v8's shape, over what it writes for all. */
+function layoutsOf(config: Raw): Block {
+  let known = layouts.get(config);
+  if (known === undefined) {
+    known = toLayouts(without(writtenFor(config), ['profiles', 'overlay']));
+    layouts.set(config, known);
+  }
+  return known;
+}
+
+/**
+ * A configuration with every layout's block as the card reads it: a view's own lines, over those for
+ * all of its layout, over those for the whole card where the layout has a default of its own. The
+ * card's resolvers (`config/view.ts`) then answer for the editor what they answer for the card.
+ *
+ * To read from, never to write: a line in a block here may stand elsewhere.
+ *
+ * @param config - The configuration as the editor holds it, merged with the defaults or as stored
+ * @returns The configuration to read; the same object for the same one
+ */
+export function drawn<T extends object>(config: T): T {
+  const known = projections.get(config);
+  if (known !== undefined) return known as T;
+  const from = config as Raw;
+  const lines = layoutsOf(from);
+  const out: Block = { ...from };
+  for (const view of VIEWS) {
+    const { key } = OLD_BLOCKS[view];
+    const read = viewBlock(lines, view);
+    // Drawn as one day, a Grid still has the count its other mode shows.
+    if (view === 'grid' && placeOf(lines, view).mode === 'day') {
+      const days = nearest(lines, OLD_BLOCKS.grid.place, 'days_to_show');
+      delete read.days_to_show;
+      if (days && days.from !== 'card') read.days_to_show = days.value;
+    }
+    if (Object.keys(read).length > 0) out[key] = { ...block(from[key]), ...read };
+  }
+  projections.set(config, out);
+  projections.set(out, out);
+  return out as T;
+}
+
+/** What the card reads for an option of a view's page, or a part of its `weather`, in one mode. */
+function answer(config: Raw, view: Types.EffectiveView, [key, ...rest]: Path): unknown {
+  const read = config as unknown as Types.Config;
+  if (key === 'weather') return at(layoutWeather(read, view), rest);
+  if (key === 'min_days_to_show') return resolveMinDaysToShow(read, view);
+  if (!VIEW_BLOCKS[view]!.onlyKeys.includes(key)) {
+    return normalizeRootValue(key, (resolveEffectiveConfig(read, view) as unknown as Raw)[key]);
+  }
+  if (view === 'column') return resolveColumnOption(read, key as keyof typeof COLUMN_DEFAULTS);
+  if (view === 'grid') return resolveTimeGridOption(read, key as keyof typeof TIME_GRID_DEFAULTS);
+  return resolveMonthOption(read, key as keyof typeof MONTH_DEFAULTS);
+}
+
+/** The same in every mode of the view's layout, each read as though the layout opened in it. */
+function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] {
+  const lines = layoutsOf(config);
+  const { layout } = OLD_BLOCKS[view].place;
+  if (path[0] === 'start') return [layoutModes(lines, layout).opens];
+  // The count of weeks is Weeks' alone.
+  const modes = path[0] === 'weeks' ? (['weeks'] as const) : modesOf(layout);
+  return modes.map((mode) => {
+    const drawnAs = viewOf({ layout, mode });
+    if (drawnAs === undefined) {
+      const line = nearest(lines, { layout, mode }, path[0]);
+      return line ? at({ line: line.value }, ['line', ...path.slice(1)]) : config[path[0]];
+    }
+    const opened = { ...lines, [layout]: { ...without(block(lines[layout]), ['modes']), mode } };
+    return answer(
+      { ...config, [OLD_BLOCKS[drawnAs].key]: viewBlock(opened, drawnAs) },
+      drawnAs,
+      path,
+    );
+  });
+}
+
+/** A copy without a line, the blocks around it kept however empty. */
+function cut(from: Raw, [key, ...rest]: Path): Block {
+  return rest.length === 0 ? without(from, [key]) : { ...from, [key]: cut(block(from[key]), rest) };
+}
+
+/**
+ * Whether a line of a page's block says anything: whether the card would read another value without
+ * it, in any mode it reaches. The one question a save asks before it leaves a line out.
+ *
+ * @param config - The configuration as the editor holds it, merged with the defaults, the line in it
+ * @param view - The page's view
+ * @param path - The line's keys inside the view's block
+ * @returns `false` where the card draws the same without it
+ */
+export function saysSomething(
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
+  path: Path,
+): boolean {
+  const from = config as unknown as Raw;
+  const rest = cut(from, [OLD_BLOCKS[view].key, ...path]);
+  return !same(answers(from, view, path), answers(rest, view, path));
+}
+
+/**
+ * The line for all of Agenda that List's or Columns' page inherits for an option.
+ *
+ * @param config - The configuration as the editor holds it
+ * @param view - The page's view
+ * @param key - The option
+ * @returns Its value, or undefined where no such line reaches the view
+ */
+export function fromAgenda(
+  config: Raw,
+  view: Types.EffectiveView | undefined,
+  key: string,
+): { readonly value: unknown } | undefined {
+  if (view !== 'list' && view !== 'column') return undefined;
+  if (homeOf(view, key).length === 2) return undefined;
+  const agenda = at(config[HELD], ['agenda']);
+  const { place } = OLD_BLOCKS[view];
+  if (key !== 'weather' && !isDisplayOption(place, key)) return undefined;
+  return isWritten(agenda, key) ? { value: agenda[key] } : undefined;
+}
+
+/**
+ * What a view takes for an option without a line of its page's own, where a line decides it: one for
+ * all of Agenda, or one for the whole card over a default of the view's own.
+ *
+ * @param config - The configuration as the editor holds it
+ * @param view - The view
+ * @param key - The option
+ * @returns The value, or undefined where the view's default or the card's own line decides
+ */
+export function inheritedLine(
+  config: Raw,
+  view: Types.EffectiveView,
+  key: string,
+): { readonly value: unknown } | undefined {
+  const shared = fromAgenda(config, view, key);
+  if (shared) return shared;
+  const { overrideKeys, defaultOverrides } = VIEW_BLOCKS[view]!;
+  if (!overrideKeys.includes(key) || !hasOwn(defaultOverrides, key)) return undefined;
+  const card = writtenFor(config);
+  return isWritten(card, key) ? { value: card[key] } : undefined;
+}
+
+//-----------------------------------------------------------------------------
+// THE YAML'S WORDS
+//-----------------------------------------------------------------------------
+
+/**
+ * Where the YAML holds a line the editor names by its place in the working form, or would hold it
+ * once written: `agenda.list.event_gap` for List's `event_gap`.
+ *
+ * @param raw - The working form
+ * @param path - The line's keys there, outermost first
+ * @returns Its keys in the YAML
+ */
+export function yamlLine(raw: Raw, path: Path): Path {
+  if (path[0] === 'overlay' && path.length > 1) {
+    return ['overlay', ...lineIn(block(raw.overlay), path.slice(1), raw)];
+  }
+  return lineIn(raw, path);
+}
+
+function lineIn(surface: Raw, path: Path, card?: Raw): Path {
+  const [first, key, ...deeper] = path;
+  if (first === HELD) return path.slice(1);
+  if (first === 'toolbar' && key === 'view_switcher_layouts') return ['views'];
+  if (first === 'todos' && key === 'view_in' && card === undefined) return ['views'];
+  const view = VIEWS.find((each) => OLD_BLOCKS[each].key === first);
+  if (view === undefined) return path;
+  if (key === undefined) {
+    const { layout, mode } = OLD_BLOCKS[view].place;
+    return layout === 'agenda' ? [layout, mode] : [layout];
+  }
+  if (view === 'month' && key === 'start') return ['month', 'mode'];
+  if (view === 'month' && key === 'weeks') return ['month', 'weeks', 'count'];
+  const held = block(surface[HELD]);
+  const mode = card === undefined ? held : composed(block(card[HELD]), held);
+  const stands = ownLines(held, mode, view).get(key);
+  return [...(stands ?? homeOf(view, key)), ...deeper];
+}
+
+/**
+ * The lines of the layouts' blocks no page shows as its own: what is written for all of Agenda, for
+ * a mode that has no page yet, or under a mode a page's view doesn't draw.
+ *
+ * @param surface - The card or `overlay` as the working form holds it
+ * @param card - The card, where the surface is `overlay`
+ * @returns Each line's keys under {@link HELD}, and its value
+ */
+export function otherLines(surface: Raw, card?: Raw): Array<{ path: Path; value: unknown }> {
+  const held = only(block(surface[HELD]), LAYOUT_KEYS);
+  const drawnFrom =
+    card === undefined ? held : composed(only(block(card[HELD]), LAYOUT_KEYS), held);
+  const shown = new Set(
+    VIEWS.flatMap((view) =>
+      [...ownLines(held, drawnFrom, view).values()].map((path) => path.join('.')),
+    ),
+  );
+  // The starting layout, the switcher's list and Month's start speak for these.
+  if (startOf(held, drawnFrom) !== undefined) shown.add('month.mode');
+  for (const each of ['agenda.modes', 'view', 'views']) shown.add(each);
+  if (viewOfSurface({ own: held, drawn: drawnFrom, full: card !== undefined }) === 'column') {
+    shown.add('agenda.mode');
+  }
+  const lines: Array<{ path: Path; value: unknown }> = [];
+  const walk = (from: Raw, path: Path, blocks: ReadonlyArray<string>) => {
+    for (const [key, value] of Object.entries(from)) {
+      const here = [...path, key];
+      if (shown.has(here.join('.')) || value === undefined) continue;
+      if (isConfigBlock(value) && blocks.includes(key)) {
+        const layout = LAYOUT_NAMES.find((each) => each === key);
+        walk(value, here, path.length === 0 && layout ? modesOf(layout) : []);
+      } else lines.push({ path: [HELD, ...here], value });
+    }
+  };
+  walk(held, [], LAYOUT_NAMES);
+  return lines;
+}

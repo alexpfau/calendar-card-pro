@@ -17,7 +17,7 @@ import { kindOf, layoutModes, nearest, readStarts } from '../src/config/v8/resol
 import type { Mode } from '../src/config/v8/types';
 import { MONTH_PINNED } from '../src/config/view';
 import { hiddenDetails, toldBefore } from '../src/rendering/editor/hidden-details';
-import { upgradeWithNotice } from '../src/rendering/editor/upgrade-notice';
+import * as Editor from '../src/rendering/editor/profiles';
 import { configFingerprint } from '../src/utils/view-choice';
 
 const CORPUS = (readCorpus() as Card[]).map(({ card }) => card as Raw);
@@ -339,6 +339,11 @@ describe('what a card opens in and offers', () => {
       { month: { start: 'week' } },
       { month: { mode: 'weeks', weeks: { count: 6 } } },
     ],
+    [
+      'a start at the 1st, written',
+      { month: { start: 'month' } },
+      { month: { mode: 'full_month' } },
+    ],
     ['a count that waits', { month: { weeks: '3' } }, { month: { weeks: { count: 3 } } }],
     ['a count that is none', { month: { weeks: 'x' } }, {}],
     [
@@ -401,6 +406,11 @@ describe('what a card opens in and offers', () => {
         overlay: { views: ['agenda', 'time_grid', 'month', 'year'] },
       },
     ],
+    [
+      'To-dos on the card, the default, written',
+      { todos: { view_in: 'card' } },
+      { views: ['agenda', 'time_grid', 'month', 'year', 'todos'] },
+    ],
   ])('with lists: %s', (_name, card, now) => {
     expect(upgraded({ ...LISTS, ...card })).toEqual(now);
   });
@@ -418,7 +428,7 @@ describe('what a card opens in and offers', () => {
 
   it.each<[string, Raw, Raw | undefined]>([
     ['nothing written', {}, undefined],
-    ['Grid', { overlay: { view: 'grid' } }, undefined],
+    ['Grid, the default, written', { overlay: { view: 'grid' } }, { view: 'time_grid' }],
     ['Month', { overlay: { view: 'month' } }, { view: 'month' }],
     ['List', { overlay: { view: 'list' } }, { view: 'agenda' }],
     [
@@ -573,19 +583,24 @@ describe('what the editor still has to tell the author', () => {
     { entity: 'calendar.cafe', show_description: false, private: true },
   ];
 
+  /** The calendars the editor names on opening a card, as it holds them. */
+  const told = (card: Raw) => {
+    const { working, hidden } = Editor.open(card);
+    return hidden.map(({ entry, fields }) => ({
+      held: (working.entities as Raw[])[entry],
+      fields,
+    }));
+  };
+
   it('is taken with the upgrade: the entry that hides a detail, in its new place', () => {
     const card = { config_version: 5, entities: ANNAS };
-    const { config, hidden } = upgradeWithNotice(card);
-    expect(config).toEqual(migrate(card));
-    expect(hidden).toHaveLength(1);
-    expect(JSON.stringify(config)).not.toContain('_hides');
-    const [{ profile, calendar, fields }] = hidden;
-    const held = (config as Raw).profiles[profile].calendars[calendar];
-    expect([held.entity, held.event_type, fields]).toEqual([
-      'calendar.anna',
-      'all_day',
-      ['location'],
+    expect(told(card)).toEqual([
+      {
+        held: expect.objectContaining({ entity: 'calendar.anna', event_type: 'all_day' }),
+        fields: ['location'],
+      },
     ]);
+    expect(JSON.stringify(Editor.open(card).working)).not.toContain('_hides');
   });
 
   it('names no calendar that stood under a profile already, though it is the same one', () => {
@@ -597,15 +612,10 @@ describe('what the editor still has to tell the author', () => {
         { id: 'b', calendars: [{ entity: 'calendar.anna', show_location: false }] },
       ],
     };
-    const { config, hidden } = upgradeWithNotice(card);
-    const named = hidden.map(({ profile, calendar, fields }) => [
-      (config as Raw).profiles[profile].id,
-      (config as Raw).profiles[profile].calendars[calendar].entity,
-      fields,
-    ]);
-    expect(named).toHaveLength(1);
-    expect(['a', 'b']).not.toContain(named[0][0]);
-    expect(named[0].slice(1)).toEqual(['calendar.anna', ['location']]);
+    const [one, ...more] = told(card);
+    expect(more).toEqual([]);
+    expect(['a', 'b']).not.toContain(one.held[Editor.OWNER]);
+    expect([one.held.entity, one.fields]).toEqual(['calendar.anna', ['location']]);
   });
 
   it('names what v7.3 names, on every card, and nothing once it was told', () => {
@@ -614,17 +624,14 @@ describe('what the editor still has to tell the author', () => {
       const then = toldBefore(card) ? [] : hiddenDetails(card);
       // Every card with something to tell, and one in ten of the rest.
       if (then.length === 0 && at % 10 !== 0) return;
-      const { config, hidden } = upgradeWithNotice(card);
-      const now = hidden.map(
-        ({ profile, calendar }) => (config as Raw).profiles[profile].calendars[calendar].entity,
-      );
-      const before = then.map(({ entry }) => (card.entities as Raw[])[entry].entity);
+      const now = told(card).map(({ held }) => held.entity as string);
+      const before = then.map(({ entry }) => (card.entities as Raw[])[entry].entity as string);
       expect(now.sort()).toEqual(before.sort());
       named += now.length;
     });
     expect(named).toBeGreaterThan(10);
     for (const config_version of [6, 7, 8]) {
-      expect(upgradeWithNotice({ config_version, entities: ANNAS }).hidden).toEqual([]);
+      expect(told({ config_version, entities: ANNAS })).toEqual([]);
     }
   });
 });

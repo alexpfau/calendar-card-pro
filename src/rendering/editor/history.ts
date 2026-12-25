@@ -3,40 +3,23 @@
  * change (backlog item 307).
  *
  * A snapshot is everything a write reads or leaves behind besides the YAML itself, so restoring
- * one puts back a pruned deprecated option, an authored default, a Grid reset or a pending
- * migration byte for byte. Free of Lit and of the DOM, like every module beside the schemas.
+ * one puts back a pruned deprecated option, an authored default or, back where the card opened, the
+ * older shape it was written in, byte for byte. Free of Lit and of the DOM, like every module beside the schemas.
  */
 
 import type { LabelMode } from './label-choices';
 import type { Route } from './navigation';
 import { equalConfigs } from './value';
 
-/** Whether and how the editor may write a card authored in an earlier format. */
-export type MigrationState =
-  | { readonly kind: 'current' }
-  | { readonly kind: 'automatic' }
-  /**
-   * Root options whose meaning v5 split between List and every layout. The editor keeps them for
-   * List, as they were written, when it opens, and with the next change after an Undo of that.
-   */
-  | { readonly kind: 'ambiguous'; readonly keys: ReadonlyArray<string> }
-  /** Saved in the layered format before the current version: only the version moves. */
-  | { readonly kind: 'stamp' }
-  | { readonly kind: 'future'; readonly version: number }
-  | { readonly kind: 'invalid'; readonly value: unknown };
-
 /** What the editor holds about the configuration at one moment. */
 export interface Snapshot {
   /** The stored configuration as last emitted or received. */
   readonly raw: Readonly<Record<string, unknown>>;
   readonly authoredRootKeys: ReadonlyArray<string>;
-  readonly gridResetKeys: ReadonlyArray<string>;
-  readonly gridReconciliation: ReadonlyArray<string>;
   /** The clock time that End of Day replaced in this step, if it replaced one. */
   readonly previousGridHour?: string;
   /** Text a field holds that does not parse yet, by pending key. */
   readonly pending: Readonly<Record<string, string>>;
-  readonly migration: MigrationState;
   readonly entryKeys: ReadonlyArray<number>;
   readonly buttonKeys: ReadonlyArray<number>;
   /** A key per entry of `todo_lists`, on a card that has written one. */

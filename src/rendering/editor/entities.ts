@@ -2,6 +2,7 @@
  * Entity-list schema and per-calendar form helpers.
  */
 
+import { drawn } from './layout-lines';
 import {
   ACCENT_COLOR_MODE,
   ENTITY_TRISTATE_DEFAULT,
@@ -383,7 +384,9 @@ export function showsLocation(
 
   if (view === undefined) return Boolean(config.show_location);
 
-  return Boolean(ViewConfig.resolveViewOption(config as Types.Config, 'show_location', view));
+  return Boolean(
+    ViewConfig.resolveViewOption(drawn(config) as Types.Config, 'show_location', view),
+  );
 }
 
 /**
@@ -408,7 +411,7 @@ export function countsDown(
   const card =
     view === undefined
       ? config.show_countdown
-      : ViewConfig.resolveViewOption(config as Types.Config, 'show_countdown', view);
+      : ViewConfig.resolveViewOption(drawn(config) as Types.Config, 'show_countdown', view);
   return Boolean(card);
 }
 

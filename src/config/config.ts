@@ -21,15 +21,12 @@ import { filterMatchOf } from '../utils/word-match';
 //-----------------------------------------------------------------------------
 
 /**
- * The configuration format the editor writes. Version 7 nests calendars and lists under
- * `profiles:` (backlog item 821, `config/migrate.ts`). Version 6 changed no option's shape: it
- * marks a card whose calendars the editor has checked for the event details v6 shows
- * (`hidden-details.ts` in the editor), so a card saved by the v5 editor is told once.
+ * The configuration format the editor and the card picker write: a block per layout holding a block
+ * per mode (`config/v8/`). Version 7 nests calendars and lists under `profiles:` (backlog item 821,
+ * `config/migrate.ts`). Version 6 changed no option's shape: it marks a card whose calendars the
+ * editor has checked for the event details v6 shows (`hidden-details.ts` in the editor).
  */
-export const CURRENT_CONFIG_VERSION = 7;
-
-/** The first format with layout blocks: a card at this version or later needs no list migration. */
-export const LAYERED_CONFIG_VERSION = 5;
+export const CURRENT_CONFIG_VERSION = 8;
 
 /** Internal metadata recording the calendars prefilled by the By card stub, not a card option. */
 export const PICKER_CALENDAR_KEY = '_ccp_picker_calendar';
@@ -280,37 +277,6 @@ export const DEFAULT_CONFIG: Types.Config = {
   time_grid: undefined,
   month: undefined,
 };
-
-export type ConfigVersionState =
-  | { readonly kind: 'legacy'; readonly version?: number }
-  | { readonly kind: 'current'; readonly version: number }
-  | { readonly kind: 'future'; readonly version: number }
-  | { readonly kind: 'invalid'; readonly value: unknown };
-
-/**
- * Classifies the authored configuration format without coercing it.
- *
- * @param config - Raw configuration before defaults are merged
- * @returns The version state the card and editor must honor
- */
-export function configVersionState(config: Readonly<Record<string, unknown>>): ConfigVersionState {
-  if (!Object.prototype.hasOwnProperty.call(config, 'config_version')) {
-    return { kind: 'legacy' };
-  }
-
-  const value = config.config_version;
-  if (
-    typeof value !== 'number' ||
-    !Number.isFinite(value) ||
-    !Number.isInteger(value) ||
-    value < 0
-  ) {
-    return { kind: 'invalid', value };
-  }
-  if (value < CURRENT_CONFIG_VERSION) return { kind: 'legacy', version: value };
-  if (value > CURRENT_CONFIG_VERSION) return { kind: 'future', version: value };
-  return { kind: 'current', version: value };
-}
 
 //-----------------------------------------------------------------------------
 // CONFIGURATION UTILITIES
@@ -2207,7 +2173,7 @@ function suggestionLists(states: Types.Hass['states']): string[] {
 function twoDayOptions(weatherEntity: string | undefined): Record<string, unknown> {
   const forecast = () => ({ position: 'both', event: { show_conditions: false } });
   return {
-    view: 'grid',
+    view: 'time_grid',
     days_to_show: 2,
     toolbar: { show: true, overlay: true },
     day_tap_action: { action: Constants.ADD_EVENT_ACTION },
@@ -2216,8 +2182,7 @@ function twoDayOptions(weatherEntity: string | undefined): Record<string, unknow
     ...(weatherEntity
       ? {
           weather_entity: weatherEntity,
-          list: { weather: forecast() },
-          column: { weather: forecast() },
+          agenda: { list: { weather: forecast() }, day_cards: { weather: forecast() } },
         }
       : {}),
   };
@@ -2236,10 +2201,13 @@ function everythingOptions(
     show_progress_bar: true,
     day_tap_action: { action: Constants.ADD_EVENT_ACTION },
     toolbar: { show: true, legend: 'chips', refresh: false, overlay: true },
-    list: { lanes: true, event_background_opacity: 14, ...dateWeather() },
-    column: { lanes: true, event_background_opacity: 15, ...dateWeather() },
+    agenda: {
+      lanes: true,
+      list: { event_background_opacity: 14, ...dateWeather() },
+      day_cards: { event_background_opacity: 15, ...dateWeather() },
+    },
     time_grid: { lanes: true, ...dateWeather() },
-    month: { narrow_card_max_height: '520px', weekday_font_size: '14px' },
+    month: { weekday_font_size: '14px', day_list: { narrow_card_max_height: '520px' } },
     ...(weatherEntity ? { weather_entity: weatherEntity } : {}),
     ...(lists.length ? { todos: { sidebar: 'open' } } : {}),
   };

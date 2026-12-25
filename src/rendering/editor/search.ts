@@ -43,6 +43,7 @@ import {
   HAS_CALENDAR,
   needsText,
 } from './gates';
+import { yamlLine } from './layout-lines';
 import * as EditorLocalize from './localize';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
@@ -833,8 +834,14 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
       : undefined;
   // A layout group is written under its layout's block: `list.weather.position`.
   const nested = storedPath(field.dataPath, scope as EditorWorkspace) ?? field.dataPath;
-  const yamlPath = [...(block ? [block] : nested), written].join('.');
-  const texts: Texts = [...fieldTexts(field, ctx, 'card'), [yamlPath, 'key']];
+  // Version 7's path finds it too, as the YAML shown in a forum post may still write it.
+  const working = [...(block ? [block] : nested), written];
+  const yamlPath = yamlLine(ctx.plan.raw, working).join('.');
+  const texts: Texts = [
+    ...fieldTexts(field, ctx, 'card'),
+    [yamlPath, 'key'],
+    [working.join('.'), 'key'],
+  ];
   const spec = absorbingSpec(place.id, ctx);
   const color =
     spec?.mode === place.id
@@ -1630,15 +1637,18 @@ function listFieldRows(
 }
 
 /**
- * The layout a query names by its YAML block, as a YAML path does: `column.day_spacing` is
- * Columns' Day Spacing, whatever layout the search began in, so its value is read and written
- * there. Anything else names no layout.
+ * The layout a query names by its YAML block, as a YAML path does: `agenda.day_cards.day_spacing`
+ * is Day Cards' Day Spacing, whatever layout the search began in, so its value is read and written
+ * there. The blocks of version 7 name theirs too. Anything else names no layout.
  *
  * @param query - The query as typed
  * @returns The layout, or `undefined`
  */
 export function qualifiedLayout(query: string): Types.EffectiveView | undefined {
-  const block = /^([a-z_]+)\.[a-z_]/.exec(query.trim())?.[1];
+  const path = query.trim();
+  if (/^agenda\.list\.[a-z_]/.test(path)) return 'list';
+  if (/^agenda\.day_cards\.[a-z_]/.test(path)) return 'column';
+  const block = /^([a-z_]+)\.[a-z_]/.exec(path)?.[1];
   if (block === undefined) return undefined;
   return ViewConfig.VIEWS.find((view) => ViewConfig.viewBlockFor(view)?.blockKey === block);
 }
