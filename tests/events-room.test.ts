@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { EventsRoom, hasRoom, roomHeight, screenCap } from '../src/utils/events-room';
+import { EventsRoom, GivenUp, hasRoom, roomHeight, screenCap } from '../src/utils/events-room';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -52,6 +52,45 @@ describe('the floor', () => {
   it('is 320px to enter and 304 to stay', () => {
     expect([319, 320].map((px) => hasRoom(px, false))).toEqual([false, true]);
     expect([303, 304].map((px) => hasRoom(px, true))).toEqual([false, true]);
+  });
+});
+
+describe('a form given up', () => {
+  const card = {};
+  const at = [card, 900] as const;
+
+  it('comes back only once the other form reads more than it did', () => {
+    const form = new GivenUp();
+    expect(form.settle(true, true, 330, at, 'a')).toBe(true);
+    expect(form.settle(false, true, 300, at, 'a')).toBe(false);
+    const reads = [300, 280, 300, 325, 325].map((px) => form.settle(px >= 320, false, px, at, 'a'));
+    expect(reads).toEqual([false, false, false, true, false]);
+  });
+
+  it('is tried a few times at most where each form reads itself, whatever they read', () => {
+    const form = new GivenUp();
+    // What the form that took over reads moves about; the one given up never has the room.
+    const other = [270, 399, 295, 399, 270, 295, 399, 330, 399];
+    let drawn = true;
+    let tries = 0;
+    for (let turn = 0; turn < 200; turn += 1) {
+      drawn = form.settle(!drawn, drawn, drawn ? 1 : other[turn % other.length], at, 'a');
+      if (drawn) tries += 1;
+    }
+    expect(tries).toBeLessThan(4);
+  });
+
+  it('is judged anew at another width, with another configuration or in another font', () => {
+    const change = (given: ReadonlyArray<unknown>, look: string) => {
+      const form = new GivenUp();
+      form.settle(false, true, 300, at, 'large');
+      expect(form.settle(true, false, 400, at, 'a')).toBe(false);
+      return form.settle(true, false, 400, given, look);
+    };
+    expect(change(at, 'a')).toBe(false);
+    expect(change([card, 901], 'a')).toBe(true);
+    expect(change([{}, 900], 'a')).toBe(true);
+    expect(change(at, 'b')).toBe(true);
   });
 });
 
