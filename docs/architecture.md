@@ -412,7 +412,9 @@ resolved configuration is never changed in place.
 - **One mode's own lines.** `one-mode.ts` runs any page's read or write on the working form as one
   mode sees it (`seenIn`): its view's block holds that mode's lines alone and the rest is inherited,
   so routing, resets and the save's rule need nothing for modes. `seenOut` puts the lines back under
-  the mode. No page offers it yet; `tests/editor-one-mode.test.ts` holds it to what the card draws.
+  the mode. `modes.ts` says which layouts offer it, by the bar at the top of their topics, and what
+  a mode reads; the open mode is part of the route, so Back, Undo and a link carry it.
+  `tests/editor-one-mode.test.ts` holds it to what the card draws.
 - **Authored values.** Authorship is captured from raw input before defaults are merged, and
   `_report` updates the editor's own state before forms reopen or Home Assistant echoes the save.
   `toStoredConfig` takes the stored YAML as its baseline: a value the YAML holds is kept, even at its

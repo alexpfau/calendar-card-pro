@@ -9339,13 +9339,16 @@ export class CalendarCardProEditor extends LitElement {
       (line) => placementOf(line.field!)?.page === page.id,
     );
     const all = t('modes.all', { layout: this._layoutTitle(scope, ctx) });
+    const countOf = (mode: string): number => lines.filter((line) => line.forMode === mode).length;
+    const counted = (mode: string, count: number): string =>
+      count === 0 ? mode : t('modes.count', { mode, count });
     const choices = [undefined, ...places].map((each): ModeBar.ModeChoice => {
       const key = each?.mode ?? 'all';
       const mode = each === undefined ? all : this._modeName(each, ctx);
-      const count = each === undefined ? 0 : lines.filter((line) => line.forMode === key).length;
+      const count = each === undefined ? 0 : countOf(key);
       return {
         key,
-        label: count === 0 ? mode : t('modes.count', { mode, count }),
+        label: counted(mode, count),
         ...(count > 0 && {
           name: t(count === 1 ? 'modes.count_named_one' : 'modes.count_named', { mode, count }),
         }),
@@ -9365,7 +9368,7 @@ export class CalendarCardProEditor extends LitElement {
       place === undefined
         ? undefined
         : {
-            label: t('modes.only'),
+            label: counted(t('modes.only'), countOf(place.mode)),
             on: this._onlyApart,
             onToggle: () => {
               this._onlyApart = !this._onlyApart;

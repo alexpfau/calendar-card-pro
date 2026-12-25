@@ -243,8 +243,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
   'modes.now': 'Editing {name}.',
-  // Hides what the mode takes from its layout, and what it says where the mode sets nothing.
-  'modes.only': 'Only What Differs',
+  // Hides what the mode takes from its layout, and what it says where the mode sets nothing. The
+  // number the bar gives the mode follows it: "Only What's Set Here (2)".
+  'modes.only': "Only What's Set Here",
   'modes.only_none': 'Nothing on this page is set for {mode} alone.',
   // A page's title in one mode, and a link under a setting to a mode's own value: "Day List: 5".
   'modes.title': '{title} · {mode}',
