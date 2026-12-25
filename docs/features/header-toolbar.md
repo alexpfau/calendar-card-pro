@@ -400,7 +400,7 @@ profiles:
 | `narrow → below` | number | `600`            | The card is narrow below this many pixels of its own width                                       |
 
 In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then its
-mode, for all but Year, and **Narrower Than**.
+mode, for all but Year and To-dos, and **Narrower Than**.
 
 - **It is the card's own width that counts**, not the screen's. A phone held upright is narrow, and so
   is a card in a dashboard column under 600 px.

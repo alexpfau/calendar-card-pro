@@ -51,6 +51,7 @@ import { isSet as holdsValue, isSyntheticKey } from './synthetic';
 import { labelShape, listFormData, listRows } from './todo-list';
 import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
+import { asPicked } from './value';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
@@ -192,6 +193,8 @@ export interface AuditCtx {
    * its modes share, as their pages edit them. `overlay:` and Quick Setup read them a view at a time.
    */
   readonly byLayout?: boolean;
+  /** Whether `raw` is the block under `overlay:`, whose page has no field for what Agenda opens in. */
+  readonly full?: boolean;
 }
 
 /** Root lines the page does not list: the card's type, version and id, and its calendar list. */
@@ -630,11 +633,12 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   kept.push(...ofModes.filter((line) => line.field === undefined));
   const isOfMode = (path: ReadonlyArray<string>) =>
     ofModes.some((line) => path.every((key, at) => line.path[at] === key));
-  for (const { path, value } of otherLines(raw)) {
+  for (const { path, value } of otherLines(raw, undefined, ctx.full)) {
     if (isOfMode(path)) continue;
     const yaml = `${yamlLine(raw, path).join('.')}.`;
     if (covered.some((text) => text.startsWith(yaml) || yaml.startsWith(text))) continue;
-    const field = path.length === 3 && path[1] === 'agenda' ? agendaField(path[2]) : undefined;
+    const ofAgenda = path.length === 3 && path[1] === 'agenda';
+    const field = ofAgenda ? agendaField(path[2] === 'mode' ? 'start' : path[2]) : undefined;
     const line = { path, text: yamlLine(raw, path).join('.'), value };
     if (field === undefined) kept.push(line);
     else shared.push({ ...line, field, forAgenda: true });
@@ -883,7 +887,7 @@ const FULL_SIZE_OWN_WITHOUT_LISTS: ReadonlySet<string> = new Set(
 export const fullSizeLines = memoizeLast(
   (block: unknown, config: Readonly<Types.Config>): ReadonlyArray<FullSizeLine> => {
     if (!isConfigBlock(block)) return [];
-    const groups = auditGroups({ raw: block, config, entryKeys: [], todos: false });
+    const groups = auditGroups({ raw: block, config, entryKeys: [], todos: false, full: true });
     const lines: FullSizeLine[] = groups.flatMap((group) =>
       group.kind === 'entry'
         ? []
@@ -896,8 +900,14 @@ export const fullSizeLines = memoizeLast(
           ),
     );
     const covered = new Set(lines.map((line) => line.path[0]));
-    for (const [key, value] of Object.entries(block)) {
-      const empty = isConfigBlock(value) && Object.keys(value).length === 0;
+    for (const [key, held] of Object.entries(block)) {
+      // A list of the switcher's that only follows Agenda's modes, which have lines of their own.
+      const value =
+        key === 'toolbar' && isConfigBlock(held) && offersByModes(block)
+          ? { ...held, view_switcher_layouts: undefined }
+          : held;
+      const empty =
+        isConfigBlock(value) && Object.values(value).every((each) => each === undefined);
       if (value !== undefined && !empty && !covered.has(key) && key !== HELD) {
         lines.push({ path: [key], text: key, value });
       }
@@ -1002,6 +1012,7 @@ export function buttonNames(value: unknown, untitled: string): string {
  * @returns `true` for a value from YAML
  */
 export function outsideOptions(node: SelectorSchema, value: unknown): boolean {
+  value = asPicked(node.name, value);
   const select = 'select' in node.selector ? node.selector.select : undefined;
   if (!select || select.multiple || select.custom_value || !holdsValue(value)) return false;
   if (typeof value !== 'string' && typeof value !== 'number') return false;

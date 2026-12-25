@@ -896,25 +896,41 @@ function linesOf(
     isAgendaView(opened) &&
     isAgendaView(working.view) &&
     startOf(own, drawnBy(own), 'agenda') !== startOf(held, before.drawn, 'agenda');
-  if (!started && working.view !== viewOfSurface(surface())) {
-    const view = working.view;
+  const { view } = working;
+  const { opens } = layoutModes(before.drawn, 'agenda');
+  // A view draws two of Agenda's modes, so the one it opened in stays: for the card as Agenda is picked
+  // again, for full size as the card's own mode moves. Picked there by name, List is List.
+  const drawnAs = (as: 'list' | 'column'): Mode =>
+    (!full || as === opened) && viewOf({ layout: 'agenda', mode: opens }) === as
+      ? opens
+      : MODE_OF[as];
+  const isMoved =
+    full &&
+    isAgendaView(view) &&
+    view === opened &&
+    openingView(before.drawn) !== 'year' &&
+    layoutModes(drawnBy(own), 'agenda').opens !== opens;
+  if (!started && (view !== viewOfSurface(surface()) || isMoved)) {
     if (view === undefined) {
       delete own.view;
-      if (!full) own = openIn(own, drawnBy, 'list');
+      if (!full) own = openIn(own, drawnBy, drawnAs('list'));
     } else {
       own.view = isView(view) ? NEW_VIEW[view] : view;
-      if (view === 'list' || view === 'column') own = openIn(own, drawnBy, MODE_OF[view]);
+      if (isAgendaView(view)) own = openIn(own, drawnBy, drawnAs(view));
     }
   }
 
   const list = listOf(block(working.toolbar).view_switcher_layouts) as string[] | undefined;
-  const wasOnly = offersOf(before, overlay, mixed).fullOnly;
+  const was = offersOf(before, overlay, mixed);
   const saysOnly = !full && block(working.todos).view_in === 'full_size';
   // Checking To-dos in the switcher takes Full Size Only back, as Offered On does.
-  const fullOnly = saysOnly && !(wasOnly && list?.includes('todos'));
+  const fullOnly = saysOnly && !(was.fullOnly && list?.includes('todos'));
   const wanted: Offers = { list, fullOnly };
   const now = offersOf(surface(), overlay, mixed);
-  if (!same(now.list ?? null, wanted.list ?? null) || now.fullOnly !== fullOnly) {
+  const isOffered = ({ list: named, fullOnly: only }: Offers) =>
+    same(named ?? null, wanted.list ?? null) && only === fullOnly;
+  // What was offered before is no change of the page's, whatever moved under it since.
+  if (!isOffered(was) && !isOffered(now)) {
     // What the surface opens in is always offered, whether the list names it or not.
     const composedNow = drawnBy(own);
     const opens = composedNow.view === 'todos' ? undefined : openingView(composedNow);
@@ -962,13 +978,15 @@ function inPlace(working: Raw, rest: Raw, own: Raw): Block {
  * The editor's working form with its layouts as v8's YAML writes them.
  *
  * @param working - The working form, or any configuration in the views' words
+ * @param beside - The working form of `overlay`, where `working` is the card without it: what Offered On
+ *   says reads both
  * @returns A configuration in v8's shape, its calendars and lists still flat; a new object
  */
-export function toLayouts(working: Raw): Block {
+export function toLayouts(working: Raw, beside = working.overlay): Block {
   const mixed = kindOf(working) === 'mixed';
   const rest: Block = without(restOf(working), ['overlay']);
   const overlay = isConfigBlock(working.overlay) ? working.overlay : undefined;
-  const fullHeld = only(block(overlay?.[HELD]), LAYOUT_KEYS);
+  const fullHeld = only(block(block(beside)[HELD]), LAYOUT_KEYS);
   const itself = (lines: Raw) => lines;
   const then = (lines: Raw) => ({ ...lines, ...countOf(working[HELD]) });
   const own = linesOf(working, itself, then, false, mixed, fullHeld);
@@ -1000,8 +1018,13 @@ export function toLayouts(working: Raw): Block {
  */
 function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boolean): Block {
   const drawnOver = (over: Raw) => (lines: Raw) => composed(over, { ...restOf(working), ...lines });
+  const was = isConfigBlock(cardHeld[WAS]) ? cardHeld[WAS] : cardHeld;
   const heldBy = (lines: Raw) =>
-    composed(asRead(cardHeld), { ...restOf(working), ...countOf(working[HELD]), ...lines });
+    composed(asRead({ ...without(cardHeld, LAYOUT_KEYS), ...was }), {
+      ...restOf(working),
+      ...countOf(working[HELD]),
+      ...lines,
+    });
   let lines = linesOf(working, drawnOver(card), heldBy, true, mixed, {});
   // What the card's own modes narrow or widen now, full size goes on offering as it did.
   const modes = at(own, ['agenda', 'modes']);
@@ -1009,16 +1032,17 @@ function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boo
   if (!same(modes ?? null, offered ?? null) && at(lines, ['agenda', 'modes']) === undefined) {
     lines = withLine(lines, ['agenda', 'modes'], offered ?? modesOf('agenda'));
   }
-  // The mode of Month full size is written to open in stays offered there, too, where the card's list
+  // The mode full size is written to open a layout in stays offered there, too, where the card's list
   // offered it until now.
-  const opened = at(lines, ['month', 'mode']);
-  const mode = modesOf('month').find((each) => each === opened);
-  const offers = (over: Raw) => layoutModes(over, 'month').offered.includes(mode!);
-  if (mode !== undefined && offers(heldBy(lines)) && !offers(drawnOver(card)(lines))) {
-    lines = alsoOffering(lines, drawnOver(card), 'month', mode);
+  for (const layout of MODE_LAYOUTS) {
+    const written = at(lines, [layout, 'mode']);
+    const mode = modesOf(layout).find((each) => each === written);
+    const offers = (over: Raw) => layoutModes(over, layout).offered.includes(mode!);
+    if (mode !== undefined && offers(heldBy(lines)) && !offers(drawnOver(card)(lines))) {
+      lines = alsoOffering(lines, drawnOver(card), layout, mode);
+    }
   }
   // A line for one mode beats one for all of its layout, wherever each stands.
-  const was = isConfigBlock(cardHeld[WAS]) ? cardHeld[WAS] : cardHeld;
   for (const layout of LAYOUT_NAMES) {
     for (const mode of modesOf(layout)) {
       for (const key of Object.keys(block(at(own, [layout, mode])))) {
@@ -1134,11 +1158,12 @@ export const isSeen = (config: object): boolean => seenAs(config as Raw) !== und
 
 /**
  * The toolbar with the switcher's list as the layouts now offer it: it names Agenda's modes in the
- * views' words, and one left as it was would undo what their own page has just picked.
+ * views' words, the one it opens in first, and one left as it was would undo what their own page has
+ * just picked.
  */
 function offeringAs(from: Raw, before: Raw, now: Raw): Block {
-  if (same(at(before, ['agenda', 'modes']) ?? null, at(now, ['agenda', 'modes']) ?? null))
-    return {};
+  const says = (own: Raw) => only(block(own.agenda), ['mode', 'modes']);
+  if (same(says(before), says(now))) return {};
   const overlay = only(block(block(from.overlay)[HELD]), LAYOUT_KEYS);
   const surface: Surface = { own: now, drawn: now, full: false };
   const { list } = offersOf(surface, overlay, kindOf(from) === 'mixed');
@@ -1217,16 +1242,17 @@ const ownerOf = (layout: Layout, view: Types.BlockView, key: string): Place | un
  */
 function sharedLines(layout: Layout, view: Types.BlockView, surface: Raw): Map<string, Path> {
   const lines = new Map<string, Path>();
-  const take = (path: Path, takes: (key: string) => boolean) => {
+  const take = (path: Path, takes: (key: string) => boolean, of?: Place) => {
     for (const key of Object.keys(block(at(surface, path)))) {
-      if (!UNSHOWN.has(key) && !OF_LAYOUT.includes(key) && !lines.has(key) && takes(key)) {
-        lines.set(key, [...path, key]);
+      const name = of ? renamed(of, key, 'yaml', 'page') : key;
+      if (!UNSHOWN.has(key) && !OF_LAYOUT.includes(key) && !lines.has(name) && takes(key)) {
+        lines.set(name, [...path, key]);
       }
     }
   };
   for (const mode of modesOf(layout)) {
     const place = { layout, mode };
-    if (pageViewOf(place) === view) take([layout, mode], (key) => isOwn(place, key));
+    if (pageViewOf(place) === view) take([layout, mode], (key) => isOwn(place, key), place);
   }
   take([layout], () => true);
   if (view === 'list') take([], (key) => LIST_ONLY.includes(key));
@@ -1410,7 +1436,7 @@ function layoutsOf(config: Raw): Block {
     const seen = seenAs(config);
     known = seen
       ? linesSeen(config, seen)
-      : toLayouts(without(writtenFor(config), ['profiles', 'overlay']));
+      : toLayouts(without(writtenFor(config), ['profiles', 'overlay']), config.overlay);
     layouts.set(config, known);
   }
   return known;
@@ -1687,9 +1713,14 @@ function lineIn(surface: Raw, path: Path, card?: Raw): Path {
  *
  * @param surface - The card or `overlay` as the working form holds it
  * @param card - The card, where the surface is `overlay`
+ * @param full - Whether the surface is `overlay`, whose page has no field for what Agenda opens in
  * @returns Each line's keys under {@link HELD}, and its value
  */
-export function otherLines(surface: Raw, card?: Raw): Array<{ path: Path; value: unknown }> {
+export function otherLines(
+  surface: Raw,
+  card?: Raw,
+  full = card !== undefined,
+): Array<{ path: Path; value: unknown }> {
   const held = only(block(surface[HELD]), LAYOUT_KEYS);
   const drawnFrom =
     card === undefined
@@ -1701,7 +1732,7 @@ export function otherLines(surface: Raw, card?: Raw): Array<{ path: Path; value:
     ),
   );
   // The starting layout, the switcher's list and a layout's modes speak for these.
-  for (const layout of modesHeldBy(card !== undefined)) {
+  for (const layout of modesHeldBy(full)) {
     if (startOf(held, drawnFrom, layout) !== undefined) shown.add(`${layout}.mode`);
     if (pickableOf(held, drawnFrom, layout) !== undefined) shown.add(`${layout}.modes`);
   }

@@ -363,7 +363,8 @@
  * holds the bar with its line, the fields only Day Cards reads, Agenda's modes with Lines per Day, the
  * marks saying which modes read a setting, and one link fewer among Also for. Search has three rows
  * more, those modes' settings. In `editor-activity` the bar follows the window's size while its page is
- * open. Now & Next's help in `editor-page-card-header*` lost its "Two lines". Nothing in a card's own
+ * open. Now & Next's help in `editor-page-card-header*` lost its "Two lines". `editor-page-narrow-cards` offers Agenda
+ * where it had List and Day Cards. Nothing in a card's own
  * record moved.
  */
 

@@ -33,6 +33,7 @@ import {
   buildFieldIndex,
   buttonFieldIndex,
   entityFieldIndex,
+  parseFieldId,
   schemaCtx,
   todoListFieldIndex,
 } from './field-index';
@@ -43,8 +44,9 @@ import {
   HAS_CALENDAR,
   needsText,
 } from './gates';
-import { yamlLine } from './layout-lines';
+import { pageViewOf, yamlLine } from './layout-lines';
 import * as EditorLocalize from './localize';
+import { modeNameKey, readersOf, readsField } from './modes';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
@@ -72,7 +74,7 @@ import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { CARD_TAP_ACTION } from './value';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
-import { type EditorWorkspace, type Scope, scopeOf, storedPath } from './workspace';
+import { type EditorWorkspace, type Scope, isAgendaView, scopeOf, storedPath } from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
@@ -228,6 +230,8 @@ export interface SearchCtx extends SchemaCtx {
   readonly plan: Plan.PlanCtx;
   /** The scope's form data. */
   readonly data: Readonly<Record<string, unknown>>;
+  /** A workspace's form data as the page of all of its layout's modes reads it, where that differs. */
+  readonly dataForAll?: (workspace: EditorWorkspace) => Readonly<Record<string, unknown>>;
   readonly entries: ReadonlyArray<SearchOwner>;
   /**
    * The workspace calendars' pages are built in (`element.ts` › `_entryWorkspace`), where their
@@ -570,6 +574,30 @@ function layoutNamer(ctx: SearchCtx): Shown.LayoutName {
 }
 
 /**
+ * The layouts a setting is offered in, by name: Agenda for the views that draw its modes, or those of
+ * its modes that read the setting where not every one does.
+ *
+ * @param field - The field
+ * @param views - The views it is built for
+ * @param ctx - The index's context
+ * @returns The names
+ */
+function layoutsOf(
+  field: IndexedField,
+  views: ReadonlyArray<EditorWorkspace>,
+  ctx: SearchCtx,
+): string[] {
+  const name = layoutNamer(ctx);
+  // A calendar's settings are no mode's.
+  if (parseFieldId(field.id).scope === 'calendar') return views.map(name);
+  const readers = readersOf(field)?.map((place) => ctx.t(modeNameKey(place)));
+  const names = views.flatMap((view) =>
+    isAgendaView(view) ? (readers ?? [ctx.t('view.option.agenda.label')]) : [name(view)],
+  );
+  return [...new Set(names)];
+}
+
+/**
  * A field's label in the editor's language, from whichever index holds it.
  *
  * @param ctx - The index's context
@@ -616,7 +644,10 @@ function stateWords(
   ctx: SearchCtx,
   state = Plan.stateOf(field, plan),
 ): string | undefined {
-  return Shown.stateText(state, ctx.t);
+  return Shown.stateText(state, ctx.t, {
+    mode: (place) => ctx.t(modeNameKey(place)),
+    layout: (place) => ctx.t(`view.option.${scopeOf(pageViewOf(place) ?? 'list')}.label`),
+  });
 }
 
 /** The Whole Card pages' form data, made once per index. */
@@ -701,10 +732,15 @@ function standing(
     // choices are this card's: a day's has one more where the card's tap is set.
     const home = keepsNoLayoutCopy(place.id);
     const any = home && !('ui_action' in own.node.selector);
+    const { place: seen } = plan;
+    // One the mode searched has no line for opens on the page of all of them, as that reads it.
+    const isElsewhere = !home && seen !== undefined && !readsField(own, seen);
     return {
       field: (any ? universeIndex(ctx.language, 'shared').fields.get(place.id) : undefined) ?? own,
       status: { kind: state.kind === 'add' ? 'add' : 'live' },
-      data: home ? sharedData(ctx) : ctx.data,
+      data: home
+        ? sharedData(ctx)
+        : ((isElsewhere ? ctx.dataForAll?.(plan.workspace) : undefined) ?? ctx.data),
     };
   }
   const t = ctx.t;
@@ -731,13 +767,15 @@ function standing(
       if (!field) return undefined;
       const layouts = EditorLocalize.formatList(
         ctx.language,
-        state.views.map(layoutNamer(ctx)),
+        layoutsOf(field, state.views, ctx),
         'conjunction',
       );
       return {
         field,
         status: { kind: 'other-layout', views: state.views },
-        data: Routing.workspaceFormData(ctx.config, state.views[0], ctx.plan.pending),
+        data:
+          ctx.dataForAll?.(state.views[0]) ??
+          Routing.workspaceFormData(ctx.config, state.views[0], ctx.plan.pending),
         tag: interpolate(t('search.only_in'), { layouts }),
       };
     }

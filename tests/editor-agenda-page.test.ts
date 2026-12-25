@@ -98,7 +98,8 @@ describe('the mode a topic opens on', () => {
     const editor = await topic(card(agenda, rest));
     expect(bar(editor).findIndex((each) => each.endsWith('*'))).toBe(at);
     // A page that opens on one mode says why.
-    const why = /The page opens here because most of what this card sets is for (List|Day Cards)\./;
+    const why =
+      /this card sets more for (List|Day Cards), which it opens in, than for all of Agenda\./;
     expect(why.test(text($(editor, '.mode-line')))).toBe(at !== 0);
     // The next topic and another layout's way back open alike.
     await press(editor, 'also:grid');

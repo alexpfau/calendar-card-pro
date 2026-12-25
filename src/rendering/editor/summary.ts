@@ -73,7 +73,7 @@ export function wordValue(
     for (const option of options) {
       if (typeof option === 'string') {
         if (option === value) return option;
-      } else if (option.value === value) {
+      } else if (option.value === value || option.value === String(value)) {
         return option.label;
       }
     }

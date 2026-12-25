@@ -142,6 +142,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.on_list': '{label} on {name}',
   'audit.same': 'Same as the Default',
   'audit.start_left_out': 'Viewers Can Pick leaves it out, so Month opens in {mode}',
+  'audit.start_left_out_agenda': 'Viewers Can Pick leaves it out, so Agenda opens in {mode}',
   'audit.inactive': 'Not in Use until {when}',
   'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
@@ -249,7 +250,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'modes.one_help': 'A change here applies in {mode} alone.',
   // The same on the mode Agenda's topics open on, where the card says more for it than for all.
   'modes.home_help':
-    'A change here applies in {mode} alone. The page opens here because most of what this card sets is for {mode}.',
+    'A change here applies in {mode} alone. The page opens here because this card sets more for {mode}, which it opens in, than for all of {layout}.',
   // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',

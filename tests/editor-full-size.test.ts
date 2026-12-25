@@ -260,16 +260,26 @@ describe('Also Set for Full Size', () => {
   });
 
   it('is not drawn while the block holds only the page’s own settings', async () => {
-    const editor = await mountEditor({
-      ...CARD,
-      overlay: {
-        view: 'list',
-        days_to_show: 3,
-        toolbar: { search: false, legend: 'chips', size: 'large', view_switcher_layouts: ['list'] },
-      },
-    });
-    await goPage(editor, 'full_size');
-    expect($(editor, '[data-heading="heading.full_size_more"]')).toBeNull();
+    const more = async (layouts: string[]) => {
+      const editor = await mountEditor({
+        ...CARD,
+        overlay: {
+          view: 'list',
+          days_to_show: 3,
+          toolbar: {
+            search: false,
+            legend: 'chips',
+            size: 'large',
+            view_switcher_layouts: layouts,
+          },
+        },
+      });
+      await goPage(editor, 'full_size');
+      return text($(editor, '[data-heading="heading.full_size_more"]'));
+    };
+    expect(await more(['list', 'column', 'month'])).toBe('');
+    // Which of Agenda's modes full size offers has no field there.
+    expect(await more(['list', 'month'])).toContain('Viewers Can Pick in AgendaList · Summary');
   });
 });
 
