@@ -530,9 +530,6 @@ class CalendarCardPro extends LitElement {
    * kept from it is held to the load's own query and to each calendar's 24 hours as it is read.
    */
   private _completeDrawing: CompleteDrawing = NOTHING_DRAWN;
-
-  /** The load on screen, which one for more days goes on from (`EventUtils.HeldLoad`). */
-  private _drawnLoad?: EventUtils.HeldLoad;
   /**
    * Monotonic ticket for in-flight event requests.
    *
@@ -4616,6 +4613,8 @@ class CalendarCardPro extends LitElement {
     if (this._futureConfig || !this.isConnected || !this._drawsAtFirstWidth) return;
     if (this.hass && this._todoSetup.kind !== 'none') this._todos?.sync?.(this._todoHost);
     if (this._cardWidthPx !== null) return;
+    // Not on screen it has no box, and its style names a length no one measured: `100%`.
+    if (!(this.getBoundingClientRect().width > 0)) return;
     const width = Number.parseFloat(getComputedStyle(this).width);
     if (!(width > 0)) return;
     this._syncToolbarLabels(width);
@@ -4968,18 +4967,19 @@ class CalendarCardPro extends LitElement {
   /** Whether the width in use was read before the dashboard settled (`_drawsAtFirstWidth`). */
   private _widthUnsettled = false;
 
+  /** The card's width once the dashboard has settled at one, or null. */
+  private get _settledWidth(): number | null {
+    return this._widthUnsettled ? null : this._cardWidthPx;
+  }
+
   /**
    * Whether the card takes the first width it can read at once, for the first frame it is seen in,
-   * and the settled one after `WIDTH_SETTLE_DELAY`: a card whose toolbar names what is drawn, one
-   * that starts elsewhere where it is narrow, and one with lists, which dock by width. Drawn at no
-   * width first, it said one layout for a moment and then another.
+   * and the settled one after `WIDTH_SETTLE_DELAY`: a card whose toolbar names what is drawn, and
+   * one with lists, which dock by width. Drawn at no width first, it said one layout for a moment and
+   * then another.
    */
   private get _drawsAtFirstWidth(): boolean {
-    return (
-      this._todoSetup.kind !== 'none' ||
-      Config.resolveToolbar(this.config).show ||
-      this._modes.startsByWidth
-    );
+    return this._todoSetup.kind !== 'none' || Config.resolveToolbar(this.config).show;
   }
 
   //-----------------------------------------------------------------------------
@@ -5974,7 +5974,7 @@ class CalendarCardPro extends LitElement {
     // else, a card without lists always.
     const before = this._cardWidthPx;
     this._cardWidthPx = cardPx;
-    if (this._modes.decideStart(cardPx, settled)) this.requestUpdate();
+    if (settled && this._modes.decideStart(cardPx)) this.requestUpdate();
     // The to-do surfaces read the width themselves (the rail, `◧`'s room, the floor), so a card
     // with lists draws again when it moves, whether or not the layout does.
     if (before !== cardPx && this._todoSetup.kind !== 'none') {
@@ -9153,7 +9153,7 @@ class CalendarCardPro extends LitElement {
    */
   private _takeViewChoice(reads: boolean): void {
     const key = reads ? this._choiceKey : null;
-    const picked = this._modes.startFromDevice(key, this._cardWidthPx);
+    const picked = this._modes.startFromDevice(key, this._settledWidth);
     this._viewChoice = picked !== undefined && picked !== this.config.view ? picked : null;
   }
 
@@ -9566,7 +9566,6 @@ class CalendarCardPro extends LitElement {
                 this._schedulePartialCommit(partial, instanceId, page, config, generation)
             : undefined,
           cold ? (pending) => this._waitFor(pending, generation) : undefined,
-          load === 'page' ? this._drawnLoad : undefined,
         );
       } finally {
         this._cancelPartialCommit(generation);
@@ -9665,7 +9664,6 @@ class CalendarCardPro extends LitElement {
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
     this._drawnLoadedAt = result.lastSuccess ?? {};
-    this._drawnLoad = { config: loaded, instanceId };
     this._completeDrawing = {
       instanceId,
       events: this.events,
@@ -10119,11 +10117,11 @@ class CalendarCardPro extends LitElement {
    * Render method with consistent, stable DOM structure for card-mod
    */
   render() {
-    if (this._futureConfig) {
+    // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
+    const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';
+    if (waits) {
       return html`
-        <ha-card
-          >${Render.renderCardContent('futureConfig', this.effectiveLanguage, this.hass)}</ha-card
-        >
+        <ha-card>${Render.renderCardContent(waits, this.effectiveLanguage, this.hass)}</ha-card>
       `;
     }
     const customStyles = this.getCustomStyles();
@@ -13010,7 +13008,7 @@ class CalendarCardPro extends LitElement {
 
     if (this._viewChoiceShows) {
       this._viewChoice = null;
-      this._modes.forgetPicks(this._cardWidthPx);
+      this._modes.forgetPicks(this._settledWidth);
       const fit = ViewConfig.resolveColumnFitIfPicked(
         this.requestedView,
         this._fitConfig,

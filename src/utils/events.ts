@@ -434,7 +434,6 @@ export function readEventSnapshot(
  * @param onPending Told the calendars the request is still waiting for: once as the caller
  *   starts or joins it, and again each time one answers or fails. Never told about a request
  *   that ends at the cache
- * @param held - The load on screen, which a longer one goes on from where it can ({@link widening})
  * @returns Promise resolving to calendar event data array
  */
 export async function fetchEventData(
@@ -447,7 +446,6 @@ export async function fetchEventData(
   store: CacheStore = 'persistent',
   onPartial?: (partial: Types.EventFetchResult) => void,
   onPending?: (pending: ReadonlyArray<string>) => void,
-  held?: HeldLoad,
 ): Promise<Types.EventFetchResult> {
   if (store === 'persistent') sweepStoredEvents();
   const request = resolveRequest(hass, config, instanceId, store);
@@ -466,8 +464,7 @@ export async function fetchEventData(
   if (rawFetch) {
     Logger.info('Joining an in-flight request for the same calendars and window');
   } else {
-    const widened = held && widening(hass, config, request, held);
-    rawFetch = startRawFetch(hass, config, request, failureCountHint, load, widened);
+    rawFetch = startRawFetch(hass, config, request, failureCountHint, load);
   }
 
   const inFlight = rawFetch;
@@ -516,74 +513,6 @@ export async function fetchEventData(
     if (watcher) inFlight.watchers.delete(watcher);
     if (pending) inFlight.watchers.delete(pending);
   }
-}
-
-/** A load a card draws: the configuration it was made with, and its query's id. */
-export interface HeldLoad {
-  readonly config: Types.Config;
-  readonly instanceId: string;
-}
-
-/** What a load goes on from: the events held, and the days still to ask for, if any. */
-interface Widening {
-  readonly entry: Types.CacheEntry;
-  readonly window: { start: Date; end: Date } | null;
-}
-
-/**
- * What a load for more or fewer days than a card draws can go on from: that card's own load, for the
- * same calendars from the same day on, fresh and complete. None where a calendar is live, whose
- * subscription answers for the whole window by itself.
- *
- * @param hass - Home Assistant instance
- * @param config - The configuration of the other load
- * @param request - Its request
- * @param held - The load drawn
- * @returns Its entry and the days it leaves, or undefined to ask for every day
- */
-function widening(
-  hass: Types.Hass,
-  config: Types.Config,
-  request: ResolvedRequest,
-  held: HeldLoad,
-): Widening | undefined {
-  const from = resolveRequest(hass, held.config, held.instanceId, request.store);
-  const ids = calendarEntityIds(config.entities);
-  if (
-    from.window.start.getTime() !== request.window.start.getTime() ||
-    calendarEntityIds(held.config.entities).join() !== ids.join()
-  ) {
-    return undefined;
-  }
-  const entry = readStoredEntry(request.store, from.cacheKey);
-  if (
-    !entry ||
-    entry.failedEntities?.length ||
-    isEntryDue(entry, held.config, from.window, Date.now()) ||
-    ids.some((id) => (LiveCalendars.peek(hass, id, from.window)?.state ?? 'refused') !== 'refused')
-  ) {
-    return undefined;
-  }
-  const { end } = request.window;
-  return { entry, window: from.window.end < end ? { start: from.window.end, end } : null };
-}
-
-/**
- * A calendar's events over a whole window, from those held for its first days and those asked for
- * after them. An event over both comes from the answer, which is newer.
- */
-function widenedEvents(
-  { entry }: Widening,
-  entityId: string,
-  events: ReadonlyArray<Types.CalendarEventData>,
-): Types.CalendarEventData[] {
-  const keyOf = (event: Types.CalendarEventData) =>
-    JSON.stringify(event.uid ? [event.uid, event.recurrence_id, event.start] : event);
-  const newer = new Set(events.map(keyOf));
-  return [
-    ...entry.events.filter((event) => event._entityId === entityId && !newer.has(keyOf(event))),
-    ...events,
-  ];
 }
 
 /**
@@ -724,7 +653,6 @@ function oldestLoad(entry: Types.CacheEntry, rawEvents: Types.CalendarEventData[
  * @param request Resolved request identity
  * @param failureCountHint Consecutive failures the caller has seen for this query
  * @param load The load that starts it
- * @param widened What it goes on from, asking only for the days after it
  * @returns The registered request
  */
 function startRawFetch(
@@ -733,7 +661,6 @@ function startRawFetch(
   request: ResolvedRequest,
   failureCountHint: number,
   load: EventLoad,
-  widened?: Widening,
 ): InFlightRequest {
   const seq = ++requestSeq;
   const sequenceKey = `${request.store}|${request.cacheKey}`;
@@ -750,20 +677,14 @@ function startRawFetch(
     load,
     liveChanges: LiveCalendars.changeCount(),
   } as unknown as InFlightRequest;
-  inFlight.promise = fetchRawEvents(
-    hass,
-    config,
-    request,
-    seq,
-    failureCountHint,
-    inFlight,
-    widened,
-  ).finally(() => {
-    if (inFlightRawFetches.get(request.signature) === inFlight) {
-      inFlightRawFetches.delete(request.signature);
-    }
-    if (latestRequestSeq.get(sequenceKey) === seq) latestRequestSeq.delete(sequenceKey);
-  });
+  inFlight.promise = fetchRawEvents(hass, config, request, seq, failureCountHint, inFlight).finally(
+    () => {
+      if (inFlightRawFetches.get(request.signature) === inFlight) {
+        inFlightRawFetches.delete(request.signature);
+      }
+      if (latestRequestSeq.get(sequenceKey) === seq) latestRequestSeq.delete(sequenceKey);
+    },
+  );
   inFlightRawFetches.set(request.signature, inFlight);
 
   return inFlight;
@@ -790,7 +711,6 @@ function startRawFetch(
  *   when no cache entry records them
  * @param inFlight The registered request: the write generation it started at, and whether a
  *   write since has expired its answer
- * @param widened What it goes on from, asking only for the days after it
  * @returns Promise resolving to the cache entry built from the response
  */
 async function fetchRawEvents(
@@ -800,7 +720,6 @@ async function fetchRawEvents(
   seq: number,
   failureCountHint: number,
   inFlight: InFlightRequest,
-  widened?: Widening,
 ): Promise<Types.CacheEntry> {
   Logger.info('Fetching events from API');
   const entityIds = calendarEntityIds(config.entities);
@@ -813,31 +732,19 @@ async function fetchRawEvents(
     .map((e) => (typeof e === 'string' ? { entity: e, color: 'var(--primary-text-color)' } : e))
     .filter((e) => !carried.has(e.entity));
 
-  const settle = (entityId: string, events: Types.CalendarEventData[] | null) => {
-    inFlight.settled.set(
-      entityId,
-      events && widened ? widenedEvents(widened, entityId, events) : events,
-    );
-    for (const watcher of [...inFlight.watchers]) watcher();
-  };
-  const holdsAll = widened?.window === null;
-  if (holdsAll) for (const entityId of entityIds) settle(entityId, []);
-  const { events: answered, failedEntities } = holdsAll
-    ? { events: [], failedEntities: [] }
-    : await fetchEvents(
-        hass,
-        entities,
-        widened?.window ?? request.window,
-        settle,
-        inFlight.load !== 'reload' && !widened,
-      );
-  const fetchedEvents = widened
-    ? entityIds.flatMap((entityId) => inFlight.settled.get(entityId) ?? [])
-    : answered;
+  const { events: fetchedEvents, failedEntities } = await fetchEvents(
+    hass,
+    entities,
+    request.window,
+    (entityId, events) => {
+      inFlight.settled.set(entityId, events);
+      for (const watcher of [...inFlight.watchers]) watcher();
+    },
+    inFlight.load !== 'reload',
+  );
 
   const now = Date.now();
-  // A calendar that fails to say more keeps what was held of it.
-  const previous = readStoredEntry(request.store, request.cacheKey) ?? widened?.entry ?? null;
+  const previous = readStoredEntry(request.store, request.cacheKey);
   const failed = new Set(failedEntities);
   // Calendars kept as they were, without being asked: still failing counts, as no attempt.
   const stillFailing = new Set([...carried].filter((id) => previous?.failedEntities?.includes(id)));
@@ -855,8 +762,7 @@ async function fetchRawEvents(
       continue;
     }
     if (!failed.has(entityId)) {
-      // As old as the older of the two answers it is made of.
-      lastSuccess[entityId] = (widened && lastSuccessOf(widened.entry, entityId)) ?? now;
+      lastSuccess[entityId] = now;
       continue;
     }
 
@@ -869,7 +775,7 @@ async function fetchRawEvents(
 
   const entry: Types.CacheEntry = {
     events,
-    timestamp: widened?.entry.timestamp ?? now,
+    timestamp: now,
     window: { start: request.window.start.toISOString(), end: request.window.end.toISOString() },
     lastSuccess,
   };

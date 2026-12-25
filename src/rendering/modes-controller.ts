@@ -106,8 +106,6 @@ export class ModesController {
 
   /** Whether the narrow start was decided for this configuration, and how. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
-  /** Whether that was at a width the dashboard may not keep. */
-  private _startUnsettled = false;
 
   /** The mode whose number the open menu shows, which keeps its line until the menu closes. */
   private _countHeld: PickableMode | null = null;
@@ -145,7 +143,6 @@ export class ModesController {
    */
   startFromDevice(key: string | null, cardPx: number | null): Types.EffectiveView | undefined {
     this._start = 'open';
-    this._startUnsettled = false;
     const stored = key === null ? undefined : ViewChoice.readViewChoice(key);
     const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
     this._picks = (key !== null && readPicks(ViewChoice.readStoredPicks(key))) || NO_PICKS;
@@ -171,25 +168,22 @@ export class ModesController {
 
   /**
    * Decides, at the first width, whether the card starts as `narrow` says. Once per configuration:
-   * a turned tablet keeps what it opened with. A width read before the dashboard settled decides the
-   * first frame alone, and the settled one after it for good.
+   * a turned tablet keeps what it opened with. A layout this device picked is never decided over.
    *
-   * @param cardPx - The card's own width
-   * @param settled - Whether the dashboard has settled at it
-   * @returns Whether the card starts elsewhere than `view` says
+   * @param cardPx - The card's own width, once the dashboard has settled at it
+   * @returns Whether the card waited for it
    */
-  decideStart(cardPx: number | null, settled = true): boolean {
-    if (cardPx === null || cardPx <= 0) return false;
-    if (this._start !== 'open' && !this._startUnsettled) return false;
-    const was = this._start;
+  decideStart(cardPx: number | null): boolean {
+    if (this._start !== 'open' || cardPx === null || cardPx <= 0) return false;
     const narrow = this._narrow;
     this._start = narrow && cardPx < narrow.below ? 'narrow' : 'wide';
-    this._startUnsettled = !settled;
-    if (!narrow || this._start === (was === 'open' ? 'wide' : was)) return false;
-    const { view } = this._authored;
-    if (this._host.todoSetup().kind === 'mixed') this._host.startOnTodos(view === 'todos');
-    Logger.debug(`Starting ${this._start} at ${Math.round(cardPx)}px, in ${String(view)}`);
-    this.settleShown();
+    if (!narrow) return false;
+    if (this._start === 'narrow') {
+      const { view } = narrow.config;
+      if (this._host.todoSetup().kind === 'mixed') this._host.startOnTodos(view === 'todos');
+      Logger.debug(`Starting as a card under ${narrow.below}px does, in ${String(view)}`);
+      this.settleShown();
+    }
     return true;
   }
 
@@ -274,8 +268,8 @@ export class ModesController {
     );
   }
 
-  /** Whether the first width decides where the card starts (`narrow`). */
-  get startsByWidth(): boolean {
+  /** Whether the card still waits for a width to say where it starts (`narrow`). */
+  get startOpen(): boolean {
     return this._start === 'open' && this._narrow !== undefined;
   }
 
@@ -311,7 +305,6 @@ export class ModesController {
     this._picks = NO_PICKS;
     this._said = null;
     this._start = 'open';
-    this._startUnsettled = false;
     this.decideStart(cardPx);
     this.settleShown();
   }

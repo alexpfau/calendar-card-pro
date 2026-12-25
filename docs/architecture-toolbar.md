@@ -218,9 +218,11 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   (`decideStart`). A device's own pick wins, and is then kept even where it is the author's view.
 - **The first frame** already names the right mode: a card with a toolbar takes its first width before
   it draws, or as a hidden one is shown (`_drawsAtFirstWidth`), and the settled width after it. The
-  first earns no hysteresis and decides `narrow` for that frame alone.
-- **More days** are loaded a moment after the last press (`PagesController.loadPageSoon`), and only
-  those the load on screen lacks (`events.ts` › `widening`), where Home Assistant answers by REST.
+  first earns no hysteresis. A card with `narrow` loads until its width has settled, since that says
+  which layout it starts in (`ModesController.startOpen`).
+- **More or fewer days** are loaded once, a moment after the last press
+  (`PagesController.loadPageSoon`), and as a whole: an event over the end of the days held would
+  otherwise be drawn as it was.
 - **Lanes and the filter.** Grid's days are fitted to the lanes the filter leaves
   (`LanesController.gridLanesFitted`), counted anew once its menu closes, and at once after a chip.
 - **Over an opened day** (`opened-day.ts`) the switcher and the modes read the view behind it

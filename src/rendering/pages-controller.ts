@@ -749,10 +749,16 @@ export class PagesController {
 
   private _loadSoon?: ReturnType<typeof setTimeout>;
 
-  /** Loads the page once no press has asked for another number of days for a moment. */
+  /**
+   * Loads the page once no press has asked for another number of days for a moment. As a whole and
+   * past the cache: what was loaded for this number earlier may hold an event deleted since.
+   */
   loadPageSoon(): void {
     this.dropLoadSoon();
-    this._loadSoon = setTimeout(() => this.loadPage(), Constants.TIMING.COUNT_LOAD_DELAY);
+    this._loadSoon = setTimeout(() => {
+      if (this.pageRequested === null) this._host.setHomeStale(false);
+      this._host.updateEvents('network');
+    }, Constants.TIMING.COUNT_LOAD_DELAY);
   }
 
   /** Forgets that load: another reads the same configuration, or the card left the page. */

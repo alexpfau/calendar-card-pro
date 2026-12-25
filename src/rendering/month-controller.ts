@@ -166,9 +166,9 @@ export class MonthController {
 
   /**
    * The room at which all six weeks stand whole beside the list, as last measured where they did not,
-   * for the configuration they were drawn by. Null while no height was too low for them.
+   * for the configuration, width and font they were drawn by. Null while no height was too low for them.
    */
-  private _besideLeast: { readonly config: Types.Config; readonly px: number } | null = null;
+  private _besideLeast: { readonly by: ReadonlyArray<unknown>; readonly px: number } | null = null;
 
   /** The list that runs through the days beside the weeks, and the day read in it. */
   private readonly _days = new MonthDays({
@@ -803,14 +803,9 @@ export class MonthController {
     if (cell !== undefined) {
       day = new Date(cell);
     } else if (active.closest('.month-day-list, .month-days')) {
-      const own = active.closest<HTMLElement>('[data-day]')?.dataset.day;
+      // The day selected, which the next form goes on listing, though a reader may have scrolled away
+      // from what has focus.
       day = this.monthSelectedDay();
-      // Something in the list beside the weeks takes its day along, which the next form lists then.
-      if (own !== undefined && own !== FormatUtils.getLocalDateKey(day)) {
-        day = Paging.pageStart(own);
-        this.headingSelection = null;
-        this.monthSelection = MonthDay.monthSelectionOf(day, this._host.pageShown());
-      }
     } else if (active.closest('.month-container')) {
       const key = MonthRender.monthItemDay(active.id);
       day = key === null ? null : Paging.pageStart(key);
@@ -926,12 +921,20 @@ export class MonthController {
    */
   private _besideFitsIn(px: number): boolean {
     const held = this._besideRead && this._besideFits;
-    const config = this._host.config();
-    if (this._besideLeast?.config !== config) this._besideLeast = null;
-    const weeks = this._host.renderRoot().querySelector<HTMLElement>('.month-tall > .month-weeks');
+    const root = this._host.renderRoot();
+    // What the weeks need depends on their width and font too: with another it is measured again.
+    const date = root.querySelector('.month-narrow .month-date > .day:not(.month-first)');
+    const font = date && getComputedStyle(date);
+    const by = [
+      this._host.config(),
+      this._monthWidthPx,
+      ...(font ? [font.fontSize, font.lineHeight, font.fontFamily] : []),
+    ];
+    if (!by.every((each, index) => each === this._besideLeast?.by[index])) this._besideLeast = null;
+    const weeks = root.querySelector<HTMLElement>('.month-tall > .month-weeks');
     if (weeks) {
       const lacks = weeks.scrollHeight - weeks.clientHeight;
-      if (lacks > 0) this._besideLeast = { config, px: px + lacks };
+      if (lacks > 0) this._besideLeast = { by, px: px + lacks };
       else if (px < (this._besideLeast?.px ?? 0)) this._besideLeast = null;
     }
     const line = this._scrollAsked === 'on' ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;

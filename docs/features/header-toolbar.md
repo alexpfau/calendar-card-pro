@@ -337,7 +337,7 @@ now, any change to the card's configuration forgets them too.
 - **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's
   `min_days_to_show` where it is set.
 - **Changing the mode rarely loads anything.** Weeks loads the ones past the month. Asking for more
-  days than the card is set to loads only the days it does not have yet, once you stop pressing.
+  days than the card is set to loads them once you stop pressing.
 - **While the dashboard is edited** the button shows the card's own mode and opens nothing.
 
 :::
