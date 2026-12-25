@@ -107,6 +107,14 @@ interface Delivery {
 }
 
 /**
+ * Every callback a relay sent on, whichever editor's. Home Assistant sends the ones it holds
+ * through the editor again when an element between gains a provider, and one editor may stand
+ * below another: a callback wrapped once is let through, since Home Assistant tells subscriptions
+ * apart by callback and would take a second wrapping for a new one, without end.
+ */
+const relayed = new WeakSet<ContextCallback>();
+
+/**
  * Names the card's actions for the elements below the editor that ask Home Assistant for its
  * localizer through Lit's context protocol, as its action editor does from 2027.1.
  *
@@ -117,14 +125,12 @@ interface Delivery {
  * show the raw action again and nothing else changes.
  */
 export class LocalizerRelay {
-  /**
-   * The callback sent on for each one received, and for itself: Home Assistant tells
-   * subscriptions apart by callback, and sends one it holds through here again when an element
-   * between gains a provider.
-   */
+  /** The callback sent on for each one received, so an element asking again is known. */
   private readonly _sent = new WeakMap<ContextCallback, ContextCallback>();
 
   private readonly _held = new Map<ContextCallback, Delivery>();
+
+  private _answered = false;
 
   /**
    * @param _language - Reads the language the editor draws in
@@ -141,20 +147,45 @@ export class LocalizerRelay {
     if (request.context !== LOCALIZER_CONTEXT || typeof request.callback !== 'function') return;
 
     const asked = request.callback as ContextCallback;
+    if (relayed.has(asked)) return;
     let sent = this._sent.get(asked);
     if (!sent) {
       sent = (value, unsubscribe) => this._deliver(asked, value, unsubscribe);
       this._sent.set(asked, sent);
-      this._sent.set(sent, sent);
+      relayed.add(sent);
     }
     // Not an assignment, which would throw on a request whose callback cannot be replaced.
     Reflect.set(request, 'callback', sent);
   }
 
+  /**
+   * Whether Home Assistant answers a request for its localizer from an element. Remembered once it
+   * has, and asked again until then.
+   *
+   * @param from - The element
+   * @returns True once an answer held a `localize`
+   */
+  answersFor(from: EventTarget): boolean {
+    if (!this._answered) {
+      from.dispatchEvent(
+        Object.assign(new Event('context-request', { bubbles: true, composed: true }), {
+          context: LOCALIZER_CONTEXT,
+          contextTarget: from,
+          callback: (value: { localize?: unknown } | null | undefined) => {
+            this._answered = typeof value?.localize === 'function';
+          },
+          subscribe: false,
+        }),
+      );
+    }
+    return this._answered;
+  }
+
   /** Hands every subscribed element the names again where the editor's language has changed. */
   refresh(): void {
     const language = this._language();
-    for (const [asked, held] of [...this._held]) {
+    // The map itself rather than a copy, so an element that leaves meanwhile is passed over.
+    for (const [asked, held] of this._held) {
       if (held.language !== language) this._deliver(asked, held.value, held.upstream);
     }
   }

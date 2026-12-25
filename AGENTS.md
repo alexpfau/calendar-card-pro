@@ -2281,12 +2281,13 @@ outside every schema, under a profile's page's Who Sees It, and only where
 `customElements.get()` finds it **and** Lit's `elementProperties` on it declare the `conditions`
 the editor sets. It is handed `hass` only where it declares that too: up to Home Assistant 2026.12
 it does, and from 2027.1 it reads what it needs from Home Assistant's contexts instead, so never
-make `hass` part of the guard again. Anywhere else, including a Home Assistant that renames or
-removes it, the page keeps the `object` selector, a YAML box (`subforms.ts` ›
-`PROFILE_VISIBILITY_SCHEMA`). So a rename costs the nicer editor and never a dead page;
-`tests/editor-visibility.test.ts` pins both sides, and `tests/editor-visibility-contexts.test.ts`
-the 2027.1 element. The page also tells the element which calendar
-it edits against, where the profile holds one, answering Lit's `context-request` for Home Assistant's
+make `hass` part of the guard again. One that takes no `hass` fails without a localizer, so it is
+drawn only once Home Assistant has answered for its own (`LocalizerRelay.answersFor`). Anywhere
+else, including a Home Assistant that renames or removes it, the page keeps the `object` selector,
+a YAML box (`subforms.ts` › `PROFILE_VISIBILITY_SCHEMA`). So a rename costs the nicer editor and
+never a dead page; `tests/editor-visibility.test.ts` pins both sides, and
+`tests/editor-visibility-contexts.test.ts` the 2027.1 element. The page also tells the element
+which calendar it edits against, where the profile holds one, answering Lit's `context-request` for Home Assistant's
 key `conditions-entity-context` as Home Assistant's own card dialog does for a card with one
 entity; should that key be renamed, nothing answers and the element works without an entity, as
 on a card that has none. Two facts it relies on:

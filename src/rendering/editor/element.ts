@@ -219,23 +219,6 @@ const REVIEW_SHOWN = 5;
 const CONDITIONS_EDITOR = 'ha-card-conditions-editor';
 
 /**
- * Whether Home Assistant's own Visibility editor can edit a calendar's conditions here.
- *
- * The one Home Assistant element this editor names besides its three components, because no
- * selector reaches it: the `condition` selector edits an automation's conditions, which have no
- * user, screen, time or location. It is defined wherever Home Assistant's card editor is open,
- * which imports it to draw every card's Visibility tab, and has kept its name and `conditions`
- * since 2023.11. Checked rather than assumed, through Lit's own record of an element's
- * properties: a Home Assistant that renames it, or drops `conditions`, gets the YAML box instead
- * (AGENTS.md, _Editor_).
- *
- * @returns True to show it
- */
-function conditionsEditorDefined(): boolean {
-  return conditionsEditorTakes('conditions');
-}
-
-/**
  * Whether Home Assistant's Visibility editor declares a property.
  *
  * @param property - The property
@@ -13607,6 +13590,27 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * Whether Home Assistant's own Visibility editor can edit a profile's conditions here.
+   *
+   * The one Home Assistant element this editor names besides its three components, because no
+   * selector reaches it: the `condition` selector edits an automation's conditions, which have no
+   * user, screen, time or location. It is defined wherever Home Assistant's card editor is open,
+   * which imports it to draw every card's Visibility tab, and has kept its name and `conditions`
+   * since 2023.11. Checked rather than assumed, through Lit's own record of an element's
+   * properties: a Home Assistant that renames it, or drops `conditions`, gets the YAML box instead
+   * (AGENTS.md, _Editor_). So does an editor below nothing that answers for Home Assistant's
+   * localizer, where the element takes no `hass`: it fails without one.
+   *
+   * @returns True to show it
+   */
+  private _conditionsEditorUsable(): boolean {
+    return (
+      conditionsEditorTakes('conditions') &&
+      (conditionsEditorTakes('hass') || this._localizerRelay.answersFor(this))
+    );
+  }
+
+  /**
    * A profile's Who Sees It: Home Assistant's own Visibility editor where it is defined and
    * declares what the editor sets, else the conditions as YAML (AGENTS.md, the one exception).
    * Its conditions hold for every calendar and list under it, its chip and its lane. The editor
@@ -13633,7 +13637,7 @@ export class CalendarCardProEditor extends LitElement {
       this._writeProfile(id, this._string(ctx, 'profiles.who_sees_it'), { visibility: next });
     };
     const editor =
-      conditions !== undefined && conditionsEditorDefined()
+      conditions !== undefined && this._conditionsEditorUsable()
         ? html`<div
             class="field entity-visibility"
             data-focus="profile-visibility"
@@ -13663,7 +13667,8 @@ export class CalendarCardProEditor extends LitElement {
             )}
           </div>`
         : (() => {
-            if (this.isConnected && !conditionsEditorDefined()) awaitConditionsEditor(this);
+            if (this.isConnected && !conditionsEditorTakes('conditions'))
+              awaitConditionsEditor(this);
             return this._renderPeopleField(
               ctx,
               'profile-visibility',
@@ -17448,7 +17453,7 @@ export class CalendarCardProEditor extends LitElement {
     // Each profile's conditions, which its page hands Home Assistant's Visibility editor, or the
     // YAML box it draws where that editor is missing or cannot show them
     // (`_renderProfileVisibility`).
-    const conditionsEditor = conditionsEditorDefined();
+    const conditionsEditor = this._conditionsEditorUsable();
     for (const profile of this._profileList()) {
       const head = Profiles.headOf(this._rawConfig, profile.id);
       const conditions = this._conditionsFor(`profile:${profile.id}`, profile.id, head.visibility);
