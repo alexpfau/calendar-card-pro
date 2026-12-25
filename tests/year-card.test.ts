@@ -824,7 +824,11 @@ describe('a year as a list of dates', () => {
   it('is a mode anyone can pick, and the way a card too narrow for the Planner draws', async () => {
     const year = await mount({ toolbar: { show: true, view_switcher: true } });
     const menu = () => year.card._modes.modeMenu();
-    expect(menu()?.rows.map((row: { label: string }) => row.label)).toEqual(['Planner', 'Dates']);
+    expect(menu()?.rows.map((row: { label: string }) => row.label)).toEqual([
+      'Planner',
+      'Month Columns',
+      'Dates',
+    ]);
     menu().onPick('dates');
     await year.settle();
     expect([year.one('.year-planner'), menu()?.label]).toEqual([null, 'Dates']);
@@ -832,8 +836,12 @@ describe('a year as a list of dates', () => {
     for (const observer of [...observers]) observer([{ contentRect: { width: widthPx } }]);
     await vi.advanceTimersByTimeAsync(500);
     await year.settle();
-    // One mode left to draw is nothing to choose.
-    expect([year.one('.year-list') !== null, menu()]).toEqual([true, undefined]);
+    expect(year.one('.year-list')).not.toBeNull();
+    expect(menu().rows.map((row: { label: string }) => row.label)).toEqual([
+      'Month Columns',
+      'Dates',
+    ]);
+    expect(menu().missing).toBe('Needs a wider card: Planner');
   });
 });
 
@@ -1307,5 +1315,96 @@ describe('a press in the Planner', () => {
     const calendars = [{ entity: 'calendar.anna', days_of_week: 'weekends' }];
     const year = await mount({ profiles: [{ ...anna, calendars }, ben] });
     expect(year.text('.year-says')).toBe('No all-day or multi-day events from these calendars');
+  });
+});
+
+describe('a year as months side by side', () => {
+  const COLUMNS = { year: { mode: 'month_columns' } };
+  const inView = (year: Mounted) =>
+    year
+      .all('.columns-month')
+      .filter((each) => each.querySelector('.columns-day'))
+      .map((each) => each.getAttribute('aria-label'));
+
+  it('draws as many as fit, on a narrow card too, and names them', async () => {
+    const year = await mount(COLUMNS);
+    expect(heading(year)).toBe('Dec 2026 – May 2027');
+    expect(year.all('.columns-month')).toHaveLength(48);
+    expect(year.one('.columns-month.current')!.getAttribute('aria-label')).toBe('December 2026');
+    expect(year.one('.columns-day.today')!.textContent!.trim()).toMatch(/^9/);
+    expect(year.all('.columns-bar').length).toBe(2);
+    widthPx = 390;
+    const phone = await mount(COLUMNS);
+    expect([phone.one('.year-list'), phone.card.effectiveView]).toEqual([null, 'year']);
+    expect(heading(phone)).toMatch(/^Dec.*Jan/);
+  });
+
+  it('turns by the months in view, asks for the next year as it comes near, and goes home', async () => {
+    const year = await mount(COLUMNS);
+    expect(forYear().map(({ from }) => from)).toEqual(['2026-12-01', '2026-12-01']);
+    await year.press('.date-navigation button:nth-of-type(3)');
+    expect(heading(year)).toBe('Jun – Nov 2027');
+    expect(inView(year)).toContain('November 2027');
+    await year.settle();
+    expect(
+      forYear()
+        .map(({ from }) => from)
+        .slice(2),
+    ).toEqual(['2027-12-01', '2027-12-01']);
+    await year.press('.date-navigation button:nth-of-type(2)');
+    expect(heading(year)).toBe('Dec 2026 – May 2027');
+    await year.press('.date-navigation button:nth-of-type(1)');
+    expect(heading(year)).toBe('Jun – Nov 2026');
+    expect(
+      forYear()
+        .slice(4)
+        .map(({ from }) => from),
+    ).toEqual(['2025-12-01', '2025-12-01']);
+  });
+
+  it('holds the months its author asks for, a whole year from where years begin', async () => {
+    const some = { mode: 'month_columns', month_columns: { months: 3 } };
+    expect(heading(await mount({ year: some }))).toBe('Dec 2026 – Feb 2027');
+    widthPx = 1900;
+    const all = { mode: 'month_columns', start_month: 'january', month_columns: { months: 12 } };
+    const year = await mount({ year: all });
+    expect(heading(year)).toBe('2026');
+    expect(year.all('.columns-month.rests')).toHaveLength(4);
+  });
+
+  it('goes on from the year and the day another form was at', async () => {
+    const year = await mount({ year: { modes: ['planner', 'month_columns', 'dates'] } });
+    await year.press('.date-navigation button:nth-of-type(3)');
+    expect(heading(year)).toBe('Dec 2027 – Nov 2028');
+    await year.press('button.mode-button');
+    const row = (name: string) =>
+      year.all('[role="menuitemradio"]').find((each) => each.textContent!.includes(name))!;
+    row('Month Columns').click();
+    await year.settle();
+    expect(heading(year)).toBe('Dec 2027 – May 2028');
+    await year.press('button.mode-button');
+    row('Planner').click();
+    await year.settle();
+    expect(heading(year)).toBe('Dec 2027 – Nov 2028');
+  });
+
+  it('says that nothing is there, and which year is on its way', async () => {
+    answers = () => [];
+    expect((await mount(COLUMNS)).text('.columns-says')).toBe(
+      'No all-day or multi-day events from these calendars',
+    );
+    answers = null;
+    const year = await mount({ ...COLUMNS, toolbar: { show: false } });
+    expect(year.text('.columns-says')).toBe(
+      'December 2026 – May 2027 · Loading calendar events...',
+    );
+    expect(year.one('.columns-track')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('leaves a finger to its track, which a swipe turns by a month', async () => {
+    const year = await mount(COLUMNS);
+    expect(year.one('ha-card')!.classList.contains('swipe-paging')).toBe(false);
+    const planner = await mount();
+    expect(planner.one('ha-card')!.classList.contains('swipe-paging')).toBe(true);
   });
 });

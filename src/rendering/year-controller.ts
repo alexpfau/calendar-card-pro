@@ -198,6 +198,11 @@ export class YearController {
     return height === 'auto' && config.height === 'auto' ? PANEL_HEIGHT : undefined;
   }
 
+  /** Whether the year is a track a finger scrolls sideways, so that no swipe turns it. */
+  get yearScrollsSideways(): boolean {
+    return this.yearShown && this._view?.scrollsSideways === true;
+  }
+
   /** Whether the card is too narrow for twelve rows of days. */
   get yearNarrow(): boolean {
     return this._view?.narrow === true;
@@ -345,8 +350,7 @@ export class YearController {
    */
   turnYear(direction: -1 | 1, slides = true): boolean {
     if (!this._view || this._host.isBeingEdited()) return false;
-    this._view.turn(direction);
-    if (slides) this._arrive(direction);
+    if (this._view.turn(direction) && slides) this._arrive(direction);
     return true;
   }
 

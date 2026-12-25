@@ -14,12 +14,12 @@
 import * as Profiles from '../config/profiles';
 import type { CalendarEventData, Config, EntityConfig } from '../config/types';
 import { type WideAsk, WideEvents } from '../interaction/wide-events';
-import { reachesFullDay } from '../utils/dates';
+import { getLocalDateKey, reachesFullDay } from '../utils/dates';
 import { calendarEntityIds, getCacheDuration, processEvents } from '../utils/events';
 import * as Visibility from '../utils/visibility';
 import * as Zone from '../utils/zone';
 
-/** How many years stay in memory: the one shown and the one before it. */
+/** How many years stay in memory at the least: the one shown and the one before it. */
 const YEARS_KEPT = 2;
 
 /** How often at most a calendar that keeps changing live is asked for a whole year. */
@@ -40,6 +40,8 @@ export interface YearViewer {
 }
 
 type Entry = string | EntityConfig;
+
+const unique = (each: ReadonlyArray<ReadonlyArray<string>>): string[] => [...new Set(each.flat())];
 
 /**
  * Whether Year draws an entry's events.
@@ -72,6 +74,20 @@ export function lastsADay({ start, end }: CalendarEventData): boolean {
   );
 }
 
+/** A year on screen, or one about to be. */
+interface Shown {
+  readonly ask: YearAsk;
+  readonly load: WideEvents;
+  /** Whether it is only loaded ahead: it is waited for by nothing yet. */
+  readonly ahead: boolean;
+}
+
+/** The day an event begins on, by its calendar's own words. */
+const beginsOn = ({ start, _source }: CalendarEventData): string => {
+  const { date, dateTime } = _source?.start ?? start;
+  return dateTime ? getLocalDateKey(Zone.parse(dateTime)) : (date ?? '');
+};
+
 /** One card's years. */
 export class YearEvents {
   /**
@@ -85,14 +101,13 @@ export class YearEvents {
 
   /** The years loaded, the last shown at the end, by their window and calendars. */
   private readonly _years = new Map<string, WideEvents>();
-  private _shown: { readonly ask: YearAsk; readonly load: WideEvents } | undefined;
-  /** What of the year shown matches the card's calendars, and what it was matched from. */
-  private _matched?: {
-    load: WideEvents;
-    version: number;
-    config: Config;
-    events: CalendarEventData[];
-  };
+  /** What is on screen, in order: a year, or two where a page of months goes from one to the next. */
+  private _shown: ReadonlyArray<Shown> = [];
+  /** What of each matches the card's calendars, and what it was matched from. */
+  private _matched = new WeakMap<
+    WideEvents,
+    { version: number; config: Config; events: CalendarEventData[] }
+  >();
   private _timer: ReturnType<typeof setTimeout> | undefined;
   /** Lets the years go once nobody has looked at them for as long as they stay good. */
   private _drop: ReturnType<typeof setTimeout> | undefined;
@@ -100,32 +115,54 @@ export class YearEvents {
   private _resting = false;
 
   /**
-   * Shows a year: draws on it from memory while it still describes the calendars, and asks for it
-   * anew where it doesn't. Turned to, or looked at again, it also asks the calendars that failed, and
-   * those that changed live meanwhile, once each may be asked again. Said again at every draw, it
-   * asks for nothing more.
+   * Shows a year, or several in a row: draws on each from memory while it still describes the
+   * calendars, and asks for it anew where it doesn't. Turned to, or looked at again, it also asks
+   * the calendars that failed, and those that changed live meanwhile, once each may be asked again.
+   * Said again at every draw, it asks for nothing more.
    *
-   * @param ask - The year and its calendars
+   * @param asks - The years on screen and their calendars, in order
    * @param now - The current moment, in epoch milliseconds
+   * @param ahead - Years to have loaded before they are on screen, asked for once those are in
    */
-  show(ask: YearAsk, now: number = Date.now()): void {
+  show(
+    asks: ReadonlyArray<YearAsk>,
+    now: number = Date.now(),
+    ahead: ReadonlyArray<YearAsk> = [],
+  ): void {
     clearTimeout(this._drop);
+    const last = this._resting ? [] : this._shown;
+    const was = last.filter((each) => !each.ahead);
+    this._resting = false;
+    this._shown = asks.map((ask) => this._show(ask, false, was, now));
+    // Later than those on screen, whose requests would share the browser's few with them.
+    if (ahead.length > 0 && !this.loading && this.waiting.length === 0) {
+      const next = ahead.map((ask) => this._show(ask, true, was, now));
+      this._shown = [...this._shown, ...next].sort(
+        (a, b) => a.ask.window.start.getTime() - b.ask.window.start.getTime(),
+      );
+    }
+    const isNew = ({ load }: Shown) => !last.some((each) => each.load === load);
+    if (this._shown.some(isNew)) this.changed([], now);
+    const kept = Math.max(YEARS_KEPT, this._shown.length);
+    for (const old of [...this._years.keys()].slice(0, -kept)) this._years.delete(old);
+  }
+
+  private _show(ask: YearAsk, ahead: boolean, was: ReadonlyArray<Shown>, now: number): Shown {
     const key = [ask.window.key, ...calendarEntityIds(ask.config.entities)].join('\u0000');
     const known = this._years.get(key);
-    const load = known ?? new WideEvents(() => this._shown?.load === load && this._heard());
+    const load =
+      known ??
+      new WideEvents(() => this._shown.some((each) => each.load === load) && this._heard());
     this._years.delete(key);
     this._years.set(key, load);
-    for (const old of [...this._years.keys()].slice(0, -YEARS_KEPT)) this._years.delete(old);
-    const again = this._resting || this._shown?.load !== load;
-    this._resting = false;
-    this._shown = { ask, load };
     const drawn = this._drawn(ask);
     if (!known) load.load(ask, now, drawn);
     else if (!load.isCurrent(ask, now, false)) load.refresh(ask, now, drawn);
-    else if (again) {
-      this.retry(now);
-      this.changed([], now);
+    else if (!ahead && !was.some((each) => each.load === load)) {
+      const failed = [...load.failed];
+      if (failed.length > 0) load.ask(failed, ask, now);
     }
+    return { ask, load, ahead };
   }
 
   /** The calendars a year draws. */
@@ -140,10 +177,10 @@ export class YearEvents {
    * @param id - The calendar; every failed one where left out
    */
   retry(now: number = Date.now(), id?: string): void {
-    if (!this._shown) return;
-    const { ask, load } = this._shown;
-    const failed = [...load.failed].filter((each) => id === undefined || each === id);
-    if (failed.length > 0) load.ask(failed, ask, now);
+    for (const { ask, load } of this._shown) {
+      const failed = [...load.failed].filter((each) => id === undefined || each === id);
+      if (failed.length > 0) load.ask(failed, ask, now);
+    }
   }
 
   /**
@@ -152,7 +189,7 @@ export class YearEvents {
    * @param now - The current moment, in epoch milliseconds
    */
   refresh(now: number = Date.now()): void {
-    this._shown?.load.refresh(this._shown.ask, now, this._drawn(this._shown.ask));
+    for (const { ask, load } of this._shown) load.refresh(ask, now, this._drawn(ask));
   }
 
   /**
@@ -166,21 +203,30 @@ export class YearEvents {
     clearTimeout(this._timer);
     this._timer = undefined;
     // A year nobody looks at is asked for nothing: shown again, it says itself what is old.
-    if (!this._shown || this._resting) return;
-    const { ask, load } = this._shown;
+    if (this._resting) return;
+    const waits = this._shown.flatMap((each) => this._catchUp(each, written, now) ?? []);
+    if (waits.length > 0) this._timer = setTimeout(() => this.changed(), Math.min(...waits));
+  }
+
+  /** Asks a year's changed calendars that may be asked again, and says how long the others wait. */
+  private _catchUp(
+    { ask, load }: Shown,
+    written: ReadonlyArray<string>,
+    now: number,
+  ): number | undefined {
     const wait = ({ id, at }: { id: string; at: number }) =>
       written.includes(id) ? 0 : Math.max(0, at + LIVE_EVERY - now);
     const stale = load.changed(written).map((each) => ({ id: each.id, wait: wait(each) }));
     const due = stale.filter((each) => each.wait === 0).map(({ id }) => id);
     if (due.length > 0) load.ask(due, ask, now);
     const later = stale.filter((each) => each.wait > 0).map((each) => each.wait);
-    if (later.length > 0) this._timer = setTimeout(() => this.changed(), Math.min(...later));
+    return later.length > 0 ? Math.min(...later) : undefined;
   }
 
   /** Lets go of the year shown, as the card leaves Year or the page. The years rest ({@link rest}). */
   leave(): void {
     this.rest();
-    this._shown = undefined;
+    this._shown = [];
   }
 
   /**
@@ -189,55 +235,82 @@ export class YearEvents {
    * again anyway. Showing one before that keeps them.
    */
   rest(): void {
-    if (!this._shown) return;
+    const [first] = this._shown;
+    if (!first) return;
     clearTimeout(this._timer);
     this._timer = undefined;
     this._resting = true;
     clearTimeout(this._drop);
     this._drop = setTimeout(() => {
       this._years.clear();
-      this._shown = this._matched = undefined;
+      this._shown = [];
+      this._matched = new WeakMap();
       this._dropped();
-    }, getCacheDuration(this._shown.ask.config));
+    }, getCacheDuration(first.ask.config));
   }
 
   /** Whether a calendar the year draws has still to answer for the first time. */
   get loading(): boolean {
-    if (!this._shown) return false;
-    const { ask, load } = this._shown;
-    return [...this._drawn(ask)].some((id) => load.pending.has(id) && !load.answered.has(id));
+    return this._onScreen.some(({ ask, load }) =>
+      [...this._drawn(ask)].some((id) => load.pending.has(id) && !load.answered.has(id)),
+    );
   }
 
   /** The calendars that have still to answer for the first time, those the year doesn't draw too. */
   get waiting(): ReadonlyArray<string> {
-    const { load } = this._shown ?? {};
-    return load ? [...load.pending.keys()].filter((id) => !load.answered.has(id)) : [];
+    return unique(
+      this._onScreen.map(({ load }) =>
+        [...load.pending.keys()].filter((id) => !load.answered.has(id)),
+      ),
+    );
   }
 
   /** The calendars that failed, those the year doesn't draw among them, since a day lists them. */
   get failed(): ReadonlyArray<string> {
-    return [...(this._shown?.load.failed ?? [])];
+    return unique(this._onScreen.map(({ load }) => [...load.failed]));
+  }
+
+  /** Whether a year is shown or loaded ahead, by its window's key. */
+  has(key: string): boolean {
+    return this._shown.some(({ ask }) => ask.window.key === key);
+  }
+
+  private get _onScreen(): ReadonlyArray<Shown> {
+    return this._shown.filter(({ ahead }) => !ahead);
   }
 
   /**
-   * Everything the year holds that this viewer sees, matched to the card's calendars: what a day
-   * lists.
+   * Everything the years shown hold that this viewer sees, matched to the card's calendars: what a
+   * day lists.
    *
    * @param viewer - What the viewer sees
+   * @param key - The year by its window's key; all of them where left out
    * @returns The events, in the calendars' order
    */
-  events({ hidden, visibility }: YearViewer): CalendarEventData[] {
-    if (!this._shown) return [];
-    const { ask, load } = this._shown;
+  events(viewer: YearViewer, key?: string): CalendarEventData[] {
+    const those = this._shown.filter(({ ask }) => key === undefined || ask.window.key === key);
+    return those.flatMap((shown, at) => {
+      const events = this._eventsOf(shown, viewer);
+      // What goes on from the year before is one of its events already.
+      const before = those[at - 1]?.load.answered;
+      const from = getLocalDateKey(shown.ask.window.start);
+      return before
+        ? events.filter((event) => !before.has(event._entityId ?? '') || beginsOn(event) >= from)
+        : events;
+    });
+  }
+
+  private _eventsOf({ ask, load }: Shown, { hidden, visibility }: YearViewer): CalendarEventData[] {
     const { version } = load;
-    const matched = this._matched;
-    if (matched?.load !== load || matched.version !== version || matched.config !== ask.config) {
+    let matched = this._matched.get(load);
+    if (matched?.version !== version || matched.config !== ask.config) {
       const raw = calendarEntityIds(ask.config.entities).flatMap(
         (id) => load.answered.get(id) ?? [],
       );
-      this._matched = { load, version, config: ask.config, events: processEvents(raw, ask.config) };
+      matched = { version, config: ask.config, events: processEvents(raw, ask.config) };
+      this._matched.set(load, matched);
     }
-    return this._matched!.events.filter(
+    return matched.events.filter(
       (event) =>
         !Profiles.entryFiltered(event._matchedConfig, hidden, event._entityId) &&
         !Visibility.entryHidden(event, visibility),
@@ -251,7 +324,7 @@ export class YearEvents {
    * @returns The events of its calendars that last a day or longer
    */
   drawn(events: ReadonlyArray<CalendarEventData>): CalendarEventData[] {
-    const sources = this._shown?.ask.sources;
+    const sources = this._shown[0]?.ask.sources;
     return events.filter(
       (event) =>
         lastsADay(event) && isSource(event._matchedConfig ?? event._entityId ?? '', sources),

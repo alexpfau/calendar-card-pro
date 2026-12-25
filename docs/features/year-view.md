@@ -123,7 +123,8 @@ hears how much each day holds, and whose it is.
 
 A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
 longer, from today on, under the name of its month. The twelve rows are called Planner and this list
-Dates; they are two modes of one year, and a wide card can show either:
+Dates. They are modes of one year, as [Month Columns](#months-side-by-side) is, and a wide card can
+show any of them:
 
 ```yaml
 view: year
@@ -131,10 +132,10 @@ year:
   mode: dates
 ```
 
-| Option         | Type   | Default   | Description                                                                                               |
-| -------------- | ------ | --------- | --------------------------------------------------------------------------------------------------------- |
-| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `dates`: the list at every width |
-| `year → modes` | list   | both      | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered    |
+| Option         | Type   | Default   | Description                                                                                                                                     |
+| -------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width |
+| `year → modes` | list   | all       | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered                                          |
 
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
   Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
@@ -156,6 +157,39 @@ top. Where nothing sets the card's height, the card takes up to 760 px, or 632 p
 never more than the screen. A year with less in it makes a shorter card. `card_height` and
 `card_max_height` set another height.
 :::
+
+## 🗂️ Months Side by Side
+
+Month Columns turns the planner by a quarter: every month is a column, its days run down it, and you
+go on through the year sideways. It suits a tablet or a wall where twelve rows are too small to read,
+as it shows fewer months at a time, each with room for its titles.
+
+```yaml
+view: year
+year:
+  mode: month_columns
+```
+
+- **As many months as stay readable** stand side by side, at least 150 px each: eight on a card of
+  1,280 px, twelve on one of 1,920 px, two on a phone. They begin with this month.
+- **Swipe or scroll sideways** to go on, and it rests on a whole month. ‹ and › turn as many months as
+  you see, and the home button comes back. The months reach from a year before this one to two after it.
+- **A trip or a break** stands upright over its days at the edge of its month, trips at the same time
+  one beside another. Its title is turned to read from top to bottom, and where not even its first
+  letters fit, the avatar stands alone.
+- **What is on a single day** has that day's row, with its avatar and its title.
+- **[`max_rows`](#trips-at-the-same-time)** says how many trips stand side by side at most. A month has
+  only so much room for them, and "+3" counts the rest.
+- **[`day_tint`](#school-breaks-behind-the-rest)** shades the days here too, with a line at the month's edge.
+
+`months` sets how many you see. With `12` a whole year stands side by side and ‹ and › turn a year:
+
+| Option                          | Type             | Default | Description                                                                                  |
+| ------------------------------- | ---------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `year → month_columns → months` | string or number | `auto`  | `auto` for as many as stay readable, or `1` to `12`; no more than fit at about 96 px a month |
+
+A day is 24 px high where nothing sets the card's height. In a height it is given, the days grow or
+shrink to fill it, down to 16 px, and below that they scroll under the months' names.
 
 ## 🔀 Year in the View Switcher
 

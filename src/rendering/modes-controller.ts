@@ -218,7 +218,10 @@ export class ModesController {
 
   /** What Year goes by, for the start the card took: a card too narrow for its mode draws Dates. */
   get yearOptions(): YearOptions {
-    return yearOptions(this._authored, this._host.yearNarrow() ? 'dates' : this.modeOf('year'));
+    const mode = this.modeOf('year');
+    // Only the Planner has a width it can't be drawn at.
+    const gives = mode === 'planner' && this._host.yearNarrow();
+    return yearOptions(this._authored, gives ? 'dates' : mode);
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
@@ -593,7 +596,7 @@ export class ModesController {
         ? mode === this._month.drawnMode
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
-    if (view === 'year') return mode === 'dates' || !this._host.yearNarrow();
+    if (view === 'year') return mode !== 'planner' || !this._host.yearNarrow();
     return view === 'list' || this._fitOf(mode).view === view;
   }
 

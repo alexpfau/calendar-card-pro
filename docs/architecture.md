@@ -231,6 +231,11 @@ src/
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── year/                         # `year.js`: only a card that shows Year loads it
 │   ├── index.ts                  # What the file gives the card, and its stamp
+│   ├── columns.ts                # Month Columns: months side by side, drawn and brought into view
+│   ├── columns-fit.ts            # How many months there are, and how high a day is
+│   ├── columns-place.ts          # Where a month's trips, days and shades stand in its column
+│   ├── columns-styles.ts         # Its part of Year's stylesheet
+│   ├── columns-track.ts          # The months' track: which are in view, turning and scrolling
 │   ├── dates.ts                  # Dates: a year as one column, and the reader's place in it
 │   ├── dates-rows.ts             # Which rows it has, under which month
 │   ├── dates-styles.ts           # Its part of Year's stylesheet
@@ -241,7 +246,9 @@ src/
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
 │   ├── holds.ts                  # How much each day's list holds, counted after the paint
+│   ├── last.ts                   # Something worked out, kept until what it came from changes
 │   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
+│   ├── measure.ts                # The room a year was drawn in, and what its words measure
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
 │   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
 │   ├── plan.ts                   # A year's runs of days, what happens once and what repeats

@@ -190,6 +190,20 @@ export const MODES = {
       ['13', '24.75', '9', '4.5', '1.5', '.7'],
     ],
   },
+  month_columns: {
+    layout: 'year',
+    name: 'modeMonthColumns',
+    line: 'lineMonthColumns',
+    // Months side by side, their days one under another, with a trip upright in two of them.
+    pictogram: [
+      ...[2, 17.5, 33].flatMap((x): PictogramRect[] => [
+        [`${x}`, '3', '13', '3.5', '1.5'],
+        [`${x}`, '9', '13', '20', '1', '.2'],
+      ]),
+      ['11', '12', '3', '9', '1.5', '.7'],
+      ['26.5', '17', '3', '12', '1.5', '.7'],
+    ],
+  },
   dates: {
     layout: 'year',
     name: 'modeDates',

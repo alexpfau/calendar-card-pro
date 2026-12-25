@@ -202,6 +202,8 @@ export interface YearOptions {
   readonly startMonth: unknown;
   /** The calendars and profiles Year draws, or undefined for every one. */
   readonly sources: ReadonlyArray<string> | undefined;
+  /** The months side by side in Month Columns: `auto`, or a number. */
+  readonly months: unknown;
   /** The most rows of trips a month draws, 0 for as many as it has. */
   readonly maxRows: number;
   /** Which of the card's countdown options Year has lines of its own for. */
@@ -234,6 +236,7 @@ export function yearOptions(config: Raw, mode: Mode = placeOf(config, 'year').mo
     mode,
     countdowns: Object.fromEntries(own),
     startMonth: line('start_month'),
+    months: line('months'),
     sources: Array.isArray(sources)
       ? (sources as unknown[]).filter((each) => typeof each === 'string')
       : undefined,

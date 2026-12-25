@@ -2882,6 +2882,8 @@ export interface Translations {
   modePlanner: string;
   /** Year as one column of dates. */
   modeDates: string;
+  modeMonthColumns: string;
+  lineMonthColumns: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
   lineSummary: string;

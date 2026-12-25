@@ -197,19 +197,20 @@ format.
 
 ### Year Options
 
-[Year](/features/year-view) draws twelve months, a row each, or a list of their dates.
+[Year](/features/year-view) draws twelve months, a row each, months side by side, or a list of their dates.
 
-| Option               | Type             | Default   | Description                                                                                                                            |
-| -------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `year → mode`        | string           | `planner` | `planner`, a row per month, where the card is wide enough, or `dates`, a list of the year's events, which a narrower card always shows |
-| `year → modes`       | list             | both      | The modes viewers can pick, `planner` and `dates`. The one Year opens in is always offered                                             |
-| `year → start_month` | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12`                                 |
-| `year → sources`     | list             | -         | The calendars and profiles a year shows, by entity or by profile `id`; all when unset                                                  |
-| `year → max_rows`    | number           | `4`       | The most rows of trips at the same time in a month, `2` at the least, or `0` for as many as it needs                                   |
+| Option                          | Type             | Default   | Description                                                                                                                                                           |
+| ------------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`                   | string           | `planner` | `planner`, a row per month, where the card is wide enough, and the list where it isn't; `month_columns`, months side by side; or `dates`, a list of the year's events |
+| `year → month_columns → months` | string or number | `auto`    | How many months stand side by side: `auto` for as many as stay readable, or `1` to `12`, no more than fit                                                             |
+| `year → modes`                  | list             | all       | The modes viewers can pick, `planner`, `month_columns` and `dates`. The one Year opens in is always offered                                                           |
+| `year → start_month`            | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12`                                                                |
+| `year → sources`                | list             | -         | The calendars and profiles a year shows, by entity or by profile `id`; all when unset                                                                                 |
+| `year → max_rows`               | number           | `4`       | The most trips at the same time a month shows, in rows or side by side, `2` at the least, or `0` for as many as it needs                                              |
 
 `show_countdown` and `show_countdown_allday` can be set under `year` too.
 
-**→ [Year View](/features/year-view)** — what a year draws, the year as a list, where it begins, and how tall it is.
+**→ [Year View](/features/year-view)** — what a year draws, months side by side, the year as a list, where it begins, and how tall it is.
 
 ### Options With No Effect in Column View
 

@@ -1,0 +1,260 @@
+/**
+ * The track the months stand on where they are side by side: four years of them, a year before the one
+ * holding today to two after it, scrolled sideways and resting on whole months. It says which month is
+ * the first in view, and brings another one there.
+ *
+ * Months are counted in months since year 0, so that a page is a sum.
+ */
+
+import type { YearMonth } from './months';
+
+const YEAR = 12;
+
+/** How long a scroll begun here may stand still before it is taken to have ended somewhere else. */
+const STILL = 160;
+
+/**
+ * A month as a number.
+ *
+ * @param month - The month
+ * @returns The months since year 0
+ */
+export const monthNumber = ({ year, month }: Pick<YearMonth, 'year' | 'month'>): number =>
+  year * YEAR + month;
+
+/** What the track is laid out by. */
+export interface TrackLayout {
+  /** The first month of the year that holds today, and today's. */
+  readonly start: number;
+  readonly now: number;
+  /** The months side by side, and the width of one. */
+  readonly count: number;
+  readonly month: number;
+}
+
+/** What it asks of the view. */
+export interface TrackHost {
+  rightToLeft(): boolean;
+  /** Another month is the first in view. */
+  moved(): void;
+}
+
+export class Track {
+  constructor(private readonly _host: TrackHost) {}
+
+  /** The first month in view, or undefined at home. */
+  private _first: number | undefined;
+  /** Whether somebody turned or scrolled it since a month was last brought into view. */
+  private _isRead = false;
+  /** How many years on the track's own four begin, for a day that lies past them. */
+  private _around = 0;
+  private _layout: TrackLayout | undefined;
+  private _element: HTMLElement | undefined;
+  /** What the element was last placed for, and on which month. */
+  private _placed = '';
+  private _at: number | undefined;
+  /** Whether the next place is scrolled to, rather than stood on. */
+  private _glides = false;
+  /** Where a scroll begun here leads, and what ends it where it doesn't arrive. */
+  private _leads: number | undefined;
+  private _still: ReturnType<typeof setTimeout> | undefined;
+  /** The month that was first before, while the track scrolls from it. */
+  private _from: number | undefined;
+
+  /**
+   * Takes what the months are drawn with.
+   *
+   * @param layout - Their number and width, and where today is
+   */
+  lay(layout: TrackLayout): void {
+    this._layout = layout;
+  }
+
+  private get _laid(): TrackLayout {
+    return this._layout!;
+  }
+
+  /** The first and the last month of the track. */
+  get ends(): readonly [first: number, last: number] {
+    const first = this._laid.start + (this._around - 1) * YEAR;
+    return [first, first + 4 * YEAR - 1];
+  }
+
+  /** The month home begins with: today's, or its year's first where a whole year is in view. */
+  get home(): number {
+    const { count, start, now } = this._laid;
+    return count === YEAR ? start : now;
+  }
+
+  /** The first month in view. */
+  get first(): number {
+    return this._aligned(this._first ?? this.home);
+  }
+
+  /** The months to draw days for: those in view, those a scroll passes, and some on each side. */
+  get drawn(): readonly [first: number, last: number] {
+    const { count } = this._laid;
+    const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
+    const beside = Math.min(count, 4);
+    return [from - beside, to + count - 1 + beside];
+  }
+
+  /** Whether somebody turned or scrolled it since a month was last brought into view. */
+  get isRead(): boolean {
+    return this._isRead;
+  }
+
+  /** Whether other months are in view than at home. */
+  get away(): boolean {
+    return this._layout !== undefined && this.first !== this._aligned(this.home);
+  }
+
+  /** A whole year in view begins where years do, and no page leaves the track. */
+  private _aligned(month: number): number {
+    const { count, start } = this._laid;
+    const at = count === YEAR ? start + Math.floor((month - start) / YEAR) * YEAR : month;
+    const [first, last] = this.ends;
+    return Math.min(last - count + 1, Math.max(first, at));
+  }
+
+  /**
+   * Turns pages of the months in view.
+   *
+   * @param by - How many, less than 0 for back
+   * @returns Whether there was one to turn to
+   */
+  turn(by: number): boolean {
+    const before = this.first;
+    this._go(before + by * this._laid.count);
+    this._isRead ||= this.first !== before;
+    return this.first !== before;
+  }
+
+  /** Whether a page can be turned that way. */
+  leadsOn(by: -1 | 1): boolean {
+    return this._aligned(this.first + by * this._laid.count) !== this.first;
+  }
+
+  /** Goes back to the months of today, the track with it. */
+  goHome(): void {
+    const before = this.first;
+    this._around = 0;
+    this._isRead = false;
+    this._go(undefined, before);
+  }
+
+  /**
+   * Brings a month into view: as the first one, unless it is in view already.
+   *
+   * @param month - The month
+   */
+  show(month: number): void {
+    const { start, count } = this._laid;
+    const before = this.first;
+    this._isRead = false;
+    const [first, last] = this.ends;
+    if (month < first || month > last) this._around = Math.floor((month - start) / YEAR);
+    if (month < before || month >= before + count) this._go(month, before);
+  }
+
+  private _go(month: number | undefined, before = this.first): void {
+    this._first = month;
+    if (this.first === before) return;
+    this._from = before;
+    this._glides = true;
+    this._host.moved();
+  }
+
+  /**
+   * Has the track stand where it should, once the months are drawn.
+   *
+   * @param element - What scrolls
+   * @param top - Where its days should stand, or undefined to leave them
+   */
+  place(element: HTMLElement, top?: number): void {
+    if (element !== this._element) {
+      this._element?.removeEventListener('scroll', this._scrolled);
+      element.addEventListener('scroll', this._scrolled, { passive: true });
+      this._element = element;
+      this._placed = '';
+    }
+    const { month } = this._laid;
+    const [begins] = this.ends;
+    const laid = `${element.clientWidth} ${month} ${begins}`;
+    const left = this._way * (this.first - begins) * month;
+    const stays = laid === this._placed && this.first === this._at;
+    const glides = this._glides && laid === this._placed;
+    this._glides = false;
+    // Both ways in one: a scroller asked for its days alone would stop on its way to a month.
+    if (glides || (stays && top !== undefined && this._leads !== undefined)) {
+      this._leads = left;
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      element.scrollTo({ left, top, behavior: calm ? 'auto' : 'smooth' });
+      this._waitStill();
+    } else {
+      if (!stays) {
+        this._end();
+        element.scrollLeft = left;
+      }
+      if (top !== undefined) element.scrollTop = top;
+    }
+    this._placed = laid;
+    this._at = this.first;
+  }
+
+  /** Lets go of what scrolls, as the card shows something else. */
+  leave(): void {
+    this._element?.removeEventListener('scroll', this._scrolled);
+    this._element = undefined;
+    this._placed = '';
+    this._end();
+  }
+
+  /** Which way the months run: a scroller counts back from 0 where they run to the left. */
+  private get _way(): 1 | -1 {
+    return this._host.rightToLeft() ? -1 : 1;
+  }
+
+  private _end(): void {
+    clearTimeout(this._still);
+    this._leads = this._from = undefined;
+  }
+
+  private _waitStill(): void {
+    clearTimeout(this._still);
+    this._still = setTimeout(() => {
+      this._end();
+      this._read();
+    }, STILL);
+  }
+
+  private readonly _scrolled = (): void => {
+    if (this._leads === undefined) {
+      this._read();
+      return;
+    }
+    // The month it leads to is said to be first already.
+    if (Math.abs(this._element!.scrollLeft - this._leads) >= 1) this._waitStill();
+    else {
+      this._end();
+      this._host.moved();
+    }
+  };
+
+  /** Takes in where somebody scrolled it. */
+  private _read(): void {
+    const element = this._element;
+    const { month, count, start } = this._laid;
+    const [begins] = this.ends;
+    // What a browser moves while the months take another width says nothing of a reader.
+    if (!element || this._placed !== `${element.clientWidth} ${month} ${begins}`) return;
+    const at = begins + Math.round(Math.abs(element.scrollLeft) / month);
+    const near = count === YEAR ? start + Math.round((at - start) / YEAR) * YEAR : at;
+    const first = this._aligned(near);
+    if (first === this.first) return;
+    this._first = first === this._aligned(this.home) ? undefined : first;
+    this._at = first;
+    this._isRead = true;
+    this._host.moved();
+  }
+}

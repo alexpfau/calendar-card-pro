@@ -4911,7 +4911,12 @@ class CalendarCardPro extends LitElement {
 
   /** Swiping needs date arrows and a visible calendar outside the editor. */
   private get _canSwipeDates(): boolean {
-    return this._pages.wantsNavigation && !this._isBeingEdited && !this._showsTodos;
+    return (
+      this._pages.wantsNavigation &&
+      !this._isBeingEdited &&
+      !this._showsTodos &&
+      !this._year.yearScrollsSideways
+    );
   }
 
   /** Day columns this render draws while the layout drops some, `0` when it draws them all. */
