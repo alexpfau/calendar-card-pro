@@ -167,6 +167,8 @@ export class ListColumnsController {
    */
   private _page: string | null = null;
   private _opening: RowPlace | null = null;
+  /** The row the page on screen is read from, which stays until the one asked for replaces it. */
+  private _shownFrom: RowPlace | null = null;
   private _before: PageRead[] = [];
   /** The days of the page left out before the row it is read from. */
   private _leftOut: readonly string[] = [];
@@ -179,6 +181,8 @@ export class ListColumnsController {
   private _arrive: Arrival | 'start' | 'end' | null = null;
   /** The row the columns had first as they became one, and how far down the screen it stood. */
   private _left: (RowPlace & { readonly down: number }) | null = null;
+  /** The day the reader asked for last, as long as nothing was turned since. */
+  private _picked: string | null = null;
   /** What had focus as the days were about to move, and whether it was in view. */
   private _focus: (RowPlace & { readonly nth: number; readonly seen: boolean }) | null = null;
 
@@ -274,7 +278,8 @@ export class ListColumnsController {
     this._turnedElsewhere();
     // A day whose every event a limit left out draws nothing in one column either.
     const held = every.filter((day) => dayRowCount(day) > 0);
-    const from = this._opening;
+    if (this._host.pageShown() === this._host.pageRequested()) this._shownFrom = this._opening;
+    const from = this._shownFrom;
     // From the row the page is read from on, cut from the days as limited, so that no limit counts
     // twice; or from the day read next, where that one is gone, as at midnight.
     const at = from ? Math.max(0, nextDay(held, from.day)) : 0;
@@ -1039,6 +1044,7 @@ export class ListColumnsController {
     if (!this.beside) return;
     this._before = [];
     this._pressed = 0;
+    this._picked = null;
     if (this._opening) {
       this._opening = null;
       this._host.requestUpdate();
@@ -1049,9 +1055,19 @@ export class ListColumnsController {
   /**
    * The day the reader has scrolled to, which a switch to another view carries.
    *
-   * @returns The first day in view, or null on the page's first
+   * @returns The day asked for last while it is in view, else the first in view, or null on the
+   *   page's first
    */
   scrolledDay(): Date | null {
+    if (this.beside && this._picked !== null && this._drawn) {
+      const { columns, days } = this._drawn;
+      const at = columns.findIndex((parts) =>
+        parts.some(({ day }) => dayKey(days[day]) === this._picked),
+      );
+      if (at >= this._first && at < this._first + this._layout!.inView) {
+        return Paging.pageStart(this._picked);
+      }
+    }
     if (!this.beside || (this._first === 0 && this._leftOut.length === 0)) return null;
     const place = this._firstRow();
     return place ? Paging.pageStart(place.day) : null;
@@ -1069,6 +1085,7 @@ export class ListColumnsController {
     this._before = [];
     this._pressed = 0;
     this._opening = null;
+    this._picked = day;
     this._arrive = { day, row: 0 };
     this._host.requestUpdate();
   }
@@ -1099,10 +1116,15 @@ export class ListColumnsController {
     if (page === this._page && config === this._pagesOf) return;
     this._page = page;
     this._pagesOf = config;
-    this._opening = this._left = null;
+    this._opening = this._left = this._picked = null;
     this._before = [];
     this._pressed = 0;
     this._arrive = 'start';
+  }
+
+  /** Whether the list drawn turns whole windows, which no page may start inside. */
+  get readsWholeWindows(): boolean {
+    return this.active && this._readsWholeWindows;
   }
 
   /**
@@ -1146,6 +1168,7 @@ export class ListColumnsController {
     // A width the browser has not told of yet, which decides what was in view.
     if (this._area && this._area.clientWidth !== this._wide) this.refit();
     this._turnedElsewhere();
+    this._picked = null;
     if (this._pressed) {
       if (this._pressed !== direction) this._pressed = 0;
       return true;

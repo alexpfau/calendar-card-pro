@@ -1000,6 +1000,33 @@ describe('paging', () => {
     expect(page(hidden)).toBe('2026-06-19');
   });
 
+  it.each([
+    ['some are skipped', { skip_first_events: 1 }, 'null 19:9 20:9'],
+    ['the latest day is first', { event_order: 'latest_first' }, 'null 18:9 17:9'],
+  ])('comes back from Day Cards to the day it was on where %s', async (_name, list, there) => {
+    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const agenda = { mode: 'list', modes: ['list', 'day_cards'], list: { columns: 2, ...list } };
+    const card = await mount(undefined, { agenda });
+    const pick = async (mode: string) => {
+      $(card, '.mode-button[aria-haspopup]')!.click();
+      await settle(card);
+      $(card, `[data-mode="${mode}"]`)!.click();
+      await settle(card);
+    };
+    const inView = () => {
+      const first = Math.round(area(card).scrollLeft / STEP);
+      return `${page(card)} ${columns(card)
+        .slice(first, first + 2)
+        .join(' ')}`;
+    };
+    await turn(card, 2);
+    expect(inView()).toBe(there);
+    await pick('day_cards');
+    expect($(card, '.list-columns')).toBeNull();
+    await pick('list');
+    expect(inView()).toBe(there);
+  });
+
   describe('while a page is on its way', () => {
     /** Holds what a calendar answers until told, or every one. */
     function hold(card: CardUnderTest, only?: string): () => Promise<void> {
@@ -1037,6 +1064,29 @@ describe('paging', () => {
       }
     });
 
+    it.each([
+      ['on every day', {}],
+      ['some are skipped', { skip_first_events: 1 }],
+      ['the latest day is first', { event_order: 'latest_first' }],
+    ])('keeps the columns last read on screen (%s)', async (_name, list) => {
+      june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 9, 22: 9, 23: 9, 24: 9 };
+      const card = await mount({ columns: 2, ...list });
+      // Read on inside the window: by scrolling, or on the page of its unread rest.
+      if (Object.keys(list).length) await turn(card, 2);
+      else await press(card, 'ArrowRight');
+      const stop = [columns(card), area(card).scrollLeft];
+      const release = hold(card);
+      const before = page(card);
+      await turn(card, 2);
+      expect(page(card)).not.toBe(before);
+      expect(area(card).className).toContain('page-pending');
+      expect([columns(card), area(card).scrollLeft]).toEqual(stop);
+      await release();
+      expect(columns(card)).not.toEqual(stop[0]);
+      await turn(card, 0);
+      expect([columns(card), area(card).scrollLeft]).toEqual(stop);
+    });
+
     it('waits for the calendars still to answer, whatever the first one has drawn', async () => {
       june = { 17: 9, 18: 9, 21: 1 };
       ben = { 22: Array.from({ length: 24 }, (_, at) => `Ben-${at}`) };
@@ -1071,7 +1121,9 @@ describe('paging', () => {
   it('puts a day picked first, on the page shown too, and leads back no other way', async () => {
     june = { 17: 24, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
-    const { _pages } = card as unknown as { _pages: { goToPickedDate(day: string): void } };
+    const { _pages } = card as unknown as {
+      _pages: { goToPickedDate(day: string): void; dateInView(): Date | null };
+    };
     const pick = async (day: string) => {
       _pages.goToPickedDate(day);
       await settle(card);
@@ -1079,6 +1131,8 @@ describe('paging', () => {
       return `${page(card)} ${columns(card)[first]}`;
     };
     expect(await pick('2026-06-19')).toBe('null 18*:6 19:3');
+    // Another layout opens on the day asked for, not on the end of the one before it.
+    expect(_pages.dateInView()).toEqual(new Date(2026, 5, 19));
     await press(card, 'Home');
     // From a page opened inside the day.
     await turn(card, 2);
