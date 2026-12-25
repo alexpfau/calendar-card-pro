@@ -1166,7 +1166,7 @@
   "month.show_single_allday_time": "Uhrzeit bei Ganztagsterminen",
   "month.show_single_allday_time.helper": "Der Monat teilt einen mehrtägigen Ganztagstermin auf seine Tage auf, daher gilt dies für jeden davon.",
   "show_multiday_allday_time": "Uhrzeit bei mehrtägigen Ganztagsterminen",
-  "show_multiday_allday_time.helper": "Ihre Zeitzeile lautet „Ganztägig, bis …“ und enthält das Enddatum.",
+  "show_multiday_allday_time.helper": "Ihre Zeitzeile lautet „Ganztägig, bis …“ oder an einem späteren Tag „Tag 2 von 3“.",
   "time_two_digit_hours": "Stunden zweistellig anzeigen",
   "time_font_size": "Uhrzeit-Schriftgröße",
   "time_color": "Uhrzeitfarbe",

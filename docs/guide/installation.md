@@ -49,8 +49,9 @@ repositories, so there is no custom repository to add.
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `calendar-card-pro-de.js` for German, or all of them.
 
-   If you use the visual editor in German, Estonian, Italian, Japanese, Korean, Latvian,
-   Lithuanian, Norwegian, Polish, Slovak or Swedish, also download that language's file from the
+   If you use the visual editor in German, Basque, Estonian, Italian, Japanese, Korean,
+   Latvian, Lithuanian, Norwegian, Polish, Slovak, Spanish or Swedish, also download that
+   language's file from the
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `editor-de.js` for German, or all of them.
 
@@ -95,7 +96,7 @@ usually Home Assistant's. Without it, that card shows the device's time zone.
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-size of about 1067 KB, its language file at up to 11 KB, the editor at 847 KB, an editor language
+size of about 1110 KB, its language file at up to 11 KB, the editor at 847 KB, an editor language
 file at up to 87 KB and the to-do file at 506 KB, once per version before the browser caches
 them.
 
@@ -105,7 +106,7 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to about 307 KB, its language file to at most 2 KB, the editor to 248 KB, an
+That brings the card to about 324 KB, its language file to at most 2 KB, the editor to 248 KB, an
 editor language file to at most 21 KB and the to-do file to 142 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::

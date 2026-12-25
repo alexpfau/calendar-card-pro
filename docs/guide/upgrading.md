@@ -7,6 +7,28 @@ and how to go back to the previous version if you need to.
 
 ## 📐 Upgrading From v7 to v8
 
+### A List Shows a Trip on Every Day It Covers
+
+An event over several days had one row in a List, on its first day in view. It now has a row on
+every day, and [later days are short](/features/multi-day-events#how-each-day-is-shown): the title
+and "Day 2 of 3". The card grows by a row for each of those days, and each counts toward
+[an event limit and a skip](/features/multi-day-events#limits-count-every-day). To keep one row:
+
+```yaml
+split_multiday_events: false
+```
+
+The same line in the list's own block, `list:` or v8's `agenda → list`, does it too. A card or a
+calendar that already writes it for the list stays as it is. Three more things
+change on a card that shows a trip on each of its days:
+
+- **`show_end_time: false` now holds for a trip.** The day it begins reads "16:00". In one row, a
+  List names the end whatever the option says: "16:00 until Sunday, Dec 13 at 17:00".
+- **`show_multiday_allday_time` covers every day of an all-day trip.** It used to be
+  `show_single_allday_time` where a trip was split. A card that hides only the second now shows the
+  day on each row; write `show_multiday_allday_time: false` as well to hide it.
+- **Columns name the day.** "All day" becomes "Day 2 of 3", and the last day "Until 17:00 · day 3 of 3".
+
 ### Week Numbers No Longer Make the Month Narrow Sooner
 
 A Month card with [week numbers](/features/month-view#week-numbers) now turns narrow at the same
@@ -35,6 +57,56 @@ A card with a fixed height, a menu, a popover or the to-do sidebar now
 [fades where more waits](/features/layout-appearance#where-more-waits), at the top as well as the
 bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
 the list's foot says the same. There is nothing to set, and no layout moves.
+
+### Four Rare Lines Mean Something Else
+
+Beyond the changes above, v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual
+editor of v7.3 writes on a card of its own, except the first.
+
+**One day at full size is the day of the layout it opens in.** This card opens full size on one day
+in Grid, as before. Switch to another layout there, and it shows the days it shows on the card, not
+one:
+
+```yaml
+entities:
+  - calendar.family
+overlay:
+  view: grid
+  days_to_show: 1
+```
+
+For one day in every layout at full size, write `days_to_show: 1` in each layout's block under
+`overlay:` as well, such as `overlay → list → days_to_show`.
+
+**`time_grid`, `agenda` and `year` are layouts now.** v7.3 knew no such `view` and opened List. A
+card with this line opens Grid:
+
+```yaml
+entities:
+  - calendar.family
+view: time_grid
+```
+
+**A day's tap set to `overlay` is left out.** v7.2 dropped that action after its betas, so the line
+ran nothing. At full size, a tap on a day now adds an event there, as on any card:
+
+```yaml
+entities:
+  - calendar.family
+overlay:
+  day_tap_action:
+    action: overlay
+```
+
+**A version inside `overlay:` is ignored.** A card has one format, and the `config_version` at the
+top says which. With this line, v7.3 asked for a newer version at full size, and v8 opens the card:
+
+```yaml
+entities:
+  - calendar.family
+overlay:
+  config_version: 8
+```
 
 ## 🪪 Upgrading to Profiles in v7.2
 
@@ -224,9 +296,9 @@ To install v6.2.0:
   different version? → v6.2.0**, and turn off the card's **Pre-release** switch if you turned it
   on.
 
-Then reload the browser. On a manual install, the language files v7 added
-(`calendar-card-pro-de.js` and the others) and `todos.js` stay in the card's folder if you copy
-v6.2's files over it; v6.2 never loads them.
+Then reload the browser. On a manual install, the files v7 added, its language files
+(`calendar-card-pro-de.js` and the others), `todos.js` and `zone.js`, stay in the card's folder if
+you copy v6.2's files over it; v6.2 never loads them.
 
 ## 🔙 Upgrading From v5.3 to v6
 

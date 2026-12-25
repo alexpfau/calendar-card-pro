@@ -1537,6 +1537,8 @@ export interface EventContentParts {
     accent: string;
     mode: Helpers.AlldayBadgeStyle;
     inheritsText: boolean;
+    /** Whether the day of a trip follows it, which wraps before the badge is cut. */
+    namesDay?: boolean;
   };
 
   /**
@@ -1948,7 +1950,7 @@ export function renderEventContent(
   const allDayBadgeEl = allDayBadge
     ? // prettier-ignore
       html`<span
-        class=${'allday-badge allday-pill-' + allDayBadge.mode + (allDayBadge.inheritsText ? ' allday-source-text' : '')}
+        class=${'allday-badge allday-pill-' + allDayBadge.mode + (allDayBadge.inheritsText ? ' allday-source-text' : '') + (allDayBadge.namesDay ? ' allday-badge-day' : '')}
         lang=${allDayBadge.lang}
         style=${`--calendar-card-event-accent: ${allDayBadge.accent};` + (allDayBadge.inheritsText ? ' --badge-source: var(--calendar-card-color-time);' : '')}
         >${allDayBadge.label}</span
@@ -2228,10 +2230,13 @@ export function renderAccentBar(): TemplateResult {
  * half from `--calendar-card-today-indicator-shift`, which the stylesheet turns around there.
  * Unset, as in every left-to-right card, it is the -50% this always was.
  *
- * @param position Position in CSS-like syntax ("x y" format)
+ * @param written Position in CSS-like syntax ("x y" format), as configured
  * @returns Style object with positioning properties
  */
-function parseIndicatorPosition(position: string): Record<string, string> {
+function parseIndicatorPosition(written: unknown): Record<string, string> {
+  // YAML's `today_indicator_position:` with nothing after it is no position.
+  const position =
+    typeof written === 'string' ? written : Config.DEFAULT_CONFIG.today_indicator_position;
   const positionStyles: Record<string, string> = {
     position: 'absolute',
     transform: 'translate(var(--calendar-card-today-indicator-shift, -50%), -50%)',

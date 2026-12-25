@@ -2082,10 +2082,10 @@ export interface CalendarEventData {
   _arrival?: number;
   /**
    * Which of its event's days a list or column row stands for, "Day 2 of 3", set by
-   * `groupEventsByDay` while `show_progress_bar` is on, on every row of an event a day or more
-   * long. Its presence is what takes the row's progress bar away, so it is there on a row
-   * drawn under a date the event takes up no time on as well, naming no day. See
-   * `resolveDayOfEvent`.
+   * `groupEventsByDay` on every day of a split event a day or more long, and, while
+   * `show_progress_bar` is on, on an unsplit one's row too. Under the bar its presence is what
+   * takes the row's progress bar away, so it is there on a row drawn under a date the event takes
+   * up no time on as well, naming no day. See `resolveDayOfEvent`.
    */
   _dayOfEvent?: DayOfEvent;
   _matchedConfig?: EntityConfig;
@@ -2139,7 +2139,20 @@ export interface CalendarEventData {
 export interface DayOfEvent {
   day: number | null;
   days: number;
+  /** What the row says of its event, where it is one day of a split one. */
+  row?: DayRow;
 }
+
+/**
+ * What one day of a split event a day or more long says of it (`stampDayRows` in `events.ts`).
+ *
+ * - `start`: List's row on the day the event begins. It reads as the event does unsplit.
+ * - `running`: List's first row of an event that began before it. It names the event's end and
+ *   the day, and keeps the event's other details.
+ * - `later`: every other day in List, a short row: the title, and which day it is.
+ * - `column`: a day in Columns, which says which one it is where it would read "All day".
+ */
+export type DayRow = 'start' | 'running' | 'later' | 'column';
 
 /**
  * The untouched fields of a fetched event that Home Assistant's event dialogs read.

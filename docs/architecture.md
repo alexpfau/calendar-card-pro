@@ -384,18 +384,19 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 
 The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, one
 file per card language, `calendar-card-pro-de.js` and so on, the editor, `editor.js`, one file per
-editor language, `editor-de.js` and so on, and the to-do file, `todos.js` (each `-dev` suffixed in
-development builds). The card fetches only the language it is drawn in, and the editor only when
+editor language, `editor-de.js` and so on, the to-do file, `todos.js`, and the time-zone file,
+`zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
 someone opens it, which keeps the editor off every dashboard load; the editor fetches only the
-language it is drawn in, and only a card with to-do lists fetches `todos.js`.
+language it is drawn in, only a card with to-do lists fetches `todos.js`, and only a card that
+shows a time zone other than the browser's fetches `zone.js`.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
 carrying its own cache-busting query onto it, where neither module graph sees it. A plain dynamic
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given, and the card finds its language file and `todos.js` the same way
-(`translations/card-language-files.ts`, `utils/todos-loader.ts`).
+was given, and the card finds its language file, `todos.js` and `zone.js` the same way
+(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/zone-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
 
 One thing crosses between them at runtime: the holder of avatar pictures and picture labels
@@ -639,6 +640,8 @@ editor still opens and saves v7's shape.
   `setConfig`'s steps and every renderer stay as they are. `layouts.ts` has the table: a mode names
   the view that draws it, and one without a view is read and kept, and drawn by nothing. A new mode
   fills in its own row, and `tests/v8-runtime.test.ts` holds each row to its types, option by option.
+- **`report.ts`** warns about what a configuration gets wrong, from its lines as written, `overlay`'s
+  among them: what the views read holds neither an unknown name nor the place a value stood in.
 
 `tests/v8-oracle.test.ts` compares the result with v7.3's frozen reader over every card in the
 corpus (`scripts/v7-oracle/README.md`), and `tests/v8-by-hand.test.ts` over cards written the way

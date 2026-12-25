@@ -91,6 +91,13 @@ export interface EventTimeParts {
   end?: string;
 
   /**
+   * Which day of its event a split row is, "Day 2 of 3" (`Types.DayRow`). It stands where the row
+   * would read "All day", or after `text`, "Until 17:00 · day 3 of 3", and takes the label's place
+   * in the joined text. Beside a badge, which has the label, it is all that follows it.
+   */
+  counter?: string;
+
+  /**
    * How long the event lasts, "(1 hr, 45 min)", present only under `show_duration`. Kept out of
    * `text` and `end`, because where it goes depends on how the parts are drawn: after the
    * joined label and text, after the text beside a badge, and in grid after the droppable end
@@ -103,13 +110,40 @@ export interface EventTimeParts {
 const DURATION_GAP = '\u00a0';
 
 /**
+ * Between the end a split row names and the day it is, "Until 17:00 · day 3 of 3". No break before
+ * the dot, so a line too long for its row breaks after it.
+ */
+const COUNTER_SEPARATOR = '\u00a0· ';
+
+/**
+ * A split row's text with the day it is: the counter alone where the row says nothing else, or
+ * after what it says, where it opens on a small letter, as it stands inside the line, and keeps to
+ * one line itself. German writes its word for day, a noun, with a capital there too.
+ *
+ * @param parts Parts as returned by `formatEventTimeParts`
+ * @param language Language code the parts were written in
+ * @returns The text, and the counter where the row has one
+ */
+function textWithCounter({ text, counter }: EventTimeParts, language: string): string {
+  if (!counter) return text;
+  if (!text) return counter;
+  const inside = /^de\b/i.test(language)
+    ? counter
+    : counter.charAt(0).toLocaleLowerCase(intlLocales(language)) + counter.slice(1);
+  return `${text}${COUNTER_SEPARATOR}${inside.replace(/ /g, '\u00a0')}`;
+}
+
+/**
  * Text and duration together, as the time row draws them beside an all-day badge, which has
  * taken the label.
  *
  * @param parts Parts as returned by `formatEventTimeParts`
+ * @param language Language code the parts were written in
  * @returns The text with the duration after it, or the duration alone where there is no text
  */
-export function timeTextWithDuration({ text, duration }: EventTimeParts): string {
+export function timeTextWithDuration(parts: EventTimeParts, language: string): string {
+  const { duration } = parts;
+  const text = textWithCounter(parts, language);
   if (!duration) return text;
   return text ? `${text}${DURATION_GAP}${duration}` : duration;
 }
@@ -173,13 +207,11 @@ export function formatEventTime(
  * @param language Language code the parts were written in
  * @returns The joined, capitalized time string
  */
-export function joinEventTimeParts(
-  { allDayLabel, text, duration }: EventTimeParts,
-  language: string,
-): string {
+export function joinEventTimeParts(parts: EventTimeParts, language: string): string {
+  const { allDayLabel, text, duration, counter } = parts;
   const after = duration ? `${DURATION_GAP}${duration}` : '';
-  if (allDayLabel === undefined) {
-    return capitalizeLine(`${text}${after}`);
+  if (allDayLabel === undefined || counter) {
+    return capitalizeLine(`${textWithCounter(parts, language)}${after}`);
   }
 
   const { separator } = Localize.getTranslations(language);
@@ -241,6 +273,8 @@ function timeTextParts(
   }
 
   const translations = Localize.getTranslations(language);
+  const daySplit = daySplitParts(event, config, language, hass);
+  if (daySplit) return daySplit;
 
   if (isAllDayEvent) {
     const adjustedEndDate = new Date(endDate);
@@ -308,6 +342,68 @@ function timeTextParts(
       language,
     ),
   };
+}
+
+/**
+ * The time text of one day of a split event a day or more long, as its row says it
+ * (`Types.DayRow`), or null for any other row, and for a timed event's first day, whose text is any
+ * split row's (`timeTextParts`).
+ *
+ * @param event Calendar event, or a row of one
+ * @param config Card configuration
+ * @param language Language code
+ * @param hass Home Assistant object for system time format detection
+ * @returns The parts, or null
+ */
+function daySplitParts(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): EventTimeParts | null {
+  const { row, day, days } = event._dayOfEvent ?? {};
+  const { _sourceStart: start, _sourceEnd: end } = event;
+  if (!row || day == null || days === undefined || !start || !end) return null;
+
+  const translations = Localize.getTranslations(language);
+  const counter = formatDayOfEvent(day, days, language);
+  const allDay = event.start.dateTime ? {} : { allDayLabel: translations.allDay };
+  const split = splitTimedRow(event);
+
+  // The last day of a timed event names its end wherever it stands, and the day after it.
+  if (split?.row === 'last') {
+    const use24h = resolveTimeFormat24h(config, hass);
+    const time = formatTime(split.end, use24h, config.time_two_digit_hours, language);
+    return { text: translations.untilTime.replace('{time}', () => time), counter };
+  }
+
+  // The first day of a timed event names the event's own start and end, or its start alone.
+  if (split) return null;
+
+  if (row === 'start' || row === 'running') {
+    const named = row === 'running' ? { counter } : {};
+    if (end.date) {
+      const lastDay = parseAllDayDate(end.date);
+      Zone.setDate(lastDay, Zone.date(lastDay) - 1);
+      return {
+        ...allDay,
+        text: formatMultiDayAllDayEnd(lastDay, language, translations),
+        ...named,
+      };
+    }
+    const text = formatMultiDayTime(
+      Zone.parse(start.dateTime ?? ''),
+      Zone.parse(end.dateTime ?? ''),
+      language,
+      translations,
+      resolveTimeFormat24h(config, hass),
+      config.time_two_digit_hours,
+      false,
+    );
+    return { ...allDay, text, ...named };
+  }
+
+  return { ...allDay, text: '', counter };
 }
 
 /** A duration in the units the card writes one in. */
@@ -411,8 +507,8 @@ function timeLeftParts(now: Date, end: Date): DurationParts {
 
 /**
  * The whole event a row stands for, and whether the row shows only part of it: a day of a
- * split list or column event other than its first, which shows the whole event's times, or a
- * grid block other than the one that starts its event.
+ * split list or column event other than its first, which shows the whole event's times (List's
+ * first row does on any day), or a grid block other than the one that starts its event.
  *
  * @param event Calendar event, or a row of one
  * @returns The event's start and end, and whether the row shows part of it
@@ -427,7 +523,10 @@ function shownInterval(
     };
   }
   if (event._isMultiDaySegment && event._sourceStart && event._sourceEnd) {
-    const part = splitTimedRow(event)?.row !== 'first';
+    // List's first row of an event speaks for all of it, whichever of its days it stands on.
+    const row = event._dayOfEvent?.row;
+    const whole = row === 'start' || row === 'running';
+    const part = !whole && splitTimedRow(event)?.row !== 'first';
     return { start: event._sourceStart, end: event._sourceEnd, part };
   }
   return { start: event.start, end: event.end, part: false };
@@ -1701,8 +1800,9 @@ function endsWithoutTime(phrase: string): string {
  * @param translations Resolved translations for that language
  * @param use24h Whether to format on a 24-hour clock
  * @param twoDigitHours Whether to pad the hour
- * @param withStart Whether to write the start whenever the event began: on the first day of a
- *   split event, the row stands on the start's own day
+ * @param withStart Whether to write the start: true on the first day of a split event, where the
+ *   row stands on the start's own day, false on a later one, which it is not the start of. Left
+ *   out, it is written unless the event began before today
  * @returns The time text
  */
 function formatMultiDayTime(
@@ -1712,7 +1812,7 @@ function formatMultiDayTime(
   translations: Types.Translations,
   use24h: boolean = true,
   twoDigitHours: boolean = false,
-  withStart: boolean = false,
+  withStart?: boolean,
 ): string {
   const now = new Date();
   const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
@@ -1732,7 +1832,7 @@ function formatMultiDayTime(
     endPart = `${sentenceDate(endDate, language, translations)} ${endTime}`;
   }
 
-  if (withStart || today.getTime() <= startDate.getTime()) {
+  if (withStart ?? today.getTime() <= startDate.getTime()) {
     const startTimeStr = formatTimeStr(startDate);
     // "Ends tomorrow at 0:30" is a sentence of its own, so joining it after `multiDay`
     // ("until") read "22:30 until ends tomorrow at 0:30". It takes the language's `separator`
