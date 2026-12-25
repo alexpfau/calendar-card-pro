@@ -25,7 +25,7 @@ import { searchIndex } from './helpers/search-index';
 import * as Config from '../src/config/config';
 import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
-import { VIEWS } from '../src/config/views';
+import { DRAWN_VIEWS } from '../src/config/views';
 import {
   FULL_SIZE_LAYOUTS_FIELD,
   SWITCHER_LAYOUTS_FIELD,
@@ -98,7 +98,7 @@ const LISTS: ReadonlyArray<readonly [string, unknown]> = [
   ['null', null],
   ['a scalar', 'list'],
   ['empty', []],
-  ['the default, written', ['list', 'column', 'grid', 'month']],
+  ['the default, written', ['list', 'column', 'grid', 'month', 'year']],
   ['unsorted', ['month', 'list']],
   ['one layout', ['grid']],
   ['an invalid member', ['list', 'agenda']],
@@ -134,7 +134,7 @@ function characterize(): string {
           ...(block === undefined ? {} : { toolbar: block }),
         };
         const config = merged(raw);
-        const starting = (VIEWS as ReadonlyArray<unknown>).includes(config.view)
+        const starting = (DRAWN_VIEWS as ReadonlyArray<unknown>).includes(config.view)
           ? (config.view as Types.EffectiveView)
           : 'list';
         const offered = Value.toolbarFormBlock(config).view_switcher_layouts as unknown[];
@@ -145,10 +145,10 @@ function characterize(): string {
           `strip ${show(Value.stripToolbarDefaults(config, raw.toolbar))}`,
           `strip, nothing authored ${show(Value.stripToolbarDefaults(config))}`,
           `chips ${show(layoutChips(offered, starting))}`,
-          ...VIEWS.map(
+          ...DRAWN_VIEWS.map(
             (pressed) => `press ${pressed} ${show(pressLayout(offered, starting, pressed))}`,
           ),
-          ...VIEWS.map(
+          ...DRAWN_VIEWS.map(
             (to) => `start ${to} keeps ${show(layoutsKeptOnStart(config, starting, to))}`,
           ),
         );
@@ -221,7 +221,7 @@ describe('the switcher line on a card with a to-do list', () => {
     expect(Value.toolbarFormBlock(listed)).toMatchObject({ todos: false });
     expect(Value.toolbarFormBlock(held(mixed())).todos).toBe(true);
     // The layouts alone, as without lists: To-dos is the line's own checkbox, read from the YAML.
-    expect(Value.toolbarFormBlock(held(mixed())).view_switcher_layouts).toEqual(VIEWS);
+    expect(Value.toolbarFormBlock(held(mixed())).view_switcher_layouts).toEqual(DRAWN_VIEWS);
   });
 
   it('shows To-dos checked while the YAML writes no view_switcher_layouts (8.1 rule 3)', () => {
@@ -230,6 +230,7 @@ describe('the switcher line on a card with a to-do list', () => {
       'column:on',
       'grid:on',
       'month:on',
+      'year:on',
       'todos:on',
     ]);
     // A toolbar block that writes no list, and the card's whole toolbar left to the defaults.
@@ -244,10 +245,17 @@ describe('the switcher line on a card with a to-do list', () => {
   it('shows To-dos checked while the written list names todos (8.1 rule 4)', () => {
     expect(
       boxes(switcher(mixed({ toolbar: { view_switcher_layouts: ['list', 'todos'] } }))),
-    ).toEqual(['list:on:starting', 'column:off', 'grid:off', 'month:off', 'todos:on']);
+    ).toEqual(['list:on:starting', 'column:off', 'grid:off', 'month:off', 'year:off', 'todos:on']);
     expect(
       boxes(switcher(mixed({ toolbar: { view_switcher_layouts: ['list', 'month'] } }))),
-    ).toEqual(['list:on:starting', 'column:off', 'grid:off', 'month:on:second', 'todos:off']);
+    ).toEqual([
+      'list:on:starting',
+      'column:off',
+      'grid:off',
+      'month:on:second',
+      'year:off',
+      'todos:off',
+    ]);
   });
 
   it('shows To-dos checked and kept while view: todos holds (8.1 rule 2)', () => {
@@ -258,6 +266,7 @@ describe('the switcher line on a card with a to-do list', () => {
       'column:off',
       'grid:off',
       'month:on',
+      'year:off',
       'todos:on:starting',
     ]);
     expect(pressEntry(switcher(raw), 'todos')).toBeUndefined();
@@ -268,6 +277,7 @@ describe('the switcher line on a card with a to-do list', () => {
       'column:off',
       'grid:off',
       'month:on:second',
+      'year:off',
       'todos:on:starting',
     ]);
   });
@@ -292,14 +302,14 @@ describe('the switcher line on a card with a to-do list', () => {
     expect({ ...checked, toolbar: { show: true } }).toEqual({ ...raw, toolbar: { show: true } });
   });
 
-  it('writes VIEWS order with todos last where the YAML had no list', () => {
+  it('writes the layouts’ order with todos last where the YAML had no list', () => {
     expect(press(mixed(), 'month').toolbar).toEqual({
       show: true,
-      view_switcher_layouts: ['list', 'column', 'grid', 'todos'],
+      view_switcher_layouts: ['list', 'column', 'grid', 'year', 'todos'],
     });
     expect(press(mixed({ view: 'grid' }), 'column').toolbar).toEqual({
       show: true,
-      view_switcher_layouts: ['list', 'grid', 'month', 'todos'],
+      view_switcher_layouts: ['list', 'grid', 'month', 'year', 'todos'],
     });
   });
 
@@ -315,7 +325,7 @@ describe('the switcher line on a card with a to-do list', () => {
       'todos',
     ]);
     let all = removed;
-    for (const entry of ['month', 'column', 'grid'] as const) all = press(all, entry);
+    for (const entry of ['month', 'column', 'grid', 'year'] as const) all = press(all, entry);
     // Every entry checked, the members the card cannot draw kept, so the line stays as written.
     expect((all.toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual([
       'agenda',
@@ -325,6 +335,7 @@ describe('the switcher line on a card with a to-do list', () => {
       'month',
       'column',
       'grid',
+      'year',
     ]);
     // An unrelated write keeps them too.
     expect(stored(all, (config) => ({ ...config, title: 'Family' })).toolbar).toEqual(all.toolbar);
@@ -334,37 +345,40 @@ describe('the switcher line on a card with a to-do list', () => {
     const unchecked = press(mixed(), 'todos');
     expect(unchecked.toolbar).toEqual({
       show: true,
-      view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+      view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
     });
     expect(boxes(switcher(unchecked))).toContain('todos:off');
-    // And a write after it keeps that list, the four layouts though it is.
+    // And a write after it keeps that list, every layout though it is.
     expect(stored(unchecked, (config) => ({ ...config, title: 'Family' })).toolbar).toEqual(
       unchecked.toolbar,
     );
   });
 
   it('never minimizes away a list without todos on a card with lists, empty or default', () => {
-    for (const list of [['list', 'column', 'grid', 'month'], [], ['month', 'list']]) {
+    for (const list of [['list', 'column', 'grid', 'month', 'year'], [], ['month', 'list']]) {
       const raw = mixed({ toolbar: { view_switcher_layouts: list } });
       expect(Value.stripToolbarDefaults(held(raw), raw.toolbar), JSON.stringify(list)).toEqual(
         raw.toolbar,
       );
-      // Moved to the four layouts by a write, it still says no To-dos, and stays.
+      // Moved to every layout by a write, it still says no To-dos, and stays.
       const moved = held(raw);
       moved.toolbar = {
         ...moved.toolbar,
-        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
       };
       expect(Value.stripToolbarDefaults(moved, raw.toolbar)).toEqual({
         show: true,
-        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
       });
     }
-    // Control: without lists the four layouts are the default, and go.
+    // Control: without lists every layout is the default, and go.
     const plain = { entities: ['calendar.anna'], toolbar: { show: true } };
-    const four = held(plain);
-    four.toolbar = { ...four.toolbar, view_switcher_layouts: ['list', 'column', 'grid', 'month'] };
-    expect(Value.stripToolbarDefaults(four, plain.toolbar)).toEqual({ show: true });
+    const every = held(plain);
+    every.toolbar = {
+      ...every.toolbar,
+      view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
+    };
+    expect(Value.stripToolbarDefaults(every, plain.toolbar)).toEqual({ show: true });
     // And with lists, where the YAML writes no list, the shipped one the merge holds goes.
     const unwritten = mixed();
     expect(stored(unwritten).toolbar).toEqual({ show: true });
@@ -384,27 +398,31 @@ describe('the switcher line on a card with a to-do list', () => {
   });
 
   it('checking every entry deletes the line only when that keeps the return layout', () => {
-    const four = mixed({ toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] } });
-    expect(press(four, 'todos').toolbar).toEqual({ show: true });
+    const every = mixed({
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'] },
+    });
+    expect(press(every, 'todos').toolbar).toEqual({ show: true });
     // Under view: todos the first layout written is the one a calendar choice returns to.
     const fromList = mixed({
       view: 'todos',
       toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] },
     });
-    expect(press(press(fromList, 'column'), 'grid').toolbar).toEqual({ show: true });
+    const rest = (raw: Record<string, unknown>) =>
+      press(press(press(raw, 'column'), 'grid'), 'year');
+    expect(rest(fromList).toolbar).toEqual({ show: true });
     const fromMonth = mixed({
       view: 'todos',
       toolbar: { view_switcher_layouts: ['month', 'list', 'todos'] },
     });
-    expect(press(press(fromMonth, 'column'), 'grid').toolbar).toEqual({
+    expect(rest(fromMonth).toolbar).toEqual({
       show: true,
-      view_switcher_layouts: ['month', 'list', 'todos', 'column', 'grid'],
+      view_switcher_layouts: ['month', 'list', 'todos', 'column', 'grid', 'year'],
     });
     // A list that would leave the toolbar block empty takes the block with it.
     const bare = {
       entities: ['calendar.anna'],
       todo_lists: ['todo.chores'],
-      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'] },
     };
     expect(press(bare, 'todos')).toEqual({
       entities: ['calendar.anna'],
@@ -414,7 +432,7 @@ describe('the switcher line on a card with a to-do list', () => {
 
   it('deletes the line only on the press that checked the last entry', () => {
     const all = mixed({
-      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month', 'todos'] },
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year', 'todos'] },
     });
     // Written by the author, every entry named: an unrelated write keeps it.
     expect(stored(all, (config) => ({ ...config, title: 'Family' })).toolbar).toEqual(all.toolbar);
@@ -425,6 +443,7 @@ describe('the switcher line on a card with a to-do list', () => {
       'list',
       'column',
       'month',
+      'year',
       'todos',
     ]);
     expect(press(unchecked, 'grid').toolbar).toEqual({ show: true });
@@ -435,7 +454,7 @@ describe('the switcher line on a card with a to-do list', () => {
     // checks the last box, so the line goes.
     const month = mixed({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['list', 'column', 'todos'] },
+      toolbar: { view_switcher_layouts: ['list', 'column', 'year', 'todos'] },
     });
     expect(boxes(switcher(month)).filter((box) => box.includes(':off'))).toEqual(['grid:off']);
     expect(press(month, 'grid').toolbar).toEqual({ show: true });
@@ -443,26 +462,27 @@ describe('the switcher line on a card with a to-do list', () => {
     // keeps List as the layout a calendar choice returns to.
     const todos = mixed({
       view: 'todos',
-      toolbar: { view_switcher_layouts: ['list', 'month', 'column'] },
+      toolbar: { view_switcher_layouts: ['list', 'month', 'column', 'year'] },
     });
     expect(press(todos, 'grid').toolbar).toEqual({ show: true });
     // Month written first returns to Month, which no line does: the line stays.
     const fromMonth = mixed({
       view: 'todos',
-      toolbar: { view_switcher_layouts: ['month', 'list', 'column'] },
+      toolbar: { view_switcher_layouts: ['month', 'list', 'column', 'year'] },
     });
     expect((press(fromMonth, 'grid').toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual(
-      ['month', 'list', 'column', 'grid'],
+      ['month', 'list', 'column', 'year', 'grid'],
     );
     // A member the card cannot draw keeps the line, every box checked though.
     const agenda = mixed({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['agenda', 'list', 'column', 'todos'] },
+      toolbar: { view_switcher_layouts: ['agenda', 'list', 'column', 'year', 'todos'] },
     });
     expect((press(agenda, 'grid').toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual([
       'agenda',
       'list',
       'column',
+      'year',
       'todos',
       'grid',
     ]);
@@ -503,7 +523,7 @@ describe('the switcher line on a card with a to-do list', () => {
 
   it('picking a layout radio while view: todos holds writes that layout only', () => {
     const raw = mixed({ view: 'todos', toolbar: { view_switcher_layouts: ['month'] } });
-    for (const view of VIEWS) {
+    for (const view of DRAWN_VIEWS) {
       expect(entriesKeptOnStart(held(raw), switcher(raw), view), view).toBeUndefined();
     }
     // Between two layouts of a calendar-only list, the layout left joins the list where the
@@ -591,7 +611,7 @@ describe('the switcher line on a card with a to-do list', () => {
     expect(removeTodoList(unlisted.raw, 'todo.chores', unlisted.before)).toEqual({
       entities: ['calendar.anna'],
     });
-    // 3. A four-layout list written by unchecking To-dos stays.
+    // 3. A list of every layout written by unchecking To-dos stays.
     const fresh = addTodoList(
       { entities: ['calendar.anna'], toolbar: { show: true } },
       'todo.chores',
@@ -599,7 +619,7 @@ describe('the switcher line on a card with a to-do list', () => {
     const unchecked = press(fresh.raw, 'todos');
     expect(removeTodoList(unchecked, 'todo.chores', fresh.before)).toEqual({
       entities: ['calendar.anna'],
-      toolbar: { show: true, view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
+      toolbar: { show: true, view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'] },
     });
     // 4. A prior `todo_lists` holding no valid list returns exactly within the session that saw
     // it, and is left absent across sessions.
@@ -649,12 +669,13 @@ describe('the switcher line on a card with a to-do list', () => {
       'column:true',
       'grid:true',
       'month:true',
+      'year:true',
       'todos:true',
     ]);
     const write = pressEntry(state, 'todos')!;
     expect(withSwitcher(overlay, write, true).overlay).toEqual({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'] },
     });
 
     // In the editor, a press is one step of its history: Undo puts back the YAML as it was, its
@@ -693,7 +714,7 @@ describe('the switcher line with the To-do view kept full size (backlog item 464
     const setup = todoSetupOf(config, raw);
     // The card's own line leaves To-do unchecked, whatever its list writes (backlog item 608).
     const card = entryChips(cardSwitcher(config, setup));
-    expect(card.map(({ entry }) => entry)).toEqual([...VIEWS, 'todos']);
+    expect(card.map(({ entry }) => entry)).toEqual([...DRAWN_VIEWS, 'todos']);
     expect(card.find(({ entry }) => entry === 'todos')).toEqual({
       entry: 'todos',
       pressed: false,

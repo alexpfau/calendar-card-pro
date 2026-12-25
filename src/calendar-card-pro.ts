@@ -5528,11 +5528,15 @@ class CalendarCardPro extends LitElement {
 
     // The guard's fold holds at the width it was recorded at, and only there.
     if (widthPx !== this._toolbarWidthPx) this._startFoldGuard = null;
+    const shrank = widthPx < (this._toolbarWidthPx ?? 0);
     this._toolbarWidthPx = widthPx;
     const unlaid = this._headerUnlaid;
     this._headerUnlaid = false;
     if ((crossed || replanned || outgrew || unlaid) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
+    } else if (shrank) {
+      // The thresholds are English's: longer words run out of room before one is crossed.
+      this._syncToolbarLabelFit();
     }
   }
 

@@ -503,13 +503,13 @@ describe('full size’s switcher where the card offers List alone', () => {
       agenda: { modes: ['list'] },
     };
     const { editor, reports } = await mount(card);
-    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'month']);
-    await changeField(editor, layouts, ['list', 'grid']);
+    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'month', 'year']);
+    await changeField(editor, layouts, ['list', 'grid', 'year']);
     expect(reports).toEqual([{ ...card, overlay: { views: ['agenda', 'time_grid', 'year'] } }]);
-    expect(valueOf(editor, layouts)).toEqual(['list', 'grid']);
+    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'year']);
 
     // Checked, it is offered full size alone.
-    await changeField(editor, layouts, ['list', 'grid', 'column']);
+    await changeField(editor, layouts, ['list', 'grid', 'year', 'column']);
     expect(reports[1]).toEqual({
       ...card,
       overlay: {

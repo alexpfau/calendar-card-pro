@@ -17595,10 +17595,12 @@ export class CalendarCardProEditor extends LitElement {
     }));
     const weather = answers.weather.trim();
     // Every layout the card can show, the one it opens in first, each with its own day count:
-    // Month draws its six weeks whatever the count says.
+    // Month draws its six weeks whatever the count says, and Year its twelve months.
     const layouts = [view, ...ViewConfig.reachableViews(merged).filter((each) => each !== view)];
     const daysOf = (config: Types.Config, each: Types.EffectiveView): number | undefined =>
-      each === 'month' ? undefined : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
+      each === 'month' || each === 'year'
+        ? undefined
+        : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
     const counts = new Set(
       layouts.map((each) => daysOf(merged, each)).filter((each) => each !== undefined),
     );

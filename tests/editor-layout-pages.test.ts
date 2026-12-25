@@ -570,8 +570,8 @@ describe('the start and the switcher’s list', LONG, () => {
     }
   });
 
-  it('offers List and Day Cards as Agenda’s modes, and keeps Year as it was', () => {
-    expect(after(base, layouts(['list', 'grid']))).toEqual({
+  it('offers List and Day Cards as Agenda’s modes, and Year by its own name', () => {
+    expect(after(base, layouts(['list', 'grid', 'year']))).toEqual({
       views: ['agenda', 'time_grid', 'year'],
       agenda: { modes: ['list', 'summary'] },
       // Full size goes on offering Day Cards.
@@ -579,7 +579,14 @@ describe('the start and the switcher’s list', LONG, () => {
     });
     const year = { ...base, views: ['agenda', 'month', 'year'] };
     // Every layout offered is what nothing written says.
-    expect(after(year, layouts(['list', 'column', 'month', 'grid']))).not.toHaveProperty('views');
+    expect(after(year, layouts(['list', 'column', 'month', 'year', 'grid']))).not.toHaveProperty(
+      'views',
+    );
+    expect(after(base, layouts(['list', 'column', 'month', 'grid'])).views).toEqual([
+      'agenda',
+      'month',
+      'time_grid',
+    ]);
     const noYear = { ...base, views: ['agenda', 'month'] };
     expect(after(noYear, layouts(['list', 'column', 'month', 'grid'])).views).toEqual([
       'agenda',

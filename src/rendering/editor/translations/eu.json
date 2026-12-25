@@ -1650,5 +1650,6 @@
   "rules.field.color": "Kolorea",
   "rules.fold.offer": "Sarrera hauek ({count}) etiketa edo kolore bat ematen diete {name} egutegiko gertaerei beren hitzen arabera. Bildu arauetan aukerak sarrera bakar bihurtzen ditu, bakoitzeko arau batekin: gertaera guztiak orain bezala marrazten dira, eta {name} egutegiaren goiburuak eta iragazkiaren puntuak bere itxura erakusten dute orduan.",
   "rules.fold.button": "Bildu arauetan",
-  "rules.fold.done": "{name} arauetan bildu da"
+  "rules.fold.done": "{name} arauetan bildu da",
+  "view.option.year.label": "Urtea"
 }
