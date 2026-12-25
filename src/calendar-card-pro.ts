@@ -152,6 +152,7 @@ import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
+import * as RowFit from './utils/row-fit';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
@@ -176,6 +177,9 @@ import * as WeatherI18n from './utils/weather-i18n';
 import { isWideAt } from './utils/wide-line';
 import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
+
+/** Entries of full-size cards whose conditions nothing can judge, reported once on a page. */
+const UNJUDGED_AT_FULL_SIZE = new Set<string>();
 
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
@@ -1172,7 +1176,60 @@ class CalendarCardPro extends LitElement {
       ...permissions,
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
+      watch: (close) => this._watchOpenEvent(event, close),
+      focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     };
+  }
+
+  /** Closes the popover of each event open now, where a visibility condition hides that event. */
+  private readonly _openEvents = new Set<() => void>();
+
+  /**
+   * Closes an event's popover once a visibility condition hides it from this viewer, or a calendar
+   * it was merged from.
+   *
+   * @param event - The event
+   * @param close - Closes its popover
+   * @returns Stops watching, once the popover has closed
+   */
+  private _watchOpenEvent(
+    event: Types.CalendarEventData,
+    close: () => void,
+  ): (() => void) | undefined {
+    const held: ReadonlyArray<{ entityId?: string; config?: Types.EntityConfig }> =
+      event._mergedFrom ?? [{ entityId: event._entityId, config: event._matchedConfig }];
+    const hidden = () =>
+      held.some(({ entityId, config }) => !!entityId && this._entryHiddenNow(entityId, config));
+    if (hidden()) return undefined;
+    const check = () => {
+      if (hidden()) close();
+    };
+    this._openEvents.add(check);
+    return () => this._openEvents.delete(check);
+  }
+
+  /**
+   * Whether the conditions the card has now hide what an entry admitted: the card may have been
+   * edited since. Read from its entry with the same conditions, else from every one its profile has
+   * for that calendar.
+   *
+   * @param entityId - The calendar
+   * @param admitted - The entry, as it was when it admitted an event
+   * @returns True where it is hidden now
+   */
+  private _entryHiddenNow(entityId: string, admitted?: Types.EntityConfig): boolean {
+    const key = (entry?: Types.EntityConfig) => JSON.stringify(entry?.visibility ?? null);
+    const entries = this.config.entities.filter(
+      (entry): entry is Types.EntityConfig =>
+        typeof entry !== 'string' &&
+        entry.entity === entityId &&
+        entry._ownerId === admitted?._ownerId,
+    );
+    const same = entries.filter((entry) => key(entry) === key(admitted));
+    const now = same.length > 0 ? same : entries;
+    return (
+      now.length > 0 && now.every((entry) => Visibility.configEntryHidden(entry, this._visibility))
+    );
   }
 
   /**
@@ -1886,7 +1943,7 @@ class CalendarCardPro extends LitElement {
       },
       hass: () => this.hass,
       setup: () => this._todoSetup,
-      config: () => this.config,
+      config: () => this._todoConfig,
       configKey: () => this._configFingerprint ?? this._overlayFingerprint,
       frame: () => this.overlayFrame?.todos,
       templateColor: (value) => TemplateValues.colorOf(value, this.hass),
@@ -2477,6 +2534,8 @@ class CalendarCardPro extends LitElement {
     readonly hass: Types.Hass | undefined;
     /** Home Assistant's calendar colors, a new map on every read, which an avatar may draw. */
     readonly registry: ReadonlyMap<string, string>;
+    /** What this viewer sees of the profiles (`Profiles.seeProfiles`). */
+    readonly seen: object | undefined;
     readonly key: string;
     readonly roster: TodoRoster;
   };
@@ -2491,18 +2550,28 @@ class CalendarCardPro extends LitElement {
    * @returns The roster
    */
   private _todoRoster(): TodoRoster {
+    // Judged before anyone is named, also where `todos.js` asks before the card first draws.
+    if (!this.hasUpdated && this.config) this._refreshVisibility();
     const config = this.config as Types.Config | undefined;
     const memo = this._rosterMemo;
     const registry = EntityColors.entityColors();
     // Names, pictures and the lists' features come from `hass`, and a `home-assistant` color from
     // the registry; read once per configuration, `hass` and registry read, so a render reads Home
     // Assistant no more than it did before profiles.
-    if (memo && memo.from === config && memo.hass === this.hass && memo.registry === registry) {
+    const seen = config && Profiles.seenKey(config);
+    if (
+      memo &&
+      memo.from === config &&
+      memo.hass === this.hass &&
+      memo.registry === registry &&
+      memo.seen === seen
+    ) {
       return memo.roster;
     }
     const projection = config?._profiles;
     const profiles = projection?.profiles ?? [];
-    const named = profiles.map((profile) => {
+    const namable = profiles.filter((profile) => !Profiles.isUnnamable(profile, config!));
+    const named = namable.map((profile) => {
       const name = Profiles.profileNameOn(profile, config!, this.hass);
       return {
         profile,
@@ -2519,9 +2588,12 @@ class CalendarCardPro extends LitElement {
           0,
       ),
     );
-    const key = JSON.stringify([named.map(({ name, avatar }) => [name, avatar]), [...notes]]);
+    const key = JSON.stringify([
+      named.map(({ profile, name, avatar }) => [profile.id, name, avatar]),
+      [...notes],
+    ]);
     if (memo && memo.from === config && memo.key === key) {
-      this._rosterMemo = { ...memo, hass: this.hass, registry };
+      this._rosterMemo = { ...memo, hass: this.hass, registry, seen };
       return memo.roster;
     }
     const many = profiles.length > 1;
@@ -2536,8 +2608,27 @@ class CalendarCardPro extends LitElement {
       takesAssignees: (listId) => many && notes.has(listId),
       ownerOf: (listId) => (config ? Profiles.listOwner(listId, config) : undefined),
     };
-    this._rosterMemo = { from: config, hass: this.hass, registry, key, roster };
+    this._rosterMemo = { from: config, hass: this.hass, registry, seen, key, roster };
     return roster;
+  }
+
+  /** The configuration `_todoConfig` last built, and what from. */
+  private _todoConfigMemo?: { from: Types.Config; seen: object; config: Types.Config };
+
+  /**
+   * The configuration `todos.js` reads: the card's, or, where this viewer's conditions hide a part of
+   * a profile, one whose lists take their look from what they see of it.
+   */
+  private get _todoConfig(): Types.Config {
+    const { config } = this;
+    const seen = config && Profiles.seenKey(config);
+    if (!seen || !config._profiles) return config;
+    const memo = this._todoConfigMemo;
+    if (memo?.from === config && memo.seen === seen) return memo.config;
+    const lists = Profiles.listsAsSeen(config._profiles, config);
+    const built = { ...config, _profiles: { ...config._profiles, lists } };
+    this._todoConfigMemo = { from: config, seen, config: built };
+    return built;
   }
 
   /** The profiles `_todoProfiles` last built, and what they were built from. */
@@ -2554,14 +2645,18 @@ class CalendarCardPro extends LitElement {
     const roster = this._todoRoster();
     const gone = this._visibility.lists;
     const lists = this._todoSetup.lists;
-    const profiles = (this.config?._profiles?.profiles ?? []).map((profile, index) => ({
-      id: profile.id,
-      name: roster.people[index].name,
-      ...(profile.color !== undefined && { color: profile.color }),
-      lists: profile.lists.filter((list) => lists.includes(list) && !gone.has(list)),
-      ...(roster.people[index].avatar !== undefined && { avatar: roster.people[index].avatar }),
-      ...(profile.avatar_size !== undefined && { avatarSize: profile.avatar_size }),
-    }));
+    const byId = new Map(this.config?._profiles?.profiles.map((each) => [each.id, each]));
+    const profiles = roster.people.map(({ token, name, avatar }) => {
+      const profile = byId.get(token)!;
+      return {
+        id: profile.id,
+        name,
+        ...(profile.color !== undefined && { color: profile.color }),
+        lists: profile.lists.filter((list) => lists.includes(list) && !gone.has(list)),
+        ...(avatar !== undefined && { avatar }),
+        ...(profile.avatar_size !== undefined && { avatarSize: profile.avatar_size }),
+      };
+    });
     const key = JSON.stringify(profiles);
     if (this._profilesMemo?.key === key) return this._profilesMemo.profiles;
     this._profilesMemo = { key, profiles };
@@ -3214,7 +3309,25 @@ class CalendarCardPro extends LitElement {
       // A viewer who now sees a list, or no longer sees any, gains or loses the sidebar.
       if (this._listsShown !== listsShown && this._cardWidthPx !== null) this._reconcileDock();
     }
+    const { _profiles: projection } = this.config;
+    if (this._seenAs?.projection === projection && this._seenAs?.visibility === this._visibility) {
+      return;
+    }
+    const gone = this._visibility;
+    this._seenAs = { projection, visibility: gone };
+    Profiles.seeProfiles(
+      this.config,
+      gone === Visibility.NO_VERDICTS
+        ? undefined
+        : (source) =>
+            typeof source === 'string'
+              ? gone.lists.has(source)
+              : Visibility.configEntryHidden(source, gone),
+    );
   }
+
+  /** The profiles and the judgment `Profiles.seeProfiles` was last told of. */
+  private _seenAs?: { projection: unknown; visibility: Visibility.EntryVerdicts };
 
   /**
    * The card's lists as far as their visibility goes (backlog item 671): the opener's in the
@@ -6704,7 +6817,10 @@ class CalendarCardPro extends LitElement {
     // While the To-dos view shows, nothing of the calendar body is laid out to measure: its fits
     // wait, and the card fits its width once on the way back (spec §8.2, §8.5).
     const calendarShown = !this._showsTodos;
-    if (this._visibilityChanged) this._search?.visibilityChanged();
+    if (this._visibilityChanged) {
+      this._search?.visibilityChanged();
+      for (const check of [...this._openEvents]) check();
+    }
     // A lane a condition now hides or shows changes how wide a day must be, without the card
     // changing width: the same measurement is fitted again, inside its hysteresis band. The
     // card's own, which beside a docked sidebar is wider than the layout's.
@@ -9172,13 +9288,33 @@ class CalendarCardPro extends LitElement {
           'Each needs an icon; a name and an entity are text, and a tap_action is an action.',
       );
     }
-    for (const entry of this.config.entities) {
+    // The full-size card reads its opener's profiles, which has reported them.
+    if (!this.overlayFrame) {
+      for (const entity of Profiles.childrenWithConditions(this.config.profiles)) {
+        if (this._ignoredConditions.has(entity)) continue;
+        this._ignoredConditions.add(entity);
+        Logger.deprecation(
+          `${entity}: ignoring its "visibility", which does nothing on a calendar or list inside a ` +
+            'profile, so it is shown whenever its profile is. Set the conditions on the profile.',
+        );
+      }
+    }
+    // A profile's conditions stand on its calendars; one holding lists alone, or nothing, speaks
+    // for itself.
+    const conditioned = (this.config._profiles?.profiles ?? []).map((profile) => ({
+      entity: profile.calendars[0] ?? profile.lists[0] ?? Profiles.profileKey(profile.id),
+      visibility: profile.visibility,
+    }));
+    for (const entry of [...this.config.entities, ...conditioned]) {
       const unjudged =
         typeof entry === 'string' || !entry.visibility
           ? []
           : Visibility.unjudgedConditions(entry.visibility);
       if (typeof entry === 'string' || unjudged.length === 0) continue;
-      Logger.warn(
+      const reported = this.overlayFrame ? UNJUDGED_AT_FULL_SIZE : this._unjudgedReported;
+      if (reported.has(entry.entity)) continue;
+      reported.add(entry.entity);
+      Logger.deprecation(
         `${entry.entity}: some of its visibility conditions cannot be judged ` +
           `(${unjudged.join(', ')}) and hide it wherever they would decide. A state or ` +
           'numeric_state condition that waits (for) or templates (value_template) needs ' +
@@ -9306,6 +9442,9 @@ class CalendarCardPro extends LitElement {
   /** Every unreadable `?date=` reported, so each is reported once. */
   private _urlDatesReported: Set<string> | null = null;
 
+  /** The calendars and lists whose ignored conditions this card has reported, each once. */
+  private readonly _ignoredConditions = new Set<string>();
+
   /**
    * What a `url` start date stands for at the page URL now, reporting a `?date=` it cannot read.
    *
@@ -9323,6 +9462,9 @@ class CalendarCardPro extends LitElement {
     }
     return startDate;
   }
+
+  /** The calendars and lists whose conditions nothing can judge that this card has reported, once. */
+  private readonly _unjudgedReported = new Set<string>();
 
   /**
    * Starts or stops listening for the page URL to change: Home Assistant's own navigation
@@ -9776,8 +9918,6 @@ class CalendarCardPro extends LitElement {
       Logger.debug('Not opening the overlay while the card is being edited, or from inside one');
       return;
     }
-    const first = this._shownEntries[0];
-    const firstId = typeof first === 'string' ? first : first?.entity;
     const upgraded = this._upgrade.config;
     const config = OverlayV8.composeFullSize(upgraded);
     const page = this._pages.pageRequested;
@@ -9816,7 +9956,7 @@ class CalendarCardPro extends LitElement {
       ...(todos && { todos }),
       ...(this._drawsSidebar && { dockWidth: this.getBoundingClientRect().width }),
       ...(OverlayConfig.overlaySize(upgraded) === 'screen' && { screen: true }),
-      label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
+      label: this.effectiveTitle?.trim() || this._untitledName(config),
       from: origin ?? originOf(this),
       pointer: origin?.pointerType !== undefined,
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
@@ -9824,6 +9964,26 @@ class CalendarCardPro extends LitElement {
     this._edits.refuseLiftingTouch();
     this._showDialog(DialogNames.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
+  }
+
+  /**
+   * What the overlay of a card without a title goes by: its first calendar, or, where the card or
+   * the overlay has any visibility condition, the full-size button's name. The overlay is named once,
+   * as it opens, and a condition may hide that calendar at any time.
+   *
+   * @param config - The overlay card's configuration, as written
+   * @returns The name, empty for a card without calendars
+   */
+  private _untitledName(config: Record<string, unknown>): string {
+    const conditioned = [this._upgrade.config, config].some((raw) => {
+      const read = Config.readProfileConfig(RuntimeV8.toRuntime(raw));
+      const entries = read.config.entities as ReadonlyArray<Types.EntityConfig>;
+      return [...entries, ...read.profiles.profiles].some((each) => each.visibility);
+    });
+    if (conditioned) return Localize.getTranslations(this.effectiveLanguage).openFullSize;
+    const [first] = this.config.entities;
+    const id = typeof first === 'string' ? first : first?.entity;
+    return id ? this._calendarName(id) : '';
   }
 
   /**
@@ -11199,19 +11359,8 @@ class CalendarCardPro extends LitElement {
     const row = this.renderRoot.querySelector<HTMLElement>('.toolbar-actions');
     if (!row || !row.querySelector('.toolbar-button-label')) return;
 
-    const rowRect = row.getBoundingClientRect();
-    if (rowRect.width === 0) return;
-    const boxes = [...row.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher')]
-      .map((control) => control.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
-    if (boxes.length === 0) return;
-
-    const overflows = boxes.some(
-      (box) => box.right > rowRect.right + 0.5 || box.left < rowRect.left - 0.5,
-    );
-    const firstLineEnds = Math.min(...boxes.map((box) => box.bottom));
-    const wraps = boxes.some((box) => box.top > firstLineEnds - 0.5);
-    if (!overflows && !wraps) return;
+    const controls = row.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher');
+    if (!RowFit.overflowsLine(row, controls)) return;
 
     Logger.debug(`View switcher words do not fit at ${this._toolbarWidthPx}px`);
     this._toolbarLabelsOverflowed = {
@@ -11910,20 +12059,18 @@ class CalendarCardPro extends LitElement {
     if (!row || !month || !probe) return;
     this._watchToolbarFonts();
 
-    const rowBox = row.getBoundingClientRect();
     // In the card's own pixels: the overlay's card is first measured while the overlay still grows,
     // as in `_syncHeadingMiddle`.
-    const laid = row.offsetWidth;
-    const scale = laid > 0 && Math.abs(rowBox.width - laid) >= 1 ? rowBox.width / laid : 1;
-    const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
+    const widthOf = RowFit.widthsIn(row);
+    const rowWidth = widthOf(row);
     const headingWidth = this._calendarBodyWidth(widthOf(this));
     const full = widthOf(probe);
-    this._headerUnlaid = headingWidth > 0 && rowBox.width <= 0;
-    const monthBox = month.getBoundingClientRect();
-    const blockBox = (
-      month.closest<HTMLElement>('.toolbar-identity') ?? month
-    ).getBoundingClientRect();
-    if (headingWidth <= 0 || full <= 0 || rowBox.width <= 0) return;
+    this._headerUnlaid = headingWidth > 0 && rowWidth <= 0;
+    if (headingWidth <= 0 || full <= 0 || rowWidth <= 0) return;
+    const block = month.closest<HTMLElement>('.toolbar-identity') ?? month;
+    const scaled = RowFit.isScaled(row);
+    const monthBox = scaled ? RowFit.laidBox(month, block) : month.getBoundingClientRect();
+    const blockBox = scaled ? { left: 0, right: block.offsetWidth } : block.getBoundingClientRect();
 
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
@@ -11934,13 +12081,9 @@ class CalendarCardPro extends LitElement {
       ? (navigation ? widthOf(navigation) : 0) + gap
       : 0;
     const content =
-      rowBox.width / scale -
-      (parseFloat(style.paddingLeft) || 0) -
-      (parseFloat(style.paddingRight) || 0);
+      rowWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
     const inset =
-      (style.direction === 'rtl'
-        ? blockBox.right - monthBox.right
-        : monthBox.left - blockBox.left) / scale;
+      style.direction === 'rtl' ? blockBox.right - monthBox.right : monthBox.left - blockBox.left;
     // Beside an opened day's name the chips cost theirs, and as much again as keeps the two apart.
     const chips = this._day.dayIsOpen
       ? row.querySelector<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chips')
@@ -12020,9 +12163,17 @@ class CalendarCardPro extends LitElement {
     const row = this.renderRoot.querySelector<HTMLElement>('.toolbar-heading');
     const marker = row?.querySelector<HTMLElement>('.toolbar-month-cap');
     if (!row || !marker) return;
-    const rowBox = row.getBoundingClientRect();
+    let rowBox = row.getBoundingClientRect();
     if (rowBox.height <= 0) return;
-    const cap = marker.getBoundingClientRect();
+    let cap = marker.getBoundingClientRect();
+    // While the overlay grows, WebKit moves it on between two readings (`row-fit.ts`): read again
+    // until the row stands where it did.
+    for (let tries = 0; tries < 4; tries++) {
+      const again = row.getBoundingClientRect();
+      if (again.bottom === rowBox.bottom && again.width === rowBox.width) break;
+      rowBox = again;
+      cap = marker.getBoundingClientRect();
+    }
     const scale =
       Math.abs(rowBox.width - row.offsetWidth) < 1 ? 1 : rowBox.width / row.offsetWidth || 1;
 
@@ -13151,18 +13302,8 @@ class CalendarCardPro extends LitElement {
     if (widthPx === null || row === null || !actions) return;
     if (actions.querySelector('.toolbar-button-label')) return;
 
-    const rowBox = actions.getBoundingClientRect();
-    if (rowBox.width === 0) return;
-    const boxes = [...actions.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher')]
-      .map((control) => control.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
-    if (boxes.length === 0) return;
-    const overflows = boxes.some(
-      (box) => box.right > rowBox.right + 0.5 || box.left < rowBox.left - 0.5,
-    );
-    const firstLineEnds = Math.min(...boxes.map((box) => box.bottom));
-    const wraps = boxes.some((box) => box.top > firstLineEnds - 0.5);
-    if (!overflows && !wraps) return;
+    const controls = actions.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher');
+    if (!RowFit.overflowsLine(actions, controls)) return;
 
     // The planner's own next step, so the guard never asks for a fold it cannot make. With none
     // left, everything that can fold has: the end group wraps, as it does with no menu at all.

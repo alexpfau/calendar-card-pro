@@ -218,7 +218,8 @@ the dashboard can read its configuration, conditions included.
 - Written by hand, a `state` or `numeric_state` condition naming its entity with `entity` rather
   than `entity_id` cannot wait (`for`) or use a `value_template`. Its calendar stays hidden, and
   the browser console says why. Home Assistant's editor writes `entity_id`.
-- Conditions belong to a profile. `visibility` at the top level, beside `type`, is
+- Conditions belong to a profile. `visibility` written on a calendar or list inside a profile does
+  nothing, and the browser console names what it is written on. `visibility` at the top level, beside `type`, is
   Home Assistant's own and hides the whole card, as it does for any card; this card leaves it
   alone. A calendar under two profiles, as
   [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles) shows, follows each

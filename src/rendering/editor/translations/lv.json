@@ -579,7 +579,6 @@
   "row.starts_before": "Sākas pirms {time}",
   "row.starts_between": "Sākas {from}–{until}",
   "row.expires": "Beidzas plkst. {time}",
-  "row.conditions": "Rāda ar nosacījumiem",
   "row.name": "{name}, ieraksts {position}, {part}",
   "row.invalid": "Nederīgs kalendārs, ieraksts {position}",
   "row.invalid_calendar": "Nederīgs kalendārs",

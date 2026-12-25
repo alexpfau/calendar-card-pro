@@ -579,7 +579,6 @@
   "row.starts_before": "Algab enne {time}",
   "row.starts_between": "Algab {from}–{until}",
   "row.expires": "Aegub kell {time}",
-  "row.conditions": "Näidatakse tingimustel",
   "row.name": "{name}, kirje {position}, {part}",
   "row.invalid": "Vigane kalender, kirje {position}",
   "row.invalid_calendar": "Vigane kalender",

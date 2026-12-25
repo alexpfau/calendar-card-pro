@@ -18,6 +18,7 @@
  * name a calendar as the card does.
  */
 
+import { seenEntries } from '../config/profiles';
 import type * as Types from '../config/types';
 
 /**
@@ -68,17 +69,17 @@ export function homeAssistantName(
  * Assistant's, else its entity id.
  *
  * @param entityId - The calendar
- * @param config - The card's configuration; only its `entities` are read
+ * @param config - The card's configuration; only its entries this viewer sees are read
  * @param hass - Home Assistant state
  * @returns The name, never blank
  */
 export function calendarName(
   entityId: string,
-  config: Pick<Types.Config, 'entities'> | null | undefined,
+  config: Pick<Types.Config, 'entities' | '_profiles'> | null | undefined,
   hass: Types.Hass | null | undefined,
 ): string {
   return (
-    configuredCalendarName(config?.entities, entityId) ??
+    configuredCalendarName(config ? seenEntries(config) : undefined, entityId) ??
     homeAssistantName(entityId, hass) ??
     entityId
   );
@@ -128,16 +129,16 @@ export function distinctNames(
  * everywhere else.
  *
  * @param entityId - The calendar
- * @param config - The card's configuration; only its `entities` are read
+ * @param config - The card's configuration; only its entries this viewer sees are read
  * @param hass - Home Assistant state
  * @returns The name to list, never blank
  */
 export function failedCalendarName(
   entityId: string,
-  config: Pick<Types.Config, 'entities'> | null | undefined,
+  config: Pick<Types.Config, 'entities' | '_profiles'> | null | undefined,
   hass: Types.Hass | null | undefined,
 ): string {
-  const configured = configuredCalendarName(config?.entities, entityId);
+  const configured = configuredCalendarName(config ? seenEntries(config) : undefined, entityId);
 
   if (configured !== undefined && hass?.states?.[entityId] === undefined) {
     return `${configured} (${entityId})`;
