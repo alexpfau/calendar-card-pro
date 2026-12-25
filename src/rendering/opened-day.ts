@@ -232,7 +232,11 @@ export class OpenedDayController {
     showAgain: () => {
       if (!this.dayIsOpen && this._last) this._open(this._last, false);
     },
-    hide: () => this._leave(false),
+    hide: () => {
+      // A card off the page has nothing to go back to: it only lets go of its day.
+      if (this._host.isConnected()) this._leave(false);
+      else this._close();
+    },
   };
 
   /** The address of the page the day was opened on. */

@@ -12964,8 +12964,8 @@ if (element) {
   (element as CalendarCardConstructor).getStubConfig = Config.getStubConfig;
 }
 
-// Loaded on an entry of a day opened before a reload, which the page no longer knows.
-if (dayHistory.waitsHere) dayHistory.listen();
+// From the start: entries of days opened before a reload may lie behind this page, on any view.
+dayHistory.listen();
 
 window.customCards = window.customCards || [];
 window.customCards.push({

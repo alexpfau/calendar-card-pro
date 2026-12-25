@@ -111,10 +111,14 @@ export class DayHistory {
   private _listening = false;
 
   /** The day of the full size on the page, once one was opened in it. */
-  private _frame: HistoryDay | null = null;
+  private _frame: WeakRef<HistoryDay> | null = null;
 
   /** The step back under way, which this file asked for, and what ends the wait for it. */
-  private _step: { readonly done: Promise<void>; readonly end: () => void } | null = null;
+  private _step: {
+    readonly done: Promise<void>;
+    readonly end: () => void;
+    readonly steps: number;
+  } | null = null;
 
   /**
    * How long the history was on the entry last arrived at or added: longer since, and a frame on the
@@ -125,9 +129,12 @@ export class DayHistory {
   /** Where in the history the page is, where the browser says. */
   private _index: number | undefined;
 
+  /** The gone day's entry last stepped back over, while the page is on the one under it. */
+  private _over: string | undefined;
+
   /**
-   * Hears the browser, from the first day on or from a page loaded on an entry of ours, which stands
-   * for a day the page no longer knows and is stepped over.
+   * Hears the browser, once, as the card's file loads: a page may hold entries of days opened before
+   * a reload, which it no longer knows and steps over as it comes to them.
    */
   listen(): void {
     if (this._listening) return;
@@ -137,12 +144,7 @@ export class DayHistory {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this._lookAgain(GONE_AFTER);
     });
-    if (this.waitsHere) this._landed();
-  }
-
-  /** Whether the page was loaded on an entry of this build's. */
-  get waitsHere(): boolean {
-    return isMine(markOf(history.state));
+    if (isMine(markOf(history.state))) this._landed();
   }
 
   /**
@@ -188,7 +190,7 @@ export class DayHistory {
       const own: Mark = { by: BUILD, under: [] };
       history.replaceState({ ...record(history.state), dialogData: { [KEY]: own } }, '');
       history.pushState({ dialogData: { [KEY]: { ...mark, by: BUILD } } }, '');
-      this._frame = day;
+      this._frame = new WeakRef(day);
       return;
     }
     const { from, root } = record(history.state);
@@ -244,19 +246,29 @@ export class DayHistory {
   }
 
   /**
-   * Before the card itself swaps this page for another, or leaves it by its `back` action: the day
-   * whose entry the page is on closes, and is stepped back over first, or that entry would stay
-   * under the new page.
+   * Before the card itself swaps this page for another, or leaves it by its `back` action: every day
+   * open on it closes, and is stepped back over first, or their entries would stay under the new page.
    *
    * @returns Resolves once the browser has stepped back, or undefined where there is nothing to do
    */
   leaving(): Promise<void> | undefined {
-    const id = markOf(history.state)?.id;
-    const day = id === undefined ? undefined : this._entries.get(id)?.day.deref();
-    if (!day || day.inFullSize()) return undefined;
-    this._forget(day);
-    day.hide();
-    return this._stepOver();
+    if (this._step) return this._step.done;
+    const mark = markOf(history.state);
+    if (mark?.id === undefined || record(history.state).dialogData) return undefined;
+    let closed = false;
+    for (const id of this._chain()) {
+      const day = this._entries.get(id)?.day.deref();
+      if (!day) continue;
+      closed = true;
+      this._forget(day);
+      day.hide();
+    }
+    return closed ? this._stepOver() : undefined;
+  }
+
+  /** The step back under way, which a page changed before its answer would lose again. */
+  get stepping(): Promise<void> | undefined {
+    return this._step?.done;
   }
 
   private _forget(day: HistoryDay): void {
@@ -279,11 +291,19 @@ export class DayHistory {
 
   /** The browser arrived on an entry. */
   private _landed(): void {
+    const asked = this._step?.steps;
+    const over = this._over;
+    this._over = undefined;
     this._step?.end();
     const before = this._index;
     this._arrived();
-    const forward = before !== undefined && this._index !== undefined && this._index > before;
     const state = record(history.state);
+    // Where the browser doesn't say, going on from an entry of ours is forward, and so is coming
+    // back to the one just stepped over.
+    const forward =
+      this._index === undefined
+        ? asked === 1 || (asked === undefined && over !== undefined && markOf(state)?.id === over)
+        : before !== undefined && this._index > before;
     // Home Assistant is on its way back from this one itself.
     if (state.dialog && !state.dialogData) return;
     const mark = markOf(state);
@@ -292,7 +312,8 @@ export class DayHistory {
       // left behind by a reload or under another dialog, with no full size on the page, it is
       // stepped over, and so is its day's.
       const gone = mark?.id !== undefined && !this._entries.get(mark.id)?.day.deref();
-      if (isMine(mark) && (gone || !this._frame?.isConnected())) void this._stepOver(forward);
+      if (isMine(mark) && (gone || !this._frame?.deref()?.isConnected()))
+        void this._stepOver(forward);
       return;
     }
     const shown = this._chain();
@@ -321,7 +342,10 @@ export class DayHistory {
       if (document.hidden || markOf(history.state)?.id !== id) return;
       const day = this._entries.get(id!)?.day.deref();
       if (day?.isConnected()) return;
-      if (day) this._forget(day);
+      if (day) {
+        this._forget(day);
+        day.hide();
+      }
       void this._stepOver();
     }, after);
   }
@@ -341,21 +365,30 @@ export class DayHistory {
       if (this._entries.get(under[at])?.day.deref()) break;
       steps -= 1;
     }
-    if (forward && navigation()?.canGoForward) steps = 1;
+    // The lowest of them, which Forward would come to first.
+    const lowest = steps === -1 ? markOf(history.state)?.id : under[under.length + steps + 1];
+    if (forward && navigation()?.canGoForward !== false) steps = 1;
     let resolve: () => void = () => {};
     const done = new Promise<void>((settle) => (resolve = settle));
     const end = () => {
       clearTimeout(timer);
       this._step = null;
+      if (steps < 0) this._over = lowest;
       resolve();
     };
     const timer = setTimeout(() => {
+      // Nothing ahead of it, where the browser didn't say.
+      if (steps === 1) {
+        end();
+        void this._stepOver();
+        return;
+      }
       // Nothing behind it: an app cleared its history. The entry stays, as one like any other.
       const { [KEY]: mark, ...rest } = record(history.state);
       if (mark && !this._entries.has(String(record(mark).id))) history.replaceState(rest, '');
       end();
     }, STEP_TIMEOUT);
-    this._step = { done, end };
+    this._step = { done, end, steps };
     history.go(steps);
     return done;
   }
@@ -373,8 +406,13 @@ export class DayHistory {
     while (this._isBusy(day)) {
       if (performance.now() > until) return false;
       await new Promise<void>((resolve) => {
-        window.addEventListener('popstate', () => resolve(), { once: true });
-        setTimeout(resolve, 50);
+        const look = () => {
+          clearTimeout(timer);
+          window.removeEventListener('popstate', look);
+          resolve();
+        };
+        const timer = setTimeout(look, 50);
+        window.addEventListener('popstate', look);
       });
     }
     return true;
@@ -410,7 +448,7 @@ export class DayHistory {
   frameCloses(day: HistoryDay): void {
     const mark = record(history.state).dialogData ? markOf(history.state) : undefined;
     this._forget(day);
-    if (this._frame === day) this._frame = null;
+    if (this._frame?.deref() === day) this._frame = null;
     if (!mark) return;
     // Home Assistant holds a navigation back while the entry says `dialog`, and steps back by itself
     // only for the closing dialog's own name.

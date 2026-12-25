@@ -64,8 +64,12 @@ export class FakeHistory {
 /**
  * Puts a history in the page's place, on a dashboard come to from the page before it. Undone by
  * `vi.unstubAllGlobals()`.
+ *
+ * @param state - What the dashboard's entry says
+ * @param says - Whether the browser says where in its history the page is (the Navigation API)
+ * @returns The history
  */
-export function fakeHistory(state: unknown = { from: '/before' }): FakeHistory {
+export function fakeHistory(state: unknown = { from: '/before' }, says = true): FakeHistory {
   const fake = new FakeHistory();
   fake.pushState(state, '', '/home');
   vi.stubGlobal('history', fake);
@@ -79,13 +83,18 @@ export function fakeHistory(state: unknown = { from: '/before' }): FakeHistory {
     search: '',
     hash: '',
   });
-  vi.stubGlobal('navigation', {
-    get currentEntry() {
-      return { index: fake.index };
-    },
-    get canGoForward() {
-      return fake.index < fake.entries.length - 1;
-    },
-  });
+  vi.stubGlobal(
+    'navigation',
+    says
+      ? {
+          get currentEntry() {
+            return { index: fake.index };
+          },
+          get canGoForward() {
+            return fake.index < fake.entries.length - 1;
+          },
+        }
+      : undefined,
+  );
   return fake;
 }

@@ -51,7 +51,8 @@ export function fireHassAction(
   const chosen = config[`${action}_action`] as
     { action?: unknown; navigation_replace?: unknown } | undefined;
   const swaps = chosen?.action === 'navigate' && chosen.navigation_replace === true;
-  const stepped = swaps ? dayHistory.leaving() : undefined;
+  const goes = chosen?.action === 'navigate';
+  const stepped = swaps ? dayHistory.leaving() : goes ? dayHistory.stepping : undefined;
   if (stepped) void stepped.then(() => node.dispatchEvent(event));
   else node.dispatchEvent(event);
 }

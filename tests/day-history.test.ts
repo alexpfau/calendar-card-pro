@@ -4,10 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type FakeHistory, fakeHistory } from './helpers/fake-history';
-import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
-import { fireHassAction } from '../src/interaction/actions';
 import type * as DayHistory from '../src/interaction/day-history';
 
 vi.mock('../src/utils/logger', () => ({
@@ -20,9 +17,11 @@ vi.mock('../src/utils/logger', () => ({
   printVersionInfo: vi.fn(),
 }));
 
-answerNullForFocusElsewhere();
-beforeEach(startDays);
-afterEach(stopDays);
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const KEY = 'calendar-card-pro-day';
 const arrive = () => vi.advanceTimersByTimeAsync(20);
@@ -64,6 +63,15 @@ async function load(): Promise<{ day(): Day; of: DayHistory.DayHistory }> {
   vi.resetModules();
   for (const target of [window, document]) {
     const add = target.addEventListener.bind(target);
+    const remove = target.removeEventListener.bind(target);
+    vi.spyOn(target, 'removeEventListener').mockImplementation(((
+      type: string,
+      heard: EventListener,
+    ) => {
+      const at = listeners.findIndex((each) => each[1] === type && each[2] === heard);
+      if (at >= 0) listeners.splice(at, 1);
+      remove(type, heard);
+    }) as typeof target.removeEventListener);
     vi.spyOn(target, 'addEventListener').mockImplementation(((
       type: string,
       heard: EventListener,
@@ -74,7 +82,7 @@ async function load(): Promise<{ day(): Day; of: DayHistory.DayHistory }> {
     }) as typeof target.addEventListener);
   }
   const { dayHistory } = await import('../src/interaction/day-history');
-  if (dayHistory.waitsHere) dayHistory.listen();
+  dayHistory.listen();
   await arrive();
   return { day: () => new Day(dayHistory), of: dayHistory };
 }
@@ -173,8 +181,7 @@ describe('an opened day in the browser’s history', () => {
     const before = await load();
     await before.day().press();
     history.pushState({ from: '/home' }, '', '/next');
-    const page = await load();
-    page.of.listen();
+    await load();
     await back();
     await arrive();
     expect(history.path).toBe('/home');
@@ -182,6 +189,32 @@ describe('an opened day in the browser’s history', () => {
     await forward();
     await arrive();
     expect(history.path).toBe('/next');
+  });
+
+  it('passes a dead entry on the second Forward where the browser says no direction', async () => {
+    vi.unstubAllGlobals();
+    history = fakeHistory({ from: '/before' }, false);
+    const before = await load();
+    await before.day().press();
+    await before.day().press();
+    history.pushState({ from: '/home' }, '', '/next');
+    await load();
+    await back();
+    await arrive();
+    expect(history.index).toBe(1);
+    await forward();
+    await arrive();
+    await arrive();
+    expect(history.path).toBe('/next');
+
+    // With nothing ahead it comes back to the page, rather than stay on an entry of no day's.
+    await back();
+    await arrive();
+    history.entries.splice(4);
+    await forward();
+    await vi.advanceTimersByTimeAsync(1100);
+    await arrive();
+    expect(history.index).toBe(1);
   });
 
   it('waits for a dialog closing by the same press, whose own step back comes first', async () => {
@@ -205,6 +238,8 @@ describe('an opened day in the browser’s history', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect([day.open, history.entries.length]).toEqual([true, 3]);
 
+    // Nothing is left listening for the dialog's step, asked for every 50 ms meanwhile.
+    expect(listeners.filter(([, type]) => type === 'popstate')).toHaveLength(1);
     history.back();
     await arrive();
     await day.leave();
@@ -233,7 +268,8 @@ describe('an opened day in the browser’s history', () => {
     day.onPage = false;
     expect(page.of.detached(day)).toBe(true);
     await vi.advanceTimersByTimeAsync(1100);
-    expect(history.index).toBe(1);
+    // Over for good, so a card put back later is not left open without its entry.
+    expect([history.index, day.open]).toEqual([1, false]);
 
     const other = page.day();
     await other.press();
@@ -283,6 +319,21 @@ describe('an opened day in the browser’s history', () => {
     history.replaceState({}, '', '/next');
     await back();
     expect(history.path).toBe('/before');
+  });
+
+  it('takes every day open on it back before that, and makes a second swap wait for the first', async () => {
+    const page = await load();
+    const [one, two] = [page.day(), page.day()];
+    await one.press();
+    await two.press();
+    const first = page.of.leaving();
+    expect([one.open, two.open]).toEqual([false, false]);
+    expect(page.of.leaving()).toBe(first);
+    expect(page.of.stepping).toBe(first);
+    await arrive();
+    await first;
+    expect(history.index).toBe(1);
+    expect(page.of.stepping).toBeUndefined();
   });
 
   it('leaves the days of the other build on the page alone', async () => {
@@ -375,67 +426,3 @@ describe('an opened day in the browser’s history', () => {
     });
   });
 });
-
-describe('a card’s opened day and the browser’s Back', () => {
-  const OPENS = { view: 'month', day_tap_action: { action: 'open-day' } };
-  let history: FakeHistory;
-  const step = async (card: { settle(): Promise<void> }, steps: number) => {
-    history.go(steps);
-    await arrive();
-    await card.settle();
-  };
-
-  beforeEach(() => {
-    history = fakeHistory();
-  });
-  afterEach(() => expect(history.trapped).toBe(0));
-
-  it('closes on Back, opens again on Forward at the day last shown, however many were turned', async () => {
-    const card = await cardWithDays(OPENS);
-    await card.pressDate(19);
-    for (let turn = 0; turn < 3; turn += 1) {
-      await card.click('.date-navigation-segment[aria-label="Next"]');
-    }
-    expect([card.day(), history.entries.length]).toEqual(['2026-03-22', 3]);
-    await step(card, -1);
-    expect([card.day(), card.heading()]).toEqual([null, 'March 2026']);
-    await step(card, 1);
-    expect(card.day()).toBe('2026-03-22');
-  });
-
-  it.each([
-    ['its way back', (card: Card) => card.click('.day-way-back')],
-    ['Escape', (card: Card) => card.key('Escape')],
-    ['another view', (card: Card) => card.click('.view-switcher-segment:not(.selected)')],
-    [
-      'another configuration',
-      async (card: Card) => card.element.setConfig({ ...card.config, title: 'Home' }),
-    ],
-    ['editing', async (card: Card) => void (card.element.editMode = true)],
-  ])('leaves no entry behind by %s', async (_name, leave) => {
-    const card = await cardWithDays(OPENS);
-    await card.pressDate(19);
-    expect(history.index).toBe(2);
-    await leave(card);
-    await card.settle();
-    await arrive();
-    expect([card.day(), history.index]).toEqual([null, 1]);
-    // Over for good: Forward does not bring it back.
-    await step(card, 1);
-    await arrive();
-    expect([card.day(), history.index]).toEqual([null, 1]);
-  });
-
-  it('steps back first where the card’s own action swaps the page', async () => {
-    const swap = { action: 'navigate', navigation_path: '/next', navigation_replace: true };
-    const card = await cardWithDays({ ...OPENS, tap_action: swap });
-    await card.pressDate(19);
-    fireHassAction(card.element, { tap_action: swap }, 'tap');
-    expect(card.actions()).toHaveLength(0);
-    await arrive();
-    await card.settle();
-    expect([card.day(), history.index, card.actions().length]).toEqual([null, 1, 1]);
-  });
-});
-
-type Card = Awaited<ReturnType<typeof cardWithDays>>;

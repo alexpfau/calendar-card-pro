@@ -173,9 +173,12 @@ it is on the page, how its day is shown again and how it is hidden.
   waits for the browser, which may not answer.
 - **An entry whose day is gone is stepped over** as the browser comes to it, or a second after its
   card left the page (`_lookAgain`), unless the page is hidden, which Home Assistant sets aside and
-  brings back. A page can't delete an entry, so Forward stays lit and does nothing.
+  brings back. The page listens from the moment the card's file loads, since a reload on another view
+  leaves such entries behind it. A page can't delete an entry, so Forward stays lit and does nothing;
+  with more ahead it goes on past the entry, on its second press where the browser doesn't say which
+  way it went (no Navigation API).
 - **A page swapped for another** by the card's own `navigate` with `navigation_replace`, or left by
-  its `back` action, waits for that step first (`leaving`). A swap by anything else leaves the entry,
+  its `back` action, waits until every day open on it is stepped back over (`leaving`). A swap by anything else leaves the entry,
   and one later Back shows the dashboard once more.
 - **At full size** the day is a level inside a dialog of Home Assistant's. Its entry and full size's
   own are marked `dialogData`, which Home Assistant hands to the dialog from 2027.1 on

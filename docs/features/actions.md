@@ -112,7 +112,7 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 - Lanes follow `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
 - On a card without a toolbar, the way back stands over the day's date.
 - In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay, and Escape closes the day first. Opened from an open day, the overlay shows that day.
-- **Back** closes one thing at a time: an event's details first, then the day, then the page. However many days you turned, it is one step. Forward opens the day again after Back; after **← Month** it does nothing.
+- **Back** closes one thing at a time: an event's details first, then the day, then the page. However many days you turned, it is one step. Forward opens the day again after Back; after **← Month**, and at full size, it does nothing.
 - At full size, Back closes the day first from Home Assistant 2027.1 on. Before that it closes the day and full size together; **← Month** and Escape close the day alone.
 - Home Assistant draws the page anew after it lost its connection, as when a phone was asleep, and the card then shows its layout without the day.
 - Nothing opens while the card is being edited.
