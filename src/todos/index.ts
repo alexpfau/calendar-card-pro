@@ -274,15 +274,16 @@ export function install(kit: TodoKit): TodoRuntime {
           ...(label && { label: { members: label, entity: labelFrom ?? id } }),
         })),
         laneWaits: (lane) =>
-          session
-            .lists()
-            .some(
-              ({ entity, show_in_calendar: onDays }) =>
-                onDays &&
-                !hidden.has(entity) &&
-                session.laneOf(entity) === lane &&
-                model.lists.some(({ id, status }) => id === entity && status !== 'ready'),
-            ),
+          session.lists().some(
+            ({ entity, show_in_calendar: onDays }) =>
+              onDays &&
+              !hidden.has(entity) &&
+              session.laneOf(entity) === lane &&
+              model.lists.some(
+                // What this browser kept of a list draws as ready, but isn't its answer.
+                ({ id, status, fresh }) => id === entity && !(status === 'ready' && fresh),
+              ),
+          ),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
           sortDiffers: view.sortDiffers(),

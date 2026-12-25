@@ -130,6 +130,16 @@ time_grid:
   lane_headers: never
 ```
 
+Each lane is also at least 56px wide over several days, so that a short name fits, where it was 40px.
+Your card keeps the 40px, and the days it shows, as long as its Grid draws lanes already. Where you
+turn lanes on later, or in a new card, fewer days may fit. To fit more:
+
+```yaml
+time_grid:
+  lanes: true
+  min_lane_width: 40
+```
+
 ### A Low Card Keeps Its To-do Sidebar Inside
 
 Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and

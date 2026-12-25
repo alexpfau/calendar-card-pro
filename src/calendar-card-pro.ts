@@ -2129,6 +2129,7 @@ class CalendarCardPro extends LitElement {
       dayIsOpen: () => this._day.dayIsOpen,
       hoursAdd: () => this._pressesWhere(() => true).hours === 'add',
       calendarsFailed: (ids) => this._shownFailures.some((id) => ids.includes(id)),
+      headScrollsAway: () => this._scroll.headScrollsAway,
       emptyDays: () => this._emptyDays,
       entryHidden: (entry) =>
         Profiles.entryFiltered(entry, this._calendarFilter.activeHiddenCalendars) ||

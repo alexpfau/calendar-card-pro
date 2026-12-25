@@ -95,6 +95,47 @@ describe('the names of Grid’s lanes', () => {
   });
 });
 
+describe('beside the names', () => {
+  it('focus comes back to the date, whose button it is', async () => {
+    const card = await cardWithDays(lanes({ day_tap_action: { action: 'open-day' } }), 900, EVENTS);
+    const date = card.date(17);
+    date.focus();
+    const from = card.focused();
+    await card.key('Enter');
+    expect(card.element._day.dayIsOpen).toBe(true);
+    await card.key('Escape');
+    expect(card.focused()).toBe(from);
+    await card.key('Enter');
+    expect(card.element._day.dayIsOpen).toBe(true);
+  });
+
+  it('events say whose they are while the names scroll out of view', async () => {
+    const card = await cardWithDays(lanes({ days_to_show: 1 }), 900, EVENTS);
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const lay = async (visible: number, head: number) => {
+      Object.defineProperty(area, 'clientHeight', { configurable: true, value: visible });
+      Object.defineProperty(area, 'scrollHeight', { configurable: true, value: 600 });
+      for (const row of ['.grid-head', '.grid-allday-row']) {
+        vi.spyOn(card.root.querySelector(row)!, 'getBoundingClientRect').mockReturnValue({
+          height: head,
+        } as DOMRect);
+      }
+      card.resized(card.root.querySelector('.grid-head')!);
+      await card.settle();
+    };
+    const drawn = vi.spyOn(card.element, 'render');
+    await lay(227, 201);
+    expect(blocks(card)[0].seen).toMatch(/^A!\s*Swimming$/);
+    expect(heads(card)).toEqual([['A! Anna', 'B! Ben']]);
+    expect(drawn.mock.calls.length).toBeLessThan(4);
+    // Low enough to stay, the names say it again. So they do in an area that doesn't scroll.
+    await lay(227, 90);
+    expect(blocks(card)[0].seen).toBe('Swimming');
+    await lay(600, 500);
+    expect(blocks(card)[0].seen).toBe('Swimming');
+  });
+});
+
 describe('a lane that holds nothing', () => {
   it('says so once on one day alone, and never on several', async () => {
     expect(heads(await cardWithDays(lanes({}, true), 900, EVENTS))).toEqual([
@@ -105,11 +146,22 @@ describe('a lane that holds nothing', () => {
     expect(heads(one)).toEqual([['A! Anna', 'B! Ben Nothing scheduled']]);
   });
 
-  it('says nothing while its calendar has not answered', async () => {
+  it.each([
+    ['could not be loaded', { _failedEntities: ['calendar.ben'] }],
+    ['has yet to answer', { _pagePartial: true }],
+  ])('says nothing while a calendar %s', async (_what, state) => {
     const card = await cardWithDays(lanes({ days_to_show: 1 }, true), 900, EVENTS);
-    card.element._failedEntities = ['calendar.ben'];
+    Object.assign(card.element, state);
     card.element.requestUpdate();
     await card.settle();
+    expect(heads(card)).toEqual([['A! Anna', 'B! Ben']]);
+  });
+
+  it('is not one whose calendar shares an all-day event drawn once for several', async () => {
+    const card = await cardWithDays(lanes({ days_to_show: 1, filter_duplicates: true }), 900, [
+      [16, 0, 0, 'Family Trip'],
+    ]);
+    expect(card.root.querySelectorAll('.grid-banner')).toHaveLength(1);
     expect(heads(card)).toEqual([['A! Anna', 'B! Ben']]);
   });
 

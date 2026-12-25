@@ -669,11 +669,13 @@ export function dayAddOn(node: EventTarget | null | undefined): number | undefin
 }
 
 /** Where each view names a day, its padding included: what a finger takes for the day's date. */
-const DAY_DATES =
-  '.date-column, .column-day-header, .grid-day-header, .grid-lane-heads, .month-day-list-header';
+const DAY_NAMES = '.date-column, .column-day-header, .grid-day-header, .month-day-list-header';
+
+/** The same, with the names of a day's lanes under its date, which a press takes for the date. */
+const DAY_DATES = `${DAY_NAMES}, .grid-lane-heads`;
 
 /** Everything a view may name a day by, whether or not a press on it does anything. */
-export const DAYS_NAMED = `[tabindex], ${DAY_DATES}`;
+export const DAYS_NAMED = `[tabindex], ${DAY_NAMES}`;
 
 /**
  * The day a date names, read from the day around it, for one that is no control (`dayControlOn`).
@@ -682,7 +684,7 @@ export const DAYS_NAMED = `[tabindex], ${DAY_DATES}`;
  * @returns A moment of the day, or undefined for anything else
  */
 export function dayNamedBy(element: Element): number | undefined {
-  if (!element.matches(DAY_DATES)) return undefined;
+  if (!element.matches(DAY_NAMES)) return undefined;
   for (let node: Element | null = element; node; node = node.parentElement) {
     const slot = daySlotOn(node);
     if (slot) return slot.kind === 'day' ? slot.timestamp : undefined;

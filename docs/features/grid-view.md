@@ -1043,7 +1043,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `description_color`        | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_color`       | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_width`       | string  | _per placement_               | `100%`                        |
-| `min_lane_width`           | number  | `112`                         | `40`                          |
+| `min_lane_width`           | number  | `112`                         | `56`                          |
 
 In YAML written for an earlier version, with `time_grid:` and no `config_version: 8`, these defaults
 take precedence even when you explicitly set a different top-level value. For example, `event_background_opacity: 5` at the top level does not change Grid's tint,

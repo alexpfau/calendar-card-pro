@@ -2173,7 +2173,7 @@ export function renderGridGroupedEvents(
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
-    ...(named && { laneHeads: named.of }),
+    ...(named?.of && { laneHeads: named.of }),
     scaled: TextScale.scalerFor(config),
     place: (column, minute, lane) => {
       const day = gridDays[column];
@@ -2717,6 +2717,12 @@ function renderNamedDay(
   </div>`;
 }
 
+/** The lanes an event is in: of one several calendars hold, every calendar's (`_mergedFrom`). */
+const lanesOf = (event: Types.CalendarEventData): string[] =>
+  event._mergedFrom?.map(({ entityId, config }) =>
+    Lanes.eventLaneKey({ _entityId: entityId, _matchedConfig: config }),
+  ) ?? [Lanes.eventLaneKey(event)];
+
 /** Whether a day holds anything in a lane, a to-do as much as an event. */
 function laneHolds(
   day: Types.EventsByDay,
@@ -2724,7 +2730,7 @@ function laneHolds(
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): boolean {
   return (
-    day.events.some((event) => !event._isEmptyDay && Lanes.eventLaneKey(event) === lane.key) ||
+    day.events.some((event) => !event._isEmptyDay && lanesOf(event).includes(lane.key)) ||
     (todoLeavesOf([day])?.inLane(
       day.todos,
       lane.key,
@@ -2736,8 +2742,11 @@ function laneHolds(
 
 /** How Grid names its lanes under each date (`lane_headers`, backlog item 773). */
 export interface NamedLanes {
-  /** What each lane's header shows, by place, which an event in the lane then leaves out. */
-  readonly of: ReadonlyArray<LaneRender.LaneOfEvent>;
+  /**
+   * What each lane's header shows, by place, which an event in the lane then leaves out; undefined
+   * where the headers scroll out of view, and each event says whose it is itself.
+   */
+  readonly of?: ReadonlyArray<LaneRender.LaneOfEvent>;
   /**
    * A lane's name, by place.
    *
