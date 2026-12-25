@@ -9472,8 +9472,11 @@ class CalendarCardPro extends LitElement {
    */
   private _carryPendingChoice(): boolean {
     if (this._choosing === null || !this.isConnected || this._isBeingEdited) return false;
-    if (this._pendingSettle) this._settleChoices(this._choosing);
-    if (!this._missedChoices) return false;
+    const looks = this._pendingSettle;
+    if (looks) this._settleChoices(this._choosing);
+    // Read before it stood on its dashboard, a card has missed what another there had drafted.
+    const missed = looks && DeviceChoices.isDrafted(this._choosing);
+    if (!missed && !this._missedChoices) return false;
     this._readChoicesAgain();
     return true;
   }

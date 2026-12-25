@@ -129,6 +129,13 @@ time_grid:
   lane_headers: never
 ```
 
+### A Low Card Keeps Its To-do Sidebar Inside
+
+Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and
+nothing scrolled to the rest: up to six rows on a Sections dashboard, or a small `card_height` or
+`card_max_height`. The sidebar and the calendar now end inside the card, and each scrolls. The sidebar shows
+fewer to-dos at once there. Every taller card, and every card that grows with its events, stays as it was.
+
 ### List & Day Cards Share One Entry
 
 The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
@@ -221,8 +228,8 @@ overlay:
 ### The Visual Editor Saves a New Format
 
 The editor opens a card from any earlier version without a word and without a change. The first
-change you make and save writes the whole card in v8's format, with `config_version: 8` and a block
-per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
+change you make and save writes the whole card in v8's format, with `config_version: 8`, a
+`card_id` and a block per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
 looks as it did. v7 can't show a card saved this way; see [Before You Try v8](#before-you-try-v8).
 
 ### One More File for Manual Installs

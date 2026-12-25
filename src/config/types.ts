@@ -15,6 +15,8 @@ import type { VisibilityCondition } from '../utils/visibility';
 export interface Config {
   // Core settings
   config_version?: number;
+  /** The id the visual editor gave the card, which tells it from others (`card-pairing.ts`). */
+  card_id?: string;
   entities: Array<string | EntityConfig>;
   view: EffectiveView;
   start_date?: string;
