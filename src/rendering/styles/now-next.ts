@@ -186,8 +186,13 @@ export const nowNextStyles: CSSResult = css`
      as an event, so the controller sees both on one line. */
   .now-next-failed {
     box-sizing: border-box;
+    min-width: 0;
     min-height: 24px;
     padding-block: 3px;
+  }
+
+  .now-next-missing dd {
+    flex-basis: 10em;
   }
 
   .now-next-missing dd > * {
@@ -211,15 +216,21 @@ export const nowNextStyles: CSSResult = css`
     max-width: max-content;
   }
 
-  .now-next-words {
-    flex: none;
-    white-space: pre;
+  /* Its name gives way before the words around it do, which go under it where they must. */
+  .now-next-text {
+    display: flex;
+    flex-wrap: wrap;
   }
 
-  .now-next-text > .now-next-title {
-    display: inline-block;
-    max-width: 100%;
-    vertical-align: bottom;
+  .now-next-words {
+    min-width: 0;
+    white-space: pre-wrap;
+  }
+
+  .now-next .now-next-text > .now-next-title {
+    flex: 1 1 4em;
+    max-width: max-content;
+    white-space: nowrap;
   }
 
   /* The one part a line cuts. */
@@ -254,7 +265,8 @@ export const nowNextStyles: CSSResult = css`
     color: var(--calendar-card-color-time);
   }
 
-  /* Faces and icons stay whole; a label written in words has room for a short one. */
+  /* Faces and icons stay whole; a label written in words has room for a short one where its line
+     doesn't fit whole. */
   .now-next-label {
     display: inline-flex;
     flex: none;
@@ -268,7 +280,10 @@ export const nowNextStyles: CSSResult = css`
     margin-inline-end: 0.3em;
   }
 
-  .now-next-label > .calendar-label:not(.label-emoji) {
+  .now-next:not([data-one-line])
+    .now-next-line:not([data-whole])
+    .now-next-label
+    > .calendar-label:not(.label-emoji) {
     max-width: 6em;
     overflow: hidden;
     text-overflow: ellipsis;

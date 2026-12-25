@@ -31,6 +31,10 @@ export class NowNextController {
   private _had: { readonly of: string; readonly at: number; readonly ring: boolean } | null = null;
   private _low = false;
   private _oneLine = false;
+  private _content: NowNextContent | null | undefined;
+  private _observer: ResizeObserver | null = null;
+  private _observed: Element | null = null;
+  private _frame: number | null = null;
 
   /** Whether one event in progress is named, and the others are counted. */
   get namesOne(): boolean {
@@ -84,6 +88,8 @@ export class NowNextController {
    */
   fit(content: NowNextContent | null | undefined): void {
     const lines = content && this._host.renderRoot().querySelector<HTMLElement>('.now-next');
+    this._content = content;
+    this._watch(lines?.firstElementChild ?? null);
     // As tall as they are until they are laid out anew, so days scrolled to their end stay there.
     if (lines) lines.style.height = `${lines.offsetHeight}px`;
     if (lines) this._oneLine = this._fitsOneLine(lines);
@@ -106,7 +112,28 @@ export class NowNextController {
   }
 
   /**
-   * Whether Now and Next fit on one line with nothing cut. Leaves them on two.
+   * Lays the lines out again once the tile or its first word has another size at the card's own: a
+   * font that loads late changes that, and nothing else says so in every browser. On the next frame,
+   * as laying them out resizes what is watched.
+   */
+  private _watch(tile: Element | null): void {
+    if (tile === this._observed || typeof ResizeObserver === 'undefined') return;
+    this._observed = tile;
+    this._observer?.disconnect();
+    if (!tile) return;
+    this._observer ??= new ResizeObserver(() => {
+      this._frame ??= requestAnimationFrame(() => {
+        this._frame = null;
+        if (this._observed?.isConnected) this.fit(this._content);
+      });
+    });
+    this._observer.observe(tile);
+    this._observer.observe(tile.querySelector('dt')!);
+  }
+
+  /**
+   * Whether Now and Next fit on one line with nothing cut. Leaves them on two, and notes on each
+   * whether it fits whole on a line of its own.
    *
    * @param lines - The lines as drawn
    */
@@ -114,16 +141,25 @@ export class NowNextController {
     const tile = lines.firstElementChild!;
     const { width } = tile.getBoundingClientRect();
     if (width === 0) return this._oneLine;
-    let fits = false;
-    if (tile.childElementCount > 1) {
-      const room = tile.clientWidth;
-      lines.setAttribute(ONE_LINE, 'measured');
-      // In the card's own pixels, on a page drawn larger or smaller.
-      const spare = room * (1 - tile.getBoundingClientRect().width / width);
-      fits = spare >= (this._oneLine ? 0 : ONE_LINE_SPARE);
-    }
+    const room = tile.clientWidth;
+    lines.setAttribute(ONE_LINE, 'measured');
+    const taken = tile.getBoundingClientRect().width;
+    // In the card's own pixels, on a page drawn larger or smaller.
+    const scale = room / width;
+    const each = [...tile.children].map((line) => ({
+      line,
+      word: line.firstElementChild!.getBoundingClientRect().width,
+      length: line.getBoundingClientRect().width,
+    }));
     lines.removeAttribute(ONE_LINE);
-    return fits;
+    // What the tile takes beside its lines, and both words as wide as the longer one.
+    const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(tile);
+    const inside = room - computedPx(paddingInlineStart) - computedPx(paddingInlineEnd);
+    const longest = Math.max(...each.map(({ word }) => word));
+    for (const { line, word, length } of each) {
+      line.toggleAttribute('data-whole', (length - word + longest) * scale + 1 <= inside);
+    }
+    return each.length > 1 && room - taken * scale >= (this._oneLine ? 0 : ONE_LINE_SPARE);
   }
 
   /** Whether what a line holds second stands beside the first: undefined where each holds one thing. */

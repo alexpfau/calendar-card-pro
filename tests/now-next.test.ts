@@ -47,6 +47,12 @@ function lines({ root }: Card): string[] | null {
   return [...strip.querySelectorAll('dt')].map((dt, at) => `${textOf(dt)}: ${said[at]}`);
 }
 
+/** The card's own style rules, each on one line. */
+const rules = ({ root }: Card) =>
+  [...root.adoptedStyleSheets]
+    .flatMap((sheet: CSSStyleSheet) => [...sheet.cssRules])
+    .map(({ cssText }) => cssText.replace(/\s+/g, ' '));
+
 const mount = (over: Record<string, unknown> = {}, events = DAY) =>
   cardWithDays({ view: 'list', now_next: true, ...over }, 900, events);
 
@@ -250,19 +256,22 @@ describe('Now & Next', () => {
   });
 
   describe('stands on one line where all of it fits whole', () => {
-    /** A character is 10px, and the tile as wide as its room but while it is measured. */
+    /** A character is 10px at first, and the tile as wide as its room but while it is measured. */
+    let character = 10;
     let room = 0;
     /** What the lines were each time their height was read: how they stood, and the height held. */
     let read: Array<[string | null, string]> = [];
     const of = (node: Element) => node.closest<HTMLElement>('.now-next')!;
-    const taken = (node: Element) => textOf(node).length * 10;
+    const taken = (node: Element) => textOf(node).length * character;
 
     beforeEach(() => {
       read = [];
+      character = 10;
       const { getBoundingClientRect } = Element.prototype;
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
+        if (this.matches('.now-next-line, .now-next dt')) return { width: taken(this) } as DOMRect;
         if (!this.matches('.now-next > dl')) return getBoundingClientRect.call(this);
         const width = of(this).dataset.oneLine === 'measured' ? taken(this) : room;
         return { width } as DOMRect;
@@ -319,6 +328,44 @@ describe('Now & Next', () => {
       await pass(card, 16);
       expect(lines(card)?.[0]).toBe('Now: Garden until 11:30');
       expect(oneLine(card)).toBe('');
+    });
+
+    it('is laid out again for a font that loads late, which draws nothing', async () => {
+      const card = await mount();
+      expect(await at(card, taken(strip(card)) + 20)).toBe('');
+      const draws = vi.spyOn(card.element, 'updated');
+      for (const [px, stands] of [
+        [12, null],
+        [8, ''],
+      ] as const) {
+        character = px;
+        card.resized(strip(card).querySelector('dt')!);
+        vi.advanceTimersToNextFrame();
+        expect(oneLine(card)).toBe(stands);
+      }
+      expect(draws).not.toHaveBeenCalled();
+    });
+
+    it('cuts a label in words only on a line that doesn’t fit whole', async () => {
+      const card = await mount({
+        entities: [{ entity: 'calendar.anna', label: 'School calendar' }],
+      });
+      const whole = () =>
+        [...strip(card).querySelectorAll('.now-next-line')].map((line) =>
+          line.hasAttribute('data-whole'),
+        );
+      // "Now" is as wide as "Next" beside it where the two stand one under the other.
+      const [now, next] = [...strip(card).querySelectorAll('.now-next-line')].map(taken);
+      expect(now + 10).toBeGreaterThan(next);
+      await at(card, now + 11);
+      expect(whole()).toEqual([true, true]);
+      await at(card, now + 10);
+      expect(whole()).toEqual([false, true]);
+      const capped = rules(card).filter((rule) => /now-next-label .*max-width: 6em/.test(rule));
+      expect(capped).toHaveLength(1);
+      expect(capped[0]).toMatch(
+        /^\.now-next:not\(\[data-one-line\]\) \.now-next-line:not\(\[data-whole\]\)/,
+      );
     });
 
     it('has Next, alone, under its word where both don’t fit beside each other', async () => {
@@ -427,6 +474,22 @@ describe('Now & Next', () => {
       expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben, Family unavailable']);
       await fail(card, 'calendar.ben', 'calendar.family', 'calendar.bins');
       expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben, Family +1 unavailable']);
+    });
+
+    it('cuts a name too long for the tile, and leaves it whole to be read out', async () => {
+      const name = 'Donaudampfschifffahrtssicherheitsbesprechung';
+      const card = await mount(
+        { entities: ['calendar.anna', { entity: 'calendar.ben', name }] },
+        later,
+      );
+      await fail(card, 'calendar.ben');
+      const title = card.root.querySelector('.now-next-failed .now-next-title')!;
+      expect(title.textContent).toBe(name);
+      const rule = (selector: string) =>
+        rules(card).find((text) => text.startsWith(`${selector} {`)) ?? '';
+      // It may be narrower than its words, all the way up to what is as wide as the tile.
+      expect(rule('.now-next-failed')).toContain('min-width: 0');
+      expect(rule('.now-next .now-next-title')).toMatch(/min-width: 0;.*text-overflow: ellipsis/);
     });
 
     it('leaves naming it to the card’s notice where nothing is to come', async () => {

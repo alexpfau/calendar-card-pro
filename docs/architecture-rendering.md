@@ -453,6 +453,9 @@ draws them.
   (`data-one-line="measured"`) and compared with its room. Two lines become one with 8px to spare, and
   one becomes two as soon as anything would be cut. Until the answer is laid out the lines keep the
   height they had: a tile that is shorter for a moment would move days scrolled to their end.
+  The same measurement notes which line fits whole on its own (`data-whole`), where a label in words
+  isn't cut. The tile and its first word are watched as well, since a font that loads late changes
+  neither the card's size nor its state.
 - **No timer of their own.** They change with the boundary timer (`nextEventBoundary`), and in Grid
   with it beside the now line's minute, for an event that begins and ends within one
   (`_wantsNowBoundary`).
