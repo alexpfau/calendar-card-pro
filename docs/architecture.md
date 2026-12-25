@@ -110,6 +110,7 @@ src/
 │   │   ├── colors.ts             # The composed color control's data
 │   │   ├── ha-form.ts            # Home Assistant's schema shape, and the element each node needs
 │   │   ├── layout-lines.ts       # v8's blocks per layout and mode as the pages' block per view, and back
+│   │   ├── one-mode.ts           # A write in one mode of a layout, through that lens
 │   │   ├── value.ts              # Serialization and authored-value retention
 │   │   ├── entities.ts           # Per-calendar schema and form helpers
 │   │   ├── buttons.ts            # Write path for the toolbar's own buttons
@@ -392,6 +393,10 @@ resolved configuration is never changed in place.
   answers what a layout draws, through the card's own rule for which value wins, for every place
   that reads; it is never written from. `tests/editor-layout-lines.test.ts` proves that an unchanged
   card comes back as it was, and `tests/editor-saves-v8.test.ts` that a first save draws the same.
+- **One mode's own lines.** `one-mode.ts` runs any page's read or write on the working form as one
+  mode sees it (`seenIn`): its view's block holds that mode's lines alone and the rest is inherited,
+  so routing, resets and the save's rule need nothing for modes. `seenOut` puts the lines back under
+  the mode. No page offers it yet; `tests/editor-one-mode.test.ts` holds it to what the card draws.
 - **Authored values.** Authorship is captured from raw input before defaults are merged, and
   `_report` updates the editor's own state before forms reopen or Home Assistant echoes the save.
   `toStoredConfig` takes the stored YAML as its baseline: a value the YAML holds is kept, even at its

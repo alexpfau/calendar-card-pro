@@ -393,6 +393,21 @@ const BLOCK_STRIPPERS: Readonly<
 };
 
 /**
+ * A layout's block as it is stored after a change to it: the lines the YAML holds, and of the
+ * changed ones those its save keeps ({@link toStoredConfig}).
+ *
+ * @param config - Merged configuration, the block in it
+ * @param view - The layout
+ * @param authored - The block as the YAML holds it
+ * @returns The block to store, or `undefined` for none
+ */
+export const storedBlock = (
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
+  authored?: unknown,
+): Record<string, unknown> | undefined => BLOCK_STRIPPERS[view](config, authored);
+
+/**
  * Removes the config keys that v3.0.0 deleted from the runtime.
  *
  * @param draft - Config being prepared for writing, mutated in place
