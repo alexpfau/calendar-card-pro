@@ -720,7 +720,7 @@
       #comment ""
       #comment ""
       #comment ""
-      <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-16-more" style="grid-column: 2; grid-row: 5" aria-label="+2 more, 1 event, 1 to-do, Tuesday, June 16">
+      <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-16-more" style="grid-column: 2; grid-row: 5" aria-label="+2 more, 1 event, 1 to-do, Tuesday, June 16, 1 of them ended">
         #text "\n    "
         #comment "?lit$#$"
         #text "+2 more"

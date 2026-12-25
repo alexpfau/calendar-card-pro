@@ -4,16 +4,21 @@
  * draws is `month.ts`'s; the page it shows is the card's.
  */
 
+import type { TemplateResult } from 'lit';
+
 import * as Activation from './activation';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
 import * as Overlay from './overlay';
 import { todoLeaves } from './todo-seam';
+import { asksForToolbar } from '../config/config';
+import { UI } from '../config/constants';
 import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
+import * as EventsRoom from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
@@ -31,11 +36,15 @@ export interface MonthHost {
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
+  /** What a day the calendar filter emptied says in place of "No events", or undefined. */
+  emptiedDay(day: Date): TemplateResult | undefined;
   cardFirstWeekday(): number;
   focusedInCard(): Element | null;
   goToPage(start: Date | null): void;
   hass(): Types.Hass | undefined;
   holdsSectionsSlot(): boolean;
+  /** Whether the card is a panel view's, whose height is the screen's. */
+  inPanelView(): boolean;
   homeWindowStart(now: Date): Date;
   isBeingEdited(): boolean;
   isConnected(): boolean;
@@ -47,7 +56,9 @@ export interface MonthHost {
     returnToAnchor?: boolean,
   ): void;
   overlayFrame(): Overlay.OverlayFrame | undefined;
-  /** Runs what a press that opens a wide month's day does, the author's own action included. */
+  /** Whether a tap on a day of a month too low for its list lists the day in the Day Panel. */
+  monthTapLists(): boolean;
+  /** Runs what a press that opens a month's day does, the author's own action included. */
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
@@ -78,9 +89,6 @@ export interface MonthHost {
 /** Whether a press on the day a narrow month has selected already opens it. */
 const SECOND_PRESS_OPENS: boolean = false;
 
-/** The least of a narrow month's day list worth selecting a day for: its date and one row, in px. */
-const LEAST_LIST = 64;
-
 /**
  * One card's month. The card makes it once and tells it when it has rendered (`updated`), when its
  * width was measured and when it leaves the page, in the order it always did; it asks for a render of
@@ -104,6 +112,40 @@ export class MonthController {
 
   /** The month's form, decided from the card's width by Month's wide line (`syncMonthForm`). */
   private readonly _form = new WideLine.WideForm();
+
+  /**
+   * Whether Full Month has the height it needs in one a host sets (`syncMonthRoom`): it has until a
+   * reading says otherwise.
+   */
+  private _fullMonthFits = true;
+
+  /** Whether a height a host sets was read yet, before which no form holds its line. */
+  private _roomRead = false;
+
+  /** What the events area could take (`utils/events-room.ts`). */
+  private readonly _room = new EventsRoom.EventsRoom(
+    () => this._host.shadowRoot(),
+    () => this.syncMonthRoom(),
+  );
+
+  /**
+   * Whether the card is too low for the day's list under the weeks (`_syncShortSlot`), which then
+   * stand alone and open their days in the Day Panel.
+   */
+  private _short = false;
+
+  /** Whether a narrow month too low for its day's list draws its weeks alone. */
+  get weeksAlone(): boolean {
+    return this.drawsNarrowMonth && this._short;
+  }
+
+  /** Whether the month draws the selected day's list, as a small one does unless it is too low. */
+  get listsMonthDay(): boolean {
+    return this.drawsNarrowMonth && !this._short;
+  }
+
+  /** The least the day's list needs to be drawn, as last measured while it was. */
+  private _listLeast: number | null = null;
 
   /** The card's width the month's form was last decided at, or null before it was measured. */
   private _monthWidthPx: number | null = null;
@@ -368,6 +410,7 @@ export class MonthController {
    * "+N more" alone until it is shown.
    */
   syncMonthListFit(): void {
+    this._syncShortSlot();
     const drawn = this._host.isConnected() ? this.monthListDrawn : null;
     // A list that scrolls lists every row, so there is nothing to fit.
     if (this._monthListScrolls) {
@@ -400,6 +443,86 @@ export class MonthController {
   }
 
   /**
+   * Decides whether the card is too low for the day's list under its weeks: where its height is given
+   * or written, and what the weeks leave cannot hold the day's name, one row and "+N more". Then the
+   * weeks stand alone, as many whole ones as fit and the rest scrolled to, and a press on a day opens
+   * the Day Panel. The weeks are as tall either way and the card's height is no form's, so the answer
+   * never moves what it was read from.
+   */
+  private _syncShortSlot(): void {
+    if (!this._host.isConnected() || !this.drawsNarrowMonth) return;
+    const root = this._host.renderRoot();
+    const area = root.querySelector<HTMLElement>('.content-container');
+    const month = area?.querySelector<HTMLElement>(':scope > .month-container.month-narrow');
+    if (!area || !month || !(month.offsetHeight > 0)) return;
+    const definite =
+      this._host.holdsSectionsSlot() ||
+      ViewConfig.resolveCardSize(this._host.config(), 'month', 'narrow').height !== 'auto';
+    const room = EventsRoom.withoutPadding(area, area.clientHeight);
+    const names = month.querySelector<HTMLElement>(':scope > .month-weekdays')?.offsetHeight ?? 0;
+    const weeks = [...month.querySelectorAll<HTMLElement>('.month-week')];
+    const week = weeks[0]?.offsetHeight ?? 0;
+    if (!this._short) {
+      const least = MonthListFit.measureMonthListMin(root, this._monthListParts);
+      if (least !== null)
+        this._listLeast = least + (this._monthListParts.more ?? UI.MONTH_LIST_ROW);
+    }
+    const short =
+      definite &&
+      !this.monthListGrows &&
+      this._listLeast !== null &&
+      week > 0 &&
+      room - names - week * weeks.length < this._listLeast;
+    const box = month.querySelector<HTMLElement>(':scope > .month-weeks');
+    if (short && box) {
+      const whole = Math.max(1, Math.min(weeks.length, Math.floor((room - names - 1) / week)));
+      // And what the week before keeps above the first one, where there is room for it.
+      const before = whole < weeks.length ? MonthRender.MONTH_WEEK_BEFORE : 0;
+      const height = `${Math.min(whole * week + before, Math.max(week, room - names - 1))}px`;
+      if (box.style.maxHeight !== height) box.style.maxHeight = height;
+      this._showSelectedWeek(box, weeks);
+    }
+    if (short === this._short) return;
+    Logger.debug(`Month ${short ? 'has no room for its day list' : 'lists its day again'}`);
+    this._holdMonthFocus();
+    this._short = short;
+    this._host.requestUpdate();
+  }
+
+  /** The day whose week a low card last brought into view, and how, so a reader's scroll stays. */
+  private _weekShown: { key: string; height: number; top: number; box: HTMLElement } | null = null;
+
+  /**
+   * Brings the selected day's week into view on a low card: once per day selected, and again where
+   * the weeks’ box is another one or has another height since.
+   *
+   * @param box - What scrolls them
+   * @param weeks - Its weeks
+   */
+  private _showSelectedWeek(box: HTMLElement, weeks: ReadonlyArray<HTMLElement>): void {
+    const selected = this.monthSelectedDay();
+    const key = `${this._host.pageShown()} ${FormatUtils.getLocalDateKey(selected)}`;
+    const height = box.clientHeight;
+    const shown =
+      this._weekShown?.key === key && this._weekShown.box === box ? this._weekShown : null;
+    if (shown?.height === height) return;
+    const start = this.monthRowsStart(this._host.pageShown());
+    const row = weeks[Math.floor(FormatUtils.getCalendarDayDiff(start, selected) / 7)];
+    if (!row) return;
+    const top = row.offsetTop - weeks[0].offsetTop;
+    // From where the box is on a press on the same page; else from the top, as WebKit can leave a box
+    // that has just begun to scroll at its end. Once its height changed, from the top where nobody
+    // has scrolled it, since snapping moves it then.
+    const kept = shown ? Math.abs(box.scrollTop - shown.top) > 1 : this._weekShown?.box === box;
+    const from = kept ? box.scrollTop : 0;
+    const inView = top >= from && top + row.offsetHeight <= from + height;
+    // Else under what the week before keeps, as the weeks come to rest.
+    const target = inView ? from : Math.max(0, top - MonthRender.MONTH_WEEK_BEFORE);
+    if (target !== box.scrollTop) box.scrollTop = target;
+    this._weekShown = { key, height, top: box.scrollTop, box };
+  }
+
+  /**
    * Whether a narrow month's list lists every event of its day and scrolls them in its room, under
    * weeks that stay where they are, rather than listing the ones that fit and "+N more": in the
    * overlay alone. There the card is all the screen shows, so the room under its weeks is all the
@@ -408,7 +531,7 @@ export class MonthController {
    * wherever a finger landed on it.
    */
   private get _monthListScrolls(): boolean {
-    return this.drawsNarrowMonth && this._host.overlayFrame() !== undefined;
+    return this.drawsNarrowMonth && !this._short && this._host.overlayFrame() !== undefined;
   }
 
   /**
@@ -618,11 +741,83 @@ export class MonthController {
   }
 
   /**
-   * Whether a month draws its narrow form at the card's width, on screen or not; the wide form
-   * until the card has been measured.
+   * The mode the month draws, on screen or not: the one asked for (`ViewConfig.monthMode`) wherever
+   * it fits. A card below the wide line draws the Day List, or on one set to Weeks those weeks over
+   * it, and Full Month in a height too low for it draws the Day List as well.
+   */
+  get drawnMode(): ViewConfig.MonthMode {
+    const asked = ViewConfig.monthMode(this._host.config());
+    if (asked === 'weeks') return asked;
+    return asked === 'full_month' && this.modeFits(asked) === true ? asked : 'day_list';
+  }
+
+  /**
+   * Whether a mode can be drawn now, and what is missing where it can't: what the mode menu leaves
+   * out, and says why.
+   *
+   * @param mode - The mode
+   * @returns True, or what it needs more of
+   */
+  modeFits(mode: ViewConfig.MonthMode): true | 'width' | 'height' {
+    if (mode === 'day_list') return true;
+    if (this._form.narrow) return 'width';
+    return mode === 'weeks' || this._fullMonthFits ? true : 'height';
+  }
+
+  /**
+   * Whether a month draws its small weeks with the day's list, on screen or not: below the wide line,
+   * and as the Day List at every width. The wide form until the card has been measured.
    */
   get monthNarrow(): boolean {
-    return this._form.narrow;
+    return this._form.narrow || this.drawnMode === 'day_list';
+  }
+
+  /**
+   * Judges Full Month by the height the card is given: a Sections slot, full size or a panel view.
+   * Below its line (`EventsRoom.MONTH_ROOM_LINE`) the month draws its Day List. A card whose height is
+   * its own keeps Full Month at every height. Called after every update that draws the calendar.
+   */
+  syncMonthRoom(): void {
+    if (!this._host.isConnected() || this._host.effectiveView() !== 'month') return;
+    const config = this._host.config();
+    const fills = this._host.holdsSectionsSlot();
+    const judged = ViewConfig.monthMode(config) === 'full_month' && !this._form.narrow;
+    let fits = true;
+    if (judged && (fills || this._host.inPanelView())) {
+      const root = this._host.renderRoot();
+      const card = root.querySelector<HTMLElement>('ha-card');
+      const area = root.querySelector<HTMLElement>('.content-container');
+      const size = ViewConfig.resolveCardSize(config, 'month', 'wide');
+      const height = fills ? null : EventsRoom.roomHeight(size, asksForToolbar(config));
+      const px = card && area ? this._room.read(card, area, height) : null;
+      if (px === null) return;
+      const held = this._roomRead && this._fullMonthFits;
+      fits = EventsRoom.hasRoom(px, held, EventsRoom.MONTH_ROOM_LINE);
+      this._roomRead = true;
+    } else {
+      this._room.release();
+      this._roomRead = false;
+    }
+    if (fits === this._fullMonthFits) return;
+    Logger.debug(`Month ${fits ? 'has the height for' : 'is too low for'} Full Month`);
+    this._holdMonthFocus();
+    this._fullMonthFits = fits;
+    this._host.requestUpdate();
+  }
+
+  /**
+   * Judges what depends on the card's height again as its box changes, which no update of the card
+   * tells: a tablet turned, a keyboard closed, a slot or a dialog made taller. Heard from the card's
+   * own resize observer, whatever form is drawn.
+   */
+  syncMonthHeights(): void {
+    this.syncMonthRoom();
+    this._syncShortSlot();
+  }
+
+  /** Lets go of what the height is read with, as the card leaves the page. */
+  stopMonthRoom(): void {
+    this._room.release();
   }
 
   /**
@@ -753,7 +948,7 @@ export class MonthController {
         ringed: boolean;
         behindMore: boolean;
         ringPending: boolean;
-        list: { day: string; count: number };
+        list: { day: string; count: number } | null;
       }
     | undefined {
     if (!this.drawsNarrowMonth) return undefined;
@@ -802,11 +997,15 @@ export class MonthController {
         scroll: scrolls,
         more: (moreDay, button) => this._host.openDayPanel(moreDay, button, false, true),
         todoRows: this._host.todoAxis() ? { line: this.monthDayLine } : undefined,
+        emptied: count === 0 ? this._host.emptiedDay(selected) : undefined,
+        short: this._short,
+        tapLists: this._short && this._host.monthTapLists(),
       },
-      ringed: found && !pending && at < Math.min(shown ?? 0, count),
-      behindMore: found && !pending && at >= Math.min(shown ?? 0, count),
-      ringPending: found && pending,
-      list: { day, count },
+      // A low card draws no list, so its Day Panel rings the pick.
+      ringed: !this._short && found && !pending && at < Math.min(shown ?? 0, count),
+      behindMore: found && (this._short || (!pending && at >= Math.min(shown ?? 0, count))),
+      ringPending: !this._short && found && pending,
+      list: this._short ? null : { day, count },
     };
   }
 
@@ -955,19 +1154,6 @@ export class MonthController {
   }
 
   /**
-   * Whether a narrow month's day list shows under its weeks: not in a slot or a height so low that
-   * selecting a day would seem to do nothing.
-   */
-  get listHasRoom(): boolean {
-    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
-    const list = area?.querySelector<HTMLElement>('.month-day-list');
-    if (!area || !list || area.clientHeight <= 0) return true;
-    const above =
-      list.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop;
-    return area.clientHeight - above >= LEAST_LIST;
-  }
-
-  /**
    * A narrow month's day was pressed: selected, which its list shows. Without room for the list the
    * press opens at once, as a wide month's does.
    *
@@ -977,7 +1163,7 @@ export class MonthController {
    */
   pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
     const again = SECOND_PRESS_OPENS && this.monthSelectedDay().getTime() === timestamp;
-    if (this.listHasRoom && !again) this.selectMonthDay(timestamp);
+    if (!this.weeksAlone && !again) this.selectMonthDay(timestamp);
     else this._host.pressMonthCell(timestamp, cell, keyboard);
   }
 

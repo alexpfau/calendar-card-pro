@@ -215,6 +215,8 @@ describe('the rewrite', () => {
       // An avatar whose picture failed to load, which shows its letters instead.
       'data-avatar-failed',
       // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
+      // What an item the last line of a short month's day ends with is drawn beside.
+      'data-ends',
       'data-given',
       'data-gives-way',
       // An event being drawn by a drag in Grid, which a drag needs to see.

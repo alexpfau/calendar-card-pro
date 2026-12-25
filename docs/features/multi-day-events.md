@@ -33,8 +33,9 @@ For an event a [full day or longer](#which-events-count-their-days), List draws:
 
 - **Short rows** keep the calendar's avatar or label and leave out the location, the description and
   the countdown. A tap on any day opens the whole event.
-- **Columns** draw every day in full. A whole day reads "Day 2 of 3" there in place of "All day",
-  and the last day of an event with an end time "Until 17:00 · day 3 of 3".
+- **Columns** draw every day in full, and so do Month's Day List and Day Panel. A whole day reads
+  "Day 2 of 3" there in place of "All day", and the last day of an event with an end time "Until
+  17:00 · day 3 of 3".
 - **`show_end_time: false`** leaves the end off the day the event begins, "16:00". The rows after it
   still say how long the event goes on.
 - **The day stands where the time stands**: under the title, or beside it with
@@ -133,7 +134,8 @@ dates, so Monday 18:00 to Wednesday 10:00 runs three days.
   unsplit row names the window's first day, such as "Day 19 of 45".
 - [Grid view](/features/grid-view) draws no counter, since its all-day banners already span
   their days, and its blocks keep their progress bars.
-- [Month view](/features/month-view) draws no counter and no progress bar; see
+- [Month view](/features/month-view) draws no progress bar, and names an event's day only in its
+  Day List and Day Panel; see
   [Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
 - On an unsplit row the counter takes the countdown's place, including
   [beside the title](/features/event-content#time-beside-the-title), and its look. A theme can

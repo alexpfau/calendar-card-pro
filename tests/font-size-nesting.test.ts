@@ -764,6 +764,15 @@ const RUNTIME_STATES: Array<{
     },
   },
   {
+    name: 'a small month’s 1sts stacked',
+    applies: (view) => view === 'month',
+    apply: (root) => {
+      for (const first of root.querySelectorAll('.month-first')) {
+        first.setAttribute('data-stacked', '');
+      }
+    },
+  },
+  {
     name: 'titles scrolling',
     applies: (_view, variant) => variant === 'scrolling titles',
     apply: (root) => {
@@ -923,8 +932,8 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
  * A month in both its forms: wide, then narrow with the list of a day that has events under
  * it, keeping room for fewer than that day holds so it ends in "+N more" beside its hidden probe,
  * then the list of a day with none, so the narrow form's and the day list's sizes are reached in
- * every pass a month draws; and last the busiest day's list as the overlay draws it, scrolling,
- * with its pill counting the events below.
+ * every pass a month draws; the busiest day's list as the overlay draws it, scrolling; and last the
+ * weeks alone, as on a card too low for a list, with the line under them.
  */
 function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types.Config) {
   const dayLists = MonthDay.monthDayLists(
@@ -961,7 +970,10 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
     undefined,
     undefined,
     true,
-  )}`;
+  )}
+  ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
+    narrow: { selected: Dates.addDays(rowsStart, busiest), dayLists, short: true, tapLists: true },
+  })}`;
 }
 
 /**
@@ -1377,6 +1389,12 @@ describe('every piece of text is sized by its own option', () => {
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
       // The month named on a month's first day, beside its number, in the month's size.
       'month-date-month in month-date': ['month_font_size'],
+      // The same in a small month, in the number's size on one line with it. Over it, the card
+      // writes what fits as generated text (`fitNarrowFirsts`), whose size `month-weeks.dst.test.ts` has.
+      'month-date-month in day': ['day_font_size'],
+      'month-first-day in day': ['day_font_size'],
+      // Under a small month too low for a day's list, what a press on a date does.
+      'span in month-hint': ['time_font_size'],
       // A month day's list: the day named as the weekday names are, in the form shown and in
       // the full name read out, and its "no events" in the event font, as the list's rows set
       // their titles, in the box its rows take. Its "+N more" in the time's size, listed and in

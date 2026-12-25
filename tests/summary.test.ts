@@ -367,7 +367,7 @@ describe('a Summary’s "+N"', () => {
 
   it('names what it counts, and opens the whole day, what has ended with it', async () => {
     const card = await mount();
-    expect(spoken(more(card, 9))).toBe('+2 more, 1 ended, Wednesday, December 9');
+    expect(spoken(more(card, 9))).toBe('+2 more, Wednesday, December 9, 1 of them ended');
     more(card, 9).click();
     await settle([card]);
     const titles = (await panel(card)).querySelectorAll('.event-title');

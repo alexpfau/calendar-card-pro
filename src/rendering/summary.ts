@@ -62,7 +62,7 @@ export interface SummaryWords {
   readonly beyond: SummaryBeyond;
   /** The number it shows: "+3", or "3 ended" and "5 items" where no snippet stands before it. */
   text(count: number, as: 'more' | 'ended' | 'items'): string;
-  /** Its name: what it counts, how many of them have ended, and the day. */
+  /** Its name: what it counts, the day, and how many of them have ended. */
   name(count: number, as: 'more' | 'ended' | 'items', ended: number, todos: number): string;
 }
 
@@ -293,12 +293,12 @@ function wordsOf(
 ): SummaryWords {
   const strings = Localize.getTranslations(language);
   const mark = TextDirection.languageMark(language, hass);
-  const said = (key: 'moreEvents' | 'endedCount' | 'itemCount', count: number) =>
+  const said = (key: 'moreEvents' | 'dayEnded' | 'itemCount' | 'endedCount', count: number) =>
     TextDirection.inLanguageDirection(
       strings[key].replace('{count}', () => String(count)),
       mark,
     );
-  const KEYS = { more: 'moreEvents', ended: 'endedCount', items: 'itemCount' } as const;
+  const KEYS = { more: 'moreEvents', ended: 'dayEnded', items: 'itemCount' } as const;
   const leaves = todoLeaves(day.todos);
   return {
     day: day.timestamp,
@@ -309,8 +309,8 @@ function wordsOf(
     name: (count, as, ended, todos) =>
       [
         `${said(KEYS[as], count)}${as === 'more' && leaves ? leaves.more(day.todos, count - todos, todos) : ''}`,
-        as !== 'ended' && ended > 0 ? said('endedCount', ended) : '',
         Leaves.dayName(new Date(day.timestamp), language),
+        as !== 'ended' && ended > 0 ? said('endedCount', ended) : '',
       ]
         .filter(Boolean)
         .join(strings.separator),

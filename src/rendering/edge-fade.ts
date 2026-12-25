@@ -75,6 +75,11 @@ export interface FadeOptions {
   readonly small?: boolean;
   /** Whether it does not scroll now, as chips that fit. */
   readonly off?: boolean;
+  /**
+   * How much it keeps at its top, at rest, of what came before, where it rests on whole rows: the
+   * fade there covers no more, and a row comes to rest right under it, so its first line is whole.
+   */
+  readonly before?: number;
   /** Reads what stays in place over it. */
   readonly pins?: (region: HTMLElement) => FadePins;
   /**
@@ -113,6 +118,8 @@ interface Measured {
   readonly pin: Readonly<Record<Side, number>>;
   /** What of it at the top `scroll-padding` keeps clear of. */
   readonly clearTop: number;
+  /** The longest a fade at the top is, and what rests under it stands clear of besides. */
+  readonly before: number | undefined;
   readonly longY: number;
   readonly longX: number;
   /** How far from its inline start nothing is drawn once it has scrolled. */
@@ -268,6 +275,7 @@ class Region {
       longY,
       longX,
       clearTop: stays.clearTop ?? pin.top,
+      before: this._options.before,
       cut: stays.cut ?? 0,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
@@ -315,7 +323,7 @@ class Region {
       const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
       const { pin } = m;
       padding = [
-        m.maxY ? m.clearTop + y : 0,
+        m.maxY ? m.clearTop + (m.before ?? y) : 0,
         pin.right + x,
         m.maxY ? pin.bottom + y : 0,
         pin.left + x,
@@ -440,7 +448,8 @@ class Region {
           side === 'top' || side === 'bottom'
             ? Math.min(m.longY, this._roomY)
             : Math.min(m.longX, this._roomX);
-        long[side] = Math.min(wait[side], most);
+        const kept = side === 'top' ? (m.before ?? Infinity) : Infinity;
+        long[side] = Math.min(wait[side], most, kept);
       }
     }
     const waiting = SIDES.filter((side) => wait[side] > EDGE_TOLERANCE);

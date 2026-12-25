@@ -27,7 +27,9 @@ each renderer.
 - **`month.ts`** draws six week rows of seven days: Grid's banner as a bar across each all-day or
   multi-day event's days, and each timed event as one line. Which line each takes, and what a day
   hides behind "+N more", is `utils/month-layout.ts`, from the lines the card measures fit under a
-  date. Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
+  date. In a grid whose days hold three lines or fewer, `monthLastLines` ends a busy day's last line
+  with its next item and "+N", one form for the whole grid; a bar that found no line there goes on as
+  pieces. Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
   and a capsule of one segment per event, which grows to six and then narrows them, and under the
   weeks the selected day's list. A day's list,
   there and in the panel "+N more" opens (`day-panel.ts`), is List's rows from one day model,
@@ -50,6 +52,16 @@ each renderer.
   what the header leaves, each at
   least a date and one line, floors the card measures from the probes and writes on the month
   (`measureMonthFloors`); below them the content scrolls.
+- **Month's modes.** `ViewConfig.monthMode` is the mode asked for and `MonthController.drawnMode` the
+  one drawn; `modeFits` says what a mode lacks, width or height. The Day List is the narrow form at
+  every width, so `monthNarrow` asks for either. Full Month in a height a host sets is judged by the
+  events area it could take (`utils/events-room.ts`), never by the height drawn. Where what the small
+  weeks leave cannot hold a row of the list and "+N more", `_syncShortSlot` draws the weeks alone, as
+  many whole ones as fit, and a press on a day opens the Day Panel unless the author gave it something
+  else to do (`pressNarrowDay`, the card's `_monthCellPress`). Both are judged
+  again by `syncMonthHeights` whenever the card's box changes, since a slot that only grows taller
+  updates nothing. A small month reads the Day List's lines, whichever mode it stands in for
+  (`ViewConfig.smallMonthConfig`), on the weeks that mode shows.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a
@@ -183,6 +195,8 @@ place over it.
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
   after the scroller, draws dashed borders on the same edges. It is the one element drawn outside
   Lit, added once per region and then only restyled, since a node added to the card refits Grid.
+- **Whole rows.** A region that comes to rest on rows whose first line has to stay whole keeps some of
+  the row before (`before`): the fade at its top covers only that, and the rest lands under it.
 - **What it says.** `aria-description` on the region, or on the named element around it (`says`), is
   written as it is measured and once a scroll has settled. A region without a role is a named group
   while it has something to say.

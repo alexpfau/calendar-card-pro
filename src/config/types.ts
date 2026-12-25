@@ -2162,7 +2162,8 @@ export interface DayOfEvent {
  * - `running`: List's first row of an event that began before it. It names the event's end and
  *   the day, and keeps the event's other details.
  * - `later`: every other day in List, a short row: the title, and which day it is.
- * - `column`: a day in Columns, which says which one it is where it would read "All day".
+ * - `column`: a day in Columns, or in a list of one day of a month, which says which one it is where
+ *   it would read "All day".
  */
 export type DayRow = 'start' | 'running' | 'later' | 'column';
 
@@ -2746,11 +2747,11 @@ export interface Translations {
   eventCount: string;
   eventCountOne: string;
   /**
-   * How many of a day's items have ended, on its line in Agenda's Summary and in the name of its
-   * "+N", with `{count}` where the number goes. It reads for every number, as Polish does with
+   * How many items of a day in Agenda's Summary have ended, where that is all its line says, with
+   * `{count}` where the number goes. It reads for every number, as Polish does with
    * "Zakończone: {count}".
    */
-  endedCount: string;
+  dayEnded: string;
   /**
    * How many events and to-dos a day of the Summary holds, two at least, on a line too narrow for
    * any of them, in a form that reads for each of those numbers.
@@ -2780,6 +2781,12 @@ export interface Translations {
   filterScopeLists: string;
   /** What the card says in place of its days while the filter hides every calendar on it. */
   calendarsHidden: string;
+
+  /** Under a small month too low for its day's list: that a press on a date opens it. */
+  tapDate: string;
+
+  /** In the name of a day's "+N more": how many of what it counts have ended, with `{count}`. */
+  endedCount: string;
   /**
    * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
    * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where

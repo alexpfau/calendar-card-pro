@@ -136,7 +136,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     modes: {
       full_month: { view: 'month', own: [], skips: ['scroll'] },
       weeks: { view: 'month', own: ['count'] },
-      // Drawn as a month until it has a form of its own; its heights are the narrow month's.
+      // The small month and its list, at every width; its heights are the narrow month's.
       day_list: { view: 'month', own: ['narrow_scroll', ...NARROW_CARD_KEYS] },
     },
     opens: 'full_month',

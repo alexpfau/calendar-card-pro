@@ -23,6 +23,9 @@ export const GIVES_WAY = 'data-gives-way';
 /** What a line has given way: `tag`, its tags; `all`, its tags, its avatars and its icon labels. */
 export const GIVEN = 'data-given';
 
+/** Set on a narrow month's 1st whose month stands over its number (`fitNarrowFirsts`). */
+const STACKED = 'data-stacked';
+
 /** What gives way on a line, at either step. */
 const GIVES = '.label-tag, .row-avatar, .label-icon, .label-image';
 
@@ -179,4 +182,63 @@ export function fitMonthLineLabels(root: ParentNode): void {
     (line) => line.getAttribute(GIVEN) === 'tag' && titleSqueezed(line),
   );
   for (const line of still) line.setAttribute(GIVEN, 'all');
+}
+
+/** The room a 1st keeps clear in its day, in all, in CSS pixels. */
+const FIRST_CLEAR = 2;
+
+/** The fewest characters of a month's name that still name it. */
+const FIRST_KEEPS = 2;
+
+/**
+ * As much of a month's name as fits over its number: whole, else cut a character at a time, and
+ * none of it where less than two would be left.
+ *
+ * @param name - The card's short name of the month
+ * @param room - The width it has
+ * @param width - Measures a text as it is drawn there
+ * @returns What fits
+ */
+function monthOver(name: string, room: number, width: (text: string) => number): string {
+  if (width(name) <= room) return name;
+  for (let count = Array.from(name).length - 1; count >= FIRST_KEEPS; count--) {
+    const cut = name.slice(0, offsetAfter(name, count));
+    if (cut !== name && width(cut) <= room) return cut;
+  }
+  return '';
+}
+
+/**
+ * Stacks a narrow month's 1sts, the month over the number, where "Jan 1" is wider than its day; side
+ * by side everywhere else. A month draws both of its 1sts one way, each clear of its day's edges, and
+ * a name too wide even over its number is cut to what fits, or left out.
+ *
+ * Measured from the texts and their fonts rather than from the boxes, so a card whose days, fonts and
+ * months are what they were is left alone: nothing is written, and nothing laid out again for it.
+ *
+ * @param root - The card's root
+ */
+export function fitNarrowFirsts(root: ParentNode): void {
+  const firsts = Array.from(root.querySelectorAll<HTMLElement>('.month-narrow .day.month-first'));
+  if (firsts.length === 0) return;
+  const rooms = firsts.map((first) => {
+    const day = first.closest<HTMLElement>('.month-day');
+    return day && day.offsetWidth > 0 ? day.offsetWidth - FIRST_CLEAR : Infinity;
+  });
+  const stacked = firsts.some((first, index) => {
+    const text = first.textContent ?? '';
+    return (textWidth(text, first) ?? 0) > rooms[index];
+  });
+  firsts.forEach((first, index) => {
+    const over = first.querySelector<HTMLElement>('.month-first-over');
+    if (stacked && over) {
+      const name = monthOver(
+        over.dataset.month ?? '',
+        rooms[index],
+        (text) => textWidth(text, over) ?? 0,
+      );
+      if (over.dataset.drawn !== name) over.dataset.drawn = name;
+    }
+    if (first.hasAttribute(STACKED) !== stacked) first.toggleAttribute(STACKED, stacked);
+  });
 }
