@@ -13,6 +13,7 @@ import {
   mdiCalendarToday,
   mdiCalendarWeekBegin,
   mdiCardTextOutline,
+  mdiCellphone,
   mdiCheckboxMultipleMarkedOutline,
   mdiFullscreen,
   mdiGestureTapButton,
@@ -39,6 +40,7 @@ export type PageId =
   | 'weather'
   | 'taps_refresh'
   | 'full_size'
+  | 'narrow_cards'
   | 'todos';
 
 export type FamilyId = 'compact_mode' | 'past_days' | 'weekend_colors' | 'replace';
@@ -967,6 +969,25 @@ export const PAGES: ReadonlyArray<PageDef> = [
     ],
   },
   {
+    // What a narrow card opens in, a row of its own under Layouts: the layout, then its mode there
+    // and the width that makes a card a narrow one, both only once a layout is picked.
+    id: 'narrow_cards',
+    titleKey: 'page.narrow_cards',
+    iconPath: mdiCellphone,
+    noteKey: 'page.narrow_cards.note',
+    descriptionKey: 'page.narrow_cards.description',
+    headings: [
+      {
+        key: 'heading.narrow_cards_open',
+        fields: [
+          ['card:narrow.view', E],
+          ['card:narrow.mode', E],
+          ['card:narrow.below', E],
+        ],
+      },
+    ],
+  },
+  {
     // What the card opens full size with, a section of the overview of its own: what it opens in
     // and how many days, each always drawn, since each has a value of its own there
     // (`OVERLAY_DEFAULTS`). Then its toolbar, drawn as the card's own is on Card & Header, its
@@ -1276,15 +1297,20 @@ export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
  */
 export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 
+/** The page of what a narrow card opens in, one value for the whole card. It opens from Layouts. */
+export const NARROW_PAGES: ReadonlySet<PageId> = new Set(['narrow_cards']);
+
 /**
- * Whether a page edits outside any layout: a Whole Card page, Full Size or To-dos. Such a page
+ * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards or To-dos. Such a page
  * edits in the shared scope, and Back takes it to the overview.
  *
  * @param page - A page
  * @returns `true` for a page no layout owns
  */
 export function isUnscopedPage(page: PageId): boolean {
-  return WHOLE_CARD_PAGES.has(page) || FULL_SIZE_PAGES.has(page) || TODO_PAGES.has(page);
+  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, TODO_PAGES].some((pages) =>
+    pages.has(page),
+  );
 }
 
 /**

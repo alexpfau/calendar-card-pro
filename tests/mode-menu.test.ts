@@ -1212,6 +1212,153 @@ describe('`narrow`', () => {
     expect(stored(reset)).toBeUndefined();
   });
 
+  it.each([
+    [{ view: 'time_grid', mode: 'days' }, ['Agenda', 'Grid', 'Month'], 'days'],
+    [{ view: 'year' }, ['Agenda', 'Month', 'Year'], 'planner'],
+    [{ view: 'agenda', mode: 'summary' }, ['Agenda', 'Month'], 'summary'],
+    [{ view: 'month', mode: 'day_list' }, ['Agenda', 'Month'], 'day_list'],
+    [{ view: 'todos' }, ['Agenda', 'Month', 'To-do'], undefined],
+  ])('is offered though the lists leave it out, for %j', async (start, layouts, mode) => {
+    const lists = config({
+      config_version: 8,
+      profiles: [
+        ...PEOPLE,
+        ...(start.view === 'todos' ? [{ id: 'house', todo_lists: ['todo.house'] }] : []),
+      ],
+      view: 'agenda',
+      views: ['agenda', 'month'],
+      agenda: { modes: ['list'] },
+      time_grid: { modes: ['day'] },
+      month: { modes: ['full_month'] },
+      narrow: { ...start, below: 800 },
+    });
+    const entry = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
+    /** What the card offers, seen from its start. */
+    const offers = async (card: CardUnderTest) => {
+      const names = entries(card);
+      await press(card, entry(start.view));
+      return [names, button(card) ? rows(card).map((row) => row.mode) : []];
+    };
+    const other = start.view === 'month' ? 'agenda' : 'month';
+    const card = await mount(lists, { width: 700 });
+    const first = await offers(card);
+    expect(first).toEqual([layouts, mode ? expect.arrayContaining([mode]) : []]);
+    // It stays the way back from another layout, on the next load as well.
+    await press(card, entry(other));
+    expect(await offers(card)).toEqual(first);
+    await press(card, entry(other));
+    const left = card.effectiveView;
+    document.body.replaceChildren();
+    const again = await mount(lists, { width: 700 });
+    expect(again.effectiveView).toBe(left);
+    expect(await offers(again)).toEqual(first);
+
+    localStorage.clear();
+    document.body.replaceChildren();
+    expect(entries(await mount(lists, { width: 1000 }))).toEqual(['Agenda', 'Month']);
+  });
+
+  const HOUSE = [...PEOPLE, { id: 'house', todo_lists: ['todo.house'] }];
+  const segment = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
+  const pressed = (card: CardUnderTest) =>
+    find(card, '.view-switcher-segment[aria-pressed="true"]')?.dataset.view;
+
+  it.each([false, true])(
+    'keeps To-dos where the same configuration is set again, in the preview: %s',
+    async (preview) => {
+      const todos = config({
+        config_version: 8,
+        profiles: HOUSE,
+        view: 'agenda',
+        views: ['agenda', 'month'],
+        narrow: { view: 'todos', below: 800 },
+      });
+      const card = await mount(todos, { width: 690, preview });
+      const before = [entries(card), pressed(card)];
+      expect(before).toEqual([['Agenda', 'Month', 'To-do'], 'todos']);
+      card.setConfig(structuredClone(todos));
+      await settle(card);
+      expect([entries(card), pressed(card)]).toEqual(before);
+      if (preview) return;
+      await press(card, segment('month'));
+      card.setConfig(structuredClone(todos));
+      await settle(card);
+      expect([entries(card), pressed(card)]).toEqual([before[0], 'month']);
+    },
+  );
+
+  describe('and To-dos, on the next load', () => {
+    const lists = (extra: Raw) =>
+      config({ config_version: 8, profiles: HOUSE, views: ['agenda', 'month'], ...extra });
+    const load = async (raw: Raw, width: number) => {
+      document.body.replaceChildren();
+      return mount(raw, { width });
+    };
+
+    it('goes back to a wide start on To-dos somebody came back to', async () => {
+      const raw = lists({
+        view: 'todos',
+        narrow: { view: 'time_grid', mode: 'day', below: 800 },
+      });
+      const card = await mount(raw, { width: 690 });
+      expect(pressed(card)).toBe('time_grid');
+      card.fitToWidth(1050);
+      await settle(card);
+      await press(card, segment('month'));
+      await press(card, segment('todos'));
+      expect(pressed(card)).toBe('todos');
+      expect(pressed(await load(raw, 1050))).toBe('todos');
+    });
+
+    it('shows a layout picked on a narrow card, not the To-dos a wide one starts on', async () => {
+      const raw = lists({ view: 'todos', narrow: { view: 'time_grid', below: 800 } });
+      await press(await mount(raw, { width: 690 }), segment('month'));
+      expect(pressed(await load(raw, 690))).toBe('month');
+    });
+
+    it('keeps To-dos picked on a narrow card for it, and draws the wide one’s own start', async () => {
+      const raw = lists({ view: 'agenda', narrow: { view: 'todos', below: 800 } });
+      const card = await mount(raw, { width: 690 });
+      await press(card, segment('month'));
+      await press(card, segment('todos'));
+      const kept = stored(raw);
+      expect(kept).toMatchObject({ surface: 'todos' });
+
+      const wide = await load(raw, 1050);
+      expect([entries(wide), pressed(wide)]).toEqual([['Agenda', 'Month'], 'month']);
+      expect(stored(raw)).toEqual(kept);
+      const narrow = await load(raw, 690);
+      expect([entries(narrow), pressed(narrow)]).toEqual([['Agenda', 'Month', 'To-do'], 'todos']);
+    });
+  });
+
+  it.each([
+    [{ view: 'time_grid', mode: 'day' }, 'time_grid'],
+    [{ view: 'todos' }, 'todos'],
+  ])('is decided anew by Reset where only the date was changed, from %j', async (start, at) => {
+    const reset = config({
+      config_version: 8,
+      profiles: HOUSE,
+      toolbar: { show: true, reset: true },
+      view: 'agenda',
+      views: ['agenda', 'month'],
+      narrow: { ...start, below: 800 },
+    });
+    const card = await mount(reset, { width: 690 });
+    expect(pressed(card)).toBe(at);
+    card.fitToWidth(1050);
+    await settle(card);
+    // A turned tablet keeps what it opened with, until somebody asks for the start.
+    expect(pressed(card)).toBe(at);
+    (card as unknown as { _pages: { turnPage(by: 1): void } })._pages.turnPage(1);
+    await settle(card);
+    await press(card, '.reset-button');
+    expect([pressed(card), entries(card)]).toEqual(['agenda', ['Agenda', 'Month']]);
+    card.fitToWidth(690);
+    await settle(card);
+    expect(pressed(card)).toBe('agenda');
+  });
+
   it('loads for either start at once', async () => {
     const card = await mount(
       config({

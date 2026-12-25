@@ -92,6 +92,7 @@ import {
   FULL_SIZE_PAGES,
   type FamilyId,
   type HeadingDef,
+  NARROW_PAGES,
   PAGES,
   type PageDef,
   type PageId,
@@ -192,7 +193,7 @@ import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import type { Place } from '../../config/v8/layouts';
-import { spelledOut } from '../../config/v8/resolve';
+import { NARROW_BELOW, spelledOut } from '../../config/v8/resolve';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { resolveAvatar } from '../../rendering/avatar-shape';
@@ -2253,6 +2254,7 @@ export class CalendarCardProEditor extends LitElement {
     this._ruleLabelModes = new Map(snapshot.ruleLabelModes);
     this._status = undefined;
     this._entryNotice = undefined;
+    this._layoutsNotice = undefined;
     this._splitDone = undefined;
     // Custom and its text were the value as it was; what comes back reads from the YAML.
     this._colorDrafts = new Map();
@@ -6661,6 +6663,8 @@ export class CalendarCardProEditor extends LitElement {
     if (TODO_PAGES.has(route.page) && (!this._config || !Todos.todosApply(this._config))) {
       return false;
     }
+    // Nor has a card with lists alone a start to choose.
+    if (NARROW_PAGES.has(route.page) && this._config && Todos.todoOnly(this._config)) return false;
     return PAGES.some((candidate) => candidate.id === route.page);
   }
 
@@ -7256,6 +7260,16 @@ export class CalendarCardProEditor extends LitElement {
       },
       () => this._open({ kind: 'layout', layout: 'shared' }, 'layout:shared'),
     );
+    const [narrowPage] = PAGES.filter((page) => NARROW_PAGES.has(page.id));
+    const narrow = Overview.navRow(
+      {
+        key: `nav:${narrowPage.id}`,
+        iconPath: narrowPage.iconPath,
+        title: this._pageTitle(narrowPage, ctx),
+        summary: t(narrowPage.descriptionKey),
+      },
+      () => this._open({ kind: 'page', page: narrowPage.id }, `nav:${narrowPage.id}`),
+    );
     return html`<section class="page-group layout-block" data-heading="starting_layout">
       <h3 class="heading" tabindex="-1">${t('overview.layouts')}</h3>
       ${Overview.layoutsControl(
@@ -7271,7 +7285,7 @@ export class CalendarCardProEditor extends LitElement {
         })),
         starting,
         EditorLocalize.lookup(ctx.language, 'view.helper'),
-        html`<div class="rows layout-defaults">${defaults}</div>`,
+        html`<div class="rows layout-defaults">${defaults}${narrow}</div>`,
         (view) => this._pickStartingLayout(ctx, chassis, value, view),
         (view) =>
           view === 'todos'
@@ -8479,11 +8493,51 @@ export class CalendarCardProEditor extends LitElement {
       parts.push(...(layout.extras?.(ctx) ?? []).map((extra) => this._renderExtra(extra)));
     }
     if (TODO_PAGES.has(page.id)) parts.push(...this._renderTodosPageHints(ctx));
+    if (NARROW_PAGES.has(page.id)) parts.push(this._renderNarrowHint(ctx));
     if (pctx.onlySet && place !== undefined && parts.length === 0) {
       const mode = this._modeName(place, ctx);
       parts.push(ModeBar.nothingApart(this._string(ctx, 'modes.only_none', { mode })));
     }
     return parts;
+  }
+
+  /**
+   * Narrow Start's hint: a width written as something the card cannot read, so it goes by its own.
+   *
+   * @param ctx - Schema context
+   * @returns The hint, or nothing
+   */
+  private _renderNarrowHint(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const line = LayoutLines.otherLines(this._rawConfig).find(
+      ({ path }) => path.slice(1).join('.') === 'narrow.below',
+    );
+    if (line === undefined) return nothing;
+    const setting = this._string(ctx, 'narrow.below');
+    return CalendarView.hintLine(
+      this._string(ctx, 'hint.narrow_below_invalid', {
+        setting,
+        value: JSON.stringify(line.value),
+        used: `${NARROW_BELOW} px`,
+      }),
+      true,
+      [
+        {
+          label: this._string(ctx, 'reset.reset'),
+          name: this._string(ctx, 'reset.named', { label: setting }),
+          focus: 'narrow-reset',
+          onPress: () =>
+            this._hintAction(
+              'narrow-reset',
+              () =>
+                this._commit(this._string(ctx, 'history.reset', { setting }), undefined, () =>
+                  this._applyReset({ kind: 'path', path: line.path }, []),
+                ),
+              () => ['[data-field="card:narrow.below"]', '[data-field="card:narrow.view"]'],
+            ),
+        },
+      ],
+      'narrow-below',
+    );
   }
 
   /**

@@ -41,6 +41,8 @@
  * it moves. Every other row is unchanged.
  * Layouts in Switcher then offers Year, on the card and at full size (backlog item 777): those two
  * rows' text hashes and the workspace hashes change, and nothing else of any row.
+ * Then Narrow Start's page and its layout, mode and width add a row each per workspace (backlog item
+ * 788).
  *
  * Every name is invented.
  */
