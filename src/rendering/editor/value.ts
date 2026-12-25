@@ -13,6 +13,7 @@ import * as Config from '../../config/config';
 import * as DayLine from '../../config/day-line';
 import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay';
 import * as Types from '../../config/types';
+import { WEEKS_SHOWN } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
@@ -751,6 +752,8 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
         ),
       ]),
     ),
+    // What Weeks shows where nobody wrote a count, whichever mode the month is in.
+    weeks: WEEKS_SHOWN,
     ...(config.month ?? {}),
   };
 }

@@ -759,7 +759,9 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
   const lines = layoutsOf(config);
   const { layout } = OLD_BLOCKS[view].place;
   if (path[0] === 'start') return [layoutModes(lines, layout).opens];
-  return modesOf(layout).map((mode) => {
+  // The count of weeks is Weeks' alone.
+  const modes = path[0] === 'weeks' ? (['weeks'] as const) : modesOf(layout);
+  return modes.map((mode) => {
     const drawnAs = viewOf({ layout, mode });
     if (drawnAs === undefined) {
       const line = nearest(lines, { layout, mode }, path[0]);

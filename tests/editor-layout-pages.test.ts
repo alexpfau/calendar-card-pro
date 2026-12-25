@@ -16,6 +16,7 @@ import { VIEW_BLOCKS, resolveEffectiveConfig, smallMonthConfig } from '../src/co
 import { VIEWS } from '../src/config/views';
 import { fullSizeSummary } from '../src/rendering/editor/full-size';
 import {
+  drawn,
   fromAgenda,
   saysSomething,
   toLayouts,
@@ -23,6 +24,7 @@ import {
   yamlLine,
 } from '../src/rendering/editor/layout-lines';
 import { toNested, toWorking } from '../src/rendering/editor/profiles';
+import { monthFormBlock } from '../src/rendering/editor/value';
 
 type View = Types.EffectiveView;
 const BLOCK = { list: 'list', column: 'column', grid: 'time_grid', month: 'month' } as const;
@@ -154,6 +156,19 @@ describe('a change on one layout’s page', LONG, () => {
     expect(says({ event_gap: '6px' })).toBe(false);
     expect(says({ event_gap: '9px', full_month: { event_gap: '9px' }, weeks: {} })).toBe(false);
     expect(says({ event_gap: '9px' })).toBe(true);
+  });
+
+  it('shows the weeks Weeks draws where no count is written, and leaves that count unwritten', () => {
+    const month = (lines: Raw) =>
+      ({
+        ...DEFAULT_CONFIG,
+        ...toWorking({ ...base, view: 'month', month: lines }),
+      }) as unknown as Types.Config;
+    expect(monthFormBlock(drawn(month({ mode: 'weeks' }))).weeks).toBe(4);
+    expect(monthFormBlock(drawn(month({}))).weeks).toBe(4);
+    const says = (count: number) =>
+      saysSomething(month({ mode: 'weeks', weeks: { count } }), 'month', ['weeks']);
+    expect([says(4), says(6)]).toEqual([false, true]);
   });
 
   it('changes the count Grid’s page shows, not the one for the day it is drawn as', () => {
