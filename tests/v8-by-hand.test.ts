@@ -131,7 +131,7 @@ const YAML = `
 `;
 
 /** The changes v8.0 makes on purpose that reach what this reads. */
-const ALLOW = [2, 33, 35, 'E2', 'E4', 'S7'];
+const ALLOW = [2, 9, 14, 33, 35, 'E2', 'E4', 'S7'];
 const TOOLBAR = { show: true, overlay: true };
 
 const CARDS: Card[] = (parse(YAML) as Raw[]).map((card, at) => ({

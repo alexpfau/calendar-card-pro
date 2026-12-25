@@ -717,8 +717,15 @@ class CalendarCardPro extends LitElement {
    * expands the card regroups the events before the click arrives, which replaces every
    * row's data and keeps the element. The deadline only bounds a gesture no click follows,
    * such as a touch long-press, so the guard cannot swallow a later activation.
+   *
+   * `onDay` is a press a day has answered: its click goes no further, neither to a link the card
+   * stands in nor to what hears clicks around it.
    */
-  private _derivedClick: { element: EventTarget | null; deadline: number } | null = null;
+  private _derivedClick: {
+    element: EventTarget | null;
+    deadline: number;
+    onDay?: boolean;
+  } | null = null;
   /** The event a Space keydown armed. A native button activates on Space's keyup. */
   private _spaceArmedOn: EventTarget | null = null;
 
@@ -7368,6 +7375,9 @@ class CalendarCardPro extends LitElement {
     if (typeof ev.button === 'number' && ev.button !== 0) {
       return;
     }
+    // The last gesture's click has had its chance, whatever this press lands on: an opened day may
+    // have kept that click to itself (`opened-day.ts` › `guardPress`).
+    if (this._activePointerId === null) this._derivedClick = null;
     // A press on a link in an event's row is the link's: the browser follows it, so it is no
     // tap or hold on anything of the card's, and arms only for a swipe, which a finger may
     // start anywhere on the days.
@@ -7904,6 +7914,7 @@ class CalendarCardPro extends LitElement {
     };
     const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
+    let onDay = false;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
     const scrolled = this._edits.dragScrollLeft;
     this._edits.dragScrollLeft = null;
@@ -7966,13 +7977,13 @@ class CalendarCardPro extends LitElement {
       } else if (this._pointerMonthPick) {
         const { element, timestamp } = this._pointerMonthPick;
         this._month.pressNarrowDay(timestamp, element as HTMLElement, false);
-        ranOffEvents = true;
+        ranOffEvents = onDay = true;
       } else if (this._pointerAmongRows) {
         // Among a day's rows, a tap that missed every row runs nothing.
       } else if (dayHit && this._dayPressOn(dayHit) !== 'card') {
         this._releasePressFocus();
         this._runDayPress(this._dayPressOn(dayHit), dayHit, origin);
-        ranOffEvents = true;
+        ranOffEvents = onDay = true;
       } else if (this._hasTapAction) {
         Logger.debug('Executing tap action');
         this._releasePressFocus();
@@ -8005,7 +8016,7 @@ class CalendarCardPro extends LitElement {
     this._derivedClick =
       owedBy === undefined
         ? null
-        : { element: owedBy, deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW };
+        : { element: owedBy, deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW, onDay };
 
     this._endGesture();
   }
@@ -8405,8 +8416,10 @@ class CalendarCardPro extends LitElement {
     const element =
       eventHit?.element ?? dayHit?.element ?? pickHit?.element ?? cellHit?.element ?? null;
     if (this._derivedClick && (element === null || element === this._derivedClick.element)) {
+      const { onDay } = this._derivedClick;
       this._derivedClick = null;
-      if (element) ev.stopPropagation();
+      if (element || onDay) ev.stopPropagation();
+      if (onDay) ev.preventDefault();
       return;
     }
 

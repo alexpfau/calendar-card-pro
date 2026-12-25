@@ -1006,6 +1006,7 @@ describe('the reset card action', () => {
       toolbar: { show: false },
       compact_events_to_show: 1,
       event_tap_action: { action: 'none' },
+      day_tap_action: { action: 'none' },
     };
     const card = await mount({ ...compact, tap_action: { action: 'expand' } });
     await expand(card);
@@ -1064,10 +1065,14 @@ describe('the reset card action', () => {
   });
 
   it('is no action at all on a card with nothing a reset could undo', async () => {
-    // No toolbar, no expand action and events that are no buttons: nothing could ever differ
+    // No toolbar, no expand action, and events and days that are no buttons: nothing could ever differ
     // from the configuration, so the card promises nothing, as `add-event` on a card that cannot
     // add one does not.
-    const quiet = { toolbar: { show: false }, event_tap_action: { action: 'none' } };
+    const quiet = {
+      toolbar: { show: false },
+      event_tap_action: { action: 'none' },
+      day_tap_action: { action: 'none' },
+    };
     const card = await mount({ ...quiet, tap_action: { action: 'reset' } });
 
     expect(haCard(card).hasAttribute('role')).toBe(false);
