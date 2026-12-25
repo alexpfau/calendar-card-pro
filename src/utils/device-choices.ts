@@ -15,9 +15,11 @@
 
 import {
   type Author,
+  CARD_MEMORY_STORAGE_KEY,
   type Choice,
   type Choices,
   type DashboardCard,
+  type ReadCard,
   type Recalled,
   type Reference,
   choose,
@@ -32,7 +34,13 @@ import type { DashboardAround } from './dashboard-around';
 import { hasOwn, isConfigBlock } from './helpers';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
 import { type ChoiceStorage, ONLY_UNASSIGNED, canonicalJson, deviceStorage } from './view-choice';
-import { type ReadProfile, profileKey, readProfiles, sourceKey } from '../config/profiles';
+import {
+  type ReadProfile,
+  SOURCE_PREFIX,
+  profileKey,
+  readProfiles,
+  sourceKey,
+} from '../config/profiles';
 import type { TodoKind } from '../config/todo-config';
 import type * as Types from '../config/types';
 import { LAYOUT_NAMES, viewOf } from '../config/v8/layouts';
@@ -79,17 +87,51 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 const isWidth = (value: unknown): value is number =>
   typeof value === 'number' && fixedSidebarWidth(value) === value;
 
-/** The profile a key of the filter belongs to: a profile's own, one of its calendars', or a list's. */
+/** The profile a key of the filter belongs to: a profile's own, or a list's. */
 const holderOf = ({ profiles }: Read, key: string): ReadProfile | undefined =>
-  profiles.find(({ profile, calendars, lists }) => {
+  profiles.find(({ profile, lists }) => {
     const unit = profileKey(profile.id);
     return (
       profile.show_in_legend !== false &&
-      (key === unit ||
-        lists.some(({ entity }) => entity === key) ||
-        calendars.some(({ entity }) => sourceKey(unit, entity) === key))
+      (key === unit || lists.some(({ entity }) => entity === key))
     );
   });
+
+/** The profiles in the filter that hold a calendar, by id. */
+const placesOf = ({ profiles }: Read, entity: string): string[] =>
+  profiles
+    .filter(
+      ({ profile, calendars }) =>
+        profile.show_in_legend !== false && calendars.some((one) => one.entity === entity),
+    )
+    .map(({ profile }) => profile.id);
+
+/**
+ * A calendar hidden by itself, apart from its profile: the profiles it is hidden in, and all that
+ * held it then. An edit may move it, so both are needed to say where it is hidden afterwards
+ * ({@link hiddenPlaces}).
+ */
+interface HiddenSource {
+  readonly in: ReadonlyArray<string>;
+  readonly of: ReadonlyArray<string>;
+}
+
+const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
+const isHiddenSource = (value: unknown): value is HiddenSource =>
+  isConfigBlock(value) && isTexts(value.in) && value.in.length > 0 && isTexts(value.of);
+
+/**
+ * Where a calendar hidden by itself is hidden now. In doubt it stays hidden: in every profile that
+ * did not hold it then, and everywhere once one it was hidden in no longer holds it.
+ */
+const hiddenPlaces = (hidden: HiddenSource, now: ReadonlyArray<string>): ReadonlyArray<string> =>
+  hidden.in.every((id) => now.includes(id))
+    ? now.filter((id) => hidden.in.includes(id) || !hidden.of.includes(id))
+    : now;
+
+/** The order lists start in, as `todos/config.ts` reads it, which is `todos.js`'s and the editor's. */
+const sortOf = (value: unknown) =>
+  value === 'alphabetical' || value === 'custom' ? value : 'due_date';
 
 const isLayout = (value: unknown): value is Layout =>
   (LAYOUT_NAMES as ReadonlyArray<unknown>).includes(value);
@@ -119,8 +161,15 @@ const TABLE: Readonly<Record<string, Row>> = {
       ? says(`${about}.mode`, opens, block(config[about]).mode)
       : undefined;
   },
-  /** Hidden or shown, by the filter's key: kept only where it differs from the start. */
+  /**
+   * Hidden or shown, by the filter's key: kept only where it differs from the start. A calendar
+   * hidden by itself, `source:` and its id, answers to no setting and stays hidden wherever it goes.
+   */
   filter: (card, about, value) => {
+    if (about.startsWith(SOURCE_PREFIX)) {
+      const places = placesOf(card, about.slice(SOURCE_PREFIX.length));
+      return isHiddenSource(value) && places.length > 0 ? true : undefined;
+    }
     const holder = value === 'hidden' || value === 'shown' ? holderOf(card, about) : undefined;
     const hidden = holder?.profile.hidden_by_default;
     return holder && says(`${about}.hidden_by_default`, hidden === true, hidden);
@@ -145,7 +194,7 @@ const TABLE: Readonly<Record<string, Row>> = {
   /** A list's order, by list. */
   listSorts: (card, about, value) =>
     holdsList(card, about)
-      ? ofTodos('default_sort', (sort) => sort, isText)(card, about, value)
+      ? ofTodos('default_sort', sortOf, isText)(card, about, value)
       : undefined,
   /** The list shown alone: `list:` or `profile:` and an id. */
   sidebarList: (card, _about, value) => namesList(card, value),
@@ -181,6 +230,8 @@ export interface ChoosingCard {
   readonly author: Author;
   /** Its configuration in v8's shape. */
   readonly config: Raw;
+  /** The profiles in its filter that hold a calendar, by id. */
+  readonly places: (entity: string) => ReadonlyArray<string>;
   /** What v7 kept its choices under, for a card v7 may have drawn. */
   readonly old?: () => OldKeys;
 }
@@ -214,6 +265,7 @@ export function choosingCard(config: Raw, old?: () => OldKeys): ChoosingCard {
   return {
     key: keyOf(config),
     config,
+    places: (entity) => placesOf(card(), entity),
     old: old && (() => (keys ??= old())),
     author(name, { value, against }) {
       const dot = name.indexOf('.');
@@ -260,12 +312,36 @@ export function chosenOn(
   card: ChoosingCard,
   storage: ChoiceStorage | null = deviceStorage(),
 ): Chosen | undefined {
-  const recalled = recall(card.key, storage);
-  if (!recalled) return undefined;
+  const stored = recall(card.key, storage);
+  if (!stored || !storage) return undefined;
+  const { edited } = stored;
+  const recalled =
+    stored.known || !drafts.has(storage) ? stored : (recall(card.key, drafting(storage)) ?? stored);
   const older = saysSomething(card, recalled) ? undefined : olderChoices(card, storage);
-  const { choices, edited } = recalled;
-  return { choices: older ?? choices, older: older !== undefined, edited };
+  return { choices: older ?? recalled.choices, older: older !== undefined, edited };
 }
+
+/**
+ * What a dashboard was settled to before its cards drew, by the storage it is to be written to: a
+ * card may turn out to be a preview, so until then it is this page's alone. It stays where the
+ * storage refuses it, so that the page shows what its cards should remember all the same.
+ */
+const drafts = new WeakMap<ChoiceStorage, { text: string | null; readonly settle: () => void }>();
+
+/** A storage whose card memory is the draft's: read from it, written to it alone. */
+const drafting = (storage: ChoiceStorage): ChoiceStorage => ({
+  getItem: (name) => {
+    const draft = name === CARD_MEMORY_STORAGE_KEY ? drafts.get(storage) : undefined;
+    return draft ? draft.text : storage.getItem(name);
+  },
+  setItem: (_name, text) => void Object.assign(drafts.get(storage) ?? {}, { text }),
+  removeItem: () => void Object.assign(drafts.get(storage) ?? {}, { text: null }),
+});
+
+/** Writes down what is only drafted, before anything a viewer does is written on top of it. */
+const settleDraft = (storage: ChoiceStorage | null): void => {
+  if (storage) drafts.get(storage)?.settle();
+};
 
 const choicesOf = (card: ChoosingCard, storage: ChoiceStorage | null): Choices =>
   chosenOn(card, storage)?.choices ?? {};
@@ -292,6 +368,7 @@ function asChoices({ author }: ChoosingCard, values: Values): Record<string, Cho
  * @returns Whether the storage holds it now
  */
 function remember(card: ChoosingCard, values: Values, storage: ChoiceStorage | null): boolean {
+  settleDraft(storage);
   const { choices = {}, older = false } = chosenOn(card, storage) ?? {};
   const patch = { ...(older && choices), ...asChoices(card, values) };
   const taken = choose(card.key, patch, storage);
@@ -357,6 +434,8 @@ export function rememberView(
 //-----------------------------------------------------------------------------
 
 const FILTER = 'filter.';
+/** A calendar's key in the filter, `sourceKey`, taken apart. */
+const SOURCE = new RegExp(`^${SOURCE_PREFIX}([^/]*)/(.*)$`);
 const filterNames = (choices: Choices) =>
   Object.keys(choices).filter((name) => name.startsWith(FILTER));
 
@@ -364,16 +443,28 @@ const filterNames = (choices: Choices) =>
  * The keys the filter hides on a device: those the card starts hidden but for the ones it shows,
  * and the ones it hides.
  *
- * @param choices - The card's choices
+ * @param card - The card
+ * @param choices - Its choices
  * @param start - The keys the card starts hidden
  * @returns The keys
  */
-export function chosenHidden(choices: Choices, start: ReadonlyArray<string>): string[] {
+export function chosenHidden(
+  { places }: ChoosingCard,
+  choices: Choices,
+  start: ReadonlyArray<string>,
+): string[] {
   const hidden = new Set(start);
   for (const name of filterNames(choices)) {
     const key = name.slice(FILTER.length);
-    if (choices[name].value === 'hidden') hidden.add(key);
-    else if (choices[name].value === 'shown') hidden.delete(key);
+    const { value } = choices[name];
+    if (value === 'hidden') hidden.add(key);
+    else if (value === 'shown') hidden.delete(key);
+    else if (key.startsWith(SOURCE_PREFIX) && isHiddenSource(value)) {
+      const entity = key.slice(SOURCE_PREFIX.length);
+      for (const id of hiddenPlaces(value, places(entity))) {
+        hidden.add(sourceKey(profileKey(id), entity));
+      }
+    }
   }
   return [...hidden];
 }
@@ -394,16 +485,26 @@ export const startsHidden = (config: Raw): string[] =>
 
 /** What of a hidden set differs from the start, as values, everything stored before forgotten. */
 function filterValues(
+  { places }: ChoosingCard,
   hidden: Iterable<string>,
   start: ReadonlyArray<string>,
   before: Choices,
 ): Record<string, unknown> {
-  const now = new Set(hidden);
+  const now = new Set<string>();
+  const sources = new Map<string, string[]>();
+  for (const key of hidden) {
+    const [, id, entity] = SOURCE.exec(key) ?? [];
+    if (entity === undefined) now.add(key);
+    else sources.set(entity, [...(sources.get(entity) ?? []), id]);
+  }
   const then = new Set(start);
   const values: Record<string, unknown> = {};
   for (const name of filterNames(before)) values[name] = undefined;
   for (const key of now) if (!then.has(key)) values[FILTER + key] = 'hidden';
   for (const key of then) if (!now.has(key)) values[FILTER + key] = 'shown';
+  for (const [entity, ids] of sources) {
+    values[FILTER + SOURCE_PREFIX + entity] = { in: ids, of: places(entity) };
+  }
   return values;
 }
 
@@ -416,7 +517,7 @@ export function rememberFilter(
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
   const before = choicesOf(card, storage);
-  return remember(card, { ...filterValues(hidden, start, before), only }, storage);
+  return remember(card, { ...filterValues(card, hidden, start, before), only }, storage);
 }
 
 /** What Only shows on a device, or undefined for everyone. */
@@ -509,6 +610,7 @@ export function resetChoices(
   path: string | undefined,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
+  settleDraft(storage);
   const here = widthName(path);
   const goes = (name: string) => !name.startsWith(widthName('')) || name === here;
   const chosen = chosenOn(card, storage);
@@ -551,11 +653,12 @@ export function olderChoices(
   const values: Record<string, unknown> = {
     ...(hidden &&
       filterValues(
+        card,
         hidden,
         start.filter((key) => !isTodoListId(key)),
         {},
       )),
-    ...(hiddenLists && filterValues(hiddenLists, start.filter(isTodoListId), {})),
+    ...(hiddenLists && filterValues(card, hiddenLists, start.filter(isTodoListId), {})),
     ...todoValues(todos, {}),
     only,
   };
@@ -596,8 +699,9 @@ export function carryOlder(
 // A DASHBOARD
 //-----------------------------------------------------------------------------
 
-/** The states of dashboards this page has settled, each once, whichever card asked. */
+/** The states of dashboards this page has settled, and those it has drafted, each once. */
 const settled = new WeakSet<object>();
+const drafted = new WeakSet<object>();
 let changes = 0;
 
 /** How many times settling a dashboard changed what is remembered, since the page was loaded. */
@@ -606,23 +710,70 @@ export const timesSettled = (): number => changes;
 /** Whether a dashboard in this state is still to be settled by this page. */
 export const isUnsettled = ({ cards }: DashboardAround): boolean => !settled.has(cards);
 
-/**
- * Whether a dashboard has to be settled before the card first draws: where this device has seen the
- * dashboard and not the card, which may then be one that was edited.
- */
-export const isUrgent = (
-  { path }: DashboardAround,
-  { key }: ChoosingCard,
-  storage: ChoiceStorage | null = deviceStorage(),
-): boolean => !knowsCard(key, storage) && knowsDashboard(path, storage);
-
 const knowsCard = (key: string, storage: ChoiceStorage | null) =>
   recall(key, storage)?.known === true;
 
+/** Makes a card of a configuration as written. */
+type Upgrade = (written: Raw) => ChoosingCard;
+
+/** Each card's configuration brought up to date, which is the slow part, once. */
+const upgraded = new WeakMap<object, ChoosingCard & Pick<ReadCard, 'outline'>>();
+
+/** Settles a dashboard on a storage (`card-memory.ts` › `settleDashboard`), v7's records with it. */
+function settleOn(
+  around: DashboardAround,
+  upgrade: Upgrade,
+  storage: ChoiceStorage,
+  target: ChoiceStorage,
+): { readonly changed: boolean; readonly carried: ReadonlyArray<ChoosingCard> } {
+  const carried: ChoosingCard[] = [];
+  const cards = around.cards.map((written): DashboardCard => ({
+    written: keyOf(written),
+    read: () => {
+      let card = upgraded.get(written);
+      if (!card) {
+        const made = upgrade(written);
+        upgraded.set(written, (card = { ...made, outline: outlineOf(made.config) }));
+      }
+      // One there is a record of is looked at when it draws, since the record may be nonsense.
+      const older = knowsCard(card.key, storage) ? undefined : olderChoices(card, storage);
+      if (older) carried.push(card);
+      return { ...card, older };
+    },
+  }));
+  return { changed: settleDashboard(around, cards, target), carried };
+}
+
 /**
- * Settles the dashboard around a card, once for each state of it (`card-memory.ts` ›
- * `settleDashboard`), with what v7 kept for its cards, and tells every card on the page where
- * anything changed.
+ * Settles the dashboard around a card in this page's memory alone, before the card first draws:
+ * where the device has seen the dashboard and not the card, which may then be one that was edited.
+ * {@link settleAround} writes it down once the cards have drawn.
+ *
+ * @param around - The dashboard
+ * @param card - The card
+ * @param upgrade - Makes a card of a configuration as written
+ * @param storage - Where choices are kept
+ */
+export function draftAround(
+  around: DashboardAround,
+  { key }: ChoosingCard,
+  upgrade: Upgrade,
+  storage: ChoiceStorage | null = deviceStorage(),
+): void {
+  if (!storage || !isUnsettled(around) || drafted.has(around.cards) || around.editing) return;
+  if (knowsCard(key, storage) || !knowsDashboard(around.path, storage)) return;
+  drafted.add(around.cards);
+  drafts.set(storage, {
+    text: storage.getItem(CARD_MEMORY_STORAGE_KEY),
+    settle: () => void settleAround(around, upgrade, storage),
+  });
+  if (settleOn(around, upgrade, storage, drafting(storage)).changed) changes += 1;
+}
+
+/**
+ * Settles the dashboard around a card and writes it down, once for each state of it, with what v7
+ * kept for its cards. A look of its own at the storage, not the draft's: another tab may have
+ * written since.
  *
  * @param around - The dashboard
  * @param upgrade - Makes a card of a configuration as written
@@ -631,24 +782,28 @@ const knowsCard = (key: string, storage: ChoiceStorage | null) =>
  */
 export function settleAround(
   around: DashboardAround,
-  upgrade: (written: Raw) => ChoosingCard,
+  upgrade: Upgrade,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  if (!isUnsettled(around) || around.editing) return false;
+  if (!storage || !isUnsettled(around) || around.editing) return false;
   settled.add(around.cards);
-  const carried: ChoosingCard[] = [];
-  const cards = around.cards.map((written): DashboardCard => ({
-    written: keyOf(written),
-    read: () => {
-      const card = upgrade(written);
-      // One there is a record of is looked at when it draws, since the record may be nonsense.
-      const older = knowsCard(card.key, storage) ? undefined : olderChoices(card, storage);
-      if (older) carried.push(card);
-      return { ...card, outline: outlineOf(card.config), older };
-    },
-  }));
-  if (!settleDashboard(around, cards, storage)) return false;
+  let refused = false;
+  const trying = (write: () => void) => {
+    try {
+      write();
+    } catch (error) {
+      refused = true;
+      throw error;
+    }
+  };
+  const { changed, carried } = settleOn(around, upgrade, storage, {
+    getItem: (name) => storage.getItem(name),
+    setItem: (name, text) => trying(() => storage.setItem(name, text)),
+    removeItem: (name) => trying(() => storage.removeItem(name)),
+  });
+  if (!refused) drafts.delete(storage);
+  if (!changed) return false;
   for (const card of carried) forgetOlder(card, storage);
-  changes += 1;
+  if (!drafted.has(around.cards)) changes += 1;
   return true;
 }

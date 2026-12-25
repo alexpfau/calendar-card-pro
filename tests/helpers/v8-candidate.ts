@@ -311,7 +311,7 @@ export const remember: Candidate['remember'] = (raw, storage, { path, preview = 
     }
   }
   const start = DeviceChoices.startsHidden(card.config);
-  const hidden = DeviceChoices.chosenHidden(choices, start).sort();
+  const hidden = DeviceChoices.chosenHidden(choosing, choices, start).sort();
   const [lists, units] = [hidden.filter(isTodoListId), hidden.filter((key) => !isTodoListId(key))];
   if (card.legend) memory.hidden = units;
   if (card.only) memory.only = DeviceChoices.chosenOnly(choices);

@@ -197,7 +197,9 @@ export class FilterController {
    */
   startFromDevice(choices: Choices | undefined): void {
     const start = this._startHidden();
-    this._startHiding(this.wantsLegend ? DeviceChoices.chosenHidden(choices ?? {}, start) : start);
+    const card = this._host.choosing();
+    const chosen = card && choices && this.wantsLegend;
+    this._startHiding(chosen ? DeviceChoices.chosenHidden(card, choices, start) : start);
     this._hiddenMatchesStorage = this.wantsLegend && choices !== undefined;
     // What Only shows on this device, read with the chips' choices (backlog item 823).
     this._only = this.wantsOnly ? (DeviceChoices.chosenOnly(choices ?? {}) ?? null) : null;
@@ -286,8 +288,9 @@ export class FilterController {
    */
   readonly handleStorageChanged = (ev: Event): void => {
     const change = ev as StorageEvent;
-    const key = this._host.choosing()?.key;
-    if (!this.wantsLegend || key === undefined) return;
+    const card = this._host.choosing();
+    if (!this.wantsLegend || card === null) return;
+    const { key } = card;
     const storage = ViewChoice.deviceStorage();
     if (storage === null || change.storageArea !== storage) return;
     // Another tab cleared the storage (`key` null): every choice went with it.
@@ -301,8 +304,8 @@ export class FilterController {
       this._adoptOnly(only ?? null);
     }
     const start = this._startHidden();
-    const hidden = DeviceChoices.chosenHidden(after, start);
-    const was = new Set(DeviceChoices.chosenHidden(before, start));
+    const hidden = DeviceChoices.chosenHidden(card, after, start);
+    const was = new Set(DeviceChoices.chosenHidden(card, before, start));
     if (!cleared && sameCalendars(was, hidden)) return;
     this._adoptHiddenCalendars(hidden);
     this._hiddenMatchesStorage = true;
@@ -322,10 +325,7 @@ export class FilterController {
     const { choices } = chosen;
     if (this.wantsOnly) this._adoptOnly(DeviceChoices.chosenOnly(choices) ?? null);
 
-    const hideable = this._hideableIds();
-    const next = DeviceChoices.chosenHidden(choices, this._startHidden()).filter((id) =>
-      hideable.has(id),
-    );
+    const next = this._keptHidden(DeviceChoices.chosenHidden(card, choices, this._startHidden()));
     const current = this.hiddenCalendars;
     if (next.length === current.size && next.every((id) => current.has(id))) return;
     this._adoptHiddenCalendars(next);

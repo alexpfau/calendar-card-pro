@@ -200,6 +200,36 @@ describe('an edit', () => {
     expect(keeps(settings({ from: 1, to: 2 }, 'narrow.span'))).toBe(false);
   });
 
+  it('that writes out a default takes nothing, whichever version it came with', () => {
+    const plain = without(CARD, 'days_to_show');
+    const [seven, ten] = [
+      { view: 'agenda', days_to_show: 7 },
+      { view: 'agenda', days_to_show: 10 },
+    ];
+    for (const updated of [
+      // An edit after the update.
+      (one: ReturnType<typeof device>) => {
+        one.open('home', [{ ...plain, title: 'Hall' }], ten);
+        return { ...plain, title: 'Hall' };
+      },
+      // The update alone, by which every card is read once more.
+      (one: ReturnType<typeof device>) => {
+        const memory = one.text() as unknown as { dashboards: Record<string, { by: string }> };
+        memory.dashboards.home.by = 'an older version';
+        one.storage.setItem(CARD_MEMORY_STORAGE_KEY, JSON.stringify(memory));
+        one.open('home', [plain], ten);
+        return plain;
+      },
+    ]) {
+      const one = device();
+      one.open('home', [plain], seven);
+      one.choose(plain, { days: 3 });
+      const now = updated(one);
+      expect(one.open('home', [{ ...now, days_to_show: 10 }], ten)).toEqual([{ days: 3 }]);
+      expect(one.open('home', [{ ...now, days_to_show: 7 }], ten)).toEqual([{}]);
+    }
+  });
+
   it('beside a new default of the card, which is not the author’s, takes nothing', () => {
     const one = device();
     const unwritten = without(CARD, 'days_to_show');

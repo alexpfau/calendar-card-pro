@@ -127,9 +127,26 @@ function carry(
     if (dropped !== undefined && !canReturn(dropped, now)) continue;
     const is = author(name, choice);
     const stands = is !== undefined && unchanged(choice.against, is);
-    carried[name] = stands ? choice : { ...choice, dropped: dropped ?? now };
+    carried[name] = stands ? upToDate(choice, is) : { ...choice, dropped: dropped ?? now };
   }
   return carried;
+}
+
+/**
+ * A choice that stands, against what applies now: the next edit is compared with that, so writing
+ * out what applies is no change, whichever version's default it is.
+ */
+const upToDate = (choice: Choice, is: Reference | true): Choice =>
+  is === true ? choice : { ...choice, against: is };
+
+/** The same for a card nobody edited, where a new version changed a default. */
+function refreshed(record: CardRecord, author: Author): CardRecord {
+  const choices = Object.entries(record.choices).map(([name, choice]): [string, KeptChoice] => {
+    const is = choice.dropped === undefined ? author(name, choice) : undefined;
+    const stands = is !== undefined && unchanged(choice.against, is);
+    return [name, stands ? upToDate(choice, is) : choice];
+  });
+  return { ...record, choices: Object.fromEntries(choices) };
 }
 
 //-----------------------------------------------------------------------------
@@ -255,10 +272,14 @@ function parse(text: string | null): Memory | undefined {
  * Where it was last written in what is now the future, the clock was set back: no time in it says
  * anything then, so no dropped choice can come back and no state of a dashboard is newer.
  */
-function load(storage: ChoiceStorage | null, now: number): Memory | undefined {
+function load(
+  storage: ChoiceStorage | null,
+  now: number,
+  read: (text: string | null) => Memory | undefined = parse,
+): Memory | undefined {
   let memory: Memory | undefined;
   try {
-    memory = storage ? parse(storage.getItem(CARD_MEMORY_STORAGE_KEY)) : undefined;
+    memory = storage ? read(storage.getItem(CARD_MEMORY_STORAGE_KEY)) : undefined;
   } catch {
     return undefined;
   }
@@ -273,6 +294,19 @@ function load(storage: ChoiceStorage | null, now: number): Memory | undefined {
     dashboards: each(memory.dashboards, (one) => ({ ...(one as Dashboard), since: 0, seen: 0 })),
   };
 }
+
+/** The entries last looked at, since every card of a dashboard asks for the same one. */
+let looked: ReadonlyArray<{ readonly text: string | null; readonly memory?: Memory }> = [];
+
+/** The memory to look at and never to change, read from its text once. */
+const look = (storage: ChoiceStorage | null): Memory | undefined =>
+  load(storage, Date.now(), (text) => {
+    const known = looked.find((one) => one.text === text);
+    const found = known ?? { text, memory: parse(text) };
+    // Two, for what the page holds and has not written yet.
+    if (!known) looked = [found, ...looked.slice(0, 1)];
+    return found.memory;
+  });
 
 /** Every card that stands on a dashboard. */
 const standing = (dashboards: Memory['dashboards']) =>
@@ -374,7 +408,7 @@ export function recall(
   key: string,
   storage: ChoiceStorage | null = deviceStorage(),
 ): Recalled | undefined {
-  const memory = load(storage, Date.now());
+  const memory = look(storage);
   return (
     memory && {
       known: hasOwn(memory.cards, key),
@@ -514,7 +548,7 @@ export function knowsDashboard(
   path: string,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  return hasOwn(load(storage, Date.now())?.dashboards ?? {}, path);
+  return hasOwn(look(storage)?.dashboards ?? {}, path);
 }
 
 /**
@@ -602,6 +636,7 @@ export function settleDashboard(
       const choices = carry(from.choices, author, now);
       memory.cards[key] = { ...from, choices, earlier: earlier.slice(0, MAX_EARLIER), seen: now };
     }
+    if (record && author) memory.cards[key] = refreshed(record, author);
     const first = hasOwn(memory.cards, key) ? {} : (older ?? {});
     if (outline) memory.cards[key] = { ...changed(memory.cards[key], first, now), outline };
   }

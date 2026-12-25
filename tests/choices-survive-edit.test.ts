@@ -142,6 +142,55 @@ describe('an edit of the card', () => {
     expect(shows(card)).toEqual(['month', [BEN]]);
   });
 
+  it('is written down once the card has drawn, and shows before', async () => {
+    await chosen();
+    device.writes = 0;
+    const [card] = open([{ ...CARD, title: 'Hall' }]);
+    await card.updateComplete;
+    expect([shows(card), device.writes]).toEqual([['month', [BEN]], 0]);
+    await settle();
+    expect([shows(card), device.writes]).toEqual([['month', [BEN]], 1]);
+  });
+
+  it('is written by nobody who is told a moment later that it is a preview', async () => {
+    await chosen();
+    device.writes = 0;
+    const [card] = open([{ ...CARD, title: 'Hall' }]);
+    card.preview = true;
+    await settle();
+    expect(device.writes).toBe(0);
+    card.preview = false;
+    await settle();
+    expect([shows(card), device.writes]).toEqual([['month', [BEN]], 1]);
+  });
+
+  it('shows on a storage that takes nothing, on every load', async () => {
+    await chosen();
+    device.refuses = 'writing';
+    for (let load = 0; load < 2; load += 1) {
+      const [card] = open([{ ...CARD, title: 'Hall' }]);
+      await settle();
+      expect(shows(card)).toEqual(['month', [BEN]]);
+    }
+  });
+
+  it('that moves a calendar hidden by itself leaves it hidden', async () => {
+    const [anna, ben] = CARD.profiles as Config[];
+    const two = { ...ben, calendars: ['calendar.ben', 'calendar.school'] };
+    const before = { ...CARD, profiles: [anna, two] };
+    const [card] = open([before]);
+    await settle();
+    card._calendarFilter._hideCalendars(new Set(['source:ben/calendar.school']), '');
+    const joined = { ...anna, calendars: ['calendar.anna', 'calendar.school'] };
+    const [edited] = open([{ ...before, profiles: [joined, ben] }]);
+    expect(hides(edited)).toEqual(['source:anna/calendar.school']);
+    // To somebody new, who holds nothing else: hidden as a whole.
+    await settle();
+    const zoe = { id: 'zoe', name: 'Zoe', calendars: ['calendar.school'] };
+    const [last] = open([{ ...before, profiles: [anna, ben, zoe] }]);
+    expect(hides(last)).toEqual(['profile:zoe']);
+  });
+
   it('of the layout takes the layout alone', async () => {
     await chosen();
     const [card] = open([{ ...CARD, view: 'grid' }]);

@@ -8643,14 +8643,13 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Has the dashboard this card stands on settled (`DeviceChoices.settleAround`): at once where the
-   * card may be one that was edited, else once it has drawn, and what v7 kept for the card, which
-   * shows by then, written down with it. A card that finds no dashboard around it keeps its choices
-   * until it is edited, as ever.
+   * Has the dashboard this card stands on settled: in this page's memory at once where the card may
+   * be one that was edited (`DeviceChoices.draftAround`), and for good once it has drawn
+   * (`settleAround`), what v7 kept for the card, which shows by then, with it. A card that finds no
+   * dashboard around it keeps its choices until it is edited, as ever.
    *
-   * Nothing is written before the card has drawn but for a dashboard whose own configuration says
-   * that nobody is editing it, since a preview may be told that it is one only after its
-   * configuration.
+   * Nothing is written before the card has drawn, since a preview may be told that it is one only
+   * after it was put on the page.
    *
    * @param card - The card
    */
@@ -8660,10 +8659,8 @@ class CalendarCardPro extends LitElement {
     // A card in a stack is told a moment later that it is being edited.
     if (around?.editing) return;
     this._pendingSettle = false;
-    if (around && DeviceChoices.isUrgent(around, card)) {
-      // Whoever asked reads the choices next.
-      DeviceChoices.settleAround(around, upgradeWritten);
-    }
+    // Whoever asked reads the choices next.
+    if (around) DeviceChoices.draftAround(around, card, upgradeWritten);
     const unsettled = around !== undefined && DeviceChoices.isUnsettled(around);
     if (!unsettled && !this._showsOlder) return;
     clearTimeout(this._settleTimer);
@@ -8674,8 +8671,8 @@ class CalendarCardPro extends LitElement {
         return;
       }
       this._showsOlder = false;
-      DeviceChoices.carryOlder(card);
       if (around) DeviceChoices.settleAround(around, upgradeWritten);
+      DeviceChoices.carryOlder(card);
     }, SETTLE_DELAY);
   }
 

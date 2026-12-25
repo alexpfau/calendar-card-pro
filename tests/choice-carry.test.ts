@@ -38,6 +38,8 @@ const CARD = {
 };
 const KEYS = keysOf(upgradeV8(CARD), CARD);
 const { successors: SUCCESSORS } = KEYS;
+/** The profiles her one calendar went to. */
+const ANNAS = SUCCESSORS['calendar.anna'].map((key) => key.slice('profile:'.length));
 const CHOOSING = choosingCard(migrate(CARD) as Raw, () => KEYS);
 const OLD = {
   view: 'calendar_card_pro_view_choice',
@@ -106,7 +108,7 @@ describe('what v7 kept moves once', () => {
     expect(held(at)).toEqual({
       'mode.agenda': 'day_cards',
       'filter.profile:ben': 'hidden',
-      'filter.source:anna/calendar.anna': 'hidden',
+      'filter.source:calendar.anna': { in: ['anna'], of: ANNAS },
       ...TODOS,
       'width./home': 300,
     });

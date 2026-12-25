@@ -66,7 +66,7 @@ export function writeView(key: string, view: Types.EffectiveView | undefined): b
 
 /** What a card's filter hides on a device: its start where nothing else was chosen. */
 export const readHidden = (key: string): string[] =>
-  chosenHidden(readChoices(key), startsHidden(cardAt(key).config));
+  chosenHidden(cardAt(key).card, readChoices(key), startsHidden(cardAt(key).config));
 
 /** Hides exactly these on a card. */
 export function writeHidden(key: string, hidden: readonly string[]): boolean {
@@ -99,9 +99,12 @@ function plain(choices: Choices): Record<string, unknown> {
       out.listSorts = { ...(out.listSorts as object | undefined), [about]: value };
     } else if (row === 'filter') {
       const list = about.startsWith('todo.') ? 'hiddenLists' : 'hidden';
+      const places = (value as { in?: string[] }).in?.map(
+        (id) => `source:${id}/${about.slice('source:'.length)}`,
+      );
       out[list] = [
         ...((out[list] as string[] | undefined) ?? []),
-        ...(value === 'hidden' ? [about] : []),
+        ...(places ?? (value === 'hidden' ? [about] : [])),
       ];
     } else out[name] = value;
   }

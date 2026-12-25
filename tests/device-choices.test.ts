@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { memoryStorage } from './memory-storage';
 import { TODO_CHOICE_MEMBERS } from '../src/todos/choice';
+import { TODO_DEFAULTS } from '../src/todos/config';
 import {
   CARD_MEMORY_STORAGE_KEY,
   type Choices,
@@ -20,11 +21,12 @@ import {
 import {
   choosingCard,
   chosenHidden,
+  chosenOn,
   chosenOnly,
   chosenTodos,
   chosenView,
   chosenWidth,
-  isUrgent,
+  draftAround,
   rememberFilter,
   rememberTodos,
   rememberView,
@@ -32,6 +34,7 @@ import {
   resetChoices,
   settleAround,
   startsHidden,
+  timesSettled,
 } from '../src/utils/device-choices';
 
 type Config = Record<string, unknown>;
@@ -95,12 +98,6 @@ const ROWS: Array<[name: string, value: unknown, own: Config, other: Config]> = 
     withPerson('ben', { hidden_by_default: true }),
   ],
   [
-    'filter.source:ben/calendar.school',
-    'hidden',
-    withPerson('ben', { hidden_by_default: true }),
-    withPerson('ben', { color: 'red' }),
-  ],
-  [
     'filter.todo.anna',
     'hidden',
     withPerson('anna', { hidden_by_default: true }),
@@ -112,7 +109,7 @@ const ROWS: Array<[name: string, value: unknown, own: Config, other: Config]> = 
   [
     'listSorts.todo.anna',
     'custom',
-    { todos: { default_sort: 'title' } },
+    { todos: { default_sort: 'alphabetical' } },
     { todos: { sidebar: 'open' } },
   ],
 ];
@@ -174,11 +171,34 @@ describe('an edit of the card', () => {
     expect(after(CARD, name, value, { ...CARD, ...edit })).toBeUndefined();
   });
 
-  it('writing out what applied anyway is no change to it, and neither is taking it away', () => {
-    const written = { ...CARD, view: 'agenda', title: 'Kitchen' };
-    expect(after(CARD, 'view', 'month', written)).toBe('month');
-    storage = memoryStorage();
-    expect(after(written, 'view', 'month', { ...CARD, title: 'Kitchen' })).toBe('month');
+  /** Every choice whose setting has a default, and the line that says just that. */
+  const DEFAULTS: Array<[name: string, value: unknown, line: Config]> = [
+    ['view', 'month', { view: 'agenda' }],
+    ['surface', 'todos', { view: 'agenda' }],
+    ['mode.agenda', 'day_cards', { agenda: { mode: 'list' } }],
+    ['filter.profile:ben', 'hidden', withPerson('ben', { hidden_by_default: false })],
+    ['filter.todo.anna', 'hidden', withPerson('anna', { hidden_by_default: false })],
+    ['sidebarOpen', true, { todos: { sidebar: 'auto' } }],
+    ['sidebarMode', 'today', { todos: { sidebar_mode: 'lists' } }],
+    ['width./home', 320, { todos: { sidebar_width: null } }],
+    ['listSorts.todo.anna', 'alphabetical', { todos: { default_sort: 'due_date' } }],
+  ];
+
+  it.each(DEFAULTS)(
+    'writing out the default is none to %s, nor is taking it away',
+    (name, value, line) => {
+      const written = { ...CARD, ...line };
+      expect(after(CARD, name, value, { ...written, title: 'Kitchen' })).toEqual(value);
+      storage = memoryStorage();
+      expect(after(written, name, value, { ...CARD, title: 'Kitchen' })).toEqual(value);
+    },
+  );
+
+  it('reads an unwritten order as the to-dos do', () => {
+    const { author } = choosingCard(CARD);
+    expect(author('listSorts.todo.anna', { value: 'custom' })).toMatchObject({
+      value: TODO_DEFAULTS.todos.default_sort,
+    });
   });
 
   it('keeps a choice only a newer version knows', () => {
@@ -187,6 +207,89 @@ describe('an edit of the card', () => {
     choose(key, { 'later.thing': { value: 7 } }, storage);
     settle([{ ...CARD, title: 'Kitchen' }]);
     expect(keptBy({ ...CARD, title: 'Kitchen' })['later.thing']).toEqual({ value: 7 });
+  });
+});
+
+describe('a calendar hidden by itself', () => {
+  const cal = (id: string, ...calendars: string[]) => ({ id, calendars });
+  const SCHOOL = 'calendar.school';
+  /** Hides these on one card and says what is hidden once it was edited. */
+  const moved = (from: Config[], hidden: string[], to: Config[]) => {
+    const [before, now] = [from, to].map((profiles) => ({ ...CARD, profiles }));
+    settle([before]);
+    rememberFilter(choosingCard(before), hidden, startsHidden(before), undefined, storage);
+    settle([now]);
+    return chosenHidden(choosingCard(now), keptBy(now), startsHidden(now)).sort();
+  };
+  const BEN = cal('ben', 'calendar.ben', SCHOOL);
+  const ANNA = cal('anna', 'calendar.anna', 'calendar.home');
+
+  it.each<[string, Config[], string[], Config[], string[]]>([
+    ['stays hidden where it was', [ANNA, BEN], ['ben'], [ANNA, { ...BEN, name: 'B' }], ['ben']],
+    [
+      'goes hidden to the profile it is moved to',
+      [ANNA, BEN],
+      ['ben'],
+      [cal('anna', 'calendar.anna', 'calendar.home', SCHOOL), cal('ben', 'calendar.ben')],
+      ['anna'],
+    ],
+    [
+      'and to every one of several',
+      [ANNA, BEN],
+      ['ben'],
+      [
+        cal('anna', 'calendar.anna', SCHOOL),
+        cal('ben', 'calendar.ben'),
+        cal('zoe', 'calendar.zoe', SCHOOL),
+      ],
+      ['anna', 'zoe'],
+    ],
+    [
+      'is hidden in a second place it is added to',
+      [ANNA, BEN],
+      ['ben'],
+      [cal('anna', 'calendar.anna', SCHOOL), BEN],
+      ['anna', 'ben'],
+    ],
+    [
+      'is hidden in one of two places, as it was left',
+      [cal('anna', 'calendar.anna', SCHOOL), BEN],
+      ['ben'],
+      [cal('anna', 'calendar.anna', SCHOOL), { ...BEN, name: 'B' }],
+      ['ben'],
+    ],
+    [
+      'is hidden in the other too once the one it was hidden in lost it',
+      [cal('anna', 'calendar.anna', SCHOOL), BEN],
+      ['ben'],
+      [cal('anna', 'calendar.anna', SCHOOL), cal('ben', 'calendar.ben')],
+      ['anna'],
+    ],
+    [
+      'goes along when its profile goes',
+      [ANNA, BEN],
+      ['ben'],
+      [ANNA, cal('benjamin', 'calendar.ben', SCHOOL)],
+      ['benjamin'],
+    ],
+  ])('%s', (_what, from, hidden, to, now) => {
+    const keys = (ids: string[]) => ids.map((id) => `source:${id}/${SCHOOL}`);
+    expect(moved(from, keys(hidden), to)).toEqual(keys(now));
+  });
+
+  it('stays hidden when who starts hidden is edited', () => {
+    const from = [ANNA, { ...BEN, hidden_by_default: true }];
+    expect(moved(from, [`source:ben/${SCHOOL}`], [ANNA, BEN])).toEqual([`source:ben/${SCHOOL}`]);
+  });
+
+  it('goes with it once it left the card', () => {
+    const gone = [ANNA, cal('ben', 'calendar.ben')];
+    expect(moved([ANNA, BEN], [`source:ben/${SCHOOL}`], gone)).toEqual([]);
+  });
+
+  it('is told apart from its profile, which stays hidden and lets it go', () => {
+    const to = [cal('anna', 'calendar.anna', 'calendar.home', SCHOOL), cal('ben', 'calendar.ben')];
+    expect(moved([ANNA, BEN], ['profile:ben'], to)).toEqual(['profile:ben']);
   });
 });
 
@@ -225,7 +328,7 @@ describe('choosing', () => {
     expect(kept()).toEqual({ 'filter.profile:ben': 'hidden', only: 'profile:anna' });
     rememberFilter(card, [], start, undefined, storage);
     expect(kept()).toEqual({ 'filter.profile:mia': 'shown' });
-    expect(chosenHidden(keptBy(CARD), start)).toEqual([]);
+    expect(chosenHidden(card, keptBy(CARD), start)).toEqual([]);
     rememberFilter(card, start, start, undefined, storage);
     expect(kept()).toEqual({});
   });
@@ -236,7 +339,9 @@ describe('choosing', () => {
     const zoe = { id: 'zoe', calendars: ['calendar.zoe'], hidden_by_default: true };
     const grown = { ...CARD, profiles: [...PEOPLE, zoe] };
     settle([grown]);
-    expect(chosenHidden(keptBy(grown), startsHidden(grown))).toEqual(['profile:zoe']);
+    expect(chosenHidden(choosingCard(grown), keptBy(grown), startsHidden(grown))).toEqual([
+      'profile:zoe',
+    ]);
   });
 
   it('a to-do choice changes the members it names together, and forgets undefined', () => {
@@ -303,7 +408,10 @@ describe('what a store may hold', () => {
 
   it('only hidden and shown say anything about the filter, and only text about Only', () => {
     const choices = holding({ 'filter.profile:ben': true, 'filter.profile:anna': 'hidden' });
-    expect(chosenHidden(choices, ['profile:mia'])).toEqual(['profile:mia', 'profile:anna']);
+    expect(chosenHidden(choosingCard(CARD), choices, ['profile:mia'])).toEqual([
+      'profile:mia',
+      'profile:anna',
+    ]);
     expect(chosenOnly(holding({ only: ['profile:ben'] }))).toBeUndefined();
   });
 
@@ -333,6 +441,9 @@ describe('what a store may hold', () => {
     ['surface', 'drawer'],
     ['mode.agenda', 'spiral'],
     ['filter.profile:ben', true],
+    ['filter.source:calendar.school', 'hidden'],
+    ['filter.source:calendar.school', { in: [], of: ['ben'] }],
+    ['filter.source:calendar.school', { in: [7], of: ['ben'] }],
     ['only', 7],
     ['sidebarOpen', 'yes'],
     ['sidebarMode', 'week'],
@@ -367,13 +478,52 @@ describe('a dashboard', () => {
     expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBeNull();
   });
 
-  it('is urgent only for a card new to a dashboard that is known', () => {
-    const around = (path: string) => ({ path, since: 1, editing: false, cards: [CARD] });
-    expect(isUrgent(around('home'), choosingCard(CARD), storage)).toBe(false);
+  it('is drafted only for a card new to a dashboard that is known, and written by nobody', () => {
+    const edited = { ...CARD, title: 'Kitchen' };
+    const draft = (path: string, config: Config, editing = false) => {
+      const before = timesSettled();
+      const text = storage.getItem(CARD_MEMORY_STORAGE_KEY);
+      const around = { path, since: (since += 1), editing, cards: [config] };
+      draftAround(around, choosingCard(config), upgrade, storage);
+      expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(text);
+      return timesSettled() - before;
+    };
+    expect(draft('home', CARD)).toBe(0);
     settle([CARD]);
-    expect(isUrgent(around('home'), choosingCard(CARD), storage)).toBe(false);
-    const edited = choosingCard({ ...CARD, title: 'Kitchen' });
-    expect(isUrgent(around('home'), edited, storage)).toBe(true);
-    expect(isUrgent(around('wall'), edited, storage)).toBe(false);
+    rememberView(choosingCard(CARD), 'month', storage);
+    expect([draft('home', CARD), draft('wall', edited), draft('home', edited, true)]).toEqual([
+      0, 0, 0,
+    ]);
+    expect(chosenOn(choosingCard(edited), storage)?.choices).toEqual({});
+    expect(draft('home', edited)).toBe(1);
+    expect(chosenOn(choosingCard(edited), storage)?.choices.view.value).toBe('month');
+  });
+
+  it('that is drafted is written down with the first choice, and that on top', () => {
+    const edited = { ...CARD, title: 'Kitchen' };
+    settle([CARD]);
+    rememberView(choosingCard(CARD), 'month', storage);
+    const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
+    draftAround(around, choosingCard(edited), upgrade, storage);
+    rememberFilter(choosingCard(edited), ['profile:ben'], [], undefined, storage);
+    expect(Object.keys(keptBy(edited)).sort()).toEqual(['filter.profile:ben', 'view']);
+    expect(keptBy(CARD)).toEqual({});
+  });
+
+  it('and shows what it was settled to where the storage takes nothing', () => {
+    const edited = { ...CARD, title: 'Kitchen' };
+    settle([CARD]);
+    rememberView(choosingCard(CARD), 'month', storage);
+    const full = {
+      getItem: (key: string) => storage.getItem(key),
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+      removeItem: () => {},
+    };
+    const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
+    draftAround(around, choosingCard(edited), upgrade, full);
+    settleAround(around, upgrade, full);
+    expect(chosenOn(choosingCard(edited), full)?.choices.view.value).toBe('month');
   });
 });
