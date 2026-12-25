@@ -39,6 +39,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FROZEN_NOW, WEATHER, buildConfig } from './fixtures';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
+import { LAYOUT_NAMES } from '../src/config/v8/layouts';
+import { LAYOUT_OF, modeRow } from '../src/config/v8/modes';
 import * as ViewConfig from '../src/config/view';
 import * as LaneRender from '../src/rendering/lanes';
 import * as MonthRender from '../src/rendering/month';
@@ -625,6 +627,9 @@ const CLOSE_ALONE = '__close_alone';
 /** Marks a variant that draws an opened day: its way back, what follows its name, and its note. */
 const OPENED_DAY = '__opened_day';
 
+/** Marks a variant List draws as Agenda's Summary (backlog item 769). */
+const SUMMARY = '__summary';
+
 const VARIANTS: Array<[string, Record<string, unknown>]> = [
   ['base', {}],
   // Today's date on the tile and drawn larger, a past day's smaller: the header's struts, which
@@ -639,6 +644,9 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
     },
   ],
   ['no time', { show_time: false }],
+  // Each day in one line of snippets, its "+N" filled in as the card fills it once it has measured
+  // them. The other views draw their days as ever.
+  ["Agenda's Summary", { [SUMMARY]: true }],
   // One all-day band row, which the 18th's two all-day events give to Grid's "+N more".
   ['one band row', { time_grid: { allday_band_max_rows: 1 } }],
   // One calendar drawn larger: its events write their scaled sizes on themselves, and a wide
@@ -880,6 +888,12 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
               undefined,
               undefined,
               heads.length > 0 ? { heads, scrolls: false } : undefined,
+              (config as unknown as Record<string, unknown>)[SUMMARY]
+                ? {
+                    beyond: ({ events }) => ({ count: events[0]?._isEmptyDay ? 0 : 1, ended: 0 }),
+                    more: () => undefined,
+                  }
+                : undefined,
             );
   const container = document.createElement('div');
   litRender(
@@ -912,6 +926,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
     ),
     container,
   );
+  for (const more of container.querySelectorAll('.summary-more')) more.textContent = '+1';
   return container;
 }
 
@@ -919,8 +934,9 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
  * A month in both its forms: wide, then narrow with the list of a day that has events under
  * it, keeping room for fewer than that day holds so it ends in "+N more" beside its hidden probe,
  * then the list of a day with none, so the narrow form's and the day list's sizes are reached in
- * every pass a month draws; the busiest day's list as the overlay draws it, scrolling; and last the
- * weeks alone, as on a card too low for a list, with the line under them.
+ * every pass a month draws; the busiest day's list as the overlay draws it, scrolling; the weeks
+ * alone, as on a card too low for a list, with the line under them; and last the list beside them, its
+ * empty days emptied by the filter.
  */
 function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types.Config) {
   const dayLists = MonthDay.monthDayLists(
@@ -934,6 +950,8 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
     (best, list, index) => (list.length > dayLists[best].length ? index : best),
     0,
   );
+  // A list of all the days beside the weeks says no more than one of a week, the busiest day first.
+  const oneWeek = { ...effective, month: { ...effective.month, start: 'week' as const, weeks: 1 } };
   return html`${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null)}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: {
@@ -960,6 +978,19 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
   )}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: { selected: Dates.addDays(rowsStart, busiest), dayLists, short: true, tapLists: true },
+  })}
+  ${Render.renderMonthGroupedEvents(days, rowsStart, oneWeek, 'en', 4, null, false, {
+    narrow: {
+      selected: rowsStart,
+      dayLists: dayLists.slice(busiest),
+      beside: {
+        days: true,
+        scrolled: () => undefined,
+        emptied: () => Render.renderCalendarsHidden('en', null, () => undefined),
+        next: () => undefined,
+        back: () => undefined,
+      },
+    },
   })}`;
 }
 
@@ -994,8 +1025,8 @@ function headerToolbar(view: (typeof VIEWS)[number], config: Types.Config): Tool
         }
       : undefined,
     viewSwitcher: {
-      views: VIEWS.map((option) => ({ view: option, label: option })),
-      selected: view,
+      views: LAYOUT_NAMES.map((option) => ({ view: option, label: option })),
+      selected: LAYOUT_OF[view].layout,
       name: 'Layout',
       currentName: `Layout: ${view}`,
       collapsed: Boolean(options.buttons?.length),
@@ -1024,6 +1055,40 @@ function headerToolbar(view: (typeof VIEWS)[number], config: Types.Config): Tool
           onSetAll: () => undefined,
         }
       : undefined,
+    modes: {
+      label: 'Weeks',
+      pictogram: modeRow('weeks').pictogram,
+      form: 'full',
+      name: 'Mode: Weeks',
+      inert: false,
+      alone: true,
+      rows: [
+        {
+          mode: 'weeks',
+          label: 'Weeks',
+          line: 'The coming weeks',
+          pictogram: modeRow('weeks').pictogram,
+          checked: true,
+          leadsOn: true,
+        },
+      ],
+      count: {
+        name: 'Weeks',
+        spoken: 'Weeks, 4',
+        value: 4,
+        auto: { label: 'Auto', spoken: 'Automatic', on: false },
+        fewer: { label: 'Fewer weeks', possible: true },
+        more: { label: 'More weeks', possible: false },
+        room: '6 where there is room',
+      },
+      lanes: { label: 'Lanes', on: true },
+      missing: 'Needs a wider card: Full Month',
+      said: '',
+      onPick: () => undefined,
+      onStep: () => undefined,
+      onAuto: () => undefined,
+      onLanes: () => undefined,
+    },
     addEvent: { label: 'Add event', onActivate: () => undefined },
     customButtons: options.buttons?.length
       ? options.buttons.map((button) => ({
@@ -1075,7 +1140,8 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
-const ANALYSES = new Map<readonly Declaration[], ReturnType<typeof analyzeAllUncached>>();
+/** The shipped stylesheet’s analysis, kept; a changed one is read once, and too large to keep. */
+let shipped: ReturnType<typeof analyzeAllUncached> | undefined;
 
 function analyzeAllUncached(declarations: readonly Declaration[]) {
   const runs = PASSES.map((pass) => ({ pass, ...analyze(pass.root, declarations, pass.label) }));
@@ -1089,8 +1155,9 @@ function analyzeAllUncached(declarations: readonly Declaration[]) {
 
 /** Run the analysis over every pass and merge the results, once per set of declarations. */
 function analyzeAll(declarations: readonly Declaration[] = DECLARATIONS) {
-  if (!ANALYSES.has(declarations)) ANALYSES.set(declarations, analyzeAllUncached(declarations));
-  return ANALYSES.get(declarations)!;
+  return declarations === DECLARATIONS
+    ? (shipped ??= analyzeAllUncached(declarations))
+    : analyzeAllUncached(declarations);
 }
 
 /** A font size measured against the parent's: it defers to whatever sizes the parent. */
@@ -1297,6 +1364,14 @@ describe('every piece of text is sized by its own option', () => {
       'allday-title-pill in event-title': ['event_font_size'],
       // A calendar's label inside an all-day title pill, in the pill's size, which is the title's.
       'calendar-label in pill-labels': ['event_font_size'],
+      // A Summary's snippet: its faces and its title in the title's size, its time and its trip's
+      // day in the time's, each sized on its own, and "+N" in the title's.
+      'calendar-label in month-line-label': ['event_font_size'],
+      'summary-clock in month-line-time': ['time_font_size'],
+      'now-indicator in month-line-time': ['time_font_size'],
+      'summary-day-of in event': ['time_font_size'],
+      'summary-more in summary-line': ['event_font_size'],
+      'summary-empty in summary-line': ['event_font_size'],
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
       // initial where it has none, and its name, all in the weekday names' size.
       'calendar-label in lane-label': ['weekday_font_size'],
@@ -1323,6 +1398,10 @@ describe('every piece of text is sized by its own option', () => {
       'card-header in toolbar-identity': ['--ha-font-size-m', 'title_font_size'],
       'day in column-date-content': ['day_font_size'],
       'day in date-column': ['day_font_size'],
+      // A Summary's date, the same parts on one line.
+      'day in summary-date': ['day_font_size'],
+      'month in summary-date': ['month_font_size'],
+      'weekday in summary-date': ['weekday_font_size'],
       // A month cell's date takes the day's size, as a list's date does, and so does the strut
       // the date line is as tall as and the probe the card reads that line from.
       'day in month-date': ['day_font_size'],
@@ -1359,6 +1438,12 @@ describe('every piece of text is sized by its own option', () => {
       'legend-menu-action in legend-menu-actions': ['--ha-font-size-m'],
       'legend-menu-label in legend-menu-row': ['--ha-font-size-m'],
       'legend-menu-scope in legend-menu': ['fixed 12px'],
+      'mode-note in layout-menu-list': ['--ha-font-size-m'],
+      'mode-note in layout-menu': ['--ha-font-size-m'],
+      'mode-line in layout-menu-label': ['--ha-font-size-m'],
+      'mode-count-value in mode-count': ['--ha-font-size-m'],
+      'mode-count-name in mode-count': ['--ha-font-size-m'],
+      'mode-control in mode-count': ['--ha-font-size-m'],
       'month in column-date-content': ['month_font_size'],
       'month in date-column': ['month_font_size'],
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
@@ -1370,6 +1455,13 @@ describe('every piece of text is sized by its own option', () => {
       'month-first-day in day': ['day_font_size'],
       // Under a small month too low for a day's list, what a press on a date does.
       'span in month-hint': ['time_font_size'],
+      // The Day List beside a small month: the way on at its end in the event font, the way back in the time's
+      // size, and a day the filter emptied in the event font, its button in the toolbar's own.
+      'month-day-list-more in month-days-day': ['event_font_size'],
+      'span in month-day-list-more': ['event_font_size'],
+      'month-days-back in month-days-day': ['time_font_size'],
+      'p in calendars-hidden': ['event_font_size'],
+      'toolbar-button in calendars-hidden': ['--ha-font-size-m'],
       // A month day's list: the day named as the weekday names are, in the form shown and in
       // the full name read out, and its "no events" in the event font, as the list's rows set
       // their titles, in the box its rows take. Its "+N more" in the time's size, listed and in
@@ -1382,7 +1474,8 @@ describe('every piece of text is sized by its own option', () => {
       // A month line's title and its time, each in its own option, side by side as a list row's:
       // the month's cell sizes, which the wide month writes on itself.
       'month-line-time in event': ['month.cell_time_font_size'],
-      'month-line-title in event': ['month.cell_event_font_size'],
+      // A Summary's snippet has the same parts, in the card's own sizes.
+      'month-line-title in event': ['event_font_size', 'month.cell_event_font_size'],
       // "+N more" in the cells' title size and the secondary ink, so it reads as a line of the day.
       'month-more in month-week': ['month.cell_event_font_size'],
       // The month's name on List's month separator: on the plain rule, and in the week row beside
@@ -1396,6 +1489,7 @@ describe('every piece of text is sized by its own option', () => {
       'span in event-weather-text': ['weather.event.font_size'],
       'span in grid-axis-sizer': ['time_font_size'],
       'span in location': ['location_font_size'],
+      'span in mode-control': ['--ha-font-size-m'],
       'span in now-time': ['time_font_size'],
       'span in time-actual': ['time_font_size'],
       'span in time-text': ['time_font_size'],

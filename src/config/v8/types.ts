@@ -53,10 +53,59 @@ export interface AgendaListBlock extends Types.ListOverrides {
   narrow_card_height?: string;
 }
 
+/** What Agenda's modes share and Summary's lines have no place for (`SUMMARY_IGNORED_KEYS`). */
+export type SummaryIgnoredKeys =
+  | 'weather'
+  | 'split_multiday_events'
+  | 'lanes'
+  | 'lane_separator_width'
+  | 'lane_separator_color'
+  | 'min_lane_width'
+  | 'lanes_fallback'
+  | 'day_line'
+  | 'today_indicator_position'
+  | 'compact_days_to_show'
+  | 'compact_events_to_show'
+  | 'compact_events_complete_days'
+  | 'compact_card_height'
+  | 'compact_card_max_height'
+  | 'time_position'
+  | 'time_icon_size'
+  | 'time_max_lines'
+  | 'show_end_time'
+  | 'show_duration'
+  | 'show_single_allday_time'
+  | 'allday_badge'
+  | 'show_location'
+  | 'show_location_allday'
+  | 'remove_location_country'
+  | 'location_color'
+  | 'location_font_size'
+  | 'location_icon_size'
+  | 'location_max_lines'
+  | 'show_description'
+  | 'show_description_allday'
+  | 'description_color'
+  | 'description_font_size'
+  | 'description_icon_size'
+  | 'description_max_lines'
+  | 'title_max_lines'
+  | 'scroll_long_titles'
+  | 'show_countdown'
+  | 'show_countdown_allday'
+  | 'countdown_max_days'
+  | 'countdown_exact_days'
+  | 'show_time_left'
+  | 'show_progress_bar'
+  | 'progress_bar_color'
+  | 'progress_bar_height'
+  | 'progress_bar_width'
+  | 'event_icon_vertical_alignment';
+
 /** `agenda.summary`. */
-export interface AgendaSummaryBlock extends Types.SharedViewOverrides {
+export interface AgendaSummaryBlock extends Omit<Types.ListOverrides, SummaryIgnoredKeys> {
   /** Lines a day takes at most; 0 for all. */
-  lines?: number;
+  lines?: Types.SummaryLines;
 }
 
 /** `agenda.day_cards`. */

@@ -168,6 +168,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .toolbar-button.close-button:active | color-mix( in srgb, var(--error-color, #db4437) 32%, var(--calendar-card-toolbar-fill) )',
       'card | .toolbar-button:hover | fill',
       'card | .date-navigation-segment:hover | fill',
+      'card | .mode-control:hover | fill',
       'card | .view-switcher-segment:not(.selected):hover | step',
       'card | .custom-menu-row:hover | wash',
       'card | .layout-menu-row:hover | wash',
@@ -177,6 +178,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .toolbar-month-button:hover | wash',
       'card | .toolbar-button:active | fill',
       'card | .date-navigation-segment:active | fill',
+      'card | .mode-control:active | fill',
       'card | .view-switcher-segment:not(.selected):active | step',
       'card | .custom-menu-row:active | wash',
       'card | .layout-menu-row:active | wash',
@@ -232,6 +234,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .month-day-list-more:hover | wash',
       'card | .month-day-list-more:active | wash',
       'card | .month-day-list-header.day-add-button:hover | wash',
+      // A Summary day's "+N" is a filled chip, a step up its gray (backlog item 769).
+      'card | .summary-more:hover | fill',
+      'card | .summary-more:active | fill',
       // A date that opens its day on a day that adds (backlog item 772).
       'card | .day-opens-apart:hover | wash as an image',
       'card | .day-opens-apart:active | wash as an image',

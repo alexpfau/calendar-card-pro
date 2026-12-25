@@ -183,16 +183,17 @@ does nothing, and the card shows the days it opens with.
 
 ## 🔀 Switching Between Layouts
 
-The view switcher lets each device show the card as List, Columns, Grid or Month without editing
-it, so a wall tablet can show Grid while a phone keeps List. It comes with the toolbar, wherever
-the card offers more than one layout.
+The view switcher lets each device show the card as Agenda, Grid or Month without editing it, so a
+wall tablet can show Grid while a phone keeps Agenda. Agenda is List or Day Cards, the Columns
+layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The switcher
+comes with the toolbar, wherever the card offers more than one layout.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_view_switcher.mp4#t=0.001" width="800" height="728" loop muted playsinline controls preload="auto" aria-label="Two days of a family's calendar on a tablet in Grid; a tap on Columns lays the same two days out side by side, a tap on List stacks them under their dates, and a tap on Grid brings back the time grid"></video><br>
 
 Each press redraws the same two days: as Columns, then as List, then as Grid again.
 
-It offers all four layouts by default. `view_switcher_layouts` offers those it names, and the
-layout in `view` always, whether the list names it or not:
+It offers every layout by default. `view_switcher_layouts` offers those it names, and the layout in
+`view` always, whether the list names it or not; `list` and `column` both come under Agenda:
 
 ```yaml
 toolbar:
@@ -221,19 +222,17 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   the button you chose. That direction reverses in right-to-left layouts. A choice from the
   collapsed menu still fades in, and neither transition plays when the system asks for less motion.
 - **Swipe across the switcher** on a touchscreen to move to the next or previous offered layout,
-  including To-dos if offered. This works on the folded button too, without opening its menu.
-  When a folded layout button sits beside To-dos, swiping still follows the full order;
-  tapping the layout button from To-dos returns to the layout it shows.
+  including To-do if offered. This works on the folded button too, without opening its menu.
+  When a folded layout button sits beside To-do, swiping still follows the full order;
+  tapping the layout button from To-do returns to the layout it shows.
   Swiping stops at either end, and a vertical swipe still scrolls the dashboard.
-  If a layout doesn't fit, a swipe may select it while List stays on screen.
-  The next swipe continues from that layout's place in the order.
 - **The same days, nothing reloaded.** List, Columns and Grid start on the same date, since
   `start_date` is shared, and Month opens the month holding it. `days_to_show` is shared too,
   unless a layout sets its own; see
   [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
   Options set in a layout's own `list:`, `column:`, `time_grid:` or `month:` block come with it.
 - **Columns and Grid need room.** On a card too narrow for even their fewest days, one by
-  default, they draw as a list until the card is wide enough again, and the switcher marks List
+  default, they draw as a list until the card is wide enough again, and the switcher marks Agenda
   meanwhile. Columns keeps every day instead where the toolbar has no date navigation. See
   [Column View](/features/column-view) and [Grid View](/features/grid-view).
 - **On a phone it folds into one button.** Where the top row has no room for a pictogram per
@@ -241,7 +240,7 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   a small arrow, so the top row stays on one line. A tap opens a menu of the layouts, each with its
   pictogram and name, the one on screen checked. It folds only once the add button and your own
   buttons have moved into their menu, and comes back as the card widens.
-- **To-dos joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
+- **To-do joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
   opens the [To-dos view](/features/todos#the-to-dos-view) in the card's place. A
   `view_switcher_layouts` you write offers it where it names `todos`; one without `todos` leaves
   the card [without a To-dos view](/features/todos#without-a-to-dos-view), unless `view: todos`
@@ -264,9 +263,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   [date navigation](#paging-through-dates) has moved to. Month always draws six whole weeks; see
   [Month View](/features/month-view).
 - **A layout too narrow to draw stays picked.** Where the card draws a list in its place, the
-  switcher marks List, so it always marks what you see, and the layout you picked comes back once
+  switcher marks Agenda, so it always marks what you see, and the layout you picked comes back once
   the card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable
-  at any width; pressing List there makes List your pick. A switcher that does not offer List
+  at any width; pressing Agenda there makes it your pick. A switcher that does not offer Agenda
   keeps marking the layout picked.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
@@ -293,6 +292,54 @@ you are editing.
 
 On a dashboard in edit mode, the switcher stays inactive and the card shows its configured `view`.
 On a dashboard outside edit mode, Columns and Grid follow their normal width and paging rules.
+:::
+
+## 🗓️ Choosing How a Layout Is Drawn
+
+The mode button stands at the end of the heading row, beside the arrows, and names how the layout is
+drawn now: "List", "5 Days", "5 Days · Lanes". Press it to draw the layout another way, on this
+device only. It comes with the toolbar, and nothing has to be turned on:
+
+```yaml
+toolbar:
+  show: true
+```
+
+| Layout     | What the menu offers                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| **Agenda** | **List**, events in order, or **Day Cards**, a column per day                               |
+| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile |
+| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days    |
+
+Below the modes, a line sets how many days or weeks are drawn:
+
+- **− and +** draw one fewer or one more, at once. + stops at what fits the card.
+- **Auto** goes back to the number set for the card, `days_to_show` or the Month layout's `weeks`.
+- **A number you asked for is kept** where fewer fit. The menu then says "7 where there is room",
+  and the days come back by themselves on a wider card.
+
+Each device remembers its choices: a mode for each layout, a number for each mode, and Lanes for
+Grid. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them. For
+now, any change to the card's configuration forgets them too.
+
+::: details More About Modes
+
+- **The button is there only where there is something to choose.** A card too narrow for a second
+  mode has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
+  is set to Weeks, whose number it then holds. A mode that needs a wider or a taller card is left out
+  of the menu, whose last line names it; a pick waits until there is room.
+- **Your place comes along.** Day opens the day in view, today where the card is at home, and the
+  menu names it before you press.
+- **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes have room.
+  Turning it on or off there counts for all of Grid.
+- **On a narrow card** the date shortens before the button does. Where no word fits, the button shows
+  a pictogram of the mode.
+- **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's
+  `min_days_to_show` where it is set.
+- **Changing the mode rarely loads anything.** Weeks loads the ones past the month. Asking for more
+  days than the card is set to loads them once you stop pressing.
+- **While the dashboard is edited** the button shows the card's own mode and opens nothing.
+
 :::
 
 ## 🔄 Refreshing the Events
@@ -677,6 +724,7 @@ One press brings back all of these at once:
 - **The days the card opens with,** clearing any Wide Month date mark, as the home button does.
 - **The configured `view`,** from a layout the [view switcher](#switching-between-layouts)
   picked. Where the card is too narrow for it, List stands in for it, as it always does.
+- **The modes, days and lanes** picked in [the mode menu](#choosing-how-a-layout-is-drawn).
 - **Every calendar,** from any the [calendar filter](#showing-hiding-calendars) hid, except one
   that [starts hidden](#starting-a-calendar-hidden), which is hidden again.
 - **A compact card collapsed,** after a tap or hold with the

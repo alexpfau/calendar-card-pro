@@ -54,7 +54,7 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         '.day-column[data-add-pressed] .column-day-header',
         '.grid-day-header[data-add-pressed] > .column-day-header',
         '.month-day-list-header.day-add-button:hover',
-        '.month-day-list[data-add-pressed] > .month-day-list-header',
+        '.month-day-list[data-add-pressed] .month-day-list-header',
         '.grid-day-header:has(> .column-day-header.day-add-button:hover)',
         '.grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button)',
       ].sort(),

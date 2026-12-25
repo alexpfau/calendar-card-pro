@@ -339,7 +339,7 @@ describe('the stylesheet', () => {
     const radiusRules = [...innermost, ...rulesOf(stripComments(todoStyles(css).cssText))].filter(
       (rule) =>
         rule.selector.includes('.event-accent-bar') &&
-        !/grid-|month-line/.test(rule.selector) &&
+        !/grid-|month-line|summary-snippet/.test(rule.selector) &&
         // A custom property ending in radius sets no corner; the Day List's bar reads one (752).
         rule.declarations.some(
           ([property]) => property.endsWith('radius') && !property.startsWith('--'),
@@ -440,7 +440,7 @@ describe('the stylesheet', () => {
     ).toBe(false);
   });
 
-  it('reads the bar width in exactly five places: the bar and the four text starts', () => {
+  it('reads the bar width in exactly six places: the bar and the five text starts', () => {
     // A reconciliation of every declaration that reads the width, so a border put back on
     // an event, or a geometry that forgets the bar's room, fails here rather than in a
     // screenshot. The list text starts 12px past the bar's room, as it did past the border,
@@ -461,6 +461,7 @@ describe('the stylesheet', () => {
       '.grid-event, .grid-event-backdrop { --calendar-card-grid-text-start: calc(6px + var(--calendar-card-line-width-vertical)) }',
       '.month-container { --calendar-card-month-text-start: calc(5px + var(--calendar-card-line-width-vertical)) }',
       '.month-day-list-more { padding-inline: calc(12px + var(--calendar-card-line-width-vertical)) 12px }',
+      '.summary-line > .summary-snippet { padding-inline: calc(var(--calendar-card-line-width-vertical) + 6px) 3px }',
     ]);
   });
 

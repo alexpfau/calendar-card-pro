@@ -57,6 +57,7 @@ export function fillsCard(
  * @param form - The form a month draws, or a List whose days may run in columns
  * @param holdsSlot - Whether a Sections dashboard gives the card a slot of its own
  * @param compact - Whether a List card is drawn compact, folded rather than expanded
+ * @param monthBeside - Whether a month draws its Day List beside its weeks
  * @returns The declarations to write on `ha-card`
  */
 export function cardSizeStyle(
@@ -65,9 +66,10 @@ export function cardSizeStyle(
   form: ViewConfig.MonthCardForm,
   holdsSlot: boolean,
   compact = false,
+  monthBeside = false,
 ): Record<string, string> {
   if (holdsSlot) return view === 'month' ? {} : { ...FILL_CARD };
-  if (view === 'month') return monthCardStyle(config, form);
+  if (view === 'month') return monthCardStyle(config, form, monthBeside);
 
   const { height, max } =
     compact && ViewConfig.viewAppliesCompactLimits(view)

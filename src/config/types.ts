@@ -98,6 +98,24 @@ export interface Config {
     readonly dayLine: Readonly<Record<'list' | 'column', boolean>>;
     readonly scale: number;
   };
+  /**
+   * Set by the card, never written: how many of Grid's lanes the calendar filter leaves, which take
+   * room in each day (`ViewConfig.laneFit`). Absent where Grid draws no lanes.
+   */
+  readonly _gridLanes?: number;
+  /**
+   * Set by the card for what its mode menu adds, never written (`config/v8/shown.ts`): the views a
+   * pick there can reach beyond the switcher's, the days and weeks to load for them, and the most
+   * days a view draws at once, whatever fits.
+   */
+  readonly _shown?: {
+    readonly reach?: ReadonlyArray<EffectiveView>;
+    readonly days?: number;
+    readonly weeks?: number;
+    /** Whether whole months are loaded beside the weeks. */
+    readonly wholeMonth?: boolean;
+    readonly atMost?: Readonly<Partial<Record<EffectiveView, number>>>;
+  };
   event_type: EventType;
   language?: string;
 
@@ -383,7 +401,7 @@ export interface Config {
   refresh_on_navigate: boolean;
 
   // List view
-  list?: ListBlock;
+  list?: ListBlock & SummaryBlock;
 
   // Column view
   column?: ColumnOverrides;
@@ -725,6 +743,18 @@ export interface ListBlock extends ListOverrides {
   columns?: ListColumns;
   /** The card's height while it draws one column. */
   narrow_card_height?: string;
+}
+
+/** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
+export type SummaryLines = 0 | 1 | 2 | 3;
+
+/**
+ * What `config/v8/runtime.ts` hands List in its block beside that, where Agenda is drawn as its
+ * Summary: that it is, and `agenda.summary.lines`. No card in an older shape writes them.
+ */
+export interface SummaryBlock {
+  mode?: 'summary';
+  lines?: SummaryLines;
 }
 
 /**
@@ -2717,9 +2747,9 @@ export interface Translations {
    * "{duration} kvar") or the event as the subject ("termina en {duration}").
    */
   timeLeft: string;
-  /** The header toolbar's view switcher, one name per view. */
+  /** The header toolbar's view switcher, one name per layout; `viewList` names Agenda's List. */
+  viewAgenda: string;
   viewList: string;
-  viewColumns: string;
   viewGrid: string;
   viewMonth: string;
   /**
@@ -2737,6 +2767,54 @@ export interface Translations {
    * "Layout: {view}", "Layout: Month".
    */
   layoutCurrent: string;
+  /**
+   * The modes a layout is drawn in, on the button beside the date and in its menu
+   * (`config/v8/modes.ts`), where a phone's heading row has room for a short word alone.
+   */
+  modeDayCards: string;
+  modeDay: string;
+  /** Grid's mode for more than one day, said before the number: "Several Days, 5 Days". */
+  modeSeveral: string;
+  /**
+   * The same with its number, a form per plural category the language needs from 1 to 31, by its
+   * CLDR name: `one=1 Day|other={count} Days` (`intl-locales.ts` › `countedText`).
+   */
+  modeDays: string;
+  modeFullMonth: string;
+  modeWeeks: string;
+  /** Weeks with their number, 1 to 6, written as {@link modeDays}. */
+  modeWeekCount: string;
+  /** Month's small month with a day's list. */
+  modeDayList: string;
+  /** What each mode shows, in a line under its name. */
+  lineList: string;
+  lineDayCards: string;
+  lineDay: string;
+  lineDays: string;
+  /** Under several days where the card has room for one. */
+  lineOneDay: string;
+  lineFullMonth: string;
+  lineWeeks: string;
+  lineDayList: string;
+  /** The menu's switch for a lane per person. */
+  lanes: string;
+  /** Before the number of days in the menu, and the button that goes back to the author's. */
+  days: string;
+  auto: string;
+  /** The same written out, for assistive technology: "Days, 5, Automatic". */
+  automatic: string;
+  fewerDays: string;
+  moreDays: string;
+  fewerWeeks: string;
+  moreWeeks: string;
+  /** Under a number the card has no room for: "7 where there is room". */
+  whereRoom: string;
+  /** The menu's last line, naming the modes left out at this width, `{modes}` joined by commas. */
+  widerCard: string;
+  /** The same for a mode the card is too low for. */
+  tallerCard: string;
+  /** The button's name for assistive technology: "Mode: Day Cards". */
+  modeNow: string;
   /**
    * The name and tooltip of the toolbar's button that opens the card full size
    * (`toolbar.overlay`), and of a button of the configuration's own that does with no name of its
@@ -2762,6 +2840,17 @@ export interface Translations {
    */
   eventCount: string;
   eventCountOne: string;
+  /**
+   * How many items of a day in Agenda's Summary have ended, where that is all its line says, with
+   * `{count}` where the number goes. It reads for every number, as Polish does with
+   * "Zakończone: {count}".
+   */
+  dayEnded: string;
+  /**
+   * How many events and to-dos a day of the Summary holds, two at least, on a line too narrow for
+   * any of them, in a form that reads for each of those numbers.
+   */
+  itemCount: string;
   /**
    * The calendar filter's button while its chips scroll, with `{count}` where the number of
    * calendars and lists it lists goes ("Calendar filter, 10 calendars"). Never fewer than four,
@@ -2790,8 +2879,18 @@ export interface Translations {
   /** Under a small month too low for its day's list: that a press on a date opens it. */
   tapDate: string;
 
+  /** At the end of the Day List beside a small month: the day it goes on with, on the next page. */
+  nextDay: string;
+
+  /** From that list back to its weeks, on a button only the keyboard sees. */
+  backToMonth: string;
+
+  /** That list's own name, for assistive technology: "Days". */
+  dayList: string;
+
   /** In the name of a day's "+N more": how many of what it counts have ended, with `{count}`. */
   endedCount: string;
+
   /**
    * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
    * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where

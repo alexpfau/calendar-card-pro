@@ -1803,10 +1803,12 @@ export function groupEventsByDay(
   // dinner on Anna's and Ben's calendars is drawn in both of their lanes, each from its own
   // calendar. What every lane shares, Grid's all-day band, merges as it always has.
   const lanesOn = Lanes.lanesOn(config, effectiveView);
+  // Agenda's Summary says what is on each day, so an event is on every day it covers there.
+  const splitsEvery = effectiveView === 'list' && ViewConfig.summaryLines(config) !== undefined;
   const splitEvents = events.flatMap((event) => {
     const split = splitsForGrid
       ? Grid.splitGridEventByDay(event, referenceStart, windowEnd)
-      : processMultiDayEvents([event], config);
+      : processMultiDayEvents([event], config, splitsEvery);
     const occurrences = gridBanners?.has(event)
       ? split.map((occurrence) => ({ ...occurrence, _gridBanner: true }))
       : split;
@@ -2795,11 +2797,12 @@ export function labelsOf(entry: string | Types.EntityConfig): string[] {
 function processMultiDayEvents(
   events: Types.CalendarEventData[],
   config: Types.Config,
+  splitsEvery: boolean,
 ): Types.CalendarEventData[] {
   const result: Types.CalendarEventData[] = [];
 
   for (const event of events) {
-    if (!shouldSplitEvent(event, config)) {
+    if (!splitsEvery && !shouldSplitEvent(event, config)) {
       result.push(event);
       continue;
     }

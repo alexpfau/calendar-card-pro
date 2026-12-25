@@ -176,6 +176,8 @@ export interface CalendarLegend {
   showAllLabel: string;
   hideAllLabel: string;
   onToggle: (id: string) => void;
+  /** Runs once the menu has closed, however it was. */
+  onClosed?: () => void;
   /** Shows or hides every id of a person's chip together. */
   onSetMany?: (ids: ReadonlyArray<string>, shown: boolean) => void;
   /** Opens or closes a person's split in the menu. */
@@ -915,6 +917,7 @@ export function renderLegendButton(legend: CalendarLegend, chipsDrawn = false): 
       tabindex="-1"
       aria-label=${name}
       aria-describedby="legend-scope"
+      @close=${legend.onClosed}
       @pointerdown=${stopCardGesture}
       @click=${Menu.closeOnPressOutside}
     >

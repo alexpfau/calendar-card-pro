@@ -15,6 +15,13 @@ import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as Styles from './styles';
+import {
+  type SummaryDate,
+  type SummaryDays,
+  renderSummaryCell,
+  renderSummaryDate,
+  summaryDates,
+} from './summary';
 import * as TextScale from './text-scale';
 import { type EventRun, todoLeaves } from './todo-seam';
 import * as Toolbar from './toolbar';
@@ -71,7 +78,8 @@ export function drawsEvent(
  * @param cascadeThresholdMin - As Grid lays its hours out with them (`renderGridGroupedEvents`)
  * @param overflowStripPct - The width it gives a strip
  * @param lanes - The lanes it divides them among
- * @returns True when at least one is drawn
+ * @returns True when at least one is drawn; in Agenda's Summary, when one may be, since the width
+ *   decides it after the render
  */
 export function drawsMore(
   view: Types.EffectiveView,
@@ -81,6 +89,7 @@ export function drawsMore(
   overflowStripPct?: number,
   lanes?: Parameters<typeof gridDrawsMore>[4],
 ): boolean {
+  if (view === 'list') return ViewConfig.summaryLines(config) !== undefined && days.length > 0;
   return (
     view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, overflowStripPct, lanes)
   );
@@ -1078,6 +1087,9 @@ function renderDateColumn(
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayAdd - How to draw the day's add button, or undefined while a tap on a day adds
  *   nothing
+ * @param summary - Agenda's Summary, whose day is one cell of snippets beside the date; undefined
+ *   for a List, which has a row per event
+ * @param summaryDate - How the Summary writes the day's date
  * @returns TemplateResult for the day
  */
 export function renderDay(
@@ -1090,6 +1102,8 @@ export function renderDay(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
+  summary?: SummaryDays,
+  summaryDate?: SummaryDate,
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
   // Column view carries `weekend` on its day container, so list view does too — a card-mod
@@ -1099,7 +1113,8 @@ export function renderDay(
 
   const daySeparator = renderDaySeparator(config, prevDay, boundaryInfo);
 
-  const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
+  const dayLabelId =
+    eventsTappable || dayAdd || summary ? Activation.dayLabelId(day.timestamp) : undefined;
   const eventGap = ViewConfig.hasEventGap(config);
   const repeatedCountdowns = Presentation.repeatedCountdowns(day.events, config, language);
   const leaves = todoLeaves(day.todos);
@@ -1129,6 +1144,20 @@ export function renderDay(
 
     return eventGap && at > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
   };
+  // The date's cell where a day draws it apart from its first event's row.
+  const dateCell = (rows: number) =>
+    renderListDateCell(
+      day,
+      config,
+      language,
+      isToday,
+      rows,
+      summary ? undefined : weatherForecasts,
+      hass,
+      dayAdd,
+      dayLabelId,
+      summaryDate,
+    );
 
   return html`
     ${daySeparator}
@@ -1141,33 +1170,27 @@ export function renderDay(
         'past-day': isPast,
         weekend: isWeekendDay,
         'with-event-gap': eventGap,
+        ...(summary && { 'summary-day': true }),
       })}
       aria-label=${run?.date === 'again' ? goesOnName(day, language) : nothing}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
       ${
-        leaves
-          ? leaves.rows('list', day.todos, {
-              events: day.events,
-              showLabels: config.show_labels !== false,
-              scaled: TextScale.scalerFor(config),
-              event: eventRow,
-              date: (rows) =>
-                renderListDateCell(
-                  day,
-                  config,
-                  language,
-                  isToday,
-                  rows,
-                  weatherForecasts,
-                  hass,
-                  dayAdd,
-                  dayLabelId,
-                ),
-              gap: eventGap,
-              part: run,
-            })
-          : repeat(events, rowKeys(), (_event, at) => eventRow(first + at, at, events.length))
+        summary
+          ? html`<tr>
+              ${dateCell(1)}${renderSummaryCell(day, config, language, summary, rowKeys(), hass, eventsTappable)}
+            </tr>`
+          : leaves
+            ? leaves.rows('list', day.todos, {
+                events: day.events,
+                showLabels: config.show_labels !== false,
+                scaled: TextScale.scalerFor(config),
+                event: eventRow,
+                date: dateCell,
+                gap: eventGap,
+                part: run,
+              })
+            : repeat(events, rowKeys(), (_event, at) => eventRow(first + at, at, events.length))
       }
     </table>
   `;
@@ -1226,14 +1249,28 @@ function listDate(
   hass?: Types.Hass | null,
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
+  summaryDate?: SummaryDate,
 ): ListDate {
   if (day._part?.date) {
     return dateGoingOn(day, day._part.date, config, language, isToday, hass, dayAdd, dayLabelId);
   }
-  const indicator = Leaves.renderTodayIndicator(config, isToday);
+  const indicator = summaryDate ? nothing : Leaves.renderTodayIndicator(config, isToday);
   const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
+  const parts = renderDateColumn(
+    new Date(day.timestamp),
+    config,
+    language,
+    isToday,
+    weatherForecasts,
+    hass,
+  );
   const date = renderDayAddButton(
-    renderDateColumn(new Date(day.timestamp), config, language, isToday, weatherForecasts, hass),
+    summaryDate
+      ? renderSummaryDate(
+          html`${parts}${Leaves.renderTodayIndicator(config, isToday, 'inline')}`,
+          summaryDate,
+        )
+      : parts,
     day.timestamp,
     dayAdd,
     dayLabelId,
@@ -1427,11 +1464,22 @@ function renderListDateCell(
   hass?: Types.Hass | null,
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
+  summaryDate?: SummaryDate,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const rowSpan = ViewConfig.hasEventGap(config) ? rows * 2 - 1 : rows;
-  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
+  const date = listDate(
+    day,
+    config,
+    language,
+    isToday,
+    weatherForecasts,
+    hass,
+    dayAdd,
+    dayLabelId,
+    summaryDate,
+  );
   // The same text as `renderEvent`'s date cell, which its whitespace is part of.
   // prettier-ignore
   return html`
@@ -1991,8 +2039,10 @@ export function renderGroupedEvents(
   dayAdd?: Activation.DayAddButtons,
   headingMonth?: Date,
   lanes?: ListLanes,
+  summary?: SummaryDays,
 ): TemplateResult {
   const laneHeads = lanes && lanes.heads.length > 0 ? lanes.heads : undefined;
+  const dates = summary && summaryDates(days, config, language, headingMonth);
   const body = html`
     ${days.map((day, index) => {
       const { separator, prevDay, boundaryInfo } = listDayLead(
@@ -2031,6 +2081,8 @@ export function renderGroupedEvents(
                 hass,
                 eventsTappable,
                 dayAdd,
+                summary,
+                dates?.[index],
               )
         }
       `;

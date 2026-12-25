@@ -17,6 +17,7 @@ import { declarations } from './helpers/css-declarations';
 import { pressDaySpace } from './helpers/day-space';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
 import { headingDatePicker } from './helpers/heading-date-picker';
+import { pickView } from './helpers/pick-view';
 import { dueRow, dueWords } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -1002,8 +1003,8 @@ describe('the add form shared with a to-do', () => {
       await settle([card]);
       return last().dialogParams.shared!.mode;
     };
-    const switchTo = async (view: string) => {
-      await press(card, `.view-switcher-segment[data-view="${view}"]`);
+    const switchTo = async (view: Types.EffectiveView) => {
+      await pickView(card, view);
       await settle([card]);
     };
     /** Saves one through the form, switched to a mode first where it opened on the other. */

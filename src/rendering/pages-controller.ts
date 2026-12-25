@@ -479,6 +479,30 @@ export class PagesController {
     };
   }
 
+  /** The dates a page covers, in the card's language, as the heading's tooltip has them. */
+  rangeShown(now: Date = new Date()): string {
+    return Paging.rangeLabel(
+      this.pageRange(this.pageRequested, now),
+      this._host.effectiveLanguage(),
+      now,
+    );
+  }
+
+  /**
+   * The day this page opens as one day: the date in view, or at home the one day home would show,
+   * today where its days hold it.
+   *
+   * @param now - The current moment
+   * @returns The day, at its first moment
+   */
+  dayForOneDay(now: Date = new Date()): Date {
+    const day = this.dateInView(now);
+    if (day !== null) return day;
+    return this.turnsByWeek
+      ? Paging.homeWeekPage(this.weekWindow(now), 1, now).start
+      : Paging.homeRange(this.homeWindowStart(now), this.viewDays, 1, now).start;
+  }
+
   /**
    * The date navigation, when the configuration asks for it.
    *
@@ -733,12 +757,33 @@ export class PagesController {
    * is due or missing. Home after a calendar changed while the card was away is fetched.
    */
   loadPage(): void {
+    this.dropLoadSoon();
     if (this.pageRequested === null && this._host.homeStale()) {
       this._host.setHomeStale(false);
       this._host.updateEvents('network');
       return;
     }
     this._host.updateEvents('page');
+  }
+
+  private _loadSoon?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Loads the page once no press has asked for another number of days for a moment. As a whole and
+   * past the cache: what was loaded for this number earlier may hold an event deleted since.
+   */
+  loadPageSoon(): void {
+    this.dropLoadSoon();
+    this._loadSoon = setTimeout(() => {
+      if (this.pageRequested === null) this._host.setHomeStale(false);
+      this._host.updateEvents('network');
+    }, Constants.TIMING.COUNT_LOAD_DELAY);
+  }
+
+  /** Forgets that load: another reads the same configuration, or the card left the page. */
+  dropLoadSoon(): void {
+    clearTimeout(this._loadSoon);
+    this._loadSoon = undefined;
   }
 
   /**

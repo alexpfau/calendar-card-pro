@@ -215,6 +215,8 @@ describe('the rewrite', () => {
       // An avatar whose picture failed to load, which shows its letters instead.
       'data-avatar-failed',
       // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
+      // How the mode button is drawn: its word, a shorter one or a pictogram.
+      'data-form',
       // What an item the last line of a short month's day ends with is drawn beside.
       'data-ends',
       'data-given',
@@ -224,6 +226,8 @@ describe('the rewrite', () => {
       // The sidebar's line naming a list with something overdue further down (backlog item 912).
       'data-ahead',
       'data-at',
+      // A Summary's line that gives up its trips' days or its times for a title (backlog item 769).
+      'data-bare',
       'data-block-key',
       'data-can-add',
       // How many avatars overlap in a list avatar's place, for a wrapped title's indent (849).
@@ -250,11 +254,15 @@ describe('the rewrite', () => {
       'data-info-held',
       // A row the keyboard's focus left, which takes its (i) away without motion (DESIGN A35).
       'data-info-still',
+      // A Summary's count that stands in its snippets' place.
+      'data-instead',
       'data-label-failed',
       'data-lanes-before',
       // An event a drag carries in Grid, drawn over the now line.
       'data-lifted',
       'data-list-head',
+      // On a Summary's line while its snippets are measured.
+      'data-measured',
       'data-month',
       'data-move-origin',
       'data-narrow',
@@ -284,6 +292,8 @@ describe('the rewrite', () => {
       'data-week',
       'dir',
       'disabled',
+      // What a Summary's lines have no room for.
+      'hidden',
       'in-overlay',
       'open',
       'role',

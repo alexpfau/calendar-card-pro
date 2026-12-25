@@ -21,6 +21,9 @@ import * as Visibility from '../utils/visibility';
 /** No lanes: the layout on screen draws none (`lanesDrawn`). */
 const NO_LANES: ReadonlyArray<Lanes.Lane> = Object.freeze([]);
 
+/** Nobody hidden. */
+const NONE_HIDDEN: ReadonlySet<string> = new Set();
+
 /**
  * The lists that make a lane their own, without those the viewer's visibility conditions hide, so
  * a lane of a hidden list's own takes no room and is not drawn (backlog item 671).
@@ -90,6 +93,14 @@ export class LanesController {
     lanes: ReadonlyArray<Lanes.Lane>;
   } | null = null;
 
+  /** The room Grid's lanes were last counted (`gridLanesFitted`), and from what. */
+  private _gridLanesCache: {
+    config: Types.Config;
+    visibility: Visibility.EntryVerdicts;
+    hidden: ReadonlySet<string>;
+    count: number;
+  } | null = null;
+
   /**
    * How the list drew its lanes last (`listLaneMode`), which its next fit holds against, as a
    * day-column view's holds against its columns on screen.
@@ -156,7 +167,7 @@ export class LanesController {
     if (!Lanes.lanesOn(config, view)) return NO_LANES;
 
     const visibility = this._host.visibility();
-    const hidden = this._laneHiddenIds;
+    const hidden = this._laneHiddenIds(view);
     const cache = this._shownLanesCache;
     if (
       cache &&
@@ -168,11 +179,23 @@ export class LanesController {
       return cache.lanes;
     }
 
+    const lanes = this._lanesOf(config, view, hidden);
+    this._shownLanesCache = { config, view, visibility, hidden, lanes };
+    return lanes;
+  }
+
+  /** The lanes a layout with lanes on draws for this viewer, less those a set of ids leaves out. */
+  private _lanesOf(
+    config: Types.Config,
+    view: Types.EffectiveView,
+    hidden: ReadonlySet<string>,
+  ): ReadonlyArray<Lanes.Lane> {
+    const visibility = this._host.visibility();
     const entities =
       visibility.hidden.size === 0
         ? config.entities
         : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility));
-    const lanes = Lanes.shownLanes(
+    return Lanes.shownLanes(
       Lanes.laneUniverse(
         {
           ...config,
@@ -184,8 +207,41 @@ export class LanesController {
       hidden,
       this._identityLaneLists(visibility.lists),
     );
-    this._shownLanesCache = { config, view, visibility, hidden, lanes };
-    return lanes;
+  }
+
+  /**
+   * How many lanes Grid would draw for this viewer with its lanes on, whoever the calendar filter
+   * hides: what decides whether there is anything to switch.
+   */
+  get gridLanesToHave(): number {
+    const config = { ...this._gridConfig, lanes: true };
+    return this._lanesOf(config, 'grid', NONE_HIDDEN).length;
+  }
+
+  /**
+   * How many lanes Grid gives room in each day: those it draws with the calendar filter, one at
+   * least, so hiding someone brings days back. Held while the filter's menu is open, where someone
+   * may still be choosing, and counted anew once it closes. Null where Grid draws no lanes.
+   *
+   * @param held - Whether to keep the last count
+   */
+  gridLanesFitted(held: boolean): number | null {
+    const config = this._gridConfig;
+    if (!Lanes.lanesOn(config, 'grid')) return null;
+    const visibility = this._host.visibility();
+    const hidden = this._laneHiddenIds('grid');
+    const cache = this._gridLanesCache;
+    if (cache && cache.config === this._host.config() && cache.visibility === visibility) {
+      if (held || cache.hidden === hidden) return cache.count;
+    }
+    const count = Math.max(1, this._lanesOf(config, 'grid', hidden).length);
+    this._gridLanesCache = { config: this._host.config(), visibility, hidden, count };
+    return count;
+  }
+
+  /** The configuration as Grid reads it, whichever layout is on screen. */
+  private get _gridConfig(): Types.Config {
+    return ViewConfig.resolveEffectiveConfig(this._host.config(), 'grid');
   }
 
   /**
@@ -223,12 +279,14 @@ export class LanesController {
    * `hide_when_empty` takes off while they hold no open to-do (#1365), so a lane of an empty
    * list's own takes no room. The legend's own set where no list is taken off, which a card
    * without lists always is, and the same set while neither moved.
+   *
+   * @param view - The layout the lanes are for
    */
-  private get _laneHiddenIds(): ReadonlySet<string> {
+  private _laneHiddenIds(view: Types.EffectiveView): ReadonlySet<string> {
     const hidden = this._host.drawnHidden();
-    const veiled = this._host
-      .todos()
-      ?.veiledLists?.(this._host.todoHost(), this._host.effectiveView());
+    // Asked on a card that has lists alone: asking holds them.
+    if (this._host.todoSetup().kind === 'none') return hidden;
+    const veiled = this._host.todos()?.veiledLists?.(this._host.todoHost(), view);
     if (!veiled?.size) return hidden;
     const cache = this._laneHiddenCache;
     if (cache?.hidden === hidden && cache.veiled === veiled) return cache.ids;

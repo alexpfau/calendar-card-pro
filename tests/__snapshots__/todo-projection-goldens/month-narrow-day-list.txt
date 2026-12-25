@@ -3,6 +3,7 @@
 ## region
 <div class="content-container">
   #comment "?lit$#$"
+  #comment "?lit$#$"
   #text "\n    "
   <div role="grid" class=" month-container month-narrow " lang="en" aria-label="June 2026" style="--calendar-card-month-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
     #text "\n      "
@@ -734,7 +735,7 @@
       #text "\n    "
     #comment ""
     #text "\n    "
-  #text "\n    "
+  #text "\n  "
   #comment "?lit$#$"
   #comment "?lit$#$"
   <div class="month-day-list" style="--calendar-card-description-max-lines: 1; --calendar-card-title-max-lines: 1; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-time-max-lines: 1; --calendar-card-location-max-lines: 1; --calendar-card-title-display: -webkit-box; --calendar-card-time-display: -webkit-box; --calendar-card-title-overflow: hidden; --calendar-card-time-overflow: hidden; --calendar-card-location-overflow: hidden; --calendar-card-description-overflow: hidden; --calendar-card-title-ink-room: 0.375em; --calendar-card-time-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-summary-end-margin: 0.2em; --calendar-card-title-end-margin: 2px; --calendar-card-weather-event-max-lines: 1; --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-month-list-min: 72px;">
@@ -1237,5 +1238,5 @@
       #text "\n    "
     #text "\n  "
   #comment "?"
-  #text "\n  "
+  #comment "?"
 # lists that project nothing: the same, its style attributes read as declarations

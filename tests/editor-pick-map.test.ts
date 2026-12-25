@@ -252,6 +252,8 @@ describe('Pick From Preview part map', () => {
     }> = [
       { view: 'list' },
       { view: 'list', overrides: { show_week_numbers: null } },
+      // List as Agenda's Summary, each day in short lines (backlog item 769).
+      { view: 'list', overrides: { agenda: { mode: 'summary' } } },
       // Each with Calendar Lanes on, which List draws as a column and Columns as a row per lane.
       { view: 'list', overrides: { lanes: true } },
       { view: 'column', overrides: { lanes: true } },
@@ -296,7 +298,7 @@ describe('Pick From Preview part map', () => {
       }
       card.remove();
     }
-    // The denominator: eleven renders of four layouts drew a card worth checking.
+    // The denominator: twelve renders of four layouts drew a card worth checking.
     expect(elements).toBeGreaterThan(300);
     // Each selector of a group on its own, so one gone stale beside a live one still fails.
     expect(
@@ -309,12 +311,26 @@ describe('Pick From Preview part map', () => {
     // lands its pieces on what holds it, and a new piece inside a part arrives unannounced, and
     // either changes this table.
     expect([...absorbed].sort()).toEqual([
+      // The mode button beside the date, and what its menu holds.
+      '.card-toolbar ⊃ button.mode-control.mode-auto',
+      '.card-toolbar ⊃ div.mode-rule',
+      '.card-toolbar ⊃ span',
+      '.card-toolbar ⊃ span.custom-menu-label',
+      '.card-toolbar ⊃ span.layout-menu-page',
+      '.card-toolbar ⊃ span.layout-menu-surface',
+      '.card-toolbar ⊃ span.mode-count-name',
+      '.card-toolbar ⊃ span.mode-count-value',
+      '.card-toolbar ⊃ span.mode-line',
+      '.card-toolbar ⊃ span.mode-switch-track',
       '.card-toolbar ⊃ span.toolbar-month-cap',
       '.card-toolbar ⊃ span.toolbar-month-name',
       '.card-toolbar ⊃ span.toolbar-range-text',
+      '.card-toolbar ⊃ svg.layout-menu-check',
+      '.card-toolbar ⊃ svg.mode-button-caret',
       '.card-toolbar ⊃ svg.toolbar-button-icon',
       '.card-toolbar ⊃ svg.toolbar-button-icon.date-navigation-direction',
       '.card-toolbar ⊃ svg.toolbar-month-icon',
+      '.card-toolbar ⊃ svg.view-switcher-icon',
       '.column-day-header ⊃ div.day',
       '.column-day-header ⊃ div.month',
       '.column-day-header ⊃ div.weekday',
@@ -381,15 +397,16 @@ describe('Pick From Preview part map', () => {
       '.month-weekdays ⊃ div.month-weekday.weekend',
       '.progress-bar ⊃ div.progress-bar-filled',
       '.separator-cell ⊃ div.separator-line',
+      '.summary-snippet .month-line-time ⊃ span.summary-clock',
       '.time ⊃ ha-icon',
       '.time ⊃ span',
       '.time ⊃ span.time-end',
       '.time-countdown ⊃ span.time-countdown-words',
       '.time-left ⊃ span.time-countdown-words',
       '.today-indicator-container ⊃ ha-icon.today-indicator.dot',
+      '.view-switcher ⊃ span.toolbar-button-label',
       '.view-switcher ⊃ span.view-switcher-probe',
       '.view-switcher ⊃ span.view-switcher-probe.view-switcher-page',
-      '.view-switcher ⊃ svg.view-switcher-icon',
       // The collapsed switcher: its button's pictogram and caret, and its menu's rows and frame.
       '.view-switcher-collapsed ⊃ span.layout-menu-label',
       '.view-switcher-collapsed ⊃ span.layout-menu-page',
@@ -440,6 +457,8 @@ describe('Pick From Preview part map', () => {
       '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
       '.lane-rule separators:lane_separator_width',
       '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',
+      '.summary-snippet .month-line-title events:event_font_size',
+      '.summary-snippet .month-line-time, .summary-day-of events:time_font_size',
       '.month-line-title, .month-bar .grid-banner-title layout:month.cell_event_font_size',
       '.event-title, .grid-banner-title events:event_font_size',
       '.time-left events:show_time_left',
