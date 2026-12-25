@@ -1109,6 +1109,38 @@ describe('what a pick and the card do around an open search', () => {
     expect($(card, '.search-ring')?.textContent).toContain('Water polo');
   });
 
+  describe('what a pick opens to show its result', () => {
+    const SIDEBAR = {
+      toolbar: { ...LIST_CARD.toolbar, view_switcher_layouts: ['list', 'month'] },
+      todos: { sidebar: 'closed', sidebar_mode: 'today' },
+    };
+    it.each([
+      ['the To-dos view', {}, 'list', 'milk', '.todo-view-surface'],
+      ['the calendar', {}, 'todos', 'polo', '.search-ring'],
+      ['the sidebar in Lists', SIDEBAR, 'list', 'milk', '.todo-sb .todo-search-ring'],
+    ])('is not remembered: %s', async (_place, over, from, term, shows) => {
+      const card = await mount({ ...LIST_CARD, ...over }, home());
+      if (from === 'todos') await press(card, '[data-view="todos"]');
+      const remembered = () =>
+        Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at)!)
+          .sort()
+          .map((key) => [key, localStorage.getItem(key)]);
+      const before = remembered();
+      expect($(card, shows)).toBeNull();
+      const opened = await openSearch(card);
+      opened.params.source.pick(opened.params.source.find(term).groups[0].hits[0].row.id);
+      opened.gone();
+      await afterClose(card);
+      expect($(card, shows)).not.toBeNull();
+      expect(remembered()).toEqual(before);
+
+      // The sidebar's own button is a choice, as ever.
+      if (from === 'todos') return;
+      await press(card, '.todos-button');
+      expect(remembered()).not.toEqual(before);
+    });
+  });
+
   it('says a picked to-do is gone, and opens nothing, where it went while the panel closed', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

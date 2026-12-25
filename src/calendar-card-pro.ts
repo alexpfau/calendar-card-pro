@@ -2642,6 +2642,22 @@ class CalendarCardPro extends LitElement {
   /** The to-do a search picked, revealed once the panel has gone (`_searchGone`). */
   private _searchTodoPick: Search.SearchRow | null = null;
 
+  /**
+   * Whether the card is opening a picked result's place, the calendar, the To-dos view or the
+   * sidebar: found, not chosen, so the card starts where it did the next time (`_storeTodoChoice`).
+   */
+  private _finding = false;
+
+  /** Runs what opens a picked result's place. */
+  private _find(open: () => void): void {
+    this._finding = true;
+    try {
+      open();
+    } finally {
+      this._finding = false;
+    }
+  }
+
   /** Stops watching for what lets a pick go before it is shown (`watchPick`). */
   private _pickWatch?: () => void;
 
@@ -3315,13 +3331,13 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Records a viewer's to-do choice on this device; never while the card is edited or in the
-   * overlay, which remembers nothing.
+   * overlay, which remembers nothing, nor for what a search opens to show its result.
    *
    * @param patch - The members to change
    * @returns Whether storage took it
    */
   private _storeTodoChoice(patch: TodoChoice.TodoChoice): boolean {
-    if (this._choosing === null || this._isBeingEdited) return false;
+    if (this._choosing === null || this._isBeingEdited || this._finding) return false;
     return this._kept(
       DeviceChoices.rememberTodos(this._choosing, patch, { narrow: this._modes.startsNarrow }),
     );
@@ -12136,7 +12152,7 @@ class CalendarCardPro extends LitElement {
     }
     // From the To-dos view, an event is found on the calendar: the layout last shown, else the
     // starting one, paged to its day and ringed as in a layout (backlog item 673).
-    if (this._showsTodos) this._showTodos(false);
+    if (this._showsTodos) this._find(() => this._showTodos(false));
     this._pickSearchDay(row.day);
     this._searchRing = {
       target: row.target,
@@ -12257,7 +12273,7 @@ class CalendarCardPro extends LitElement {
         if (todo) {
           // `todos.js` watches the same way from here on.
           this._pickWatch?.();
-          this._todos?.revealSearchTodo?.(this._todoHost, todo);
+          this._find(() => this._todos?.revealSearchTodo?.(this._todoHost, todo));
         }
         this.requestUpdate();
       }),

@@ -714,7 +714,8 @@ presses it.
 What someone chooses on the card, the layout and
 [how it is drawn](#choosing-how-a-layout-is-drawn), what the filter hides, Only and the
 [to-do sidebar](/features/todos#the-sidebar), is remembered in that browser. Other devices don't
-see it, and your YAML never changes.
+see it, and your YAML never changes. What a search opens to show its result, the To-dos view or the
+sidebar for example, is not a choice: the next time, the card starts where it did.
 
 **Editing the card keeps these choices.** Give the card a new title, add a calendar or change a
 color, and the wall tablet still shows the layout someone picked on it. Only a choice about the
