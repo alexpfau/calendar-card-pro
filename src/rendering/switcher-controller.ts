@@ -9,7 +9,7 @@ import * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import type * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
-import { LAYOUT_OF } from '../config/v8/modes';
+import { LAYOUT_OF, type PickableMode } from '../config/v8/modes';
 import type { Layout, View } from '../config/v8/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
@@ -40,8 +40,13 @@ export interface SwitcherHost {
   /** Remembers the layout picked, where the card remembers anything. */
   keepView(view: Types.EffectiveView): void;
   measuredWidthPx(): number | null;
-  /** Notes which of a layout's modes a view is, for the way back to it. */
-  noteView(view: Types.EffectiveView): void;
+  /**
+   * Notes which of a layout's modes a view is, or was picked as, for the way back to it, and says
+   * whether that changed.
+   */
+  noteView(view: Types.EffectiveView, mode?: PickableMode): boolean;
+  /** Has the card draw with what was picked. */
+  settleShown(): void;
   /** Whether viewers can bring a view on screen. */
   offersView(view: Types.EffectiveView): boolean;
   /** "2 overdue", where no other part of the card says so. */
@@ -284,11 +289,13 @@ export class SwitcherController {
    *
    * @param view - The view picked
    * @param side - Where its horizontal segment sits, absent on a menu pick
+   * @param mode - Which of the view's modes a menu pick is, where it draws two
    */
-  chooseLayout(view: Types.SwitcherEntry, side?: SwitchSide): void {
+  chooseLayout(view: Types.SwitcherEntry, side?: SwitchSide, mode?: PickableMode): void {
     if (this._host.isBeingEdited()) {
       if (this._host.previewCanSwitch() && this._mayShow(view)) {
-        if (view !== 'todos') this._host.noteView(view);
+        if (view !== 'todos') this._host.noteView(view, mode);
+        this._host.settleShown();
         this._host.setPreviewChoice(view);
         return;
       }
@@ -316,16 +323,19 @@ export class SwitcherController {
     }
 
     const choice = view === this._host.config().view ? null : view;
+    const other = this._host.noteView(view, mode);
     this._host.keepView(view);
-    this._host.noteView(view);
-    if (choice === this._host.viewChoice() && view === this._host.layoutDrawn().view) return;
+    if (!other && choice === this._host.viewChoice() && view === this._host.layoutDrawn().view) {
+      return;
+    }
 
-    this.redraw(() => this._host.setViewChoice(choice), {
-      side,
-      dockWas,
-      fade: !fromTodos,
-      ...(openedDay && { day: openedDay }),
-    });
+    this.redraw(
+      () => {
+        this._host.setViewChoice(choice);
+        this._host.settleShown();
+      },
+      { side, dockWas, fade: !fromTodos, ...(openedDay && { day: openedDay }) },
+    );
     Logger.debug(`Switched to ${view}`);
   }
 

@@ -15,6 +15,7 @@
   "viewTodos": "Завдання",
   "layout": "Макет",
   "layoutCurrent": "Макет: {view}",
+  "modeSummary": "Зведення",
   "modeDayCards": "Картки днів",
   "modeDay": "День",
   "modeSeveral": "Кілька днів",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one={count} тиждень|few={count} тижні|other={count} тижнів",
   "modeDayList": "Список дня",
   "lineList": "Події за порядком",
+  "lineSummary": "Кожен день у коротких рядках",
   "lineDayCards": "Стовпець на кожен день",
   "lineDay": "Один день за годинами",
   "lineDays": "Дні поруч",
@@ -111,5 +113,7 @@
   "moreAbove": "Ще вище",
   "moreBelow": "Ще нижче",
   "moreLeft": "Ще ліворуч",
-  "moreRight": "Ще праворуч"
+  "moreRight": "Ще праворуч",
+  "dayContinues": "{day}: продовження",
+  "listColumns": "Список у стовпцях"
 }

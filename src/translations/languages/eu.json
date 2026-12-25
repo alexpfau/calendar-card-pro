@@ -23,6 +23,7 @@
   "viewTodos": "Egitekoak",
   "layout": "Antolamendua",
   "layoutCurrent": "Antolamendua: {view}",
+  "modeSummary": "Laburpena",
   "modeDayCards": "Egun-txartelak",
   "modeDay": "Eguna",
   "modeSeveral": "Hainbat egun",
@@ -32,6 +33,7 @@
   "modeWeekCount": "one=Aste 1|other={count} aste",
   "modeDayList": "Eguneko zerrenda",
   "lineList": "Gertaerak ordenan",
+  "lineSummary": "Egun bakoitza lerro laburretan",
   "lineDayCards": "Zutabe bat eguneko",
   "lineDay": "Egun bat, orduz ordu",
   "lineDays": "Egunak elkarren ondoan",
@@ -119,5 +121,7 @@
   "moreAbove": "Gehiago gorago",
   "moreBelow": "Gehiago beherago",
   "moreLeft": "Gehiago ezkerrean",
-  "moreRight": "Gehiago eskuinean"
+  "moreRight": "Gehiago eskuinean",
+  "dayContinues": "{day}: jarraitzen du",
+  "listColumns": "Zerrenda zutabeetan"
 }

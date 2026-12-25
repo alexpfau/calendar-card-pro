@@ -496,6 +496,8 @@ export interface ChoosingPlace {
    * button: a layout then opens as its author has it. What was chosen stays, for the button's return.
    */
   readonly modes?: boolean;
+  /** The mode a view is picked as, where it draws two, as the list does Agenda's Summary. */
+  readonly mode?: Mode;
 }
 
 /** The choices made in a place, by their own names. */
@@ -514,9 +516,15 @@ const configAt = ({ config }: ChoosingCard, { full }: ChoosingPlace): Raw =>
 /**
  * The layout a view stands for on a card, and the mode picked with it: undefined where the layout
  * opens in it. Agenda's alone, since no other layout has modes in views of their own.
+ *
+ * @param mode - The mode it is picked as, where the view draws two
  */
-function pickOf(config: Raw, view: Types.EffectiveView): { layout: Layout; mode?: Mode } {
-  const { layout, mode } = placeOf(config, view);
+function pickOf(
+  config: Raw,
+  view: Types.EffectiveView,
+  mode: Mode = placeOf(config, view).mode,
+): { layout: Layout; mode?: Mode } {
+  const { layout } = placeOf(config, view);
   const picked = layout === 'agenda' && mode !== layoutModes(config, layout).opens;
   return picked ? { layout, mode } : { layout };
 }
@@ -602,7 +610,10 @@ export function rememberView(
 ): boolean {
   const config = configAt(card, at);
   const twoStarts = narrowStart(config).config !== config;
-  const { layout, mode } = twoStarts ? placeOf(config, view) : pickOf(config, view);
+  const place = placeOf(config, view);
+  const { layout, mode } = twoStarts
+    ? { ...place, mode: at.mode ?? place.mode }
+    : pickOf(config, view, at.mode);
   const { under } = readStarts(config, kindOf(config));
   return rememberAt(
     card,

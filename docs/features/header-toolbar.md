@@ -184,9 +184,9 @@ does nothing, and the card shows the days it opens with.
 ## 🔀 Switching Between Layouts
 
 The view switcher lets each device show the card as Agenda, Grid or Month without editing it, so a
-wall tablet can show Grid while a phone keeps Agenda. Agenda is List or Day Cards, the Columns
-layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The switcher
-comes with the toolbar, wherever the card offers more than one layout.
+wall tablet can show Grid while a phone keeps Agenda. Agenda is List, its Summary or Day Cards, the
+Columns layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The
+switcher comes with the toolbar, wherever the card offers more than one layout.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_view_switcher.mp4#t=0.001" width="800" height="728" loop muted playsinline controls preload="auto" aria-label="Two days of a family's calendar on a tablet in Grid; a tap on Columns lays the same two days out side by side, a tap on List stacks them under their dates, and a tap on Grid brings back the time grid"></video><br>
 
@@ -299,18 +299,29 @@ On a dashboard outside edit mode, Columns and Grid follow their normal width and
 
 The mode button stands at the end of the heading row, beside the arrows, and names how the layout is
 drawn now: "List", "5 Days", "5 Days · Lanes". Press it to draw the layout another way, on this
-device only. It comes with the toolbar, and nothing has to be turned on:
+device only. It comes with the [view switcher](#switching-between-layouts), so a toolbar has it unless
+the switcher is off. `mode_button` turns it on or off by itself, here on a card without a switcher:
 
 ```yaml
 toolbar:
   show: true
+  view_switcher: false
+  mode_button: true
 ```
 
-| Layout     | What the menu offers                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| **Agenda** | **List**, events in order, or **Day Cards**, a column per day                               |
-| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile |
-| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days    |
+| Option                  | Type              | Default | Description                                                                                      |
+| ----------------------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `toolbar → mode_button` | boolean or string | `auto`  | `auto`: there while `view_switcher` is on; `true`: always there; `false`: never, switcher or not |
+
+In the visual editor it is the **Mode Button** chip beside **View Switcher**, under Card & Header ›
+Toolbar. It goes on and off with View Switcher until you press it yourself. Full-Size Settings has
+one for the card opened full size, which follows the switcher there.
+
+| Layout     | What the menu offers                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Agenda** | **List**, events in order; **[Summary](/features/summary-view)**, each day in short lines; or **Day Cards**, a column per day |
+| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile                                   |
+| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days                                      |
 
 Below the modes, a line sets how many days or weeks are drawn:
 
@@ -330,6 +341,9 @@ edit of the card only the one it is about; see
   mode has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
   is set to Weeks, whose number it then holds. A mode that needs a wider or a taller card is left out
   of the menu, whose last line names it; a pick waits until there is room.
+- **Without it the card stays as you set it:** each layout opens in its own mode, with its own number
+  of days or weeks, and what a device picked before is left out. A list under a layout's `modes` says
+  what the menu offers where there is one; it doesn't bring the button.
 - **Your place comes along.** Day opens the day in view, today where the card is at home, and the
   menu names it before you press.
 - **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes have room.

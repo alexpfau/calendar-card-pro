@@ -164,7 +164,8 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
     view === 'agenda' && layoutModes(config, 'agenda').opens === 'day_cards'
       ? 'column'
       : inWords(config, [view])[0];
-  const toolbar = omit({ ...Config.resolveToolbar(merged) }, 'switcherViews');
+  // The mode button is a control v7.3 has not.
+  const toolbar = omit({ ...Config.resolveToolbar(merged) }, 'switcherViews', 'modeButton');
   // The switcher the card draws, and Year where v8 offers it, which it doesn't draw yet.
   const drawn: Words[] = [...Config.switcherEntries(merged, todos)];
   const switcher =

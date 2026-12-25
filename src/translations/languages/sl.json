@@ -15,6 +15,7 @@
   "viewTodos": "Opravila",
   "layout": "Postavitev",
   "layoutCurrent": "Postavitev: {view}",
+  "modeSummary": "Povzetek",
   "modeDayCards": "Dnevne kartice",
   "modeDay": "Dan",
   "modeSeveral": "Več dni",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one={count} teden|two={count} tedna|few={count} tedni|other={count} tednov",
   "modeDayList": "Seznam dneva",
   "lineList": "Dogodki po vrsti",
+  "lineSummary": "Vsak dan v kratkih vrsticah",
   "lineDayCards": "Stolpec za vsak dan",
   "lineDay": "En dan po urah",
   "lineDays": "Dnevi drug ob drugem",
@@ -111,5 +113,7 @@
   "moreAbove": "Več zgoraj",
   "moreBelow": "Več spodaj",
   "moreLeft": "Več na levi",
-  "moreRight": "Več na desni"
+  "moreRight": "Več na desni",
+  "dayContinues": "{day} se nadaljuje",
+  "listColumns": "Seznam v stolpcih"
 }

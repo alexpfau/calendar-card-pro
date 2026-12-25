@@ -15,6 +15,7 @@
   "viewTodos": "Úkoly",
   "layout": "Rozložení",
   "layoutCurrent": "Rozložení: {view}",
+  "modeSummary": "Souhrn",
   "modeDayCards": "Karty dnů",
   "modeDay": "Den",
   "modeSeveral": "Více dnů",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one=1 týden|few={count} týdny|other={count} týdnů",
   "modeDayList": "Seznam dne",
   "lineList": "Události popořadě",
+  "lineSummary": "Každý den v krátkých řádcích",
   "lineDayCards": "Sloupec pro každý den",
   "lineDay": "Jeden den po hodinách",
   "lineDays": "Dny vedle sebe",
@@ -111,5 +113,7 @@
   "moreAbove": "Další nahoře",
   "moreBelow": "Další dole",
   "moreLeft": "Další vlevo",
-  "moreRight": "Další vpravo"
+  "moreRight": "Další vpravo",
+  "dayContinues": "{day} pokračuje",
+  "listColumns": "Seznam ve sloupcích"
 }

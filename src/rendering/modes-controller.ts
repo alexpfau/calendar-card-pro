@@ -147,9 +147,16 @@ export class ModesController {
     const stored = kept?.view;
     const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
     this._picks = kept?.picks ?? NO_PICKS;
-    // A choice from before the menu names Agenda's mode with the layout alone.
+    // A choice from before the menu names Agenda's mode with the layout alone. Where the mode the card
+    // opens in is drawn by the same view, it is that one.
     const { layout, mode } = view ? LAYOUT_OF[view] : {};
-    if (layout && mode && this._picks.modes?.[layout] === undefined) {
+    if (
+      this.keepsPicks &&
+      layout &&
+      mode &&
+      this._picks.modes?.[layout] === undefined &&
+      viewOf({ layout, mode: openingMode(this._authored, layout)! }) !== view
+    ) {
       this._picks = this._withMode(layout, mode, this._picks);
     }
     this._previewPicks = NO_PICKS;
@@ -261,12 +268,13 @@ export class ModesController {
   // WHAT IS PICKED
   //---------------------------------------------------------------------------
 
-  /** Whether the card draws a menu anywhere, whose picks it keeps. */
+  /**
+   * Whether the card draws a menu anywhere, whose picks it keeps: with the view switcher, unless
+   * `mode_button` says otherwise.
+   */
   get keepsPicks(): boolean {
-    return (
-      Config.resolveToolbar(this._card ?? this._host.config()).show &&
-      this._host.todoSetup().kind !== 'todo-only'
-    );
+    const { show, modeButton } = Config.resolveToolbar(this._card ?? this._host.config());
+    return show && modeButton && this._host.todoSetup().kind !== 'todo-only';
   }
 
   /** Whether the card still waits for a width to say where it starts (`narrow`). */
@@ -352,10 +360,22 @@ export class ModesController {
    * Notes the mode a view is, for the way back to its layout from another.
    *
    * @param view - The view picked
+   * @param picked - The mode it was picked as; without one, the mode the layout is in where the view
+   *   draws it
+   * @returns Whether the layout is in another mode than it was
    */
-  noteView(view: Types.EffectiveView): void {
+  noteView(view: Types.EffectiveView, picked?: PickableMode): boolean {
     const { layout, mode } = LAYOUT_OF[view];
-    if (mode !== undefined) this._keep(this._withMode(layout, mode));
+    if (mode === undefined) return false;
+    const was = modeIn(this._authored, layout, this._activePicks);
+    const now = picked ?? (this.viewIn(layout) === view ? was : undefined) ?? mode;
+    this._keep(this._withMode(layout, now));
+    return now !== was;
+  }
+
+  /** The mode a view's layout is in here, whether this device picked it or the author did. */
+  modeOf(view: Types.EffectiveView): PickableMode | undefined {
+    return modeIn(this._authored, LAYOUT_OF[view].layout, this._activePicks);
   }
 
   private _withMode(layout: Layout, mode: PickableMode, picks: Picks = this._activePicks): Picks {
@@ -393,10 +413,10 @@ export class ModesController {
   private _pickMode(mode: PickableMode): void {
     const { layout } = modeRow(mode);
     const view = viewOf({ layout, mode })!;
-    // Agenda's modes are views of their own. The one drawn may stand in for one this device asked
-    // for; a press on it asks for it.
+    // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
+    // device asked for; a press on it asks for it.
     if (LAYOUT_OF[view].mode !== undefined) {
-      this._switcher.chooseLayout(view);
+      this._switcher.chooseLayout(view, undefined, mode);
       this._say();
     } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
   }
@@ -457,6 +477,9 @@ export class ModesController {
   private get _drawnMode(): PickableMode | undefined {
     const view = this._host.effectiveView();
     const { layout, mode } = LAYOUT_OF[view];
+    if (view === 'list' && ViewConfig.summaryLines(this._host.config()) !== undefined) {
+      return 'summary';
+    }
     if (mode !== undefined) return mode;
     if (view === 'grid') return modeIn(this._authored, layout, this._activePicks);
     return this._month.drawnMode;
@@ -745,7 +768,7 @@ export class ModesController {
         () => `${this._spoken(drawn)}${laned ? words.separator + words.lanes : ''}`,
       ),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
-      alone: Config.resolveToolbar(this._card).viewSwitcher,
+      alone: true,
       rows: drawable.length < 2 ? [] : drawable.map((mode) => this._row(mode, mode === drawn)),
       ...(count && { count }),
       ...(lanes && { lanes }),

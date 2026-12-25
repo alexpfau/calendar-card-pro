@@ -2229,6 +2229,7 @@ describe('the renderers’ and the popover’s seams', () => {
       mark('summary', todos),
     ],
     inLane: (_todos, lane, lanes) => lane === lanes[0],
+    rowAt: (_todos, events, row) => (row < events.length ? row : undefined),
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
@@ -2679,8 +2680,11 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
           decl.selectors.includes('.todo-add-pickers') && decl.property.startsWith('overscroll'),
       )?.property,
     ).toBe('overscroll-behavior-inline');
+    // Sideways, List's columns keep theirs as the pill bar does.
     expect(
-      overscroll(card).filter(([selectors]) => selectors.includes('content-container')),
+      overscroll(card.filter(({ property }) => property !== 'overscroll-behavior-x')).filter(
+        ([selectors]) => selectors.includes('content-container'),
+      ),
     ).toEqual([]);
   });
 

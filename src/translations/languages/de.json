@@ -23,6 +23,7 @@
   "viewTodos": "Aufgaben",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
+  "modeSummary": "Überblick",
   "modeDayCards": "Tageskarten",
   "modeDay": "Tag",
   "modeSeveral": "Mehrere Tage",
@@ -32,6 +33,7 @@
   "modeWeekCount": "one=1 Woche|other={count} Wochen",
   "modeDayList": "Tagesliste",
   "lineList": "Termine der Reihe nach",
+  "lineSummary": "Jeder Tag in kurzen Zeilen",
   "lineDayCards": "Eine Spalte pro Tag",
   "lineDay": "Ein Tag, Stunde für Stunde",
   "lineDays": "Tage nebeneinander",
@@ -119,5 +121,7 @@
   "moreAbove": "Weiter oben mehr",
   "moreBelow": "Weiter unten mehr",
   "moreLeft": "Links mehr",
-  "moreRight": "Rechts mehr"
+  "moreRight": "Rechts mehr",
+  "dayContinues": "{day} geht weiter",
+  "listColumns": "Liste in Spalten"
 }

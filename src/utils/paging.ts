@@ -907,6 +907,16 @@ export function dayName(date: Date, language: string): string {
   return dateFormat(language, false, true).format(utcCalendarDay(date));
 }
 
+/**
+ * Name a day in full, for assistive technology: "Tuesday, December 8", with its year in another one.
+ *
+ * @param date - The day
+ * @param language - Card language
+ * @returns The day's name
+ */
+export const longDayName = (date: Date, language: string): string =>
+  monthHeadingText(dayHeadingParts(date, language, 'long', new Date()));
+
 const nearDayWords = intlCache<string, string>();
 
 /**

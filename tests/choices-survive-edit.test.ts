@@ -426,6 +426,20 @@ describe('what the menu beside the date chose', () => {
     expect(drawn(card)).toEqual(['Mode: Several Days, 6 Days, Lanes', 6]);
   });
 
+  it('of Agenda stays its Summary, which the List draws as well', async () => {
+    let card = await measured(open([{ ...GRID, view: 'agenda' }])[0], 1400);
+    await settle();
+    await press(card, '.mode-menu [data-mode="summary"]');
+    expect(drawn(card)[0]).toBe('Mode: Summary');
+    card = await measured(open([{ ...GRID, view: 'agenda', title: 'Hall' }])[0], 1400);
+    await settle();
+    expect(drawn(card)[0]).toBe('Mode: Summary');
+    const cards = { ...GRID, view: 'agenda', title: 'Hall', agenda: { mode: 'day_cards' } };
+    card = await measured(open([cards])[0], 1400);
+    await settle();
+    expect(drawn(card)[0]).toBe('Mode: Day Cards');
+  });
+
   it('answers to the start the card had where it is narrow', async () => {
     const phone = { ...GRID, narrow: { view: 'month', below: 700 } };
     let card = await measured(open([phone])[0], 500);
