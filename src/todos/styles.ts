@@ -5710,6 +5710,42 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline: auto;
     }
 
+    /* On a Summary day's line it stands at the end, before "+N", which then follows it at the
+       line's gap: as tall as "+N" beside it, whatever size the events' text is. Where no "+N" is
+       drawn it ends the first line, before what stands under that one (summary-controller.ts). */
+    .summary-line > .todo-entry-date {
+      flex: none;
+      margin-block: 1px;
+      margin-inline-start: auto;
+      min-block-size: max(24px, 1.95em);
+      font-size: max(12px, calc(0.86 * var(--calendar-card-font-size-event)));
+    }
+    .summary-line > .todo-entry-date > .todo-entry-glyph {
+      inline-size: max(14px, 1.17em);
+      block-size: max(14px, 1.17em);
+    }
+    .summary-line > .todo-entry-date + .summary-more {
+      margin-inline-start: 0;
+    }
+    /* What stands in the snippets' place begins the line. */
+    .summary-line > .todo-entry-date + .summary-more[data-instead] {
+      order: -1;
+    }
+    .summary-line > [data-below] {
+      order: 1;
+    }
+    /* A long word for a free day wraps beside it. */
+    .summary-line:has(> .todo-entry-date) > .summary-empty {
+      flex: 1;
+      min-inline-size: 0;
+    }
+    /* Over its items the date has both beside it, where it leaves them room. */
+    .summary-day[data-stacked] .summary-line > .todo-entry-date:not([data-on-line]) {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+    }
+
     /* A Columns day's overdue entry stands beside its day number, as Grid's does. The card
        writes the entry's offset from its day's start as --calendar-card-todo-entry-inline, and
        how far the entry's bottom stands above its date's as

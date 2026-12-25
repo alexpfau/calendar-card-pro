@@ -81,6 +81,9 @@ export interface LaterElement extends HTMLElement {
 /** Marks a to-do's snippet, whose template is `todos.js`'s, among the day's. */
 export const SNIPPET_CLASS = 'summary-snippet';
 
+/** What marks today on its line, the count of its overdue to-dos, which is `todos.js`'s too. */
+export const MARK_CLASS = 'todo-entry-date';
+
 /**
  * The configuration a day's snippets are described with: an all-day event is a pill, in the style
  * the card's all-day pills have (`allday_badge_style`).
@@ -420,7 +423,8 @@ function wordsOf(
 }
 
 /**
- * A day's cell: its snippets in the day's order, its to-dos among its events, and "+N".
+ * A day's cell: its snippets in the day's order, its to-dos among its events, then today's overdue
+ * entry (`TodoLeaves.dated`) and "+N". The entry follows "3 ended", which begins the line.
  *
  * @param day - The day
  * @param config - Card configuration, resolved for List
@@ -457,6 +461,8 @@ export function renderSummaryCell(
   };
   const count =
     events.filter((event) => !event._isEmptyDay).length + ended + (leaves?.count(day.todos) ?? 0);
+  const mark = leaves?.dated(day.todos) ?? nothing;
+  const allEnded = ended > 0 && count === ended;
   return html`<td class="summary-cell">
     <div
       class="summary-line"
@@ -480,7 +486,7 @@ export function renderSummaryCell(
               event: snippet,
             })
           : repeat(short, keyOf, (_event, index) => snippet(index))
-      }${repeat(long, keyOf, (_event, index) => snippet(short.length + index))}<button
+      }${repeat(long, keyOf, (_event, index) => snippet(short.length + index))}${allEnded ? nothing : mark}<button
         class="summary-more"
         type="button"
         hidden
@@ -490,7 +496,8 @@ export function renderSummaryCell(
           summary.more(new Date(day.timestamp), ev.currentTarget as HTMLElement);
         }}
         .calendarCardDaySlot=${Activation.COVERED}
-      ></button>
+      ></button
+      >${allEnded ? mark : nothing}
     </div>
   </td>`;
 }

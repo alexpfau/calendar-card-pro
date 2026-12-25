@@ -17,7 +17,7 @@
  * it there (`_giveDays`).
  */
 
-import { type LaterElement, SNIPPET_CLASS, type SummaryLineElement } from './summary';
+import { type LaterElement, MARK_CLASS, SNIPPET_CLASS, type SummaryLineElement } from './summary';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx, pageScale } from '../utils/content-box';
@@ -48,6 +48,12 @@ type Level = (typeof LEVELS)[number];
 
 /** On a line while its snippets are measured, each as wide as what it says. */
 export const MEASURED = 'data-measured';
+
+/** On what stands under a day's first line while its mark ends that one. */
+export const BELOW = 'data-below';
+
+/** On today's mark where the date above its items leaves it no room beside "+N". */
+export const ON_LINE = 'data-on-line';
 
 /** The line beside a date below which the date goes above it, in the titles' size. */
 const LEAST_LINE_EM = 12;
@@ -81,6 +87,8 @@ interface Day {
   readonly line: SummaryLineElement;
   readonly table: HTMLElement;
   readonly more: HTMLButtonElement;
+  /** Today's overdue entry, which stands before "+N". */
+  readonly mark: HTMLElement | null;
   /** What is laid out on its lines. */
   readonly elements: ReadonlyArray<HTMLElement>;
   /** Its events, those that found room on another day included. */
@@ -124,6 +132,9 @@ export class SummaryController {
   /** Each day's line, by its date's words, the card's width and where the date stands. */
   private _lengths = new Map<string, number>();
   private _mores = new Map<string, number>();
+  private _marks = new Map<string, number>();
+  /** How wide the date of a day with a mark is. */
+  private _dates = new Map<string, number>();
   private _texts = new Map<string, number>();
   private _gap = 0;
   /** The date each event without room on its first day was given. */
@@ -212,6 +223,7 @@ export class SummaryController {
           line,
           table,
           more,
+          mark: line.querySelector<HTMLElement>(`:scope > .${MARK_CLASS}`),
           elements: but('away', 'later'),
           events: but('later').filter((element) => element.classList.contains('event')),
           own: but('later', 'came'),
@@ -305,6 +317,7 @@ export class SummaryController {
       });
     }
     writes.forEach((run) => run());
+    this._setMarks(pass, lengths);
     if (this._giveDays(pass, lengths)) this._host.requestUpdate();
   }
 
@@ -341,7 +354,7 @@ export class SummaryController {
     );
     // A day that isn't drawn has nothing on it.
     const [{ room: any }] = taken.values();
-    const free = { sizes: [], room: { ...any, beyond: false, keep: [], last: [] } };
+    const free = { sizes: [], room: { ...any, beyond: false, mark: 0, keep: [], last: [] } };
     const places = new Map<string, string>();
     for (const element of homeless) {
       const { key, days: dates } = element.calendarCardOnce!;
@@ -361,7 +374,11 @@ export class SummaryController {
   }
 
   /** What a day's snippets have to fit into. */
-  private _roomOf({ line, elements, events }: Day, length: number, pass: Pass): SummaryFit.DayRoom {
+  private _roomOf(
+    { line, table, mark, elements, events }: Day,
+    length: number,
+    pass: Pass,
+  ): SummaryFit.DayRoom {
     // What has the focus keeps its place, whoever else would come first (`placesOf`).
     const held = elements.findIndex((element) => element === pass.focused);
     const placed = (which: 'first' | 'last') =>
@@ -373,6 +390,10 @@ export class SummaryController {
       lines: pass.lines,
       beyond: (line.calendarCardSummary?.ended ?? 0) > 0,
       moreApart: this._stacked,
+      mark:
+        mark && !this._besideDate(table, mark, line, length)
+          ? (this._marks.get(saidBy(mark)) ?? 0)
+          : 0,
       keep: [...new Set([held, ...placed('first')])].filter((at) => at >= 0),
       last: placed('last').filter((at) => at >= 0),
     };
@@ -394,7 +415,8 @@ export class SummaryController {
     this._gap = computedPx(gap);
     this._known = new WeakMap();
     this._laid = new WeakMap();
-    for (const known of [this._lengths, this._mores, this._texts]) known.clear();
+    for (const known of [this._lengths, this._mores, this._marks, this._dates, this._texts])
+      known.clear();
   }
 
   /** Puts the dates beside their lines, or above them where that leaves too little of a line. */
@@ -436,8 +458,17 @@ export class SummaryController {
     this._lengths.set(key, length);
   }
 
-  /** Measures "+N" for every count of digits the days can need. */
+  /** Measures "+N" for every count of digits the days can need, and today's mark. */
   private _measureMores({ days, scale }: Pass): void {
+    for (const { mark, table } of days) {
+      if (!mark) continue;
+      const text = saidBy(mark);
+      if (!this._marks.has(text)) this._marks.set(text, lengthOf(mark, scale));
+      const date = table.querySelector('.summary-date');
+      if (date && !this._dates.has(dateSays(table))) {
+        this._dates.set(dateSays(table), lengthOf(date, scale));
+      }
+    }
     const due = new Map<string, HTMLButtonElement>();
     for (const { line, more } of days) {
       const text = widest(line);
@@ -454,6 +485,46 @@ export class SummaryController {
       more.textContent = was.text;
       more.hidden = was.hidden;
     }
+  }
+
+  /**
+   * Whether today's mark has room on the date's own line, between the date and "+N", where the dates
+   * stand above their items. Elsewhere it is on the items' first line.
+   *
+   * @param more - How wide "+N" is, as wide as it can get unless said
+   */
+  private _besideDate(
+    table: HTMLElement,
+    mark: HTMLElement,
+    line: SummaryLineElement,
+    length: number,
+    more = line.calendarCardSummary?.items ? (this._mores.get(widest(line)) ?? 0) : 0,
+  ): boolean {
+    if (!this._stacked) return false;
+    const date = this._dates.get(dateSays(table)) ?? 0;
+    const ends = [this._marks.get(saidBy(mark)) ?? 0, more].filter((width) => width > 0);
+    // Half a gap is enough between the date and what is no part of it.
+    return ends.reduce((sum, width) => sum + this._gap + width, date - this._gap / 2) <= length;
+  }
+
+  /** Puts today's mark before "+N" where both stand beside the date, at the width "+N" has there. */
+  private _setMarks({ days, scale }: Pass, lengths: ReadonlyArray<number>): void {
+    days.forEach(({ line, table, mark, more, elements }, at) => {
+      if (!mark) return;
+      let width = 0;
+      if (this._stacked && !more.hidden) {
+        const text = saidBy(more);
+        width = this._mores.get(text) ?? lengthOf(more, scale);
+        this._mores.set(text, width);
+      }
+      // "3 ended" is longer than "+3", and leaves the items' line to the mark.
+      const alone = elements.every((element) => element.hidden);
+      const beside = this._besideDate(table, mark, line, lengths[at], alone ? width : undefined);
+      const end = beside && width > 0 ? `${width + this._gap}px` : '';
+      if (mark.style.insetInlineEnd !== end) mark.style.insetInlineEnd = end;
+      const onLine = this._stacked && !beside;
+      if (mark.hasAttribute(ON_LINE) !== onLine) mark.toggleAttribute(ON_LINE, onLine);
+    });
   }
 
   /** Measures the snippets that haven't been at this level, all of them in one layout. */
@@ -600,6 +671,12 @@ function saysOf(element: HTMLElement): string {
 const titleOf = (element: HTMLElement | undefined) =>
   element?.querySelector<HTMLElement>(':scope > .month-line-title');
 
+/** What a day's date says, as far as it decides how wide it is. */
+const dateSays = (table: HTMLElement): string =>
+  `${table.querySelector('.summary-date')?.className}|${table.querySelector('.date-column')?.textContent}`;
+
+const saidBy = (element: HTMLElement): string => element.textContent ?? '';
+
 /** A day's "+N" with as many digits as it can need. */
 function widest({ calendarCardSummary: words }: SummaryLineElement): string {
   if (!words) return '';
@@ -638,18 +715,23 @@ function write(
   sizes: ReadonlyArray<Size>,
   { rows, moreAlone }: SummaryFit.DayPlan,
   cuts: ReadonlyMap<number, number>,
-  { line: length, gap }: SummaryFit.DayRoom,
+  { line: length, gap, mark, moreApart }: SummaryFit.DayRoom,
   level: Level,
   pass: Pass,
 ): HTMLElement[] {
   const { line, elements } = day;
   const placed = new Set(rows.flat().map(({ item }) => elements[item]));
+  const over = elements.filter((element) => !placed.has(element));
+  // Without "+N" on its lines the day's mark ends the first, before what stands under it.
+  const marksFirst = mark > 0 && (moreApart || !counted(day, over, pass));
   bare(line, level);
   elements.forEach((element, at) => {
     if (placed.has(element)) element.hidden = false;
     element.style.marginInlineEnd = '';
     const cut = cuts.get(at);
     titleOf(element)!.style.maxWidth = cut === undefined ? '' : `${cut}px`;
+    const below = marksFirst && !rows[0]?.some(({ item }) => item === at);
+    if (element.hasAttribute(BELOW) !== below) element.toggleAttribute(BELOW, below);
   });
   rows.forEach((row, at) => {
     // What is left of the line goes after its last snippet, so the next one starts a new line
@@ -657,26 +739,36 @@ function write(
     if (at === rows.length - 1 && !moreAlone) return;
     const used = row.reduce(
       (sum, { item }) => sum + gap + sizes[item].fixed + (cuts.get(item) ?? sizes[item].title),
-      -gap,
+      marksFirst && at === 0 ? mark : -gap,
     );
     const last = elements[row[row.length - 1].item];
     last.style.marginInlineEnd = `${Math.max(0, length - used)}px`;
   });
-  const over = elements.filter((element) => !placed.has(element));
   say(day, over, pass);
   // After "+N" has the focus of the one that had it.
   for (const element of over) element.hidden = true;
   return over;
 }
 
+/** How much a day's "+N" stands for, 0 where it isn't drawn. */
+function counted(
+  { line, elements }: Day,
+  over: ReadonlyArray<HTMLElement>,
+  { lines }: Pass,
+): number {
+  // All of a day's snippets on as many lines as they take leave nothing worth counting.
+  if (lines === 0 && elements.length > over.length) return 0;
+  return over.length + (line.calendarCardSummary?.ended ?? 0);
+}
+
 /** Says in "+N" what the lines leave out, and hands it the focus of a snippet among that. */
-function say({ line, more, elements }: Day, over: ReadonlyArray<HTMLElement>, pass: Pass): void {
-  const { focused, lines } = pass;
+function say(day: Day, over: ReadonlyArray<HTMLElement>, pass: Pass): void {
+  const { line, more, elements } = day;
+  const { focused } = pass;
   const shown = elements.filter((element) => !over.includes(element));
   const words = line.calendarCardSummary;
-  const count = over.length + (words?.ended ?? 0);
-  // All of a day's snippets on as many lines as they take leave nothing worth counting.
-  if (!words || count === 0 || (lines === 0 && shown.length > 0)) {
+  const count = counted(day, over, pass);
+  if (!words || count === 0) {
     // Its last snippet takes the focus of a "+N" the line no longer needs.
     if (more === focused) shown[shown.length - 1]?.focus({ preventScroll: true });
     if (!more.hidden) more.hidden = true;
