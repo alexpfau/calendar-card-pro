@@ -2232,6 +2232,7 @@ class CalendarCardPro extends LitElement {
       effectiveLanguage: () => this.effectiveLanguage,
       effectiveView: () => this.effectiveView,
       element: () => this,
+      dropPress: () => this._dropPress(),
       endGesture: () => this._endGesture(),
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
       cardFirstWeekday: () => this._firstDayOfWeek,
@@ -2690,7 +2691,7 @@ class CalendarCardPro extends LitElement {
       CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
       // As drawn: working it out again reads the page.
       ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
-    held: () => this._edits.withholds(),
+    held: () => this._edits.pressHeld,
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
@@ -7340,6 +7341,8 @@ class CalendarCardPro extends LitElement {
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
     this._drawPointerFeedback();
+    // Replaced, the element that captured the pointer hears nothing more of it.
+    if (this._pointerCaptureTarget?.isConnected === false) this._dropPress();
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
     if (!this.isLoading && !this.isInitialLoad) {
@@ -9223,6 +9226,7 @@ class CalendarCardPro extends LitElement {
     const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
     let onDay = false;
+    const drew = this._edits.drawingPress;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
     const scrolled = this._edits.dragScrollLeft;
     this._edits.dragScrollLeft = null;
@@ -9230,10 +9234,11 @@ class CalendarCardPro extends LitElement {
       if (this._edits.heldMove?.started) this._edits.followMove(ev.clientX, ev.clientY);
       else if (this._edits.heldDraft) this._edits.dragDraft(ev.clientX, ev.clientY);
     }
-    const move =
-      this._edits.heldMove?.started && this._edits.draftStillShown() ? this._edits.heldMove : null;
+    // Thrown away, here or by the lines above, it runs nothing else: it was never a tap.
+    if (drew && !this._edits.draftStillShown()) return;
+    const move = this._edits.heldMove?.started ? this._edits.heldMove : null;
     const moved = move ? this._edits.newShown : null;
-    const draft = this._edits.draftStillShown() ? this._edits.heldDraft : null;
+    const draft = this._edits.heldDraft;
     const drawn = draft ? this._edits.newShown : null;
     // Lifted by the hold and let go where it was, on an event whose hold runs nothing: the hold
     // was only there to lift it, so the press ends as a tap, as the same press does in every
@@ -9398,7 +9403,7 @@ class CalendarCardPro extends LitElement {
     this._edits.lifting = null;
     this._edits.endDraft();
     this._edits.endMove();
-    this._edits.pressEnded();
+    if (this.effectiveView === 'grid') this._gridRoom.released();
     this._washDay(undefined);
     this._swipe.springBackSwipe();
 
@@ -9406,6 +9411,13 @@ class CalendarCardPro extends LitElement {
       Feedback.removeHoldIndicator(this._holdIndicator);
       this._holdIndicator = null;
     }
+  }
+
+  /** Ends a press that lost its ground, with none of what it would have run, its click included. */
+  private _dropPress(): void {
+    const element = this._pointerHandedTo ?? this._pointerTapTarget?.element ?? null;
+    this._endGesture();
+    this._derivedClick = { element, deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW };
   }
 
   /**
@@ -11700,11 +11712,6 @@ class CalendarCardPro extends LitElement {
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
         ) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
-    }
-
-    if (this.effectiveView === 'grid') {
-      const shows = `${this._pages.pageShown} ${this._day.dayDrawn?.getTime()}`;
-      content = this._edits.asHeld(content, shows);
     }
 
     const toolbar = toolbarNow();

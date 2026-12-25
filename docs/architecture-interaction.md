@@ -84,10 +84,12 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   (`heldMove.left`), the press runs the event's hold, else the card's, else the tap, as on an event
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.
-- **What a press holds stays as drawn.** An hour is told by where it lies, so from pointer-down on
-  (`GridEditsController.pressBegan`) Grid's body keeps the template it drew last (`asHeld`), and what
-  arrived is drawn once the press ends (`pressEnded`). Hours that move all the same, as in a card that
-  changes its height, end the press without a write (`draftStillShown`); a scroll doesn't count.
+- **A press ends where its ground moved.** An hour is told by where it lies. So a press that may draw
+  or move remembers the days and where they and their hours stand (`GridEditsController.pressBegan`),
+  whatever is scrolled, and ends once any of it differs as it lifts, moves or lets go
+  (`draftStillShown`): nothing is written, and neither its tap nor its form runs (`_dropPress`). So
+  does a press whose capturing element left the page. The band keeps its rows and the hours their
+  scroll while a press is held (`GridRoom.released`), so fewer updates move anything.
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`GridEditsController._newEventByDay`), so it looks like the real event, inside an element the
   structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own

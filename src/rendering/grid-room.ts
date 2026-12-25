@@ -63,7 +63,7 @@ export interface GridRoomHost {
   focusLost(): boolean;
   /** Whether the events area has a height its content doesn't decide. */
   heightGiven(): boolean;
-  /** Whether what is drawn has to stay, as a press may draw or move an event. */
+  /** Whether a press may draw or move an event, which tells the hour by where it lies. */
   held(): boolean;
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
@@ -107,6 +107,9 @@ export class GridRoom {
 
   /** Whether the hours go on with the time, which takes a redraw each minute. */
   followsNow = false;
+
+  /** Whether a press kept the band from being fitted or the hours from being placed (`released`). */
+  private _waits = false;
 
   /** The "+N more" that has focus as the card is drawn, and the column it counts. */
   private _more: { readonly button: Element; readonly column: number } | null = null;
@@ -198,6 +201,14 @@ export class GridRoom {
     this._handledAt = -Infinity;
   }
 
+  /** Makes up for what a press that has ended kept from being fitted or placed. */
+  released(): void {
+    if (!this._waits || this._host.held()) return;
+    this._waits = false;
+    this.fitBand();
+    this.placeHours();
+  }
+
   /**
    * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
    * one: what a day has besides its hours is hidden only where there is no room for it, and never
@@ -209,7 +220,10 @@ export class GridRoom {
    * height, a to-do could leave for want of room, and come back for the room it left, without end.
    */
   fitBand(): void {
-    if (this._host.held()) return;
+    if (this._host.held()) {
+      this._waits = true;
+      return;
+    }
     const area = this._area;
     const band = area?.querySelector<HTMLElement>('.grid-allday-band');
     if (!area || !band) {
@@ -347,7 +361,11 @@ export class GridRoom {
       return;
     }
     const { clientHeight } = area;
-    if (clientHeight <= 0 || this._host.held()) return;
+    if (this._host.held()) {
+      this._waits = true;
+      return;
+    }
+    if (clientHeight <= 0) return;
     const day = new Date(slot.timestamp);
     const key = getLocalDateKey(day);
     const same = this._place?.key === key;

@@ -4,7 +4,7 @@
  * `interaction/grid-move.ts`, the writes made by `interaction/calendar-writes.ts`.
  */
 
-import { type TemplateResult, render as litRender } from 'lit';
+import { render as litRender } from 'lit';
 
 import * as Activation from './activation';
 import { holdEdges } from './edge-fade';
@@ -99,6 +99,12 @@ export interface NewShown {
   lane?: string;
 }
 
+/** The days a grid shows, and where they stand (`_groundNow`). */
+interface GridGround {
+  readonly days: string;
+  readonly edges: ReadonlyArray<number>;
+}
+
 /** What the edits in Grid ask of the card. */
 export interface GridEditsHost {
   activePointerId(): number | null;
@@ -115,6 +121,8 @@ export interface GridEditsHost {
   effectiveView(): Types.EffectiveView;
   /** The card itself. */
   element(): HTMLElement;
+  /** Ends the press with none of what it would have run, its click included. */
+  dropPress(): void;
   endGesture(): void;
   eventPermissions(
     event: Types.CalendarEventData,
@@ -171,14 +179,8 @@ export class GridEditsController {
    */
   pointerDraftFrom: GridDraft.DraftAnchor | null = null;
 
-  /** What Grid drew last, and for which days, until no press holds it (`asHeld`). */
-  private _drawn: { readonly shows: string; readonly content: TemplateResult } | null = null;
-
-  /** Whether something new waits for the press to end (`withholds`). */
-  private _waits = false;
-
-  /** Where the hours lay as the press began, and how tall they were (`_hoursPlace`). */
-  private _taken: { readonly top: number; readonly height: number } | null = null;
+  /** Where the grid's days stood as the active press began, if it may draw or move (`_groundNow`). */
+  private _ground: GridGround | null = null;
 
   /**
    * Begins a press that may draw or move an event.
@@ -189,67 +191,62 @@ export class GridEditsController {
   pressBegan(draftFrom: GridDraft.DraftAnchor | undefined, move: HeldMove | undefined): void {
     this.pointerDraftFrom = draftFrom ?? null;
     this.heldMove = move ?? null;
-    this._taken = this._holds ? this._hoursPlace() : null;
+    this._ground = this.pressHeld ? this._groundNow() : null;
   }
 
   /** Whether a press is on an hour or an event it may draw or move. */
-  private get _holds(): boolean {
+  get pressHeld(): boolean {
     return Boolean(this.pointerDraftFrom || this.heldMove || this.heldDraft);
   }
 
   /**
-   * Whether what is drawn has to stay as it is, which is then made up for once the press ends.
-   * An hour is told by where it lies, so all-day events that come over the hours under a hand would
-   * have it write a time nobody chose.
-   */
-  withholds(): boolean {
-    this._waits ||= this._holds;
-    return this._holds;
-  }
-
-  /**
-   * What Grid draws: the same as before while a press holds it, unless it shows other days, which
-   * end the press (`draftStillShown`).
+   * The days a grid shows, and where they and their hours stand, whatever has been scrolled. An
+   * all-day event is drawn by its day alone, so there the hours don't count.
    *
-   * @param content - What it would draw
-   * @param shows - What says which days these are
+   * @returns The days, and each one's edges in viewport pixels
    */
-  asHeld(content: TemplateResult, shows: string): TemplateResult {
-    if (this._drawn?.shows === shows && this.withholds()) return this._drawn.content;
-    this._drawn = { shows, content };
-    return content;
-  }
-
-  /** After a press, however it ended: draws what came meanwhile. */
-  pressEnded(): void {
-    if (this._waits && !this._holds) this._host.requestUpdate();
-    if (!this._holds) this._waits = false;
-  }
-
-  /**
-   * Where the hours lie, whatever has been scrolled, and how tall they are.
-   *
-   * @returns Both, in viewport pixels, or null where none are drawn
-   */
-  private _hoursPlace(): { top: number; height: number } | null {
-    const hours = this._host.renderRoot().querySelector('.grid-day-body');
-    if (!hours) return null;
-    const { top, height } = hours.getBoundingClientRect();
-    let scrolled = 0;
-    let at: Node | null = hours;
+  private _groundNow(): GridGround {
+    const bodies = [...this._host.renderRoot().querySelectorAll('.grid-day-body')];
+    let x = 0;
+    let y = 0;
+    let at: Node | null = bodies[0] ?? null;
     while (at) {
-      if (at instanceof Element) scrolled += at.scrollTop;
+      if (at instanceof Element) {
+        x += at.scrollLeft;
+        y += at.scrollTop;
+      }
       at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host ?? null;
     }
-    return { top: top + scrolled, height };
+    const hours = !this.pointerDraftFrom?.allDay;
+    const edges = bodies.flatMap((body) => {
+      const { left, width, top, height } = body.getBoundingClientRect();
+      return hours ? [left + x, width, top + y, height] : [left + x, width];
+    });
+    return { days: this._daysDrawn().join(), edges };
   }
 
-  /** Whether the hours have moved or grown since the press began, though nobody scrolled. */
-  private get _hoursMoved(): boolean {
-    if (this.heldDraft?.anchor.allDay || !this._taken) return false;
-    const now = this._hoursPlace();
-    const { top, height } = this._taken;
-    return !now || Math.abs(now.top - top) > 1 || Math.abs(now.height - height) > 1;
+  /** The days the grid has drawn, in its order. */
+  private _daysDrawn(): Array<number | string> {
+    return [...this._host.renderRoot().querySelectorAll('.grid-day-body')].map((body) => {
+      const slot = Activation.daySlotOn(body);
+      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
+    });
+  }
+
+  /**
+   * Whether the grid's days, or their hours, are not where the active press found them. A press tells
+   * the day and the hour by where they lie, so all-day events that push the hours down under it, or
+   * midnight, would have it write a time nobody chose.
+   */
+  private get _groundMoved(): boolean {
+    const was = this._ground;
+    if (!was) return false;
+    const now = this._groundNow();
+    return (
+      now.days !== was.days ||
+      now.edges.length !== was.edges.length ||
+      now.edges.some((edge, index) => Math.abs(edge - was.edges[index]) > 0.1)
+    );
   }
 
   /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
@@ -301,6 +298,12 @@ export class GridEditsController {
    * drawing it thrown away).
    */
   syncNewShown(): void {
+    this._paintShown();
+    if (this.pressHeld) this._ground ??= this._groundNow();
+  }
+
+  /** The new event's block as `syncNewShown` keeps it. */
+  private _paintShown(): void {
     const shown = this.newShown;
     // Off the grid while the form shows its to-do half, whose to-do may open a lane meanwhile: it
     // is held to the days and lanes shown again once it is back.
@@ -344,6 +347,10 @@ export class GridEditsController {
   startDraft(): void {
     const anchor = this.pointerDraftFrom;
     if (!anchor || this.heldDraft) return;
+    if (this._groundMoved) {
+      this._host.dropPress();
+      return;
+    }
     this.dropNew();
     this.heldDraft = { anchor, moved: false, under: this._host.pointerDayHit()?.element ?? null };
     this.dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
@@ -372,10 +379,6 @@ export class GridEditsController {
    * @returns A string that changes whenever any of them does
    */
   draftContext(): string {
-    const days = [...this._host.renderRoot().querySelectorAll('.grid-day-body')].map((body) => {
-      const slot = Activation.daySlotOn(body);
-      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
-    });
     // The lanes too, so hiding or regrouping one ends a press drawing or moving in it.
     const lanes = this._host
       .lanesDrawn()
@@ -387,13 +390,13 @@ export class GridEditsController {
       this._host.isBeingEdited(),
       this._host.hoursAdd(),
       lanes,
-      ...days,
+      ...this._daysDrawn(),
     ].join('|');
   }
 
   /**
-   * Whether the draft, or the event a press moves, still stands on the days the grid shows, and the
-   * hours where the press began; throws it away, and the press with it, where it does not.
+   * Whether the draft, or the event a press moves, still stands on the days the grid shows, where
+   * the press found them; throws it away, and the press with it, where it does not.
    *
    * @returns True while the draft may go on
    */
@@ -402,11 +405,11 @@ export class GridEditsController {
     if (
       (!this.heldDraft || this.drawsNewEvents) &&
       this.draftContext() === this.newShown.context &&
-      !this._hoursMoved
+      !this._groundMoved
     )
       return true;
-    Logger.debug('The days or hours an event was drawn on moved; throwing the press away');
-    this._host.endGesture();
+    Logger.debug('The days an event was drawn on are gone or moved; throwing the press away');
+    this._host.dropPress();
     return false;
   }
 
@@ -467,6 +470,8 @@ export class GridEditsController {
     // A pointer moves many times within one quarter hour; only a new span is drawn again.
     if (GridDraft.sameSpan(before, shown.times)) return;
     this.paintNew();
+    // A day or longer, it is a banner, whose own row moves the hours.
+    if (this._ground) this._ground = this._groundNow();
   }
 
   /**
@@ -724,6 +729,8 @@ export class GridEditsController {
   private _openBandForNew(open: boolean): void {
     if (open === this.bandOpenForNew) return;
     this.bandOpenForNew = open;
+    // The band's row moves the hours, so a press reads them anew once it is drawn (`syncNewShown`).
+    this._ground = null;
     this._host.requestUpdate();
   }
 
@@ -1032,6 +1039,10 @@ export class GridEditsController {
   startMove(): void {
     const move = this.heldMove;
     if (!move || move.started || this.heldDraft) return;
+    if (this._groundMoved) {
+      this._host.dropPress();
+      return;
+    }
     this.dropNew();
     move.started = true;
     this.dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
