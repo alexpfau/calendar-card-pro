@@ -1,7 +1,8 @@
 /**
- * What a reader is at where the days are drawn another way: Day Cards and the list that stands in
- * for them. The new form draws every day afresh, so the element that held focus goes, and a page of a
- * few days has other days on it than the list a reader scrolled through.
+ * What a reader is at where the days are drawn another way: Day Cards in one row, in two or fewer of
+ * them, and the list that stands in for them. The element that held focus goes, or stands for another
+ * day from then on, and a page of a few days has other days on it than the list a reader scrolled
+ * through.
  */
 
 import { dayControlOn, daySlotOn, tapTargetOn } from './activation';
@@ -10,8 +11,8 @@ import { getLocalDateKey } from '../utils/dates';
 
 /** An event a press opens (`tapTargetOn`). */
 const EVENT = '.event-interactive';
-/** A date a press opens (`dayControlOn`). */
-const DATE = '.day-add-button';
+/** A date a press opens (`dayControlOn`): one button, or the date beside one that adds an event. */
+const DATES = ['.day-add-button', '.day-opens-apart'];
 /** A day as each form draws it, with its slot on it (`daySlotOn`). */
 const DAY = '.day-table, .lane-day, .day-column';
 /** The menu the form is picked in, and a row of it. */
@@ -29,12 +30,16 @@ export interface ReadingPlaceHost {
 }
 
 interface Place {
-  /** The day, `YYYY-MM-DD`, or null where no day is drawn. */
+  /** The day, `YYYY-MM-DD`, or null where none is read. */
   readonly day: string | null;
+  /** Whether the day is to be scrolled to. */
+  readonly scrolls: boolean;
   /** What had focus, and what it stood for. */
   readonly was: Element | null;
   readonly event?: Types.CalendarEventData;
-  readonly date?: number;
+  readonly date?: string;
+  /** The button the date was on. */
+  readonly on?: string;
   readonly menu?: Element | null;
 }
 
@@ -44,36 +49,61 @@ export class ReadingPlace {
 
   private _place: Place | null = null;
 
+  /** Somebody has put focus elsewhere in the card since, which is theirs to keep. */
+  private readonly _moved = (ev: Event): void => {
+    if (this._place && ev.target !== this._place.was) this._place = { ...this._place, was: null };
+  };
+
   /**
-   * Notes the place, before another form is drawn.
+   * Notes the place, before the days are drawn another way.
    *
-   * @param form - Whether it is: false where the menu alone changes, and nothing is to be scrolled
+   * @param scrolls - Whether the new form scrolls otherwise, so the first day in view counts too
    * @returns The day being read: a search result's, what has focus's, or the first in view; null
-   *   where that is the first drawn
+   *   where that is the first drawn, or none is read
    */
-  hold(form = true): string | null {
+  hold(scrolls: boolean): string | null {
     const active = this._host.focusedInCard();
-    const event = tapTargetOn(active?.closest(EVENT))?.event;
-    const date = dayControlOn(active?.closest(DATE));
     const days = this._days();
+    const first = this._keyOf(days[0] ?? null);
+    // A width that moves again before the page is in: what is drawn is no longer what was read.
+    const owed = this._place;
+    if (owed && (!active || active === owed.was)) {
+      this._place = { ...owed, scrolls: owed.scrolls || scrolls };
+      return owed.day === first ? null : owed.day;
+    }
+    const event = tapTargetOn(active?.closest(EVENT))?.event;
+    const on = DATES.find((each) => active?.closest(each));
+    const date = on && this._dateOn(active!.closest(on)!);
     const at = active && days.find((each) => each.contains(active));
     const day =
-      this._host.ringedDay() ?? this._keyOf(at ?? null) ?? this._keyOf(this._firstInView(days));
-    this._place = { day: form ? day : null, was: active, event, date, menu: active?.closest(MENU) };
-    return day === this._keyOf(days[0] ?? null) ? null : day;
+      this._host.ringedDay() ??
+      this._keyOf(at ?? null) ??
+      (scrolls ? this._keyOf(this._firstInView(days)) : null);
+    const menu = active?.closest(MENU);
+    this._place = { day, scrolls, was: active, event, date, on, menu };
+    if (active) this._host.renderRoot().addEventListener('focusin', this._moved);
+    return day === first ? null : day;
   }
 
-  /** Gives focus back once the other form is drawn, and brings the day into view. */
+  /**
+   * Gives focus back once the days are drawn, and brings the day into view. What still has focus
+   * keeps it only where it stands for what it did; focus outside the card is never taken.
+   */
   give(): void {
     const place = this._place;
     if (!place || !this._host.pageDrawn()) return;
     this._place = null;
     const { was } = place;
     const root = this._host.renderRoot();
-    this._show(place.day);
-    if (!was || this._host.focusedInCard()) return;
+    root.removeEventListener('focusin', this._moved);
+    if (place.scrolls) this._show(place.day);
+    if (!was) return;
+    const now = this._host.focusedInCard() as HTMLElement | null;
+    const elsewhere = document.activeElement;
+    if (now ? now !== was : elsewhere && elsewhere !== document.body) return;
     const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
     if (place.menu) {
+      if (now) return;
       const rows = place.menu.isConnected
         ? [...place.menu.querySelectorAll<HTMLElement>(MENU_ROW)]
         : [];
@@ -88,13 +118,18 @@ export class ReadingPlace {
       const same = events.filter((each) => said(tapTargetOn(each)!.event) === whose);
       const start = JSON.stringify(place.event.start);
       const there = same.find((each) => JSON.stringify(tapTargetOn(each)!.event.start) === start);
-      (there ?? same[0] ?? events[0])?.focus();
+      (there ?? same[0] ?? now ?? events[0])?.focus();
     } else if (place.date !== undefined) {
-      const key = getLocalDateKey(new Date(place.date));
-      all(`.content-container ${DATE}`)
-        .find((each) => getLocalDateKey(new Date(dayControlOn(each) ?? 0)) === key)
+      [place.on!, ...DATES]
+        .flatMap((on) => all(`.content-container ${on}`))
+        .find((each) => this._dateOn(each) === place.date)
         ?.focus();
     }
+  }
+
+  private _dateOn(control: Element): string | undefined {
+    const day = dayControlOn(control);
+    return day === undefined ? undefined : getLocalDateKey(new Date(day));
   }
 
   private _days(): HTMLElement[] {

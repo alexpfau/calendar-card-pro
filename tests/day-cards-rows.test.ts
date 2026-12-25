@@ -117,6 +117,8 @@ describe('how many days a width holds', () => {
 });
 
 describe('the rows drawn', () => {
+  const PLAIN = { mode: 'day_cards', day_cards: { arrange: 'two_rows' } };
+
   afterEach(() => {
     document.body.replaceChildren();
     vi.unstubAllGlobals();
@@ -157,7 +159,7 @@ describe('the rows drawn', () => {
       ...rest,
     });
     card.hass = {
-      states: {},
+      states: { 'calendar.anna': { attributes: { supported_features: 7 }, state: 'off' } },
       language: 'en',
       locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
       config: {},
@@ -219,11 +221,88 @@ describe('the rows drawn', () => {
       .focus();
     await resize(1250);
     expect(rows()).toEqual(['18 19 20 21 22 23 24']);
-    expect(all('.day-rows')).toHaveLength(0);
     expect(text(card.shadowRoot!.activeElement as HTMLElement)).toContain('Swim 23');
     await resize(800);
     expect(rows()).toHaveLength(2);
     expect(text(card.shadowRoot!.activeElement as HTMLElement)).toContain('Swim 23');
+  });
+
+  it('keep focus on the day it was on as the break moves, and open its page', async () => {
+    const { card, resize, all, rows } = await mount(800, { agenda: PLAIN });
+    const dates = () => all('.day-add-button');
+    const onDate = () =>
+      (card.shadowRoot!.activeElement as HTMLElement)?.getAttribute('aria-label');
+    // The first date of the second row, whose button is the one a day earlier has once six are left.
+    const sunday = dates()[4];
+    const name = sunday.getAttribute('aria-label');
+    expect(text(sunday.querySelector('.day'))).toBe('22');
+    sunday.focus();
+    await resize(520);
+    expect(rows()).toEqual(['18 19 20', '21 22 23']);
+    expect(onDate()).toBe(name);
+
+    // The last day, which six leave out: its page opens on it.
+    await resize(800);
+    dates()[6].focus();
+    const last = onDate();
+    await resize(520);
+    expect(rows()[0].startsWith('24')).toBe(true);
+    expect(onDate()).toBe(last);
+  });
+
+  it('keep focus on a date beside a day’s add button too', async () => {
+    const { card, resize, all } = await mount(800, { day_tap_action: { action: 'add-event' } });
+    const date = all('.day-opens-apart').find((each) => text(each).includes('22'))!;
+    const name = date.getAttribute('aria-label');
+    date.focus();
+    for (const width of [1250, 800, 520]) {
+      await resize(width);
+      const active = card.shadowRoot!.activeElement!;
+      expect(active.className, `${width}px`).toContain('day-opens-apart');
+      expect(active.getAttribute('aria-label')).toBe(name);
+    }
+  });
+
+  it('open the list in their place on the day being read, where it shows fewer', async () => {
+    const { card, resize, all } = await mount(800, {
+      agenda: {
+        mode: 'day_cards',
+        day_cards: { arrange: 'two_rows', min_days_to_show: 7 },
+        list: { days_to_show: 2 },
+      },
+    });
+    all('.event-interactive')
+      .find((event) => text(event).includes('Swim 23'))!
+      .focus();
+    await resize(480);
+    expect(all('.column-grid')).toHaveLength(0);
+    expect(text(all('.day-table .day')[0])).toBe('23');
+    expect(text(card.shadowRoot!.activeElement as HTMLElement)).toContain('Swim 23');
+  });
+
+  it('take a place back only where nobody has put focus since', async () => {
+    const outside = document.createElement('button');
+    for (const where of ['nowhere', 'in the card', 'outside']) {
+      const { card, resize, all } = await mount(800);
+      document.body.appendChild(outside);
+      all('.day-add-button')[6].focus();
+      const name = card.shadowRoot!.activeElement!.getAttribute('aria-label');
+      // The page of the last day is long in coming.
+      let answer = () => {};
+      const { callApi } = card.hass;
+      const wait = new Promise<void>((resolve) => (answer = resolve));
+      card.hass.callApi = ((...args: Parameters<typeof callApi>) =>
+        wait.then(() => callApi(...args))) as typeof callApi;
+      await resize(520);
+      const chosen = where === 'outside' ? outside : all('.mode-button')[0];
+      if (where !== 'nowhere') chosen.focus();
+      answer();
+      await resize(520);
+      const active = card.shadowRoot!.activeElement ?? document.activeElement;
+      if (where === 'nowhere') expect(active!.getAttribute('aria-label')).toBe(name);
+      else expect(active, where).toBe(chosen);
+      card.remove();
+    }
   });
 
   it('are one in a slot with rows of its own', async () => {

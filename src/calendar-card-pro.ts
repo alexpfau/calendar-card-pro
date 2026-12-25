@@ -3031,19 +3031,19 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Draws another layout for want of room or for more of it, on the page it has: a reader keeps their
-   * day and the focus where List and Day Cards, or one row of days and two, take each other's place.
+   * day and the focus where List and Day Cards take each other's place, and where Day Cards draw
+   * more days, fewer or in other rows.
    *
    * @param fit - The layout
    * @returns Whether it is another than was drawn
    */
   private _redrawFit(fit: ViewConfig.ColumnFit): boolean {
     const listsDays = (view: Types.EffectiveView) => view === 'list' || view === 'column';
-    const reads =
-      this.hasUpdated &&
-      (fit.view !== this._effectiveView || (fit.rows === 2) !== this._twoRows) &&
-      listsDays(fit.view) &&
-      listsDays(this._effectiveView);
-    const day = reads ? this._reading.hold() : null;
+    const drawn = this._fitDrawn;
+    const moves =
+      fit.view !== drawn.view || fit.columns !== drawn.columns || fit.rows !== drawn.rows;
+    const reads = moves && this.hasUpdated && listsDays(fit.view) && listsDays(drawn.view);
+    const day = reads ? this._reading.hold(fit.view !== drawn.view) : null;
     if (!this._takeFit(fit)) return false;
     this._refitPage();
     this._keepDayRead(day);
@@ -3463,16 +3463,24 @@ class CalendarCardPro extends LitElement {
     return this._dayCards.low ? lowConfig(config) : config;
   }
 
-  /** Has Day Cards open on the day being read, where the page they would draw leaves it out. */
+  /**
+   * Opens the page on the day being read, where the one asked for would leave it out. A search
+   * result's ring goes along, for what is left of its time.
+   */
   private _keepDayRead(day: string | null): void {
-    if (day === null || this._effectiveView !== 'column') return;
+    if (day === null) return;
     const at = Paging.pageStart(day);
     const { start, days } = this._pages.pageRange(this._pages.pageRequested);
     if (at >= start && at < Zone.at(Zone.year(start), Zone.month(start), Zone.date(start) + days)) {
       return;
     }
+    // Another page ends the ring of any other, so it stands aside meanwhile.
+    const ring = this._searchRing;
+    this._searchRing = null;
     this._pages.openOnDate(at);
-    if (this._searchRing) this._searchRing.page = this._pages.pageRequested;
+    if (!ring) return;
+    ring.page = this._pages.pageRequested;
+    this._searchRing = ring;
   }
 
   /** Draws Day Cards again, or List in their place, as the height for them came or went. */
