@@ -654,8 +654,8 @@ writes the whole card in the current format, and **Save** keeps it; see
 
 - **Weather** written before v6, a top-level `weather:` with an `entity`, becomes
   [weather per layout](/features/weather#weather-per-layout): the entity moves to
-  `weather_entity`, and List, Day Cards and Grid each take the old options as their own
-  `weather:`. The card looks the same.
+  `weather_entity`, and Agenda and Grid each take the old options as their own `weather:`,
+  Agenda's for List and Day Cards alike. The card looks the same.
 - **A calendar with `show_location: false` or `show_description: false`**, on a card saved before
   v6, is named as the editor opens, with **Make It Private**.
 

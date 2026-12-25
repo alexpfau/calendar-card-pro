@@ -83,7 +83,7 @@ const V4_CARD = {
 };
 
 /**
- * {@link V4_CARD}'s weather as each layout that drew it takes it on the upgrade, the default it
+ * {@link V4_CARD}'s weather as Agenda and Grid, which drew it, take it on the upgrade, the default it
  * spells out kept, and the `date` position it defaulted to written out.
  */
 const LAYOUT_WEATHER = { position: 'date', date: { show_high_temp: true } };
@@ -96,7 +96,7 @@ const UNMOVED = {
   show_month: true,
   days_to_show: 3,
   tap_action: { action: 'none' },
-  column: { min_days_fallback: 'list', min_day_width: 140, weather: LAYOUT_WEATHER },
+  column: { min_days_fallback: 'list', min_day_width: 140 },
   weather_entity: 'weather.home',
   time_grid: { weather: LAYOUT_WEATHER },
   toolbar: { show: false },
@@ -115,7 +115,7 @@ describe('an older card’s first save', () => {
         title: 'Family calendar',
         event_font_size: '18px',
         show_location: true,
-        list: { weather: LAYOUT_WEATHER },
+        agenda: { weather: LAYOUT_WEATHER },
         // Grid's own values stood over the card's in version 7.
         time_grid: { weather: LAYOUT_WEATHER, event_font_size: '12px', show_location: false },
         config_version: Config.CURRENT_CONFIG_VERSION,

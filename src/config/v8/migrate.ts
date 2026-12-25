@@ -300,8 +300,13 @@ function moveBlocks(from: Raw, apart: ReadonlyArray<string> = []): Block {
   const [list, column] = [awake('list'), awake('column')];
   const shared: Block = {};
   for (const key of LIST_READS_FOR_AGENDA) if (hasOwn(list, key)) shared[key] = list[key];
-  for (const key of COLUMN_OVERRIDE_KEYS) {
-    if (apart.includes(key) || !hasOwn(list, key) || !same(list[key], column[key])) continue;
+  for (const key of [...COLUMN_OVERRIDE_KEYS, 'weather']) {
+    if (
+      [...apart, ...NOT_FOR_SUMMARY].includes(key) ||
+      !hasOwn(list, key) ||
+      !same(list[key], column[key])
+    )
+      continue;
     if (!hasOwn(column, key)) continue;
     shared[key] = list[key];
     delete column[key];
@@ -326,6 +331,45 @@ function moveBlocks(from: Raw, apart: ReadonlyArray<string> = []): Block {
     time_grid: { ...grid, days },
     month: { ...month, day_list: narrow },
   };
+}
+
+/**
+ * What List and Columns said of an option a Summary has a default of its own for, which is another on
+ * purpose: its date is one line where theirs is three. A line for both stays with each of them.
+ */
+const NOT_FOR_SUMMARY: ReadonlyArray<string> = ['day_font_size'];
+
+/**
+ * Says once, for all of Agenda, what the upgrade has written for List and Day Cards alike: a forecast
+ * above all, which v7 had for every layout at once.
+ *
+ * @param at - Where the lines are: the card, or its `overlay`
+ * @param apart - Options the two keep apart, alike or not
+ * @param added - The lines only v8 reads: one the author wrote for a mode stays there
+ * @param under - The card `overlay` is laid over, whose line for one mode beats one for all of them
+ */
+function shareAlike(at: Block, apart: ReadonlyArray<string>, added: Raw, under: Raw = {}): void {
+  const agenda = block(at.agenda);
+  const [list, cards] = [block(agenda.list), block(agenda.day_cards)];
+  const below = block(under.agenda);
+  const own = block(added.agenda);
+  const stays = (key: string) =>
+    [below.list, below.day_cards, own, own.list, own.day_cards].some((lines) =>
+      hasOwn(block(lines), key),
+    );
+  for (const key of [...COLUMN_OVERRIDE_KEYS, 'weather']) {
+    if (!hasOwn(list, key) || !hasOwn(cards, key) || !same(list[key], cards[key])) continue;
+    // A forecast already shared is one both have settled otherwise since, and nothing else reads it.
+    if ((hasOwn(agenda, key) && key !== 'weather') || stays(key)) continue;
+    if ([...apart, ...NOT_FOR_SUMMARY].includes(key)) continue;
+    const said = list[key];
+    // A forecast is laid over the card's part by part, so one that draws empties what only the
+    // card's says.
+    const lays = isConfigBlock(said) && said.position !== 'none' && isConfigBlock(below[key]);
+    agenda[key] = lays ? whole(said, block(below[key])) : said;
+    delete list[key];
+    delete cards[key];
+  }
 }
 
 /** The keys of the root that {@link moveBlocks} and the starts give a new place, or that go. */
@@ -402,6 +446,12 @@ function newLine(added: Raw, place: Place, key: string) {
   const line = nearest(added, place, key);
   return line?.from === 'card' ? undefined : line;
 }
+
+/** Whether a line only v8 reads says a forecast for Agenda. */
+const saysForecast = (added: Raw) =>
+  [added.agenda, ...modesOf('agenda').map((mode) => block(added.agenda)[mode])].some((lines) =>
+    hasOwn(block(lines), 'weather'),
+  );
 
 /** The options of a view that are compared one by one. */
 function comparedOptions(view: Types.BlockView): string[] {
@@ -531,7 +581,7 @@ function moveWeather(old: Raw, card: Block): void {
   for (const view of ['list', 'column', 'grid'] as const) {
     writeFor(card, view, 'weather', clone(presentation));
   }
-  delete within(card, 'month').weather;
+  for (const layout of ['agenda', 'month']) delete within(card, layout).weather;
 }
 
 /**
@@ -593,7 +643,7 @@ function settleWeather(
       block(block(layout === 'agenda' ? block(from[layout])[mode] : from[layout]).weather);
     const weather = each
       ? whole(without(each, ['entity']), without(held(card), ['entity']))
-      : { ...held(overlay), position: 'none' };
+      : { ...block(block(overlay[layout]).weather), ...held(overlay), position: 'none' };
     writeFor(overlay, view, 'weather', weather);
   }
 }
@@ -749,13 +799,24 @@ function writeFullStarts(
 // THE UPGRADE
 //-----------------------------------------------------------------------------
 
-/** Takes out the layouts' blocks that hold nothing, and their modes'. */
+/**
+ * Takes out the layouts' blocks that hold nothing, and their modes'. What is left of one reads from the
+ * outside in: what it opens in and offers, what its modes share, then each mode's own.
+ */
 function prune(at: Block): void {
   const empty = (value: unknown) => isConfigBlock(value) && Object.keys(value).length === 0;
   for (const layout of LAYOUT_NAMES) {
-    const own = block(at[layout]);
-    for (const mode of modesOf(layout)) if (empty(own[mode])) delete own[mode];
-    if (empty(at[layout])) delete at[layout];
+    const own = at[layout];
+    if (!isConfigBlock(own)) continue;
+    const modes: ReadonlyArray<string> = modesOf(layout);
+    for (const mode of modes) if (empty(own[mode])) delete own[mode];
+    if (empty(own)) delete at[layout];
+    else {
+      const first = ['mode', 'modes'];
+      const shared = Object.keys(own).filter((key) => ![...first, ...modes].includes(key));
+      const keys = [...first, ...shared, ...modes].filter((key) => hasOwn(own, key));
+      at[layout] = Object.fromEntries(keys.map((key) => [key, own[key]]));
+    }
   }
 }
 
@@ -837,10 +898,17 @@ export function upgrade(input: Raw): Upgrade {
   /** Full size with the days it is to show, which is all that differs from what v7 composes. */
   const settledFull = overlayConfig(old);
 
+  const written = block(old.overlay);
+  const addedFull = block(added.overlay);
+
   // The card: its old lines in their new places, the new ones on top, then what v8 reads otherwise.
   // What full size can take away for one mode only stays apart.
   const clears = ['list', 'column'].some((key) => block(old.overlay)[key] !== undefined);
-  const apart = clears ? COLUMN_OVERRIDE_KEYS.filter(emptyMeansNothing) : [];
+  const apart: string[] = clears ? COLUMN_OVERRIDE_KEYS.filter(emptyMeansNothing) : [];
+  // So does a forecast full size changes a part of for one of the two, and one a new line is for,
+  // which takes the whole of it.
+  const [list, column] = (['list', 'column'] as const).map((key) => block(written[key]).weather);
+  if (!same(list ?? null, column ?? null) || saysForecast(added)) apart.push('weather');
   const card: Block = { ...without(keepRoot(old), BEFORE_PROFILES), ...moveBlocks(old, apart) };
   delete card.overlay;
   if (hasOwn(tree, 'profiles')) {
@@ -856,10 +924,13 @@ export function upgrade(input: Raw): Upgrade {
     return line ? { by: 'line', value: line.value } : oldLine(old, view, key, newOrder);
   });
   if (!newOrder) keepLaneWidth(card, card);
+  shareAlike(card, apart, added);
 
   // Full size, judged as it is composed.
-  const written = block(old.overlay);
-  const moved = moveBlocks(written);
+  const byMode = ['list', 'day_cards'].some((mode) =>
+    hasOwn(block(block(card.agenda)[mode]), 'weather'),
+  );
+  const moved = moveBlocks(written, byMode || saysForecast(addedFull) ? ['weather'] : []);
   for (const layout of LAYOUT_NAMES) {
     if (hasOwn(moved, layout)) {
       moved[layout] = stripLayout(layout, block(moved[layout]), (key) =>
@@ -869,7 +940,6 @@ export function upgrade(input: Raw): Upgrade {
   }
   const overlay: Block = { ...without(keepRoot(written), NOT_IN_OVERLAY), ...moved };
   dropRemovedFrom(overlay.entities);
-  const addedFull = block(added.overlay);
   writeFullStarts(overlay, { old, card, added, kind }, on, full, settled.day);
   yieldTo(addedFull, overlay);
   layOver(overlay, addedFull);
@@ -925,6 +995,8 @@ export function upgrade(input: Raw): Upgrade {
     oldFull,
   );
   if (!newOrder) keepLaneWidth(overlay, composed());
+  // An empty line takes the card's own for the same place away, so it stays where it was put.
+  shareAlike(overlay, COLUMN_OVERRIDE_KEYS.filter(emptyMeansNothing), addedFull, card);
 
   prune(card);
   prune(overlay);
