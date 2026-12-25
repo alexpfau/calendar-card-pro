@@ -34,6 +34,7 @@ import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
+import type { HeadingStep } from '../utils/heading-fit';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
@@ -200,6 +201,9 @@ export class OpenedDayController {
   /** The rows the all-day band has room for, or null before it was drawn (`_fitBand`). */
   private _bandRows: number | null = null;
 
+  /** The tallest of its rows since the day was drawn at this width, which every one of them gets. */
+  private _bandRow: { readonly key: string; readonly px: number } | null = null;
+
   /** The events area watched for its height while the day is open, which the band is a share of. */
   private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
@@ -331,6 +335,16 @@ export class OpenedDayController {
   }
 
   /**
+   * Opens a day for something on it that takes focus itself, a to-do a search picked.
+   *
+   * @param day - The day
+   */
+  openDayFor(day: Date): void {
+    this.openDay(day, true);
+    this._focus = null;
+  }
+
+  /**
    * Opens the day the card this one was opened from had open: before this one is drawn, with no press
    * to it here and no focus of its own, which is the dialog's to place.
    *
@@ -401,7 +415,7 @@ export class OpenedDayController {
       this._behind?.day !== key &&
       !this._host.monthHolds(day);
     if (elsewhere || !Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
-      this._pages.goToPickedDate(key);
+      this._pages.goToDay(day);
     } else this._host.columnsShow(key);
     if (this._host.layoutView() === 'month') {
       this._month.headingSelection = null;
@@ -483,19 +497,21 @@ export class OpenedDayController {
   /**
    * Has the events of a day loaded: nothing where the page behind the day already loaded them,
    * which every day opened from it is on; else the page of the view behind that holds the day, so
-   * going back waits for nothing; else, for a day that view leaves out, a page starting on it.
+   * going back waits for nothing, loaded further for a day that view leaves out.
    *
    * @param day - The day
    */
   private _load(day: Date): void {
-    if (!this._pages.loadCovers(day)) this._pages.goToPickedDate(FormatUtils.getLocalDateKey(day));
-    if (!this._pages.loadCovers(day)) this._pages.goToPage(Dates.startOfDay(day));
+    if (!this._pages.loadCovers(day)) this._pages.goToDay(day);
+    if (!this._pages.loadCovers(day) && !this._pages.loadThrough(day)) {
+      this._pages.goToPage(Dates.startOfDay(day));
+    }
     this.settleDay();
   }
 
   /** Draws the day asked for once the events held are those of its page. Before every render. */
   settleDay(): void {
-    if (this._asked !== null && this._pages.pageRequested === this._pages.pageShown) {
+    if (this._asked !== null && !this._pages.pageLoads) {
       this._drawn = this._asked;
     }
   }
@@ -678,20 +694,26 @@ export class OpenedDayController {
    * @param step - How it shares the row with the mode button, where one is drawn
    * @returns The heading
    */
-  dayHeading(short: boolean, step?: { readonly wraps: boolean }): Toolbar.MonthHeading | undefined {
+  dayHeading(
+    short: boolean,
+    step?: HeadingStep & { readonly wraps: boolean },
+  ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
-    const shortest = Paging.dayHeadings(language, 'short', now);
+    const shortest = Paging.dayHeadings(language, 'short', now, day);
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
+      ...(short && {
+        spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
+      }),
       reserve: [],
-      full: Paging.dayHeadings(language, 'long', now),
+      full: Paging.dayHeadings(language, 'long', now, day),
       short,
       // A day has no shorter form than the short one.
       shorter: [shortest, shortest],
-      ...(step && { wraps: step.wraps }),
+      ...(step && { wraps: step.wraps, tight: step.mode === 'icon' }),
       range: MonthRender.monthDayTitle(day, language),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),
@@ -922,6 +944,10 @@ export class OpenedDayController {
    * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
    * one, whatever the row limit says: what a day has besides its hours is hidden only where there is
    * no room for it, and never leaves the hours without theirs.
+   *
+   * Counted in the tallest row the band has had for the day at this width, never in the tallest one
+   * drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
+   * height, a to-do could leave for want of room, and come back for the room it left, without end.
    */
   private _fitBand(): void {
     const area = this._area;
@@ -929,8 +955,11 @@ export class OpenedDayController {
     if (!area || !band || area.clientHeight <= 0) return;
     const style = getComputedStyle(band);
     const tracks = style.gridTemplateRows.split(' ').map(computedPx);
-    const row = Math.max(...tracks.filter((track) => track > 0));
-    if (!Number.isFinite(row)) return;
+    const drawn = Math.max(...tracks.filter((track) => track > 0));
+    if (!Number.isFinite(drawn)) return;
+    const key = `${this._drawn} ${area.clientWidth}`;
+    const row = Math.max(drawn, this._bandRow?.key === key ? this._bandRow.px : 0);
+    this._bandRow = { key, px: row };
     const gap = computedPx(style.rowGap);
     const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
     const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
@@ -992,7 +1021,7 @@ export class OpenedDayController {
   /** Puts focus where the day, or the view it came back to, starts, once that is drawn. */
   private _settleFocus(): void {
     const focus = this._focus;
-    if (!focus || this._pages.pageRequested !== this._pages.pageShown) return;
+    if (!focus || this._pages.pageLoads) return;
     const root = this._host.renderRoot();
     if (!root) return;
     this._focus = null;

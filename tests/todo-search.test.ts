@@ -22,6 +22,7 @@ import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/searc
 import { TODO_STRINGS } from '../src/todos/strings';
 import { todoStyles } from '../src/todos/styles';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
+import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -446,6 +447,251 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
     expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
     expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+  });
+
+  it('opens the details of a to-do no place on the card shows', async () => {
+    const card = await mount(LIST_CARD, home());
+    card.setConfig({
+      ...LIST_CARD,
+      view: 'list',
+      toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['list', 'month'] },
+      todos: { sidebar: 'closed' },
+    });
+    await settle([card]);
+    const opened = await openSearch(card);
+    // Without a date, on a card whose lists have no view and no sidebar of their own.
+    const [undated] = opened.params.source
+      .find('')
+      .groups.concat(opened.params.source.find('e').groups)
+      .flatMap((group) => group.hits)
+      .filter(({ row }) => row.todo && !row.todo.dated && !row.todo.done);
+    expect(undated).toBeDefined();
+    opened.params.source.pick(undated.row.id);
+    opened.gone();
+    await afterClose(card);
+    expect(requests.map((request) => request.dialogTag)).toEqual([
+      SEARCH_PANEL_TAG,
+      'calendar-card-pro-dev-event-popover',
+    ]);
+    expect($(card, '.day-way-back')).toBeNull();
+  });
+
+  it('opens the day of a to-do past the card’s limit, and rings it there', async () => {
+    const at = home();
+    const day = { start: { date: '2026-11-24' }, end: { date: '2026-11-25' } };
+    at.hass.callApi = (() =>
+      Promise.resolve([
+        { uid: 'f1', summary: 'Fair', ...day },
+      ])) as unknown as Types.Hass['callApi'];
+    // A calendar of its own: the days another test loaded for the first one hold no fair.
+    const ben = 'calendar.ben';
+    at.hass.states[ben] = { ...at.hass.states[ANNA], entity_id: ben } as never;
+    const card = await mount(LIST_CARD, at);
+    card.setConfig({
+      ...LIST_CARD,
+      entities: [ben],
+      view: 'list',
+      days_to_show: 2,
+      compact_events_to_show: 1,
+      toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['list', 'month'] },
+      todos: { sidebar: 'closed' },
+    });
+    await settle([card]);
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+    await settle([card]);
+    expect($(card, '.day-way-back')).not.toBeNull();
+    const ring = $(card, '.todo-cal.todo-search-ring[data-todo-day="2026-11-24"]');
+    expect(ring?.textContent).toContain('Buy a watering can');
+  });
+
+  describe('on a day its layout leaves out', () => {
+    // A page another test loaded is still held for its calendars.
+    beforeEach(() => EventUtils.clearPageStore());
+
+    /** A calendar of its own, whose loads a test holds, and a card on it without a list surface. */
+    async function cardWithout(
+      over: Record<string, unknown>,
+      title: string,
+      due: string,
+      festivals = 1,
+    ) {
+      const at = home();
+      const ben = 'calendar.ben';
+      at.hass.states[ben] = { ...at.hass.states[ANNA], entity_id: ben } as never;
+      let held: Promise<void> | undefined;
+      at.hass.callApi = (async (_method: string, path: string) => {
+        // Another calendar of the card, which answers at once.
+        if (path.includes(ANNA)) {
+          return [
+            {
+              uid: 'standup',
+              summary: 'Standup',
+              start: { dateTime: `${due}T09:00:00Z` },
+              end: { dateTime: `${due}T10:00:00Z` },
+            },
+          ];
+        }
+        await held;
+        return Array.from({ length: festivals }, (_, at) => ({
+          uid: `f-${due}-${at}`,
+          summary: `Festival ${at + 1}`,
+          start: { date: due },
+          end: { date: new Date(Date.parse(due) + 86400000).toISOString().slice(0, 10) },
+        }));
+      }) as unknown as Types.Hass['callApi'];
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          entities: [ben],
+          toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['list', 'month'] },
+          todos: { sidebar: 'closed' },
+          ...over,
+        },
+        at,
+      );
+      at.fake.push(CHORES, [pushed('w1', title, { due })]);
+      await settle([card]);
+      const pick = async () => {
+        const opened = await openSearch(card);
+        opened.params.source.pick(opened.params.source.find(title).groups[0].hits[0].row.id);
+        opened.gone();
+        await afterClose(card);
+        await settle([card]);
+      };
+      return { at, card, pick, hold: (until: Promise<void>) => (held = until) };
+    }
+
+    it('opens a Saturday a working week leaves out', async () => {
+      const { card, pick } = await cardWithout(
+        { view: 'grid', days_to_show: 5, start_date: 'start_of_week', first_day_of_week: 'monday' },
+        'Paint the fence',
+        '2026-11-21',
+      );
+      await pick();
+      expect($(card, '.day-way-back')).not.toBeNull();
+      const ring = $(card, '.todo-grid-pill.todo-search-ring');
+      expect(ring?.textContent).toContain('Paint the fence');
+      expect(card.shadowRoot?.activeElement).toBe(ring);
+    });
+
+    it('lists it in the Day Panel on a card too low for its day', async () => {
+      const { at, card, pick } = await cardWithout(
+        { view: 'list', days_to_show: 2, compact_events_to_show: 1, card_height: '140px' },
+        'Water the plants',
+        '2026-12-08',
+      );
+      Object.defineProperty($(card, '.content-container')!, 'clientHeight', { value: 90 });
+      await pick();
+      expect($(card, '.day-way-back')).toBeNull();
+      const panel = await showPanel(card, at);
+      const ring = panel.shadowRoot?.querySelector('.todo-search-ring');
+      expect(ring?.textContent).toContain('Water the plants');
+      expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    });
+
+    it.each([undefined, '150px'])(
+      'waits for the day’s events, which may take its place (%s)',
+      async (card_height) => {
+        const { at, card, pick, hold } = await cardWithout(
+          {
+            view: 'grid',
+            days_to_show: 5,
+            start_date: 'start_of_week',
+            first_day_of_week: 'monday',
+            time_grid: { allday_band_max_rows: 2 },
+            toolbar: {
+              ...LIST_CARD.toolbar,
+              todos: false,
+              view_switcher_layouts: ['grid', 'list'],
+            },
+            ...(card_height && { card_height }),
+          },
+          'Paint the fence',
+          '2026-11-21',
+          2,
+        );
+        if (card_height) {
+          Object.defineProperty($(card, '.content-container')!, 'clientHeight', { value: 90 });
+        }
+        let answer = () => {};
+        hold(new Promise((resolve) => (answer = resolve)));
+        await pick();
+        expect($(card, '.todo-search-ring')).toBeNull();
+        expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+        answer();
+        await settle([card]);
+        await settle([card]);
+        const panel = await showPanel(card, at);
+        expect(panel.shadowRoot?.textContent).toContain('Festival');
+        const ring = panel.shadowRoot?.querySelector('.todo-search-ring');
+        expect(ring?.textContent).toContain('Paint the fence');
+      },
+    );
+
+    it('is not found on a page some of whose calendars still load', async () => {
+      const { at, card, pick, hold } = await cardWithout(
+        {
+          entities: [ANNA, 'calendar.ben'],
+          view: 'grid',
+          days_to_show: 2,
+          time_grid: { allday_band_max_rows: 2 },
+          toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['grid', 'list'] },
+        },
+        'Paint the fence',
+        '2026-11-24',
+        2,
+      );
+      let answer = () => {};
+      hold(new Promise((resolve) => (answer = resolve)));
+      await pick();
+      vi.advanceTimersByTime(1000);
+      await settle([card]);
+      expect($(card, '.todo-grid-pill')?.textContent).toContain('Paint the fence');
+      expect($(card, '.todo-search-ring')).toBeNull();
+      answer();
+      await settle([card]);
+      await settle([card]);
+      const panel = await showPanel(card, at);
+      expect(panel.shadowRoot?.querySelector('.todo-search-ring')?.textContent).toContain('Paint');
+    });
+
+    it('opens the details of one no lane its layout draws takes', async () => {
+      const { card, pick } = await cardWithout(
+        { view: 'list', days_to_show: 4, lanes: true },
+        'Paint the fence',
+        '2026-11-21',
+      );
+      expect($(card, '.lane-day')).not.toBeNull();
+      await pick();
+      expect(requests.map((request) => request.dialogTag)).toEqual([
+        SEARCH_PANEL_TAG,
+        'calendar-card-pro-dev-event-popover',
+      ]);
+      expect($(card, '.day-way-back')).toBeNull();
+    });
+
+    it('waits as long as its page takes to load', async () => {
+      const { card, pick, hold } = await cardWithout(
+        { view: 'list', days_to_show: 2, compact_events_to_show: 1 },
+        'Water the plants',
+        '2026-12-08',
+      );
+      let answer = () => {};
+      hold(new Promise((resolve) => (answer = resolve)));
+      await pick();
+      vi.advanceTimersByTime(5500);
+      card.requestUpdate();
+      await settle([card]);
+      expect($(card, '.day-way-back')).toBeNull();
+      answer();
+      await settle([card]);
+      await settle([card]);
+      expect($(card, '.day-way-back')).not.toBeNull();
+      expect($(card, '.todo-search-ring')?.textContent).toContain('Water the plants');
+    });
   });
 
   it('rings and focuses a Grid pill when neither list surface is available', async () => {
@@ -941,6 +1187,38 @@ describe('what a pick and the card do around an open search', () => {
     expect($(card, '.todo-view-surface')).toBeNull();
     expect($(card, '[data-view="agenda"]')?.getAttribute('aria-pressed')).toBe('true');
     expect($(card, '.search-ring')?.textContent).toContain('Water polo');
+  });
+
+  describe('what a pick opens to show its result', () => {
+    const SIDEBAR = {
+      toolbar: { ...LIST_CARD.toolbar, view_switcher_layouts: ['list', 'month'] },
+      todos: { sidebar: 'closed', sidebar_mode: 'today' },
+    };
+    it.each([
+      ['the To-dos view', {}, 'list', 'milk', '.todo-view-surface'],
+      ['the calendar', {}, 'todos', 'polo', '.search-ring'],
+      ['the sidebar in Lists', SIDEBAR, 'list', 'milk', '.todo-sb .todo-search-ring'],
+    ])('is not remembered: %s', async (_place, over, from, term, shows) => {
+      const card = await mount({ ...LIST_CARD, ...over }, home());
+      if (from === 'todos') await press(card, '[data-view="todos"]');
+      const remembered = () =>
+        Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at)!)
+          .sort()
+          .map((key) => [key, localStorage.getItem(key)]);
+      const before = remembered();
+      expect($(card, shows)).toBeNull();
+      const opened = await openSearch(card);
+      opened.params.source.pick(opened.params.source.find(term).groups[0].hits[0].row.id);
+      opened.gone();
+      await afterClose(card);
+      expect($(card, shows)).not.toBeNull();
+      expect(remembered()).toEqual(before);
+
+      // The sidebar's own button is a choice, as ever.
+      if (from === 'todos') return;
+      await press(card, '.todos-button');
+      expect(remembered()).not.toEqual(before);
+    });
   });
 
   it('says a picked to-do is gone, and opens nothing, where it went while the panel closed', async () => {

@@ -156,6 +156,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // The language drawn in and the one whose file is awaited, which follow the configuration.
     '_drawnLanguage',
     '_awaitedLanguage',
+    // Home Assistant's localizer as its elements were last handed it, which follows that language.
+    '_localizerRelay',
     '_kept',
     '_keptOwnerKeys',
     '_drawn',

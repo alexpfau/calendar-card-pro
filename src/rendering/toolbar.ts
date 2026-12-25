@@ -302,9 +302,13 @@ export interface MonthHeading {
   full: ReadonlyArray<MonthHeadingText>;
   /** True while a shorter form is drawn, because the full one does not fit. */
   short: boolean;
+  /** The heading in full, which assistive technology hears while a shorter form is drawn. */
+  spoken?: string;
+  /** True beside the mode button's pictogram, where the row's spacing closes up. */
+  tight?: boolean;
   /** True where even the shortest leaves the controls beside it no room, which then stand below. */
   wraps?: boolean;
-  /** Every month in its shorter forms, measured as {@link full} is, beside a mode button. */
+  /** Every month in its shorter forms, measured as {@link full} is, once the full one does not fit. */
   shorter?: ReadonlyArray<ReadonlyArray<MonthHeadingText>>;
   /**
    * What follows the heading's words on their line, where the heading names a single day: what
@@ -1640,6 +1644,13 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
   const live = html`<span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite"
     >${TextDirection.inLanguageDirection(heading.said ?? heading.range, heading.languageMark ?? '')}</span
   >`;
+  const drawn = renderHeadingText(heading.text);
+  // A shorter form is only drawn; the full one is what the button is called and what is read out.
+  const words =
+    heading.spoken === undefined
+      ? drawn
+      : html`<span aria-hidden="true">${drawn}</span
+          ><span class="label-name">${heading.spoken}</span>`;
 
   if (!nav) {
     return html`<div class="toolbar-month">
@@ -1647,7 +1658,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
       <span class="toolbar-month-slot">
         <span class="toolbar-month-label" title=${range}
           ><bdi class="toolbar-month-text"
-            ><span class="toolbar-month-cap"></span>${renderHeadingText(heading.text)}</bdi
+            ><span class="toolbar-month-cap"></span>${words}</bdi
           ></span
         >
       </span>
@@ -1673,9 +1684,14 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         @click=${openPicker}
       >
         <span class="toolbar-month-label"
-          ><bdi class="toolbar-month-text"
-            ><span class="toolbar-month-cap"></span>${renderHeadingText(heading.text)}</bdi
-          ><svg class="toolbar-month-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          ><bdi class="toolbar-month-text"><span class="toolbar-month-cap"></span>${words}</bdi
+          ><svg
+            class="toolbar-month-icon"
+            viewBox="0 0 24 24"
+            preserveAspectRatio=${heading.tight ? 'xMidYMid slice' : nothing}
+            aria-hidden="true"
+            focusable="false"
+          >
             <path d=${mdiMenuDown}></path></svg
         ></span>
       </button>
@@ -1844,6 +1860,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     heading?.short ? 'short-month' : '',
     // Neither fits beside the other at their shortest (`HeadingFit`).
     heading?.wraps ? 'wraps' : '',
+    heading?.tight && toolbar.navigation ? 'tight' : '',
     toolbar.large ? 'large-controls' : '',
   ]
     .filter((cls) => cls !== '')

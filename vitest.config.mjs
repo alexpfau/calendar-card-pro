@@ -37,6 +37,7 @@ export default defineConfig({
       'tests/setup/editor-languages.ts',
       'tests/setup/card-languages.ts',
       'tests/setup/freeze-remembered.ts',
+      'tests/setup/no-frames.ts',
     ],
 
     // Several worktrees often run the suite at once, so each run takes a share of the

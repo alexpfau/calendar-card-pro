@@ -20,7 +20,7 @@ const NOW = new Date(2026, 2, 16, 10);
  * `[day of March, from hour, to hour, title]`, a half hour as `.5`; days past 31 fall in April, and
  * to 0 is all day.
  */
-type DayEvents = ReadonlyArray<readonly [number, number, number, string]>;
+export type DayEvents = ReadonlyArray<readonly [number, number, number, string]>;
 
 const EVENTS: DayEvents = [
   [16, 6, 7, 'Early run'],

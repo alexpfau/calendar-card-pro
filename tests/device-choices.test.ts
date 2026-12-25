@@ -57,8 +57,15 @@ const CARD: Config = {
 
 let storage: Storage;
 let since = 0;
+/** A device somebody chose something on before, which is when it keeps the cards of a dashboard. */
+const IN_USE = JSON.stringify({ version: 1, at: 0, cards: {}, dashboards: {} });
+const deviceInUse = () => {
+  const device = memoryStorage();
+  device.setItem(CARD_MEMORY_STORAGE_KEY, IN_USE);
+  return device;
+};
 beforeEach(() => {
-  storage = memoryStorage();
+  storage = deviceInUse();
 });
 
 const settle = (configs: Config[], path = 'home') =>
@@ -150,7 +157,7 @@ const ROWS: Array<[name: string, value: unknown, own: Config, other: Config]> = 
 describe('an edit of the card', () => {
   it.each(ROWS)('forgets %s with its own setting alone', (name, value, own, other) => {
     expect(after(CARD, name, value, { ...CARD, ...other })).toEqual(value);
-    storage = memoryStorage();
+    storage = deviceInUse();
     expect(after(CARD, name, value, { ...CARD, ...own })).toBeUndefined();
   });
 
@@ -232,7 +239,7 @@ describe('an edit of the card', () => {
     (name, value, line) => {
       const written = { ...CARD, ...line };
       expect(after(CARD, name, value, { ...written, title: 'Kitchen' })).toEqual(value);
-      storage = memoryStorage();
+      storage = deviceInUse();
       expect(after(written, name, value, { ...CARD, title: 'Kitchen' })).toEqual(value);
     },
   );
@@ -480,7 +487,7 @@ describe('choosing', () => {
 
   it('Agenda’s mode is its view’s to keep, and nothing pressed is nothing written', () => {
     expect(rememberPicks(card, {}, { modes: { agenda: 'day_cards' } }, {}, storage)).toBe(true);
-    expect(storage.length).toBe(0);
+    expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(IN_USE);
   });
 
   it('the filter keeps what differs from how the card starts', () => {
@@ -645,15 +652,37 @@ describe('a dashboard', () => {
   it('is settled once for each state of it, whoever asks', () => {
     const around = { path: 'home', since: 1, editing: false, cards: [CARD] };
     expect(settleAround(around, upgrade, storage)).toBe(true);
-    storage.removeItem(CARD_MEMORY_STORAGE_KEY);
+    storage.setItem(CARD_MEMORY_STORAGE_KEY, IN_USE);
     expect(settleAround(around, upgrade, storage)).toBe(false);
+    expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(IN_USE);
+  });
+
+  it('is kept from the first choice on, with every card on it', () => {
+    storage.clear();
+    const twin = { ...CARD, title: 'Kitchen' };
+    const around = { path: 'home', since: (since += 1), editing: false, cards: [CARD, twin] };
+    const card = choosingCard(CARD);
+    draftAround(around, card, upgrade, storage);
+    expect(settleAround(around, upgrade, storage)).toBe(false);
+    // The author's own layout, pressed: no choice.
+    rememberView(card, 'list', {}, storage);
     expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBeNull();
+
+    const before = timesSettled();
+    rememberView(card, 'month', {}, storage);
+    expect(timesSettled(), 'no card has to read its choices again').toBe(before);
+    // The neighbor is known, so its edit takes nothing of the card's.
+    const edited = { ...twin, title: 'Kitchen wall' };
+    settle([CARD, edited]);
+    expect([keptBy(CARD).view?.value, keptBy(edited)]).toEqual(['month', {}]);
+    settle([{ ...CARD, title: 'Hall' }, edited]);
+    expect(keptBy({ ...CARD, title: 'Hall' }).view?.value).toBe('month');
   });
 
   it('is left alone while somebody edits it', () => {
     const around = { path: 'home', since: 1, editing: true, cards: [CARD] };
     expect(settleAround(around, upgrade, storage)).toBe(false);
-    expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(IN_USE);
   });
 
   it('is drafted only for a card new to a dashboard that is known, and written by nobody', () => {
@@ -742,7 +771,7 @@ describe('a card with a start of its own where it is narrow', () => {
   const NARROW = { ...CARD, narrow: { view: 'month', mode: 'day_list' } };
   /** What is left of a layout picked on it, narrow or not, once it was edited. */
   const left = (narrow: boolean, edit: Config, view: 'grid' | 'list' = 'grid') => {
-    storage = memoryStorage();
+    storage = deviceInUse();
     settle([NARROW]);
     rememberView(choosingCard(NARROW), view, { narrow }, storage);
     const edited = { ...NARROW, ...edit };
