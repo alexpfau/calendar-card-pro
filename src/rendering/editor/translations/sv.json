@@ -116,6 +116,7 @@
   "summary.on": "På",
   "summary.off": "Av",
   "summary.all_layouts": "Alla layouter",
+  "summary.all_modes": "Alla lägen",
   "announce.removed": "{name} har tagits bort.",
   "announce.applied": "”{story}” har verkställts.",
   "announce.moved": "{name} har flyttats till position {position} av {total}.",

@@ -135,6 +135,7 @@
   "summary.on": "Activado",
   "summary.off": "Desactivado",
   "summary.all_layouts": "Todos los diseños",
+  "summary.all_modes": "Todos los modos",
   "announce.removed": "Se ha quitado {name}.",
   "announce.applied": "Se ha aplicado {story}.",
   "announce.moved": "Se ha movido {name} a la posición {position} de {total}.",

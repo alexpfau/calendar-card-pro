@@ -116,6 +116,7 @@
   "summary.on": "Włączone",
   "summary.off": "Wyłączone",
   "summary.all_layouts": "Wszystkie układy",
+  "summary.all_modes": "Wszystkie tryby",
   "announce.removed": "Usunięto: {name}.",
   "announce.applied": "Zastosowano przykład „{story}”.",
   "announce.moved": "Przeniesiono: {name}, pozycja {position} z {total}.",

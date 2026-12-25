@@ -116,6 +116,7 @@
   "summary.on": "Įjungta",
   "summary.off": "Išjungta",
   "summary.all_layouts": "Visi išdėstymai",
+  "summary.all_modes": "Visi režimai",
   "announce.removed": "Pašalinta: {name}.",
   "announce.applied": "Pritaikytas pavyzdys „{story}“.",
   "announce.moved": "Perkelta: „{name}“, vieta {position} iš {total}.",

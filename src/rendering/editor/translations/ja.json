@@ -117,6 +117,7 @@
   "summary.on": "オン",
   "summary.off": "オフ",
   "summary.all_layouts": "すべてのレイアウト",
+  "summary.all_modes": "すべてのモード",
   "announce.removed": "{name}を削除しました。",
   "announce.applied": "「{story}」を適用しました。",
   "announce.moved": "{name}を{total}件中{position}番目に移動しました。",

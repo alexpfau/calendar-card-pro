@@ -116,6 +116,7 @@
   "summary.on": "Zapnuté",
   "summary.off": "Vypnuté",
   "summary.all_layouts": "Všetky rozloženia",
+  "summary.all_modes": "Všetky režimy",
   "announce.removed": "Odstránené: {name}.",
   "announce.applied": "Použitý príklad „{story}“.",
   "announce.moved": "Presunuté: {name}, pozícia {position} z {total}.",

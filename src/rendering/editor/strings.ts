@@ -232,6 +232,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'summary.off': 'Off',
   // Layouts in Switcher's value while it offers every layout; otherwise their names.
   'summary.all_layouts': 'All Layouts',
+  // Viewers Can Pick's, while Month offers every mode.
+  'summary.all_modes': 'All Modes',
   'announce.removed': 'Removed {name}.',
   'announce.applied': 'Applied {story}.',
   'announce.moved': 'Moved {name} to position {position} of {total}.',

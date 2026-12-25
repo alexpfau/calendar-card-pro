@@ -116,6 +116,7 @@
   "summary.on": "Ein",
   "summary.off": "Aus",
   "summary.all_layouts": "Alle Layouts",
+  "summary.all_modes": "Alle Modi",
   "announce.removed": "{name} entfernt.",
   "announce.applied": "„{story}“ übernommen.",
   "announce.moved": "{name} an Position {position} von {total} verschoben.",

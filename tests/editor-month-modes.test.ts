@@ -178,6 +178,7 @@ describe('Viewers Can Pick', () => {
     expect(boxes(editor)[0][1]).toBe(true);
     await changeField(editor, MODES, ['month']);
     expect(lastConfig(editor)!.month).toEqual({ modes: ['full_month'] });
+    expect(text(lineOf(editor, MODES))).toContain('Reset (All Modes)');
     // Every mode again is what nothing written says.
     await changeField(editor, MODES, ['month', 'week', 'day_list']);
     expect(lastConfig(editor)!.month).toBeUndefined();

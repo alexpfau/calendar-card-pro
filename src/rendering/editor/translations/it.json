@@ -116,6 +116,7 @@
   "summary.on": "Attivato",
   "summary.off": "Disattivato",
   "summary.all_layouts": "Tutti i layout",
+  "summary.all_modes": "Tutte le modalità",
   "announce.removed": "Hai rimosso {name}.",
   "announce.applied": "Hai applicato l’esempio «{story}».",
   "announce.moved": "Hai spostato {name} in posizione {position} di {total}.",

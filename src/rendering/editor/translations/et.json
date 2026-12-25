@@ -116,6 +116,7 @@
   "summary.on": "Sees",
   "summary.off": "Väljas",
   "summary.all_layouts": "Kõik paigutused",
+  "summary.all_modes": "Kõik režiimid",
   "announce.removed": "Eemaldati {name}.",
   "announce.applied": "Rakendati näide „{story}“.",
   "announce.moved": "{name} liigutati kohale {position} / {total}.",

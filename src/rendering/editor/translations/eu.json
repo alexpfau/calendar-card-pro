@@ -136,6 +136,7 @@
   "summary.on": "Aktibatuta",
   "summary.off": "Desaktibatuta",
   "summary.all_layouts": "Antolamendu guztiak",
+  "summary.all_modes": "Modu guztiak",
   "announce.removed": "Kendu da: {name}.",
   "announce.applied": "Aplikatu da: {story}.",
   "announce.moved": "{name} lekuz aldatu da: {position}/{total}. posiziora.",

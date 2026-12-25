@@ -116,6 +116,7 @@
   "summary.on": "Ieslēgts",
   "summary.off": "Izslēgts",
   "summary.all_layouts": "Visi izkārtojumi",
+  "summary.all_modes": "Visi režīmi",
   "announce.removed": "Noņemts: {name}.",
   "announce.applied": "Lietots: {story}.",
   "announce.moved": "Pārvietots: {name}, pozīcija {position} no {total}.",

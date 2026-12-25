@@ -116,6 +116,7 @@
   "summary.on": "켜짐",
   "summary.off": "꺼짐",
   "summary.all_layouts": "모든 레이아웃",
+  "summary.all_modes": "모든 모드",
   "announce.removed": "{name}을(를) 제거했습니다.",
   "announce.applied": "{story}을(를) 적용했습니다.",
   "announce.moved": "{name}을(를) {position}/{total} 위치로 이동했습니다.",

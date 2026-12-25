@@ -116,6 +116,7 @@
   "summary.on": "På",
   "summary.off": "Av",
   "summary.all_layouts": "Alle layouter",
+  "summary.all_modes": "Alle moduser",
   "announce.removed": "Fjernet {name}.",
   "announce.applied": "Brukte «{story}».",
   "announce.moved": "Flyttet {name} til posisjon {position} av {total}.",
