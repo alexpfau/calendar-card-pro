@@ -54,6 +54,8 @@ export interface MonthHost {
   effectiveView(): Types.EffectiveView;
   /** What may be said of a day without events. */
   emptyDays(): MonthRender.EmptyDays;
+  /** Draws the toolbar's dates anew without announcing them (`PagesController.leaveUnsaid`). */
+  leaveDatesUnsaid(): void;
   /** What a day the calendar filter emptied says in place of "No events", or undefined. */
   emptiedDay(
     day: Date,
@@ -202,6 +204,8 @@ export class MonthController {
     // The weeks and the list are drawn as they stand; what may differ is whether Home has a way to go.
     settled: () => {
       this._takePage();
+      this._run.syncRun(this.monthSelectedDay(), this._measured, true);
+      this._sayWeeks();
       if (this.monthSelectionAway !== this._awayDrawn) this._host.requestUpdate();
     },
   });
@@ -221,6 +225,12 @@ export class MonthController {
 
   /** The month the heading named when the running month was last drawn. */
   private _namedDrawn: number | null = null;
+
+  /** What had focus in the list as a scroll asked for a draw, which may take its month away. */
+  private _focusGoes: Element | null = null;
+
+  /** The first of the six weeks whose dates the toolbar says, as of when the month was last at rest. */
+  private _weeksSaid: Date | null = null;
 
   /** Whether the selection was away from the page's own day in the update last made. */
   private _awayDrawn = false;
@@ -1078,7 +1088,7 @@ export class MonthController {
     const selection = chosen !== null && chosen === this._reading ? READ : chosen;
     const day = this.monthSelectedDay();
     this._mark(day, this.monthTabStop(this.monthRowsStart(this._host.pageShown())));
-    this._run.syncRun(day, this._measured);
+    this._run.syncRun(day, this._measured, !this._days.scrolls);
     this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
     this._tellDay(selection);
     const named = this.namedMonth?.getTime() ?? null;
@@ -1086,6 +1096,11 @@ export class MonthController {
       slideMonth(this._host.renderRoot(), named > this._namedDrawn);
     }
     if (named !== null) this._namedDrawn = named;
+    const gone = this._focusGoes;
+    this._focusGoes = null;
+    if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
+      this._days.focusInstead(gone, FormatUtils.getLocalDateKey(day));
+    }
     // A day pressed in another month, or one whose events have come by now: the list is at rest.
     if (!this._days.scrolls) this._takePageSoon();
   }
@@ -1096,6 +1111,31 @@ export class MonthController {
     clearTimeout(this._taking);
     if (this._onItsPage()) return;
     this._taking = setTimeout(() => this._takePage(), TIMING.READING_SETTLED);
+  }
+
+  /**
+   * Whether the list that runs on is on screen: it stays there where a month a reader came to could
+   * not be loaded, beside the notice that says so, or there would be no way back.
+   */
+  get keepsReading(): boolean {
+    return this._runsOn && this._namedDrawn !== null;
+  }
+
+  /** The six weeks in view beside a list that runs on, as of when the month was last at rest. */
+  get weeksSaid(): Paging.PageRange | null {
+    if (this.namedMonth === null) return null;
+    // Asked before the weeks are drawn, where they may have been sent to since.
+    this._putRun(this.monthSelectedDay());
+    if (!this._weeksSaid) return null;
+    return { start: this._weeksSaid, days: 7 * ViewConfig.MONTH_ROWS };
+  }
+
+  /** Has the toolbar name the weeks a reader's scroll came to rest on, without announcing them. */
+  private _sayWeeks(): void {
+    const top = this._run.runTop;
+    if (!this._runsOn || !top || top.getTime() === this._weeksSaid?.getTime()) return;
+    this._weeksSaid = top;
+    this._host.leaveDatesUnsaid();
   }
 
   /** Whether the day being read is in the card's page's own month, or no list runs on. */
@@ -1139,6 +1179,7 @@ export class MonthController {
     if (!was || was.page !== page || sent) {
       this._put = { page, chosen, day: at };
       this._run.putMonth(day);
+      this._weeksSaid = this._run.runTop;
     } else {
       was.chosen = chosen;
       was.day = at;
@@ -1194,7 +1235,10 @@ export class MonthController {
     this._mark(after, focused ? undefined : after);
     // The weeks never move under a day the keyboard is on; one that was tapped holds nothing up.
     const waits = focused && held!.matches(':focus-visible');
-    if (this._run.readOn(after, before, waits)) this._host.requestUpdate();
+    if (this._run.readOn(after, before, waits)) {
+      this._focusGoes = held?.closest('.month-days-day') ? held : null;
+      this._host.requestUpdate();
+    }
     return true;
   }
 
@@ -1248,6 +1292,7 @@ export class MonthController {
   private _focusCell(cell: HTMLElement, scroll = true): void {
     const track = cell.closest('.month-track');
     cell.focus({ preventScroll: !scroll || track !== null });
+    if (track) this._run.veilWeeks();
     if (scroll) track?.scrollIntoView?.({ block: 'nearest' });
   }
 
@@ -1476,6 +1521,7 @@ export class MonthController {
             only: this._runsOn ? undefined : this._pageMonth(this._host.pageShown()),
           },
           this._measured,
+          !this._days.scrolls,
         )
       : undefined;
     return {
@@ -1634,6 +1680,9 @@ export class MonthController {
   handleMonthKeyDown(ev: KeyboardEvent): boolean {
     if (this._host.effectiveView() !== 'month' || ev.defaultPrevented) return false;
     if (ev.key === 'Tab' && this._runs && this._handleRunTab(ev)) return true;
+    if ((ev.key === 'Home' || ev.key === 'End') && this._runsOn && this._handleRunEnds(ev)) {
+      return true;
+    }
     const timestamp = Activation.monthCellOn(ev.target);
     if (timestamp === undefined) return false;
     if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return false;
@@ -1676,6 +1725,16 @@ export class MonthController {
       else this.activateMonthCell(timestamp, ev.target as HTMLElement);
     }
     return true;
+  }
+
+  /** Home and End anywhere in a list that runs on but a field being typed in (`MonthDays.toMonthEnd`). */
+  private _handleRunEnds(ev: KeyboardEvent): boolean {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return false;
+    const target = ev.target;
+    if (!(target instanceof Element) || !target.closest('.month-days')) return false;
+    if (target.matches('input, textarea, select, [contenteditable]')) return false;
+    this._days.toMonthEnd(FormatUtils.getLocalDateKey(this.monthSelectedDay()), ev.key === 'End');
+    return takeKey(ev);
   }
 
   /**
@@ -1741,8 +1800,11 @@ export class MonthController {
    * @param keyboard - Whether a key or assistive technology pressed it, which `none` still answers
    */
   pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
-    const again =
-      !keyboard && this.listsMonthDay && this.monthSelectedDay().getTime() === timestamp;
+    // A day only scrolled to is chosen by its first press, which brings its start to the top.
+    const chosen = this._runs
+      ? this._reading === null || this.monthSelection !== this._reading
+      : this.listsMonthDay;
+    const again = !keyboard && chosen && this.monthSelectedDay().getTime() === timestamp;
     const last = this._pressedLast;
     const at = Date.now();
     // A key's or a reader's press is no half of a double tap.

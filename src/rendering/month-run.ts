@@ -18,6 +18,7 @@ import * as Zone from '../utils/zone';
 /** What the running month asks of the card. */
 export interface MonthRunHost extends MonthsHeldHost {
   cardFirstWeekday(): number;
+  focusedInCard(): Element | null;
   isInitialLoad(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
 }
@@ -83,8 +84,9 @@ export class MonthRun {
   /** The number of the first week drawn, and the month named by then. */
   private _from: number | null = null;
   private _named = 0;
-  /** Whether a reader has scrolled since the month was put somewhere. */
+  /** Whether a reader has scrolled since the month was put somewhere, and which way by now. */
   private _reads = false;
+  private _onward = 1;
   /** The card's page when the run was last drawn. */
   private _page: { readonly start: Date; readonly days: number; readonly only: boolean } | null =
     null;
@@ -138,10 +140,11 @@ export class MonthRun {
    */
   readOn(day: Date, was: Date, waits: boolean): boolean {
     if (this._page?.only) return false;
+    this._onward = day < was ? -1 : 1;
     if (!this._reads) {
       this._reads = true;
       // The months on either side are asked for with the first scroll, before anything is drawn.
-      if (this._page) this._hold(day, this._page);
+      if (this._page) this._hold(day, this._page, false);
     }
     if (!waits && this._top) {
       const top = this._number(this._top);
@@ -170,6 +173,24 @@ export class MonthRun {
   private _showWeek(number: number): void {
     this._top = this._weekStart(number);
     this._track.moveTo(number);
+    this.veilWeeks();
+  }
+
+  /**
+   * Keeps the weeks drawn outside the box from a screen reader, which knows nothing of the box. One
+   * that holds focus stays until focus has left it.
+   */
+  veilWeeks(): void {
+    if (!this._top || this._from === null) return;
+    const held = this._host.focusedInCard()?.closest('.month-week');
+    const top = this._number(this._top) - this._from;
+    const weeks = this._host.renderRoot().querySelectorAll('.month-track .month-week');
+    weeks.forEach((week, index) => {
+      const veiled = (index < top || index >= top + WEEKS) && week !== held;
+      if (veiled === week.hasAttribute('aria-hidden')) return;
+      if (veiled) week.setAttribute('aria-hidden', 'true');
+      else week.removeAttribute('aria-hidden');
+    });
   }
 
   /**
@@ -179,13 +200,14 @@ export class MonthRun {
    * @param day - The day
    * @param page - The days the card's page holds
    * @param ready - Whether the card was measured, and so is known to draw this form
+   * @param rests - Whether the reader rests
    */
-  runView(day: Date, page: RunPage, ready: boolean): RunView {
+  runView(day: Date, page: RunPage, ready: boolean, rests: boolean): RunView {
     const { only } = page;
     if (only) this._top = page.start;
     else if (!this._top) this.putMonth(day);
     this._page = { start: page.start, days: page.days.length, only: only !== undefined };
-    if (ready) this._hold(day, this._page);
+    if (ready) this._hold(day, this._page, rests);
     const top = this._number(this._top!);
     // A count that starts over keeps the first week in view, whose first day may be another now.
     this._top = this._weekStart(top);
@@ -259,10 +281,12 @@ export class MonthRun {
    *
    * @param day - The day being read
    * @param ready - Whether the card was measured, and so is known to draw this form
+   * @param rests - Whether the reader rests
    */
-  syncRun(day: Date, ready: boolean): void {
+  syncRun(day: Date, ready: boolean, rests: boolean): void {
     if (this._top) this._track.syncTrack(this._number(this._top));
-    if (ready && this._page && this._hold(day, this._page)) this._host.requestUpdate();
+    this.veilWeeks();
+    if (ready && this._page && this._hold(day, this._page, rests)) this._host.requestUpdate();
   }
 
   /**
@@ -270,18 +294,21 @@ export class MonthRun {
    * the next one only near the month's end, so a card that just shows its month asks for little more
    * than before.
    */
-  private _hold(day: Date, page: NonNullable<MonthRun['_page']>): boolean {
+  private _hold(day: Date, page: NonNullable<MonthRun['_page']>, rests: boolean): boolean {
     if (page.only) this._held.dropMonths();
     if (page.only || this._host.isInitialLoad()) return false;
     const at = FormatUtils.getCalendarDayDiff(page.start, day);
-    const wanted = [-1, 0, 1].filter((away) => {
+    const wanted = [0, this._onward, -this._onward].filter((away) => {
       const first = FormatUtils.getCalendarDayDiff(page.start, monthFrom(day, away));
       const end = FormatUtils.getCalendarDayDiff(page.start, monthFrom(day, away + 1));
       if (first >= 0 && end <= page.days) return false;
       const near = away === 0 || (away < 0 ? at : page.days - 1 - at) <= FOLLOW.ahead;
       return this._reads || near;
     });
-    return this._held.holdMonths(wanted.map((away) => monthFrom(day, away)));
+    return this._held.holdMonths(
+      wanted.map((away) => monthFrom(day, away)),
+      rests && wanted[0] === 0,
+    );
   }
 
   /** Hears that events may have changed (`MonthsHeld.heldMonthsChanged`). */

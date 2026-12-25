@@ -837,7 +837,7 @@ export class PagesController {
     // Home after a write while away is due (`EventUtils.expireStoredCalendars`), and so asked again.
     if (page === null) this._host.setHomeStale(false);
     this._host.updateEvents('page');
-    this._leaveUnsaid();
+    this.leaveUnsaid();
     return this.pageShown === page;
   }
 
@@ -850,12 +850,13 @@ export class PagesController {
   }
 
   /**
-   * Leaves the dates of the page just taken over unsaid, and has them heard again from a draw of its
+   * Leaves the dates a reader scrolled to unsaid as they are drawn, and has them heard again from a draw of its
    * own on, well before anyone turns the page: a reader of the screen may miss a text that changes as
    * it starts to be heard.
    */
-  private _leaveUnsaid(): void {
+  leaveUnsaid(): void {
     const unsaid = (this._unsaid = {});
+    this._host.requestUpdate();
     void this._host
       .cardDrawn()
       .catch(() => undefined)

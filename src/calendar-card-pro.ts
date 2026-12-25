@@ -2170,6 +2170,7 @@ class CalendarCardPro extends LitElement {
       holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
       inPanelView: () => this.layout === 'panel',
+      leaveDatesUnsaid: () => this._pages.leaveUnsaid(),
       emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
@@ -11149,6 +11150,7 @@ class CalendarCardPro extends LitElement {
       drawsEventTarget = true;
     } else if (
       noCalendarAnswered &&
+      !this._month.keepsReading &&
       !this._drawsDaysBesideFailures(
         grouped,
         () => (onScreen ??= shownDays(this._composeTodoDays(grouped()))),
@@ -12167,7 +12169,7 @@ class CalendarCardPro extends LitElement {
     // Without a mode button the date is weighed alone, once it is short.
     const shared = step ?? (this._monthFormShort() ? this._headingStep() : undefined);
     const form = chipsShown ? 'long' : (shared?.month ?? 'long');
-    const range = Paging.rangeLabel(page, language, now);
+    const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),

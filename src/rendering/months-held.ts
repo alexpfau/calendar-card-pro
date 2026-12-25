@@ -39,6 +39,8 @@ interface HeldMonth {
   /** The request under way, or the last one made. */
   asked?: object;
   waits: boolean;
+  /** Whether it is to be asked for, once fewer others are on their way. */
+  due: boolean;
   /** Lets go of the live subscriptions it follows. */
   releases: ReadonlyArray<(linger: number) => void>;
   /** The live changes it last loaded for, so one it can't settle isn't loaded for again. */
@@ -47,30 +49,45 @@ interface HeldMonth {
   lists?: { readonly from: ReadonlyArray<unknown>; readonly lists: MonthLists };
 }
 
+const storeOf = ({ page }: PageLoad): 'persistent' | 'page' =>
+  page === null ? 'persistent' : 'page';
+
+/**
+ * How many months may be on their way at once, those a fast scroll left behind included: one in each
+ * direction, and besides them the one being read, once the reader rests.
+ */
+const UNDER_WAY = 2;
+
 const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boolean =>
   one.length === other.length && one.every((each, index) => each === other[index]);
 
 export class MonthsHeld {
   private readonly _months = new Map<string, HeldMonth>();
+  /** The months on their way, dropped ones too, whose requests can't be called back. */
+  private readonly _underWay = new Set<object>();
   private _liveTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly _host: MonthsHeldHost) {}
 
   /**
-   * Holds these months and no others: asks for those not held yet, or due again.
+   * Holds these months and no others: asks for those not held yet, or due again, as far as others are
+   * not still on their way. The rest follow as those come.
    *
-   * @param firsts - Each month's 1st
+   * @param firsts - Each month's 1st, the one being read first
+   * @param rests - Whether the reader rests on the first, which then waits for none left behind
    * @returns Whether one was at hand, so it can be drawn
    */
-  holdMonths(firsts: ReadonlyArray<Date>): boolean {
+  holdMonths(firsts: ReadonlyArray<Date>, rests: boolean): boolean {
     const keys = new Set(firsts.map(FormatUtils.getLocalDateKey));
     for (const [key, month] of this._months) {
       if (!keys.has(key)) this._drop(key, month);
     }
-    return firsts.map((first) => this._hold(first)).includes(true);
+    return firsts
+      .map((first, index) => this._hold(first, UNDER_WAY + Number(rests && index === 0)))
+      .includes(true);
   }
 
-  private _hold(first: Date): boolean {
+  private _hold(first: Date, limit: number): boolean {
     const key = FormatUtils.getLocalDateKey(first);
     const load = this._host.pageLoad(first);
     let month = this._months.get(key);
@@ -80,15 +97,29 @@ export class MonthsHeld {
       month = undefined;
     }
     if (!month) {
-      month = { first, load, waits: false, releases: [], drift: '' };
+      month = { first, load, waits: false, due: true, releases: [], drift: '' };
       this._months.set(key, month);
-      this._ask(month, 'cache');
+      // At once where it is at hand, so a month that was the card's page a moment ago stays drawn.
+      const hass = this._host.hass();
+      const kept =
+        hass && EventUtils.readEventSnapshot(hass, load.config, load.instanceId, storeOf(load));
+      if (kept) {
+        this._answer(month, kept);
+        month.due = kept.due || kept.inFlight;
+      }
+      this._askDue(month, limit);
       return month.result !== undefined;
     }
-    const due = month.result?.nextAttemptAt;
-    if (month.waits || due === undefined || Date.now() < due || this._isLive(month)) return false;
-    this._ask(month, 'cache');
+    const again = month.result?.nextAttemptAt;
+    if (again !== undefined && !month.waits && Date.now() >= again && !this._isLive(month)) {
+      month.due = true;
+    }
+    this._askDue(month, limit);
     return false;
+  }
+
+  private _askDue(month: HeldMonth, limit: number): void {
+    if (month.due && !month.waits && this._underWay.size < limit) this._ask(month, 'network');
   }
 
   private _drop(key: string, month: HeldMonth): void {
@@ -108,25 +139,12 @@ export class MonthsHeld {
   private _ask(month: HeldMonth, load: EventUtils.EventLoad, afterWrite?: number): void {
     const hass = this._host.hass();
     if (!hass) return;
-    const { config, instanceId, page } = month.load;
-    const store = page === null ? 'persistent' : 'page';
-    if (load === 'cache') {
-      // At once where it is at hand, so a month that was the card's page a moment ago stays drawn.
-      const kept = EventUtils.readEventSnapshot(hass, config, instanceId, store);
-      if (kept) this._answer(month, kept);
-      if (kept && !kept.due && !kept.inFlight) return;
-    }
+    const { config, instanceId } = month.load;
     const asked = (month.asked = {});
     month.waits = true;
-    EventUtils.fetchEventData(
-      hass,
-      config,
-      instanceId,
-      load === 'cache' ? 'network' : load,
-      0,
-      afterWrite,
-      store,
-    )
+    month.due = false;
+    this._underWay.add(asked);
+    EventUtils.fetchEventData(hass, config, instanceId, load, 0, afterWrite, storeOf(month.load))
       .catch((error: unknown): Types.EventFetchResult => {
         Logger.error('Failed to load a month beside the page:', error);
         const now = Date.now();
@@ -142,9 +160,14 @@ export class MonthsHeld {
         };
       })
       .then((result) => {
-        if (month.asked !== asked) return;
-        month.waits = false;
-        this._answer(month, result);
+        this._underWay.delete(asked);
+        if (month.asked === asked) {
+          month.waits = false;
+          this._answer(month, result);
+        } else if (![...this._months.values()].some(({ due }) => due)) {
+          return;
+        }
+        // The next draw asks for a month that waited for this one.
         this._host.requestUpdate();
       });
   }

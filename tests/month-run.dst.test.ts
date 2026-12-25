@@ -13,6 +13,7 @@ let firstWeekday = 1;
 const host: MonthRunHost = {
   cardFirstWeekday: () => firstWeekday,
   effectiveLanguage: () => 'en',
+  focusedInCard: () => null,
   hass: () => undefined,
   // Nothing is loaded: a page is only named here.
   isInitialLoad: () => true,
@@ -42,7 +43,7 @@ describe.each([
     for (let day = was; day < new Date(2029, 0, 1); day = Dates.addDays(day, 1)) {
       run.readOn(day, was, false);
       was = day;
-      const { weeks, months, named, start, count } = run.runView(day, PAGE, false);
+      const { weeks, months, named, start, count } = run.runView(day, PAGE, false, false);
       const days = weeks.flat().map((each) => each.date);
       const wrong = days.filter(
         (date, index) =>
@@ -74,9 +75,9 @@ it('keeps the first day in view as another weekday begins the week', () => {
   firstWeekday = 1;
   const run = new MonthRun(host);
   run.putMonth(new Date(2027, 2, 15));
-  run.runView(new Date(2027, 2, 15), PAGE, false);
+  run.runView(new Date(2027, 2, 15), PAGE, false, false);
   expect(run.runTop).toEqual(new Date(2027, 2, 1));
   firstWeekday = 0;
-  run.runView(new Date(2027, 2, 15), PAGE, false);
+  run.runView(new Date(2027, 2, 15), PAGE, false, false);
   expect(run.runTop).toEqual(new Date(2027, 1, 28));
 });

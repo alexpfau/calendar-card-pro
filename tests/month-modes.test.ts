@@ -745,16 +745,36 @@ describe('the Day List beside the weeks', () => {
     expect(place(card)).toBe(1000);
   });
 
-  it('goes to the day being read by a press on it, however late, and never opens it', async () => {
+  it('goes to the day being read by a press on it, and opens it with the next', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900);
     scroll(card, 2550);
     expect(selected(card)).toEqual(['November 20']);
-    for (let time = 0; time < 2; time += 1) {
-      await vi.advanceTimersByTimeAsync(600);
-      await press(card, 20);
-      expect([place(card), find(card, '.day-way-back')]).toEqual([2500, null]);
-    }
+    await press(card, 20);
+    expect([place(card), find(card, '.day-way-back')]).toEqual([2500, null]);
+    await vi.advanceTimersByTimeAsync(600);
+    await press(card, 20);
+    expect(find(card, '.day-way-back')).not.toBeNull();
+  });
+
+  it('opens the day it stands on with one press', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
+    await press(card, 18);
+    expect(find(card, '.day-way-back')).not.toBeNull();
+  });
+
+  it('opens another month’s gray day with a second press', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
+    await press(card, 34);
+    expect([selected(card), find(card, '.day-way-back')]).toEqual([['December 4'], null]);
+    // Its month is the card's page by now.
+    await vi.advanceTimersByTimeAsync(600);
+    await settle(card);
+    await press(card, 34);
+    expect(find(card, '.day-way-back')).not.toBeNull();
+    expect(text(find(card, '.toolbar-month'))).toContain('December 4');
   });
 
   it('keeps the reader’s place as the days above it change', async () => {
