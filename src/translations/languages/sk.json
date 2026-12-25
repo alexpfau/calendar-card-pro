@@ -115,5 +115,10 @@
   "moreLeft": "Ďalšie vľavo",
   "moreRight": "Ďalšie vpravo",
   "dayContinues": "{day} pokračuje",
-  "listColumns": "Zoznam v stĺpcoch"
+  "listColumns": "Zoznam v stĺpcoch",
+  "comingNext": "Potom",
+  "freeUntil": "voľno do {time}",
+  "freeToday": "dnes voľno",
+  "moreNow": "+{count} teraz",
+  "calendarUnavailable": "nedostupné: {name}"
 }

@@ -128,5 +128,10 @@
   "moreLeft": "المزيد إلى اليسار",
   "moreRight": "المزيد إلى اليمين",
   "dayContinues": "{day} يتبع",
-  "listColumns": "قائمة في أعمدة"
+  "listColumns": "قائمة في أعمدة",
+  "comingNext": "التالي",
+  "freeUntil": "وقت حر حتى {time}",
+  "freeToday": "وقت حر اليوم",
+  "moreNow": "+{count} الآن",
+  "calendarUnavailable": "غير متاح: {name}"
 }

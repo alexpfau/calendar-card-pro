@@ -128,5 +128,10 @@
   "moreLeft": "มีเพิ่มเติมทางซ้าย",
   "moreRight": "มีเพิ่มเติมทางขวา",
   "dayContinues": "{day} ยังมีต่อ",
-  "listColumns": "รายการแบบคอลัมน์"
+  "listColumns": "รายการแบบคอลัมน์",
+  "comingNext": "ถัดไป",
+  "freeUntil": "ว่างถึง {time}",
+  "freeToday": "วันนี้ว่าง",
+  "moreNow": "+{count} ขณะนี้",
+  "calendarUnavailable": "{name} ไม่พร้อมใช้งาน"
 }

@@ -123,5 +123,10 @@
   "moreLeft": "Daugiau kairėje",
   "moreRight": "Daugiau dešinėje",
   "dayContinues": "{day} tęsiasi",
-  "listColumns": "Sąrašas stulpeliais"
+  "listColumns": "Sąrašas stulpeliais",
+  "comingNext": "Toliau",
+  "freeUntil": "laisva iki {time}",
+  "freeToday": "šiandien laisva",
+  "moreNow": "+{count} dabar",
+  "calendarUnavailable": "nepasiekiama: {name}"
 }

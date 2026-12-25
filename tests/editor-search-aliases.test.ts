@@ -93,6 +93,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['next weeks', 'rolling', 'four weeks', 'first week', 'mini month'],
   },
   'month.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'now_next.aliases': {
+    field: 'now_next',
+    scope: 'card',
+    queries: ['happening now', 'upcoming', 'at a glance'],
+  },
   // The names the choice's two options had before When Too Narrow stood over them.
   'narrow_fit.aliases': {
     field: 'narrow_fit',

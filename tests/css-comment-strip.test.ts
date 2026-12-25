@@ -279,7 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(356_000);
+    expect(saved).toBeLessThan(357_000);
+    // The notes on Now & Next, its size and what a line gives up (backlog item 785) move it to
+    // 357,000: the reading went to 355,7XX.
     // The notes on the heading row closing up beside the mode button's pictogram move it to
     // 355,000: the reading went to 354,094.
     // The notes on List's days in columns, their breaks, the date that goes on and the foot

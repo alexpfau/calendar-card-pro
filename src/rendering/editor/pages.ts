@@ -380,6 +380,14 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['button:tap_action', 'button-rows'],
         ],
       },
+      {
+        // The last thing over the days, in every layout that has it, as it is under the toolbar.
+        key: 'heading.now_next',
+        fields: [
+          ['card:now_next', A],
+          ['card:now_next_font_size', A],
+        ],
+      },
     ],
   },
   {

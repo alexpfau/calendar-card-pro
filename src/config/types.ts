@@ -130,6 +130,15 @@ export interface Config {
   title_font_size?: string;
   title_color?: string;
 
+  /**
+   * Now & Next (backlog item 785): two lines above today's days, in Agenda and Grid, saying what is
+   * on and what comes next. The whole card's, as its header is, so `VIEW_SCOPE` doesn't list it
+   * though Month draws none.
+   */
+  now_next: boolean;
+  /** How large they are where the card has room; unset, 1.5 times `event_font_size`. */
+  now_next_font_size?: string;
+
   // Layout and spacing
   background_color: string;
   accent_color: string;

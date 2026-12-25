@@ -388,6 +388,7 @@ const ACTIONS: ReadonlyArray<unknown> = [
  * stand for a family of values (an icon, a pattern, a color) are represented by one each.
  */
 const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
+  now_next: [true, false],
   show_time: [true, false],
   show_location: [true, false],
   show_description: [true, false],
@@ -1047,12 +1048,13 @@ describe('the universe', () => {
     // on the card's toolbar and Full Size's.
     // List gained its days in columns and the height a card too narrow for them takes (item 768).
     // Month gained the modes viewers can pick (backlog item 775).
+    // Then Now & Next and its font size on the card's page (backlog item 785).
     expect(sizes).toEqual({
-      shared: { card: 186, calendar: 39 },
-      list: { card: 219, calendar: 40 },
-      column: { card: 209, calendar: 39 },
-      grid: { card: 205, calendar: 38 },
-      month: { card: 152, calendar: 33 },
+      shared: { card: 188, calendar: 39 },
+      list: { card: 221, calendar: 40 },
+      column: { card: 211, calendar: 39 },
+      grid: { card: 207, calendar: 38 },
+      month: { card: 154, calendar: 33 },
     });
   });
 
@@ -1474,6 +1476,11 @@ describe('the gate table', () => {
         fields: ['content:compact_events_complete_days'],
         requires: [p('content:compact_events_to_show', 3, [0, 3])],
         needsKey: 'gate.needs.events_limit',
+      },
+      now_next: {
+        kind: 'gate',
+        fields: ['card:now_next_font_size'],
+        requires: [p('card:now_next', true, ON)],
       },
       open_links: {
         kind: 'gate',
