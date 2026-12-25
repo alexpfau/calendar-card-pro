@@ -955,7 +955,7 @@
   "toolbar.add_event.helper": "Widoczny tylko wtedy, gdy któryś z kalendarzy karty przyjmuje nowe wydarzenia.",
   "toolbar.add_event.todos": "Przycisk „Dodaj”",
   "toolbar.legend": "Filtr kalendarzy",
-  "toolbar.legend.helper": "Ukrywa kalendarze na tym urządzeniu. „Przyciski”, które się nie mieszczą, zastępuje menu.",
+  "toolbar.legend.helper": "Ukrywa kalendarze na tym urządzeniu. „Przyciski”, które się nie mieszczą, zastępuje menu. Pojawia się, gdy można ukryć co najmniej dwa kalendarze lub listy, a jako przyciski od dwóch profili.",
   "toolbar.legend.helper_todos": "Ukrywa też listy zadań, również w widoku „Zadania”, gdzie filtr ma zawsze postać menu.",
   "toolbar.todos": "Przycisk paska bocznego",
   "toolbar.todos.helper": "Pokazuje lub ukrywa jednocześnie pasek boczny zadań i pasek list w widoku „Zadania”, gdy karta jest wystarczająco szeroka.",

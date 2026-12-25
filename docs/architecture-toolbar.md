@@ -269,6 +269,13 @@ controller's.
   only from a chip or row it drew, or from the menu's Show all and Hide all, which act on that same
   list (`setAllCalendars`). A calendar with no chip therefore can never be hidden, whatever a
   device remembers, and a legend left with no calendar is no legend (`wantsLegend`).
+- **Drawn from two things to hide.** `filterLegend` counts the calendars and lists this viewer's
+  filter holds (`Legend.legendItems`), not profiles, and gives none for a single one, unless it is
+  hidden or starts so. The device's choice is therefore read on a card of one calendar as well
+  (`wantsLegend`), and `offersFilter` is the same count by configuration, for Reset. The menu that
+  shows the last hidden one keeps its button until it closes, and `handFocusFromChips` then hands
+  focus on. Fewer than two chips are always `folded`, and one profile's menu lists its members
+  directly (`directRows` in `legend.ts`), which `hiddenNames` names alike.
 - **Nothing stored is the configured start.** A device that has chosen nothing hides the
   calendars `startHiddenCalendarIds` names (`hidden_by_default`). Only what differs from the start is
   stored, one choice for each key, `hidden` or `shown` (`rememberFilter`), so a profile added later
@@ -299,7 +306,8 @@ controller's.
   `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `hiddenCalendars`, which it never
   changes; it is a choice of its own, `only`, written with the chips' in one go, travels in
   `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists on every
-  card with two or more profiles that is not lists alone (`wantsOnly`, backlog item 782), and `onlyActive`
+  card with two or more profiles (`wantsOnly`, backlog item 782), its buttons only where the menu
+  lists two or offers Not assigned, and `onlyActive`
   drops a choice the card no longer offers. While it is on, `activeHiddenCalendars` is
   `_onlyHidden`: every unit, list and profile but the chip's members (`_chipMembers`: its key and
   the lists under its profile), listed or not, so a calendar left out of the filter hides too.
