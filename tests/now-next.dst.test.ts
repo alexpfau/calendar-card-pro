@@ -74,6 +74,18 @@ describe('Now & Next', () => {
     expect(at([1, 14, 6], [night, SCHOOL])).toEqual([[], 'School']);
   });
 
+  it('takes no beginning from a day its calendar leaves out', () => {
+    // Wednesday; Saturday is the 16th.
+    const weekdays = (event: Types.CalendarEventData): Types.CalendarEventData => ({
+      ...event,
+      _matchedConfig: { entity: 'calendar.personal', days_of_week: 'weekdays' },
+    });
+    const trip = timed('Saturday departure', [1, 16, 12], [1, 18, 17]);
+    const meeting = timed('Monday meeting', [1, 18, 16, 30], [1, 18, 17]);
+    expect(at([1, 13, 12], [trip, meeting].map(weekdays))).toEqual([[], 'Monday meeting']);
+    expect(at([1, 13, 12], [trip, meeting])).toEqual([[], 'Saturday departure']);
+  });
+
   it('leaves out an all-day event, which has no time to say', () => {
     const holiday: Types.CalendarEventData = {
       summary: 'Holiday',

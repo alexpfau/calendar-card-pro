@@ -25,6 +25,7 @@ import * as Localize from '../translations/localize';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
+import { beginsHere } from '../utils/now-next';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
@@ -111,13 +112,6 @@ const wholeOf = (event: Types.CalendarEventData): Types.CalendarEventData => ({
   start: event._sourceStart ?? event.start,
   end: event._sourceEnd ?? event.end,
 });
-
-/** Whether a row is the day its event begins on at a time of day, or a day of its own. */
-function beginsHere(event: Types.CalendarEventData): boolean {
-  const at = ({ dateTime }: Types.CalendarEventData['start']) =>
-    dateTime && Zone.parse(dateTime).getTime();
-  return at(event.start) === at(event._sourceStart ?? event.start);
-}
 
 /**
  * How long an event that stands once goes on: "until Fri, Jan 8" on its first day in view, and on a

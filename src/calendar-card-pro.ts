@@ -92,6 +92,7 @@ import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
 import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
+import { NowNextController } from './rendering/now-next-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
 import type * as Overlay from './rendering/overlay';
 import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
@@ -5178,6 +5179,7 @@ class CalendarCardPro extends LitElement {
       this._lanes.pinLaneNotice();
       // And whether the events area still scrolls up and down.
       this._scroll.syncAreaScrollStop();
+      this._lines.fit(this._nowNextDrawn);
 
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
@@ -5397,14 +5399,15 @@ class CalendarCardPro extends LitElement {
    * own. List, column and month always do: month dims a line, a bar and a listed row as its event
    * ends, and drops it under `show_past_events: false`. Grid does when its now line is off: the
    * line's minute tick is what otherwise repaints a finished event dim, or away under
-   * show_past_events off.
+   * show_past_events off. Under Now & Next it does as well, for an event that begins and ends
+   * within a minute.
    */
   private get _wantsNowBoundary(): boolean {
     return (
       this.effectiveView === 'list' ||
       this.effectiveView === 'column' ||
       this.effectiveView === 'month' ||
-      (this.effectiveView === 'grid' && !this._grid.wantsNowLine)
+      (this.effectiveView === 'grid' && (!this._grid.wantsNowLine || this.config.now_next === true))
     );
   }
 
@@ -6153,6 +6156,14 @@ class CalendarCardPro extends LitElement {
     };
   }
 
+  /** Now & Next as drawn: its focus, and how many events a low card has it name. */
+  private readonly _lines = new NowNextController({
+    focusedInCard: () => this._focusedInCard(),
+    heightIsSet: () => this._day.heightIsSet,
+    renderRoot: () => this.renderRoot,
+    requestUpdate: () => this.requestUpdate(),
+  });
+
   /** What Now & Next said as the card was last drawn (`_nowNext`). */
   private _nowNextDrawn: NowNextContent | null | undefined;
 
@@ -6602,6 +6613,7 @@ class CalendarCardPro extends LitElement {
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
+    this._lines.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
       ? { part: listPart, day: this._month.monthListDrawn?.day ?? null }
@@ -6732,6 +6744,8 @@ class CalendarCardPro extends LitElement {
       if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
     }
     this._keepTapFocus();
+    this._lines.afterDraw();
+    this._lines.fit(this._nowNextDrawn);
     this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
     if (this._todoSetup.kind !== 'none' && this._todos) {
@@ -10917,7 +10931,9 @@ class CalendarCardPro extends LitElement {
       drawnToolbar,
       this._hostsControls(
         toolbar,
-        drawsEventTarget || (!!nowNext && nowNextTakesPresses(nowNext, this._eventsActivatable)),
+        drawsEventTarget ||
+          (!!nowNext &&
+            nowNextTakesPresses(nowNext, this._eventsActivatable, this._lines.namesOne)),
       ),
       this._pages.pageLoads && !this.isInitialLoad,
       this._refreshPhase,
@@ -10939,6 +10955,7 @@ class CalendarCardPro extends LitElement {
           language: this.effectiveLanguage,
           hass: this.safeHass,
           eventsTappable: this._eventsActivatable,
+          namesOne: this._lines.namesOne,
           more: (button) => this._openDayPanel(Dates.startOfDay(nowNext.now), button, false, true),
         }),
     );

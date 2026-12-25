@@ -1334,7 +1334,8 @@ them.
 - **What is on, and until when:** "Client call · until 11:00", with the avatar of whoever it belongs
   to. Two events at once are both named, side by side where the card is wide enough, else one under
   the other. With more, "+2 now" opens today in the
-  [Day Panel](/features/month-view#the-day-panel).
+  [Day Panel](/features/month-view#the-day-panel). A narrow card with a low height of its own names
+  one and counts the others, so its days keep some room.
 - **That nothing is:** "free until 10:30", or "free today" once nothing more begins today.
 - **Which calendar didn't load,** as "Ben unavailable". The card never calls you free while it
   is missing a calendar.
@@ -1349,7 +1350,7 @@ events you filter out are treated as in the days below.
   the line still tells you when you are free. A long event that has a starting time can be Next.
 - **The size** is 1.5 times `event_font_size` where the card has room for it, and less on a phone,
   though always a little larger than the events. `now_next_font_size` sets another. A long title is
-  cut before its time is.
+  cut, a time never is: under large text on a narrow card it moves below the title.
 - **In a [summary](/features/summary-view)** the lines have already said what is on, so today's row
   keeps its place for what comes next.
 - **The green** of "Now" is [`now_color`](#the-now-indicator).

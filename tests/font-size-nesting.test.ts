@@ -842,7 +842,7 @@ function nowNext(config: Types.Config) {
       failed: [],
       waits: false,
     },
-    { config, language: 'en', eventsTappable: false, more: () => undefined },
+    { config, language: 'en', eventsTappable: false, namesOne: false, more: () => undefined },
   );
 }
 
@@ -1398,12 +1398,12 @@ describe('every piece of text is sized by its own option', () => {
       'summary-empty in summary-line': ['event_font_size'],
       // Now & Next: its words, an event's title and time, whose it is read out, and "+N now", all
       // in its one size.
-      'dt in now-next': ['now_next_font_size'],
-      'now-next-now in now-next': ['now_next_font_size'],
+      'now-next-word in now-next-line': ['now_next_font_size'],
+      'now-next-word in now-next-now': ['now_next_font_size'],
       'now-next-title in now-next-what': ['now_next_font_size'],
       'now-next-time in event': ['now_next_font_size'],
       'label-name in now-next-what': ['now_next_font_size'],
-      'summary-more in now-next-last': ['now_next_font_size'],
+      'summary-more in now-next-item': ['now_next_font_size'],
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
       // initial where it has none, and its name, all in the weekday names' size.
       'calendar-label in lane-label': ['weekday_font_size'],

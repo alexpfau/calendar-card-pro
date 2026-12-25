@@ -1,7 +1,8 @@
 /**
  * Now & Next (backlog item 785): two lines above today's days saying what is on and what comes next,
  * for a glance across a room. What they say is `utils/now-next.ts`'s; how large they are is the
- * stylesheet's alone, from the card's width, so nothing drawn here is ever measured.
+ * stylesheet's alone, from the card's width. `now-next-controller.ts` has what a draw changes: the
+ * focus, and how many a low card names.
  */
 
 import { TemplateResult, html, nothing } from 'lit';
@@ -28,6 +29,9 @@ import * as Zone from '../utils/zone';
 /** How many events in progress, and calendars that are missing, are named; the rest are counted. */
 const NAMED = 2;
 
+/** The room two events in progress need to stand side by side, in the lines' size: alone, and with "+2 now". */
+export const SIDE_BY_SIDE: readonly [number, number] = [22.5, 26.5];
+
 /** What the card knows of today, for the lines to say. */
 export interface NowNextContent extends NowNext {
   readonly now: Date;
@@ -45,6 +49,8 @@ export interface NowNextOptions {
   readonly hass?: Types.Hass | null;
   /** Whether each event is a tap target of its own. */
   readonly eventsTappable: boolean;
+  /** Whether one event in progress is named and the others counted, on a card too low for two. */
+  readonly namesOne: boolean;
   /** Opens today's panel from "+2 now". */
   more(button: HTMLElement): void;
 }
@@ -54,13 +60,18 @@ export interface NowNextOptions {
  *
  * @param content - What they say
  * @param eventsTappable - Whether each event is a tap target
+ * @param namesOne - Whether one event in progress is named and the others counted
  * @returns True where they do
  */
 export function nowNextTakesPresses(
   { running, next }: NowNextContent,
   eventsTappable: boolean,
+  namesOne: boolean,
 ): boolean {
-  return running.length > NAMED || (eventsTappable && (running.length > 0 || next !== undefined));
+  return (
+    running.length > (namesOne ? 1 : NAMED) ||
+    (eventsTappable && (running.length > 0 || next !== undefined))
+  );
 }
 
 /** What sets two parts of a line apart. */
@@ -83,6 +94,7 @@ function aroundName(words: string, name: string): TemplateResult {
  * One event of a line: whose it is, its title, and its time before it or after.
  *
  * @param event - The event
+ * @param key - Which event it is (`keysOf`)
  * @param word - "Now" or "Next", which its name begins with
  * @param before - What the line says ahead of it: the day and the time it begins
  * @param after - What the line says after it: the time it runs until
@@ -91,6 +103,7 @@ function aroundName(words: string, name: string): TemplateResult {
  */
 function renderEvent(
   event: Types.CalendarEventData,
+  key: string,
   word: string,
   before: ReadonlyArray<string>,
   after: string | undefined,
@@ -119,6 +132,7 @@ function renderEvent(
     );
   return html`<div
     class=${tap ? 'event now-next-event event-interactive' : 'event now-next-event'}
+    data-now-next=${tap ? key : nothing}
     style=${styleMap({
       '--calendar-card-event-accent-bar-color': presentation.entityAccentColor,
       ...presentation.accentTextProperties,
@@ -144,9 +158,28 @@ function renderEvent(
   </div>`;
 }
 
-/** An event's key, so a press or focus on one never becomes another's as one ends. */
-const keyOf = (event: Types.CalendarEventData) =>
-  JSON.stringify([event._entityId, event.summary, wholeSpan(event)?.start]);
+/**
+ * Which event each is, so a press or the focus on one never becomes another's as it ends: its
+ * calendar's own id for it, or its title, and when it begins and ends. Two alike are told apart by
+ * which comes first.
+ */
+function keysOf(): (event: Types.CalendarEventData) => string {
+  const alike = new Map<string, number>();
+  return (event) => {
+    const { uid, recurrence_id } = event._source ?? event;
+    const span = wholeSpan(event);
+    const key = JSON.stringify([
+      event._entityId,
+      uid ?? event.summary,
+      recurrence_id,
+      span?.start,
+      span?.end,
+    ]);
+    const nth = alike.get(key) ?? 0;
+    alike.set(key, nth + 1);
+    return `${key}${nth}`;
+  };
+}
 
 /** What Now says: the events in progress, that today is free or until when, or who is missing. */
 function renderNow(
@@ -163,28 +196,46 @@ function renderNow(
       words.replace('{time}', () => EventLine.clockReading(date, config, language, hass)),
     );
   if (running.length > 0) {
-    const more = inOwnDirection(strings.moreNow.replace('{count}', String(running.length - NAMED)));
-    const named = running.slice(0, NAMED);
-    const line = (event: Types.CalendarEventData) =>
-      renderEvent(event, word, [], until(strings.untilTime, wholeSpan(event)!.end), options);
-    if (running.length <= NAMED) return html`${repeat(named, keyOf, line)}`;
-    // The count stays beside the last one named, wherever the width puts that.
-    return html`${repeat(named.slice(0, -1), keyOf, line)}
-      <div class="now-next-last">
-        ${repeat(named.slice(-1), keyOf, line)}<button
-          class="summary-more"
-          type="button"
-          aria-label=${`${more}${strings.separator}${Leaves.dayName(now, language)}`}
-          @pointerdown=${stopCardGesture}
-          @click=${(ev: MouseEvent) => {
-            stopCardGesture(ev);
-            options.more(ev.currentTarget as HTMLElement);
-          }}
-          .calendarCardDaySlot=${Activation.COVERED}
-        >
-          ${more}
-        </button>
-      </div>`;
+    const named = running.slice(0, options.namesOne ? 1 : NAMED);
+    const left = running.length - named.length;
+    const more = inOwnDirection(strings.moreNow.replace('{count}', String(left)));
+    const keyOf = keysOf();
+    const keys = named.map(keyOf);
+    // One list whatever the count, so each event keeps its element as others come and go. The count
+    // stays beside the last one named, wherever the width puts that.
+    return html`${repeat(
+      named,
+      (_event, at) => keys[at],
+      (event, at) => {
+        const counted = left > 0 && at === named.length - 1;
+        return html`<div class=${counted ? 'now-next-item now-next-last' : 'now-next-item'}>
+          ${renderEvent(
+            event,
+            keys[at],
+            word,
+            [],
+            until(strings.untilTime, wholeSpan(event)!.end),
+            options,
+          )}${
+            counted
+              ? html`<button
+                  class="summary-more"
+                  type="button"
+                  aria-label=${`${more}${strings.separator}${Leaves.dayName(now, language)}`}
+                  @pointerdown=${stopCardGesture}
+                  @click=${(ev: MouseEvent) => {
+                    stopCardGesture(ev);
+                    options.more(ev.currentTarget as HTMLElement);
+                  }}
+                  .calendarCardDaySlot=${Activation.COVERED}
+                >
+                  ${more}
+                </button>`
+              : nothing
+          }
+        </div>`;
+      },
+    )}`;
   }
   if (failed.length > 0) {
     const rest = failed.length - NAMED;
@@ -221,6 +272,25 @@ export function renderNowNext(
   const day = from && !Zone.sameDay(from, now) ? Paging.dayTime(from, '', language, now, '') : '';
   const mark = TextDirection.languageMark(language, hass);
   const { event_font_size: text } = config;
+  // Each word as wide as the longer of the two, so what follows both starts in one line.
+  const line = (name: string, word: string, other: string, said: TemplateResult) =>
+    html`<div class="now-next-line">
+      <dt class=${name || nothing}>
+        <span class="now-next-word" data-other=${on && from ? other : ''}>${word}</span>${DOT}
+      </dt>
+      <dd>${said}</dd>
+    </div>`;
+  const nextUp = (event: Types.CalendarEventData) =>
+    renderEvent(
+      event,
+      keysOf()(event),
+      words.next,
+      [day, EventLine.clockReading(from!, config, language, hass)]
+        .filter(Boolean)
+        .map((text) => TextDirection.inLanguageDirection(text, mark)),
+      undefined,
+      options,
+    );
   return html`<div
     class="now-next"
     style=${styleMap({
@@ -231,26 +301,8 @@ export function renderNowNext(
     })}
   >
     <dl>
-      ${
-        on
-          ? html`<dt class="now-next-now">${words.now}${DOT}</dt>
-              <dd>${on}</dd>`
-          : nothing
-      }${
-        from
-          ? html`<dt>${words.next}${DOT}</dt>
-              <dd>
-                ${renderEvent(
-                  next,
-                  words.next,
-                  [day, EventLine.clockReading(from, config, language, hass)]
-                    .filter(Boolean)
-                    .map((text) => TextDirection.inLanguageDirection(text, mark)),
-                  undefined,
-                  options,
-                )}
-              </dd>`
-          : nothing
+      ${on ? line('now-next-now', words.now, words.next, html`${on}`) : nothing}${
+        from ? line('', words.next, words.now, html`${repeat([next], keysOf(), nextUp)}`) : nothing
       }
     </dl>
   </div>`;

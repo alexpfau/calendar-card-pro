@@ -370,7 +370,13 @@ draws them.
 - **Their size is CSS alone**: container units against the lines' own width, between 1.2 times the
   event font and the size asked for. Nothing measures, so a resize renders nothing.
 - **No timer of their own.** They change with the boundary timer (`nextEventBoundary`), and in Grid
-  with its now line, which repaints the card as each minute begins (`syncNowLineTimer`).
+  with it beside the now line's minute, for an event that begins and ends within one
+  (`_wantsNowBoundary`).
+- **`NowNextController` keeps what a draw would lose.** Focus stays with its event, wherever that is
+  named next, else goes to what stands in its place, else to the card. Where the card's height is
+  set and two events one under the other would leave the days too little, one is named and the
+  others are counted. That is judged from what the lines and the days take together, which the
+  answer doesn't change.
 - **The header's binding holds both** (`above` in `rendering/render.ts`), so the lines come and go
   with paging while the toolbar keeps its elements and the focus. A card without the option hands it
   `undefined` and draws the nodes it always did.

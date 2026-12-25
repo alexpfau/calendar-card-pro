@@ -33,6 +33,13 @@ export function wholeSpan(event: Types.CalendarEventData): { start: Date; end: D
   return start && end ? { start: Zone.parse(start), end: Zone.parse(end) } : null;
 }
 
+/** Whether a row is the day its event begins on at a time of day, or a day of its own. */
+export function beginsHere(event: Types.CalendarEventData): boolean {
+  const at = ({ dateTime }: Types.CalendarEventData['start']) =>
+    dateTime && Zone.parse(dateTime).getTime();
+  return at(event.start) === at(event._sourceStart ?? event.start);
+}
+
 /**
  * Whether Now says an event: a timed one in progress that lasts less than a full day. A trip or a
  * shift around the clock is no answer to "what is on now"; it stands in the day's own events.
@@ -51,7 +58,11 @@ export function isOnNow(event: Types.CalendarEventData, now: Date): boolean {
   );
 }
 
-/** The event among these that begins first after a moment, the first listed of several. */
+/**
+ * The event among these that begins first after a moment, the first listed of several. Only the day
+ * it begins on counts: a calendar that leaves that day out leaves its beginning out too, whichever
+ * later day of it is listed.
+ */
 function firstAfter(
   events: ReadonlyArray<Types.CalendarEventData>,
   now: Date,
@@ -59,7 +70,8 @@ function firstAfter(
   let first: { event: Types.CalendarEventData; at: number } | undefined;
   for (const event of events) {
     const at = wholeSpan(event)?.start.getTime();
-    if (at !== undefined && at > now.getTime() && (!first || at < first.at)) first = { event, at };
+    if (at === undefined || at <= now.getTime() || !beginsHere(event)) continue;
+    if (!first || at < first.at) first = { event, at };
   }
   return first?.event;
 }

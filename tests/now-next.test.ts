@@ -117,6 +117,139 @@ describe('Now & Next', () => {
     },
   );
 
+  it('names an event that begins and ends within a minute, beside the now line as well', async () => {
+    const second = 1 / 3600;
+    const card = await mount({ view: 'time_grid' }, [
+      [16, 10 + 5 * second, 10 + 40 * second, 'Doorbell'],
+      DAY[1],
+    ]);
+    expect(lines(card)?.[0]).toBe('Now: free until 10:00');
+    await pass(card, 10 / 60);
+    expect(lines(card)?.[0]).toBe('Now: Doorbell until 10:00');
+    await pass(card, 32 / 60);
+    expect(lines(card)).toEqual(['Now: free until 12:30', 'Next: 12:30 Lunch']);
+  });
+
+  describe('keeps the focus', () => {
+    const stops = ({ root }: Card) => [
+      ...root.querySelectorAll<HTMLElement>('.now-next :is(.event, button)'),
+    ];
+    const focused = ({ root }: Card) => root.activeElement;
+
+    it('on an event as only the count beside it goes', async () => {
+      const card = await mount({}, [
+        [16, 8, 12, 'Delivery'],
+        [16, 9, 12, 'Client call'],
+        [16, 9.5, 10.25, 'Physio'],
+        DAY[1],
+      ]);
+      expect(lines(card)?.[0]).toContain('+1 now');
+      const second = stops(card)[1];
+      second.focus();
+      await pass(card, 16);
+      expect(lines(card)?.[0]).not.toContain('now |');
+      expect(stops(card)[1]).toBe(second);
+      expect(focused(card)).toBe(second);
+    });
+
+    it.each([true, false])(
+      'off an event that is over, never on one alike, ids: %s',
+      async (ids) => {
+        const card = await mount({ filter_duplicates: false }, [
+          [16, 9, 10.25, 'Standup'],
+          [16, 9, 12, 'Standup'],
+          DAY[1],
+        ]);
+        if (!ids) {
+          const { hass } = card.element;
+          const answer = hass.callApi;
+          hass.callApi = async (...asked: unknown[]) =>
+            (await answer(...asked)).map((event: object) => ({ ...event, uid: undefined }));
+          await card.element.updateEvents(true);
+          await card.settle();
+        }
+        const [first, second] = stops(card);
+        first.focus();
+        await pass(card, 16);
+        expect(lines(card)?.[0]).toBe('Now: Standup until 12:00');
+        expect(first.isConnected).toBe(false);
+        // What stands in its place, by a move of its own.
+        expect(stops(card)[0]).toBe(second);
+        expect(focused(card)).toBe(second);
+      },
+    );
+
+    it('on the next event as it begins', async () => {
+      const card = await mount({}, [
+        [16, 9, 10.25, 'Client call'],
+        [16, 9, 12, 'Physio'],
+        [16, 10.25, 10.75, 'Lunch'],
+        DAY[2],
+      ]);
+      stops(card)[2].focus();
+      await pass(card, 16);
+      expect(focused(card)).toBe(stops(card)[1]);
+      expect(focused(card)?.textContent).toContain('Lunch');
+    });
+
+    it('on the card where nothing takes its place', async () => {
+      const card = await mount({}, [[16, 9, 10.25, 'Client call']]);
+      stops(card)[0].focus();
+      await pass(card, 16);
+      expect(lines(card)).toEqual(['Now: free today']);
+      expect(focused(card)?.localName).toBe('ha-card');
+    });
+  });
+
+  it('names one event where two would leave a low card’s days too little', async () => {
+    // 28 px a line: two events one under the other take 96 with their margins, one takes 66.
+    let given = 250;
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(350);
+    const heights = (self: HTMLElement) => {
+      const items = self.ownerDocument && self.querySelectorAll('.now-next-item').length;
+      return 28 * (items + 1);
+    };
+    const offset = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.matches('.now-next') ? heights(this) : this.matches('dt') ? 28 : 0;
+      });
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        const strip = this.closest('.calendar-card-pro')?.querySelector<HTMLElement>('.now-next');
+        return this.matches('.content-container') && strip ? given - heights(strip) : 0;
+      });
+    // One under the other, unless the card is wide.
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const items = [...(this.parentElement?.children ?? [])];
+      return width() > 800 ? 0 : 28 * items.indexOf(this);
+    });
+    const two: DayEvents = [DAY[0], [16, 9.5, 12, 'Physio'], DAY[1]];
+    const said = async (over: Record<string, unknown>) => lines(await mount(over, two))?.[0];
+    try {
+      expect(await said({ card_height: '400px' })).toBe(
+        'Now: Client call until 11:00 | Physio until 12:00',
+      );
+      given = 180;
+      expect(await said({ card_height: '300px' })).toBe('Now: Client call until 11:00 | +1 now');
+      // A card that grows with its events has no room to run out of.
+      expect(await said({})).toBe('Now: Client call until 11:00 | Physio until 12:00');
+      // Nor does naming one give anything where both have one line.
+      width.mockReturnValue(900);
+      expect(await said({ card_height: '300px' })).toBe(
+        'Now: Client call until 11:00 | Physio until 12:00',
+      );
+    } finally {
+      width.mockRestore();
+      top.mockRestore();
+      offset.mockRestore();
+      client.mockRestore();
+    }
+  });
+
   it('names two events in progress and counts the rest, whose count opens today', async () => {
     const card = await mount({}, [
       [16, 8, 12, 'Delivery window'],

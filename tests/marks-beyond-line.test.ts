@@ -411,6 +411,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.summary-snippet .calendar-label:not(.label-emoji)':
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
   '.now-next .now-next-title': ['.now-next .now-next-title'],
+  '.now-next-word::after': 'the other word of Now & Next, unseen, for its width alone',
   '.now-next-label > .calendar-label:not(.label-emoji)':
     'a calendar’s label in words in Now & Next, cut after a short one, no event text',
   '.day-facts': 'an opened day’s forecast, week and second date, no event text',

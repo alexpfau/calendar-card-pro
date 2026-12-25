@@ -26,13 +26,7 @@ export const nowNextStyles: CSSResult = css`
     padding-inline-start: 0;
   }
 
-  /* "Now" and "Next" in a column of their own, so what follows each starts in one line, and so do
-     their dots, however long the words are in the card's language. */
   .now-next > dl {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    row-gap: 2px;
     margin: 0;
     color: var(--calendar-card-color-event);
     font-size: var(--now-next-least);
@@ -48,11 +42,35 @@ export const nowNextStyles: CSSResult = css`
     }
   }
 
+  /* "Now" and "Next" stand before what they say, or above it where that would leave it too little:
+     under large text on a narrow card, sooner for longer words. */
+  .now-next-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .now-next-line + .now-next-line {
+    margin-top: 2px;
+  }
+
+  /* Both words take the width of the longer one, which each holds unseen. So what follows them starts
+     in one line, and so do their dots. */
+  .now-next-word {
+    display: inline-grid;
+  }
+
+  .now-next-word::after {
+    content: attr(data-other);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
   .now-next dt {
     display: flex;
+    flex: none;
     align-items: center;
-    justify-content: space-between;
-    align-self: start;
     min-height: calc(1.25em + 6px);
     color: var(--secondary-text-color);
     font-weight: 600;
@@ -67,6 +85,7 @@ export const nowNextStyles: CSSResult = css`
      one under the other where they don't. */
   .now-next dd {
     display: flex;
+    flex: 1 1 5.5em;
     flex-wrap: wrap;
     align-items: center;
     gap: 2px 0.5em;
@@ -76,8 +95,7 @@ export const nowNextStyles: CSSResult = css`
   }
 
   .now-next-event,
-  .now-next-text,
-  .now-next-last,
+  .now-next-item,
   .now-next-what,
   .now-next-time {
     display: flex;
@@ -88,7 +106,7 @@ export const nowNextStyles: CSSResult = css`
 
   /* Its wash and its focus ring reach a little past its words on either side. */
   .now-next-event,
-  .now-next-last {
+  .now-next-item {
     flex: 1 1 11em;
     max-width: max-content;
   }
@@ -96,11 +114,17 @@ export const nowNextStyles: CSSResult = css`
   /* With "+2 now" beside it, one needs that much more room. */
   .now-next-last {
     flex-basis: 15em;
-    gap: 0.5em;
+    flex-wrap: wrap;
+    gap: 2px 0.5em;
+  }
+
+  .now-next-last > .now-next-event {
+    flex-basis: 8em;
   }
 
   /* A line gives up its title's end first. Only where that would leave a few letters, under large
-     text on a narrow card, does the time go under the title, so it is never cut itself. */
+     text on a narrow card, does the time go under the title. A clock is never cut: words around one
+     that is still too wide break between them. */
   .now-next .now-next-event {
     flex-wrap: wrap;
     box-sizing: border-box;
@@ -120,6 +144,12 @@ export const nowNextStyles: CSSResult = css`
     white-space: pre;
   }
 
+  .now-next-text > .now-next-title {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: bottom;
+  }
+
   /* The one part a line cuts. */
   .now-next .now-next-title {
     flex: 0 1 auto;
@@ -132,7 +162,8 @@ export const nowNextStyles: CSSResult = css`
   }
 
   .now-next-time {
-    flex: none;
+    flex: 0 1 auto;
+    white-space: normal;
     color: var(--calendar-card-color-time);
     font-variant-numeric: tabular-nums;
   }

@@ -150,6 +150,7 @@ src/
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"
 │   ├── summary.ts                # Agenda's Summary: a day's snippets and "+N" beside List's date
 │   ├── now-next.ts               # Now & Next: the two lines above today's days
+│   ├── now-next-controller.ts    # Their focus as events come and go, and how many a low card names
 │   ├── event-line.ts             # What a Summary's snippet and Now & Next share: faces, clock, words
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
