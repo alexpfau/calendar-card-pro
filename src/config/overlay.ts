@@ -192,7 +192,8 @@ function withoutOverlayAction(config: Record<string, unknown>): void {
  * Home Assistant's own keys (`HA_CARD_KEYS`), its size, its compact limits, its day count and the
  * press actions that leave the press to the card (`PRESS_ACTIONS`); then the overlay's defaults
  * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside, and whose
- * own `size` is the overlay's (`overlaySize`).
+ * own `size` is the overlay's (`overlaySize`). Where neither says anything of a day's tap, a day
+ * opens, and only a `tap_action` under `overlay:` goes before that.
  * Blocks merge option by option, as `setConfig` merges a card's over the defaults, so
  * `overlay: { toolbar: { search: false } }` keeps the rest of the toolbar. The overlay action is
  * taken out last, wherever it was written.
@@ -231,6 +232,11 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
     }
   }
   const merged = Config.mergeConfig(Config.mergeConfig(base, OVERLAY_DEFAULTS), own);
+  // A day opens at full size whatever the small card's own tap runs: that tap is the small card's.
+  // One written under `overlay:` is full size's, and goes before the day as it does on any card.
+  if (merged.day_tap_action === undefined && own.tap_action === undefined) {
+    merged.day_tap_action = { action: Constants.OPEN_DAY_ACTION };
+  }
   delete merged.overlay;
   withoutOverlayAction(merged);
   return merged;

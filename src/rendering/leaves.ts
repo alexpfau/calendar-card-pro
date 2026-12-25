@@ -228,6 +228,8 @@ export function dayName(date: Date, language: string): string {
  * @param after What a layout draws after the header and its rule, today's overdue entry on a
  *   card with to-do lists (backlog item 493); in the rule's part, so its coming and going
  *   replaces nothing of the header, a focused add button included. Nothing for none.
+ * @param inHeading Whether the header stands in the heading drawn around it here: on a card whose
+ *   dates are headings, one that is a button keeps being one, named by the date alone as List's is
  * @returns Rendered shared day header
  */
 export function renderSharedDayHeader(
@@ -241,10 +243,12 @@ export function renderSharedDayHeader(
   id?: string,
   dayAdd?: Activation.DayAddButtons & { timestamp: number; marked?: boolean },
   after: unknown = nothing,
+  inHeading = false,
 ): TemplateResult {
   const todayIndicator = renderTodayIndicator(config, isToday, 'inline');
   const hasInlineIndicator = todayIndicator !== nothing;
-  const heading = config._dayLine !== undefined && !dayAdd;
+  const named = config._dayLine !== undefined && !inHeading;
+  const heading = named && !dayAdd;
   const button = dayAdd && {
     name: Activation.dayButtonName(dayAdd, dayAdd.timestamp) ?? nothing,
     describedBy: dayAdd.label && id ? id : nothing,
@@ -271,6 +275,33 @@ export function renderSharedDayHeader(
         })}
       ></div>`
     : nothing;
+
+  // No box of its own (display: contents), so the header is laid out as the day's own child.
+  if (named && dayAdd) {
+    return html`
+      <div
+        class="column-day-heading"
+        role="heading"
+        aria-level="2"
+        aria-labelledby=${id ?? nothing}
+      >
+        ${renderSharedDayHeader(
+          date,
+          config,
+          language,
+          isToday,
+          weatherContent,
+          null,
+          hass,
+          id,
+          dayAdd,
+          nothing,
+          true,
+        )}
+      </div>
+      ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
+    `;
+  }
 
   return html`
     <div

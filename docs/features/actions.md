@@ -100,18 +100,18 @@ day_tap_action:
 
 The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout, a change to the card, or going to another page and back ends the day.
 
-Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instead, a quick look without leaving the layout, which ends in **Open Day**. To have a tap on a day open the panel too, set `day_tap_action` to `day-panel`. The panel also opens in place of the day on a card too low to show one.
+Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instead, a quick look without leaving the layout, which ends in **Open Day**. To have a tap on a day open the panel too, set `day_tap_action` to `day-panel`. The panel also opens in place of the day, and without **Open Day**, on a card whose height leaves no room for one.
 
 ::: details More About Opening a Day
 
 - With `day_tap_action: add-event`, or one of Home Assistant's actions, that action runs on the day instead; with `add-event` the date still [opens the day](#where-you-can-tap-a-day).
-- A card with a `tap_action` that does something keeps it on its days too. To open days there all the same, write `day_tap_action: open-day` (or `day-panel`); a tap anywhere else on the card still runs `tap_action`.
+- A card with a `tap_action` that does something keeps it on its days too; a `hold_action` alone changes nothing. To open days there all the same, write `day_tap_action: open-day` (or `day-panel`); a tap anywhere else on the card still runs `tap_action`.
 - On a day, a tap on an hour does nothing by itself; with `add-event` it adds there. The [add button](#add-event-button) starts a new event on the day shown.
 - The day opens an hour before now for today, and just before the first timed event for any other day.
 - All-day events and to-dos take up to a third of the day's height, more or fewer rows than `allday_band_max_rows` says; a "+N more" counts the rest.
 - Lanes follow `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
 - On a card without a toolbar, the way back stands over the day's date.
-- In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay, a tap on an hour adds an event, and Escape closes the day first. Opened from an open day, the overlay shows that day.
+- In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay whatever the card's `tap_action` does, a tap on an hour adds an event, and Escape closes the day first. Opened from an open day, the overlay shows that day.
 - Nothing opens while the card is being edited.
 
 :::
@@ -135,10 +135,10 @@ day_tap_action:
   action: add-event
 ```
 
-Left at `none`, the default, a tap on a day is a tap on the card and runs `tap_action`. A day can
-also [open large inside the card](#opening-a-day), or
+Without it a tap on a day [opens the day](#opening-a-day). It can also
 [run one of Home Assistant's own actions](#running-another-action-from-a-day), such as your
-own script, with the day you tapped filled in. The card's other own actions read as `none`. The
+own script, with the day you tapped filled in. With `none`, a tap on a day is a tap on the card and
+runs `tap_action`, or nothing where the card has none. The card's other own actions read as `none`. The
 visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
 and Home Assistant's actions. Like the add button, adding needs a calendar that
 [accepts new events](#what-each-integration-allows), and on a card with
@@ -518,7 +518,7 @@ The custom integration [CalDAV Complete](https://github.com/ivenos/ha_caldav) co
 :::
 
 ::: details When No Calendar Accepts New Events
-On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day stays a tap on the card, and `add-event` does nothing and offers no tap or hold. Where one of the card's [to-do lists](/features/todos#adding-events-to-dos) can take a to-do, all three add a to-do instead; a toolbar button of your own that runs `add-event` still adds events only. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
+On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day with `day_tap_action: add-event` opens the day by its date and is a tap on the card beside it, and `add-event` as a tap or hold of the card does nothing and is not offered. Where one of the card's [to-do lists](/features/todos#adding-events-to-dos) can take a to-do, all three add a to-do instead; a toolbar button of your own that runs `add-event` still adds events only. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
 :::
 
 ::: details Checking What a Calendar Declares
@@ -880,11 +880,16 @@ tap_action:
   all work, each closing before the overlay does on Back. `back` closes the overlay, and
   `overlay` does nothing there.
 - **A tap on a day [opens the day](#opening-a-day) there too,** inside the overlay, and a tap on one
-  of Grid's hours adds an event, as does [drawing one across them](#drawing-an-event-in-grid-view).
-  Where the card's own `day_tap_action` adds an event, opens the Day Panel or runs one of
-  [Home Assistant's actions](#running-another-action-from-a-day), it does so there as well. To add
-  an event by a tap on a day's empty space, as before v8, set `day_tap_action: add-event` under
-  `overlay`; to do nothing on a day or an hour, set it to `none`.
+  of Grid's hours or on its all-day row adds an event, as does
+  [drawing one across the hours](#drawing-an-event-in-grid-view). The card's own `tap_action` is for
+  the small card: a tap on a day never runs it here. Where the card's own `day_tap_action` adds an
+  event, opens the Day Panel or runs one of
+  [Home Assistant's actions](#running-another-action-from-a-day), it does so there as well.
+- **To change that,** set either under `overlay`. A `tap_action` there runs on a day in place of
+  opening it, and the hours still add. `day_tap_action: add-event` adds by a tap on a day's empty
+  space, as before v8. With `day_tap_action: none`, a tap on a day and on an hour is a tap on the
+  card, which runs `tap_action`, the card's own included; for neither to do anything, set both to
+  `none`.
 - **A narrow month lists the whole day.** Where the full-size card draws Month's
   [narrow form](/features/month-view#the-narrow-month), as on a phone, the day's list shows every
   event and scrolls them, while the weeks stay put. A "+N more" with an arrow floats at its foot

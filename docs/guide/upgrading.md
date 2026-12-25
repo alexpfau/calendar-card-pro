@@ -13,15 +13,20 @@ In every layout, a tap on a day's date, and in a wide month anywhere on the day,
 [that day large inside the card](/features/actions#opening-a-day), with one press to come back. Before,
 such a tap did nothing until you gave it something to do. A card with a `day_tap_action`, or with a
 `tap_action` that does something, keeps it; with `day_tap_action: add-event`, only the date opens the
-day, and the rest of it goes on adding. To turn it off:
+day, and the rest of it goes on adding. A `hold_action` alone does not turn it off.
+
+**If you chose Nothing for Day Tap Action in v7's visual editor,** the card opens days now too: the
+editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, write
+it yourself:
 
 ```yaml
 day_tap_action:
   action: none
 ```
 
-**At full size, a tap on a day opens it too,** where it used to add an event. A tap on one of Grid's
-hours still adds. To add by a tap on a day's empty space as before:
+**At full size, a tap on a day opens it too,** where it used to add an event, whatever the card's own
+`tap_action` does. A tap on one of Grid's hours or on its all-day row still adds. To add by a tap on a
+day's empty space as before:
 
 ```yaml
 overlay:
@@ -32,7 +37,8 @@ overlay:
 ### Every "+N" Opens the Day Panel
 
 The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as every "+N more" does.
-The panel lists the whole day, events that are over included, and ends in **Open Day**.
+The panel lists the whole day, events that are over included, and ends in **Open Day**, except on a
+card whose height leaves no room for a day.
 
 ### A List Shows a Trip on Every Day It Covers
 

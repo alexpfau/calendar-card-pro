@@ -26,6 +26,7 @@ describe('the overlay card’s configuration', () => {
       title: 'Family',
       days_to_show: 7,
       tap_action: { action: 'none' },
+      day_tap_action: { action: 'open-day' },
       toolbar: {
         show: true,
         navigation: true,
@@ -37,8 +38,9 @@ describe('the overlay card’s configuration', () => {
     expect(OVERLAY_DEFAULTS.view).toBe('grid');
   });
 
-  it('leaves a day to its default where the card leaves a day’s tap to its own', () => {
-    expect(overlayConfig(BASE)).not.toHaveProperty('day_tap_action');
+  it('opens a day where the card leaves a day’s tap to its own', () => {
+    const opens = { action: 'open-day' };
+    expect(overlayConfig(BASE).day_tap_action).toEqual(opens);
     for (const action of [
       { action: 'none' },
       null,
@@ -47,10 +49,14 @@ describe('the overlay card’s configuration', () => {
       { action: 'overlay' },
       { action: 'details' },
     ]) {
-      expect(overlayConfig({ ...BASE, day_tap_action: action })).not.toHaveProperty(
-        'day_tap_action',
-      );
+      expect(overlayConfig({ ...BASE, day_tap_action: action }).day_tap_action).toEqual(opens);
     }
+    // The card's own tap is the small card's; one the overlay writes goes before the day.
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    expect(overlayConfig({ ...BASE, tap_action }).day_tap_action).toEqual(opens);
+    expect(overlayConfig({ ...BASE, overlay: { tap_action } })).not.toHaveProperty(
+      'day_tap_action',
+    );
     // The overlay's own is taken as written, one that is nothing on a day included.
     for (const action of [{ action: 'none' }, { action: 'overlay' }]) {
       expect(

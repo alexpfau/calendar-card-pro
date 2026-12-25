@@ -2435,7 +2435,7 @@ describe('card stylesheet', () => {
 
     it("pins a column view's day headers and a wide month's weekday names, and nothing else", () => {
       // Backlog item 402: what stays at the top of a scrolling area in the other two layouts.
-      const header = '.column-grid[data-pinned] > .day-column > .column-day-header';
+      const header = '.column-grid[data-pinned] > .day-column .column-day-header';
       expect(declared(header, 'position')).toBe('sticky');
       expect(declared(header, 'top')).toBe('0');
       // Over the events, which take no z-index of their own.
@@ -2457,7 +2457,7 @@ describe('card stylesheet', () => {
       expect(declared('.column-date-content', 'z-index')).toBe('2');
       // The wash fades on the layer that paints it, the header's own being clear (backlog item 732).
       expect(declared(layer, 'transition-duration')).toBe('var(--calendar-card-motion-out, 15ms)');
-      const pressRule = '.day-column[data-add-pressed] > .column-day-header.day-add-button::after';
+      const pressRule = '.day-column[data-add-pressed] .column-day-header.day-add-button::after';
       const hoverRule = '.column-day-header.day-add-button:hover::after';
       expect(declared(pressRule, 'transition-duration')).toBe(
         'var(--calendar-card-motion-press, 15ms)',
@@ -2467,7 +2467,7 @@ describe('card stylesheet', () => {
         selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g)!.length;
       expect(weight(pressRule)).toBeGreaterThan(weight(hoverRule));
       expect(declared(header, 'background-color')).toBe('transparent');
-      const pressed = '.day-column[data-add-pressed] > .column-day-header';
+      const pressed = '.day-column[data-add-pressed] .column-day-header';
       expect(declared(pressed, 'background-color')).toBe('');
       expect(declared(pressed, '--calendar-card-day-add-wash')).toBe(
         'var(--calendar-card-wash-pressed)',
@@ -2621,7 +2621,7 @@ describe('card stylesheet', () => {
 
       // The week numbers where their row starts under the band's top padding, the dates and the
       // corner beside them under the week numbers' row, the top corner with the band.
-      const header = '.column-grid.with-lanes[data-pinned] > .day-column > .column-day-header';
+      const header = '.column-grid.with-lanes[data-pinned] > .day-column .column-day-header';
       const week = '.column-grid.with-lanes[data-pinned] > .column-week-number';
       const below = `calc( var(--calendar-card-lane-band-pad-top) + 1px + var(${PINNED_WEEK_ROW_HEIGHT_PROPERTY}, 0px) )`;
       expect(declared(week, 'position')).toBe('sticky');
@@ -5080,7 +5080,7 @@ describe('days that scroll sideways (backlog item 663)', () => {
     // The pinned band between the lines and the headers (backlog item 729).
     const rule = z('ha-card.days-scroll .column-grid.with-lanes > .lane-rule');
     const band = z('.column-grid.with-lanes[data-pinned] > .lane-band');
-    const header = z('.column-grid.with-lanes[data-pinned] > .day-column > .column-day-header');
+    const header = z('.column-grid.with-lanes[data-pinned] > .day-column .column-day-header');
     expect(z(lane)).toBeLessThan(rule);
     expect(rule).toBeLessThan(band);
     expect(band).toBeLessThan(header);

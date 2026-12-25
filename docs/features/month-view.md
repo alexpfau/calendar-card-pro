@@ -512,11 +512,12 @@ month before or after the one shown, on the same date where it has one, or with
 [the coming weeks](#the-coming-weeks) to the page before or after, on the same weekday in the
 same row, and an arrow past the weeks drawn pages there too. Enter opens the day and Space opens its
 list in a panel; on a narrow month both select the day. Each day is announced with its full date and how many events it holds, and on a
-wide month as opening a dialog where Enter opens the panel. Rotating or zooming between the wide and narrow month keeps focus
+wide month as opening a dialog where Enter opens the panel, as it does with `day_tap_action: day-panel` or `none`. Rotating or zooming between the wide and narrow month keeps focus
 on your day.
 
 On a wide month Enter does what a tap on a day's number does: it opens the day inside the card,
-unless `day_tap_action` or the card's `tap_action` runs something else. Space always opens the panel, and with `add-event` the day's name at
+unless `day_tap_action` or the card's `tap_action` runs something else. With `day_tap_action: none`
+and no `tap_action`, a tap does nothing and Enter opens the panel. Space always opens the panel, and with `add-event` the day's name at
 its top adds an event.
 
 The events in a wide month's days are not stops of their own, so a busy month does not hold

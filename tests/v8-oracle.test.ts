@@ -74,6 +74,17 @@ describe('a fault in a step shows', () => {
     expect(differs(v8)).toBe(false);
   });
 
+  it('reads the changed defaults alike in whatever order they are named', () => {
+    // A retired `overlay` on a day is spoken of twice: its line is dropped, then a day opens.
+    const day_tap_action = { action: 'overlay' };
+    const retired = [
+      { card: { profiles: PROFILES, day_tap_action, overlay: { day_tap_action } }, from: ['one'] },
+    ];
+    for (const allow of [ALLOW, [...ALLOW].reverse()]) {
+      expect(compare(v8, retired, { allow, memory: false }).differences).toEqual([]);
+    }
+  });
+
   /** The upgrade with something changed in what it returns. */
   const spoiled =
     (spoil: (config: Raw) => void): Candidate['migrate'] =>
