@@ -52,9 +52,12 @@ export const YEAR = {
   modules: [
     'src/year/index.ts',
     'src/year/events.ts',
+    'src/year/faces.ts',
     'src/year/heading.ts',
     'src/year/heights.ts',
+    'src/year/looks.ts',
     'src/year/months.ts',
+    'src/year/place.ts',
     'src/year/plan.ts',
     'src/year/planner.ts',
     'src/year/reading.ts',

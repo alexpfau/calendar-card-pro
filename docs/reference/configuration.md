@@ -194,8 +194,10 @@ format.
 | Option               | Type             | Default   | Description                                                                                            |
 | -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------ |
 | `year → start_month` | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12` |
+| `year → sources`     | list             | -         | The calendars and profiles a year shows, by entity or by profile `id`; all when unset                  |
+| `year → max_rows`    | number           | `4`       | The most rows of trips at the same time in a month, `2` at the least, or `0` for as many as it needs   |
 
-**→ [Year View](/features/year-view)** — where a year begins, and how tall it is.
+**→ [Year View](/features/year-view)** — what a year draws, where it begins, and how tall it is.
 
 ### Options With No Effect in Column View
 
