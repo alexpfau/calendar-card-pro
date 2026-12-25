@@ -5,15 +5,23 @@
 import { describe, expect, it } from 'vitest';
 
 import { V8_HAND } from './helpers/editor-v8-cards';
-import { migrate, read } from './helpers/v8-candidate';
+import { configure, migrate, read } from './helpers/v8-candidate';
 import { type Raw, omit } from './helpers/v8-cards';
 import type { Answer, Card } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
+import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
-import { VIEW_BLOCKS } from '../src/config/view';
+import { toRuntime } from '../src/config/v8/runtime';
+import { VIEW_BLOCKS, resolveEffectiveConfig, smallMonthConfig } from '../src/config/view';
 import { VIEWS } from '../src/config/views';
 import { fullSizeSummary } from '../src/rendering/editor/full-size';
-import { fromAgenda, toLayouts, toViews, yamlLine } from '../src/rendering/editor/layout-lines';
+import {
+  fromAgenda,
+  saysSomething,
+  toLayouts,
+  toViews,
+  yamlLine,
+} from '../src/rendering/editor/layout-lines';
 import { toNested, toWorking } from '../src/rendering/editor/profiles';
 
 type View = Types.EffectiveView;
@@ -110,6 +118,42 @@ describe('a change on one layout’s page', LONG, () => {
         }
       }
     }
+  });
+
+  it('says something of the small month, which reads the Day List’s lines and not its mode’s', () => {
+    // A small month as the card draws one, by what its events' gap says there.
+    const small = (yaml: Raw) => {
+      const { merged } = configure(toRuntime(yaml));
+      return (['wide', 'small'] as const).map(
+        (form) =>
+          resolveEffectiveConfig(form === 'small' ? smallMonthConfig(merged) : merged, 'month')
+            .event_gap,
+      );
+    };
+    const month = (lines: Raw): Raw => ({ ...base, view: 'month', month: lines });
+    // The page's line for Month reaches the small month, unless the Day List has one of its own.
+    const plain = changed(month({ weeks: { event_gap: '7px' } }), 'month', 'event_gap', '9px');
+    expect(small(plain)).toEqual(['9px', '9px']);
+    const own = month({ event_gap: '5px', day_list: { event_gap: '1px' } });
+    expect(small(changed(own, 'month', 'event_gap', '9px'))).toEqual(['9px', '1px']);
+    // A mode's own line doesn't.
+    const weeks = month({ mode: 'weeks', weeks: { count: 3, event_gap: '7px' } });
+    expect(small(weeks)).toEqual(['7px', '6px']);
+    expect(changed(weeks, 'month', 'event_gap', '9px').month).toEqual({
+      mode: 'weeks',
+      weeks: { count: 3, event_gap: '9px' },
+    });
+
+    // Set to its default over nothing, Month's line goes; covering the Day List, it can't.
+    const says = (lines: Raw) =>
+      saysSomething(
+        { ...DEFAULT_CONFIG, ...toWorking(month(lines)) } as unknown as Types.Config,
+        'month',
+        ['event_gap'],
+      );
+    expect(says({ event_gap: '6px' })).toBe(false);
+    expect(says({ event_gap: '9px', full_month: { event_gap: '9px' }, weeks: {} })).toBe(false);
+    expect(says({ event_gap: '9px' })).toBe(true);
   });
 
   it('changes the count Grid’s page shows, not the one for the day it is drawn as', () => {

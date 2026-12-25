@@ -444,6 +444,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.grid-more': 'a button, whose own padding is its room',
   '.month-narrow-marks': 'a capsule of colored segments, which draws no text',
   '.month-day-list-probe': 'the day’s list staged for the card to fit from, never seen',
+  '.month-weeks': 'a low card’s small weeks, which hold no event’s text',
+  '.month-hint': 'the card’s own words, which wrap',
   '.month-day-list-rows.scrolls':
     'the overlay’s scrolling day list, whose rows keep their own padding',
   '.month-day-list-name': 'the day named in full, read out, never drawn',

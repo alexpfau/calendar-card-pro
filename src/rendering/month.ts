@@ -186,6 +186,15 @@ export interface MonthNarrow {
    * card's lists put to-dos on its days; none otherwise.
    */
   readonly todoRows?: MonthDayRows;
+  /** What the list says of a day the calendar filter emptied, with the way back. */
+  readonly emptied?: TemplateResult;
+  /**
+   * Whether the card is too low for a list: the weeks stand alone and scroll, a day opens in the Day
+   * Panel, and a line under them says so.
+   */
+  readonly short?: boolean;
+  /** Whether a tap on a day of those weeks lists it in the Day Panel, which a line then says. */
+  readonly tapLists?: boolean;
 }
 
 /**
@@ -197,6 +206,9 @@ export interface MonthDayRows {
   /** Whether the day line is drawn, as List would draw it. */
   readonly line: boolean;
 }
+
+/** How much of the week before the first one in view a low card's weeks keep, at rest, in pixels. */
+export const MONTH_WEEK_BEFORE = 16;
 
 /** The class a narrow month's list's rows' box carries while it scrolls them. */
 export const MONTH_LIST_SCROLLS_CLASS = 'scrolls';
@@ -440,10 +452,13 @@ export function monthDrawsRing(
   rows: number = ViewConfig.MONTH_ROWS,
   linesAt?: (scale: number) => number,
 ): boolean {
-  return monthWeeks(days, rowsStart, capacity, linesOf, rows, linesAt).some((week) =>
-    week.layout.placements.some(
-      (placement) => placement.visible && placement.item.event._searchRing === true,
-    ),
+  return monthWeeks(days, rowsStart, capacity, linesOf, rows, linesAt).some(
+    ({ layout }) =>
+      layout.placements.some(
+        (placement) => placement.visible && placement.item.event._searchRing === true,
+      ) ||
+      (MonthLayout.isShortGrid(capacity) &&
+        MonthLayout.monthLastLines(layout).some(({ item }) => item?.event._searchRing === true)),
   );
 }
 
@@ -1205,7 +1220,8 @@ function renderLine(
 }
 
 /**
- * A day's "+N more", on its last line: the events it has no room for, counted.
+ * A day's "+N more", on its last line: the events it has no room for, counted. In a short grid it
+ * is "+N" at the end of the day's last item instead (`monthLastLines`), under the same name.
  *
  * A button named for its day and its count, which keeps its press from becoming a press on the
  * card or on the day beneath it, and opens the day's panel. Out of the Tab order, as the lines
@@ -1219,6 +1235,7 @@ function renderLine(
  * @param hass - Home Assistant, which says which way the dashboard runs
  * @param more - Opens the day's panel, if the card opens one
  * @param parts - What its count holds, where it counts to-dos too: ", 2 events, 6 to-dos"
+ * @param short - Whether it ends the day's last item, as "+N"
  * @returns The button
  */
 function renderMore(
@@ -1230,18 +1247,28 @@ function renderMore(
   hass?: Types.Hass | null,
   more?: MonthOptions['more'],
   parts = '',
+  short: 'ends' | 'alone' | undefined = undefined,
+  ended = 0,
 ): TemplateResult {
   const text = TextDirection.inLanguageDirection(
     Localize.getTranslations(language).moreEvents.replace('{count}', () => String(count)),
     TextDirection.languageMark(language, hass),
   );
+  const drawn = `+${count}`;
+  const over =
+    ended > 0
+      ? `${Localize.getTranslations(language).separator}${Localize.getTranslations(
+          language,
+        ).endedCount.replace('{count}', () => String(ended))}`
+      : '';
   return html`<button
     class="month-more"
+    ?data-ends=${short === 'ends'}
     type="button"
     id=${monthItemId(date, 'more')}
     tabindex="-1"
-    style=${styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
-    aria-label=${`${text}${parts}, ${Leaves.dayName(date, language)}`}
+    style=${short === 'ends' ? nothing : styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
+    aria-label=${`${short && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${Leaves.dayName(date, language)}${over}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -1249,7 +1276,7 @@ function renderMore(
     }}
     .calendarCardDaySlot=${Activation.COVERED}
   >
-    ${text}
+    ${short ? html`<bdi dir="ltr">${drawn}</bdi>` : text}
   </button>`;
 }
 
@@ -1294,6 +1321,7 @@ function renderWeek(
   press?: MonthDayPress,
 ): TemplateResult {
   const lines = Math.max(0, capacity);
+  const short = MonthLayout.isShortGrid(lines);
   const dayLabelIds = week.starts.map((start) =>
     eventsTappable ? Activation.dayLabelId(start.getTime()) : undefined,
   );
@@ -1316,6 +1344,7 @@ function renderWeek(
       scaled: TextScale.scalerFor(config),
       linesAt,
       weekNumber,
+      short,
       monthText:
         Zone.date(date) === 1 && config.show_month
           ? firstOfMonthParts(date, language, Localize.getTranslations(language))
@@ -1326,6 +1355,15 @@ function renderWeek(
       more,
     });
   });
+  // A short grid's busy days end in their next item and "+N", which counts the to-dos the day could
+  // not draw too.
+  const lastLines = short
+    ? MonthLayout.monthLastLines(week.layout, (column) => todos[column]?.onMore ?? 0)
+    : [];
+  const countsMore = (column: number) =>
+    short
+      ? lastLines.some((last) => last.column === column && last.count > 0)
+      : week.layout.days[column].more;
   // A promoted to-do is read where it sits: after any bars and before the first timed event.
   const owns = week.starts.map((start, column) => {
     const todoIds = todos[column]?.owns ?? [];
@@ -1338,10 +1376,70 @@ function renderWeek(
       const before = ids.indexOf(monthItemId(start, at + 1));
       ids.splice(before === -1 ? ids.length : before, 0, promoted);
     }
-    if (week.layout.days[column].more) ids.push(monthItemId(start, 'more'));
+    for (const last of lastLines) {
+      if (last.item?.placement.columnIndex === column) ids.push(monthItemId(start, lines - 1));
+    }
+    if (countsMore(column)) ids.push(monthItemId(start, 'more'));
     ids.push(...(promoted === undefined ? todoIds : otherTodoIds));
     return ids;
   });
+
+  const renderItem = (item: MonthLayout.MonthItem, line: number, span: number) => {
+    const { columnIndex } = item.placement;
+    const id = monthItemId(week.starts[columnIndex], line);
+    return item.kind === 'bar'
+      ? renderBanner(
+          item.event,
+          item.placement,
+          line + 2,
+          bars,
+          language,
+          hass,
+          eventsTappable,
+          dayLabelIds[columnIndex],
+          {
+            firstColumn: 1,
+            className: 'month-bar',
+            id,
+            tabIndex: '-1',
+            rows: span,
+            labelAtStart: true,
+          },
+        )
+      : renderLine(
+          item,
+          line,
+          span,
+          config,
+          language,
+          id,
+          hass,
+          eventsTappable,
+          dayLabelIds[columnIndex],
+          tinted[columnIndex],
+        );
+  };
+  const renderDayMore = (
+    column: number,
+    count: number,
+    hidden: readonly MonthLayout.MonthItem[],
+    ends?: 'ends' | 'alone',
+  ) => {
+    const todo = week.days[column]?.todos;
+    const onMore = todos[column]?.onMore ?? 0;
+    return renderMore(
+      column,
+      week.starts[column],
+      count,
+      lines,
+      language,
+      hass,
+      more,
+      todoLeaves(todo)?.more(todo, count - onMore, onMore),
+      ends,
+      hidden.filter(({ event }) => Presentation.isEventPast(event)).length,
+    );
+  };
 
   return html`
     <div
@@ -1381,56 +1479,34 @@ function renderWeek(
           ? nothing
           : html`<div class="month-week-number" aria-hidden="true">${weekNumber}</div>`
       }
-      ${visible.map(({ item, line, lines: span }) => {
-        const id = monthItemId(week.starts[item.placement.columnIndex], line);
-        return item.kind === 'bar'
-          ? renderBanner(
-              item.event,
-              item.placement,
-              line + 2,
-              bars,
-              language,
-              hass,
-              eventsTappable,
-              dayLabelIds[item.placement.columnIndex],
-              {
-                firstColumn: 1,
-                className: 'month-bar',
-                id,
-                tabIndex: '-1',
-                rows: span,
-                labelAtStart: true,
-              },
-            )
-          : renderLine(
-              item,
-              line,
-              span,
-              config,
-              language,
-              id,
-              hass,
-              eventsTappable,
-              dayLabelIds[item.placement.columnIndex],
-              tinted[item.placement.columnIndex],
-            );
-      })}
+      ${visible.map(({ item, line, lines: span }) => renderItem(item, line, span))}
       ${[
-        ...week.layout.days.map((day, column) => {
+        ...week.layout.days.map((_, column) => {
+          if (short) {
+            const last = lastLines.find((each) => each.column === column);
+            if (!last) return nothing;
+            const more =
+              last.count > 0
+                ? renderDayMore(column, last.count, last.hidden, last.item ? 'ends' : 'alone')
+                : nothing;
+            const from = last.item?.placement;
+            // The line gives the count its room, whatever its digits, so the two share a box.
+            return last.item === null
+              ? more
+              : html`<div
+                  class="month-last"
+                  style=${styleMap({
+                    gridColumn: `${from!.columnIndex + 1} / span ${from!.span}`,
+                    gridRow: String(lines + 1),
+                  })}
+                >
+                  ${renderItem(last.item, lines - 1, 1)}${more}
+                </div>`;
+          }
+          const day = week.layout.days[column];
           // Where an event is hidden, its "+N more" counts the to-dos the day could not draw too.
-          const onMore = todos[column]?.onMore ?? 0;
-          const todo = week.days[column]?.todos;
           return day.more
-            ? renderMore(
-                column,
-                week.starts[column],
-                day.hidden.length + onMore,
-                lines,
-                language,
-                hass,
-                more,
-                todoLeaves(todo)?.more(todo, day.hidden.length, onMore),
-              )
+            ? renderDayMore(column, day.hidden.length + (todos[column]?.onMore ?? 0), day.hidden)
             : nothing;
         }),
         // A week's to-do lines, one place per day after the disclosures, each placed on its own
@@ -1841,10 +1917,11 @@ function renderMarks(
 }
 
 /**
- * How a narrow month's 1st sizes the month over its number under `month → start: week`: from
- * `month_font_size`, by the share that gives Month's 16px the 10px that fits over the number's
- * 14px (`.month-first` in the stylesheet sets the number to 0.875em of `day_font_size`), and
- * never more than the box leaves it beside the number, 0.75em of `day_font_size`.
+ * How a narrow month's 1st sizes the month over its number where the two do not fit side by side
+ * (`fitNarrowFirsts`): from `month_font_size`, by the share that gives Month's 16px the 10px that
+ * fits over the number's 14px (`.month-first` in the stylesheet sets the number to 0.875em of
+ * `day_font_size`), and never more than the box leaves it beside the number, 0.75em of
+ * `day_font_size`.
  */
 const NARROW_FIRST_MONTH_SCALE = 0.625;
 const NARROW_FIRST_MONTH_CAP = '0.75em';
@@ -1894,50 +1971,44 @@ function renderNarrowDay(
   // Today's tile takes its own ink, a named day color winning over it (`Leaves.ownDateColors`),
   // whether or not it is selected; the fill redefines the ink. Any other selected day's mark
   // sets its own. Off the tile, today is drawn as any other day, in today_day_color where one is
-  // named: Month marks today with the tile or not at all. A weekend's number steps back to the
-  // secondary text, as a phone's month does, unless the card names a weekend color for it; in
-  // another month it steps back by that month's fade alone, as a weekday's does, so it is dimmed
-  // once. Any other number takes the card's day color from the stylesheet
+  // named: Month marks today with the tile or not at all. A weekend's number takes the color the
+  // card names for it, else reads as any other day's: its column's wash marks it, and what steps
+  // back is another month's day. Any other number takes the card's day color from the stylesheet
   // (`Leaves.inlineCardValue`).
   const ink = todayTile
     ? own.day
     : selected
       ? undefined
       : (isToday && config.today_day_color) ||
-        (isWeekendDay && (config.weekend_day_color || !otherMonth)
-          ? config.weekend_day_color || 'var(--secondary-text-color)'
-          : Leaves.inlineCardValue(config.day_color));
-  // Under `month → start: week` no day is dimmed and the heading names one month, so nothing else
-  // shows where the next one begins: its 1st names its month, as every 1st does on the wide form.
-  // The card's short month sits over the number, both inside the number's box, which widens for a
-  // long name rather than letting the row grow. On a mark it takes the mark's ink, as the number
-  // does; elsewhere the month's color, stepping back on a weekend as the number does. Its size
-  // comes from month_font_size (NARROW_FIRST_MONTH_SCALE).
-  const monthName =
-    headerMonth === null && Zone.date(date) === 1 && config.show_month
-      ? TextDirection.inLanguageDirection(
-          Localize.getTranslations(language).months[Zone.month(date)],
-          TextDirection.languageMark(language, hass),
-        )
-      : null;
+        (isWeekendDay && config.weekend_day_color) ||
+        Leaves.inlineCardValue(config.day_color);
+  // A 1st names its month, as every 1st does on the wide form: beside its number, in the language's
+  // order, or where that is wider than the day, the card's short month over the number
+  // (`fitNarrowFirsts`), sized from month_font_size (NARROW_FIRST_MONTH_SCALE). On a mark it takes
+  // the mark's ink, as the number does; elsewhere the month's color.
+  const translations = Localize.getTranslations(language);
+  const first = Zone.date(date) === 1 && config.show_month;
+  const dashboard = first ? TextDirection.dashboardDirection(hass) : undefined;
+  const direction = languageDirection(language);
+  const firstDir = dashboard && direction !== dashboard ? direction : undefined;
   const monthInk =
-    todayTile || selected
-      ? 'inherit'
-      : own.month ||
-        (isWeekendDay ? 'var(--secondary-text-color)' : Leaves.inlineCardValue(config.month_color));
+    todayTile || selected ? 'inherit' : own.month || Leaves.inlineCardValue(config.month_color);
   const tileClass = todayTile ? 'day today-tile' : 'day';
-  const dayClass = monthName === null ? tileClass : `${tileClass} month-first`;
-  const number =
-    monthName === null
-      ? Zone.date(date)
-      : html`<span
-            class="month-date-month"
-            style=${Leaves.datePartStyle({
-              color: monthInk,
-              'font-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
-            })}
-            >${monthName}</span
-          ><span>${Zone.date(date)}</span>`;
+  const dayClass = first ? `${tileClass} month-first` : tileClass;
+  const number = first
+    ? html`<span
+          class="month-first-over"
+          data-month=${translations.months[Zone.month(date)]}
+          style=${Leaves.datePartStyle({ color: monthInk })}
+        ></span
+        >${firstOfMonthParts(date, language, translations).map((part) =>
+          part.day
+            ? html`<span class="month-first-day">${part.text}</span>`
+            : html`<span class="month-date-month" style=${Leaves.datePartStyle({ color: monthInk })}
+                >${part.text}</span
+              >`,
+        )}`
+    : Zone.date(date);
 
   return html`<div
     class=${classMap({
@@ -1967,7 +2038,17 @@ function renderNarrowDay(
     <span class="month-date"
       ><span
         class=${dayClass}
-        style=${Leaves.datePartStyle({ color: ink, 'font-weight': weight, opacity })}
+        dir=${firstDir ?? nothing}
+        style=${Leaves.datePartStyle({
+          color: ink,
+          'font-weight': weight,
+          opacity,
+          ...(first
+            ? {
+                '--calendar-card-month-first-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
+              }
+            : {}),
+        })}
         >${number}</span
       ></span
     >
@@ -1978,7 +2059,8 @@ function renderNarrowDay(
 /**
  * The narrow form: the weekday names, the page's weeks of days drawn as a number and a capsule,
  * the week numbers in a narrow gutter with the current week's emphasized, and under them the
- * selected day's list. The rows take their content's height.
+ * selected day's list. The rows take their content's height. A card too low for a list draws the
+ * weeks alone, which scroll under their names (`MonthNarrow.short`).
  *
  * @param rowsStart - The first row's first day
  * @param config - Card configuration, resolved for month
@@ -2008,54 +2090,14 @@ function renderNarrowMonth(
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
-
-  return html`
-    <div
-      class=${classMap({
-        'month-container': true,
-        'month-narrow': true,
-        'with-week-numbers': weekNumbers,
-      })}
-      role="grid"
-      lang=${language}
-      aria-label=${page.name}
-      style=${styleMap({ ...monthTintProperties(config), ...page.style })}
-    >
-      ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
-      ${weeks.map((starts, row) => {
-        const number = weekNumbers ? MonthDay.monthWeekNumber(starts[0], row, config) : null;
-        const current = starts[0] <= today && today < Dates.addDays(starts[0], 7);
-        return html`<div class="month-week" role="row">
-          ${
-            weekNumbers
-              ? html`<div
-                  class=${classMap({ 'month-week-number': true, current })}
-                  aria-hidden="true"
-                >
-                  ${number ?? ''}
-                </div>`
-              : nothing
-          }
-          ${starts.map((start, column) => {
-            const todos = narrow.dayTodos?.[row * 7 + column];
-            const events = narrow.dayLists[row * 7 + column] ?? [];
-            return renderNarrowDay(
-              start,
-              page.dimAgainst,
-              FormatUtils.getLocalDateKey(start) === selectedKey,
-              FormatUtils.getLocalDateKey(start) === focusKey,
-              events,
-              config,
-              language,
-              hass,
-              todoLeaves(todos)?.narrow(todos, events),
-              emptyDays,
-            );
-          })}
-        </div>`;
-      })}
-    </div>
-    ${renderMonthDayList(
+  const hint = narrow.tapLists
+    ? TextDirection.inLanguageDirection(
+        Localize.getTranslations(language).tapDate,
+        TextDirection.languageMark(language, hass),
+      )
+    : undefined;
+  const list = () =>
+    html`${renderMonthDayList(
       narrow.selected,
       selectedEvents,
       config,
@@ -2070,6 +2112,7 @@ function renderNarrowMonth(
       selectedTodos,
       narrow.todoRows,
       emptyDays,
+      narrow.emptied,
     )}
     ${
       (selectedEvents.length > 0 || todoLeaves(selectedTodos)?.count(selectedTodos)) &&
@@ -2084,7 +2127,66 @@ function renderNarrowMonth(
             narrow.todoRows,
           )
         : nothing
-    }
+    }`;
+
+  const rows = weeks.map((starts, row) => {
+    const number = weekNumbers ? MonthDay.monthWeekNumber(starts[0], row, config) : null;
+    const current = starts[0] <= today && today < Dates.addDays(starts[0], 7);
+    return html`<div class="month-week" role="row">
+      ${
+        weekNumbers
+          ? html`<div class=${classMap({ 'month-week-number': true, current })} aria-hidden="true">
+              ${number ?? ''}
+            </div>`
+          : nothing
+      }
+      ${starts.map((start, column) => {
+        const todos = narrow.dayTodos?.[row * 7 + column];
+        const events = narrow.dayLists[row * 7 + column] ?? [];
+        return renderNarrowDay(
+          start,
+          page.dimAgainst,
+          FormatUtils.getLocalDateKey(start) === selectedKey,
+          FormatUtils.getLocalDateKey(start) === focusKey,
+          events,
+          config,
+          language,
+          hass,
+          todoLeaves(todos)?.narrow(todos, events),
+          emptyDays,
+        );
+      })}
+    </div>`;
+  });
+
+  return html`
+    <div
+      class=${classMap({
+        'month-container': true,
+        'month-narrow': true,
+        'month-short': narrow.short === true,
+        'with-week-numbers': weekNumbers,
+      })}
+      role="grid"
+      lang=${language}
+      aria-label=${page.name}
+      aria-description=${hint ?? nothing}
+      style=${styleMap({ ...monthTintProperties(config), ...page.style })}
+    >
+      ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
+      ${
+        !narrow.short
+          ? rows
+          : html`<div
+              class="month-weeks"
+              role="rowgroup"
+              ${fadeEdges({ axis: 'y', before: MONTH_WEEK_BEFORE })}
+            >
+              ${rows}
+            </div>`
+      }
+    </div>
+    ${!narrow.short ? list() : hint === undefined ? nothing : html`<div class="month-hint" aria-hidden="true"><span>${hint}</span></div>`}
   `;
 }
 
@@ -2453,6 +2555,7 @@ function renderDayTitleFit(
  *   overdue entry beside its title (`besideHeader`)
  * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
  * @param emptyDays - What may be said of a day without events
+ * @param emptied - What is said in its place where the calendar filter emptied the day
  * @returns The list
  */
 export function renderMonthDayList(
@@ -2470,6 +2573,7 @@ export function renderMonthDayList(
   todos?: unknown,
   todoRows?: MonthDayRows,
   emptyDays: EmptyDays = 'known',
+  emptied?: TemplateResult,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -2522,16 +2626,18 @@ export function renderMonthDayList(
               )
             : nothing
         }`
-      : emptyDays === 'unknown'
-        ? nothing
-        : html`<div class="month-day-list-empty">
-            ${TextDirection.inLanguageDirection(
-              Localize.getTranslations(language)[
-                emptyDays === 'partial' ? 'noEventsLoaded' : 'noEvents'
-              ],
-              mark,
-            )}
-          </div>`;
+      : emptied !== undefined
+        ? emptied
+        : emptyDays === 'unknown'
+          ? nothing
+          : html`<div class="month-day-list-empty">
+              ${TextDirection.inLanguageDirection(
+                Localize.getTranslations(language)[
+                  emptyDays === 'partial' ? 'noEventsLoaded' : 'noEvents'
+                ],
+                mark,
+              )}
+            </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);
   const header = dayAdd

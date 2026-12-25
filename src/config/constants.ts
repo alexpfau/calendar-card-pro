@@ -487,6 +487,30 @@ export const UI = {
   MONTH_CARD_HEIGHT: { plain: '632px', toolbar: '760px' },
 
   /**
+   * What Home Assistant keeps of the screen's height around a card that is as tall as it can be,
+   * in CSS pixels: its header, 56px, and 16px of padding (`utils/events-room.ts`).
+   */
+  SCREEN_CHROME: 72,
+
+  /**
+   * The events area a form that scrolls inside the card needs, in CSS pixels: to be drawn, and to
+   * stay once it is.
+   */
+  EVENTS_ROOM_ENTER: 320,
+  EVENTS_ROOM_STAY: 304,
+
+  /**
+   * The events area Full Month needs in a height a host sets, in CSS pixels, to be drawn and to stay
+   * once it is: the weekday names and six weeks of a date and two lines. Below it the month opens as
+   * its Day List, whose six weeks need less and whose list, or the Day Panel, says the rest.
+   */
+  MONTH_ROOM_ENTER: 420,
+  MONTH_ROOM_STAY: 404,
+
+  /** A row of a day's list, in CSS pixels, until a list drawn has said how tall its last line is. */
+  MONTH_LIST_ROW: 32,
+
+  /**
    * How much wider than its chips need the card must be before a folded legend draws them
    * again. Layout widths are fractional and `clientWidth` is not, so without a margin a card
    * resting exactly at the threshold could be judged to fit and then not.

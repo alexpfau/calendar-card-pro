@@ -87,6 +87,19 @@ export const V8_HAND: ReadonlyArray<Raw> = [
     view: 'month',
     month: { mode: 'weeks', cell_event_font_size: '18px', weeks: { cell_event_font_size: null } },
   }),
+  // The small month reads the Day List's lines, on a Full Month card too, and not its mode's.
+  card({
+    view: 'month',
+    month: { event_gap: '5px', day_list: { event_gap: '1px', narrow_card_height: '300px' } },
+  }),
+  card({
+    view: 'month',
+    month: {
+      mode: 'weeks',
+      weeks: { count: 3, event_gap: '7px' },
+      full_month: { event_gap: '2px' },
+    },
+  }),
   card({ event_gap: null, event_background_opacity: 20, show_week_numbers: '' }),
   card({ event_gap: null, overlay: { view: 'agenda', event_background_opacity: 0 } }),
   card({ overlay: { view: 'year' } }),

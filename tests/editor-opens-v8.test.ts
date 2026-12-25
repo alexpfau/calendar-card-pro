@@ -401,6 +401,22 @@ describe('a line that covers another', () => {
     expect(alone.reports[0]).not.toHaveProperty('time_grid');
   });
 
+  it('is Month’s own beside the small month’s, whose reading stays out of the YAML', async () => {
+    const card: Raw = {
+      config_version: 8,
+      profiles: PROFILES,
+      view: 'month',
+      event_gap: '9px',
+      month: { full_month: { event_gap: '4px' }, day_list: { cell_event_font_size: '10px' } },
+    };
+    const { editor, reports } = await mount(card);
+    await editLayout(editor, 'month');
+    await changeField(editor, 'layout:event_gap', '3px');
+    expect(reports).toEqual([
+      { ...card, month: { ...card.month, full_month: { event_gap: '3px' } } },
+    ]);
+  });
+
   it('keeps a mode’s forecast off over the layout’s', async () => {
     const card: Raw = {
       config_version: 8,

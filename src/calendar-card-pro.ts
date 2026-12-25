@@ -665,6 +665,8 @@ class CalendarCardPro extends LitElement {
     dayKey: string;
     /** How the list draws its lanes (`_lanes.listLaneMode`), whose `list` draws it without them. */
     laneMode: ViewConfig.ListLaneMode | null;
+    /** Whether a month is drawn small (`MonthController.monthNarrow`). */
+    small: boolean;
     resolved: Types.Config;
     /** The view's own `days_to_show`, before the days drawn wait for a wider load. */
     configuredDays: number;
@@ -873,9 +875,10 @@ class CalendarCardPro extends LitElement {
    * What a press on a day does here.
    *
    * @param canAdd - Whether an event or a to-do can be added
+   * @param edited - Whether the card is being edited, where a press does nothing
    * @returns What each place on the day does
    */
-  private _pressesWhere(canAdd: () => boolean): DayPresses {
+  private _pressesWhere(canAdd: () => boolean, edited = this._isBeingEdited): DayPresses {
     return dayPresses({
       action: this.config.day_tap_action,
       written: 'day_tap_action' in this._rawConfig,
@@ -883,7 +886,7 @@ class CalendarCardPro extends LitElement {
       cardTaps: () => this._hasTapAction,
       fullSize: this.overlayFrame !== undefined,
       alone: this.effectiveView === 'grid' && this._drawnGridDays === 1,
-      edited: this._isBeingEdited,
+      edited,
     });
   }
 
@@ -1882,6 +1885,8 @@ class CalendarCardPro extends LitElement {
       haString: (key) => this._haString(key),
       holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
+      inPanelView: () => this.layout === 'panel',
+      emptiedDay: (day) => this._filterEmptied(day, this.effectiveConfig),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
       isBeingEdited: () => this._isBeingEdited,
@@ -1906,6 +1911,8 @@ class CalendarCardPro extends LitElement {
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
+      monthTapLists: () =>
+        this._monthCellPress(this._pressesWhere(() => false, false).date, false) === 'panel',
       pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
       openEventPopover: (params) => this._openPopover(params),
       overlayFrame: () => this.overlayFrame,
@@ -4046,6 +4053,8 @@ class CalendarCardPro extends LitElement {
     const dayKey = view === 'month' || loaded?.spansMonth ? this._dayKey(now) : '';
     // A list too narrow for its lanes under `lanes_fallback: list` draws as one without them.
     const laneMode = this._lanes.listLaneMode;
+    // A month drawn small reads what `day_list:` says of it, whichever mode it was asked for.
+    const small = view === 'month' && this._month.monthNarrow;
     const cache = this._effectiveConfigCache;
 
     if (
@@ -4054,7 +4063,8 @@ class CalendarCardPro extends LitElement {
       cache.view === view &&
       cache.loaded === loaded &&
       cache.dayKey === dayKey &&
-      cache.laneMode === laneMode
+      cache.laneMode === laneMode &&
+      cache.small === small
     ) {
       return cache.resolved;
     }
@@ -4073,6 +4083,7 @@ class CalendarCardPro extends LitElement {
       loaded,
       dayKey,
       laneMode,
+      small,
       resolved,
       configuredDays,
     };
@@ -4660,6 +4671,7 @@ class CalendarCardPro extends LitElement {
     this._stopTitleFits();
     this._month.stopMonthList();
     this._month.stopMonthProbes();
+    this._month.stopMonthRoom();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
     this._datePicker?.close();
@@ -4780,6 +4792,7 @@ class CalendarCardPro extends LitElement {
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
       if (this._month.monthListGrows) this._month.syncMonthListFit();
+      this._month.syncMonthHeights();
     });
 
     this._resizeObserver.observe(this);
@@ -6221,6 +6234,7 @@ class CalendarCardPro extends LitElement {
     }
     if (calendarShown) {
       this._month.noteMonthForm();
+      this._month.syncMonthRoom();
       this._month.syncMonthCapacity();
     }
     this._month.watchMonthProbes();
@@ -8172,10 +8186,24 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * A press on a month's cell that opens its day (backlog item 772), in a wide month from the
-   * keyboard or assistive technology, in a narrow one too low for its list from a pointer as well:
-   * what a press on the day's number does, the card's own tap included. Where that is nothing, the
-   * Day Panel, but for a pointer where the author wrote that a press does nothing.
+   * What a press on a month's cell that opens its day does (backlog item 772), in a wide month from
+   * the keyboard or assistive technology, in a narrow one too low for its list from a pointer as
+   * well: what a press on the day's number does, the card's own tap included. Where that is nothing,
+   * the Day Panel, but for a pointer where the author wrote that a press does nothing.
+   *
+   * @param date - What a press on the day's number does
+   * @param keyboard - Whether a key or assistive technology pressed it
+   * @returns What it does; `card` for the card's own tap, undefined for nothing
+   */
+  private _monthCellPress(date: DayPress, keyboard: boolean): DayPress | undefined {
+    // A narrow month too low for its day's list is too low for the day.
+    if (date === 'open' && this._month.weeksAlone) return 'panel';
+    if (date !== 'card' || this._hasTapAction) return date;
+    return keyboard || !('day_tap_action' in this._rawConfig) ? 'panel' : undefined;
+  }
+
+  /**
+   * A press on a month's cell that opens its day (`_monthCellPress`).
    *
    * @param day - The day's local midnight
    * @param cell - Its cell
@@ -8183,16 +8211,14 @@ class CalendarCardPro extends LitElement {
    */
   private _pressMonthCell(day: number, cell: HTMLElement, keyboard: boolean): void {
     if (this._isBeingEdited) return;
-    const { date } = this._dayPresses;
-    // A narrow month too low for its day's list is too low for the day.
-    const low = this._month.drawsNarrowMonth && !this._month.listHasRoom;
-    const press = date === 'open' && low ? 'panel' : date;
+    const press = this._monthCellPress(this._dayPresses.date, keyboard);
+    if (press === undefined) return;
+    // The panel stands for the list the weeks have no room for, so its day is the selected one.
+    if (press === 'panel' && this._month.weeksAlone) this._month.selectMonthDay(day);
     if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell);
-    else if (this._hasTapAction) {
+    else {
       const actions = this._cardActions(null, originOf(cell), day);
       Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
-    } else if (keyboard || !('day_tap_action' in this._rawConfig)) {
-      this._runDayPress('panel', undefined, originOf(cell), day, cell);
     }
   }
 
@@ -10892,16 +10918,16 @@ class CalendarCardPro extends LitElement {
   /**
    * The day the heading names a page's month by: the day its list starts from
    * (`Paging.leadingDay`), and for month the first day of the month holding most of its weeks
-   * (`Paging.majorityMonth`), since its first row often begins in the month before. Under
-   * `month → start: week`, whose page is the coming weeks rather than a month, the page's first
-   * day, the top left one, as the eye reads it.
+   * (`Paging.majorityMonth`), since its first row often begins in the month before. For Weeks,
+   * whose page is the coming weeks rather than a month, the last day of its top row, so a month's
+   * 1st in that row names it, as it does over the month's own rows: one rule for every Month.
    *
    * @param page - The page's days
    * @returns A day of the month to name
    */
   private _headerMonth(page: Paging.PageRange): Date {
     if (this.effectiveView === 'month' && this._month.monthStartsAtWeek) {
-      return Dates.startOfDay(page.start);
+      return Dates.addDays(Dates.startOfDay(page.start), 6);
     }
     return this.effectiveView === 'month'
       ? Paging.majorityMonth(page)
@@ -11274,7 +11300,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Why the Day Panel's day, or an opened one, is empty where the filter hides the events it holds
+   * Why the day of the Day Panel, of Month's Day List or an opened one is empty where the filter hides the events it holds
    * (backlog item 782), with a button that shows them. A day without any, and one a failed calendar
    * may fill, say nothing here.
    *
@@ -11511,7 +11537,8 @@ class CalendarCardPro extends LitElement {
   /**
    * Opens the Day Panel of a day on the page for a to-do a search picked that the page draws only
    * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event: a narrow
-   * month's from its Day List's "+N more", a wide month's from the day's cell, and Grid's from the
+   * month's from its Day List's "+N more", a wide month's or one too low for that list from the
+   * day's cell, and Grid's from the
    * "+N more" or collapsed marker that holds it, focus starting on the row the panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
@@ -11532,7 +11559,7 @@ class CalendarCardPro extends LitElement {
       return true;
     }
     if (this.effectiveView !== 'month') return false;
-    if (this._month.drawsNarrowMonth) {
+    if (this._month.listsMonthDay) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
       // draws no rows, and the fit may still move the pick into view.
       const drawn = this._month.monthListShownDrawn;
@@ -11833,11 +11860,13 @@ class CalendarCardPro extends LitElement {
   /**
    * Gives way on a one-line Month or Grid entry's tags, then its avatars and icon labels, where its
    * title would keep fewer than six characters (`utils/month-line-fit.ts`); only where the card
-   * draws any, which adopts the profiles' sheet that hides them.
+   * draws any, which adopts the profiles' sheet that hides them. And stacks a narrow month's 1sts
+   * where their day is too narrow for "Jan 1".
    */
   private _fitMonthLineLabels(): void {
     const view = this.effectiveView;
     if ((view !== 'month' && view !== 'grid') || !this.shadowRoot) return;
+    if (view === 'month') MonthLineFit.fitNarrowFirsts(this.renderRoot);
     if (!hasIdentityStyles(this.shadowRoot)) {
       return;
     }

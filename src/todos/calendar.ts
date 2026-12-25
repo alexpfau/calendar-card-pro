@@ -42,6 +42,7 @@ import {
   type DayItem,
   type DayTodo,
   type MonthDayRoom,
+  type MonthPlan,
   budgetDays,
   composeDays,
   dayKey,
@@ -1124,7 +1125,7 @@ export function createCalendar(
     const owns: string[] = [];
     // Keyed, so a line keeps its element while the day's others come and go.
     const parts: Array<readonly [string, TemplateResult]> = [];
-    const add = (key: string, part: TemplateResult) => parts.push([key, part]);
+    const add = (key: string, part: TemplateResult): void => void parts.push([key, part]);
     // A track kept for an entry gone with its last overdue to-do holds its height, unseen: an empty
     // track would close, and move the lines under it.
     if (plan.entryTrack !== undefined && day.overdue === 0) {
@@ -1162,7 +1163,7 @@ export function createCalendar(
         </div>`,
       );
     }
-    for (const { todo, track, lines } of plan.lines) {
+    const drawLine = ({ todo, track, lines }: MonthPlan['lines'][number], put = add) => {
       const id = monthId(day, track);
       owns.push(id);
       const overdue = todo.row.due.overdue && !todo.row.done;
@@ -1171,7 +1172,7 @@ export function createCalendar(
           ? timeText(todo.row.item.due.at, session.clock())
           : '';
       const status = denseStatus(session, todo);
-      add(
+      put(
         todo.row.key,
         html`<div
           class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}${ringChecks(todo.row) ? ' todo-checkable' : ''}${status ? ' todo-unsaved' : ''}`}
@@ -1217,29 +1218,46 @@ export function createCalendar(
           }
         </div>`,
       );
-    }
+    };
+    for (const line of plan.lines) drawLine(line);
     if (plan.moreTrack) {
-      const id = monthId(day, 'more');
-      owns.push(id);
-      const text = moreText(session, plan.moreTrack.count);
-      add(
-        'more',
-        html`<button
+      const { track } = plan.moreTrack;
+      // A short grid's day ends in its next to-do and "+N", as its events do (`monthLastLines`).
+      const next = cell.short ? ordered[plan.lines.length] : undefined;
+      const last = next && linesOf(cell)(next) === 1 ? next : undefined;
+      const count = plan.moreTrack.count - (last ? 1 : 0);
+      let line: TemplateResult | undefined;
+      if (last) drawLine({ todo: last, track, lines: 1 }, (_key, part) => void (line = part));
+      const text = moreText(session, count);
+      const drawn = last ? `+${count}` : text;
+      const button = () => {
+        const id = monthId(day, 'more');
+        owns.push(id);
+        return html`<button
           class="month-more todo-cal todo-target"
+          ?data-ends=${last !== undefined}
           type="button"
           id=${id}
           data-todo-day=${day.key}
           tabindex="-1"
-          style=${at(plan.moreTrack.track)}
-          aria-label=${`${text}${moreParts(session, 0, plan.moreTrack.count)}${separator(session)}${dayName(day.date, language)}`}
+          style=${last ? nothing : at(track)}
+          aria-label=${`${text.includes(drawn) ? '' : `${drawn} `}${text}${moreParts(session, 0, count)}${separator(session)}${dayName(day.date, language)}`}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
             cell.more?.(cell.date, ev.currentTarget as HTMLElement);
           }}
           .calendarCardDaySlot=${COVERED}
         >
-          ${text}
-        </button>`,
+          ${last ? html`<bdi dir="ltr">${drawn}</bdi>` : text}
+        </button>`;
+      };
+      add(
+        'more',
+        line
+          ? count > 0
+            ? html`<div class="month-last" style=${at(track)}>${line}${button()}</div>`
+            : line
+          : button(),
       );
     }
     // The date-row mark opposite the numeral: the overdue entry on today while it is not drawn in

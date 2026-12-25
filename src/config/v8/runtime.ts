@@ -30,6 +30,12 @@ import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
 import { VIEWS } from '../views';
 
 /**
+ * The weeks Weeks shows where nobody wrote a count: about a month ahead. A card upgraded from
+ * `month: { start: week }` without one carries the six it always showed.
+ */
+export const WEEKS_SHOWN = 4;
+
+/**
  * The mode each of today's views draws: the one its layout opens in, where the view draws that one,
  * else the one v7's block for it speaks for.
  *
@@ -48,10 +54,14 @@ export function placeOf(config: Raw, view: Types.EffectiveView): Place {
  *
  * @param config - A configuration in v8's shape
  * @param view - The view
+ * @param place - The mode it is read for, where not the one the view draws
  * @returns The block, a new object, empty where nothing is written
  */
-export function viewBlock(config: Raw, view: Types.EffectiveView): Record<string, unknown> {
-  const place = placeOf(config, view);
+export function viewBlock(
+  config: Raw,
+  view: Types.EffectiveView,
+  place = placeOf(config, view),
+): Record<string, unknown> {
   const block: Record<string, unknown> = {};
   const take = (key: string, at: Place = place) => {
     const line = nearest(config, at, key);
@@ -72,9 +82,20 @@ export function viewBlock(config: Raw, view: Types.EffectiveView): Record<string
     delete block.start;
     delete block.weeks;
     if (place.mode === 'weeks') block.start = 'week';
+    if (place.mode === 'day_list') block.mode = 'day_list';
     // Read only while the month starts at a week, as it always was.
     const count = nearest(config, { layout: 'month', mode: 'weeks' }, 'count');
-    if (count) block.weeks = count.value;
+    if (count || place.mode === 'weeks') block.weeks = count?.value ?? WEEKS_SHOWN;
+    // The small month a card too narrow or too low for its mode draws is the Day List, so it reads
+    // the Day List's lines and not the mode's (`ViewConfig.smallMonthConfig`).
+    if (place.mode !== 'day_list') {
+      const small = viewBlock(config, view, { layout: 'month', mode: 'day_list' });
+      delete small.mode;
+      // On the weeks the mode shows.
+      for (const key of ['start', 'weeks']) if (key in block) small[key] = block[key];
+      const keys = [...Object.keys(small), ...Object.keys(block)];
+      if (keys.some((key) => small[key] !== block[key])) block.small = small;
+    }
   }
   return block;
 }
