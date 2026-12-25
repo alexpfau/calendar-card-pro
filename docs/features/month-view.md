@@ -22,7 +22,7 @@ toolbar:
 
 A Month card has three modes, which [Full Month, Weeks & Day List](#full-month-weeks-day-list)
 describes. In two of them each day holds its events; the third is a small month with a dot per event
-and the chosen day's events listed under it. A card too narrow for titles draws the small one, the
+and the chosen day's events listed under it, or its days beside it on a wide card. A card too narrow for titles draws the small one, the
 [narrow month](#the-narrow-month), whatever its mode. "+N more" opens a day's events in a panel from either. The visual
 editor names these the same way on every Month page: **Wide Month**, **Narrow Month**, the
 [**Day List**](#the-day-list) and the [**Day Panel**](#the-day-panel).
@@ -42,9 +42,13 @@ month:
   mode: day_list
 ```
 
-| Option         | Type   | Default      | Description                                                                                                   |
-| -------------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------- |
-| `month → mode` | string | `full_month` | `full_month`: six weeks with their events in the days. `weeks`: the coming weeks. `day_list`: the small month |
+| Option          | Type   | Default      | Description                                                                                                   |
+| --------------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `month → mode`  | string | `full_month` | `full_month`: six weeks with their events in the days. `weeks`: the coming weeks. `day_list`: the small month |
+| `month → modes` | list   | every mode   | The modes viewers can pick. The one Month opens in is always offered                                          |
+
+In the visual editor it is **Opens In**, under **Modes** at the top of Month's Which Events, with
+**Viewers Can Pick** under it for `modes`.
 
 - **Full Month** is the whole month in six rows, each day with its events.
 - **Weeks** draws the [coming weeks](#the-coming-weeks) the same way, four unless
@@ -55,7 +59,14 @@ month:
 
 Viewers go from one to another with the
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date, which each
-device remembers.
+device remembers. `month → modes` offers them fewer. With `full_month` or `day_list` alone the button
+goes; with `weeks` alone it stays, for the number of weeks:
+
+```yaml
+month:
+  mode: weeks
+  modes: [weeks, day_list]
+```
 
 Full Month and Weeks need a [wide card](#the-narrow-month). On a narrower one, Full Month draws as
 the Day List, and Weeks as its weeks over the chosen day's list.
@@ -190,8 +201,8 @@ month:
 | `month → start`         | string | `month` | The older way to choose Weeks, which still works: `week` is `mode: weeks`                 |
 | `month → weeks`         | number | `6`     | How many weeks `start: week` shows, `1` to `6`. As a number it is read with `start` alone |
 
-In the visual editor they are **First Week** and **Weeks Shown**, under **Date Range** on Month's
-Which Events.
+In the visual editor, choose **Weeks** under **Opens In** and set **Weeks Shown**, both under **Modes**
+on Month's Which Events.
 
 - **The first row** is the week holding `start_date`, as the other layouts start on it. Without a
   `start_date`, and for Tomorrow and Start of Week, it is today's week, so the weeks move on each
@@ -424,7 +435,9 @@ Beside the [to-do sidebar](/features/todos#the-sidebar), the width that counts i
 beside it: a card from 720 to 865 pixels wide draws the narrow form while the sidebar is open, and
 the wide form once it closes.
 
-- **Choosing a day:** a tap selects it. The month opens with its `start_date` selected, or today
+- **Choosing a day:** a tap selects it, and a tap on the day already selected
+  [opens it](/features/actions#opening-a-day), as its name over the list does. On another day, a
+  double tap only selects it. The month opens with its `start_date` selected, or today
   for Tomorrow, Start of Week or no `start_date`. Paging to another month selects today where the
   heading's month holds it, and otherwise the 1st, and the home and
   [reset](/features/header-toolbar#resetting-the-card) buttons go back to the day the month
@@ -437,8 +450,7 @@ the wide form once it closes.
   event on the selected day. With `day_tap_action: add-event`, so does a press on the "No events" of
   a day without any, and the day's name over its list
   [opens the day](/features/actions#opening-a-day), where any hour adds. A press between or under the
-  list's rows runs nothing, so a tap that just misses a row never opens a new event. A tap on a day
-  only selects it.
+  list's rows runs nothing, so a tap that just misses a row never opens a new event.
 - **At midnight**, a selected today moves on to the new day.
 - **A very busy day:** the capsule draws its first 36 segments, one pixel each, and no more; on a
   card with [to-do lists](/features/todos#on-calendar-days), its to-dos count among them, in the
@@ -504,6 +516,8 @@ month:
 | ---------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `month → scroll` | string | `auto`  | `auto`: through every day, on a card tall enough. `on`: a little lower too, as long as all six weeks fit. `off`: one day at a time, the one you choose, beside the month |
 
+In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's Which Events.
+
 The card is at most as tall as the screen then, unless you write a `card_height`, so the list scrolls
 inside it.
 
@@ -536,8 +550,8 @@ inside it.
   as its title and length, so `show_location`, its styling and the
   [event forecast](/features/weather#weather-per-layout) act on the list and the panel alone. The
   editor marks those options **Day List & Day Panel** on Month's pages and lists them after
-  the ones the weeks read, under each heading. The few only the wide month's days draw, the month's
-  name beside a 1st and the banners of long timed events, it marks **Wide Month**.
+  the ones the weeks read, under each heading. The banners of
+  long timed events, which only the wide month's days draw, it marks **Wide Month**.
 - **On a card too short** for the weeks, the day's name, one event and "+N more", in a height a
   Sections slot, full size or `card_height` gives it, the list goes: the weeks scroll under their
   names, and a tap on a date opens its events in the [Day Panel](#the-day-panel), unless your
@@ -777,7 +791,7 @@ of Month's pages. Stored values are kept for the layouts they apply to.
 | `time_icon_size`                                                                                                                                                       | No clock is drawn beside a time                                                                                                                                                                |
 | `show_description`, `show_description_allday`, `description_font_size`, `description_color`, `description_icon_size`, `description_max_lines`                          | A day's list and the panel leave descriptions to the [event details](/features/actions#event-details)                                                                                          |
 | `show_countdown`, `show_countdown_allday`, `countdown_max_days`, `countdown_exact_days`, `show_time_left`                                                              | A row shows no countdown and no time left, a calendar's own setting included: the day's name heads the list                                                                                    |
-| `show_progress_bar`, `progress_bar_color`, `progress_bar_height`, `progress_bar_width`                                                                                 | A row shows no progress bar and no "Day 2 of 3"                                                                                                                                                |
+| `show_progress_bar`, `progress_bar_color`, `progress_bar_height`, `progress_bar_width`                                                                                 | A row shows no progress bar. A [trip's day](/features/multi-day-events#how-each-day-is-shown), "Day 2 of 3", stands in its time without this option                                            |
 | `allday_badge`, `allday_badge_style`, `allday_badge_color`                                                                                                             | An all-day event says "All day" in its time and comes first, so it carries no badge                                                                                                            |
 | `title_max_lines`, `time_max_lines`, `location_max_lines`, `event_icon_vertical_alignment`                                                                             | Each part keeps to one line in [the day's list](#the-day-list) and runs in full in the panel                                                                                                   |
 | `lanes`, `min_lane_width`, `lanes_fallback`, `lane_separator_width`, `lane_separator_color`, and a calendar's `lane`                                                   | A day is a few lines tall, with no room to divide among [lanes](/features/lanes)                                                                                                               |

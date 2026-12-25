@@ -149,8 +149,9 @@ describe('field ids', () => {
     // calendar's Show Avatar (backlog item 821). Then a calendar's chip, Hidden by Default, Lane and
     // conditions left its page for its profile's (DESIGN A28). Then Full Size's Size (backlog item
     // 891), and the sidebar's List Switcher (904). Then the Mode Button, on the card and at full
-    // size. Then List's columns and its height in one (item 768).
-    expect(EVERY_FIELD.size).toBe(303);
+    // size. Then Month's scrolling and the modes
+    // viewers can pick (775), and List's columns with its height in one (768).
+    expect(EVERY_FIELD.size).toBe(305);
   });
 
   it('do not depend on the editor language', () => {

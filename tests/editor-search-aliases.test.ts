@@ -90,8 +90,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'month.start.aliases': {
     field: 'start',
     scope: 'card',
-    queries: ['next weeks', 'rolling', 'four weeks'],
+    queries: ['next weeks', 'rolling', 'four weeks', 'first week', 'mini month'],
   },
+  'month.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
   // The names the choice's two options had before When Too Narrow stood over them.
   'narrow_fit.aliases': {
     field: 'narrow_fit',
@@ -453,6 +454,30 @@ describe('aliases in each editor language', () => {
       }
     },
   );
+});
+
+// Opens In was called First Week until v8, and its choices by the week they started on.
+describe('the names Month’s start had before v8', () => {
+  it.each(
+    Object.entries({
+      en: ['first week'],
+      de: ['Erste Woche', 'Woche des Startdatums'],
+      es: ['Primera semana', 'Semana de la fecha de inicio'],
+      et: ['Esimene nädal', 'Alguskuupäeva nädal'],
+      eu: ['Lehen astea', 'Hasiera-dataren astea'],
+      it: ['Prima settimana', 'Settimana della data di inizio'],
+      ja: ['最初の週', '開始日の週'],
+      ko: ['첫 주', '시작일이 있는 주'],
+      lt: ['Pirmoji savaitė', 'Pradžios datos savaitė'],
+      lv: ['Pirmā nedēļa', 'Sākuma datuma nedēļa'],
+      nb: ['Første uke', 'Uken med startdatoen'],
+      pl: ['Pierwszy tydzień', 'Tydzień daty początkowej'],
+      sk: ['Prvý týždeň', 'Týždeň počiatočného dátumu'],
+      sv: ['Första veckan', 'Veckan med startdatumet'],
+    }),
+  )('find Opens In in %s', (language, words) => {
+    for (const word of words) expect(hits(language, word, 'card')).toContain('start');
+  });
 });
 
 // Day Cards was called Columns until v8, by each language's word for it (backlog item 790).

@@ -54,8 +54,21 @@ the existing `start_date` option. Tomorrow writes `today+1`, Start of Week write
 `today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
 Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
-Month's page also holds **First Week** and **Weeks Shown**, which show
-[the coming weeks](/features/month-view#the-coming-weeks) rather than a calendar month. A tap on
+Month's page starts with **Modes**: **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
+Pick** which of them the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
+offers, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
+Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
+through every day.
+
+The mode Month opens in always stays checked under Viewers Can Pick, and so does the one a
+narrow card opens in, marked **Narrow Start**.
+
+Month's pages show and edit the value its three modes share. A mode can have one of its own in YAML,
+such as `month → day_list → event_gap`. The setting then says so under it, "Day List Has Its Own:
+4px", with a **Remove** that takes that line alone. A line that does nothing in its mode, such as
+`month → day_list → min_day_width`, stands under Stored Settings only.
+
+A tap on
 an event opens its details; to change that, choose another action under **Event Tap Action** on
 Taps & Refresh.
 
@@ -314,7 +327,7 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   Month's heights sit on its Size & Spacing, its shading on Days, and the text sizes of its days
   on Event Appearance, beside the sizes its rows take. Month's page names its two forms and the
   two places it lists a day's events once, and every Month page uses the same four names: the
-  **Wide Month**, the **Narrow Month**, the **Day List** under the narrow weeks, and the **Day
+  **Wide Month**, the **Narrow Month**, the **Day List** under or beside the narrow weeks, and the **Day
   Panel** "+N more" opens in either form; see [Month View](/features/month-view).
 - **A topic page names its layout** under its title. **Also for: List · Columns · Month · Layout
   Defaults** opens the same topic in another layout, and **Continue with**, at its foot, opens the
@@ -424,7 +437,7 @@ which layout they are about, and a calendar's page is about every layout the car
 | **Whole Card · Events, Weather & Language**            | after a card icon       | On a layout's topic: a whole-card setting at home on that page; its row opens it there                                                                                 |
 | **Not in Grid**                                        | after a card icon       | A whole-card setting that layout draws nothing for, such as Open Links; under Layout Defaults, any setting a layout draws nothing for                                  |
 | **Day List & Day Panel**                               | after Month's icon      | On Month's pages: a setting that acts on the narrow month's Day List and the Day Panel "+N more" opens in either form, never on the weeks, listed after the weeks' own |
-| **Wide Month**                                         | after Month's icon      | On Month's pages: a setting only the wide month's days draw, such as Show Month or the long-event banners                                                              |
+| **Wide Month**                                         | after Month's icon      | On Month's pages: a setting only the wide month's days draw, such as the banners of long timed events                                                                  |
 | **Only in List**                                       | after the layout's icon | On a calendar's page: a setting only some of the card's layouts use as they are set up, such as Compact Events to Show                                                 |
 | **Also Applies to Entry 2**                            | after a calendars icon  | A calendar's name, shared by its entries under every profile                                                                                                           |
 | **From Layout Defaults**, **From the Card**            | after ↳                 | Nothing is stored here; the value comes from Layout Defaults, or the card                                                                                              |

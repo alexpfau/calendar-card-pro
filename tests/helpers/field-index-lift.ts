@@ -144,9 +144,13 @@ function candidateValues(node: SelectorSchema, current: unknown): unknown[] {
       (value) => value >= low && value <= high,
     );
   } else if ('select' in selector && selector.select) {
-    values = selector.select.options.map((option) =>
+    const options = selector.select.options.map((option) =>
       typeof option === 'object' ? option.value : option,
     );
+    // A list of some of them takes each alone and all but one.
+    values = selector.select.multiple
+      ? [...options.map((option) => [option]), options.slice(1)]
+      : options;
   } else if ('text' in selector) {
     const type = selector.text?.type;
     values =

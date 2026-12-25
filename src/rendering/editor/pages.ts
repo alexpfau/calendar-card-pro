@@ -232,18 +232,26 @@ export const PAGES: ReadonlyArray<PageDef> = [
     descriptionKey: 'page.which_events.description',
     headings: [
       {
-        // First: how many days, and from when, is the widest question this page answers. Start
+        // Month's modes before anything else its page asks: which of the three it opens in, which
+        // viewers can pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
+        key: 'heading_month_modes',
+        fields: [
+          ['layout:month.start', E],
+          ['layout:month.modes', A],
+          ['layout:month.weeks', A],
+          ['layout:month.scroll', A],
+        ],
+      },
+      {
+        // How many days, and from when, is the widest question this page answers. Start
         // Date is the whole card's, at home on Events, Weather & Language; it stays editable
-        // here, where it is set together with the days it starts. Month's First Week after it,
-        // since it says what Month does with that date, and Weeks Shown is Month's Days To Show.
+        // here, where it is set together with the days it starts.
         key: 'heading.date_range',
         fields: [
           ['content:days_to_show', E],
           ['content:start_date_mode', 'copy'],
           ['content:start_date_fixed', 'copy'],
           ['content:start_date_offset', 'copy'],
-          ['layout:month.start', E],
-          ['layout:month.weeks', withMode('layout:month.start')],
         ],
       },
       {
@@ -466,6 +474,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
       },
       {
         key: 'heading_today',
+        helperKeyByView: { month: 'heading_today.month_note' },
         fields: [
           ['day_header:today_date_scale', A],
           ['day_header:today_date_font_weight', A],

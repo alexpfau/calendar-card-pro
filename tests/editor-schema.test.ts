@@ -1367,24 +1367,22 @@ describe('editor: displayed view and the Layout panel', () => {
         .filter(({ node, dataPath }) => 'selector' in node && dataPath[0] === 'month')
         .map(({ node }) => node.name);
 
-    const always = [
-      'narrow_card_height',
-      'narrow_card_max_height',
-      'min_day_width',
-      'start',
-      'weekend_background_color',
-      'today_background_color',
-      'cell_event_font_size',
-      'cell_time_font_size',
-    ];
-    expect(own(buildConfig({ view: 'month' }))).toEqual(always);
-    // Weeks Shown only from the start date's week: a calendar month always draws six.
-    expect(own(buildConfig({ view: 'month', month: { weeks: 4 } }))).toEqual(always);
-    expect(own(buildConfig({ view: 'month', month: { start: 'week' } }))).toEqual([
-      ...always.slice(0, 4),
-      'weeks',
-      ...always.slice(4),
-    ]);
+    // In every mode: viewers can pick another than the one it opens in.
+    for (const month of [{}, { start: 'week' }, { start: 'day_list' }] as const) {
+      expect(own(buildConfig({ view: 'month', month }))).toEqual([
+        'narrow_card_height',
+        'narrow_card_max_height',
+        'min_day_width',
+        'start',
+        'modes',
+        'weeks',
+        'scroll',
+        'weekend_background_color',
+        'today_background_color',
+        'cell_event_font_size',
+        'cell_time_font_size',
+      ]);
+    }
     // Month's, and nobody else's: the block is read only where Month is the view.
     expect(own(buildConfig({ view: 'grid', month: { min_day_width: 90 } }))).toEqual([]);
   });

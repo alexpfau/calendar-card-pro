@@ -176,6 +176,8 @@ const MONTH_ONLY = [
   'layout:month.cell_event_font_size',
   'layout:month.cell_time_font_size',
   'layout:month.min_day_width',
+  'layout:month.modes',
+  'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
 ];
@@ -442,7 +444,8 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
   // A number as text counts, and what is none of them reads as one column.
   'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
-  'month.start': [undefined, 'month', 'week', 'Week'],
+  'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
+  'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
   'entity.accent_color': [undefined, '#ff0000', 'home-assistant'],
   'entity.label_type': [undefined, 'none', 'text', 'icon', 'image'],
   'entity.label': [undefined, 'A', 'mdi:star', 'home-assistant', '/local/a.png', 'person.anna'],
@@ -1041,12 +1044,13 @@ describe('the universe', () => {
     // Every card scope gained the To-dos page's List Switcher (backlog item 904), then Mode Button,
     // on the card's toolbar and Full Size's.
     // List gained its days in columns and the height a card too narrow for them takes (item 768).
+    // Month gained the modes viewers can pick (backlog item 775).
     expect(sizes).toEqual({
       shared: { card: 186, calendar: 39 },
       list: { card: 219, calendar: 40 },
       column: { card: 208, calendar: 39 },
       grid: { card: 205, calendar: 38 },
-      month: { card: 150, calendar: 33 },
+      month: { card: 152, calendar: 33 },
     });
   });
 
@@ -1432,11 +1436,6 @@ describe('the gate table', () => {
         kind: 'mode-value',
         fields: ['layout:maximum_height'],
         requires: [p('layout:height_mode', 'maximum', ['maximum'])],
-      },
-      month_weeks: {
-        kind: 'mode-value',
-        fields: ['layout:month.weeks'],
-        requires: [p('layout:month.start', 'week', ['week'])],
       },
       fewer_days: {
         kind: 'mode-value',

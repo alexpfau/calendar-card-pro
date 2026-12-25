@@ -1038,10 +1038,10 @@ export type MonthPinnedKeys =
   | 'event_icon_vertical_alignment';
 
 /**
- * Which week a month's first row is (`month → start`): the week of the 1st of the month, or the
- * week holding the start date.
+ * What a month opens in, as `month → mode` says it: `month`, Full Month, from the week of the 1st;
+ * `week`, Weeks, from the week holding the start date; `day_list`, the small month and its days.
  */
-export type MonthStart = 'month' | 'week';
+export type MonthStart = 'month' | 'week' | 'day_list';
 
 /**
  * The `month:` block — the shared options a month grid reads, plus its own height, width, tint
@@ -1072,9 +1072,16 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
   /**
    * Which week the month's first row is: `month`, the week of the 1st of the month holding the
    * start date, or `week`, the week holding the start date itself, so the month shows the coming
-   * weeks and pages by them rather than by calendar month.
+   * weeks and pages by them rather than by calendar month. `day_list` is the small month and its
+   * list at every width.
    */
   start?: MonthStart;
+
+  /** The editor's: the modes viewers can pick (`month → modes`), which the card reads itself. */
+  modes?: ReadonlyArray<string>;
+
+  /** Whether the Day List beside the small month runs through every day (`monthScroll`). */
+  scroll?: 'auto' | 'on' | 'off';
 
   /** How many weeks the month draws under `start: week`, 1 to 6. */
   weeks?: number;

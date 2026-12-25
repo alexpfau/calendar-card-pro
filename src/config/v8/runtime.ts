@@ -117,10 +117,10 @@ export function viewBlock(
   if (view === 'month') {
     for (const key of NARROW_CARD_KEYS) take(key, { layout: 'month', mode: 'day_list' });
     delete block.start;
+    delete block.modes;
     delete block.weeks;
     if (place.mode === 'weeks') block.start = 'week';
-    if (place.mode === 'day_list') block.mode = 'day_list';
-    if (place.mode === 'day_list') take('scroll');
+    if (place.mode === 'day_list') block.start = 'day_list';
     // Read only while the month starts at a week, as it always was.
     const count = nearest(config, { layout: 'month', mode: 'weeks' }, 'count');
     if (count || place.mode === 'weeks') block.weeks = count?.value ?? WEEKS_SHOWN;
@@ -128,7 +128,7 @@ export function viewBlock(
     // the Day List's lines and not the mode's (`ViewConfig.smallMonthConfig`).
     if (place.mode !== 'day_list') {
       const small = viewBlock(config, view, { layout: 'month', mode: 'day_list' });
-      delete small.mode;
+      delete small.start;
       // On the weeks the mode shows.
       for (const key of ['start', 'weeks']) if (key in block) small[key] = block[key];
       const keys = [...Object.keys(small), ...Object.keys(block)];
