@@ -240,6 +240,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The to-do surfaces fade through the card's one fade, and the strip marks no sides of its own
   // (backlog item 765).
   202: ['bb70b43654bd1a16'],
+  // The lists the filter hides are the filter's own choices, no longer a to-do choice.
+  203: ['8eb14a36a573328f'],
 };
 
 describe('the kit version', () => {

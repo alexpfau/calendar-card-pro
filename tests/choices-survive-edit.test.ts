@@ -305,6 +305,30 @@ describe('a choice always shows at once', () => {
   });
 });
 
+describe('a tab that still shows the card as it was', () => {
+  it('keeps showing it so when another settles the edit, and when it comes back', async () => {
+    const [old] = open([CARD]);
+    await settle();
+    choose(old);
+    const stale = old.parentNode as ShadowRoot;
+    const oldValue = device.getItem(CARD_MEMORY_STORAGE_KEY);
+    vi.advanceTimersByTime(60_000);
+    open([{ ...CARD, title: 'Hall' }]);
+    await settle();
+    document.body.append(stale.host);
+    const event = new StorageEvent('storage', {
+      key: CARD_MEMORY_STORAGE_KEY,
+      oldValue,
+      newValue: device.getItem(CARD_MEMORY_STORAGE_KEY),
+    });
+    Object.defineProperty(event, 'storageArea', { value: device });
+    window.dispatchEvent(event);
+    expect(shows(old)).toEqual(['month', [BEN]]);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(shows(old)).toEqual(['month', [BEN]]);
+  });
+});
+
 describe('looking at the dashboard', () => {
   it('waits until the card has drawn where this device has not seen the dashboard', async () => {
     const [card] = open([CARD]);

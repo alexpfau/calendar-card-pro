@@ -346,6 +346,15 @@ const became = (memory: Memory, key: string) =>
     ? []
     : Object.entries(memory.cards).filter(([, { earlier }]) => earlier?.includes(key));
 
+/**
+ * Whether the device has settled an edit of a card, and so has nothing on it as it was. A page that
+ * still shows it so has nothing to learn from the storage until it is built anew.
+ */
+export function wasEdited(key: string, storage: ChoiceStorage | null = deviceStorage()): boolean {
+  const memory = load(storage, Date.now());
+  return memory !== undefined && became(memory, key).length > 0;
+}
+
 /** What a device has of a card. */
 export interface Recalled {
   /** Whether it has a record of it, chosen on or not. */

@@ -19,7 +19,12 @@ import type { SearchSession } from '../interaction/search-session';
 import type { TodoHost, TodoPeopleFilter, TodoRoster, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import * as CalendarNames from '../utils/calendar-names';
-import { CARD_MEMORY_STORAGE_KEY, type Choices, choicesInText } from '../utils/card-memory';
+import {
+  CARD_MEMORY_STORAGE_KEY,
+  type Choices,
+  choicesInText,
+  wasEdited,
+} from '../utils/card-memory';
 import { computedPx } from '../utils/content-box';
 import * as DeviceChoices from '../utils/device-choices';
 import * as EntityColors from '../utils/entity-colors';
@@ -274,7 +279,8 @@ export class FilterController {
    * set would write it back on its next press, over a reset made in the other tab.
    *
    * Only this card's own choices count: a write that changed another card's, or only this one's
-   * layout, leaves the filter as it is. Read from the event's own before and after.
+   * layout, leaves the filter as it is, and so does one that settled an edit of this card. Read from
+   * the event's own before and after.
    *
    * @param ev - The `storage` event, fired on `window` for another tab's write
    */
@@ -286,7 +292,7 @@ export class FilterController {
     if (storage === null || change.storageArea !== storage) return;
     // Another tab cleared the storage (`key` null): every choice went with it.
     const cleared = change.key === null;
-    if (!cleared && change.key !== CARD_MEMORY_STORAGE_KEY) return;
+    if (!cleared && (change.key !== CARD_MEMORY_STORAGE_KEY || wasEdited(key))) return;
 
     const before = choicesInText(change.oldValue, key);
     const after = cleared ? {} : choicesInText(change.newValue, key);
@@ -311,6 +317,7 @@ export class FilterController {
   resyncHiddenCalendars(): void {
     const card = this._host.choosing();
     if (!this.wantsLegend || card === null || !this._hiddenMatchesStorage) return;
+    if (wasEdited(card.key)) return;
     const choices = DeviceChoices.chosenOn(card)?.choices;
     if (choices === undefined) return;
     if (this.wantsOnly) this._adoptOnly(DeviceChoices.chosenOnly(choices) ?? null);

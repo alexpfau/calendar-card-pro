@@ -117,6 +117,7 @@ import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
 import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
+import { wasEdited } from './utils/card-memory';
 import { keysOf } from './utils/choice-carry';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
@@ -8680,11 +8681,15 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether a dashboard was settled since the card read its choices: never for one that reads none,
-   * nor for one that shows a choice the storage did not take, which stays until the page goes.
+   * nor for one that shows a choice the storage did not take, which stays until the page goes, nor
+   * for one that has been edited since, of which nothing is left to read.
    */
   private get _missedChoices(): boolean {
     return (
-      this._readsChoices && !this._holdsChoices && this._readAt !== DeviceChoices.timesSettled()
+      this._readsChoices &&
+      !this._holdsChoices &&
+      this._readAt !== DeviceChoices.timesSettled() &&
+      !(this._choosing && wasEdited(this._choosing.key))
     );
   }
 
