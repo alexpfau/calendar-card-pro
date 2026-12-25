@@ -10306,6 +10306,7 @@ class CalendarCardPro extends LitElement {
     const chipsShown = legend !== undefined && !legend.folded;
     const menu = todoOnly ? undefined : this._modes.modeMenu();
     this._modeWord = menu?.label ?? '';
+    this._chipsBeside = chipsShown;
     const fitted = menu && this._headingStep();
     // An opened day's own name comes first: with no room for both on its line, Grid's menu has the
     // switch.
@@ -11056,7 +11057,8 @@ class CalendarCardPro extends LitElement {
     return [
       this.effectiveLanguage,
       // The heading row's inline padding follows the view, and an opened day names itself.
-      this._day.dayIsOpen ? 'day' : this.effectiveView,
+      // Beside chips, which leave its name less room, it is measured anew.
+      this._day.dayIsOpen ? `day ${this._chipsBeside}` : this.effectiveView,
       String(this._toolbarFontGeneration),
       this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
@@ -11084,6 +11086,9 @@ class CalendarCardPro extends LitElement {
 
   /** What the mode button says, which its width and so the date's room follow. */
   private _modeWord = '';
+
+  /** Whether the toolbar last drew the filter's chips in the heading row. */
+  private _chipsBeside = false;
 
   /** Whether an opened day has no room for its button, which then keeps the widths it was measured at. */
   private _dayModeLeftOut = false;
