@@ -162,6 +162,25 @@ columns needs; see [Narrow Cards](/features/editor#narrow-cards).
 
 **→ [Column-Only Options in the configuration reference](/reference/configuration#column-only-options)** — full option table.
 
+## 📏 Cards Too Low for Day Cards
+
+A Sections dashboard can give a card a fixed number of rows. In a very low one Day Cards have little
+room under their dates, so the card shows a list there, with List's own options, and turns back once it is
+taller. Four rows are too low for a card with a toolbar and arrows, five are enough. Nothing to set.
+
+Where the toolbar has a [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn), its
+menu says "Needs a taller card: Day Cards".
+
+::: details When Exactly
+
+- Day Cards need 160 pixels under the title and the toolbar, and stay down to 144.
+- The rule holds where something else sets the card's height: a Sections card with a number of rows,
+  [full size](/features/header-toolbar#opening-the-card-full-size), and a panel view if the card has a `card_height`.
+- A card that grows with its events always shows Day Cards, and so does one you gave a `card_height`
+  yourself anywhere else.
+- `min_days_fallback: cramp` is about narrow cards and doesn't change this.
+  :::
+
 ## 🏊 A Row per Profile
 
 `lanes: true` gives each [profile](/features/people#one-lane-per-profile) a row across the days,

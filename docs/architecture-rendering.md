@@ -241,6 +241,7 @@ column as on a narrow card, so the row read stays where it was.
   week cannot take the form away, and the row that the switch's own button brings is counted whether
   or not it is there. **Nothing the columns draw may feed what they are measured by**, so the list
   also counts as one width, whatever its columns take (`_write`).
+  The room is read by `form-room.ts` › `FormRoom`, which Day Cards' floor uses too.
 - **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out

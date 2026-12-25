@@ -64,6 +64,7 @@ import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import { openDateFieldPicker } from './rendering/date-field';
 import * as DatePicker from './rendering/date-picker';
+import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import * as DayPanel from './rendering/day-panel';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
@@ -87,7 +88,6 @@ import { LanesController, type LanesHost, shownLaneLists } from './rendering/lan
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
-import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
 import * as Menu from './rendering/menu';
 import { ModesController, type ModesHost } from './rendering/modes-controller';
