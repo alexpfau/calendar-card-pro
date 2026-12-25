@@ -732,6 +732,7 @@ function renderColumnWeekNumber(
  * @param boundaries - Day boundaries already computed for this render pass
  * @param config - Card configuration, already resolved for the column view
  * @param offset - Tracks before the first day's, the lane track's where the grid draws lanes
+ * @param opens - Whether the first of them is the first day the card draws
  * @returns One cell per day, or one `nothing` per day when no row is warranted
  */
 function buildWeekRows(
@@ -739,9 +740,11 @@ function buildWeekRows(
   boundaries: DayBoundary[],
   config: Types.Config,
   offset = 0,
+  opens = true,
 ): Array<TemplateResult | typeof nothing> {
   const visible = boundaries.map(
-    (boundary, index) => boundary.isNewWeek && !(index === 0 && !config.show_current_week_number),
+    (boundary, index) =>
+      boundary.isNewWeek && !(opens && index === 0 && !config.show_current_week_number),
   );
 
   if (config.show_week_numbers === null || !visible.some(Boolean)) {
@@ -777,7 +780,8 @@ function buildWeekRows(
  *   across the days; none for the plain columns
  * @param scrollDayPx - The width each day keeps while the days scroll sideways, `0` while they
  *   fit
- * @param across - The days side by side where the rest stand in a second row, `0` for one row
+ * @param across - The days side by side where the rest may stand in a second row, `0` where there
+ *   is never one. The first row's elements are the same with a second and without
  * @returns Rendered column grid
  */
 export function renderColumnGroupedEvents(
@@ -792,9 +796,12 @@ export function renderColumnGroupedEvents(
   scrollDayPx = 0,
   across = 0,
 ): TemplateResult {
-  const row = (each: Types.EventsByDay[], tracks: number, before = 0): TemplateResult =>
+  // Over all the days at once, so a week that goes on past the break starts once.
+  const boundaries = computeDayBoundaries(days);
+  const row = (from: number, to: number, tracks: number): TemplateResult =>
     renderDayRow(
-      each,
+      days.slice(from, to),
+      boundaries.slice(from, to),
       config,
       language,
       weatherForecasts,
@@ -804,11 +811,14 @@ export function renderColumnGroupedEvents(
       heads,
       scrollDayPx,
       tracks,
-      before,
+      from > 0,
     );
-  if (across === 0 || days.length <= across) return row(days, days.length);
+  const all = days.length;
+  if (across === 0) return row(0, all, all);
   return html`<div class="day-rows">
-    ${row(days.slice(0, across), across)}${row(days.slice(across), across, heads.length)}
+    ${all > across ? row(0, across, across) : row(0, all, all)}${
+      all > across ? row(across, all, across) : nothing
+    }
   </div>`;
 }
 
@@ -816,11 +826,12 @@ export function renderColumnGroupedEvents(
  * One row of days, all there are where one row holds them.
  *
  * @param tracks - The day tracks of the row, more than its days where the row above has more
- * @param before - The lane headers drawn before the row's own, so no two share an id
+ * @param second - Whether it is the second of two
  * @returns Rendered column grid
  */
 function renderDayRow(
   days: Types.EventsByDay[],
+  boundaries: DayBoundary[],
   config: Types.Config,
   language: string,
   weatherForecasts: Types.WeatherForecasts | undefined,
@@ -830,8 +841,10 @@ function renderDayRow(
   heads: ReadonlyArray<LaneRender.LaneHead>,
   scrollDayPx: number,
   tracks: number,
-  before: number,
+  second: boolean,
 ): TemplateResult {
+  // The lane headers drawn before the row's own, so no two share an id.
+  const before = second ? heads.length : 0;
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
   const dayTrack = scrollDayPx > 0 ? `minmax(${scrollDayPx}px, 1fr)` : 'minmax(0, 1fr)';
   // While the days scroll under the lane names, the corner over the band at the names' start,
@@ -850,11 +863,12 @@ function renderDayRow(
         )
       : [];
   const gutter = gutterLength(ViewConfig.sanitizeGutter(config.day_spacing));
-  const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
   // The lane track comes first, so every day moves one track along.
   const offset = lanes ? 1 : 0;
-  const weekRows = buildWeekRows(days, boundaries, config, offset);
+  const weekRows = buildWeekRows(days, boundaries, config, offset, !second);
+  // A week or a month that starts with the second row has its rule on the line between the two.
+  const over = second ? resolveSeparator(boundaries[0], config, lanes) : null;
 
   const drawn = boundaries
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
@@ -879,6 +893,10 @@ function renderDayRow(
           : `repeat(${tracks}, ${dayTrack})`,
         gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
         columnGap: gutter,
+        ...(over &&
+          over.kind !== 'day' && {
+            '--calendar-card-day-rows-rule': `max(2px, ${over.width}) solid ${ColorMix.floorColor(over.color)}`,
+          }),
         '--calendar-card-column-header-gap': headerGap,
         ...(lanes
           ? {

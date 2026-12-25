@@ -5078,6 +5078,8 @@ export interface ColumnLayoutBands {
   lanesScrollBelowPx?: number;
   fallback: Types.ColumnMinDaysFallback;
   fallbackBelowPx: number;
+  /** The days held there where `fallback` is `cramp`. */
+  heldDays: number;
   hysteresisPx: number;
 }
 
@@ -5134,6 +5136,7 @@ export function describeColumnLayoutBands(
       ...(scrolls && { lanesScrollBelowPx: lanesPx }),
       fallback: 'list',
       fallbackBelowPx: plainPx,
+      heldDays: floor,
       hysteresisPx: halfBand,
     };
   }
@@ -5142,6 +5145,7 @@ export function describeColumnLayoutBands(
     bands,
     fallback: resolveMinDaysFallback(config, view),
     fallbackBelowPx: least(narrowest),
+    heldDays: floor,
     hysteresisPx: halfBand,
   };
 }
@@ -5229,16 +5233,14 @@ export function fitAtWidth(
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(view)) {
     return { kind: 'days', days: configuredDays(config, view), ...listLanesAt(config, widthPx) };
   }
-  const { bands, fallback, lanesScrollBelowPx, fallbackBelowPx } = describeColumnLayoutBands(
-    config,
-    view,
-  );
+  const { bands, fallback, lanesScrollBelowPx, fallbackBelowPx, heldDays } =
+    describeColumnLayoutBands(config, view);
   const band = bands.find((candidate) => widthPx >= candidate.minWidthPx);
   if (band !== undefined) return { kind: 'days', days: band.columns };
   if (lanesScrollBelowPx !== undefined && widthPx >= fallbackBelowPx) {
     return { kind: 'days', days: 1, lanes: 'scroll' };
   }
   return fallback === 'cramp'
-    ? { kind: 'narrower', days: bands[bands.length - 1].columns }
+    ? { kind: 'narrower', days: heldDays }
     : { kind: 'list', days: configuredDays(config, 'list'), ...listLanesAt(config, widthPx) };
 }

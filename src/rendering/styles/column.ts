@@ -156,7 +156,10 @@ export const columnStyles: CSSResult = css`
   .day-rows > .column-grid + .column-grid {
     margin-top: 16px;
     padding-top: 14px;
-    border-top: 2px solid var(--divider-color, rgba(128, 128, 128, 0.3));
+    border-top: var(
+      --calendar-card-day-rows-rule,
+      2px solid var(--divider-color, rgba(128, 128, 128, 0.3))
+    );
   }
 
   /* Columns are flex stacks; the grid keeps them top-aligned so quiet days do

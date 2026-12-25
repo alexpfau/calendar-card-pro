@@ -9,6 +9,7 @@ import { OLD_BLOCKS } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
+import { sectionRows } from '../../../utils/sections';
 import { WIDE_LINE } from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
@@ -420,6 +421,19 @@ function translate(
 }
 
 /**
+ * The configuration as its place on a Sections dashboard has it: with a number of rows the card
+ * fills a slot, so its days never take a second row.
+ *
+ * @param config - Merged configuration
+ * @returns The configuration, marked where it does
+ */
+function asPlaced(config: Types.Config): Types.Config {
+  return typeof sectionRows(config) === 'number'
+    ? { ...config, _shown: { ...config._shown, hosted: true } }
+    : config;
+}
+
+/**
  * Formats the layout staircase as table rows.
  *
  * @param ctx - Schema context
@@ -429,7 +443,7 @@ export function widthTableRows(ctx: SchemaCtx): WidthTableRow[] {
   const t = (key: string, values: Record<string, string | number> = {}): string =>
     translate(ctx, key, values);
 
-  const bands = ViewConfig.describeColumnLayoutBands(ctx.config, ctx.view);
+  const bands = ViewConfig.describeColumnLayoutBands(asPlaced(ctx.config), ctx.view);
 
   const rows: WidthTableRow[] = bands.bands.map((band) => ({
     width: t('width_table.at_least', { width: band.minWidthPx }),
@@ -451,7 +465,7 @@ export function widthTableRows(ctx: SchemaCtx): WidthTableRow[] {
     width: t('width_table.below', { width: bands.fallbackBelowPx }),
     layout:
       bands.fallback === 'cramp'
-        ? t('width_table.cramped', { count: bands.bands[bands.bands.length - 1].columns })
+        ? t('width_table.cramped', { count: bands.heldDays })
         : t('width_table.as_list'),
   });
 
@@ -533,7 +547,7 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
 export function fitSummary(
   ctx: SchemaCtx,
 ): Extract<PanelExtra, { kind: 'fit-summary' }> | undefined {
-  const config = cardConfig(ctx);
+  const config = asPlaced(cardConfig(ctx));
   const layouts = cardLayouts(config);
   const format = new Intl.NumberFormat(intlLocales(ctx.language));
   const rows: FitSummaryRow[] = FIT_SUMMARY_WIDTHS.map(([width, key]) => ({

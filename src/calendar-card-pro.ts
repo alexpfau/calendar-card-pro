@@ -10902,7 +10902,9 @@ class CalendarCardPro extends LitElement {
             dayAdd,
             this._lanes.laneHeadings(this._lanes.lanesDrawn),
             this._scroll.daysScrollPx,
-            this._shownFit.rows ? ViewConfig.daysAcross(this._shownFit) : 0,
+            ViewConfig.stacksDays(this._fitConfig, 'column')
+              ? ViewConfig.daysAcross(this._shownFit)
+              : 0,
           )
         : this._renderList(days, dayAdd, () => this._headingMonth(toolbarNow()));
     };

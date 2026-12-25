@@ -15,6 +15,8 @@ import {
 } from './helpers/editor-host';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
+import type { SchemaCtx } from '../src/rendering/editor/panels';
+import { widthTableRows } from '../src/rendering/editor/schemas/layout';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -305,6 +307,67 @@ describe('the rows drawn', () => {
     }
   });
 
+  it('keep the first one’s elements as an event brings a second', async () => {
+    const { card, all, rows } = await mount(800, { show_empty_days: false, days_to_show: 7 });
+    // Two days hold events, four fit side by side.
+    expect(rows()).toEqual(['18 23']);
+    const event = all('.event-interactive')[1];
+    event.focus();
+    const { callApi } = card.hass;
+    let more = true;
+    card.hass.callApi = (async (_method: string, path: string) => [
+      ...((await callApi('GET', path)) as unknown[]),
+      ...(more && path.includes('ben')
+        ? [19, 20, 24].map((day) => ({
+            summary: `Run ${day}`,
+            start: { dateTime: `2026-11-${day}T12:00:00Z` },
+            end: { dateTime: `2026-11-${day}T13:00:00Z` },
+          }))
+        : []),
+    ]) as unknown as typeof callApi;
+    const grid = all('.column-grid')[0];
+    await card.updateEvents(true);
+    await card.updateComplete;
+    expect(rows()).toEqual(['18 19 20 23', '24']);
+    expect(all('.column-grid')[0]).toBe(grid);
+    more = false;
+    await card.updateEvents(true);
+    await card.updateComplete;
+    expect(rows()).toEqual(['18 23']);
+    expect(all('.column-grid')[0]).toBe(grid);
+  });
+
+  it('count their weeks as one run of days', async () => {
+    // November 23, a Monday, is the second row's second day.
+    const weeks = (all: (selector: string) => HTMLElement[]) =>
+      all('.column-grid').map((row) =>
+        [...row.querySelectorAll<HTMLElement>('.column-week-number')]
+          .filter((week) => week.style.visibility !== 'hidden')
+          .map((week) => text(week))
+          .join(' '),
+      );
+    const options = {
+      show_week_numbers: 'iso',
+      show_current_week_number: true,
+      week_separator_width: '3px',
+      week_separator_color: 'red',
+    };
+    const shown = await mount(800, options);
+    expect(weeks(shown.all)).toEqual(['47', '48']);
+    const line = (all: (selector: string) => HTMLElement[]) =>
+      all('.column-grid')[1].style.getPropertyValue('--calendar-card-day-rows-rule');
+    expect(line(shown.all)).toBe('');
+    shown.card.remove();
+    const hidden = await mount(800, {
+      ...options,
+      show_current_week_number: false,
+      first_day_of_week: 'sunday',
+    });
+    // From Sunday the week starts with the second row: its number and its rule are there.
+    expect(weeks(hidden.all)).toEqual(['', '48']);
+    expect(line(hidden.all)).toBe('max(2px, 3px) solid red');
+  });
+
   it('are one in a slot with rows of its own', async () => {
     const { rows } = await mount(800, { grid_options: { rows: 8 } }, 'grid');
     expect(rows()).toHaveLength(1);
@@ -312,6 +375,19 @@ describe('the rows drawn', () => {
 });
 
 describe('the field', () => {
+  it('counts the days cramp holds, and no second row in a slot of rows', () => {
+    const cramp = configOf({ min_days_to_show: 5, min_days_fallback: 'cramp' });
+    expect(ViewConfig.fitAtWidth(cramp, 'column', 360)).toEqual({ kind: 'narrower', days: 5 });
+    const table = (rest: object) => {
+      const config = configOf({}, rest);
+      return widthTableRows({ config, view: 'column', language: 'en' } as unknown as SchemaCtx);
+    };
+    const says = (rest: object) => table(rest).some(({ layout }) => layout.includes('two rows'));
+    expect(says({})).toBe(true);
+    expect(says({ grid_options: { rows: 'auto' } })).toBe(true);
+    expect(says({ grid_options: { rows: 8 } })).toBe(false);
+  });
+
   const ROWS = 'layout:column.arrange';
   const dayCards = (editor: Parameters<typeof lastConfig>[0]) =>
     (lastConfig(editor)?.agenda as { day_cards?: Record<string, unknown> } | undefined)?.day_cards;
