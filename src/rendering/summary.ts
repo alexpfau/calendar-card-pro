@@ -22,10 +22,10 @@ import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import * as Types from '../config/types';
 import * as Localize from '../translations/localize';
+import * as Dates from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
-import * as PrivateEvents from '../utils/private-events';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -277,20 +277,21 @@ export function renderSummaryDate(parts: unknown, date: SummaryDate): TemplateRe
   </div>`;
 }
 
-/** A rule that repeats every so many years. */
-const YEARLY = /(?:^|;)FREQ=YEARLY(?:;|$)/i;
+/** A rule that repeats every so many years, with or without the `RRULE:` a calendar file writes. */
+const YEARLY = /(?:^|[:;])\s*FREQ=YEARLY\b/i;
 
 /**
  * Whether an event is a birthday, as far as the card can tell without reading its title, which
  * would take a word for it in every language: an all-day event of one day whose year the card
  * knows, that repeats every year, or that is on Google's Birthdays calendar. An anniversary and a
- * yearly holiday count as well. A private event never does, since its place would say so.
+ * yearly holiday count as well. An event that keeps its title to itself never does, since its place
+ * would say what it is.
  *
  * `rrule` comes with the events of Google's calendars, Local Calendar and calendars subscribed to by
- * their address, and never with CalDAV's, whose birthdays need their year.
+ * their address, without `RRULE:`, and never with CalDAV's, whose birthdays need their year.
  */
 function isBirthday(event: Types.CalendarEventData, hass?: Types.Hass | null): boolean {
-  if (event.start.dateTime || event._isMultiDaySegment || PrivateEvents.isPrivate(event)) {
+  if (event.start.dateTime || event._isMultiDaySegment || event._titleWithheld) {
     return false;
   }
   const entity = event._entityId === undefined ? undefined : hass?.entities?.[event._entityId];
@@ -308,23 +309,24 @@ export interface SummaryOrder {
   readonly last: ReadonlyArray<number>;
 }
 
-/** The most days a trip runs before it stands behind everything else of its days. */
-const WEEK = 7;
+/** Whether an event runs for more than a week, on each of its days: the one it leaves on too. */
+const runsLong = (event: Types.CalendarEventData) =>
+  Dates.runsLong(event._sourceStart ?? event.start, event._sourceEnd ?? event.end);
 
 /**
- * Whether a day is one of an event a full day or longer, and how many days that runs. The day it
- * begins at a time of day is none: someone leaves then, which is an appointment like another.
+ * Whether a day is an appointment: timed, and no day of an event a full day or longer but the one it
+ * begins on, when someone leaves. What runs for more than a week is none, even then.
  */
-function tripDays(event: Types.CalendarEventData): number | undefined {
+function isAppointment(event: Types.CalendarEventData): boolean {
+  if (!event.start.dateTime || runsLong(event)) return false;
   const source = event._sourceStart ?? event.start;
   const at = ({ dateTime }: Types.CalendarEventData['start']) =>
     dateTime && Zone.parse(dateTime).getTime();
-  const begins = event.start.dateTime !== undefined && at(event.start) === at(source);
-  return begins ? undefined : FormatUtils.fullDaySpan(source, event._sourceEnd ?? event.end)?.days;
+  return (
+    at(event.start) === at(source) ||
+    FormatUtils.fullDaySpan(source, event._sourceEnd ?? event.end) === null
+  );
 }
-
-/** Whether an event runs for more than a week, as school holidays do. */
-const runsLong = (event: Types.CalendarEventData) => (tripDays(event) ?? 0) > WEEK;
 
 /**
  * Who gets a place where a day's lines can't hold everything: a birthday, then the appointment that
@@ -342,9 +344,8 @@ export function placesOf(
   let next = -1;
   let starts = Infinity;
   events.forEach((event, at) => {
-    const { dateTime } = event.start;
-    if (!dateTime || tripDays(event) !== undefined || Presentation.isEventPast(event)) return;
-    const start = Zone.parse(dateTime).getTime();
+    if (!isAppointment(event) || Presentation.isEventPast(event)) return;
+    const start = Zone.parse(event.start.dateTime!).getTime();
     if (start < starts) [next, starts] = [at, start];
   });
   const birthday = events.findIndex((event) => isBirthday(event, hass));
