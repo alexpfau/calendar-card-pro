@@ -858,7 +858,9 @@ of the days shown. It stays on the day you drop it on: an event that would run p
 stops where it still ends by then. If the destination day is too short to fit the whole event,
 letting go puts it back without saving. While you drag, it is drawn where it would go, with its new
 times; let go, and it is saved there at once. Let go where it started, or press Escape, and
-nothing changes.
+nothing changes. An event or to-do that arrives while you hold one appears once you let go, so the hours
+stay where they are under your finger. If the card itself moves or changes its height meanwhile, the
+event goes back without saving.
 
 Once a move is saved, a notification at the bottom of the screen says where the event went, such
 as "Moved to 13:45", with the weekday when it moved to another day, and offers **Undo** for 8

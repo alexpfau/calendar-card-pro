@@ -482,6 +482,95 @@ describe('moving an event in a grid by drag', () => {
     );
   });
 
+  describe('while something above the hours changes', () => {
+    const FAIR = { summary: 'Fair', start: { date: '2026-06-17' }, end: { date: '2026-06-18' } };
+    /** Where the hours lie: 40 px lower under an all-day event, and `by` for anything else. */
+    const layOut = (card: Card, by = () => 0) => {
+      for (const [index, body] of bodies(card).entries()) {
+        vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => {
+          const band = card.shadowRoot!.querySelector('.grid-allday-band') ? 40 : 0;
+          return new DOMRect(50 + index * 100, 80 + band + by(), 100, 900);
+        });
+      }
+    };
+    const arrive = async (card: Card, events: unknown[]) => {
+      vi.mocked(card.hass.callApi).mockResolvedValue(events);
+      await (card as Card & { updateEvents(mode: string): Promise<void> }).updateEvents('reload');
+      await settle();
+      await card.updateComplete;
+    };
+
+    it.each(['mouse', 'touch'])(
+      'keeps the time under a %s as all-day events arrive, and shows them once it lets go',
+      async (pointerType) => {
+        const { card, writes } = await mount(DETAILS);
+        layOut(card);
+        const dentist = block(card, 'Dentist');
+        pointer(dentist, 'pointerdown', X(0), Y(14, 30), pointerType);
+        if (pointerType === 'touch') hold();
+        else pointer(dentist, 'pointermove', X(0), Y(14, 50), pointerType);
+        await arrive(card, [DENTIST, FAIR]);
+        expect(all(card, '.grid-allday-band')).toEqual([]);
+
+        // Straight across, to the next day.
+        pointer(dentist, 'pointermove', X(1), Y(14, 30), pointerType);
+        expect(label(card)).toBe('Dentist\n14:00 - 15:00');
+        pointer(dentist, 'pointerup', X(1), Y(14, 30), pointerType);
+        await settle();
+        expect(writes()).toEqual([dentistMovedTo('2026-06-18T14:00:00Z', '2026-06-18T15:00:00Z')]);
+        await card.updateComplete;
+        expect(card.shadowRoot!.querySelector('.grid-allday-band')!.textContent).toContain('Fair');
+      },
+    );
+
+    it('keeps it from the press on, before the event is lifted', async () => {
+      const { card, writes } = await mount(DETAILS);
+      layOut(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      await arrive(card, [DENTIST, FAIR]);
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      pointer(dentist, 'pointermove', X(0), Y(14, 30));
+      pointer(dentist, 'pointerup', X(0), Y(14, 30));
+      await settle();
+      expect(writes()).toEqual([]);
+      await card.updateComplete;
+      expect(all(card, '.grid-allday-band')).toHaveLength(1);
+    });
+
+    it('ends the move without writing where the hours still move', async () => {
+      const { card, writes, dialogs } = await mount(DETAILS);
+      let title = 0;
+      layOut(card, () => title);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      expect(drawn(card)).toHaveLength(1);
+      // A title that arrives takes a line.
+      title = 24;
+      pointer(dentist, 'pointermove', X(0), Y(15, 31));
+      expect(drawn(card)).toEqual([]);
+      pointer(dentist, 'pointerup', X(0), Y(15, 31));
+      await settle();
+      expect(writes()).toEqual([]);
+      expect(dialogs).toEqual([]);
+    });
+
+    it('goes on where someone scrolls the hours under it', async () => {
+      const { card, writes } = await mount(DETAILS);
+      const area = card.shadowRoot!.querySelector('.content-container')!;
+      layOut(card, () => -area.scrollTop);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      area.scrollTop = 60;
+      pointer(dentist, 'pointermove', X(0), Y(14, 30));
+      pointer(dentist, 'pointerup', X(0), Y(14, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T15:00:00Z', '2026-06-17T16:00:00Z')]);
+    });
+  });
+
   it('writes nothing for an event let go where it was taken from', async () => {
     const { card, writes, dialogs } = await mount(DETAILS);
     const dentist = block(card, 'Dentist');
