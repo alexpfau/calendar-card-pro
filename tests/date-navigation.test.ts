@@ -2001,6 +2001,50 @@ describe("the month's short form", () => {
     expect(heardMonth(card)).toBe('June 2026');
   });
 
+  it('keeps the year beside the mode button’s pictogram for each month it fits, moving no control', async () => {
+    // Ten pixels a letter, and the caret's 36 around each probe: what differs is each month's name.
+    const boxes = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    const laidOut = boxes.getMockImplementation()!;
+    const rect = (width: number) => new DOMRect(0, 0, width, 40);
+    boxes.mockImplementation(function (this: HTMLElement) {
+      const letters = (element: Element) => element.textContent!.trim().length * 10;
+      if (this.classList.contains('toolbar-month-probe')) {
+        return rect(Math.max(...[...this.children].map(letters)) + 36);
+      }
+      if (this.parentElement?.classList.contains('toolbar-month-probe')) return rect(letters(this));
+      if (this.parentElement?.classList.contains('mode-measure')) {
+        return rect(this.dataset.form === 'icon' ? 50 : 60);
+      }
+      return laidOut.call(this);
+    });
+    Object.assign(layout, { probe: 200, navigation: 80 });
+    const card = await mount({
+      language: 'fi',
+      toolbar: { ...NAVIGATION_ONLY, mode_button: true },
+    });
+    const row = () => root(card).querySelector('.toolbar-heading')!;
+    const button = () =>
+      root(card).querySelector<HTMLElement>('.mode-menu-slot .mode-button')!.dataset.form;
+
+    // "Kesä 2026" needs 252 there, "Heinä 2026" 262 and the widest, "Marras 2026", 272.
+    await measure(card, 256);
+    expect(month(card)).toBe('Kesä 2026');
+    expect(button()).toBe('icon');
+    expect(row().classList.contains('tight')).toBe(true);
+
+    for (let week = 0; week < 3; week++) {
+      segments(card)[2].click();
+      await settle(card);
+    }
+    expect(month(card)).toBe('Heinä');
+    expect(heardMonth(card)).toBe('Heinäkuu 2026');
+    expect(button()).toBe('icon');
+    expect(row().classList.contains('tight')).toBe(true);
+
+    await measure(card, 262);
+    expect(month(card)).toBe('Heinä 2026');
+  });
+
   it('never shortens the month while the chips show', async () => {
     // The chips fit only where the month in full does too, so the two can only disagree in the
     // frame between a resize and the legend's own pass, which waits a frame. Frames are run by
