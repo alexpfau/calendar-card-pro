@@ -182,7 +182,12 @@ export const listColumnsStyles: CSSResult = css`
     inset-inline: calc(var(--calendar-card-date-column-width) + 20px) 0;
     min-height: 32px;
     border: 0;
-    background: var(--calendar-card-background-color, var(--card-background-color));
+    /* Over the item it cuts at rest as well, so opaque by itself: the card's background over the
+       page's color, which stays where a theme's background is no color and voids the image. */
+    background-color: var(--calendar-card-ground-under, var(--primary-background-color, Canvas));
+    background-image: linear-gradient(
+      var(--calendar-card-background-color, var(--card-background-color)) 0 0
+    );
     color: var(--primary-color);
     font: inherit;
     font-weight: 500;

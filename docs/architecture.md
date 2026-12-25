@@ -134,7 +134,7 @@ src/
 │   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
 │   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
-│   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
+│   ├── surface.ts                # Opaque menus, switcher and pinned ground under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events
@@ -292,6 +292,7 @@ src/
     ├── card-memory.ts            # What a device's viewers chose, kept across an edit
     ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
     ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
+    ├── dashboard-note.ts         # Reads what v7.3 noted of a dashboard's cards, once
     ├── todo-choice.ts            # The to-do choices, and the two the card reads itself
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
