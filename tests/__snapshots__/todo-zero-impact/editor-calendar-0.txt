@@ -651,7 +651,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-entry_0_calendar_day_tint" hidden="">
                 #comment "?lit$#$"
-                #text "Applies to the month layout. In Month, its all-day events shade the days they cover instead of taking a line in each. Meant for school breaks and public holidays."
+                #text "Applies to the month and year layouts. In Month and Year, its all-day events shade the days they cover instead of taking a line in each. Meant for school breaks and public holidays."
               #text "\n            "
             #comment ""
             #comment ""
