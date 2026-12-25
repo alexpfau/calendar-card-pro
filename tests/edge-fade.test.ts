@@ -189,6 +189,21 @@ describe('what a fade leaves alone', () => {
     expect(element.style.getPropertyValue('scroll-padding')).toBe('36px 36px 56px 106px');
   });
 
+  it('leaves what stays at the top whole sideways, and fades it downward as ever', () => {
+    const element = region(
+      { axis: 'both', pins: () => ({ top: 50, still: 40, start: 70 }) },
+      { scroll: [900, 900] },
+    );
+    scrollTo(element, 200, 200);
+    const [down, still, across] = mask(element).split(/, (?=linear)/);
+    expect(down).toContain('to bottom');
+    expect(still).toBe('linear-gradient(#000 0 0)');
+    expect(across).toContain('to right');
+    expect(element.style.getPropertyValue('mask-size')).toBe('100% 100%, 100% 40px, 100% 100%');
+    // Down cuts both; the still part adds to the sideways fade alone.
+    expect(element.style.getPropertyValue('mask-composite')).toBe('intersect, add, add');
+  });
+
   it('is no longer at the start than the room before whole columns', () => {
     const columns = { axis: 'x', pins: () => ({ lead: 8 }) } as const;
     const across = { scroll: [900, 300] } as Sizes;

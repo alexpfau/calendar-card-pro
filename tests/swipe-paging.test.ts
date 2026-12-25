@@ -931,6 +931,51 @@ describe('where a swipe pages nothing at all', () => {
     expect(range(card)).toBe(NEXT);
   });
 
+  it('never turns the day from over lanes that scroll, and does from its date', async () => {
+    answerAllDay();
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 1,
+      start_date: 'today',
+      entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+      lanes: true,
+    });
+    await measure(card, 366);
+    expect(card.effectiveView).toBe('grid');
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+    expect(haCard(card).classList.contains('swipe-head')).toBe(true);
+    const area = daysScroller(card);
+    const home = range(card);
+
+    for (const scrollLeft of [0, 60, 100]) {
+      area.scrollLeft = scrollLeft;
+      const hours = root(card).querySelector('.grid-day-body')!;
+      for (const [from, to] of [LEFT, RIGHT]) {
+        pointer(hours, 'pointerdown', ...from);
+        expect(touchMove(hours, from[0] + (to[0] - from[0]) / 4, from[1])).toBe(false);
+        pointer(hours, 'pointermove', ...to);
+        pointer(hours, 'pointerup', ...to);
+        await settle(card);
+        expect(range(card)).toBe(home);
+      }
+    }
+
+    // The date and the all-day events over the lanes turn the day, and the same people stay in view.
+    swipe(root(card).querySelector('.grid-day-header')!, ...LEFT);
+    await settle(card);
+    expect(range(card)).not.toBe(home);
+    expect(area.scrollLeft).toBe(100);
+    swipe(root(card).querySelector('.grid-allday-band')!, ...RIGHT);
+    await settle(card);
+    expect(range(card)).toBe(home);
+    expect(area.scrollLeft).toBe(100);
+
+    // With room for every lane the whole card swipes again.
+    await measure(card, 900);
+    expect(haCard(card).classList.contains('days-scroll')).toBe(false);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(true);
+  });
+
   it('starts and stops scrolling crammed days sideways without the date navigation', async () => {
     // Three days that never shed one, so the width moves only whether they are crammed, and no
     // swipe changes with it, nor a toolbar's plan: the scroll has to draw on its own (backlog
@@ -1135,6 +1180,17 @@ describe('what a card that swipes declares to the browser', () => {
           'ha-card.swipe-paging',
           'ha-card.swipe-paging .content-container',
           'ha-card.swipe-paging .content-container *',
+        ],
+        declarations,
+      },
+      // A grid whose lanes scroll under one day keeps its hours to the browser, and turns the day
+      // from what stays over them.
+      {
+        selectors: [
+          'ha-card.swipe-head',
+          'ha-card.swipe-head .grid-head',
+          'ha-card.swipe-head .grid-head *',
+          'ha-card.swipe-head .grid-allday-row *',
         ],
         declarations,
       },
