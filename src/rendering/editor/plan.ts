@@ -1825,13 +1825,13 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
           ),
         };
   } else if (here) {
+    const unset = defaultHere(field, ctx);
     words = {
       kind: 'set-layout',
       view,
-      sameAsDefault: deepEqual(
-        shownValue(ctx.config, ctx.workspace, field, ctx.pending),
-        defaultHere(field, ctx),
-      ),
+      sameAsDefault:
+        unset !== undefined &&
+        deepEqual(shownValue(ctx.config, ctx.workspace, field, ctx.pending), unset.value),
     };
   } else if (agendaStored(field, ctx)) {
     words = place === undefined ? { kind: 'from-agenda' } : { kind: 'from-layout', place };
@@ -1916,6 +1916,41 @@ function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState 
 }
 
 /**
+ * What a setting shows once the line all of Agenda's modes share is gone: the one value of the modes
+ * viewers can open that the line reaches, which take it apart from each other, not the first one's.
+ *
+ * @param field - A card field
+ * @param ctx - Plan context
+ * @param after - The state without the line
+ * @returns The value, or undefined where those modes go back to different ones
+ */
+function appliesAfter(
+  field: IndexedField,
+  ctx: PlanCtx,
+  after: WriteState,
+): { readonly value: unknown } | undefined {
+  const own = { value: shownValue(after.config, ctx.workspace, field, after.pending) };
+  if (ctx.edited?.layout !== 'agenda' || ctx.place !== undefined) return own;
+  // The line reaches no mode with one of its own.
+  const reached = placesIn('agenda').filter(
+    (each) =>
+      readsField(field, each) &&
+      !storedAt(seenAs(ctx, each).raw, field, LayoutLines.pageViewOf(each)!),
+  );
+  const offered = LayoutLines.offeredIn('agenda', ctx.raw as Record<string, unknown>);
+  const open = reached.filter(({ mode }) => offered.includes(mode));
+  const values = (open.length > 0 ? open : reached).map((each) =>
+    shownValue(
+      seenAs({ ...ctx, config: after.config }, each).config,
+      LayoutLines.pageViewOf(each)!,
+      field,
+    ),
+  );
+  if (values.length === 0) return own;
+  return values.every((value) => deepEqual(value, values[0])) ? { value: values[0] } : undefined;
+}
+
+/**
  * The default a field has here: what it shows once its line is gone both here and at the top
  * level, the prototype's base for "Same as the Default". That is the layout's own default where it
  * has one, else the card's, worked out from this card, since some defaults follow other options
@@ -1923,15 +1958,15 @@ function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState 
  *
  * @param field - A card field
  * @param ctx - Plan context
- * @returns The value its form would show
+ * @returns The value its form would show, or undefined where the modes it reaches have different ones
  */
-function defaultHere(field: IndexedField, ctx: PlanCtx): unknown {
+function defaultHere(field: IndexedField, ctx: PlanCtx): { readonly value: unknown } | undefined {
   const target = { kind: 'field', field, workspace: ctx.workspace } as const;
   const said = withoutLayoutLine(target, ctx);
-  if (said) return shownValue(said.config, ctx.workspace, field, said.pending);
+  if (said) return { value: shownValue(said.config, ctx.workspace, field, said.pending) };
   const here = Reset.reset(impliedState(ctx), target);
   const bare = Reset.reset(here.state, { kind: 'field', field, workspace: 'shared' });
-  return shownValue(bare.state.config, ctx.workspace, field, bare.state.pending);
+  return appliesAfter(field, ctx, bare.state);
 }
 
 /**
@@ -1940,8 +1975,8 @@ function defaultHere(field: IndexedField, ctx: PlanCtx): unknown {
  *
  * @param field - The field
  * @param ctx - Plan context; for a calendar entry's field it names the entry
- * @returns The outcome, or `undefined` where nothing is stored here or nothing on the card stands
- *   behind a calendar's option
+ * @returns The outcome, or `undefined` where nothing is stored here, nothing on the card stands
+ *   behind a calendar's option, or Agenda's modes go back to different values
  */
 export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | undefined {
   if (!storedHere(field, ctx)) return undefined;
@@ -1959,7 +1994,9 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
   }
 
   const after = withoutLine(field, ctx);
-  const value = shownValue(after.config, ctx.workspace, field, after.pending);
+  const applies = appliesAfter(field, ctx, after);
+  if (applies === undefined) return undefined;
+  const { value } = applies;
   const { place } = ctx;
   const view = viewForWorkspace(ctx.workspace);
   if (view === undefined || !hasLayoutCopy(field)) return { kind: 'default', value };

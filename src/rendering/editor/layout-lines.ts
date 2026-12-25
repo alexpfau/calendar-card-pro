@@ -1849,3 +1849,13 @@ export function opensIn(layout: ModePage, surface: Raw, card?: Raw): Mode {
       : composed(asRead(card[HELD]), asRead(surface[HELD]));
   return layoutModes(drawnFrom, layout).opens;
 }
+
+/**
+ * The modes of a layout the card offers, the one it opens in among them.
+ *
+ * @param layout - The layout
+ * @param card - The card as the working form holds it
+ * @returns The modes
+ */
+export const offeredIn = (layout: ModePage, card: Raw): ReadonlyArray<Mode> =>
+  layoutModes(asRead(card[HELD]), layout).offered;
