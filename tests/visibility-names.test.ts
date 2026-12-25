@@ -225,17 +225,28 @@ describe('a profile named after a calendar this viewer does not see', () => {
     expect(said(card.shadowRoot!)).toContain(NAME);
   });
 
-  it('is not what an untitled card opens as at full size, where it is hidden only there', async () => {
-    const untitled = { title: undefined };
-    const label = () => (asked!.dialogParams as { label: string }).label;
-    await fullSize('chips', 'list', {}, places(), untitled);
-    expect(label()).toBe('Anna');
-    const all = [SECRET, ANNA, SCHOOL].map((entity) => ({ entity, visibility: deny }));
-    await fullSize('chips', 'list', {}, places(), { ...untitled, overlay: { entities: all } });
-    expect(label()).toBe('');
-    // Nothing hides it there: the card's first, as it always was.
-    await fullSize('chips', 'list', {}, places(), { ...untitled, overlay: {} });
-    expect(label()).toBe(NAME);
+  describe('what full size is called', () => {
+    const opened = async (card: Record<string, unknown>) => {
+      await fullSize('chips', 'list', {}, places(), card);
+      return (asked!.dialogParams as { label: string }).label;
+    };
+
+    it('is the title, where the card has one', async () => {
+      expect(await opened({ title: 'Family' })).toBe('Family');
+    });
+
+    it('is the first calendar, where nothing on the card has conditions', async () => {
+      expect(await opened({ title: undefined, overlay: {} })).toBe(NAME);
+    });
+
+    it('is no calendar, where the card or its full size has any', async () => {
+      expect(await opened({ title: undefined })).toBe('Open full size');
+      const profiles = [
+        { id: 'anna', calendars: [ANNA], todo_lists: [CHORES] },
+        { id: 'clinic', calendars: [SECRET], visibility: deny },
+      ];
+      expect(await opened({ title: undefined, profiles, overlay: {} })).toBe('Open full size');
+    });
   });
 
   it('is not kept for a viewer who sees another that looks the same', async () => {
