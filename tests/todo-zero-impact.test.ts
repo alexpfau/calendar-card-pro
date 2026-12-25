@@ -285,6 +285,14 @@
  * longer makes it another card, so those variants record what the plain card does. No line of any
  * card's DOM moved.
  *
+ * Month's modes (backlog item 775) change every record's card stylesheet fingerprint, and in the
+ * narrow month alone its DOM: a 1st names its month, "Jun 1", and the weeks' template stands less
+ * deep in the source, which moves the whitespace beside a week number. Its weekend dates lose their
+ * inline secondary ink, as only another month's days step back, and each day of a trip says which
+ * one it is, there and in the Day Panel, where it read "All day". The wide month draws four
+ * lines a day here, so no day ends in "+N", and its DOM is what it was. `reconfigured-from-a-list`
+ * takes the fingerprint by hand.
+ *
  * A day's tap opens the day by default (backlog item 772). Each date List, Columns and Grid draw is
  * a button named for what it does and its day, with the id its events are described by on the date
  * inside it; Grid's and the Day List's name carry the arrow that says so; a wide month's cells no

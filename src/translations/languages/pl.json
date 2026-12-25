@@ -81,6 +81,8 @@
   "datePickerPrevious": "Wstecz",
   "datePickerNext": "Dalej",
   "datePickerCancel": "Anuluj",
+  "tapDate": "Dotknij daty, aby zobaczyć jej wydarzenia",
+  "endedCount": "w tym zakończone: {count}",
   "moreAbove": "Więcej powyżej",
   "moreBelow": "Więcej poniżej",
   "moreLeft": "Więcej po lewej",

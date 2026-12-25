@@ -151,7 +151,10 @@ export class PagesController {
     view: Types.EffectiveView,
     now: Date = new Date(),
   ): Types.Config {
-    const config = this.configForPage(page);
+    const own = this.configForPage(page);
+    // A month drawn small reads what `day_list:` says of it, whichever mode it was asked for.
+    const config =
+      view === 'month' && this._month.monthNarrow ? ViewConfig.smallMonthConfig(own) : own;
     const effective = ViewConfig.resolveEffectiveConfig(config, view);
     const resolved = DayLine.drawsDayLine(this._host.writtenConfig(), view, this._host.todoSetup())
       ? DayLine.withDayLine(effective, this._host.writtenConfig(), view)

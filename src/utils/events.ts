@@ -1722,8 +1722,9 @@ export function drawsInLane(
  * @param effectiveView View currently being rendered
  * @param hass Home Assistant, whose locale lets `first_day_of_week: system` follow it and
  *   whose country and language tell `days_of_week` which days are the weekend
- * @param namesDays Whether a day of a split event says which one it is (`stampDayRows`). A
- *   month's day lists, grouped as List's are, each show a day by itself and leave it out
+ * @param namesDays How a day of a split event says which one it is (`stampDayRows`): as the view
+ *   draws its days, List's first row of an event speaking for the others, or each for itself, as in
+ *   a month's day lists, which are grouped as List's are and each show a day alone
  * @returns Day buckets containing the matching events
  */
 export function groupEventsByDay(
@@ -1733,7 +1734,7 @@ export function groupEventsByDay(
   language: string,
   effectiveView: Types.EffectiveView = 'list',
   hass?: Pick<Types.Hass, 'config' | 'locale'> | null,
-  namesDays = true,
+  namesDays: 'asDrawn' | 'eachDay' = 'asDrawn',
 ): Types.EventsByDay[] {
   // Resolved once, at the boundary, so every read below is view-aware without each
   // one having to remember to ask for itself. Roughly a dozen override-capable
@@ -2438,7 +2439,7 @@ export function groupEventsByDay(
     }
   }
 
-  if (namesDays && !splitsForGrid) stampDayRows(days, effectiveView, config);
+  if (!splitsForGrid) stampDayRows(days, effectiveView, config, namesDays === 'eachDay');
 
   // Today, and only today, when empty days are otherwise hidden and today sits in
   // the window. Absent means the fill below runs exactly as it always has.
@@ -3874,11 +3875,13 @@ export function resolveDayOfEvent(
  * @param days The days about to be drawn, whose rows are display copies made for this grouping
  * @param view The view drawing them: list or column
  * @param config The configuration they are drawn with
+ * @param alone Whether each day is listed by itself, so that none speaks for another
  */
 function stampDayRows(
   days: ReadonlyArray<Types.EventsByDay>,
   view: Types.EffectiveView,
   config: Types.Config,
+  alone = false,
 ): void {
   // An event by what its days share and another's do not: the start they were split with, and the
   // entry that drew it, since two entries of one calendar each draw the event whole. Where copies
@@ -3913,7 +3916,7 @@ function stampDayRows(
       const counted = resolveDayOfEvent(event, new Date(day.timestamp));
       if (!counted) continue;
       const row: Types.DayRow =
-        view === 'column'
+        view === 'column' || alone
           ? 'column'
           : !isFirstRow(event)
             ? 'later'

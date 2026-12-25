@@ -188,11 +188,11 @@ function withoutOverlayAction(config: Record<string, unknown>): void {
 }
 
 /**
- * The configuration the overlay's card is given: the card's own, without its `overlay:` block, Home Assistant's own keys
- * (`HA_CARD_KEYS`), its size, its compact limits, its day count and the press actions that leave
- * the press to the card (`PRESS_ACTIONS`); then the overlay's defaults
- * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside, and
- * whose own `size` is the overlay's (`overlaySize`).
+ * The configuration the overlay's card is given: the card's own, without its `overlay:` block,
+ * Home Assistant's own keys (`HA_CARD_KEYS`), its size, its compact limits, its day count and the
+ * press actions that leave the press to the card (`PRESS_ACTIONS`); then the overlay's defaults
+ * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside, and whose
+ * own `size` is the overlay's (`overlaySize`).
  * Blocks merge option by option, as `setConfig` merges a card's over the defaults, so
  * `overlay: { toolbar: { search: false } }` keeps the rest of the toolbar. The overlay action is
  * taken out last, wherever it was written.

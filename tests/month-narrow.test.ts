@@ -776,9 +776,8 @@ describe('a narrow day', () => {
     expect(day(card, 18).getAttribute('aria-current')).toBe('date');
     expect(day(card, 18).querySelector('.day.today-tile')).not.toBeNull();
     expect(day(card, 21).classList.contains('weekend')).toBe(true);
-    expect(day(card, 21).querySelector<HTMLElement>('.day')!.style.color).toBe(
-      'var(--secondary-text-color)',
-    );
+    // The column's wash marks a weekend, not its number, which another month's days step back by.
+    expect(day(card, 21).querySelector<HTMLElement>('.day')!.style.color).toBe('');
     const other = days(card).filter((element) => element.classList.contains('other-month'));
     expect(other.map((element) => text(element.querySelector('.month-date')))).toEqual([
       '26',
@@ -787,7 +786,8 @@ describe('a narrow day', () => {
       '29',
       '30',
       '31',
-      '1',
+      // A 1st names its month.
+      'Dec 1',
       '2',
       '3',
       '4',
@@ -799,7 +799,7 @@ describe('a narrow day', () => {
   });
 
   it('steps another month’s weekend back by that month’s fade alone, not the weekend’s too', async () => {
-    // The weekend's secondary text under the other month's fade read 2.0:1 (RV3 20).
+    // Dimmed twice, a weekend's number read 2.0:1.
     const otherWeekends = (card: CardUnderTest) =>
       days(card).filter(
         (d) => d.classList.contains('other-month') && d.classList.contains('weekend'),
@@ -1450,8 +1450,15 @@ describe('the list fitted to its room', () => {
     expect(rule('.month-day-list-more')).toContain('padding-block: 7px 4px');
     expect(rule('.month-day-list-header')).toEqual([
       'flex: none',
-      'padding-block: 2px 8px',
+      'padding-block: 2px 7px',
       'border-radius: 6px',
+    ]);
+    // The rule under the day's name takes the last of the header's 10px.
+    expect(rule('.month-day-list::before')).toEqual([
+      "content: ''",
+      'order: 1',
+      'flex: none',
+      'border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25))',
     ]);
     // An add button's ring, drawn 2px inside its box, and its wash keep 4px off the day's name
     // (backlog item 532), from room of its own: the content clips a box reaching past the weeks.
@@ -1466,7 +1473,7 @@ describe('the list fitted to its room', () => {
       "content: ''",
       'position: absolute',
       'z-index: -1',
-      'inset: 0 0 4px',
+      'inset: 0 0 3px',
       'border-radius: inherit',
       'background-color: var(--calendar-card-day-add-wash, transparent)',
       'pointer-events: none',
@@ -1474,6 +1481,7 @@ describe('the list fitted to its room', () => {
     // The rows' box cuts at its foot as a guard, on every day, so a mark above the first row's
     // line still shows, and scrolls nothing.
     expect(rule('.month-day-list-rows')).toEqual([
+      'order: 2',
       'flex: var(--calendar-card-month-list-flex, 1 1 0)',
       'min-height: 0',
       'clip-path: inset(-1em -1em 0 -1em)',
@@ -2525,7 +2533,7 @@ describe('today’s tile in the wide month', () => {
     const narrow = rule(NARROW_DAY)['border-radius'];
     expect(narrow).toBe('0.6em');
     expect(radius(WIDE_TILE, [SQUIRCLE])).toEqual([narrow]);
-    expect(radius(WIDE_TILE, [])).toEqual(['0.41em']);
+    expect(radius(WIDE_TILE, [])).toEqual(['0.51em']);
     // The control: the list's and the columns' tile keeps its corners.
     expect(radius('.day.today-tile', [])).toEqual(['0.27em']);
     expect(radius('.day.today-tile', [SQUIRCLE])).toEqual(['0.456em']);
@@ -2644,12 +2652,12 @@ describe('today without the tile', () => {
     },
   );
 
-  it('steps a weekend today back with the other weekend days in a narrow month', async () => {
+  it('draws a weekend today as the other weekend days in a narrow month', async () => {
     vi.setSystemTime(new Date('2026-11-21T10:00:00Z'));
     const card = await mount({ today_indicator: false }, 375);
     await tap(card, day(card, 20));
     expect(day(card, 21).classList.contains('today')).toBe(true);
-    expect(narrowNumber(card, 21).style.color).toBe('var(--secondary-text-color)');
+    expect(narrowNumber(card, 21).style.color).toBe('');
     expect(paints(narrowNumber(card, 21))).toEqual(paints(narrowNumber(card, 22)));
   });
 });

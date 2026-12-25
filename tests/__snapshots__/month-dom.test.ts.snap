@@ -141,7 +141,7 @@ exports[`a representative month > matches its snapshot 1`] = `
 <span class="month-line-title">Late show</span>
 <span class="month-line-time">until 1:30</span>
 </div>
-<button class="month-more" type="button" tabindex="-1" id="month-item-2026-11-10-more" style="grid-column:2;grid-row:5;" aria-label="+2 more, Tuesday, November 10">
+<button class="month-more" type="button" tabindex="-1" id="month-item-2026-11-10-more" style="grid-column:2;grid-row:5;" aria-label="+2 more, Tuesday, November 10, 2 of them ended">
     +2 more
   </button>
 </div>
