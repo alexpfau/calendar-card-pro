@@ -16,6 +16,7 @@
   "layout": "Postavitev",
   "layoutCurrent": "Postavitev: {view}",
   "openFullSize": "Odpri v polni velikosti",
+  "openDay": "Odpri dan",
   "moreEvents": "+{count} več",
   "eventCount": "Dogodki: {count}",
   "eventCountOne": "{count} dogodek",

@@ -81,8 +81,8 @@ export const gridDraftStyles: CSSResult = css`
   /* While a tap on a day adds, a hold on a grid's empty slot or its all-day band draws a new
      event, so the browser's own long press, selecting a word or a link's callout, is turned
      off there. While it runs another action, the slot is a target all the same. */
-  ha-card:has(.day-add-button) .grid-day-body,
-  ha-card:has(.day-add-button) .grid-allday-band {
+  .grid-container.takes-hours .grid-day-body,
+  .grid-container.takes-hours .grid-allday-band {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
@@ -2488,6 +2488,55 @@ export const gridStyles: CSSResult = css`
   .grid-event-overflow-label {
     font-size: var(--calendar-card-font-size-time);
     white-space: nowrap;
+  }
+
+  /* It opens the day's panel, and the whole strip is what a press answers. */
+  button.grid-event-overflow-label {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: none;
+    border-radius: inherit;
+    background: none;
+    font-family: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    button.grid-event-overflow-label:hover {
+      background-color: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  button.grid-event-overflow-label:active {
+    background-color: ${EVENT_WASH_PRESSED};
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    @media (hover: hover) {
+      button.grid-event-overflow-label:hover {
+        background-color: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      }
+    }
+
+    button.grid-event-overflow-label:active {
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+  }
+
+  button.grid-event-overflow-label:focus {
+    outline: none;
+  }
+
+  button.grid-event-overflow-label:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
   }
 
   /* ===== The now indicator =====

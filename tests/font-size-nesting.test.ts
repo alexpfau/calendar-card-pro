@@ -622,6 +622,9 @@ const VIEWS = ['list', 'column', 'grid', 'month'] as const;
  */
 const CLOSE_ALONE = '__close_alone';
 
+/** Marks a variant that draws an opened day: its way back, what follows its name, and its note. */
+const OPENED_DAY = '__opened_day';
+
 const VARIANTS: Array<[string, Record<string, unknown>]> = [
   ['base', {}],
   // Today's date on the tile and drawn larger, a past day's smaller: the header's struts, which
@@ -687,6 +690,9 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
   // The overlay's card with its toolbar off: Close alone ends the heading row, and the title,
   // with no month under it, is the headline again.
   ['overlay close alone', { [CLOSE_ALONE]: true }],
+  // An opened day that holds nothing: Grid with no date of its own under a heading that names it.
+  // The other views draw the same heading over their days.
+  ['an opened day', { toolbar: { show: true, navigation: true }, [OPENED_DAY]: true }],
   // The month's name on its rule, on the plain rule (July begins mid-week) and in the week row
   // (June 1 begins an ISO week too). List view only; the other views repeat the base.
   [
@@ -825,11 +831,32 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
     : config.toolbar?.show
       ? headerToolbar(view, config)
       : undefined;
+  const opened = Boolean((config as unknown as Record<string, unknown>)[OPENED_DAY]);
+  if (opened && toolbar?.heading) {
+    toolbar.heading = { ...toolbar.heading, after: html`<div class="day-facts">50</div>` };
+  }
   const days = EventUtils.groupEventsByDay(EVENTS, drawn, false, 'en', view);
   const heads = LaneRender.laneHeads(Lanes.laneUniverse(effective, view), effective, null);
   const content =
     view === 'grid'
-      ? Render.renderGridGroupedEvents(days, effective, 'en', WEATHER, null, FROZEN_NOW)
+      ? Render.renderGridGroupedEvents(
+          days,
+          effective,
+          'en',
+          WEATHER,
+          null,
+          FROZEN_NOW,
+          undefined,
+          undefined,
+          false,
+          undefined,
+          false,
+          false,
+          [],
+          undefined,
+          0,
+          opened ? { headed: true, note: html`<div class="day-empty">No events</div>` } : undefined,
+        )
       : view === 'column'
         ? Render.renderColumnGroupedEvents(
             days,
@@ -868,6 +895,20 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
       undefined,
       undefined,
       toolbar,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      opened ? html`<button class="day-way-back"><span>Month</span></button>` : undefined,
     ),
     container,
   );
@@ -918,7 +959,7 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
     true,
   )}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
-    narrow: { selected: Dates.addDays(rowsStart, busiest), dayLists, short: true },
+    narrow: { selected: Dates.addDays(rowsStart, busiest), dayLists, short: true, tapLists: true },
   })}`;
 }
 
@@ -1270,6 +1311,11 @@ describe('every piece of text is sized by its own option', () => {
       'custom-menu-label in custom-menu-row': ['--ha-font-size-m'],
       // A row of the collapsed switcher's menu, a view's word, sized as the rows above.
       'layout-menu-label in layout-menu-row': ['--ha-font-size-m'],
+      // An opened day's way back, in the title's place at its size, and what is said of the day
+      // beside its name and under it.
+      'span in day-way-back': ['--ha-font-size-m'],
+      'day-facts in toolbar-day': ['--ha-font-size-m'],
+      'day-empty in grid-day-header': ['--ha-font-size-m'],
       // The title is the card's headline without the toolbar. With it, the title is drawn in the
       // heading row as a label over the month, at Home Assistant's control size, and the month
       // takes the title's option; with the overlay's Close alone and no month, the headline again.

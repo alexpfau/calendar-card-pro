@@ -29,6 +29,7 @@
   "layout": "التخطيط",
   "layoutCurrent": "التخطيط: {view}",
   "openFullSize": "فتح بالحجم الكامل",
+  "openDay": "فتح هذا اليوم",
   "moreEvents": "+{count} أخرى",
   "eventCount": "عدد الأحداث: {count}",
   "eventCountOne": "عدد الأحداث: {count}",

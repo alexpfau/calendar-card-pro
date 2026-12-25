@@ -24,6 +24,7 @@
   "layout": "Izkārtojums",
   "layoutCurrent": "Izkārtojums: {view}",
   "openFullSize": "Atvērt pilnā izmērā",
+  "openDay": "Atvērt dienu",
   "moreEvents": "Vēl +{count}",
   "eventCount": "Notikumu skaits: {count}",
   "eventCountOne": "{count} notikums",

@@ -24,6 +24,7 @@
   "layout": "Disposició",
   "layoutCurrent": "Disposició: {view}",
   "openFullSize": "Obre a mida completa",
+  "openDay": "Obre el dia",
   "moreEvents": "+{count} més",
   "eventCount": "{count} esdeveniments",
   "eventCountOne": "{count} esdeveniment",

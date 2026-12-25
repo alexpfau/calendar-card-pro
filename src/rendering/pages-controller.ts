@@ -309,6 +309,31 @@ export class PagesController {
   }
 
   /**
+   * Whether the page asked for is loaded with a day's events: the day falls in the window its load
+   * spans, which reaches as far as the longest view the card can show.
+   *
+   * @param day - The day
+   * @returns Whether it does
+   */
+  loadCovers(day: Date): boolean {
+    const load = this.loadConfigForPage(this.pageRequested);
+    let window = this._loadWindows.get(load);
+    if (!window) {
+      const { start, end } = EventUtils.getTimeWindow(
+        load.days_to_show,
+        load.start_date,
+        this._host.cardFirstWeekday(),
+      );
+      window = { start, days: FormatUtils.getCalendarDayDiff(start, end) };
+      this._loadWindows.set(load, window);
+    }
+    return Paging.rangeContains(window, day);
+  }
+
+  /** The days each load spans, by the configuration it is asked with, which names its own day. */
+  private readonly _loadWindows = new WeakMap<Types.Config, Paging.PageRange>();
+
+  /**
    * How many days the view on screen spans: its own `days_to_show`. Paging, the date picker and
    * the range follow it at once; only the days drawn wait for a wider load (`_loadedDaysShown`),
    * so pages stay lined up with home whenever the arrows are pressed.

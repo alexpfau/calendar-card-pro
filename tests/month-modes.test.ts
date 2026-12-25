@@ -220,10 +220,14 @@ const find = (card: CardUnderTest, selector: string) =>
 const count = (card: CardUnderTest, selector: string) =>
   card.shadowRoot!.querySelectorAll(selector).length;
 
-/** Presses a day of the small weeks, by its date in November; October 26 is their first. */
+/** Taps a day of the small weeks, by its date in November; October 26 is their first. */
 async function press(card: CardUnderTest, date: number): Promise<void> {
   const day = card.shadowRoot!.querySelectorAll('.month-day')[date + 5];
-  day.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+  const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+  day.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  day.dispatchEvent(new PointerEvent('pointerup', pointer));
+  day.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
   await settle(card);
 }
 
@@ -309,6 +313,63 @@ describe('a card too low for the day’s list', () => {
     await press(card, 20);
     expect(find(card, '.month-selected')!.getAttribute('aria-label')).toContain('November 20');
     expect(dialogs).toEqual([DAY_PANEL_TAG]);
+  });
+
+  /** Presses a key on a day of the small weeks, by its date in November. */
+  const key = async (card: CardUnderTest, date: number, name: string) => {
+    const day = card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')[date + 5];
+    day.focus();
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true }));
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: name, bubbles: true, composed: true }));
+    await settle(card);
+  };
+  const alone = async (rest: Record<string, unknown>) => {
+    heights = small(250);
+    return mount(undefined, 400, { ...slot, ...rest }, 'grid');
+  };
+  const selected = (card: CardUnderTest) =>
+    find(card, '.month-selected')!.getAttribute('aria-label');
+
+  it.each(['open-day', 'day-panel', 'add-event'])(
+    'lists the day in the Day Panel by a tap and by the keys: %s',
+    async (action) => {
+      const card = await alone({ day_tap_action: { action } });
+      expect(find(card, '.month-hint')).not.toBeNull();
+      await press(card, 19);
+      expect(selected(card)).toContain('November 19');
+      await key(card, 20, 'Enter');
+      await key(card, 21, ' ');
+      expect(selected(card)).toContain('November 21');
+      expect(dialogs).toEqual([DAY_PANEL_TAG, DAY_PANEL_TAG, DAY_PANEL_TAG]);
+    },
+  );
+
+  it('does nothing by a tap where the author says so, nor promises to, and lists by the keys', async () => {
+    const card = await alone({ day_tap_action: { action: 'none' } });
+    expect(find(card, '.month-hint')).toBeNull();
+    expect(find(card, '.month-container')!.hasAttribute('aria-description')).toBe(false);
+    expect(count(card, '.month-weeks > .month-week')).toBe(6);
+    await press(card, 19);
+    expect(selected(card)).toContain('November 18');
+    expect(dialogs).toEqual([]);
+    await key(card, 20, 'Enter');
+    await key(card, 21, ' ');
+    expect(dialogs).toEqual([DAY_PANEL_TAG, DAY_PANEL_TAG]);
+  });
+
+  it('runs the author’s own tap instead, and says nothing of a list', async () => {
+    const actions: unknown[] = [];
+    const heard = (event: Event) => actions.push((event as CustomEvent).detail);
+    document.addEventListener('hass-action', heard);
+    try {
+      const tap = { action: 'navigate', navigation_path: '/there' };
+      const card = await alone({ tap_action: tap });
+      expect(find(card, '.month-hint')).toBeNull();
+      await press(card, 19);
+      expect([actions.length, dialogs]).toEqual([1, []]);
+    } finally {
+      document.removeEventListener('hass-action', heard);
+    }
   });
 
   it('keeps the week numbers’ gutter in the weeks that scroll', async () => {

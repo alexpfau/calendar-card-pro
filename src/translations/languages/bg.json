@@ -29,6 +29,7 @@
   "layout": "Оформление",
   "layoutCurrent": "Оформление: {view}",
   "openFullSize": "Отвори в пълен размер",
+  "openDay": "Отвори деня",
   "moreEvents": "Още +{count}",
   "eventCount": "{count} събития",
   "eventCountOne": "{count} събитие",

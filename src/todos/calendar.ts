@@ -119,6 +119,9 @@ interface Focused {
   readonly itself?: HTMLElement;
 }
 
+/** A day's own button: the whole of what names it, or its date alone where that opens the day. */
+const DAY_BUTTON = ':is(.day-add-button, .day-opens-apart)';
+
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
 const COVERED = Object.freeze({ kind: 'covered' });
 
@@ -1444,7 +1447,7 @@ export function createCalendar(
     const next =
       nearest(was, same) ??
       live(was.add) ??
-      (was.add ? label?.closest<HTMLElement>('.day-add-button') : undefined) ??
+      (was.add ? label?.closest<HTMLElement>(DAY_BUTTON) : undefined) ??
       root?.querySelector<HTMLElement>(
         `.day-add-button[aria-describedby="calendar-card-day-${was.day}"]`,
       ) ??
@@ -1556,7 +1559,7 @@ export function createCalendar(
       index: Math.max(0, at ? same.indexOf(at) : 0),
       element: active,
       neighbors: same,
-      add: box?.querySelector<HTMLElement>('.day-add-button') ?? undefined,
+      add: box?.querySelector<HTMLElement>(DAY_BUTTON) ?? undefined,
       itself: itself ?? undefined,
     };
   };

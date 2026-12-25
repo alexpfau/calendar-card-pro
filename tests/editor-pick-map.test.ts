@@ -340,7 +340,7 @@ describe('Pick From Preview part map', () => {
       '.grid-container ⊃ div.grid-boundary.grid-boundary-body-end',
       '.grid-day-body ⊃ div.grid-day-plane',
       '.grid-day-body ⊃ div.grid-event-backdrop-rules',
-      '.grid-event-overflow ⊃ div.grid-event-overflow-label',
+      '.grid-event-overflow ⊃ button.grid-event-overflow-label',
       // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',

@@ -56,6 +56,10 @@ export interface MonthHost {
     returnToAnchor?: boolean,
   ): void;
   overlayFrame(): Overlay.OverlayFrame | undefined;
+  /** Whether a tap on a day of a month too low for its list lists the day in the Day Panel. */
+  monthTapLists(): boolean;
+  /** Runs what a press that opens a month's day does, the author's own action included. */
+  pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -81,6 +85,9 @@ export interface MonthHost {
   wantsNavigation(): boolean;
   weatherForecasts(): Types.WeatherForecasts;
 }
+
+/** Whether a press on the day a narrow month has selected already opens it. */
+const SECOND_PRESS_OPENS: boolean = false;
 
 /**
  * One card's month. The card makes it once and tells it when it has rendered (`updated`), when its
@@ -126,6 +133,11 @@ export class MonthController {
    * stand alone and open their days in the Day Panel.
    */
   private _short = false;
+
+  /** Whether a narrow month too low for its day's list draws its weeks alone. */
+  get weeksAlone(): boolean {
+    return this.drawsNarrowMonth && this._short;
+  }
 
   /** Whether the month draws the selected day's list, as a small one does unless it is too low. */
   get listsMonthDay(): boolean {
@@ -261,6 +273,19 @@ export class MonthController {
   /** Whether the month's first row is the week holding its start date (`month → start: week`). */
   get monthStartsAtWeek(): boolean {
     return ViewConfig.monthStartsAtWeek(this._host.config());
+  }
+
+  /**
+   * Whether the page asked for is a day's own month, rather than the month beside it whose first or
+   * last weeks show the day too. A page that starts at a week is no month's, and holds every day.
+   *
+   * @param day - Any moment of the day
+   * @returns True where it is
+   */
+  monthHolds(day: Date): boolean {
+    if (this.monthStartsAtWeek) return true;
+    const named = Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()));
+    return Zone.month(named) === Zone.month(day) && Zone.year(named) === Zone.year(day);
   }
 
   /**
@@ -974,6 +999,7 @@ export class MonthController {
         todoRows: this._host.todoAxis() ? { line: this.monthDayLine } : undefined,
         emptied: count === 0 ? this._host.emptiedDay(selected) : undefined,
         short: this._short,
+        tapLists: this._short && this._host.monthTapLists(),
       },
       // A low card draws no list, so its Day Panel rings the pick.
       ringed: !this._short && found && !pending && at < Math.min(shown ?? 0, count),
@@ -1128,31 +1154,35 @@ export class MonthController {
   }
 
   /**
-   * What a press on a narrow month's day does: selects it, which lists it, and on a card too low for
-   * a list opens it in the Day Panel.
+   * A narrow month's day was pressed: selected, which its list shows. Without room for the list the
+   * press opens at once, as a wide month's does.
    *
-   * @param timestamp - The day, any moment of it
+   * @param timestamp - The day's local midnight
+   * @param cell - What was pressed
+   * @param keyboard - Whether a key or assistive technology pressed it, which `none` still answers
    */
-  pressNarrowDay(timestamp: number): void {
-    this.selectMonthDay(timestamp);
-    if (!this._short || this._host.isBeingEdited()) return;
-    const day = Dates.startOfDay(new Date(timestamp));
-    const cell = this.monthCellFor(day);
-    if (cell) this._host.openDayPanel(day, cell, false, true);
+  pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
+    const again = SECOND_PRESS_OPENS && this.monthSelectedDay().getTime() === timestamp;
+    if (!this.weeksAlone && !again) this.selectMonthDay(timestamp);
+    else this._host.pressMonthCell(timestamp, cell, keyboard);
   }
 
   /**
-   * What Enter and Space, or assistive technology's click, do on a month day's cell: open a wide
-   * month's day in its panel, or press a narrow month's day.
+   * What Enter and Space, or assistive technology's click, do on a month day's cell. A narrow
+   * month's is selected. A wide month's does what a press that opens it does, and Space lists it in
+   * the Day Panel, whatever a press is set to (backlog item 772).
    *
    * @param timestamp - The day's local midnight
    * @param cell - Its cell, which focus comes back to
+   * @param lists - Whether Space asked, for the day's list
    */
-  activateMonthCell(timestamp: number, cell: HTMLElement): void {
+  activateMonthCell(timestamp: number, cell: HTMLElement, lists = false): void {
     if (this.drawsNarrowMonth) {
-      this.pressNarrowDay(timestamp);
-    } else {
+      this.pressNarrowDay(timestamp, cell, true);
+    } else if (lists) {
       this._host.openDayPanel(new Date(timestamp), cell);
+    } else {
+      this._host.pressMonthCell(timestamp, cell, true);
     }
   }
 }

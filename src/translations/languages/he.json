@@ -21,6 +21,7 @@
   "layout": "פריסה",
   "layoutCurrent": "פריסה: {view}",
   "openFullSize": "פתיחה בגודל מלא",
+  "openDay": "פתיחת היום הזה",
   "moreEvents": "עוד +{count}",
   "eventCount": "{count} אירועים",
   "eventCountOne": "{count} אירוע",

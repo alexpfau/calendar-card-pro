@@ -265,14 +265,16 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
   });
 
   it('makes each day a way to add an event', async () => {
-    // "A tap on a free hour adds an event there." Each day's header is the add button a
-    // keyboard reaches, and the grid under it takes the tap; both come from one option.
+    // "A tap on a free hour adds an event there." Each day's date opens the day, and the grid under
+    // it takes the tap; both come from one option.
     const card = await mountStory(CARD, DAYS);
-    expect(shadow(card).querySelectorAll('.grid-day-header .day-add-button')).toHaveLength(2);
+    expect(shadow(card).querySelectorAll('.grid-day-header .day-opens-apart')).toHaveLength(2);
+    expect(shadow(card).querySelector('.grid-container.takes-hours')).not.toBeNull();
 
     // Control: without the option no day is a button.
     const inert = await mountStory(dropOption(CARD, 'day_tap_action'), DAYS);
-    expect(shadow(inert).querySelectorAll('.grid-day-header .day-add-button')).toHaveLength(0);
+    expect(shadow(inert).querySelectorAll('.grid-day-header .day-opens-apart')).toHaveLength(0);
+    expect(shadow(inert).querySelector('.grid-container.takes-hours')).toBeNull();
     expect(days(inert)).toEqual(days(card));
   });
 
