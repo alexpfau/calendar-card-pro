@@ -70,10 +70,10 @@ afterAll(() => {
 
 const ANNA = 'calendar.anna';
 const CHORES = 'todo.chores';
-const LAYOUTS = ['list', 'column', 'grid', 'month'] as const;
+const LAYOUTS = ['list', 'column', 'grid', 'month', 'year'] as const;
 
 /** What the switcher offers for them. */
-const ENTRIES = ['agenda', 'time_grid', 'month'] as const;
+const ENTRIES = ['agenda', 'time_grid', 'month', 'year'] as const;
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
@@ -189,7 +189,7 @@ describe('the switcher entries', () => {
   });
 
   it.each([
-    [undefined, 'list', ['list', 'column', 'grid', 'month', 'todos']],
+    [undefined, 'list', ['list', 'column', 'grid', 'month', 'year', 'todos']],
     [['list', 'todos'], 'list', ['list', 'todos']],
     [['list', 'grid', 'month'], 'list', ['list', 'grid', 'month']],
     [['list', 'grid', 'month'], 'todos', ['list', 'grid', 'month', 'todos']],
@@ -306,8 +306,8 @@ describe('the fold planner with ◧', () => {
   it('gives the widths of §9.2, pictograms and words', () => {
     const all = row(['todos', 'filter', 'add'], 5);
     expect(Fold.cardWidthFor(all, 3)).toBe(430);
-    expect(words([...ENTRIES], 3)).toBe(527);
-    expect(words([...ENTRIES], 3, 3)).toBe(571);
+    expect(words([...ENTRIES], 3)).toBe(584);
+    expect(words([...ENTRIES], 3, 3)).toBe(628);
     expect(Fold.cardWidthFor(row(['todos', 'add'], 5), 2)).toBe(386);
     expect(Fold.cardWidthFor(row(['filter', 'add'], 5), 2)).toBe(386);
     expect(Fold.cardWidthFor(row(['filter', 'add'], 2), 2)).toBe(284);
@@ -441,7 +441,7 @@ describe('a card with lists', () => {
     const card = await mount({ ...LIST_CARD, view: 'month' });
     const segments = $$(card, '.view-switcher-segment');
     expect(segments.map((segment) => segment.dataset.view)).toEqual([...ENTRIES, 'todos']);
-    const todos = segments[3];
+    const todos = segments[4];
     expect(todos.classList.contains('todos-entry')).toBe(true);
     expect(todos.textContent?.trim()).toBe('To-do');
 
@@ -2242,6 +2242,7 @@ describe('the renderers’ and the popover’s seams', () => {
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
     monthKeeps: () => false,
+    monthHolds: () => ({ tracks: new Set(), more: false, mark: false }),
     monthPromotes: () => false,
     // The day's events, then one segment standing for its to-dos.
     narrow: (_todos, events) => ({

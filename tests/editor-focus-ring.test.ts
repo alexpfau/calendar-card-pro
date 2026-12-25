@@ -403,6 +403,8 @@ describe('the editor’s focus rings', () => {
       '.cal-body:focus-visible, .cal-filter:focus-visible | outline-offset: 2px',
       `.drag-handle:focus-visible | outline: 2px solid ${ring}`,
       '.drag-handle:focus-visible | outline-offset: -4px',
+      `.mode-choice:focus-visible | outline: 2px solid ${ring}`,
+      '.mode-choice:focus-visible | outline-offset: -4px',
       `.chip:focus-visible, .chip-group:focus-visible, .qualifier:focus-visible | outline: 2px solid ${ring}`,
       '.chip:focus-visible, .chip-group:focus-visible, .qualifier:focus-visible | outline-offset: 2px',
       '.chip-group:focus:not(:focus-visible), .qualifier:focus:not(:focus-visible) | outline: none',

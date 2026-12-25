@@ -18,6 +18,7 @@ import {
   fakeHass,
   formOf,
   formsOf,
+  goPage,
   mountEditor,
   openPageOf,
   openPanels,
@@ -503,13 +504,13 @@ describe('full size’s switcher where the card offers List alone', () => {
       agenda: { modes: ['list'] },
     };
     const { editor, reports } = await mount(card);
-    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'month']);
-    await changeField(editor, layouts, ['list', 'grid']);
+    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'month', 'year']);
+    await changeField(editor, layouts, ['list', 'grid', 'year']);
     expect(reports).toEqual([{ ...card, overlay: { views: ['agenda', 'time_grid', 'year'] } }]);
-    expect(valueOf(editor, layouts)).toEqual(['list', 'grid']);
+    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'year']);
 
     // Checked, it is offered full size alone.
-    await changeField(editor, layouts, ['list', 'grid', 'column']);
+    await changeField(editor, layouts, ['list', 'grid', 'year', 'column']);
     expect(reports[1]).toEqual({
       ...card,
       overlay: {
@@ -517,6 +518,81 @@ describe('full size’s switcher where the card offers List alone', () => {
         agenda: { modes: ['list', 'day_cards'] },
       },
     });
+  });
+});
+
+describe('Layouts in Switcher and the list as written', () => {
+  const LAYOUTS = [
+    { surface: 'the card', field: 'card:toolbar.view_switcher_layouts', page: 'card_header' },
+    {
+      surface: 'full size',
+      field: 'actions:overlay.toolbar.view_switcher_layouts',
+      page: 'full_size',
+    },
+  ] as const;
+  const CASES = LAYOUTS.flatMap((each) => [
+    { ...each, lists: false, held: 'no lists' },
+    { ...each, lists: true, held: 'lists' },
+  ]);
+
+  /** The card with these lines for one surface, open at its checkboxes. */
+  async function open(lines: Raw, { surface, field, page, lists }: (typeof CASES)[number]) {
+    const card: Raw = {
+      config_version: 8,
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'], ...(lists && { todo_lists: ['todo.anna'] }) },
+      ],
+      toolbar: { show: true },
+      ...(surface === 'the card' ? lines : { overlay: lines }),
+    };
+    const { editor, reports } = await mount(card);
+    await goPage(editor, page);
+    const boxes = () => [
+      ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(`[data-field="${field}"] input`),
+    ];
+    const read = () =>
+      boxes()
+        .filter((box) => box.checked)
+        .map((box) => {
+          const kept = box.getAttribute('aria-disabled') === 'true';
+          return `${box.dataset.value}${kept ? ' kept' : ''}`;
+        });
+    const press = async (layout: string) => {
+      boxes()
+        .find((box) => box.dataset.value === layout)!
+        .click();
+      await editor.updateComplete;
+    };
+    /** `views` of the surface, as last reported. */
+    const views = () => {
+      const last = reports[reports.length - 1];
+      return (surface === 'the card' ? last : ((last.overlay ?? {}) as Raw)).views;
+    };
+    return { read, press, views, reports };
+  }
+
+  it.each(CASES)('keeps Year checked where $surface opens in it, with $held', async (which) => {
+    const { read, press, views, reports } = await open(
+      { view: 'year', views: ['year', 'time_grid', 'month'] },
+      which,
+    );
+    // List, which the pages edit such a card as, is not offered and not kept.
+    expect(read()).toEqual(['grid', 'month', 'year kept']);
+    await press('year');
+    expect(reports).toEqual([]);
+    await press('month');
+    expect(new Set(views() as string[])).toEqual(new Set(['time_grid', 'year']));
+    expect(read()).toEqual(['grid kept', 'year kept']);
+  });
+
+  it.each(CASES)('keeps a member it does not know on $surface, with $held', async (which) => {
+    const every = ['agenda', 'time_grid', 'month', 'year', ...(which.lists ? ['todos'] : [])];
+    const { press, views } = await open({ views: [...every, 'week_wall'] }, which);
+    await press('year');
+    expect(views()).toEqual(expect.arrayContaining(['week_wall', 'agenda']));
+    expect(views()).not.toContain('year');
+    await press('year');
+    expect(views()).toEqual(expect.arrayContaining([...every, 'week_wall']));
   });
 });
 

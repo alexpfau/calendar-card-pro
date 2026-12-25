@@ -41,6 +41,7 @@ export interface PagesHost {
   cardDayKey(now: Date): string;
   /** Resolves once the card has drawn what it was asked to. */
   cardDrawn(): Promise<unknown>;
+  dayIsOpen(): boolean;
   effectiveConfig(): Types.Config;
   /** The configuration last worked out for the view on screen, with the days it asks for. */
   effectiveConfigCache(): { readonly configuredDays: number } | undefined;
@@ -373,6 +374,14 @@ export class PagesController {
       through.page === this.pageShown &&
       (this.loadedWindowShown?.days ?? Infinity) < through.days
     );
+  }
+
+  /**
+   * Whether the days drawn are another page's than the one asked for, which the toolbar names
+   * already. A day opened over them is drawn for itself.
+   */
+  get drawsOtherPage(): boolean {
+    return this.pageRequested !== this.pageShown && !this._host.dayIsOpen();
   }
 
   /** The days the page asked for is loaded with. */

@@ -20,6 +20,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import * as Activation from './activation';
 import { FILL_CARD } from './card-size';
 import * as GridRender from './grid';
+import type { GridRoom } from './grid-room';
 import * as Leaves from './leaves';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
@@ -69,9 +70,6 @@ const LEAD_MINUTES = { now: 60, event: 15 } as const;
 /** What stays free under a card fitted to the screen, in pixels. */
 const SCREEN_FOOT = 8;
 
-/** The share of the events area the all-day band may take, as Grid's own band will (773). */
-const BAND_SHARE = 1 / 3;
-
 /** Keeps the card's top clear of Home Assistant's own header, which stays over the page. */
 const SCREEN_HEAD =
   'calc(var(--header-height, 56px) + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 8px)';
@@ -112,6 +110,13 @@ export interface OpenedDayHost {
   inFullSize(): boolean;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
+  /** Has Year show the year that holds a day, with the day in view. */
+  yearToDay(day: Date): void;
+  /** Whether Year is a list of dates here, which keeps its own place. */
+  yearDrawsDates(): boolean;
+  /** Tells Year what of it a day opens from, and asks what takes focus on the way back. */
+  yearOpensDay(from: HTMLElement | undefined): void;
+  yearControlFor(day: Date): HTMLElement | undefined;
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
   measureArea(): void;
   measuredWidthPx(): number | null;
@@ -170,6 +175,7 @@ export class OpenedDayController {
     private readonly _host: OpenedDayHost,
     private readonly _pages: PagesController,
     private readonly _month: MonthController,
+    private readonly _room: GridRoom,
   ) {}
 
   /** The day asked for, `YYYY-MM-DD`, or null while none is open. */
@@ -185,8 +191,8 @@ export class OpenedDayController {
   private _held: number | null = null;
 
   /**
-   * Where the view behind stood as the day opened: its page, its day, how far it was scrolled and
-   * where on the screen the card began.
+   * Where the view behind stood as the day opened: its page, its day, how far it was scrolled,
+   * where on the screen the card began, and whether it was pressed there rather than searched for.
    */
   private _behind: {
     readonly page: string | null;
@@ -194,19 +200,11 @@ export class OpenedDayController {
     readonly top: number;
     readonly left: number;
     readonly at: number;
+    readonly pressed: boolean;
   } | null = null;
 
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
   private _unguard?: () => void;
-
-  /** The rows the all-day band has room for, or null before it was drawn (`_fitBand`). */
-  private _bandRows: number | null = null;
-
-  /** The tallest of its rows since the day was drawn at this width, which every one of them gets. */
-  private _bandRow: { readonly key: string; readonly px: number } | null = null;
-
-  /** The events area watched for its height while the day is open, which the band is a share of. */
-  private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
@@ -318,7 +316,7 @@ export class OpenedDayController {
     if (panel || !this.hasRoomForDay) {
       this._host.openDayPanel(Dates.startOfDay(day), anchor, false, true);
     } else {
-      this.openDay(day, keyboard);
+      this.openDay(day, keyboard, anchor);
     }
   }
 
@@ -327,20 +325,21 @@ export class OpenedDayController {
    *
    * @param day - Any moment of the day
    * @param keyboard - Whether a key opened it
+   * @param from - What was pressed in the view, or undefined where it opens from elsewhere
    */
-  openDay(day: Date, keyboard = false): void {
+  openDay(day: Date, keyboard = false, from?: HTMLElement): void {
     if (this._host.isBeingEdited()) return;
     if (this.dayIsOpen) {
       this.showDay(day);
       return;
     }
-    this._open(day, keyboard);
+    this._open(day, keyboard, from);
     // Before the first of what follows waits for anything: on the press itself.
     void dayHistory.opened(this.inHistory);
   }
 
   /** Opens a day, on a press or as the browser comes back to its entry. */
-  private _open(day: Date, keyboard: boolean): void {
+  private _open(day: Date, keyboard: boolean, from?: HTMLElement): void {
     const key = FormatUtils.getLocalDateKey(day);
     const card = this._card;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
@@ -351,7 +350,9 @@ export class OpenedDayController {
       top: this._area?.scrollTop ?? 0,
       left: this._area?.scrollLeft ?? 0,
       at: card?.getBoundingClientRect().top ?? 0,
+      pressed: from !== undefined,
     };
+    if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
     this._asked = this._drawn = key;
@@ -463,6 +464,13 @@ export class OpenedDayController {
    */
   carryDay(day: Date): void {
     const key = FormatUtils.getLocalDateKey(day);
+    if (this._host.layoutView() === 'year') {
+      // A year turns by itself, and the page the other views are on is the one it was before the day.
+      const { page = null } = this._behind ?? {};
+      this._pages.goToPage(page === null ? null : Paging.pageStart(page));
+      if (this._behind?.day !== key || !this._behind.pressed) this._host.yearToDay(day);
+      return;
+    }
     const elsewhere =
       this._host.layoutView() === 'month' &&
       this._behind?.day !== key &&
@@ -591,14 +599,14 @@ export class OpenedDayController {
       memo.day === day &&
       memo.events === events &&
       memo.lanes === lanes &&
-      memo.rows === this._bandRows
+      memo.rows === this._room.rows
     ) {
       return memo.resolved;
     }
     const base = this._resolve(config, day, lanes, {});
     const { hours, first } = this._hoursOf(base, events);
     const resolved = hours ? this._resolve(config, day, lanes, hours) : base;
-    this._config = { config, day, events, lanes, rows: this._bandRows, resolved, first };
+    this._config = { config, day, events, lanes, rows: this._room.rows, resolved, first };
     return resolved;
   }
 
@@ -625,7 +633,7 @@ export class OpenedDayController {
       height: 'auto',
       max_height: 'none',
       lanes,
-      ...(this._bandRows !== null && { allday_band_max_rows: this._bandRows }),
+      ...(this._room.rows !== null && { allday_band_max_rows: this._room.rows }),
     };
     return ViewConfig.resolveEffectiveConfig(
       {
@@ -939,8 +947,7 @@ export class OpenedDayController {
     if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
-      this._watchArea();
-      this._fitBand();
+      this._room.fitBand(() => this._drawn!);
       this._growToLeast();
       this._placeHours();
     }
@@ -972,49 +979,6 @@ export class OpenedDayController {
       this._held = room;
       this._host.requestUpdate();
     }
-  }
-
-  /** Hears the events area's height change on its own, as a card's slot or the window does. */
-  private _watchArea(): void {
-    const area = this._area;
-    if (this._watched?.area === area) return;
-    this._watched?.observer.disconnect();
-    this._watched = null;
-    if (!area) return;
-    const observer = new ResizeObserver(() => {
-      if (this.dayIsOpen && !this.dayPending) this._fitBand();
-    });
-    observer.observe(area);
-    this._watched = { area, observer };
-  }
-
-  /**
-   * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
-   * one, whatever the row limit says: what a day has besides its hours is hidden only where there is
-   * no room for it, and never leaves the hours without theirs.
-   *
-   * Counted in the tallest row the band has had for the day at this width, never in the tallest one
-   * drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
-   * height, a to-do could leave for want of room, and come back for the room it left, without end.
-   */
-  private _fitBand(): void {
-    const area = this._area;
-    const band = area?.querySelector<HTMLElement>('.grid-allday-band');
-    if (!area || !band || area.clientHeight <= 0) return;
-    const style = getComputedStyle(band);
-    const tracks = style.gridTemplateRows.split(' ').map(computedPx);
-    const drawn = Math.max(...tracks.filter((track) => track > 0));
-    if (!Number.isFinite(drawn)) return;
-    const key = `${this._drawn} ${area.clientWidth}`;
-    const row = Math.max(drawn, this._bandRow?.key === key ? this._bandRow.px : 0);
-    this._bandRow = { key, px: row };
-    const gap = computedPx(style.rowGap);
-    const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
-    const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
-    const rows = Math.max(1, fit);
-    if (rows === this._bandRows) return;
-    this._bandRows = rows;
-    this._host.requestUpdate();
   }
 
   /**
@@ -1085,7 +1049,11 @@ export class OpenedDayController {
     const behind = this._behind;
     this._behind = null;
     const returned = behind?.page === this._pages.pageRequested;
-    if (area && behind && returned) {
+    const inYear = this._host.layoutView() === 'year';
+    const day = Paging.pageStart(focus.day);
+    // A year as a list keeps the row that was read, and any year goes to a day never pressed in it.
+    const stood = !inYear || (!this._host.yearDrawsDates() && behind?.pressed === true);
+    if (area && behind && returned && stood) {
       // As in `_placeHours`: what is pinned only once measured would take the place along with it.
       area.style.setProperty('overflow-anchor', 'none');
       area.scrollTop = behind.top;
@@ -1096,11 +1064,11 @@ export class OpenedDayController {
     }
     // The list beside a month's weeks goes to its place first, which the date is looked for in.
     this._month.syncMonthDays();
-    const target = this._dateOn(Paging.pageStart(focus.day));
+    const target = (inYear && this._host.yearControlFor(day)) || this._dateOn(day);
     // The day it was opened on stands where it stood; one turned to since may be out of sight. A
     // header that stays at the area's top reads as out of sight until it is measured again, so its
     // place is never asked of it.
-    const stands = returned && behind?.day === focus.day;
+    const stands = returned && !inYear && behind?.day === focus.day;
     if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);
@@ -1161,8 +1129,6 @@ export class OpenedDayController {
 
   /** Takes this card's day off those the page's Escape leaves. */
   private _release(): void {
-    this._watched?.observer.disconnect();
-    this._watched = null;
     const at = OPENED.indexOf(this);
     if (at < 0) return;
     OPENED.splice(at, 1);

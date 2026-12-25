@@ -147,7 +147,8 @@ card_height: 600px
 
 - **An hour is never shorter than `24px`**, or `hour_height` where that is smaller, so an hour-long
   event keeps a line of its title. Below that, the events area scrolls.
-- **The all-day band keeps its rows**, at most [`allday_band_max_rows`](#all-day-events), and
+- **The all-day band takes at most a third of the events area**, or one row where that is less than one, and never more than
+  [`allday_band_max_rows`](#all-day-events) rows. Its last row counts what has no room, and the band
   never scrolls on its own. The day headers stay at the top while the hours scroll, and the band
   with them while the two take at most two thirds of the events area; past that the band scrolls
   under the headers. See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
@@ -554,7 +555,7 @@ profiles:
 ## 🏊 A Lane per Profile
 
 `lanes: true` gives each [profile](/features/people#one-lane-per-profile) a fixed slice of every
-day, so a profile's events stay in one place whatever the others hold. Set in `time_grid:`, it draws lanes in grid view alone:
+day, named under every date, so a profile's events stay in one place whatever the others hold. Set in `time_grid:`, it draws lanes in grid view alone:
 
 ```yaml
 view: grid
@@ -782,7 +783,7 @@ time_grid:
   the block visually empty rather than showing a label or "…" alone, so a quarter-hour event is
   not guaranteed to show text at every card height or font. In a
   [lane](/features/lanes#telling-lanes-apart) it shows its label alone instead where that fits,
-  since grid view draws no lane headers and the label is what says whose the event is.
+  unless the lane's header under the date already does.
 - Screen readers still get each timed event's full information, even where its block shows
   little or none of it, beginning with
   [whose it is](/features/people#telling-profiles-apart-without-avatars).
@@ -1043,7 +1044,7 @@ the top-level default, and **Grid Default** is what grid view uses instead:
 | `description_color`        | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_color`       | string  | `var(--secondary-text-color)` | `accent`                      |
 | `progress_bar_width`       | string  | _per placement_               | `100%`                        |
-| `min_lane_width`           | number  | `112`                         | `40`                          |
+| `min_lane_width`           | number  | `112`                         | `56`                          |
 
 In YAML written for an earlier version, with `time_grid:` and no `config_version: 8`, these defaults
 take precedence even when you explicitly set a different top-level value. For example, `event_background_opacity: 5` at the top level does not change Grid's tint,
@@ -1106,7 +1107,7 @@ Grid** instead. Stored values are kept for the layouts they apply to.
 | `event_spacing`, `event_gap`                                                                                                       | A grid block sets its own padding and is placed by its time. `day_spacing` still sets the gap between day columns                                                                     |
 | `open_links`                                                                                                                       | Location and description stay text in a block; [Links in Events](/features/actions#links-in-events) has the list and column behavior                                                  |
 | `lanes_fallback`                                                                                                                   | A grid too narrow for its lanes shows fewer days, as [How Narrow a Lane May Be](/features/lanes#how-narrow-a-lane-may-be) describes; the plain list is a list's fallback              |
-| `lane_separator_width`, `lane_separator_color`                                                                                     | A grid's lanes are slices of each day's hours, told apart by the labels on their blocks, with no line between them; see [Lines Between Lanes](/features/lanes#lines-between-lanes)    |
+| `lane_separator_width`, `lane_separator_color`                                                                                     | A grid's lanes are slices of each day's hours, named under every date, with no line between them; see [Lines Between Lanes](/features/lanes#lines-between-lanes)                      |
 | `day_line`                                                                                                                         | A block sits on its hours, with no run of rows for the [day line](/features/todos#the-day-line) to join; List and Columns draw it                                                     |
 
 To edit any of these, open a layout they apply to under

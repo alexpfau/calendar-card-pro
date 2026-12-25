@@ -57,14 +57,16 @@ export { renderMonthGroupedEvents } from './month';
  * @param view - The view that renders the days
  * @param days - The days it renders, after any width-driven reduction
  * @param config - Card configuration, resolved for that view
+ * @param lanes - The lanes Grid divides its days among
  * @returns True when at least one event is drawn
  */
 export function drawsEvent(
   view: Types.EffectiveView,
   days: Types.EventsByDay[],
   config: Types.Config,
+  lanes?: Parameters<typeof gridDrawsEvent>[2],
 ): boolean {
-  if (view === 'grid') return gridDrawsEvent(days, config);
+  if (view === 'grid') return gridDrawsEvent(days, config, lanes);
   return days.some((day) => day.events.some((event) => !event._isEmptyDay));
 }
 
@@ -1263,7 +1265,8 @@ function listDate(
     return dateGoingOn(day, day._part.date, config, language, isToday, hass, dayAdd, dayLabelId);
   }
   const indicator = summaryDate ? nothing : Leaves.renderTodayIndicator(config, isToday);
-  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
+  // A Summary has it on the day's line instead (`renderSummaryCell`).
+  const entry = (summaryDate ? undefined : todoLeaves(day.todos)?.dated(day.todos)) ?? nothing;
   const parts = renderDateColumn(
     new Date(day.timestamp),
     config,

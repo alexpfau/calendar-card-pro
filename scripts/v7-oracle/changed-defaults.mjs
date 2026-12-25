@@ -58,6 +58,22 @@ export const CHANGED_DEFAULTS = {
       return dayTapLine(context.raw) === undefined ? { action: 'open-day' } : undefined;
     },
   },
+  10: {
+    title: 'Grid’s lanes are at least 56 px wide where v7.3 draws none',
+    expects({ where, what, layout, option }, context) {
+      if (what !== 'option' || layout !== 'grid' || option !== 'min_lane_width') return undefined;
+      // A Grid that draws lanes keeps v7's 40 px, and so does a line for the width: the nearest one
+      // that isn't blank, where the card can use it.
+      if (context.was[where].options.grid.lanes === true) return undefined;
+      const blocks =
+        where === 'full' ? [context.profiles.overlay, context.profiles] : [context.profiles];
+      const line = blocks
+        .flatMap((block) => [block?.[BLOCK.grid]?.[option], block?.[option]])
+        .find((value) => value !== undefined && value !== null && value !== '');
+      const written = context.oracle.validNumber(line, Number.MIN_VALUE) !== undefined;
+      return written ? undefined : 56;
+    },
+  },
   14: {
     title: 'A pressed day opens at full size too, where it added an event unasked',
     expects({ where, what, option }, context) {

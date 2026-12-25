@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 221318 e24953b5852eab91
+      #adopted 225730 7d1e7d1dfa92442b
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -385,6 +385,61 @@ todos: policy and lock: dom 1, activity 1
                     <span class="layout-menu-label">
                       #comment "?lit$#$"
                       #text "Month"
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <button type="button" role="option" class="layout-menu-row" data-view="year" aria-selected="false">
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                      #text "\n    "
+                      <g fill="currentColor">
+                        #text "\n      "
+                        #comment "?lit$#$"
+                        #comment ""
+                        <rect x="2" y="3" width="9.5" height="7.5" rx="1.5">
+                        #comment ""
+                        #comment ""
+                        <rect x="13.5" y="3" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="25" y="3" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="36.5" y="3" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="13.5" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="25" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="36.5" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="13.5" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="25" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="36.5" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                        #comment ""
+                        #text "\n    "
+                      #text "\n  "
+                    #text "\n            "
+                    <span class="layout-menu-label">
+                      #comment "?lit$#$"
+                      #text "Year"
                     #text "\n            "
                     #comment "?lit$#$"
                     #text "\n          "
@@ -2192,6 +2247,7 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",

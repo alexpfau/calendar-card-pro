@@ -52,6 +52,9 @@ export interface ModesHost {
   dayIsOpen(): boolean;
   /** Whether the opened day draws lanes, or undefined where fewer than two have room. */
   dayLanes(): boolean | undefined;
+  /** Whether Year is a list of dates here, and whether for want of width. */
+  yearDrawsDates(): boolean;
+  yearNarrow(): boolean;
   config(): Types.Config;
   /** Hands the card the configuration it draws. */
   setShownConfig(config: Types.Config): void;
@@ -73,6 +76,8 @@ export interface ModesHost {
   previewCanSwitch(): boolean;
   /** Day columns drawn, 0 for none. */
   shownColumnCount(): number;
+  /** The layout on screen. */
+  shownFit(): ViewConfig.ColumnFit;
   /** Starts the card on the To-dos view, or in the calendar, where nothing on this device says. */
   startOnTodos(todos: boolean): void;
   todoSetup(): TodoConfig.TodoSetup;
@@ -211,9 +216,9 @@ export class ModesController {
     return (this._start === 'narrow' && this._narrow?.config) || this._config;
   }
 
-  /** What Year goes by, for the start the card took. */
+  /** What Year goes by, for the start the card took: a card too narrow for its mode draws Dates. */
   get yearOptions(): YearOptions {
-    return yearOptions(this._authored);
+    return yearOptions(this._authored, this._host.yearNarrow() ? 'dates' : this.modeOf('year'));
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
@@ -524,6 +529,7 @@ export class ModesController {
     }
     if (mode !== undefined) return mode;
     if (view === 'month') return this._month.drawnMode;
+    if (view === 'year' && this._host.yearDrawsDates()) return 'dates';
     return modeIn(this._authored, layout, this._activePicks);
   }
 
@@ -556,7 +562,7 @@ export class ModesController {
       _shown: { ...fit._shown, atMost: asked === undefined ? {} : { [view]: asked } },
     } as Types.Config;
     if (days === undefined) return ViewConfig.resolveColumnFitIfPicked(view, config, width);
-    const drawn = { view, columns: this._host.shownColumnCount() };
+    const drawn = this._host.shownFit();
     const next = ViewConfig.resolveColumnFit(view, config, width, drawn);
     // Days that would have to scroll sideways count as fitting only up to the author's number.
     return next.columns > this._authoredDays(view) &&
@@ -587,7 +593,8 @@ export class ModesController {
         ? mode === this._month.drawnMode
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
-    return view === 'list' || view === 'year' || this._fitOf(mode).view === view;
+    if (view === 'year') return mode === 'dates' || !this._host.yearNarrow();
+    return view === 'list' || this._fitOf(mode).view === view;
   }
 
   /** Whether nothing but the height keeps Day Cards from being drawn. */

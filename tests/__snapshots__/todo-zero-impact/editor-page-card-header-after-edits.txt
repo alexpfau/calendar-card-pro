@@ -6,7 +6,7 @@ dom 2: switcher names todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 76461 836c03b0f38ed695
+      #adopted 79022 b114160ab41c1b87
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -652,6 +652,19 @@ dom 2: switcher names todos
                     #comment "?lit$#$"
                     #text "\n          "
                   #comment ""
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="year" data-value="year" data-focus="qualifier:card:toolbar.view_switcher:year">
+                      @checked true
+                      @value "year"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Year"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
@@ -967,7 +980,7 @@ dom 2: switcher names todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 76461 836c03b0f38ed695
+      #adopted 79022 b114160ab41c1b87
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -1636,6 +1649,19 @@ dom 2: switcher names todos
                     <span>
                       #comment "?lit$#$"
                       #text "Month"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="year" data-value="year" data-focus="qualifier:card:toolbar.view_switcher:year">
+                      @checked true
+                      @value "year"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Year"
                     #comment "?lit$#$"
                     #text "\n          "
                   #comment ""

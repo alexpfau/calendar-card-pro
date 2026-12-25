@@ -486,7 +486,7 @@ describe('resolveEffectiveConfig', () => {
         show_empty_days: true,
         show_location: false,
         show_past_events: true,
-        min_lane_width: 40,
+        min_lane_width: 56,
       });
     });
 
@@ -1738,10 +1738,10 @@ describe('resolveColumnFit — reduction', () => {
     }
   });
 
-  it('keeps Columns with lanes on a phone, one day with a row per calendar', () => {
-    // Backlog item 663: a lane track of 72px and its gap make two days need 404px, entered at
-    // 420, wider than a phone; the card used to draw the list there while its switcher said
-    // Columns. One day needs 254px, entered at 270.
+  it('shows two days with lanes on a phone, the names over them', () => {
+    // Beside a lane track of 72px and its gap two days need 404px, entered at 420, wider than a
+    // phone. Below that the names stand over the days, which then need what they need without
+    // lanes: 322px, entered at 338, and one 172px, entered at 188.
     const config = buildConfig({
       ...PAGING,
       days_to_show: 7,
@@ -1750,15 +1750,58 @@ describe('resolveColumnFit — reduction', () => {
     });
 
     for (const [width, fit] of [
+      [570, { view: 'column', columns: 3 }],
+      [569, { view: 'column', columns: 2 }],
       [420, { view: 'column', columns: 2 }],
-      [419, { view: 'column', columns: 1 }],
-      [390, { view: 'column', columns: 1 }],
-      [360, { view: 'column', columns: 1 }],
-      [270, { view: 'column', columns: 1 }],
-      [269, { view: 'list', columns: 0 }],
+      [419, { view: 'column', columns: 2, namesOver: true }],
+      [338, { view: 'column', columns: 2, namesOver: true }],
+      [337, { view: 'column', columns: 1, namesOver: true }],
+      [188, { view: 'column', columns: 1, namesOver: true }],
+      [187, { view: 'list', columns: 0 }],
     ] as const) {
       expect(resolveColumnFit('column', config, width, null), `${width}px`).toEqual(fit);
     }
+  });
+
+  it('places the lane names by the width alone, never by the days asked for', () => {
+    const lanes = (days: number, column: Partial<Types.ColumnOverrides> = {}) =>
+      buildConfig({
+        ...PAGING,
+        days_to_show: days,
+        lanes: true,
+        entities: ['calendar.anna'],
+        column: column as Types.ColumnOverrides,
+      });
+    const over = (config: Types.Config, width: number, previous: ColumnFit | null = null) =>
+      resolveColumnFit('column', config, width, previous).namesOver === true;
+
+    for (const days of [1, 2, 3, 7]) {
+      expect(over(lanes(days), 900), `${days} days, wide`).toBe(false);
+      expect(over(lanes(days), 390), `${days} days, phone`).toBe(true);
+    }
+    // Held days that scroll sideways too, and narrow days, of which more would fit without the
+    // track than beside it: a card never loses a day by growing.
+    expect(over(lanes(5, { min_days_to_show: 5, min_days_fallback: 'cramp' }), 390)).toBe(true);
+    const narrow = lanes(7, { min_day_width: 60 });
+    let most = 0;
+    for (let width = 100; width < 700; width += 1) {
+      const { columns } = resolveColumnFit('column', narrow, width, null);
+      expect(columns, `${width}px`).toBeGreaterThanOrEqual(most);
+      most = columns;
+    }
+
+    // Kept within the band by the layout on screen, also where the count is asked for anew.
+    const week = lanes(7);
+    const beside = { view: 'column', columns: 2 } as const;
+    const above = { view: 'column', columns: 2, namesOver: true } as const;
+    for (const width of [388, 404, 419]) {
+      expect(over(week, width, beside), `${width}px, beside`).toBe(false);
+      expect(over(week, width, above), `${width}px, over`).toBe(true);
+      expect(resolveColumnFitIfPicked('column', lanes(1), width, beside).namesOver).toBeUndefined();
+      expect(resolveColumnFitIfPicked('column', lanes(1), width, above).namesOver).toBe(true);
+    }
+    expect(over(week, 387, beside)).toBe(true);
+    expect(over(week, 420, above)).toBe(false);
   });
 
   it('keeps every day or falls back to the list by default where nothing pages', () => {

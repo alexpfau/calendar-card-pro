@@ -211,11 +211,14 @@ function agendaModes({ offers }: OldSurface): Mode[] | undefined {
   return list ? ['list', 'summary'] : ['day_cards'];
 }
 
-/** `views` for a written list: the author's order, then the start, To-dos where it is offered. */
+/**
+ * `views` for a written list: the author's order, then the start, To-dos where it is offered. Year,
+ * which v7 had not, is taken by its name from a list somebody has written since.
+ */
 function viewsFor(surface: OldSurface, todos: boolean, first?: View): View[] {
   const named = (surface.listed ?? [])
-    .filter((each) => isView(each) || each === 'todos')
-    .map((each) => NEW_VIEW[each as string]);
+    .filter((each) => isView(each) || each === 'year' || each === 'todos')
+    .map((each) => NEW_VIEW[each as string] ?? 'year');
   const views = [first, ...named, NEW_VIEW[surface.under], todos ? 'todos' : undefined];
   return [...new Set(views)].filter(
     (view): view is View => view !== undefined && (view !== 'todos' || todos),
@@ -433,8 +436,9 @@ function writeFor(
 }
 
 /**
- * Says v7's narrowest lane where Grid draws lanes and no line does: v8 gives one day alone wider
- * ones (`ViewConfig.dayLanesScrollPx`), which would scroll a card whose lanes all fit.
+ * Says v7's narrowest lane where Grid draws lanes and no line does. v8's are wider, on several days
+ * and more so on one alone (`ViewConfig.dayLanesScrollPx`), which would draw fewer days on such a
+ * card, or scroll lanes that all fit.
  *
  * @param at - Where to write: the card, or its `overlay`
  * @param now - The configuration v8 reads for the surface, as it stands
@@ -442,7 +446,9 @@ function writeFor(
 function keepLaneWidth(at: Block, now: Raw): void {
   const { place } = OLD_BLOCKS.grid;
   if (nearest(now, place, 'lanes')?.value !== true) return;
-  if (nearest(now, place, 'min_lane_width') !== undefined) return;
+  // A width the card can't use is none: it reads the layout's own there.
+  const line = nearest(now, place, 'min_lane_width');
+  if (toValidNumber(line?.value, Number.MIN_VALUE) !== undefined) return;
   writeFor(at, 'grid', 'min_lane_width', V7_LAYOUT_DEFAULTS.grid.min_lane_width);
 }
 

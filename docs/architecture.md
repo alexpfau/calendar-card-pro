@@ -42,6 +42,7 @@ src/
 ├── config/                       # Configuration-related code
 │   ├── config.ts                 # DEFAULT_CONFIG and config helpers
 │   ├── constants.ts              # Application constants and defaults
+│   ├── idle-return.ts            # Reads `idle_return`; assumes nothing an author didn't write
 │   ├── todo-config.ts            # What a card knows of its lists before `todos.js`; the dock
 │   ├── types.ts                  # TypeScript interface definitions
 │   ├── v8/                       # v8's configuration: shape, upgrade, which value wins, and the modes
@@ -110,6 +111,7 @@ src/
 │   │   ├── colors.ts             # The composed color control's data
 │   │   ├── ha-form.ts            # Home Assistant's schema shape, and the element each node needs
 │   │   ├── layout-lines.ts       # v8's blocks per layout and mode as the pages' block per view, and back
+│   │   ├── one-mode.ts           # A write in one mode of a layout, through that lens
 │   │   ├── value.ts              # Serialization and authored-value retention
 │   │   ├── entities.ts           # Per-calendar schema and form helpers
 │   │   ├── buttons.ts            # Write path for the toolbar's own buttons
@@ -168,6 +170,7 @@ src/
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
 │   ├── switcher-controller.ts    # The view switcher: what it offers and what a press does
 │   ├── modes-controller.ts       # How each layout is drawn on this device: mode, days, lanes
+│   ├── idle-return-controller.ts # When a card nobody touches goes back to its start
 │   ├── mode-menu.ts              # The mode button beside the date, and its menu
 │   ├── pictogram.ts              # A layout's or a mode's picture, in the toolbar
 │   ├── switch-look.ts            # The card's switch, shared by the popover and the mode menu
@@ -232,10 +235,16 @@ src/
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── year/                         # `year.js`: only a card that shows Year loads it
 │   ├── index.ts                  # What the file gives the card, and its stamp
+│   ├── dates.ts                  # Dates: a year as one column, and the reader's place in it
+│   ├── dates-rows.ts             # Which rows it has, under which month
+│   ├── dates-styles.ts           # Its part of Year's stylesheet
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
 │   ├── faces.ts                  # Whose an event is: a face on every one
+│   ├── grid-focus.ts             # The Planner's tab stop, and what a key does there
+│   ├── grid-keys.ts              # Where each key leads from a day or a month's name
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
+│   ├── holds.ts                  # How much each day's list holds, counted after the paint
 │   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
 │   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
@@ -268,6 +277,7 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
+    ├── month-tints.ts            # Days a calendar tints, and where a tint's name stands
     ├── heading-fit.ts            # How the date and the mode button share the heading row
     ├── now-next.ts               # What is on now, and what comes next
     ├── summary-days.ts           # The days of a Summary that List leaves out: those that are over
@@ -297,6 +307,7 @@ src/
     ├── calendar-names.ts         # A calendar's name: `name`, HA's, or its id
     ├── label-names.ts            # Whose an event is, and what its labels say, for a screen reader
     ├── logger.ts                 # Logging system
+    ├── open-dialogs.ts           # The dialogs open on the page, by the card that opened each
     ├── templates.ts              # Jinja2 title templates over the HA websocket
     ├── title-motion.ts           # Pure per-title timing and cohort admission state
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
@@ -413,6 +424,12 @@ resolved configuration is never changed in place.
   answers what a layout draws, through the card's own rule for which value wins, for every place
   that reads; it is never written from. `tests/editor-layout-lines.test.ts` proves that an unchanged
   card comes back as it was, and `tests/editor-saves-v8.test.ts` that a first save draws the same.
+- **One mode's own lines.** `one-mode.ts` runs any page's read or write on the working form as one
+  mode sees it (`seenIn`): its view's block holds that mode's lines alone and the rest is inherited,
+  so routing, resets and the save's rule need nothing for modes. `seenOut` puts the lines back under
+  the mode. `modes.ts` says which layouts offer it, by the bar at the top of their topics, and what
+  a mode reads; the open mode is part of the route, so Back, Undo and a link carry it.
+  `tests/editor-one-mode.test.ts` holds it to what the card draws.
 - **Authored values.** Authorship is captured from raw input before defaults are merged, and
   `_report` updates the editor's own state before forms reopen or Home Assistant echoes the save.
   `toStoredConfig` takes the stored YAML as its baseline: a value the YAML holds is kept, even at its
@@ -573,6 +590,20 @@ A draw goes through three steps, each kept until what it comes from changes: wha
 (`plan.ts`, from the events), where it stands (`place.ts`, from the plan, the sizes and the words'
 widths measured on a canvas), and the template (`planner.ts`, under Lit's `guard`). So a state that
 changes elsewhere draws none of a year's days again.
+
+Days a calendar shades (`day_tint`) leave the plan's trips and marks before those get their rows
+(`utils/month-tints.ts`, as in Month). Their name takes a place once bars and marks have theirs, and
+before the names of what repeats. Every size keeps a line's room at the foot then, which no bar covers. The list
+of dates asks for the plan without them (`PlanAsk.shades`) and has those events as any other.
+
+A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
+so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`
+says (`_dayPressOn`), in the Day Panel, which reads the year's events in place of the page's
+(`_drawnEvents`). How much each list holds is counted by that same reading, a month at a time once the
+year is on screen (`year/holds.ts`): a day is named with it, and a mark opens itself only where it is all
+its day holds. It is counted only once every
+calendar and to-do list has answered, those outside `year.sources` too; until then a mark lists its
+day, and no day is said to be empty.
 
 ### The To-do File
 

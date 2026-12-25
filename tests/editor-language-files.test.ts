@@ -288,6 +288,13 @@ describe('the editor drawn in a language that loads', () => {
 });
 
 describe('the language files the build emits', () => {
+  /** Plugins that read all of `src/` for what no string has: members' names, and Day.js. */
+  const SOURCE_SCANS = new Set([
+    'keep-renamed-members',
+    'refuse-card-member-reads',
+    'compact-dayjs-locales',
+  ]);
+
   it('decode through the editor’s own key order to exactly each translation', async () => {
     const ENTRY_ID = '\0editor-language-files-entry';
     const entry: Plugin = {
@@ -302,7 +309,7 @@ describe('the language files the build emits', () => {
       input: ENTRY_ID,
       plugins: [
         entry,
-        ...(createBuildPlugins() as Plugin[]),
+        ...(createBuildPlugins() as Plugin[]).filter(({ name }) => !SOURCE_SCANS.has(name)),
         emitEditorLanguages({ version: 'test-version', prefix: 'editor-test-' }) as Plugin,
       ],
     });

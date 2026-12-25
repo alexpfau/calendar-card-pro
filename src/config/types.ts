@@ -119,6 +119,8 @@ export interface Config {
     readonly atMost?: Readonly<Partial<Record<EffectiveView, number>>>;
     /** Whether the height is too low for Day Cards, which draw List instead (`DayCardsFit`). */
     readonly low?: boolean;
+    /** Whether a host gives the card its height, so Day Cards keep to one row (`stacksDays`). */
+    readonly hosted?: boolean;
   };
   event_type: EventType;
   language?: string;
@@ -751,6 +753,9 @@ export interface ListOverrides extends SharedViewOverrides {
   lanes_fallback?: LanesFallback;
 }
 
+/** How Day Cards arrange their days: in one row, or in two where one has no room for them. */
+export type DayCardsArrange = 'strip' | 'two_rows';
+
 /** How many columns of days a wide List draws side by side; one where unwritten. */
 export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
 
@@ -800,6 +805,9 @@ export interface ColumnOverrides extends SharedViewOverrides {
 
   /** What the card does once even `min_days_to_show` columns will not fit. */
   min_days_fallback?: ColumnMinDaysFallback;
+
+  /** Whether days too many for one row take a second, on a card that grows (v8 alone). */
+  arrange?: DayCardsArrange;
 }
 
 /**
@@ -931,6 +939,12 @@ export interface TimeGridOverrides extends SharedViewOverrides {
    */
   overlap_layout?: TimeGridOverlapLayout;
 
+  /**
+   * Whether each lane is named under its day's date: `auto`, by its profile's avatar and its name,
+   * the avatar alone where fewer than three letters would fit, or `never`.
+   */
+  lane_headers?: 'auto' | 'never';
+
   /** Rows the band may grow to before the remaining banners are dropped. */
   allday_band_max_rows?: number;
 
@@ -941,7 +955,7 @@ export interface TimeGridOverrides extends SharedViewOverrides {
    */
   multiday_banners?: boolean;
 
-  /** Grid's `min_lane_width`: Grid has a default of its own, 40px, and ignores the card's. */
+  /** Grid's `min_lane_width`: Grid has a default of its own, 56px, and ignores the card's. */
   min_lane_width?: number;
 
   /**
@@ -1365,6 +1379,11 @@ export interface EntityConfig {
    */
   year_pattern?: string;
   split_multiday_events?: boolean;
+  /**
+   * Whether this calendar's all-day events shade the days they cover in Month instead of taking a
+   * line there, each with a line at the weeks' foot and its name.
+   */
+  day_tint?: boolean;
   /** This calendar's `multiday_banners`, over the card's. Grid view only. */
   multiday_banners?: boolean;
   event_type?: EventType;
@@ -2717,6 +2736,8 @@ export interface Translations {
   noEvents: string;
   /** What an empty day says instead while a calendar shown could not be loaded (backlog item 782). */
   noEventsLoaded: string;
+  /** What a lane of one day says that holds nothing. */
+  laneEmpty: string;
   /** Said over a year that holds nothing Year draws. */
   yearEmpty: string;
   error: string;
@@ -2810,6 +2831,12 @@ export interface Translations {
    * "{duration} kvar") or the event as the subject ("termina en {duration}").
    */
   timeLeft: string;
+  /** How many days an event runs, in Year's Dates after them: "lasts 15 days". */
+  lasts: string;
+  /** In Year's Dates, an event that began in an earlier month: "since Wed, Dec 23, until Wed, Jan 6". */
+  sinceUntil: string;
+  /** What unfolds the events of the year that are over, in Year's Dates, with their number. */
+  yearEarlier: string;
   /** The header toolbar's view switcher, one name per layout; `viewList` names Agenda's List. */
   viewAgenda: string;
   viewList: string;
@@ -2853,6 +2880,8 @@ export interface Translations {
   modeDayList: string;
   /** Year as a row of days for each month. */
   modePlanner: string;
+  /** Year as one column of dates. */
+  modeDates: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
   lineSummary: string;
@@ -2865,6 +2894,7 @@ export interface Translations {
   lineWeeks: string;
   lineDayList: string;
   linePlanner: string;
+  lineDates: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
   /** The menu's switch for List's days in columns. */

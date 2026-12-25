@@ -393,6 +393,7 @@ export class SwitcherController {
         this._host.requestedView(),
         this._host.fitConfig(),
         this._host.measuredWidthPx(),
+        before,
       ),
     );
     // The sidebar may change the fit. Open the carried date only in the layout that will draw it.

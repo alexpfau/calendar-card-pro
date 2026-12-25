@@ -1641,7 +1641,7 @@ export function resolveBannerRuns(
       }
       // Per-day filters can change which calendars contribute while the winning
       // source stays the same. Keep their shared-color boundaries in the banner band.
-      const contributors = JSON.stringify(event._mergedFrom?.map((entry) => entry.entityId) ?? []);
+      const contributors = contributorsOf(event);
       const existing = variants.get(contributors);
       if (existing) {
         existing.columns.push(column);
@@ -1670,6 +1670,17 @@ export function resolveBannerRuns(
     }
   }
   return banners;
+}
+
+/**
+ * Which calendars a merged event stands for, as one value to compare: a run of it breaks where they
+ * change, since they give it its color.
+ *
+ * @param event - The event
+ * @returns The calendars
+ */
+export function contributorsOf(event: Types.CalendarEventData): string {
+  return JSON.stringify(event._mergedFrom?.map((entry) => entry.entityId) ?? []);
 }
 
 /**

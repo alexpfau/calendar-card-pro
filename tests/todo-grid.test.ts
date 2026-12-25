@@ -115,6 +115,8 @@ const CHORE_ITEMS = [
 let moreEvents: typeof EVENTS = [];
 let lists: Record<string, unknown[]> = {};
 let subscribers = new Map<string, (message: unknown) => void>();
+/** Lists that answer only once a test pushes to them. */
+let silentLists: ReadonlySet<string> = new Set();
 /** Forecasts held back until a test sends them, or null to send each at once. */
 let heldForecast: Array<() => void> | null = null;
 
@@ -157,6 +159,7 @@ function fakeHass(): Types.Hass {
           return Promise.reject({ code: 'unknown_command' });
         }
         subscribers.set(message.entity_id as string, callback);
+        if (silentLists.has(message.entity_id as string)) return Promise.resolve(() => {});
         const items = lists[message.entity_id as string] ?? [];
         setTimeout(() => callback({ items: structuredClone(items) }), 0);
         return Promise.resolve(() => {});
@@ -309,6 +312,7 @@ beforeEach(() => {
   stopDialogs = dialogManager();
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: [] };
   moreEvents = [];
+  silentLists = new Set();
   subscribers = new Map();
   heldForecast = null;
   setDateWidth(60);
@@ -1227,6 +1231,33 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     },
   );
 
+  it('says a lane holds nothing only once the list drawn in it has answered', async () => {
+    // Chores links Ben's calendar, so it is drawn in that calendar's lane; Shopping is in none.
+    silentLists = new Set([CHORES, SHOPPING]);
+    const config = {
+      lanes: true,
+      days_to_show: 1,
+      entities: [ANNA, { entity: BEN, lane: 'Team', allowlist: 'nothing' }],
+      todo_lists: [{ entity: CHORES, link_calendar: BEN }, SHOPPING],
+    };
+    const card = await mount(config);
+    const notes = (of = card) =>
+      $$(of, '.lane-header').map((head) => head.querySelector('.lane-note') !== null);
+    expect(notes()).toEqual([false, false]);
+    await push(card, CHORES, [pushed('g1', 'Call the dentist', { due: '2026-06-17' })]);
+    expect(notes()).toEqual([false, false]);
+    await push(card, CHORES, []);
+    expect(notes()).toEqual([false, true]);
+
+    // A card that starts from what the browser kept of the list has no answer yet either.
+    card.remove();
+    await play(null);
+    const again = await mount(config);
+    expect(notes(again)).toEqual([false, false]);
+    await push(again, CHORES, []);
+    expect(notes(again)).toEqual([false, true]);
+  });
+
   it('closes a Day Panel whose "+N more" moves to another day', async () => {
     const fairs = (date: string) =>
       ['Fair', 'Picnic'].map((summary) => ({
@@ -1770,6 +1801,104 @@ describe('Grid’s lanes', () => {
     // Date-only ones stay in the band the lanes share, a list in no lane's not among them.
     expect(pills(card)).toContain('2/2 Call the dentist');
     expect(pills(card).join()).not.toContain('Post the letter');
+  });
+
+  /** One day in lanes: Anna's holds the chores, Ben's the shopping. */
+  const oneDay = (over: Record<string, unknown> = {}) =>
+    mount({
+      lanes: true,
+      days_to_show: 1,
+      todo_lists: [
+        { entity: CHORES, lane: ANNA },
+        { entity: SHOPPING, lane: BEN },
+      ],
+      ...over,
+    });
+  /** Each lane's header after its name: what its lists have overdue. */
+  const overdue = (card: Card) =>
+    $$(card, '.grid-lane-heads .lane-header').map((head) =>
+      text(head.querySelector('.todo-grid-overdue')),
+    );
+  /** The band's "+N more" by lane, from 1. */
+  const laneMores = (card: Card) =>
+    $$(card, '.grid-band-lanes > .grid-more').map(
+      (more) =>
+        `${styleOf(more, 'grid-column')}/${styleOf(more, 'grid-row')} ${more.getAttribute('aria-label')}`,
+    );
+
+  it('on one day stand each list’s all-day to-dos in its lane, what it can’t show counted there', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: ['Milk', 'Bread', 'Rice', 'Tea'].map((summary, index) =>
+        pushed(`s${index}`, summary, { due: '2026-06-17' }),
+      ),
+    };
+    const card = await oneDay();
+    expect(pills(card)).toEqual(['1/1 Call the dentist', '2/1 Milk', '2/2 Bread']);
+    // Anna's counts the one after the drawn hours, Ben's the two without a row.
+    expect(laneMores(card)).toEqual([
+      '1/2 +1 more, 1 to-do, Anna, Wednesday, June 17',
+      '2/3 +2 more, 2 to-dos, Ben, Wednesday, June 17',
+    ]);
+    // A day more, and they share one band again.
+    const several = await oneDay({ days_to_show: 2 });
+    expect($(several, '.grid-band-lanes')).toBeNull();
+    expect(pills(several)).toContain('2/2 Call the dentist');
+  });
+
+  it('on one day count each lane’s own overdue to-dos in its header, whose press lists them alone', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: [
+        pushed('s1', 'Buy stamps', { due: '2026-06-15' }),
+        pushed('s2', 'Post the letter', { due: '2026-06-16' }),
+      ],
+    };
+    const card = await oneDay();
+    expect(overdue(card)).toEqual(['1', '2']);
+    expect($(card, '.todo-grid-entry')).toBeNull();
+    expect($(card, '.todo-grid-mark')).toBeNull();
+    const [, bens] = $$(card, '.todo-lane-mark button');
+    expect(bens.getAttribute('aria-label')).toBe('2 overdue, Ben');
+    bens.click();
+    await play(card);
+    const listed = document.querySelector(DAY_PANEL_TAG)!.shadowRoot!.textContent;
+    expect(listed).toContain('Post the letter');
+    expect(listed).not.toContain('Return the library books');
+    // Its last one done, the count stays while its list is open, and the other lane's is its own.
+    await push(card, SHOPPING, []);
+    expect(overdue(card)).toEqual(['1', '2']);
+    // An open sidebar says it for them.
+    const beside = await oneDay({ todos: { sidebar: 'open' } });
+    expect(overdue(beside)).toEqual(['', '']);
+  });
+
+  it('on one day keep a list in no lane’s overdue beside the date', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: [pushed('s1', 'Buy stamps', { due: '2026-06-15' })],
+    };
+    const card = await oneDay({ todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING] });
+    expect(overdue(card)).toEqual(['1', '']);
+    expect(text($(card, '.todo-grid-mark'))).toBe('1');
+    // Beside the date, and as far from it once the lanes scroll under both.
+    const beside = $(card, '.todo-grid-mark')!;
+    expect(parseFloat(styleOf(beside, 'margin-inline-start'))).toBeGreaterThan(0);
+    expect(styleOf(beside, '--todo-mark-inline')).toBe(styleOf(beside, 'margin-inline-start'));
+    expect(
+      declarations(todoStyles(css).cssText).find(
+        ({ selectors, property }) =>
+          property === 'inset-inline-start' &&
+          selectors.some((each) => each.endsWith('.lanes-across > .grid-head > .todo-grid-mark')),
+      )?.value,
+    ).toContain('--todo-mark-inline');
+    // Without names there is one band across the day, and today's entry in it, as before.
+    const unnamed = await oneDay({ time_grid: { lane_headers: 'never' } });
+    expect($(unnamed, '.grid-band-lanes')).toBeNull();
+    expect(text($(unnamed, '.todo-grid-entry'))).toBe('2 overdue');
   });
 });
 

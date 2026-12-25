@@ -26,6 +26,10 @@ the warning names a fault to fix.
   dispatch.
 - **`column.ts`** lays the same leaves out as side-by-side day tracks, adding per-column headers
   and gutter separators.
+  Where `agenda.day_cards.arrange` asks for two rows, it draws two of its grids one under the other,
+  each with tracks for the longer one. A fit then says so (`ColumnFit.rows`), its `columns` still the
+  days drawn. `ViewConfig.stacksDays` allows it by the configuration and the card's host alone, never by
+  how tall the days come out.
 - **`grid.ts`** draws the hour gutter, the timed columns, the all-day band and the now line, joining
   each all-day event's columns into one banner and placing blocks from `utils/grid.ts`. A timed
   event a full day or longer is a banner too (`multiday_banners`): grouping stamps its days
@@ -35,7 +39,16 @@ the warning names a fault to fix.
   hides behind "+N more", is `utils/month-layout.ts`, from the lines the card measures fit under a
   date. In a grid whose days hold three lines or fewer, `monthLastLines` ends a busy day's last line
   with its next item and "+N", one form for the whole grid; a bar that found no line there goes on as
-  pieces. Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
+  pieces. A calendar's `day_tint` takes its all-day events out of those lines (`utils/month-tints.ts`):
+  each is a wash behind its days (`renderTint`), and each day's cell draws the line at its own foot
+  (`tintFoot`), over whatever color the day has and under its focus ring. Which wash and which line a
+  range has goes by the day, not by the range (`tintStretches`, Year's too), so what several
+  leave no line on the day they meet has one again after it. Only such a card's weeks
+  are stacking contexts, with the washes at the bottom and the cells over them. A range's name is the
+  event's own bar without fill, placed last (`tintNames`) on lines that neither the week's events
+  nor its to-dos hold, which the to-do file says (`TodoLeaves.monthHolds`). A range without room for
+  its name is kept apart from what the layout hides (`MonthWeek.unnamed`), and the first "+N" of its
+  days counts it, the to-dos' own included. Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
   and a capsule of one segment per event, which grows to six and then narrows them, and under the
   weeks the selected day's list. A day's list,
   there and in the panel "+N more" opens (`day-panel.ts`), is List's rows from one day model,
@@ -328,9 +341,15 @@ layout engine.
   (`eventsByLane`). With lanes on, `groupEventsByDay` merges duplicates only within a lane
   (`drawsInLane`), and the fit counts a grid day as wide as its lanes (`ViewConfig.laneFit`).
   Lanes never send Grid to the list: one day holds them all and scrolls sideways
-  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date, its all-day band and the
+  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date and the
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
+  `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
+  and hands each event and to-do what its lane's header shows, to leave out. `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  height that is given, for Grid and an opened day alike, though not under a hand moving an event. One day's named lanes
+  divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
+  lanes as their columns in place of the days, an event several lanes hold spans neighbors
+  (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column
@@ -338,7 +357,10 @@ layout engine.
   the lane names and the horizontally pinned date corner; the corner supplies the background
   but does not draw its own divider. Column view draws a lane track
   and a subgrid row per lane in each day column, the track reserved by the fit
-  (`dayColumnViewOverheadPx`). Where its events area scrolls, its whole band stays at the top, as
+  (`dayColumnViewOverheadPx`). Where that leaves no room for two days, each lane's name takes a row of
+  its own over its cells and one or two days are fitted without the track (`namesOverDays`,
+  `ColumnFit.namesOver`), by the width alone, so the number of days asked for never moves the names.
+  Where its events area scrolls, its whole band stays at the top, as
   List's row of names does: the band, its week numbers and its corners stick, and the day headers
   stick under the week numbers by that row's height, which the card measures from the grid's first
   track and writes on the area (`ScrollController._applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
@@ -386,6 +408,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   least taken off them. `planDay` is pure, so a rule is tested without a card.
 - **"+N"** is what the lines have no room for and what is over (`_summaryEnded`), which List leaves out.
   What a calendar's limit or `skip_first_events` takes away is in neither, though the day's panel lists it.
+- **Today's overdue mark** is List's entry (`TodoLeaves.dated`), drawn on the line before "+N" rather
+  than on the date. Its width is one of the plan's inputs (`DayRoom.mark`), so events fold before it
+  does. It ends the day's last line, where "+N" would stand, or has "+N" after it. Its rules ship in `todos.js`, so a card without lists carries none of them.
 - **Who gets a place first** is `placesOf` (`rendering/summary.ts`): a birthday, then the
   appointment that is on or comes next, then the day's order. It decides what is drawn, never where, so a
   day's lines read in List's order, but for what runs for more than a week, which stands last and only
@@ -393,7 +418,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   `rrule` or Google's Birthdays calendar, never by its title. What has the focus keeps its place
   before all of them, or hands the focus to "+N" where the line has room for nothing.
 - **Under 12em beside the date** the date moves above its items (`data-stacked`). A day with
-  no room for a title gives up its trips' days, then its times (`data-bare`).
+  no room for a title gives up its trips' days, then its times (`data-bare`). Today's mark stands
+  before "+N" beside the date there, or on the items' last line where the date leaves too little
+  (`data-on-line`).
 
 ## ⏭️ Now & Next
 
@@ -446,7 +473,7 @@ state on the card and nowhere else.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
-  takes a third of the area, in rows as tall as the tallest it has held that day (`_fitBand`).
+  takes a third of the area, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

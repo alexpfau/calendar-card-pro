@@ -572,7 +572,10 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Where each calendar's events sit in a day, before how events that share a time sit
         // beside each other: lanes divide the day first, and overlaps share a lane.
         key: 'heading_lanes',
-        fields: [['layout:lanes', E]],
+        fields: [
+          ['layout:lanes', E],
+          ['layout:time_grid.lane_headers', A],
+        ],
       },
       {
         // How Grid places events that share a time: how an event sits beside the others, before
@@ -745,6 +748,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading_narrow_cards',
         keyByView: { month: 'heading_month_forms' },
         fields: [
+          ['layout:column.arrange', A],
           ['layout:narrow_fit', E],
           ['layout:column.min_days_to_show', withMode('layout:narrow_fit')],
           ['layout:time_grid.min_days_to_show', withMode('layout:narrow_fit')],
@@ -1050,6 +1054,8 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:label_image_size', A],
       ['calendar:color', A],
       ['calendar:text_scale', A],
+      // Whether its all-day events draw as events in Month, or shade their days.
+      ['calendar:day_tint', A],
       // Last of how its events look: whether everyone who sees them reads their titles at all.
       ['calendar:private', A],
     ],

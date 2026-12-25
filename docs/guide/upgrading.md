@@ -118,6 +118,34 @@ time_grid:
   min_days_to_show: 2
 ```
 
+### Grid Names Its Lanes
+
+A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
+name, and the events in it leave the avatar out. On one day, each lane also has its own all-day events,
+to-dos and overdue count, and one with nothing on says **Nothing scheduled**. To draw it as before:
+
+```yaml
+time_grid:
+  lanes: true
+  lane_headers: never
+```
+
+Each lane is also at least 56px wide over several days, so that a short name fits, where it was 40px.
+Your card keeps the 40px, and the days it shows, as long as its Grid draws lanes already. Where you
+turn lanes on later, or in a new card, fewer days may fit. To fit more:
+
+```yaml
+time_grid:
+  lanes: true
+  min_lane_width: 40
+```
+
+### Grid's All-Day Band Leaves the Hours Their Room
+
+In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)
+of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
+counts it.
+
 ### A Low Card Keeps Its To-do Sidebar Inside
 
 Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and
@@ -127,8 +155,8 @@ fewer to-dos at once there. Every taller card, and every card that grows with it
 
 ### List & Day Cards Share One Entry
 
-The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
-Month. List and Day Cards are two ways to draw the Agenda, and a
+The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid,
+Month and Year. List and Day Cards are two ways to draw the Agenda, and a
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date picks between
 them, along with the number of days or weeks and Grid's lanes. A card that turns the view switcher off
 gets no mode button either. To take it away beside a switcher, or to have it without one:
@@ -139,6 +167,27 @@ toolbar:
   mode_button: false # or true, where view_switcher is false
 ```
 
+### The View Switcher Offers Year
+
+A card with a [view switcher](/features/header-toolbar#switching-between-layouts) gets one entry more,
+[Year](/features/year-view): twelve months at once, a row each. The card opens in the same layout as
+before, and nothing of a year loads until someone presses the entry. With four entries the switcher
+needs more room, so on a narrower card its words turn into pictograms, and those into one button,
+a little earlier than before.
+
+A card that already names its layouts in `view_switcher_layouts` stays as it was. To leave Year out
+of another card, uncheck **Year** under **View Switcher offers** on the editor's Card & Header page,
+or name the other layouts, and `todos` too on a card with to-do lists:
+
+```yaml
+toolbar:
+  show: true
+  view_switcher_layouts: [list, column, grid, month]
+```
+
+The [full-size card](/features/header-toolbar#opening-the-card-full-size) offers Year as well, and has a list of its own under
+`overlay → toolbar`.
+
 ### Low Day Cards Turn Into a List
 
 A Columns card with a fixed number of rows on a Sections dashboard shows a list where the rows leave
@@ -146,6 +195,23 @@ hardly any room under the dates. With a toolbar with arrows, a card wide enough 
 five rows for its columns, and a wider one four. The same holds at full size and in a panel view with a `card_height`. A card that grows with
 its events doesn't change. To see Day Cards again, give the card another row; see
 [Cards Too Low for Day Cards](/features/column-view#cards-too-low-for-day-cards).
+
+### Lanes in Columns Show Two Days on a Phone
+
+A Columns card with [lanes](/features/lanes#a-row-per-lane-in-column-view) had room for one day on a phone,
+beside the names. Each name now stands over its row, so two days fit from about 340 pixels. That holds
+below about 420 pixels; a wider card keeps the names at the start. There is nothing to
+set. A card with `min_days_to_show: 2` in `column:` drew a list there and draws its lanes now.
+
+For one day at a time as before, press **−** in the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu on that device. A card
+that sets `min_days_to_show: 2` has no **−** there until you remove that line.
+
+### Lanes in Columns Have Plain Dates
+
+The dates over a Columns card's [lanes](/features/lanes#lines-between-lanes) no longer sit on a gray band.
+They look as they do without lanes, with the line under them, and the card is 9 pixels shorter. The band
+over a list's lanes stays.
 
 ### A Shortened Month Has No Dot
 

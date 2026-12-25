@@ -73,6 +73,8 @@ export interface OverlayCard extends HTMLElement {
 
 /** What the card hands the overlay, through Home Assistant's `show-dialog`. */
 export interface OverlayParams {
+  /** The card that opens it (`utils/open-dialogs.ts`). */
+  opener?: Element;
   /** The card's element name, which the overlay builds its card as. */
   cardTag: string;
   /** The overlay card's configuration, as written (`overlayConfig`). */
@@ -179,6 +181,10 @@ export class CardOverlay extends Shell.PopoverShell {
 
   protected readonly _pagingKeysFirst = false;
 
+  protected get _opener(): Element | undefined {
+    return this._params?.opener;
+  }
+
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return undefined;
   }
@@ -245,6 +251,12 @@ export class CardOverlay extends Shell.PopoverShell {
     const day = this._card?.dayInHistory;
     if (day) dayHistory.frameCloses(day);
     this._finish();
+  }
+
+  /** Closed for a card that returns to its start: a day opened in it takes its entry along. */
+  protected override _dismiss(): boolean {
+    this._close();
+    return true;
   }
 
   public override disconnectedCallback(): void {

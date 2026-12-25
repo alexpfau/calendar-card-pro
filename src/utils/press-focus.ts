@@ -50,6 +50,33 @@ export function guardPress(
   return end;
 }
 
+/** What days hold that a press acts on. */
+const PRESSED =
+  'a[href], button:not(.calendars-hidden-show), [role="button"], [role="gridcell"], [role="checkbox"]';
+
+/**
+ * Keeps presses off days that are only drawn until another page's events are in, which the toolbar
+ * names already: a click, a finger's or assistive technology's, and the two keys that press a button.
+ * Swipes, scrolling and every other key stay, and so does what the card's own tap does beside them.
+ *
+ * @param root - The card's shadow root, which hears each before anything in it
+ * @returns Ends it
+ */
+export function refuseStalePresses(root: HTMLElement | DocumentFragment): () => void {
+  const refuse = (ev: Event): void => {
+    const { key } = ev as KeyboardEvent;
+    if (ev.type === 'keydown' && key !== 'Enter' && key !== ' ') return;
+    const target = ev.target as Element;
+    if (!target.closest('.content-container') || !target.closest(PRESSED)) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  };
+  for (const type of ['click', 'keydown']) root.addEventListener(type, refuse, true);
+  return () => {
+    for (const type of ['click', 'keydown']) root.removeEventListener(type, refuse, true);
+  };
+}
+
 /**
  * Moves focus, with its ring only where a key asked for it. A browser that does not take the option
  * decides by the press itself, as it does everywhere else. What takes no focus of its own, as a date

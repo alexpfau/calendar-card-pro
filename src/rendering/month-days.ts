@@ -504,6 +504,11 @@ export class MonthDays {
     this._entered = null;
     if (this._place) this._place.box = null;
   }
+
+  /** Forgets where the reader was, so the next draw stands at the day selected. */
+  toStart(): void {
+    this._place = null;
+  }
 }
 
 /** What the selection is, by identity, while it is the day being read. */

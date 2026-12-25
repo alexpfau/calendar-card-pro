@@ -3,7 +3,7 @@
  * (`scripts/v7-oracle/README.md`): the migration into v8's shape, and what the card then draws from
  * it, read through the modules the card uses.
  *
- *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,14,35,E2,E4,S7 --gate
+ *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,10,14,35,E2,E4,S7 --gate
  */
 import { omit } from './v8-cards';
 import type { Answer, Candidate, Raw, Surface } from '../../scripts/v7-oracle/comparison.mjs';
@@ -94,7 +94,9 @@ const ELSEWHERE = new Set<string>([
 const optionsOf = (view: Types.EffectiveView) => {
   const { overrideKeys, onlyKeys, pinned } = View.VIEW_BLOCKS[view]!;
   const keys = new Set([...overrideKeys, ...onlyKeys, ...Object.keys(pinned ?? {})]);
-  return [...keys].filter((key) => !['weather', 'start', 'modes', 'weeks', 'scroll'].includes(key));
+  // `scroll` and `lane_headers` are v8's alone: v7 has no answer to hold them to.
+  const own = ['weather', 'start', 'modes', 'weeks', 'scroll', 'lane_headers'];
+  return [...keys].filter((key) => !own.includes(key));
 };
 /** What a day under Month's narrow weeks reads: Month's, without what only its weeks have. */
 const DAY_LIST_OPTIONS = optionsOf('month').filter(
@@ -166,16 +168,7 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
       : inWords(config, [view])[0];
   // The mode button is a control v7.3 has not.
   const toolbar = omit({ ...Config.resolveToolbar(merged) }, 'switcherViews', 'modeButton');
-  // The switcher the card draws, and Year where v8 offers it, which it doesn't draw yet.
-  const drawn: Words[] = [...Config.switcherEntries(merged, todos)];
-  const switcher =
-    drawn.length > 0 && starts.offered.includes('year')
-      ? [
-          ...drawn.filter((view) => view !== 'todos'),
-          'year' as const,
-          ...drawn.filter((view) => view === 'todos'),
-        ]
-      : drawn;
+  const switcher: Words[] = [...Config.switcherEntries(merged, todos)];
   const options = Object.fromEntries(
     VIEWS.map((view) => [view, layoutOptions(configured, view)]),
   ) as Surface['options'];
@@ -270,8 +263,20 @@ export function read(
   };
 }
 
-/** A card as its choices see it, and which of them it reads, as far as its configuration says. */
+const devices = new WeakMap<Raw, ReturnType<typeof deviceNow>>();
+
+/**
+ * {@link deviceNow}, worked out once for a card: the comparison asks it of the same one for every
+ * state of a device's storage, and nothing in it depends on that.
+ */
 function deviceOf(raw: Raw) {
+  let known = devices.get(raw);
+  if (known === undefined) devices.set(raw, (known = deviceNow(raw)));
+  return known;
+}
+
+/** A card as its choices see it, and which of them it reads, as far as its configuration says. */
+function deviceNow(raw: Raw) {
   const step = upgrade(raw);
   const { merged, todos } = configure(toRuntime(step.config as Raw));
   const toolbar = Config.resolveToolbar(merged);

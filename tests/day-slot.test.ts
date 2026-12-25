@@ -232,6 +232,15 @@ describe('nearestDayAt', () => {
   });
 });
 
+/** A date of Grid's with the names of its lanes under it. */
+function namedDay(): { header: Element; names: Element } {
+  const header = node(Activation.daySlot(DAY(18)));
+  const names = node(Activation.daySlot(DAY(18)));
+  names.classList.add('grid-lane-heads');
+  document.createElement('div').append(header, names);
+  return { header, names };
+}
+
 describe('findDayHit', () => {
   it("finds a day's own element, innermost first", () => {
     const inner = node(undefined);
@@ -241,6 +250,13 @@ describe('findDayHit', () => {
     // stand-ins pass whichever one was found.
     expect(hit?.element).toBe(day);
     expect(hit).toEqual({ element: day, timestamp: DAY(18) });
+  });
+
+  it("takes a press on a day's lane names for its date, which shows the press", () => {
+    const { header, names } = namedDay();
+    const hit = Activation.findDayHit([names], null, at(0, 0));
+    expect(hit?.element).toBe(header);
+    expect(hit?.timestamp).toBe(DAY(18));
   });
 
   it('stops at an event, which covers its day, and at a tappable event too', () => {

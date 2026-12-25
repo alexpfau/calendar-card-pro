@@ -989,12 +989,14 @@ function renderTimedEvent(
   dayLabelId?: string,
   nowMin: number | null = null,
   lane?: { readonly key: string; readonly name?: string },
+  header?: LaneRender.LaneOfEvent,
 ): TemplateResult {
   const presentation = Presentation.buildEventPresentation(event, config, language, hass);
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
+  const drawn = underHeader(event, presentation, header);
   const contentParts = gridTimedEventContentParts(
     event,
-    presentation.contentParts,
+    drawn.contentParts,
     config,
     language,
     hass,
@@ -1351,7 +1353,10 @@ function renderOverflow(
  *   and Month's is its first, with `month-bar`. Month also gives it an id, which its day's cell
  *   owns it by, and takes a tappable banner out of the Tab order (`tabIndex: '-1'`), since its
  *   day's panel is the keyboard's way to it, and the lines a bar set in larger text takes
- *   (`rows`), and keeps its calendar label at the row's start (`labelAtStart`)
+ *   (`rows`), and keeps its calendar label at the row's start (`labelAtStart`); a tinted range's
+ *   name on the last line stands at the end of what is under it (`toEnd`), and one whose days
+ *   other ranges tint too says so (`overTints`). In one of a day's lanes, `header` is what the
+ *   lane's name shows, which the banner leaves out
  * @returns Rendered banner
  */
 export function renderBanner(
@@ -1369,12 +1374,19 @@ export function renderBanner(
     id?: string;
     tabIndex?: string;
     rows?: number;
+    toEnd?: boolean;
+    overTints?: boolean;
     labelAtStart?: boolean;
+    header?: LaneRender.LaneOfEvent;
   } = {
     firstColumn: 2,
   },
 ): TemplateResult {
-  const presentation = Presentation.buildEventPresentation(event, config, language, hass);
+  const presentation = underHeader(
+    event,
+    Presentation.buildEventPresentation(event, config, language, hass),
+    layout.header,
+  );
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const timed = event.start.dateTime !== undefined;
   const times = timed
@@ -1425,14 +1437,18 @@ export function renderBanner(
         'search-ring': event._searchRing === true,
         [TextScale.TEXT_SCALED_CLASS]: presentation.textScaled,
         ...(layout.className ? { [layout.className]: true } : {}),
+        ...(layout.toEnd ? { 'at-foot': true } : {}),
+        ...(layout.overTints ? { 'over-tints': true } : {}),
       })}
       style=${styleMap({
         gridColumn: `${placement.columnIndex + layout.firstColumn} / span ${placement.span}`,
         ...(row === undefined
           ? {}
-          : layout.rows && layout.rows > 1
-            ? { gridRow: `${row} / span ${layout.rows}`, alignSelf: 'start' }
-            : { gridRow: String(row) }),
+          : layout.toEnd
+            ? { gridRow: `${row} / -1`, alignSelf: 'end' }
+            : layout.rows && layout.rows > 1
+              ? { gridRow: `${row} / span ${layout.rows}`, alignSelf: 'start' }
+              : { gridRow: String(row) }),
         backgroundColor: presentation.entityAccentBackgroundColor,
         // A banner draws no bar, so it names the color its washes are in itself (OWN-COLOR
         // WASHES, backlog item 732); inline, it outweighs the bar's color an event takes them from.
@@ -1773,6 +1789,8 @@ export function renderNewTimedEvent(
  * @param config - Card configuration
  * @param language - Language code for translations
  * @param hass - Home Assistant instance
+ * @param lanes - Where the band is divided among one day's lanes: how many there are, and the place
+ *   of the one that holds its calendar; every one for a calendar in none
  * @returns The banner
  */
 export function renderNewBanner(
@@ -1781,8 +1799,18 @@ export function renderNewBanner(
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
+  lanes?: { readonly count: number; readonly index?: number },
 ): TemplateResult {
-  return renderBanner(event, placement, undefined, config, language, hass);
+  if (!lanes) return renderBanner(event, placement, undefined, config, language, hass);
+  const { count, index } = lanes;
+  const inLane = {
+    ...placement,
+    columnIndex: index ?? 0,
+    span: index === undefined ? count : 1,
+  };
+  return renderBanner(event, inLane, undefined, config, language, hass, false, undefined, {
+    firstColumn: 1,
+  });
 }
 
 /** The all-day band as laid out: the banners it draws, and what each day cannot show. */
@@ -1800,6 +1828,63 @@ interface BandLayout {
 }
 
 /**
+ * The lanes the all-day band is divided among (backlog item 773): those of one day drawn alone, each
+ * with its own all-day items under its own name. Several days share one band, and so does a day
+ * whose lanes `lane_headers: never` leaves unnamed.
+ *
+ * @param days - Days on screen
+ * @param config - Card configuration, resolved for grid view
+ * @param lanes - The lanes each day is divided among, or none
+ * @returns The lanes, or undefined for one band across the day
+ */
+function bandLanes(
+  days: ReadonlyArray<Types.EventsByDay>,
+  config: Types.Config,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+): ReadonlyArray<LaneRender.LaneHead> | undefined {
+  return days.length === 1 &&
+    lanes.length > 1 &&
+    ViewConfig.resolveTimeGridOption(config, 'lane_headers') !== 'never'
+    ? lanes
+    : undefined;
+}
+
+/** One day's own column, whose lanes a banner is placed over instead. */
+const OWN_DAY: Grid.BannerPlacement = {
+  columnIndex: 0,
+  span: 1,
+  continuesBefore: false,
+  continuesAfter: false,
+};
+
+/**
+ * A day's banner over the lanes of those who hold it: one piece where they stand side by side, and
+ * one for each group of neighbors where others stand between. An event a calendar in no lane holds,
+ * one that keeps all-day events alone (`event_type: all_day`), lies across every lane, whoever else
+ * holds it: it is more than theirs.
+ *
+ * @param run - The banner on its day
+ * @param lanes - The lanes drawn, in order
+ * @returns The banner's pieces, their columns the lanes'
+ */
+function overLanes(
+  { event, placement }: Grid.BannerRun,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+): Grid.BannerRun[] {
+  const keys = lanesOf(event);
+  const drawn = new Set(lanes.map(({ key }) => key));
+  const everyone = keys.some((key) => !drawn.has(key));
+  const held = lanes.map(({ key }) => everyone || keys.includes(key));
+  const pieces: Array<{ columnIndex: number; span: number }> = [];
+  held.forEach((holds, columnIndex) => {
+    if (!holds) return;
+    if (held[columnIndex - 1]) pieces[pieces.length - 1].span += 1;
+    else pieces.push({ columnIndex, span: 1 });
+  });
+  return pieces.map((piece) => ({ event, placement: { ...placement, ...piece } }));
+}
+
+/**
  * Lay every all-day banner out into rows, packing non-overlapping ones together, and keep each
  * day's last row for its "+N more" where it cannot show them all, as a month's week keeps a day's
  * last line (`layoutMonthWeek`).
@@ -1809,20 +1894,27 @@ interface BandLayout {
  * `utils/grid.ts`, which Month's bars share. A banner is drawn only where every day it spans has
  * room for it, so a banner on a day that keeps its last row is counted in every day it spans.
  *
+ * One day in lanes (`bandLanes`) is laid out the same way with its lanes for columns, so each fills
+ * and overflows alone.
+ *
  * @param days - Days on screen, in order
  * @param maxRows - Rows the band may use
+ * @param lanes - The lanes its columns are, or undefined for one column a day
  * @param keep - Columns that keep their last row whatever their banners, for to-dos it counts
  * @returns The layout
  */
 function layoutBand(
   days: Types.EventsByDay[],
   maxRows: number,
+  lanes?: ReadonlyArray<LaneRender.LaneHead>,
   keep: ReadonlySet<number> = new Set(),
 ): BandLayout {
-  const banners = Grid.resolveBannerRuns(
+  const runs = Grid.resolveBannerRuns(
     days.map((day) => sortDayEvents(day).allDay),
     days.map((day) => Dates.startOfDay(new Date(day.timestamp))),
   );
+  const banners = lanes ? runs.flatMap((run) => overLanes(run, lanes)) : runs;
+  const columns: readonly unknown[] = lanes ?? days;
 
   // Longest first, so a week-long banner takes the top row and the short ones tuck in
   // beneath it rather than the other way round.
@@ -1842,12 +1934,12 @@ function layoutBand(
     column >= placement.columnIndex && column < placement.columnIndex + placement.span;
 
   // Each round can only add days, since a day that keeps its last row shows fewer, so the loop
-  // ends within one round per day.
-  let reserved = days.map((_, column) => keep.has(column));
+  // ends within one round per column.
+  let reserved = columns.map((_, column) => keep.has(column));
   let visible: boolean[] = [];
   for (;;) {
     visible = banners.map(({ placement }, index) =>
-      days.every(
+      columns.every(
         (_, column) =>
           !covers(placement, column) || rows[index] <= (reserved[column] ? last - 1 : last),
       ),
@@ -1865,7 +1957,7 @@ function layoutBand(
     banners: banners.flatMap((banner, index) =>
       visible[index] ? [{ ...banner, row: rows[index] }] : [],
     ),
-    hidden: days.map(
+    hidden: columns.map(
       (_, column) =>
         banners.filter(({ placement }, index) => !visible[index] && covers(placement, column))
           .length,
@@ -1887,6 +1979,7 @@ function layoutBand(
  * @param language - Card language
  * @param hass - Home Assistant, which says which way the dashboard runs
  * @param openDay - Opens the day's panel, if the card opens one
+ * @param lane - The lane whose all-day items it counts, where the band is divided among them
  * @returns The button
  */
 function renderBandMore(
@@ -1898,6 +1991,7 @@ function renderBandMore(
   language: string,
   hass?: Types.Hass | null,
   openDay?: (date: Date, button: HTMLElement) => void,
+  lane?: LaneRender.LaneHead,
 ): TemplateResult {
   const text = TextDirection.inLanguageDirection(
     Localize.getTranslations(language).moreEvents.replace('{count}', () => String(count)),
@@ -1906,8 +2000,8 @@ function renderBandMore(
   return html`<button
     class="grid-more"
     type="button"
-    style=${styleMap({ gridColumn: String(column + 2), gridRow: String(row) })}
-    aria-label=${`${text}${parts}, ${Leaves.dayName(date, language)}`}
+    style=${styleMap({ gridColumn: String(column + (lane ? 1 : 2)), gridRow: String(row) })}
+    aria-label=${`${text}${parts}, ${lane ? `${lane.name}, ` : ''}${Leaves.dayName(date, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -1943,7 +2037,8 @@ export function gridDrawsMore(
 ): boolean {
   if (gridDays.length === 0) return false;
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  if (layoutBand(gridDays, maxRows).hidden.some((count) => count > 0)) return true;
+  const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
+  if (layout.hidden.some((count) => count > 0)) return true;
   const band = Grid.resolveBand(
     ViewConfig.resolveTimeGridOption(config, 'start_time'),
     ViewConfig.resolveTimeGridOption(config, 'end_time'),
@@ -1970,13 +2065,19 @@ export function gridDrawsMore(
  *
  * @param gridDays - The days grid view renders, after any width-driven reduction
  * @param config - Card configuration, resolved for grid view
+ * @param lanes - The lanes each day is divided among, or none
  * @returns True when at least one banner or timed block is drawn
  */
-export function gridDrawsEvent(gridDays: Types.EventsByDay[], config: Types.Config): boolean {
+export function gridDrawsEvent(
+  gridDays: Types.EventsByDay[],
+  config: Types.Config,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+): boolean {
   if (gridDays.length === 0) return false;
 
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  if (layoutBand(gridDays, maxRows).banners.length > 0) return true;
+  const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
+  if (layout.banners.length > 0) return true;
 
   const band = Grid.resolveBand(
     ViewConfig.resolveTimeGridOption(config, 'start_time'),
@@ -2041,6 +2142,29 @@ export function gridDrawsRing(
   );
 }
 
+/**
+ * The grid column of the "+N more" that counts a ringed all-day event the band has no row for: its
+ * day's, after the hour axis, or its first lane's.
+ *
+ * @param gridDays - The days grid view renders
+ * @param column - The event's day, from 0
+ * @param config - Card configuration, resolved for grid view
+ * @param lanes - The lanes each day is divided among, or none
+ * @returns The column, as the button's style writes it
+ */
+export function ringedMoreColumn(
+  gridDays: Types.EventsByDay[],
+  column: number,
+  config: Types.Config,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+): string {
+  const across = bandLanes(gridDays, config, lanes);
+  const ringed = gridDays[column].events.find((event) => event._searchRing === true);
+  if (!across || !ringed) return String(column + 2);
+  const [first] = overLanes({ event: ringed, placement: OWN_DAY }, across);
+  return String(first.placement.columnIndex + 1);
+}
+
 //-----------------------------------------------------------------------------
 // GRID CONTAINER
 //-----------------------------------------------------------------------------
@@ -2090,6 +2214,7 @@ export function gridDrawsRing(
  *   the events area scrolls them sideways, `0` while they fit
  * @param dayNote - What it draws of an opened day's date, or undefined while none is open
  * @param takesHours - Whether a press or a hold on an hour adds there or runs an action
+ * @param named - How its lanes are named under each date, or undefined where they are not
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -2111,6 +2236,7 @@ export function renderGridGroupedEvents(
   scrollDayPx = 0,
   dayNote?: DayNote,
   takesHours = false,
+  named?: NamedLanes,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2147,6 +2273,7 @@ export function renderGridGroupedEvents(
   // the day rules, so nothing of a day without them changes. A day whose to-dos need its band's
   // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
   // row only ever adds to the next, so this ends within one round per day.
+  const across = bandLanes(gridDays, config, lanes);
   const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
     showLabels: config.show_labels !== false,
@@ -2160,6 +2287,8 @@ export function renderGridGroupedEvents(
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
+    ...(named?.of && { laneHeads: named.of }),
+    ...(across && { bandInLanes: true, laneNames: across.map(({ name }) => name) }),
     scaled: TextScale.scalerFor(config),
     place: (column, minute, lane) => {
       const day = gridDays[column];
@@ -2178,22 +2307,23 @@ export function renderGridGroupedEvents(
   });
   const leaves = todoLeavesOf(gridDays);
   const keep = new Set<number>();
-  let layout = layoutBand(gridDays, maxRows, keep);
+  let layout = layoutBand(gridDays, maxRows, across, keep);
   let todos = leaves?.grid(todoInput(layout));
-  for (let round = 0; leaves && todos && round < gridDays.length; round++) {
+  for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
     const asks = todos.reserve.filter((column) => !layout.reserved[column]);
     if (asks.length === 0) break;
     for (const column of asks) keep.add(column);
-    layout = layoutBand(gridDays, maxRows, keep);
+    layout = layoutBand(gridDays, maxRows, across, keep);
     todos = leaves.grid(todoInput(layout));
   }
   const banners = layout.banners;
-  // Each day's "+N more": the banners it has no row for and the to-dos it does not draw, on its
+  // Each column's "+N more", a day's or a lane's: the banners it has no row for and the to-dos it does not draw, on its
   // last row where it keeps one, else on the row its to-dos found for it.
   const last = Math.max(1, Math.floor(maxRows));
-  const mores = gridDays.flatMap((day, column) => {
+  const mores = layout.hidden.flatMap((hidden, column) => {
+    const day = across ? gridDays[0] : gridDays[column];
     const own = todos?.more[column];
-    const count = layout.hidden[column] + (own?.todos ?? 0);
+    const count = hidden + (own?.todos ?? 0);
     const row = layout.reserved[column] ? last : own?.row;
     return count > 0 && row !== undefined
       ? [{ day, column, row, count, todos: own?.todos ?? 0 }]
@@ -2304,8 +2434,7 @@ export function renderGridGroupedEvents(
   // than `height` is what lets it grow past it once the floor binds, and the fr track still fills
   // the content area while there is room. Measured in Chromium, since happy-dom computes no
   // layout: 15 hours on a 400px events area hold 24px each and scroll by 39px, the band intact.
-  const fixedHeight =
-    fillsCard || (config.height != null && config.height !== '' && config.height !== 'auto');
+  const fixedHeight = fillsCard || ViewConfig.fixedHeight(config);
   const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
   // A grid holding its days below `min_day_width` under `cramp` keeps each at that width, lanes
   // included (`resolveMinDayWidth`), and the events area scrolls them sideways, as it scrolls
@@ -2332,6 +2461,55 @@ export function renderGridGroupedEvents(
   // The pill ends at the first day's leading rule, where today's line then starts, so a first
   // day that is today needs no dot to say where its line begins.
   const pillShown = showAxisLabels && nowLine !== null && ViewConfig.axisHoldsNowPill(config);
+
+  // What the band holds, keyed by its column where one moves, so a "+N more" that goes to another day
+  // or lane is a new button, and a Day Panel it opened goes with the old one.
+  const bandItems = withTodoPart(
+    [
+      ...banners.map((banner) => {
+        const { columnIndex, span } = banner.placement;
+        // A bar of one lane leaves out what the lane's name shows; one of several says whose it is.
+        const header =
+          across && span === 1 && lanesOf(banner.event).length === 1
+            ? named?.of?.[columnIndex]
+            : undefined;
+        return renderBanner(
+          banner.event,
+          banner.placement,
+          banner.row,
+          config,
+          language,
+          hass,
+          eventsTappable,
+          dayLabelIds[across ? 0 : columnIndex],
+          across && {
+            firstColumn: 1,
+            ...(span === across.length && { className: 'grid-band-whole' }),
+            header,
+          },
+        );
+      }),
+      ...mores.map((more) =>
+        keyed(
+          across ? across[more.column].key : more.day.timestamp,
+          renderBandMore(
+            more.column,
+            more.row,
+            new Date(more.day.timestamp),
+            more.count,
+            more.todos
+              ? (leaves?.more(more.day.todos, layout.hidden[more.column], more.todos) ?? '')
+              : '',
+            language,
+            hass,
+            openDay,
+            across?.[more.column],
+          ),
+        ),
+      ),
+    ],
+    todos?.band,
+  );
 
   return html`
     <div
@@ -2396,8 +2574,8 @@ export function renderGridGroupedEvents(
       <div class="grid-head">
         ${dayNote?.headed ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
-          gridDays.map((day, index) =>
-            dayNote?.headed
+          gridDays.map((day, index) => {
+            const header = dayNote?.headed
               ? renderUndated(day, dayNote.note, dayLabelIds[index], language)
               : renderDayHeader(
                   day,
@@ -2409,8 +2587,20 @@ export function renderGridGroupedEvents(
                   dayLabelIds[index],
                   dayAdd,
                   dayNote?.note,
-                ),
-          ),
+                );
+            return named
+              ? renderNamedDay(header, day, index, lanes, (lane, at) =>
+                  // One day alone says which lanes it leaves free, unless it says it is empty itself.
+                  named.head(
+                    at,
+                    gridDays.length === 1 &&
+                      (dayNote?.note ?? nothing) === nothing &&
+                      !laneHolds(day, lane, lanes),
+                    todos?.laneMarks?.[at],
+                  ),
+                )
+              : header;
+          }),
           todos?.head,
         )}
       </div>
@@ -2425,50 +2615,27 @@ export function renderGridGroupedEvents(
                     gridColumn: `1 / span ${gridDays.length + 1}`,
                     gridRow: '3',
                     gridTemplateColumns: 'subgrid',
-                    gridTemplateRows: `repeat(${bandRows}, auto)`,
+                    gridTemplateRows: across ? 'auto' : `repeat(${bandRows}, auto)`,
                   })}
-                  .calendarCardDaySlot=${Activation.COLUMNS_IN_HEAD}
+                  .calendarCardDaySlot=${
+                    across
+                      ? Activation.lanesInHead(across.map(({ key }) => key))
+                      : Activation.COLUMNS_IN_HEAD
+                  }
                 >
-                  ${withTodoPart(
-                    [
-                      ...banners.map((banner) =>
-                        renderBanner(
-                          banner.event,
-                          banner.placement,
-                          banner.row,
-                          config,
-                          language,
-                          hass,
-                          eventsTappable,
-                          dayLabelIds[banner.placement.columnIndex],
-                        ),
-                      ),
-                      // Keyed by its day, so a "+N more" that moves to another day is a new
-                      // button, and a Day Panel it opened goes with the old one.
-                      ...mores.map((more) =>
-                        keyed(
-                          more.day.timestamp,
-                          renderBandMore(
-                            more.column,
-                            more.row,
-                            new Date(more.day.timestamp),
-                            more.count,
-                            more.todos
-                              ? (leaves?.more(
-                                  more.day.todos,
-                                  layout.hidden[more.column],
-                                  more.todos,
-                                ) ?? '')
-                              : '',
-                            language,
-                            hass,
-                            openDay,
-                          ),
-                        ),
-                      ),
-                    ],
-                    todos?.band,
-                  )}
+                  ${
+                    across
+                      ? html`<div
+                          class="grid-band-lanes"
+                          style=${styleMap({
+                            gridTemplateColumns: `repeat(${across.length}, minmax(0, 1fr))`,
+                            gridTemplateRows: `repeat(${bandRows}, auto)`,
+                          })}
+                        >
+                          ${bandItems}
+                        </div>`
+                      : bandItems
+                  }
                 </div>
               `
             : nothing
@@ -2506,6 +2673,7 @@ export function renderGridGroupedEvents(
           index === gridDays.length - 1,
           index === 0 && pillShown,
           openDay,
+          named?.of,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -2656,6 +2824,96 @@ function renderDayHeader(
       )}
     </div>
   `;
+}
+
+/**
+ * A day's header over the names of its lanes, each over its own slice of the hours (backlog item
+ * 773). The names stand at the foot, so they share one line whatever each day's date draws.
+ *
+ * @param header - The day's date
+ * @param day - The day
+ * @param columnIndex - Its column, from 0
+ * @param lanes - The lanes, in order
+ * @param head - Draws a lane's name, by its place
+ * @returns The header cell
+ */
+function renderNamedDay(
+  header: TemplateResult,
+  day: Types.EventsByDay,
+  columnIndex: number,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+  head: (lane: LaneRender.LaneHead, index: number) => TemplateResult,
+): TemplateResult {
+  return html`<div
+    class="grid-day-named"
+    style=${styleMap({ gridColumn: String(columnIndex + 2), gridRow: '2' })}
+  >
+    ${header}
+    <div
+      class="grid-lane-heads"
+      style=${styleMap({ gridTemplateColumns: `repeat(${lanes.length}, minmax(0, 1fr))` })}
+      .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
+    >
+      ${lanes.map(head)}
+    </div>
+  </div>`;
+}
+
+/** An event's presentation without what its lane's header shows, where one stands over it. */
+const underHeader = (
+  event: Types.CalendarEventData,
+  presentation: Presentation.EventPresentation,
+  header: LaneRender.LaneOfEvent | undefined,
+): Presentation.EventPresentation =>
+  header
+    ? Presentation.withoutLaneLabel(
+        presentation,
+        header.label,
+        event._matchedConfig?.label_type,
+        header.avatarProfile,
+        event._matchedConfig?._ownerId,
+        event,
+      )
+    : presentation;
+
+/** The lanes an event is in: of one several calendars hold, every calendar's (`_mergedFrom`). */
+const lanesOf = (event: Types.CalendarEventData): string[] =>
+  event._mergedFrom?.map(({ entityId, config }) =>
+    Lanes.eventLaneKey({ _entityId: entityId, _matchedConfig: config }),
+  ) ?? [Lanes.eventLaneKey(event)];
+
+/** Whether a day holds anything in a lane, a to-do as much as an event. */
+function laneHolds(
+  day: Types.EventsByDay,
+  lane: LaneRender.LaneHead,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+): boolean {
+  return (
+    day.events.some((event) => !event._isEmptyDay && lanesOf(event).includes(lane.key)) ||
+    (todoLeavesOf([day])?.inLane(
+      day.todos,
+      lane.key,
+      lanes.map(({ key }) => key),
+    ) ??
+      false)
+  );
+}
+
+/** How Grid names its lanes under each date (`lane_headers`, backlog item 773). */
+export interface NamedLanes {
+  /**
+   * What each lane's header shows, by place, which an event in the lane then leaves out; undefined
+   * where the headers scroll out of view, and each event says whose it is itself.
+   */
+  readonly of?: ReadonlyArray<LaneRender.LaneOfEvent>;
+  /**
+   * A lane's name, by place.
+   *
+   * @param index - The lane's place
+   * @param empty - Whether the day drawn holds nothing in it
+   * @param overdue - Its lists' overdue count, on one day alone
+   */
+  head(index: number, empty: boolean, overdue?: unknown): TemplateResult;
 }
 
 /** What Grid draws of an opened day's date (backlog item 772). */
@@ -2871,6 +3129,7 @@ function renderDayBody(
   lastDay = false,
   fromPill = false,
   openDay?: (date: Date, button: HTMLElement) => void,
+  ofLane?: ReadonlyArray<LaneRender.LaneOfEvent>,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2960,6 +3219,7 @@ function renderDayBody(
                   dayLabelId,
                   nowMin,
                   lane,
+                  lane && ofLane?.[lanes.findIndex(({ key }) => key === lane.key)],
                 )
               : nothing;
           },

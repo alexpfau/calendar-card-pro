@@ -62,6 +62,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'profile',
     queries: ['conditions', 'specific users'],
   },
+  // School breaks and holidays are what it is for, and its label names neither.
+  'entity.day_tint.aliases': {
+    field: 'day_tint',
+    scope: 'calendar',
+    queries: ['school holidays', 'day tint', 'highlight days'],
+  },
   // The words for what the switch does, which its label, one adjective, leaves out.
   'entity.private.aliases': {
     field: 'private',
@@ -125,6 +131,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'event_type.aliases': { field: 'event_type', scope: 'card', queries: ['all-day events'] },
   'lanes.aliases': { field: 'lanes', scope: 'card', queries: ['column per person', 'swimlanes'] },
+  'column.arrange.aliases': {
+    field: 'arrange',
+    scope: 'card',
+    queries: ['second row', 'whole week'],
+  },
   'list.columns.aliases': {
     field: 'columns',
     scope: 'card',

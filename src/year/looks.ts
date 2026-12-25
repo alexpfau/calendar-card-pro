@@ -8,8 +8,14 @@ import { yearFaces } from './faces';
 import type { CalendarEventData, Config, EntityConfig, Hass } from '../config/types';
 import { resolveAvatar } from '../rendering/avatar';
 import type { AvatarData } from '../todos/avatar';
+import { getTranslations } from '../translations/localize';
+import { calendarName } from '../utils/calendar-names';
 import { entityColors } from '../utils/entity-colors';
-import { getEntityAccentColorWithOpacity, resolveEntityLabel } from '../utils/events';
+import {
+  calendarEntityIds,
+  getEntityAccentColorWithOpacity,
+  resolveEntityLabel,
+} from '../utils/events';
 import { isGlyphLabel, resolveLabelType } from '../utils/helpers';
 
 /** How an event looks. */
@@ -19,6 +25,8 @@ export interface EventLook {
   readonly faces: ReadonlyArray<AvatarData>;
   /** What stands for it where it repeats: its calendar's own icon, else its first face. */
   readonly icon: AvatarData;
+  /** Its calendar by name, or each of them; '' on a card with one calendar alone. */
+  readonly whose: string;
 }
 
 /** The looks of one draw. */
@@ -69,14 +77,10 @@ export class YearLooks {
     const config = this._config;
     const hass = this._hass;
     const id = event._entityId;
-    const color = getEntityAccentColorWithOpacity(
-      id,
-      config,
-      undefined,
-      event,
-      entityColors(),
-      hass,
-    );
+    // Shared by two calendars or more it has the color for that, where the card names one.
+    const shared = (event._mergedFrom?.length ?? 0) > 1 ? config.duplicate_accent_color : undefined;
+    const color =
+      shared || getEntityAccentColorWithOpacity(id, config, undefined, event, entityColors(), hass);
     const faces = yearFaces(event, color, config, this._language, hass);
     const label = resolveEntityLabel(id, config, event, hass);
     const type = label && resolveLabelType(label, event._matchedConfig?.label_type);
@@ -84,6 +88,13 @@ export class YearLooks {
     const own = isPicture
       ? resolveAvatar({ name: faces[0].name, avatar: label, color }, hass, this._language)
       : undefined;
-    return { color, faces, icon: own ?? faces[0] };
+    return { color, faces, icon: own ?? faces[0], whose: this._whose(event) };
+  }
+
+  private _whose({ _entityId, _mergedFrom }: CalendarEventData): string {
+    if (calendarEntityIds(this._config.entities).length < 2) return '';
+    const ids = _mergedFrom?.map(({ entityId }) => entityId) ?? [_entityId ?? ''];
+    const names = ids.filter(Boolean).map((id) => calendarName(id, this._config, this._hass));
+    return [...new Set(names)].join(getTranslations(this._language).separator);
   }
 }

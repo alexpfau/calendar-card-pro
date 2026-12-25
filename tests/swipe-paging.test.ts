@@ -1239,7 +1239,7 @@ describe('what a card that swipes declares to the browser', () => {
           'ha-card.swipe-head',
           'ha-card.swipe-head .grid-head',
           'ha-card.swipe-head .grid-head *',
-          'ha-card.swipe-head .grid-allday-row *',
+          'ha-card.swipe-head .grid-allday-row:not(:has(.grid-band-lanes)) *',
         ],
         declarations,
       },
@@ -1992,12 +1992,12 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       await settle(card);
       card.hass = hass();
       await settle(card);
-      // A new width that still scrolls the lanes redraws them, and keeps the scroll too.
+      // Words in place of the switcher's pictograms draw the card again, and keep the scroll too.
       const updated = vi.spyOn(
         Object.getPrototypeOf(card) as { updated(changed: Map<PropertyKey, unknown>): void },
         'updated',
       );
-      await measure(card, 240);
+      await measure(card, 330);
       expect(updated).toHaveBeenCalled();
       updated.mockRestore();
       expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);

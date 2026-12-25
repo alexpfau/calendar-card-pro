@@ -2,7 +2,9 @@
 
 import { css } from 'lit';
 
+import { datesStyles } from './dates-styles';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 
 export const yearStyles = css`
   /* The room at the card's start that a month takes too: nothing hangs before Year's days. */
@@ -80,6 +82,29 @@ export const yearStyles = css`
     border-bottom: 1px solid var(--divider-color);
   }
 
+  /* A month's name opens the month: a button as tall as a finger needs, on the room it had. */
+  .year-month-name {
+    align-self: start;
+    max-width: 100%;
+    min-height: 24px;
+    margin: 0;
+    margin-block: calc((1.15em - 24px) / 2);
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .year-month-name > b {
+    display: block;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
   /* It stays in sight under the dates while a month of many trips passes. */
   .year-name {
     position: sticky;
@@ -102,7 +127,12 @@ export const yearStyles = css`
     white-space: nowrap;
   }
 
+  .year-name > span > .year-unnamed {
+    margin-inline-start: calc(3px * var(--year-scale, 1));
+  }
+
   .year-name > span {
+    white-space: nowrap;
     color: var(--secondary-text-color);
     font-size: calc(11px * var(--year-scale, 1));
   }
@@ -110,6 +140,34 @@ export const yearStyles = css`
   .year-day {
     position: relative;
     min-width: 0;
+    scroll-margin-block: var(--year-dates) 32px;
+    cursor: pointer;
+  }
+
+  .year-month-name {
+    scroll-margin-block: var(--year-dates) 32px;
+  }
+
+  .year-day:focus,
+  .year-month-name:focus {
+    outline: none;
+  }
+
+  .year-day:focus-visible,
+  .year-month-name:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .year-day[data-add-pressed] {
+    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
+  }
+
+  @media (hover: hover) {
+    .year-day:hover,
+    .year-month-name:hover {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
   }
 
   .year-day.weekend::before,
@@ -135,7 +193,7 @@ export const yearStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: var(--year-beside, 1px);
     height: var(--year-weekday);
   }
 
@@ -158,6 +216,11 @@ export const yearStyles = css`
     justify-content: center;
   }
 
+  /* Until their shapes are here (icons.ts). */
+  .year-planner[data-icons='waiting'] .year-icons {
+    visibility: hidden;
+  }
+
   .year-items > .year-icons {
     position: absolute;
     top: calc(var(--year-weekday) + var(--year-icons));
@@ -177,10 +240,27 @@ export const yearStyles = css`
     pointer-events: none;
   }
 
+  .year-items > i,
   .year-items > span {
     position: absolute;
     box-sizing: border-box;
     white-space: nowrap;
+  }
+
+  /* What stands across days is pressed where it stands; the icons are their day's. */
+  .year-items > span:not(.year-icons) {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) {
+    .year-items > .year-bar.opens:hover {
+      filter: brightness(0.96);
+    }
+
+    .year.dark .year-items > .year-bar.opens:hover {
+      filter: brightness(1.15);
+    }
   }
 
   .year .over {
@@ -272,6 +352,79 @@ export const yearStyles = css`
     }
   }
 
+  /* Days a calendar shades: behind them, so a weekend, today, a press and the focus ring paint over
+     it, and over the card. Its line is a border, which forced colors keep. */
+  .year-month {
+    isolation: isolate;
+  }
+
+  .year-items > .year-wash {
+    inset-block-start: 0;
+    z-index: -1;
+    border-block-end: var(--year-line, 0) solid var(--primary-text-color);
+  }
+
+  .year-items > .year-wash-name {
+    --ccp-avatar-size: var(--year-bar-face);
+    display: flex;
+    align-items: center;
+    gap: calc(5px * var(--year-scale, 1));
+    height: var(--year-bar);
+    color: var(--primary-text-color);
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .year-items > .year-wash {
+      background-color: color-mix(in srgb, var(--year-color) var(--year-wash), transparent);
+      border-color: color-mix(in srgb, var(--year-color) 35%, var(--primary-text-color));
+    }
+
+    /* Gray words on a wash take more of the text's color, and all of it over two. */
+    .year-day.washed .year-weekday,
+    .year-items > .year-repeat.washed {
+      color: color-mix(in srgb, var(--secondary-text-color) 40%, var(--primary-text-color));
+    }
+
+    .year-day.washed.twice .year-weekday,
+    .year-items > .year-repeat.washed.twice {
+      color: var(--primary-text-color);
+    }
+
+    .year-items > .year-wash.shared {
+      border-color: color-mix(in srgb, var(--year-color) 30%, var(--primary-text-color));
+    }
+
+    .year-items > .year-wash-name:not(.shared) {
+      color: color-mix(in srgb, var(--year-color) 25%, var(--primary-text-color));
+    }
+  }
+
+  /* What is over: its wash is fainter, its faces step back, and its words and line only as far as
+     they are still read. */
+  .year-items > .year-wash.over,
+  .year-items > .year-wash-name.over,
+  .year-items > .year-repeat.washed.over {
+    opacity: 0.85;
+  }
+
+  .year-wash-name.over > .year-faces {
+    opacity: 0.6;
+  }
+
+  .year-items > .year-wash-name.beside {
+    top: calc(var(--year-weekday) + var(--year-icons));
+    height: var(--year-marks);
+  }
+
+  /* Shaded days without room for their name are counted under the month's. */
+  .year-name .year-unnamed {
+    align-self: start;
+    padding: 1px calc(4px * var(--year-scale, 1));
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.16);
+    cursor: pointer;
+  }
+
   /* Its end is square, with an arrow, where it goes on in another month. */
   .year-bar.before {
     border-start-start-radius: 0;
@@ -352,8 +505,7 @@ export const yearStyles = css`
     pointer-events: none;
   }
 
-  .year-says > span,
-  .year-narrow {
+  .year-says > span {
     color: var(--secondary-text-color);
     font-size: var(--calendar-card-font-size-event);
     line-height: 1.4;
@@ -369,8 +521,5 @@ export const yearStyles = css`
     box-shadow: 0 0 0 1px var(--divider-color);
   }
 
-  .year-narrow {
-    margin: 0;
-    padding: 32px 16px;
-  }
+  ${datesStyles}
 `;

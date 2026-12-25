@@ -436,10 +436,11 @@ function analyze(root: Element, declarations: readonly Declaration[], label: str
   const boxes: Box[] = [];
   const reached = new Set<string>();
   const ownBox = new Map<Element, Box>();
-  const prepared = declarations.map((declaration) => {
+  const prepared = declarations.map((declaration, at) => {
     const pseudo = PSEUDO_ELEMENT.exec(declaration.selector);
     const origin = pseudo ? declaration.selector.slice(0, pseudo.index) : declaration.selector;
     return {
+      at,
       declaration,
       origin,
       pseudo: pseudo ? pseudo[1].toLowerCase() : null,
@@ -447,13 +448,21 @@ function analyze(root: Element, declarations: readonly Declaration[], label: str
     };
   });
 
+  // By what the subject must carry, so an element meets only the declarations it may match.
+  const byKey = new Map<string, typeof prepared>();
+  for (const each of prepared) {
+    const key = each.className !== undefined ? `.${each.className}` : (each.type ?? '*');
+    byKey.set(key, [...(byKey.get(key) ?? []), each]);
+  }
+
   for (const element of root.querySelectorAll('*')) {
+    const keys = ['*', element.localName, ...[...element.classList].map((name) => `.${name}`)];
+    const near = [...new Set(keys)].flatMap((key) => byKey.get(key) ?? []);
     const candidates = new Map<string | null, Candidate[]>();
     const push = (pseudo: string | null, candidate: Candidate) =>
       candidates.set(pseudo, [...(candidates.get(pseudo) ?? []), candidate]);
 
-    for (const { declaration, origin, pseudo, className, type } of prepared) {
-      if (className !== undefined && !element.classList.contains(className)) continue;
+    for (const { declaration, origin, pseudo, type } of near.sort((a, b) => a.at - b.at)) {
       if (type !== undefined && element.localName !== type) continue;
       let matches: boolean;
       try {
@@ -777,6 +786,13 @@ const RUNTIME_STATES: Array<{
     },
   },
   {
+    name: 'a Summary’s dates above their items',
+    applies: (_view, variant) => variant === "Agenda's Summary",
+    apply: (root) => {
+      for (const day of root.querySelectorAll('.summary-day')) day.setAttribute('data-stacked', '');
+    },
+  },
+  {
     name: 'titles scrolling',
     applies: (_view, variant) => variant === 'scrolling titles',
     apply: (root) => {
@@ -882,10 +898,21 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
           undefined,
           false,
           false,
-          [],
+          heads,
           undefined,
           0,
           opened ? { headed: true, note: html`<div class="day-empty">No events</div>` } : undefined,
+          false,
+          heads.length > 0
+            ? {
+                of: heads.map(LaneRender.laneOfEvent),
+                head: (index) =>
+                  LaneRender.renderGridLaneHeader(
+                    heads[index],
+                    html`<span class="lane-note">Nothing scheduled</span>`,
+                  ),
+              }
+            : undefined,
         )
       : view === 'column'
         ? Render.renderColumnGroupedEvents(
@@ -1421,12 +1448,14 @@ describe('every piece of text is sized by its own option', () => {
       'label-name in now-next-what': ['now_next_font_size'],
       'summary-more in now-next-item': ['now_next_font_size'],
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
-      // initial where it has none, and its name, all in the weekday names' size.
-      'calendar-label in lane-label': ['weekday_font_size'],
+      // initial where it has none, and its name, all in the weekday names' size; under Grid's
+      // dates in the events', the words for a lane that holds nothing with them.
+      'calendar-label in lane-label': ['event_font_size', 'weekday_font_size'],
       // A calendar's label leading a Grid banner's or a Month bar's title, in the title's size.
       'calendar-label in grid-banner-label': ['event_font_size', 'month.cell_event_font_size'],
-      'lane-initial in lane-label': ['weekday_font_size'],
-      'lane-name in lane-header': ['weekday_font_size'],
+      'lane-initial in lane-label': ['event_font_size', 'weekday_font_size'],
+      'lane-name in lane-header': ['event_font_size', 'weekday_font_size'],
+      'lane-note in lane-header': ['event_font_size'],
       'calendar-label in summary': ['event_font_size'],
       // A row of the menu the configuration's own buttons fold into, its name in words: a
       // control, at Home Assistant's control size, which the menu sets for itself as the filter's

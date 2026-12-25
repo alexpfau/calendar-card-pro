@@ -30,12 +30,15 @@ import {
   type START_OF,
   monthModeOf,
   otherLines,
+  seenIn,
   unopenedStart,
   yamlLine,
 } from './layout-lines';
+import { stateIn } from './one-mode';
 import type { PageId } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
 import { OWNER } from './profiles';
+import { saysForecast } from './reset';
 import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
 import { labelShape, listFormData, listRows } from './todo-list';
@@ -90,6 +93,8 @@ export interface AuditLine {
    * no page writes. Read here and beside its setting on Month's pages, and removed in both places.
    */
   readonly forMode?: MonthMode;
+  /** Of a mode's line: another of the same setting decides, as a fixed height does over a maximum. */
+  readonly behind?: true;
   /**
    * A key its profile holds, written on a calendar or a list in YAML, which the card ignores there
    * (DESIGN A28): flagged, with Remove and the way to the profile's page.
@@ -310,6 +315,15 @@ function planCtx(ctx: AuditCtx, workspace: EditorWorkspace): PlanCtx {
   };
 }
 
+/** Whether a field only says which value is kept, as Card Height's Fixed does, and none itself. */
+function isChoice(id: FieldId): boolean {
+  const appearance = appearanceOf(id);
+  return (
+    isSyntheticKey(parseFieldId(id).name) &&
+    !(typeof appearance === 'object' && 'with' in appearance)
+  );
+}
+
 /**
  * A stored line with the field that writes it: of the fields writing its option, one drawn here,
  * then the one named after it, then the value rather than its mode (Start Date's fixed date, not
@@ -336,7 +350,7 @@ function ownedLine(
     const { name } = parseFieldId(id);
     const appearance = appearanceOf(id) ?? 'add';
     // A mode's value outranks the mode, which only says which value is kept.
-    const mode = isSyntheticKey(name) && !(typeof appearance === 'object' && 'with' in appearance);
+    const mode = isChoice(id);
     // A field drawn here outranks one named after the option: a value its mode leaves undrawn
     // (a calendar's color while it follows Home Assistant) writes nothing.
     const at =
@@ -367,18 +381,35 @@ function ownedLine(
  */
 export function monthModeLines(ctx: AuditCtx): AuditLine[] {
   const lines: AuditLine[] = [];
-  let pctx: PlanCtx | undefined;
+  // Each mode's lines are judged as its own page draws them.
+  const judged = new Map<MonthMode, PlanCtx>();
+  const contextOf = (mode: MonthMode): PlanCtx => {
+    let known = judged.get(mode);
+    if (known === undefined) {
+      const place = { layout: 'month', mode } as const;
+      const { config } = stateIn({ config: ctx.config as Types.Config, pending: {} }, place);
+      known = { ...planCtx({ ...ctx, config, raw: seenIn(ctx.raw, place) }, 'month'), place };
+      judged.set(mode, known);
+    }
+    return known;
+  };
   for (const { path, value } of otherLines(ctx.raw)) {
     const mode = monthModeOf(path) as MonthMode | undefined;
     if (mode === undefined) continue;
     const map = ownersIn('month');
     const walk = (at: ReadonlyArray<string>, held: unknown): void => {
       if (!listed(held)) return;
-      const ids = map.get(['month', ...at.slice(3)].join('.'));
+      const option = at.slice(3).join('.');
+      // An empty forecast is none, which Show the Forecast says.
+      const ids = map.get(
+        option === 'weather' && !saysForecast(held) ? 'month.weather.position' : `month.${option}`,
+      );
       const line = { path: at, text: yamlLine(ctx.raw, at).join('.'), value: held };
       if (ids?.length) {
-        const { field } = ownedLine(at, line.text, held, ids, (pctx ??= planCtx(ctx, 'month')));
-        lines.push({ ...line, field, forMode: mode });
+        const { field, inactive } = ownedLine(at, line.text, held, ids, contextOf(mode));
+        // Its choice answers for a value none of its controls draws: another line decides.
+        const behind = isChoice(field!) && ids.some((id) => !isChoice(id));
+        lines.push({ ...line, field, inactive, forMode: mode, ...(behind && { behind }) });
       } else if (isConfigBlock(held) && Object.keys(held).length > 0) {
         for (const [key, inner] of Object.entries(held)) walk([...at, key], inner);
       } else lines.push(line);

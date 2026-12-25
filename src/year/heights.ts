@@ -21,6 +21,8 @@ export interface PlannerSize {
   readonly face: number;
   readonly barFace: number;
   readonly bar: number;
+  /** The line under days a calendar shades, for which every bar leaves room; 0 without any. */
+  readonly foot: number;
   /** The titles' text and the weekdays'. */
   readonly title: number;
   readonly letters: number;
@@ -40,6 +42,7 @@ const size = (
   face,
   barFace,
   bar,
+  foot: 0,
   title,
   letters,
 });
@@ -62,6 +65,12 @@ const WITH_ICONS: ReadonlyArray<PlannerSize> = [
   size(57, [12, 14, 16, 14], [16, 12, 13], [12, 10]),
   SMALLEST,
 ];
+
+/** The same size with a line at the foot, which no bar covers: what is under a bar, else some of it. */
+const withFoot = (each: PlannerSize): PlannerSize => {
+  const foot = Math.min(3, Math.max(2, each.bars - each.bar));
+  return { ...each, foot, bar: Math.min(each.bar, each.bars - foot) };
+};
 
 /** The dates over the months. */
 const DATES = 24;
@@ -86,6 +95,8 @@ export interface HeightsAsk {
   readonly maxRows: number;
   /** Whether what repeats needs a line under the weekday. A month is as high either way. */
   readonly iconLine?: boolean;
+  /** Whether a calendar shades days, which takes a line at every month's foot. */
+  readonly tinted?: boolean;
 }
 
 /** What was decided, in whole pixels. */
@@ -112,6 +123,7 @@ export function plannerHeights({
   rows,
   maxRows,
   iconLine,
+  tinted,
 }: HeightsAsk): PlannerHeights {
   const at = (px: number) => Math.round(px * scale);
   const sized = (each: PlannerSize) =>
@@ -120,7 +132,8 @@ export function plannerHeights({
     ) as unknown as PlannerSize;
   const dates = at(DATES);
   const free = room === null ? Infinity : room - dates;
-  const sizes = (iconLine ? WITH_ICONS : SIZES).map(sized);
+  const own = iconLine ? WITH_ICONS : SIZES;
+  const sizes = (tinted ? own.map(withFoot) : own).map(sized);
   const fits = sizes.find(({ month }) => month * rows.length <= free);
   const drawnAt = fits ?? sizes[0];
   const drawn = (cap: number) =>

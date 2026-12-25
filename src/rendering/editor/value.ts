@@ -15,6 +15,7 @@ import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay
 import * as Types from '../../config/types';
 import { WEEKS_SHOWN } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
 import { columnsLimit } from '../../utils/list-columns';
@@ -195,6 +196,7 @@ function stripBlock(
       continue;
     }
     if (ViewConfig.inheritsInView(key, value)) continue;
+    if (key === 'arrange' && value === ONE_ROW) continue;
     if (key === 'weather' && Helpers.isConfigBlock(value)) {
       const kept = stripLayoutWeather(config, view, value, authored);
       if (kept !== undefined) result[key] = kept;
@@ -328,7 +330,9 @@ function stripLayoutWeather(
   const held = Helpers.isConfigBlock(authored) ? authored.weather : undefined;
   if (Object.keys(weather).length === 0) return undefined;
   const shared = sharedWeather(config, view);
-  if (shared !== undefined && !Helpers.isConfigBlock(held)) {
+  // An empty line of its own already keeps the shared forecast out, so none of it comes along.
+  const inherits = !Helpers.isConfigBlock(authored) || !Helpers.hasOwn(authored, 'weather');
+  if (shared !== undefined && inherits) {
     const whole = Config.mergeConfig(shared, weather);
     return deepEqual(whole, shared) ? undefined : whole;
   }
@@ -368,6 +372,9 @@ function sharedWeather(
 /** What the form calls one column where no line says so, and viewers may turn columns on. */
 const NO_COLUMNS = 'one';
 
+/** How Day Cards arrange their days where no line says. */
+const ONE_ROW: Types.DayCardsArrange = 'strip';
+
 /** List's `columns` as it is written: `auto`, or a number. */
 function columnsWritten(value: string): unknown {
   const most = columnsLimit(value);
@@ -391,6 +398,21 @@ const BLOCK_STRIPPERS: Readonly<
   grid: stripTimeGridDefaults,
   month: stripMonthDefaults,
 };
+
+/**
+ * A layout's block as it is stored after a change to it: the lines the YAML holds, and of the
+ * changed ones those its save keeps ({@link toStoredConfig}).
+ *
+ * @param config - Merged configuration, the block in it
+ * @param view - The layout
+ * @param authored - The block as the YAML holds it
+ * @returns The block to store, or `undefined` for none
+ */
+export const storedBlock = (
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
+  authored?: unknown,
+): Record<string, unknown> | undefined => BLOCK_STRIPPERS[view](config, authored);
 
 /**
  * Removes the config keys that v3.0.0 deleted from the runtime.
@@ -457,7 +479,7 @@ function retainDayLineValues(
   // What the line brought before this edit, which the editor showed: judged from the edit's own
   // values, a tint turned off would leave the gap it brought written.
   const before = authored ?? {};
-  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(before, {
+  const brought: Readonly<Record<string, unknown>> = LayoutLines.lineDefaultsOf(before, {
     ...Config.DEFAULT_CONFIG,
     ...before,
   } as Types.Config);
@@ -514,7 +536,8 @@ export function toStoredConfig(
   const blocks = ViewConfig.VIEWS.flatMap((view) => {
     const blockKey = ViewConfig.viewBlockFor(view)?.blockKey;
     if (blockKey === undefined) return [];
-    const block = BLOCK_STRIPPERS[view](config, authored?.[blockKey]);
+    const before = authored && LayoutLines.writtenBefore(asRaw(config), authored, view);
+    const block = BLOCK_STRIPPERS[view](config, before);
     delete draft[blockKey];
     return [[blockKey, block] as const];
   });
@@ -723,6 +746,7 @@ export function columnFormBlock(config: Readonly<Types.Config>): Record<string, 
       ]),
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config),
+    arrange: ONE_ROW,
     ...(config.column ?? {}),
     ...shownFloor(config, config.column, 'column'),
   };
@@ -876,11 +900,9 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
       }
       // The layouts the switcher offers, the starting one always among them, as its chips show.
       if (key === 'view_switcher_layouts') {
+        const start = LayoutLines.startsInYear(asRaw(config)) ? 'year' : config.view;
         const named = toolbar.switcherViews as ReadonlyArray<Types.EffectiveView>;
-        return [
-          key,
-          ViewConfig.VIEWS.filter((view) => view === config.view || named.includes(view)),
-        ];
+        return [key, DRAWN_VIEWS.filter((view) => view === start || named.includes(view))];
       }
       // Whether it is set or follows the switcher, which its chip works out (`chips.ts`): resolved,
       // a press on View Switcher would write it.
@@ -906,7 +928,7 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
  *
  * On a card with lists the sidebar button's `todos` is minimized against its default in
  * `TODO_DEFAULTS`, and a written `view_switcher_layouts` without `todos` is never minimized away,
- * even where it equals the four layouts or is empty: there it says the switcher offers no To-dos,
+ * even where it names every layout or is empty: there it says the switcher offers no To-dos,
  * where leaving it out would offer it (spec §8.1, §18.5).
  *
  * @param config - Merged configuration, defaults already applied
@@ -940,7 +962,10 @@ export function stripToolbarDefaults(
       key === 'view_switcher_layouts' &&
       Array.isArray(value) &&
       !value.includes('todos');
-    if (!saysNoTodos && deepEqual(defaults[key], value) && !holdsLine(authored, key, value)) {
+    const kept =
+      saysNoTodos ||
+      (key === 'view_switcher_layouts' && LayoutLines.namesUnknownLayout(asRaw(config)));
+    if (!kept && deepEqual(defaults[key], value) && !holdsLine(authored, key, value)) {
       continue;
     }
     result[key] = value;
@@ -1065,7 +1090,7 @@ export function overlayFormBlock(config: Readonly<Types.Config>): Record<string,
 function overlayToolbarFormValue(key: string, value: unknown, opens: Types.EffectiveView): unknown {
   if (key === 'legend' && value === false) return LEGEND_OFF;
   if (key === 'view_switcher_layouts' && Array.isArray(value)) {
-    return ViewConfig.VIEWS.filter((view) => view === opens || value.includes(view));
+    return DRAWN_VIEWS.filter((view) => view === opens || value.includes(view));
   }
   return value;
 }
@@ -1089,10 +1114,13 @@ function stripOverlayToolbar(
 ): Record<string, unknown> {
   const kept: Record<string, unknown> = { ...toolbar };
   const overlay = config.overlay as Record<string, unknown>;
-  const opens = overlayView(config);
+  const opens = fullSizeToolbarConfig(config).view;
   for (const key of FULL_SIZE_TOOLBAR_KEYS) {
     const value = kept[key];
     if (value === undefined || holdsLine(authored, key, value)) continue;
+    if (key === 'view_switcher_layouts' && LayoutLines.namesUnknownLayout(asRaw(config), true)) {
+      continue;
+    }
     const without: Record<string, unknown> = { ...toolbar };
     delete without[key];
     const inherited = fullSizeToolbarForm({

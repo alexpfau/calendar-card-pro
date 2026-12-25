@@ -64,7 +64,7 @@ do not fit.
 ::: warning Changed in v7
 v6 dropped columns down to two, then drew a list, so a card with
 [lanes](#a-row-per-profile) turned into a list on a phone. v7 drops them down to one, so that
-card shows today with a row per calendar. To keep v6's two, set `column.min_days_to_show: 2`; to
+card keeps its rows, and since v8 it shows two days there. To keep v6's two, set `column.min_days_to_show: 2`; to
 keep every day or draw a list, as before v6, set it to your `days_to_show`. A card without date
 navigation behaves as before. See
 [Columns Stay Columns on a Phone](/guide/upgrading#columns-stay-columns-on-a-phone).
@@ -111,6 +111,46 @@ narrower cards, at the cost of more wrapping.
 The list shows List's own `days_to_show`, not the column layout's; see
 [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
 
+## 📚 Two Rows of Days
+
+A week seldom fits side by side on a tablet. With `arrange: two_rows` the days that don't fit go into a
+second row, so the whole week stays in view without turning a page:
+
+```yaml
+config_version: 8
+view: agenda
+days_to_show: 7
+agenda:
+  mode: day_cards
+  day_cards:
+    arrange: two_rows
+```
+
+At 960 pixels, where one row has room for six days, that week stands in a row of four and one of three. A
+card with room for all seven draws one row.
+
+| Option                         | Type   | Default | Description                                                                                                           |
+| ------------------------------ | ------ | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `agenda → day_cards → arrange` | string | `strip` | `strip` keeps the days in one row. `two_rows` lets them take a second one where the first has no room for all of them |
+
+In the visual editor it is **Rows of Days**, on Day Cards' Size & Spacing under **Narrow Cards**.
+
+::: details More About Two Rows
+
+- **Only a card that grows with its events has them.** With a `card_height`, a `card_max_height`, a `height`
+  or a `max_height`, with a number of rows on a Sections dashboard and at full size, there is one row, which
+  scrolls.
+- **Asking for more days than two rows hold** pages through them: the arrows turn by both rows, and so
+  does the number of days in the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu.
+- **`min_days_to_show` counts the days of both rows.** Where they hold fewer, `min_days_fallback` decides
+  as it does for one row.
+- **With [lanes](#a-row-per-profile)** each row of days has its own names.
+- **A week that starts with the second row** has its [week number](/features/layout-appearance#week-numbers-in-column-view)
+  there, and its rule on the line between the two rows.
+  :::
+
+**→ [Column-Only Options in the configuration reference](/reference/configuration#column-only-options)** — `arrange`.
+
 ## ⚠️ When Even the Fewest Columns Will Not Fit
 
 `min_days_fallback` decides what happens at the very bottom. The default, `list`, gives up
@@ -127,7 +167,7 @@ Use `cramp` when the column layout matters more to you than seeing every day at 
 phone-width card, for example, where a week of readable columns to scroll through beats a long
 list. With `cramp` and no `min_days_to_show`, the card keeps every day and scrolls through them.
 
-- With [lanes](#a-row-per-profile), each row's name stays at the start while the days scroll.
+- With [lanes](#a-row-per-profile), each row's name stays in view while the days scroll.
 - The day headers stay at the top while the events scroll up, as they do on any column card.
 - On a touch screen a sideways swipe scrolls the days, and a fresh swipe past a settled scroll edge
   [turns the page](/features/header-toolbar#paging-through-dates). The arrows still page.
@@ -198,7 +238,8 @@ lanes: true
 ```
 
 The row's names take a narrow track before the first day, so a narrow card shows one column fewer
-a little sooner. See [Calendar Lanes](/features/lanes) for sharing a row between profiles, and
+a little sooner. On a phone, where that would leave one day, each name stands over its row instead and
+two days fit. See [Calendar Lanes](/features/lanes) for sharing a row between profiles, and
 for turning lanes on in some layouts only.
 
 ## 🎛️ Overriding Options in Column View

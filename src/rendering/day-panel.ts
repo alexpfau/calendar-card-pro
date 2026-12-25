@@ -242,6 +242,8 @@ export interface DayPanelStack {
 
 /** What the card hands the day panel, through Home Assistant's `show-dialog`. */
 export interface DayPanelParams {
+  /** The card that opens it (`utils/open-dialogs.ts`). */
+  opener?: Element;
   source: DayPanelSource;
   /** The day, named in full, as the panel opens (`DayPanelSource.title`). */
   title: string;
@@ -448,6 +450,10 @@ export class DayPanel extends Shell.PopoverShell {
   protected readonly _logName = 'Day panel';
 
   protected readonly _panelWidth = PANEL_WIDTH;
+
+  protected get _opener(): Element | undefined {
+    return this._params?.opener;
+  }
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;

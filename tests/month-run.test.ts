@@ -42,7 +42,8 @@ interface CardUnderTest extends HTMLElement {
   refreshEvents(afterWrite?: number): Promise<void>;
   requestUpdate(): void;
   updateComplete: Promise<boolean>;
-  readonly _pages: { readonly pageShown: string | null };
+  readonly _pages: { readonly pageShown: string | null; goToPage(page: null): void };
+  readonly _month: { monthToStart(): void };
 }
 
 const DAY = 86_400_000;
@@ -51,6 +52,8 @@ let widths: Array<(width: number) => void> = [];
 let asked: string[] = [];
 /** What every answer waits for. */
 let gate: Promise<void> | null = null;
+/** What is on in Ben's calendar. */
+let ben: unknown[] = [];
 /** Whether Home Assistant answers a request at all. */
 let answers = true;
 /** The Home Assistant a card is given, where a test has one of its own. */
@@ -81,7 +84,6 @@ const hass = (): Types.Hass =>
         state: 'off',
         attributes: { friendly_name: 'Anna' },
       },
-      // With nothing on.
       'calendar.ben': {
         entity_id: 'calendar.ben',
         state: 'off',
@@ -119,7 +121,7 @@ const hass = (): Types.Hass =>
     },
     localize: (key: string) => key,
     callApi: async (_method: string, path: string) => {
-      if (path.includes('calendar.ben')) return [];
+      if (path.includes('calendar.ben')) return ben;
       const params = new URL(path, 'http://ha').searchParams;
       const [start, end] = ['start', 'end'].map((each) => Date.parse(params.get(each)!));
       asked.push(new Date(start).toISOString().slice(0, 10));
@@ -172,6 +174,7 @@ beforeEach(() => {
   asked = [];
   gate = null;
   answers = true;
+  ben = [];
   given = undefined;
   pushes = undefined;
   dayPx = () => 100;
@@ -395,6 +398,23 @@ describe('a list read on past the month', () => {
     expect(list(card).scrollTop).toBe(at);
     expect(card._pages.pageShown).toBe('2026-10-01');
   });
+});
+
+it('goes back to its start day and weeks as `idle_return` brings the card home', async () => {
+  for (const day of ['2026-11-29', '2026-12-14']) {
+    document.body.replaceChildren();
+    const card = await mount();
+    await read(card, '2026-11-19', day);
+    await settle(card, REST);
+    expect(seen(card)[1]).toBe(day);
+    // As `_returnToStart` does; going home alone turns no page where the card is there.
+    card._pages.goToPage(null);
+    card._month.monthToStart();
+    card.requestUpdate();
+    await settle(card, REST);
+    expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-10-26']);
+    expect(list(card).scrollTop).toBe(dayOf(card, '2026-11-18').offsetTop);
+  }
 });
 
 it('slides the heading the way the reader goes, and leaves out the number of the week it opens on', async () => {
@@ -770,6 +790,21 @@ describe('a month held beside the page', () => {
     $(card, '.fetch-error-retry').click();
     await settle(card, 2_000);
     expect(words(dayOf(card, '2026-12-20'))).toContain('Swim 2026-12-20');
+  });
+
+  it('shades the days of its calendars that do', async () => {
+    ben = [{ summary: 'Break', start: { date: '2026-12-22' }, end: { date: '2027-01-04' } }];
+    const card = await mount({}, 900, {
+      profiles: [
+        CONFIG.profiles[0],
+        { id: 'ben', name: 'Ben', calendars: [{ entity: 'calendar.ben', day_tint: true }] },
+      ],
+    });
+    scroll(card, '2026-11-19');
+    await settle(card, REST);
+    const shaded = cells(card).filter((cell) => cell.parentElement!.querySelector('.month-tint'));
+    // The weeks of the 21st and the 28th.
+    expect([keyOf(shaded[0]), shaded.length]).toEqual(['2026-12-21', 14]);
   });
 
   it('dims what is over by now', async () => {

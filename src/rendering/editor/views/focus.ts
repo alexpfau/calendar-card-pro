@@ -183,6 +183,21 @@ export function focusTextBoxSoon(wrapper: HTMLElement): void {
 }
 
 /**
+ * How much of what scrolls the editor the bar saying which mode is edited covers, for an element
+ * under it: the bar stays at the top while the page scrolls.
+ *
+ * @param element - What is brought into view
+ * @returns The height, 0 where no bar stands above it
+ */
+function underBar(element: Element): number {
+  const root = element.getRootNode() as Document | ShadowRoot;
+  const bar = root.querySelector('.mode-bar');
+  if (bar === null) return 0;
+  const follows = bar.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING;
+  return follows && !bar.contains(element) ? bar.getBoundingClientRect().height + 8 : 0;
+}
+
+/**
  * Scrolls the editor so an element sits at the top of what scrolls it, by arithmetic rather
  * than `scrollIntoView`, which would scroll every ancestor, Home Assistant's dialog included.
  *
@@ -195,7 +210,7 @@ export function scrollToTop(editor: Element, element: Element): void {
   // The document's own scroller measures from the viewport, which its rectangle does not.
   const top =
     container === editor.ownerDocument.scrollingElement ? 0 : container.getBoundingClientRect().top;
-  container.scrollTop += element.getBoundingClientRect().top - top;
+  container.scrollTop += element.getBoundingClientRect().top - top - underBar(element);
 }
 
 /**
@@ -245,9 +260,12 @@ export function keepInView(editor: Element, element: Element): void {
   const top =
     container === editor.ownerDocument.scrollingElement ? 0 : container.getBoundingClientRect().top;
   const bottom = top + container.clientHeight;
+  const start = top + underBar(element);
   const box = element.getBoundingClientRect();
-  if (box.top < top) container.scrollTop += box.top - top;
-  else if (box.bottom > bottom) container.scrollTop += Math.min(box.bottom - bottom, box.top - top);
+  if (box.top < start) container.scrollTop += box.top - start;
+  else if (box.bottom > bottom) {
+    container.scrollTop += Math.min(box.bottom - bottom, box.top - start);
+  }
 }
 
 /**

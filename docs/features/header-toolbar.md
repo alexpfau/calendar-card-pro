@@ -186,8 +186,9 @@ does nothing, and the card shows the days it opens with.
 
 ## 🔀 Switching Between Layouts
 
-The view switcher lets each device show the card as Agenda, Grid or Month without editing it, so a
-wall tablet can show Grid while a phone keeps Agenda. Agenda is List, its Summary or Day Cards, the
+The view switcher lets each device show the card as Agenda, Grid, Month or
+[Year](/features/year-view) without editing it, so a wall tablet can show Grid while a phone keeps
+Agenda. Agenda is List, its Summary or Day Cards, the
 Columns layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The
 switcher comes with the toolbar, wherever the card offers more than one layout.
 
@@ -195,14 +196,21 @@ switcher comes with the toolbar, wherever the card offers more than one layout.
 
 Each press redraws the same two days: as Columns, then as List, then as Grid again.
 
-It offers every layout by default. `view_switcher_layouts` offers those it names, and the layout in
-`view` always, whether the list names it or not; `list` and `column` both come under Agenda:
+It offers every layout by default. `view_switcher_layouts` offers those it names, from `list`,
+`column`, `grid`, `month` and `year`, and the layout in `view` always, whether the list names it or
+not; `list` and `column` both come under Agenda:
 
 ```yaml
 toolbar:
   show: true
   view_switcher_layouts: [list, grid]
 ```
+
+::: warning Changed In v8
+The switcher now offers Year too, on every card that doesn't name its layouts itself. Nothing of a
+year loads until someone opens it. To leave Year out, name the others; see
+[The View Switcher Offers Year](/guide/upgrading#the-view-switcher-offers-year).
+:::
 
 ::: warning Changed In v6
 The switcher now offers Month too. A card that can switch to Month loads its six weeks as well as
@@ -278,7 +286,8 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 - **Resizing the card counts as a change.** Even resizing it in a sections dashboard returns every
   device to `view`; see [What the Card Keeps](/features/performance#what-the-card-keeps).
 - **A layout left out is also left out of what the card loads,** so leaving `month` out keeps the
-  card's load to its own days. A list that comes to one layout, or none, draws no switcher.
+  card's load to its own days. Year asks for its events only once it is opened, so offering it costs
+  nothing. A list that comes to one layout, or none, draws no switcher.
   `view_switcher: false` turns the switcher off and keeps the list for when it is turned back on.
 - **In the editor's checkboxes** the starting layout's stays checked, and so does the last other
   one. Making the one other layout the list names the one the card opens in adds the layout it
@@ -822,7 +831,8 @@ dimmed where it is the top row's only control, and appears the moment something 
 a glance at the card says whether someone left it on a choice of their own. It is drawn only on a card with something it could undo: the date
 navigation, the view switcher, the calendar filter, or an `expand` action.
 
-The card never goes back by itself. A layout and hidden calendars stay until someone presses the
+The card never goes back by itself, except where you ask for it with
+[`idle_return`](#returning-to-the-start-by-itself). A layout and hidden calendars stay until someone presses the
 button, also when [the card is edited](#what-each-device-remembers), and a page until then, an edit
 or a reload. A press forgets what the device
 remembered, its layout and its hidden calendars, on that device only, and loads nothing again
@@ -851,6 +861,81 @@ English. Nothing else in the toolbar changes.
 ::: tip Nothing Resets While You Edit
 In the card editor's preview, and on a dashboard in edit mode, the button is hidden and does
 nothing. What each device remembers is kept for when editing ends.
+:::
+
+## 🏠 Returning to the Start by Itself
+
+A wall tablet can go back to how you set it up once nobody has touched the card for a while, so
+whoever comes next finds today, in the layout you chose, with everybody shown. Name the minutes and
+the devices it is for:
+
+```yaml
+type: custom:calendar-card-pro
+title: Family
+entities:
+  - calendar.family
+toolbar:
+  show: true
+idle_return:
+  minutes: 5
+  devices: all
+```
+
+::: warning Name Your Devices
+`devices: all` includes the phones that show this card. Without `devices`, nothing goes back anywhere.
+:::
+
+| Option                  | Type                     | Default                    | Description                                                                   |
+| ----------------------- | ------------------------ | -------------------------- | ----------------------------------------------------------------------------- |
+| `idle_return → minutes` | number                   | -                          | Whole minutes without a touch, at least 1. Without it, nothing goes back      |
+| `idle_return → to`      | string or list           | `[view, today, calendars]` | What goes back: any of `view`, `today` and `calendars`                        |
+| `idle_return → devices` | `all` or conditions list | -                          | Every device, or those that meet all of the conditions. Without it, no device |
+
+- **`view`** brings back the layout, how it is drawn, the days or weeks it shows, the lanes and
+  columns, and the sidebar as they start. It closes an opened day and folds a compact card. What was
+  chosen in [full size](#opening-the-card-full-size) goes too.
+- **`today`** goes back to the days the card opens with, as the home button does, and scrolls the card
+  to its start.
+- **`calendars`** shows the calendars as you set them up, those that
+  [start hidden](#starting-a-calendar-hidden) hidden again.
+- **A reload does the same,** on these devices alone. It is how people often clear a shared screen.
+
+To name only the wall, give it a Home Assistant login of its own and write a condition. `devices` takes
+Home Assistant's conditions, as a [profile's `visibility`](/features/people#who-sees-a-profile) does,
+and a device has to meet all of them:
+
+```yaml
+idle_return:
+  minutes: 5
+  devices:
+    - condition: user
+      users:
+        - 8a1c3f2e9b0d4c6a
+    - condition: screen
+      media_query: '(min-width: 1000px)'
+```
+
+A user means every device signed in as that user, a phone too, so the second condition narrows it to
+large screens.
+
+::: details When It Waits
+
+- **While somebody is there:** a finger on the screen, the keyboard's focus, or text typed and not
+  saved, for as long as it stands there. That holds in the card and in anything it opened.
+- **While something is open:** an event's details, a day, a menu or full size. After three times the
+  minutes, and 15 at least, it is closed first, a search with its words too.
+- **While the dashboard is being edited,** and in the card editor's preview.
+- **Until Home Assistant has answered** a condition only it can judge, such as a template. An answer that
+  comes after a reload has drawn the card counts the next time.
+
+:::
+
+::: details What Stays
+
+- The sidebar's width, the order of a list and whether the + adds an event or a to-do. The
+  [reset button](#resetting-the-card) clears those as well.
+- Everything on devices you didn't name, and on other cards.
+
 :::
 
 ## 🔘 Your Own Buttons

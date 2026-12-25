@@ -277,7 +277,7 @@ describe('what opens, and what is offered', () => {
     const starts = todos.kind === 'todo-only' || todos.startsOnTodos ? 'todos' : merged.view;
     return [starts, merged.view, switcherEntries(merged, todos).join(' ')];
   };
-  const ALL = 'list column grid month';
+  const ALL = 'list column grid month year';
   it.each<[string, Raw, string[]]>([
     ['nothing', ANNA, ['list', 'list', ALL]],
     ['Agenda in Day Cards', { ...ANNA, agenda: { mode: 'day_cards' } }, ['column', 'column', ALL]],
@@ -292,14 +292,10 @@ describe('what opens, and what is offered', () => {
     [
       'a mode outside the modes',
       { ...ANNA, agenda: { mode: 'list', modes: ['day_cards', 'summary'] } },
-      ['column', 'column', 'list column grid month'],
+      ['column', 'column', ALL],
     ],
     ['an empty list', { ...ANNA, view: 'month', views: [] }, ['month', 'month', '']],
-    [
-      'Year, offered where the card opens in it',
-      { ...ANNA, view: 'year' },
-      ['year', 'year', `${ALL} year`],
-    ],
+    ['Year', { ...ANNA, view: 'year' }, ['year', 'year', ALL]],
     ['lists', LISTS, ['list', 'list', `${ALL} todos`]],
     [
       'lists, and To-dos left out',

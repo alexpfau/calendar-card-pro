@@ -165,7 +165,7 @@ describe('getEntitySuggestion', () => {
     const { config: recipe } = starters()[2];
     // As the card reads it: its layouts in the views' blocks.
     const config = buildConfig(toRuntime(recipe) as Partial<Types.Config>);
-    expect(switcherOffers(config)).toEqual(['list', 'column', 'grid', 'month']);
+    expect(switcherOffers(config)).toEqual(['list', 'column', 'grid', 'month', 'year']);
     expect(resolveToolbar(config)).toMatchObject({
       show: true,
       navigation: true,

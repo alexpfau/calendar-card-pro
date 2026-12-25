@@ -6,11 +6,15 @@
 
 import type { TemplateResult } from 'lit';
 
+import type * as Activation from './activation';
+import { PANEL_HEIGHT } from './columns-fit';
 import * as Render from './render';
 import type * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
+import * as ViewConfig from '../config/view';
+import { drawnLength, roomHeight } from '../utils/events-room';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import type { EntryVerdicts } from '../utils/visibility';
@@ -23,6 +27,30 @@ export interface YearControllerHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   effectiveLanguage(): string;
+  eventsTappable(): boolean;
+  dayAddButtons(): Activation.DayAddButtons | undefined;
+  /** What the lists of a run of days hold, and what their to-dos say of themselves. */
+  countDays(
+    events: ReadonlyArray<Types.CalendarEventData>,
+    start: Date,
+    days: number,
+  ): { events: number; todos: number; name: string }[];
+  daysTodosSay(start: Date, days: number): string;
+  /** Whether every to-do list on the card has answered. */
+  todosIn(): boolean;
+  /** Lists events that had no room in a year, beside what stands for them. */
+  openEventsPanel(
+    events: () => Types.CalendarEventData[],
+    title: string,
+    from: Date,
+    anchor: HTMLElement,
+  ): void;
+  /** Goes to a month in Month, or undefined where viewers can't. */
+  monthOpener(): ((first: Date) => void) | undefined;
+  pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
+  setSpaceArmedOn(target: EventTarget | null): void;
+  holdsSectionsSlot(): boolean;
+  inPanelView(): boolean;
   /** What the calendar filter hides. */
   hiddenCalendars(): ReadonlySet<string>;
   /** Holds the card's first draw until the file is in. */
@@ -100,8 +128,20 @@ export class YearController {
       hass: () => this._host.safeHass(),
       language: () => this._host.effectiveLanguage(),
       viewer: () => ({ hidden: this._host.hiddenCalendars(), visibility: this._host.visibility() }),
+      eventsTappable: () => this._host.eventsTappable(),
+      dayButtons: () => this._host.dayAddButtons(),
       connected: () => this._host.isConnected(),
       headed: () => Config.resolveToolbar(this._host.config()).show,
+      counts: (events, start, days) => this._host.countDays(events, start, days),
+      todosIn: () => this._host.todosIn(),
+      todosSay: (start, days) => this._host.daysTodosSay(start, days),
+      rightToLeft: () => this._host.cardRightToLeft(),
+      enterDay: (day, cell) => this._host.pressMonthCell(day, cell, true),
+      armDay: (cell) => this._host.setSpaceArmedOn(cell),
+      listEvents: (events, title, from, anchor) =>
+        this._host.openEventsPanel(events, title, from, anchor),
+      turnYear: (by) => this.turnYear(by),
+      openMonth: () => this._host.monthOpener(),
       showCalendars: () => this._host.showEveryCalendar(),
       // Read off the card, which may be drawn before its observer has said a width.
       widthPx: () => this._host.calendarPx() || null,
@@ -127,6 +167,66 @@ export class YearController {
       language,
       hass,
     );
+  }
+
+  /** Whether the year is a list of dates here, for its mode or for want of width. */
+  get yearDrawsDates(): boolean {
+    return this._view?.drawsDates === true;
+  }
+
+  /**
+   * The most the card takes by itself while the year is a list of dates, which scrolls in it: a year
+   * of them is many screens long. Undefined where its height is given or its author's.
+   */
+  get yearMost(): string | undefined {
+    if (!this.yearDrawsDates || this._host.yearFills()) return undefined;
+    const config = this._host.config();
+    const size = ViewConfig.resolveCardSize(config, 'year');
+    if (size.max !== 'none' || config.max_height !== 'none') return undefined;
+    return drawnLength(roomHeight(size, Config.asksForToolbar(config)));
+  }
+
+  /** The card's height where the dashboard's panel gives it the screen, unless its author wrote one. */
+  get yearPanelHeight(): string | undefined {
+    if (!this._host.inPanelView() || this._host.holdsSectionsSlot()) return undefined;
+    const config = this._host.config();
+    const { height } = ViewConfig.resolveCardSize(config, 'year');
+    return height === 'auto' && config.height === 'auto' ? PANEL_HEIGHT : undefined;
+  }
+
+  /** Whether the card is too narrow for twelve rows of days. */
+  get yearNarrow(): boolean {
+    return this._view?.narrow === true;
+  }
+
+  /** Whether the year is drawn as a grid of days, a press on which lists the day. */
+  get yearHasDays(): boolean {
+    return this.yearShown && this._view !== undefined && !this.yearDrawsDates;
+  }
+
+  /**
+   * Everything the year holds, for the list of a day.
+   *
+   * @param filtered - Whether without what the calendar filter hides
+   * @returns The events
+   */
+  yearEvents(filtered = true): Types.CalendarEventData[] {
+    return this._view?.everything(filtered) ?? [];
+  }
+
+  /** Whether all that a day's list can hold is in. */
+  get yearComplete(): boolean {
+    return this._view?.complete === true;
+  }
+
+  /** The cell of a day in a year drawn as a grid, where focus comes back to. */
+  yearCell(day: Date): HTMLElement | undefined {
+    return this._view?.cellOf(day);
+  }
+
+  /** Focuses the day under a press on a trip or a mark. */
+  yearFocusUnder(pressed: Element, x: number): void {
+    this._view?.focusUnder(pressed, x);
   }
 
   /** After a render: what the year reads of what was drawn. */
@@ -194,6 +294,30 @@ export class YearController {
     this._slide(() => this._view?.showDay(day));
   }
 
+  /** Has the year that holds a day shown, with the day in view, as on the way back from a day. */
+  yearToDay(day: Date): void {
+    this._view?.showDay(day);
+  }
+
+  /**
+   * A day opens over the year.
+   *
+   * @param from - What was pressed in it, or undefined where the day opens from elsewhere
+   */
+  yearOpensDay(from: HTMLElement | undefined): void {
+    this._view?.opensDay(from);
+  }
+
+  /**
+   * What takes focus as the card comes back to the year from a day.
+   *
+   * @param day - The day
+   * @returns The control, or undefined where the year has none of its own for it
+   */
+  yearControlFor(day: Date): HTMLElement | undefined {
+    return this._view?.controlFor(day);
+  }
+
   /**
    * Shows the next year or the one before.
    *
@@ -213,9 +337,13 @@ export class YearController {
     return this._shown && this._view?.away === true;
   }
 
-  /** Back to the year holding today, for a reset. */
-  resetYear(): void {
-    this._view?.goHome();
+  /**
+   * Back to the year holding today, for a reset.
+   *
+   * @param asked - Whether somebody asked for it, or the card does it by itself (`YearView.goHome`)
+   */
+  resetYear(asked = true): void {
+    this._view?.goHome(asked);
   }
 
   private _slide(show: () => number | undefined): void {

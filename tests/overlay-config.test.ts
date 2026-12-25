@@ -31,7 +31,7 @@ describe('the overlay card’s configuration', () => {
         show: true,
         navigation: true,
         view_switcher: true,
-        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
         overlay: false,
       },
     });
@@ -110,7 +110,7 @@ describe('the overlay card’s configuration', () => {
       show: true,
       navigation: true,
       view_switcher: true,
-      view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+      view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
       search: false,
       legend: 'chips',
       overlay: false,

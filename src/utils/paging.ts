@@ -434,9 +434,16 @@ function nearestNewYear(now: Date): number {
  * @param range - The page
  * @param language - Card language
  * @param now - The current moment, which decides whether the year is named
+ * @param weekdays - Whether both ends of several days name their weekday, "Wed, Dec 23 – Wed,
+ *   Jan 6", as an event's days do and a page's don't
  * @returns The page's name
  */
-export function rangeLabel(range: PageRange, language: string, now: Date): string {
+export function rangeLabel(
+  range: PageRange,
+  language: string,
+  now: Date,
+  weekdays = false,
+): string {
   const start = startOfDay(range.start);
   const end = addDays(start, Math.max(1, range.days) - 1);
   const year = Zone.year(now);
@@ -446,7 +453,7 @@ export function rangeLabel(range: PageRange, language: string, now: Date): strin
   }
 
   if (Zone.year(start) === Zone.year(end)) {
-    const format = dateFormat(language, Zone.year(start) !== year, false) as RangeFormat;
+    const format = dateFormat(language, Zone.year(start) !== year, weekdays) as RangeFormat;
     const separator = rangeSeparator(dateFormat(language, false, false) as RangeFormat);
     return typeof format.formatRange === 'function'
       ? format.formatRange(utcCalendarDay(start), utcCalendarDay(end))
@@ -454,9 +461,10 @@ export function rangeLabel(range: PageRange, language: string, now: Date): strin
   }
 
   const withYear = Zone.year(end) !== nearestNewYear(now);
-  const startFormat = dateFormat(language, false, false) as RangeFormat;
-  const endFormat = dateFormat(language, withYear, false);
-  return `${startFormat.format(utcCalendarDay(start))}${rangeSeparator(startFormat)}${endFormat.format(utcCalendarDay(end))}`;
+  const startFormat = dateFormat(language, false, weekdays);
+  const endFormat = dateFormat(language, withYear, weekdays);
+  const separator = rangeSeparator(dateFormat(language, false, false) as RangeFormat);
+  return `${startFormat.format(utcCalendarDay(start))}${separator}${endFormat.format(utcCalendarDay(end))}`;
 }
 
 /**

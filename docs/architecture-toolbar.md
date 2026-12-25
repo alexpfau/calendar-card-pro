@@ -137,8 +137,8 @@ the configuration.
 
 ## 🔀 View Switcher
 
-The switcher (`rendering/switcher-controller.ts`) offers layouts, and To-do beside them: Agenda, Grid
-and Month, each a `View` of `config/v8/types.ts`. List and Columns are two modes of Agenda, so
+The switcher (`rendering/switcher-controller.ts`) offers layouts, and To-do beside them: Agenda, Grid,
+Month and Year, each a `View` of `config/v8/types.ts`. List and Columns are two modes of Agenda, so
 `LAYOUT_OF` (`config/v8/modes.ts`) maps the views to entries, and a press on an entry draws the mode
 this device last had it in. Which view that is, and everything about modes, is
 [the mode menu's](#mode-menu).
@@ -150,10 +150,11 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   the longest of them (`loadedDaysToShow`), with Month's weeks added where it is reachable
   (`ViewConfig.loadConfig`), so each view draws its range out of one load.
 - **Which layouts.** Two options: `toolbar → view_switcher` turns the switcher on or off, and
-  `toolbar → view_switcher_layouts` lists the layouts it offers, all four by default.
+  `toolbar → view_switcher_layouts` lists the layouts it offers, all of `DRAWN_VIEWS` by default.
   `resolveToolbar` reads them as `viewSwitcher` and `switcherViews`, and `switcherOffers` adds
   `view` and answers none where that comes to fewer than two, as one layout draws no switcher. A
-  layout left off the list leaves the load too, which is how a card avoids Month's six weeks.
+  layout left off the list leaves the load too, which is how a card avoids Month's six weeks. Year is
+  never part of that load: it asks for its own events once it is drawn.
   Neither option ever writes the other: the list never turns the switcher off.
 - **Kept across an edit.** The layout and its mode are two choices of the device
   (`utils/device-choices.ts` › `rememberView`), each forgotten when the author changes the setting it
@@ -374,7 +375,7 @@ As the card narrows the bar gives way in a fixed order, keeping one line per row
    add. The filter never folds, which the menu has no row for, nor anything before it, nor, while ◧
    leads, the control after it (`pinnedCount`), and a menu never holds one control.
 3. The switcher collapses into one button, once the start group is at its narrowest
-   (`collapseBelow`): 396px for the filter, add, four layouts and all three end controls. The
+   (`collapseBelow`): 396px for the filter, add, four entries and all three end controls. The
    start group then stays at its narrowest, so nothing comes back as the card narrows.
 4. The end group never folds. Too narrow, it wraps onto its own line: below 226px beside refresh,
    270px beside two, 314px beside all three, with the filter and the menu button.
@@ -405,6 +406,18 @@ takes it away, hands it to the first control the menu showed (`_handFocusFromMen
   home's days follow the view on screen, then goes home. With nothing to undo the button is hidden
   with `visibility`, keeping its room. Its name, `ui.common.reset`, exists from Home Assistant
   2026.2; older versions get an English name for assistive technology (`UNLOCALIZED_RESET_NAME`).
+- **`idle_return`** is the same in parts (`_bringBack`), on the devices its author names, once nobody
+  touched the card for long enough. `config/idle-return.ts` reads it and assumes nothing: without
+  devices that make sense, none returns. `IdleReturnController` says when. It has listeners and a timer
+  only on a card that can return, and reads the clock as a page wakes, whose timers stood still. Each
+  choice a device keeps goes with one part or with none (`device-choices.ts` › `PARTS`), so a new row of
+  the table has to say which.
+- **What is open above the card** is told by the dialogs themselves (`utils/open-dialogs.ts`), since Home
+  Assistant makes their elements. Each says whether it holds words somebody typed.
+- **A reload** is a card new to this page on a dashboard still in the state the page first saw, so
+  neither an edit nor a view opened again is one. What was chosen is left out before the first draw
+  (`leaveOut`) and forgotten once the dashboard is settled, since a card may only be told by then that
+  it is a preview.
 
 ## 🔍 Search Button
 
