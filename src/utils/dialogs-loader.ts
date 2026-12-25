@@ -1,10 +1,9 @@
 /**
  * Loads `dialogs.js`, which holds what the card opens over the page (`src/dialogs/index.ts`).
  *
- * The URL is computed beside the card's own at run time, as the editor's is (`editor-url.ts`), so no
- * emitted file imports another, and it takes the card's query along, so an update reaches both. One
- * load per page, however many cards ask: quietly once a card has drawn and the browser has nothing
- * better to do ({@link fetchWhenIdle}), or for a press that comes before that ({@link withDialogs}).
+ * One load per page, however many cards ask (`kit-file.ts`): quietly once a card has drawn and the
+ * browser has nothing better to do ({@link fetchWhenIdle}), or for a press that comes before that
+ * ({@link withDialogs}).
  */
 
 import { LitElement, css, html, nothing, render, svg, unsafeCSS } from 'lit';
@@ -16,6 +15,7 @@ import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } f
 import { deepActiveElement } from './focus';
 import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
+import { KitFile } from './kit-file';
 import { linkPlainText, linkText } from './links';
 import * as Logger from './logger';
 import { dayInMonth, daysInMonth, monthGridDay, monthRows } from './month-day';
@@ -95,7 +95,7 @@ import { SWITCH_KNOB, SWITCH_ON, SWITCH_TRACK } from '../rendering/switch-look';
 import { CLOSE_BUTTON_CLASS } from '../rendering/toolbar';
 import { intlLocales } from '../translations/intl-locales';
 import { languageDirection } from '../translations/language-codes';
-import { LANGUAGE_FILE_TIMEOUT, siblingFileUrl } from '../translations/language-file';
+import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
 
 /**
@@ -229,74 +229,30 @@ const cardKit = () => ({
 /** What the file gives back once it is handed the kit. */
 export type Dialogs = Pick<typeof DialogsFile, 'openDateFieldPicker'>;
 
-/** The file as the build writes it: its modules run once `install` is called, which defines them. */
-interface BuiltFile {
-  readonly STAMP: string;
-  install(kit: ReturnType<typeof cardKit>): Dialogs;
-}
+const file = new KitFile<ReturnType<typeof cardKit>, Dialogs>({
+  url: './dialogs-dev.js',
+  retry: 'dialogs_retry',
+  stamp: 'DIALOGS_STAMP',
+  kit: cardKit,
+  settled: (dialogs) => settle((press) => (dialogs ? press.open(dialogs) : press.failed())),
+});
 
-/** The dialogs the card was built with (`src/dialogs/index.ts` › `STAMP`). */
-const STAMP = 'DIALOGS_STAMP';
-
-/** The file, by the name the card looks for beside itself. */
-const DIALOGS_URL = './dialogs-dev.js';
-/** The same, as a notice names it. */
-export const DIALOGS_FILE = DIALOGS_URL.slice(2);
+/** The file, as a notice names it. */
+export const DIALOGS_FILE = file.name;
 
 /** How long a press waits for the file before it is said that it could not be loaded. */
 const PRESS_WAITS = LANGUAGE_FILE_TIMEOUT;
 
-/** The dialogs, once the page has them. */
-let installed: Dialogs | undefined;
-/** The attempt that counts: the last one, until it failed or took too long. */
-let loading: Promise<Dialogs> | undefined;
-let failures = 0;
-
-type Importer = (href: string) => Promise<BuiltFile>;
-
-let importer: Importer = (href) => import(/* @vite-ignore */ href) as Promise<BuiltFile>;
-
 /** Has the file come from somewhere else than its URL, for a test. */
-export const setDialogsImporter = (use: Importer): void => void (importer = use);
-
-/** Says why there are no dialogs, and leaves the next press to ask anew. */
-function giveUp(reason: unknown): void {
-  loading = undefined;
-  failures += 1;
-  const why = reason instanceof Error ? reason.message : String(reason);
-  Logger.error(`${DIALOGS_FILE} could not be loaded: ${why}`);
-}
+export const setDialogsImporter: typeof file.importFrom = (use) => file.importFrom(use);
 
 /**
- * The page's dialogs, asked for once however many cards want them. An attempt that failed, or that
- * a press gave up on, is forgotten, so the next press tries again, under a URL of its own
- * (`dialogs_retry=N` after the card's query): WebKit keeps a failed module for the page's life and
- * refuses its URL from then on. A file that comes after all is taken, whichever attempt it was.
+ * The page's dialogs (`KitFile.load`).
  *
  * @param cardUrl - The card's own URL (`import.meta.url`)
  * @returns The dialogs
  */
-export function loadDialogs(cardUrl: string): Promise<Dialogs> {
-  if (!loading) {
-    const url = siblingFileUrl(DIALOGS_URL, cardUrl);
-    const href = failures ? `${url}${url.includes('?') ? '&' : '?'}dialogs_retry=${failures}` : url;
-    const asked = importer(href).then((file) => {
-      if (file.STAMP !== STAMP) throw new Error('it is of another build');
-      // Its elements can be defined once.
-      return (installed ??= file.install(cardKit()));
-    });
-    loading = asked;
-    asked.then(
-      (dialogs) => settle((press) => press.open(dialogs)),
-      (error) => {
-        if (loading !== asked || installed) return;
-        giveUp(error);
-        settle((press) => press.failed());
-      },
-    );
-  }
-  return loading;
-}
+export const loadDialogs = (cardUrl: string): Promise<Dialogs> => file.load(cardUrl);
 
 /** What a press wants of the dialogs. */
 export interface Press {
@@ -329,16 +285,17 @@ function settle(then: (press: Press) => void): void {
  */
 export function withDialogs(cardUrl: string, press: Press): (() => void) | undefined {
   settle((before) => before.dropped());
-  if (installed) {
-    press.open(installed);
+  if (file.given) {
+    press.open(file.given);
     return undefined;
   }
+  const attempt = loadDialogs(cardUrl);
+  attempt.catch(() => undefined);
   const timer = setTimeout(() => {
-    giveUp(`nothing came in ${PRESS_WAITS / 1000} seconds`);
+    file.giveUp(attempt, `nothing came in ${PRESS_WAITS / 1000} seconds`);
     settle(() => press.failed());
   }, PRESS_WAITS);
   waiting = { press, timer };
-  void loadDialogs(cardUrl).catch(() => undefined);
   return () => {
     if (waiting?.press === press) settle(() => press.dropped());
   };
@@ -353,7 +310,7 @@ let fetched = false;
  * @param cardUrl - The card's own URL (`import.meta.url`)
  */
 export function fetchWhenIdle(cardUrl: string): void {
-  if (fetched || loading) return;
+  if (fetched || file.asked) return;
   fetched = true;
   // A failure is in the log, and a press says it where somebody can see it.
   const fetch = () => void loadDialogs(cardUrl).catch(() => undefined);
