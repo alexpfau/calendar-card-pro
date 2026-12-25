@@ -314,8 +314,8 @@ In the visual editor, it is **Shade Its Days** on the calendar's own page.
   each week, and the event's name. Two breaks that touch have a line each, with a gap between them.
 - **The name** stands at the foot of the week, or higher where the days are busy, and a tap on it
   opens the event as a tap on a bar does. It never takes a line an event or a to-do needs. In a
-  full week it moves up beside a date, and where even that is taken, the first "+N more" of its
-  days counts it.
+  full week it moves up beside a date. Where that is taken too, the tint and the line stay, a
+  "+N more" among its days counts the event, and opening one of the days names it.
 - **Everything else stays on top:** other events, a shaded weekend, today and the day you choose.
 - **A [narrow month](#the-narrow-month)** draws the tint and the line without the name, and no
   segment in the capsules. The event is in the list of each day it covers.
