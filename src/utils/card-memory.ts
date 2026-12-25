@@ -166,8 +166,11 @@ interface CardRecord {
   readonly earlier?: ReadonlyArray<string>;
 }
 
-/** A card's place on a dashboard: its fingerprint, and that of its configuration as written. */
-type Place = readonly [key: string, written: string];
+/**
+ * A card's place on a dashboard: its fingerprint, that of its configuration as written, and the id
+ * written in it. The id stands here and not in the card's record, which a copy of the card shares.
+ */
+type Place = readonly [key: string, written: string, id?: string];
 
 interface Dashboard {
   /** Its cards as they last stood there, in order. */
@@ -238,7 +241,7 @@ function readDashboard(value: unknown): Dashboard | undefined {
   const { since, seen, by } = value;
   if (typeof since !== 'number' || typeof seen !== 'number') return undefined;
   const cards = value.cards.filter(
-    (one): one is Place => isTexts(one) && one.length === 2,
+    (one): one is Place => isTexts(one) && (one.length === 2 || one.length === 3),
   ) as ReadonlyArray<Place>;
   return { ...value, cards, since, seen, by };
 }
@@ -523,7 +526,7 @@ export interface DashboardState {
 }
 
 /** What a card's configuration comes to. */
-export type ReadCard = Required<KnownCard> & {
+export type ReadCard = Required<Omit<KnownCard, 'id'>> & {
   /** What the configuration says about a choice. */
   readonly author: Author;
   /** What an older version of the card kept for it, for one that is not known in any other way. */
@@ -534,6 +537,8 @@ export type ReadCard = Required<KnownCard> & {
 export interface DashboardCard {
   /** The fingerprint of its configuration as written. */
   readonly written: string;
+  /** The id written in it, if any. */
+  readonly id?: string;
   /**
    * Reads the configuration. Only asked of a card that is not known as written, since bringing a
    * configuration up to date costs far more than everything here together.
@@ -624,8 +629,8 @@ export function settleDashboard(
       : { ...remembered(key), author: undefined, older: undefined };
   });
   const paired = pairCards(
-    (before?.cards ?? []).map(([key]) => remembered(key)),
-    stand,
+    (before?.cards ?? []).map(([key, , id]) => ({ ...remembered(key), id })),
+    stand.map(({ key, outline }, place) => ({ key, outline, id: cards[place].id })),
     (key) => hasOwn(memory.cards, key),
   );
   for (const { key, outline, author, older } of stand) {
@@ -643,7 +648,10 @@ export function settleDashboard(
   }
   memory.dashboards[path] = {
     ...before,
-    cards: stand.map(({ key }, place) => [key, cards[place].written]),
+    cards: stand.map(({ key }, place): Place => {
+      const { written, id } = cards[place];
+      return id === undefined ? [key, written] : [key, written, id];
+    }),
     since,
     seen: now,
     by: Constants.VERSION.CURRENT,

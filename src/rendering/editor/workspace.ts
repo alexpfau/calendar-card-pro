@@ -93,6 +93,7 @@ const UNCOUNTED_ROOT_KEYS: ReadonlySet<string> = new Set([
   'entities',
   'view',
   'config_version',
+  'card_id',
 ]);
 
 /** The keys of the view blocks. */

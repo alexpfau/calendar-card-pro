@@ -762,7 +762,10 @@ back within a day, and what it cleared is there again. To bring one device back 
 
 - **When the card can't tell which card you edited.** Home Assistant doesn't say, so the card
   recognizes it by what stayed the same. Where two cards on a dashboard are nearly alike, or you
-  replace most of a card at once, it starts over rather than give one card the other's choices.
+  replace most of a card at once, it starts over rather than give one card the other's choices. A
+  card saved in v8's visual editor has a `card_id` that settles it, unless another card on the
+  dashboard has the same one, as a duplicate does. You can change a duplicate's in YAML. Two cards
+  that are the same in everything else share their choices, whatever their ids say.
 - **On another dashboard.** A card you copy or move to a dashboard is a new card there, unless its
   configuration is exactly the same.
 - **On a dashboard Home Assistant or a template puts together**, such as a generated view or a card

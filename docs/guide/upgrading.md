@@ -195,8 +195,8 @@ overlay:
 ### The Visual Editor Saves a New Format
 
 The editor opens a card from any earlier version without a word and without a change. The first
-change you make and save writes the whole card in v8's format, with `config_version: 8` and a block
-per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
+change you make and save writes the whole card in v8's format, with `config_version: 8`, a
+`card_id` and a block per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
 looks as it did. v7 can't show a card saved this way; see [Before You Try v8](#before-you-try-v8).
 
 ### One More File for Manual Installs

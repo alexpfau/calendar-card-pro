@@ -168,11 +168,12 @@ export interface AuditCtx {
   readonly todos?: boolean;
 }
 
-/** Root lines the page does not list: the card's type and version, and its calendar list. */
+/** Root lines the page does not list: the card's type, version and id, and its calendar list. */
 const SKIPPED: ReadonlySet<string> = new Set([
   'type',
   'entities',
   'config_version',
+  'card_id',
   'profiles',
   HELD,
 ]);
