@@ -190,6 +190,22 @@ describe('idle_return as written', () => {
   });
 });
 
+describe('a card that opened as a narrow one and is wide since', () => {
+  it('goes back to the start of the width it has, though only its page was changed', async () => {
+    const narrow = returning({}, { narrow: { view: 'time_grid', mode: 'day', below: 800 } });
+    const [card] = open([narrow]) as Array<Card & { fitToWidth(px: number): void }>;
+    card.fitToWidth(690);
+    await pass(2000);
+    card.fitToWidth(1050);
+    await pass(2000);
+    expect(shows(card)).toEqual(['grid', [], 'home']);
+    card._pages.turnPage(1);
+    touch(card);
+    await minutes(6);
+    expect(shows(card)).toEqual(START);
+  });
+});
+
 describe('a line that names nothing', () => {
   it('is told once for a card, in a released build’s log too', () => {
     const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});

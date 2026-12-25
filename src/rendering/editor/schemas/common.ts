@@ -13,7 +13,7 @@ import { humanize, lookup } from '../localize';
  * @param values - Option values, in the order they should appear
  * @returns Labeled options
  */
-function options(
+export function options(
   language: string,
   name: string,
   values: ReadonlyArray<string | number>,

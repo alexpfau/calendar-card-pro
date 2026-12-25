@@ -195,6 +195,20 @@ format.
 
 **→ [Summary View](/features/summary-view)** — what a day's line says, and the options it leaves out.
 
+### Narrow Card Options
+
+What a [narrow card](/features/header-toolbar#starting-another-way-on-a-narrow-card) opens in, in
+v8's format.
+
+| Option           | Type   | Default          | Description                                                                                                                                                               |
+| ---------------- | ------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `narrow → view`  | string | same as `view`   | The layout a card narrower than `below` opens in: `agenda`, `time_grid`, `month` or `year`, and `todos` on a card with a to-do list. Without it, the other two do nothing |
+| `narrow → mode`  | string | the layout's own | The mode it opens in there: `list`, `summary` or `day_cards`; `day` or `days`; `full_month`, `weeks` or `day_list`; `planner` or `dates`                                  |
+| `narrow → below` | number | `600`            | The width of the card's own box, in pixels, below which it is a narrow one                                                                                                |
+
+**→ [Starting Another Way on a Narrow Card](/features/header-toolbar#starting-another-way-on-a-narrow-card)**
+— when it is decided, and what goes before it.
+
 ### Year Options
 
 [Year](/features/year-view) draws twelve months, a row each, or a list of their dates.

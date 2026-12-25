@@ -446,6 +446,8 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'overlay.toolbar.show': [true, false],
   'overlay.toolbar.view_switcher': [true, false],
   'overlay.toolbar.mode_button': ['auto', true, false],
+  // In the pages' words, and a layout no page has yet.
+  'narrow.view': [undefined, 'list', 'column', 'grid', 'month', 'year'],
   weather_entity: [undefined, '', 'weather.home'],
   'weather.position': [undefined, 'none', 'date', 'event', 'both'],
   'weather.date.show_uv_index': [undefined, true, false],
@@ -1083,13 +1085,14 @@ describe('the universe', () => {
     // List gained its days in columns and the height a card too narrow for them takes (item 768).
     // Month gained the modes viewers can pick (backlog item 775).
     // Then Now & Next and its font size on the card's page (backlog item 785).
-    // Then a calendar gained Shade Its Days, in Month (backlog item 781).
+    // Then a calendar gained Shade Its Days, in Month (backlog item 781). Then every workspace the three
+    // settings of a narrow card's start (item 788).
     expect(sizes).toEqual({
-      shared: { card: 188, calendar: 40 },
-      list: { card: 221, calendar: 40 },
-      column: { card: 211, calendar: 39 },
-      grid: { card: 208, calendar: 38 },
-      month: { card: 154, calendar: 34 },
+      shared: { card: 191, calendar: 40 },
+      list: { card: 224, calendar: 40 },
+      column: { card: 214, calendar: 39 },
+      grid: { card: 211, calendar: 38 },
+      month: { card: 157, calendar: 34 },
     });
   });
 
@@ -1409,6 +1412,23 @@ describe('the gate table', () => {
           p('actions:overlay.toolbar.view_switcher', true, ON),
         ],
       },
+      narrow_mode: {
+        kind: 'gate',
+        fields: ['card:narrow.mode'],
+        requires: [p('card:narrow.view', 'month', ['grid', 'month'], 'gate.needs.narrow_mode')],
+      },
+      narrow_below: {
+        kind: 'gate',
+        fields: ['card:narrow.below'],
+        requires: [
+          p(
+            'card:narrow.view',
+            'list',
+            ['list', 'column', 'grid', 'month', 'year'],
+            'gate.needs.narrow_start',
+          ),
+        ],
+      },
       forecast: { kind: 'gate', fields: [`${W}position`], requires: [ENTITY] },
       forecast_by_day: {
         kind: 'gate',
@@ -1673,7 +1693,7 @@ describe('the gate table', () => {
       gate.needsKey,
       ...[...gate.requires, ...(gate.anyOf ?? []).flat()].map((prereq) => prereq.needsKey),
     ]).filter((key): key is string => key !== undefined);
-    expect(new Set(keys).size).toBe(9);
+    expect(new Set(keys).size).toBe(11);
     expect(keys.filter((key) => !(key in EDITOR_STRINGS))).toEqual([]);
   });
 });

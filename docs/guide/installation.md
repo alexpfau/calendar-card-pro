@@ -116,7 +116,7 @@ gzip -9 -k *.js
 ```
 
 That brings the card to about 366 KB, its language file to at most 3 KB, the editor to 270 KB, an
-editor language file to at most 21 KB, the to-do file to 144 KB and the dialogs to 43 KB. Delete
+editor language file to at most 23 KB, the to-do file to 144 KB and the dialogs to 43 KB. Delete
 or regenerate the `.gz` files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
 

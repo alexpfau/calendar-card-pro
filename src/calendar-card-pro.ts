@@ -2430,7 +2430,7 @@ class CalendarCardPro extends LitElement {
       shownOf: (events) => this._shownOf(events),
       showsTodos: () => this._showsTodos,
       showTodosBody: (shown, side) => this._showTodos(shown, undefined, side),
-      startOnTodos: (todos) => this._startOnTodos(todos),
+      startOnTodos: (todos, goes) => this._startOnTodos(todos, goes),
       lanesDrawn: () => this._lanes.lanesDrawn,
       turnPage: (direction) => {
         if (this._day.dayIsOpen) return this._day.turnDay(direction);
@@ -10294,7 +10294,11 @@ class CalendarCardPro extends LitElement {
     const again = this._configFingerprint === null;
     this._syncSidebarWidthChoice(card, again);
     this._choosing = card;
-    if (key === this._configFingerprint) return false;
+    if (key === this._configFingerprint) {
+      // Its to-dos were read anew, from the start of a wide card.
+      this._modes.startTodos(false);
+      return false;
+    }
 
     this._configFingerprint = key;
     this._holdsChoices = false;
@@ -10310,9 +10314,7 @@ class CalendarCardPro extends LitElement {
     const setup = this._todoSetup;
     const todo =
       setup.kind === 'none' ? {} : DeviceChoices.chosenTodos(choices, TodoChoice.EAGER_MEMBERS);
-    this._todosShown =
-      setup.kind === 'todo-only' ||
-      (todo.surface ?? (setup.startsOnTodos ? 'todos' : 'calendar')) === 'todos';
+    this._todosShown = this._bodyIsTodos(todo.surface);
     // A mixed card starting on To-dos has nothing measured yet: the cold start's height.
     this._todoHold = null;
     this._todoCold = this._todosShown && setup.kind === 'mixed';
@@ -10335,7 +10337,10 @@ class CalendarCardPro extends LitElement {
     const kept =
       of && choices && DeviceChoices.chosenLayouts(of.card, choices, this._layoutsAt(of));
     const picked = this._modes.startFromDevice(kept, this._settledWidth);
-    this._viewChoice = picked !== undefined && picked !== this.config.view ? picked : null;
+    // Beside a start for narrow cards even the author's own layout is a pick, which that start would
+    // otherwise take over once the width is known.
+    const own = picked === this.config.view && !this._modes.hasNarrowStart;
+    this._viewChoice = picked === undefined || own ? null : picked;
   }
 
   /** Where a layout is chosen now, for the setting of the author's that it answers to. */
@@ -10351,13 +10356,37 @@ class CalendarCardPro extends LitElement {
    * Starts a card with calendars and lists on the To-dos view, or in the calendar, as `narrow` says
    * (`ModesController.decideStart`), where nobody chose either on this device.
    *
-   * @param todos - Whether it starts on To-dos
+   * @param asked - Whether it starts on To-dos, which the view switcher then offers like any start
+   * @param goes - Whether the body follows, rather than staying as it is
    */
-  private _startOnTodos(todos: boolean): void {
-    this._todoSetup = { ...this._todoSetup, startsOnTodos: todos };
-    if (this._choosing === null) return;
-    const choices = DeviceChoices.chosenOn(this._choosing)?.choices ?? {};
-    if (choices.surface === undefined) this._todosShown = todos;
+  private _startOnTodos(asked: boolean, goes: boolean): void {
+    const { rawSwitcher } = this._todoSetup;
+    const here = !TodoConfig.viewFullSizeOnly(this.config);
+    const todos = asked && here;
+    this._todoSetup = {
+      ...this._todoSetup,
+      startsOnTodos: todos,
+      reachable: here && (todos || !rawSwitcher || rawSwitcher.includes('todos')),
+    };
+    if (this._choosing === null || !goes) return;
+    const { surface } = DeviceChoices.chosenOn(this._choosing)?.choices ?? {};
+    this._todosShown = this._bodyIsTodos(surface?.value);
+  }
+
+  /**
+   * Whether the card opens on its To-dos view. To-dos picked where a narrow card starts on it is not
+   * offered on a wide one whose list leaves it out: that shows its own start, and the choice waits
+   * for the narrow card. There a layout picked stands before the To-dos it would start on.
+   *
+   * @param surface - The body this device chose, if any
+   * @returns `true` for To-dos, `false` for the calendar
+   */
+  private _bodyIsTodos(surface: unknown): boolean {
+    const { kind, reachable, startsOnTodos } = this._todoSetup;
+    if (kind !== 'mixed') return kind === 'todo-only';
+    if (surface === 'calendar') return false;
+    if (surface === 'todos' && (reachable || !this._modes.hasNarrowStart)) return true;
+    return startsOnTodos && !(this._viewChoice !== null && this._modes.startsNarrow);
   }
 
   /**
@@ -14491,10 +14520,20 @@ class CalendarCardPro extends LitElement {
    * sidebar with them, and a compact card folded. The day opened has gone already.
    */
   private _bringViewBack(): void {
+    const chose = this._viewChoiceShows;
+    const showedTodos = this._todosShown;
+    const forget = () => {
+      this._viewChoice = null;
+      this._modes.forgetPicks(this._settledWidth);
+    };
+    // A start for narrow cards is decided anew, by the width now, whether or not anything was picked,
+    // and before the to-dos, which it may start on.
+    const { hasNarrowStart } = this._modes;
+    if (hasNarrowStart) forget();
     if (this._todoSetup.kind !== 'none') {
       const shows = this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos;
       // The body switches as a press would switch it, the height held or released with it (spec §7.9).
-      if (shows && !this._todosShown) this._holdTodoHeight();
+      if (shows && !showedTodos) this._holdTodoHeight();
       if (!shows) {
         this._todoHold = null;
         this._todoCold = false;
@@ -14511,9 +14550,8 @@ class CalendarCardPro extends LitElement {
       this._todoSurfaces.delete('sidebar');
     }
 
-    if (this._viewChoiceShows) {
-      this._viewChoice = null;
-      this._modes.forgetPicks(this._settledWidth);
+    if (chose || hasNarrowStart) {
+      if (!hasNarrowStart) forget();
       const fit = ViewConfig.resolveColumnFitIfPicked(
         this.requestedView,
         this._fitConfig,

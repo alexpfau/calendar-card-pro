@@ -195,6 +195,14 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'page',
     queries: ['overlay', 'Open Full Size', 'fullscreen', 'expand'],
   },
+  // What people call a narrow card, and what its width is called elsewhere.
+  'page.narrow_cards.aliases': {
+    field: 'narrow_cards',
+    scope: 'page',
+    queries: ['phone', 'mobile', 'small screen'],
+  },
+  'narrow.view.aliases': { field: 'view', scope: 'card', queries: ['phone layout'] },
+  'narrow.below.aliases': { field: 'below', scope: 'card', queries: ['breakpoint'] },
   // Starting Layout's name before v6.
   'view.aliases': { field: 'starting_layout', scope: 'overview', queries: ['card displays'] },
   // The control's own name, which the label of the setting that qualifies it inflects. English
@@ -419,10 +427,12 @@ describe('aliases in each editor language', () => {
     const words = strings['toolbar.view_switcher_layouts.aliases'];
     try {
       delete strings['toolbar.view_switcher_layouts.aliases'];
-      // Mode Button's help names the control it follows.
+      // Mode Button's help names the control it follows, and Narrow Cards Open In's what else
+      // offers the layout picked.
       expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
         'mode_button',
         'mode_button',
+        'view',
         'view_switcher',
         'view_switcher',
       ]);
@@ -432,6 +442,7 @@ describe('aliases in each editor language', () => {
     expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
       'mode_button',
       'mode_button',
+      'view',
       'view_switcher',
       'view_switcher',
       'view_switcher_layouts',
