@@ -226,6 +226,26 @@ export const gridStyles: CSSResult = css`
     z-index: 4;
   }
 
+  /* One day whose lanes scroll (backlog item 773): its date and its all-day events stay in view
+     beside the hour axis, as wide as the day's part of the card, while the lanes pass under them
+     (ScrollController._holdDayHead). */
+  ha-card.days-scroll .grid-container.lanes-across > .grid-head > *,
+  ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > * {
+    position: sticky;
+    inset-inline-start: calc(
+      var(--calendar-card-grid-day-start, 0px) + var(--calendar-card-grid-gap, 0px)
+    );
+    justify-self: start;
+    max-inline-size: calc(
+      var(--calendar-card-grid-day-room, 100%) - var(--calendar-card-grid-gap, 0px)
+    );
+  }
+
+  ha-card.days-scroll .grid-container.lanes-across > .grid-head > .grid-day-header,
+  ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > * {
+    inline-size: 100%;
+  }
+
   ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {
     z-index: 5;
   }

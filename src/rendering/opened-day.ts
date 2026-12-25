@@ -61,9 +61,6 @@ const LEAST_HOURS = 4;
 /** What stays over the hour the hours open at, so its label is whole, in pixels. */
 const LEAD_ROOM = 8;
 
-/** A lane's least width in a day drawn alone, in pixels; one narrower and the lanes are not drawn. */
-const LEAST_LANE = 64;
-
 /** What the hours leave above the event or the moment they open at, in minutes. */
 const LEAD_MINUTES = { now: 60, event: 15 } as const;
 
@@ -615,8 +612,9 @@ export class OpenedDayController {
 
   /**
    * Whether the day draws lanes: as the author wrote for Grid's day, else where the card names any,
-   * with `lane:` on a profile or `lanes` on in a view. Either way only where every one of them has
-   * room, so nobody is missing from the day.
+   * with `lane:` on a profile or `lanes` on in a view. Either way only where two of them have room.
+   * Every one is drawn, and those that don't fit scroll into view, so nobody is missing from the
+   * day.
    *
    * @param config - The card's configuration
    * @returns True for lanes
@@ -642,19 +640,13 @@ export class OpenedDayController {
     );
   }
 
-  /** Whether there are two lanes or more, and room in the day for every one. */
+  /** Whether there are two lanes or more, and room for two: any more scroll into view. */
   private get _lanesFit(): boolean {
-    const own = { lanes: true, days_to_show: 1, min_lane_width: LEAST_LANE };
     const fit = this._host.fitConfig();
-    const day = {
-      ...fit,
-      ...own,
-      time_grid: { ...blockOf(fit), ...own, min_days_fallback: 'list' },
-    };
+    const day = { ...fit, lanes: true, time_grid: { ...blockOf(fit), lanes: true } };
     return (
       Lanes.laneUniverse(day, 'grid').length >= 2 &&
-      ViewConfig.resolveColumnFit('grid', day as Types.Config, this._host.measuredWidthPx(), null)
-        .view === 'grid'
+      ViewConfig.dayHoldsLanes(day as Types.Config, this._host.measuredWidthPx())
     );
   }
 

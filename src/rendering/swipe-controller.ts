@@ -37,6 +37,8 @@ export interface SwipeHost {
   activePointerId(): number | null;
   canSwipeDates(): boolean;
   cardRightToLeft(): boolean;
+  /** Whether Grid's lanes scroll sideways under one day's date. */
+  dayLanesScroll(): boolean;
   drawsSidebar(): boolean;
   endGesture(): void;
   isBeingEdited(): boolean;
@@ -94,9 +96,36 @@ export class SwipeController {
     return this._host.canSwipeDates() && !this._host.scrollsSideways();
   }
 
-  /** Whether a fresh touch at a native horizontal scroll edge can page instead. */
+  /**
+   * Whether a fresh touch at a native horizontal scroll edge can page instead. Never over Grid's
+   * scrolling lanes: they scroll through people, and reaching the last must not move the date.
+   */
   get edgeSwipeAvailable(): boolean {
-    return this._host.canSwipeDates() && this._host.scrollsSideways();
+    return (
+      this._host.canSwipeDates() && this._host.scrollsSideways() && !this._host.dayLanesScroll()
+    );
+  }
+
+  /** Whether a swipe turns the day from its date or the card's heading, over lanes that scroll. */
+  get headSwipeAvailable(): boolean {
+    return this._host.canSwipeDates() && this._host.dayLanesScroll();
+  }
+
+  /**
+   * Whether a swipe that starts on a path of elements may turn the page: anywhere on a card that
+   * swipes, and over scrolling lanes anywhere but on them.
+   *
+   * @param path - The elements the press fell on, innermost first
+   * @returns True where it may
+   */
+  swipesFrom(path: ReadonlyArray<EventTarget>): boolean {
+    if (this.swipeAvailable) return true;
+    if (!this.headSwipeAvailable) return false;
+    const over = path.find(
+      (each) =>
+        each instanceof Element && each.matches('.grid-head, .grid-allday-row, .content-container'),
+    ) as Element | undefined;
+    return over === undefined || !over.classList.contains('content-container');
   }
 
   readonly edgeSecondContact = (ev: PointerEvent): void => {
@@ -162,7 +191,12 @@ export class SwipeController {
     const direction = this._swipeDirection(deltaX, deltaY);
     // Asked again rather than trusted from pointer-down: the configuration or the layout may
     // have taken swiping away while the finger was down.
-    if (direction === 0 || !(edge ? this.edgeSwipeAvailable : this.swipeAvailable)) return;
+    if (
+      direction === 0 ||
+      !(edge ? this.edgeSwipeAvailable : this.swipeAvailable || this.headSwipeAvailable)
+    ) {
+      return;
+    }
 
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
     if (!this._host.turnPage(direction) || prefersReducedMotion()) return;
