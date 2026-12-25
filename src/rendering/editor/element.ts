@@ -7780,8 +7780,11 @@ export class CalendarCardProEditor extends LitElement {
       ctx,
       `${isMonth ? 'month' : 'list'}.start.option.${String(applies)}.label`,
     );
-    const key = isMonth ? 'audit.start_left_out' : 'audit.start_left_out_agenda';
-    return { warning: this._string(ctx, key, { mode }) };
+    return {
+      warning: isMonth
+        ? this._string(ctx, 'audit.start_left_out', { mode })
+        : this._string(ctx, 'audit.start_left_out_agenda', { mode }),
+    };
   }
 
   /**
