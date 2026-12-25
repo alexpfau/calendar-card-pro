@@ -867,7 +867,7 @@ describe('what an opened day shows', () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     await card.pressDate(19);
     const date: Date = card.element._newEventDate();
-    expect([date.getMonth(), date.getDate()]).toEqual([2, 19]);
+    expect([date.getMonth(), date.getDate(), date.getHours()]).toEqual([2, 19, 9]);
   });
 });
 
