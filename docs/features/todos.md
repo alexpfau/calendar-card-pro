@@ -365,7 +365,8 @@ todos:
   removed or moved, so Grid's events never shift for a check-off. A count a reopen brings back is
   shown in the date header until Home Assistant has the change.
 - While any list holds a to-do overdue from an earlier day, today carries a count of them, such as
-  **⊙ 2** under today's date in List, and beside the day number in Columns. In Grid and Columns
+  **⊙ 2** under today's date in List, at the end of today's line in
+  [Summary](/features/summary-view), and beside the day number in Columns. In Grid and Columns
   headers, the icon and localized count move below the date if the badge cannot fit beside the
   number. Weather does not push the badge sideways. Where the badge shares the weather's
   horizontal space, it sits above the weather, even when the month label is hidden. Wide Month
