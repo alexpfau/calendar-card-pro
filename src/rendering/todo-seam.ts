@@ -145,6 +145,13 @@ export interface TodoMonthCell {
 
 /** What Grid tells the leaves about its days (spec §4.4). */
 export interface TodoGridInput {
+  /**
+   * Whether the band of its one day is divided among the lanes, by place, in place of the days:
+   * `banners` and `reserved` count lanes, and so do the parts handed back (backlog item 773).
+   */
+  readonly bandInLanes?: boolean;
+  /** The lanes' names, by place, beside `bandInLanes`. */
+  readonly laneNames?: ReadonlyArray<string>;
   /** Each drawn day's `todos`, by column; undefined where a day holds none. */
   readonly days: ReadonlyArray<unknown>;
   /** Whether Grid shows calendar and list labels. */
@@ -206,6 +213,8 @@ export interface TodoGridParts {
   readonly band: unknown;
   readonly head: unknown;
   readonly plane: unknown;
+  /** By lane, what its header says of its lists' overdue to-dos, where the band is in lanes. */
+  readonly laneMarks?: ReadonlyArray<unknown>;
 }
 
 /**

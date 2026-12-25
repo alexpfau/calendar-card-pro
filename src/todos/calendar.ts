@@ -41,6 +41,7 @@ import { checkoffPress, checkoffText, itemSession } from './popover';
 import {
   type DayItem,
   type DayTodo,
+  type ListOverdue,
   type MonthDayRoom,
   type MonthPlan,
   budgetDays,
@@ -48,6 +49,7 @@ import {
   dayKey,
   freeTracks,
   mergeDay,
+  overdueByList,
   overdueCount,
   overdueRows,
   planMonthDay,
@@ -78,6 +80,14 @@ import type {
   TodoSnippets,
 } from '../rendering/todo-seam';
 
+/** The number an overdue mark keeps while its peek is open, and the lists it counts where not all. */
+interface OverdueHold {
+  count: number;
+  readonly lists?: ReadonlySet<string>;
+}
+
+const NONE_OVERDUE: ReadonlyMap<string, ListOverdue> = new Map();
+
 /** A calendar day's to-dos, as `composeTodoDays` and `todosOn` attach them; opaque to the card. */
 export interface CalendarDay {
   readonly session: Session;
@@ -95,6 +105,8 @@ export interface CalendarDay {
    * under the pointer within a window (spec §4.4, §4.5).
    */
   readonly entryPlace: boolean;
+  /** The same list by list, today alone. */
+  readonly overdueBy: ReadonlyMap<string, ListOverdue>;
   /** Today's overdue number on every day of a page today is on, for a Day List's header. */
   readonly todayOverdue: number;
   /** This day was composed for the Columns grid, not requested by a Day Panel. */
@@ -279,7 +291,7 @@ export function createCalendar(
    * while anything was overdue, so the entry, the peek's anchor, outlives its last overdue to-do
    * checked off in the peek, as a sidebar block's "+N more" outlives its last hidden row.
    */
-  const entryHolds = new WeakMap<Session, { count: number }>();
+  const entryHolds = new WeakMap<Session, OverdueHold>();
   /** Where focus goes once the details stacked above a closed Day Panel have closed too. */
   const afterStacked = new WeakMap<Session, () => void>();
 
@@ -376,6 +388,7 @@ export function createCalendar(
     /** The overdue number with no check-off still pending (`settledOverdueCount`). */
     readonly settled: number;
     readonly entryPlace: boolean;
+    readonly overdueBy: ReadonlyMap<string, ListOverdue>;
     readonly today: string;
   }
 
@@ -387,6 +400,8 @@ export function createCalendar(
     const value = projectOnce(session);
     const hold = entryHolds.get(session);
     if (!hold) return value;
+    // One lane's mark holds its own number alone (`overdueIn`), and the day while it does.
+    if (hold.lists) return { ...value, overdue: value.overdue || hold.count, entryPlace: true };
     if (value.settled > 0) hold.count = value.settled;
     return { ...value, overdue: hold.count, entryPlace: true };
   };
@@ -418,6 +433,7 @@ export function createCalendar(
       overdue: overdueCount(input),
       settled,
       entryPlace,
+      overdueBy: overdueByList(input),
       today,
     };
     projected.set(model, { hidden: hiddenKey, today, value });
@@ -458,8 +474,16 @@ export function createCalendar(
     });
     if (!days.get(key)?.some((todo) => todo.row === preview.row)) return plain;
     const more = preview.row.due.overdue && drawn(plain.today) ? 1 : 0;
+    const { listId } = preview.row;
+    const was = plain.overdueBy.get(listId) ?? { overdue: 0, settled: 0 };
     return {
       ...plain,
+      ...(more && {
+        overdueBy: new Map(plain.overdueBy).set(listId, {
+          overdue: was.overdue + more,
+          settled: was.settled + more,
+        }),
+      }),
       days,
       overdue: plain.overdue + more,
       settled: plain.settled + more,
@@ -501,6 +525,7 @@ export function createCalendar(
       overdue: key === projection.today ? projection.overdue : 0,
       settled: key === projection.today ? projection.settled : 0,
       entryPlace: key === projection.today && projection.entryPlace,
+      overdueBy: key === projection.today ? projection.overdueBy : NONE_OVERDUE,
       todayOverdue: todayOverdue ?? 0,
       columnHeader: todayOverdue === undefined && calendar.view === 'column',
       latestFirst: calendar.latestFirst,
@@ -726,20 +751,53 @@ export function createCalendar(
   };
 
   /**
+   * What a day's lane, or its lists in no lane drawn, has overdue (backlog item 773): the number,
+   * the number as its lists hold it, and whether its mark has its place, as the day's entry has
+   * (`CalendarDay.entryPlace`).
+   *
+   * @param day - The day
+   * @param holds - Whether a list is counted
+   * @returns The numbers and the place
+   */
+  const overdueIn = (day: CalendarDay, holds: (listId: string) => boolean) => {
+    let overdue = 0;
+    let settled = 0;
+    for (const [id, each] of day.overdueBy) {
+      if (!holds(id)) continue;
+      overdue += each.overdue;
+      settled += each.settled;
+    }
+    const hold = entryHolds.get(day.session);
+    if (hold?.lists && [...hold.lists].some(holds)) {
+      if (settled > 0) hold.count = settled;
+      return { overdue: hold.count, settled, place: true };
+    }
+    return { overdue, settled, place: settled > 0 };
+  };
+
+  /**
    * The overdue entry's press (backlog item 602): Overdue's peek beside it, the to-dos Today mode's
    * Overdue section holds, each checkable in place and opening its details above, its name opening
    * the To-dos view on Today where that is reachable. Nothing else moves: no sidebar opens, no
    * mode changes, nothing is stored. In the Day Panel the card turns the panel's own body to it.
    * The entry keeps its place while the peek is open (`entryHolds`).
+   *
+   * @param day - The day, its `overdue` the number pressed
+   * @param ev - The press
+   * @param holds - Which lists the mark pressed counts, where it is one lane's; every one without it
    */
-  const pressEntry = (day: CalendarDay, ev: Event) => {
+  const pressEntry = (day: CalendarDay, ev: Event, holds?: (listId: string) => boolean) => {
     ev.stopPropagation();
     const { session } = day;
     const { host } = session;
     if (host.inert()) return;
-    const rows = overdueRows({ model: session.filtered(), hidden: new Set(session.screened()) });
+    const every = overdueRows({ model: session.filtered(), hidden: new Set(session.screened()) });
+    const rows = holds ? every.filter((row) => holds(row.listId)) : every;
     if (!rows.length) return;
-    const hold = { count: day.overdue };
+    const hold: OverdueHold = {
+      count: day.overdue,
+      ...(holds && { lists: new Set(rows.map((row) => row.listId)) }),
+    };
     entryHolds.set(session, hold);
     const peek = createPeek(session, {
       key: 'overdue',
@@ -1379,6 +1437,7 @@ export function createCalendar(
     open,
     checkRing,
     pressEntry,
+    overdueIn,
     overdueWords,
     separator,
     moreText,

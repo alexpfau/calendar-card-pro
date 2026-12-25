@@ -147,6 +147,29 @@ export function overdueRows(input: Pick<ProjectionInput, 'model' | 'hidden'>): R
   return shownLists(input).flatMap((list) => list.rows.filter((row) => row.due.overdue));
 }
 
+/** What one list has overdue: the number shown, and as the lists hold it ({@link settledOverdueCount}). */
+export interface ListOverdue {
+  readonly overdue: number;
+  readonly settled: number;
+}
+
+/**
+ * The overdue number list by list, for a day whose lanes each count their own (backlog item 773).
+ *
+ * @param input - The model and the lists' settings
+ * @returns Each shown list's numbers, by id; a list with nothing overdue is left out
+ */
+export function overdueByList(input: ProjectionInput): ReadonlyMap<string, ListOverdue> {
+  return new Map(
+    shownLists(input).flatMap((list) => {
+      const model = { ...input.model, lists: [list] };
+      const overdue = overdueCount({ ...input, model });
+      const settled = settledOverdueCount({ ...input, model });
+      return overdue || settled ? [[list.id, { overdue, settled }] as const] : [];
+    }),
+  );
+}
+
 /** The calendar badge counts exactly the rows its panel opens. */
 export function overdueCount(input: ProjectionInput): number {
   return overdueRows(input).length;

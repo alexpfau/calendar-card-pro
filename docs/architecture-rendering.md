@@ -317,11 +317,15 @@ layout engine.
   (`eventsByLane`). With lanes on, `groupEventsByDay` merges duplicates only within a lane
   (`drawsInLane`), and the fit counts a grid day as wide as its lanes (`ViewConfig.laneFit`).
   Lanes never send Grid to the list: one day holds them all and scrolls sideways
-  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date, its all-day band and the
+  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date and the
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out.
+  and hands each event and to-do what its lane's header shows, to leave out. `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  height that is given, for Grid and an opened day alike, though not under a hand moving an event. One day's named lanes
+  divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
+  lanes as their columns in place of the days, an event several lanes hold spans neighbors
+  (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column
@@ -445,7 +449,7 @@ state on the card and nowhere else.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
-  takes a third of the area, in rows as tall as the tallest it has held that day (`_fitBand`).
+  takes a third of the area, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

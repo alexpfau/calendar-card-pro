@@ -121,8 +121,8 @@ time_grid:
 ### Grid Names Its Lanes
 
 A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
-name, and the events in it leave the avatar out. On one day, a lane with nothing on says **Nothing
-scheduled**. To draw it as before:
+name, and the events in it leave the avatar out. On one day, each lane also has its own all-day events,
+to-dos and overdue count, and one with nothing on says **Nothing scheduled**. To draw it as before:
 
 ```yaml
 time_grid:
@@ -139,6 +139,12 @@ time_grid:
   lanes: true
   min_lane_width: 40
 ```
+
+### Grid's All-Day Band Leaves the Hours Their Room
+
+In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)
+of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
+counts it.
 
 ### A Low Card Keeps Its To-do Sidebar Inside
 

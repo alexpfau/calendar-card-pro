@@ -77,6 +77,7 @@ import {
   type GridEditsHost,
   type NewShown,
 } from './rendering/grid-edits-controller';
+import { GridRoom } from './rendering/grid-room';
 import {
   hasIdentityStyles,
   mayDrawAvatar,
@@ -2656,8 +2657,27 @@ class CalendarCardPro extends LitElement {
   private readonly _reading = new ReadingPlace(this._viewHost);
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
+  /** How many rows Grid's all-day band takes of a height of its own. */
+  private readonly _gridRoom: GridRoom = new GridRoom({
+    focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
+    focusedInCard: () => this._focusedInCard(),
+    heightGiven: () =>
+      this._day.dayIsOpen ||
+      CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
+      // As drawn: working it out again reads the page.
+      ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
+    held: () => this._edits.drawingPress,
+    isConnected: () => this.isConnected,
+    renderRoot: () => this.renderRoot,
+    requestUpdate: () => this.requestUpdate(),
+  });
   /** A day opened over the view on screen. */
-  private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
+  private readonly _day = new OpenedDayController(
+    this._viewHost,
+    this._pages,
+    this._month,
+    this._gridRoom,
+  );
 
   /** Year, on a card that shows it. */
   private readonly _year = new YearController(this._viewHost);
@@ -3007,7 +3027,7 @@ class CalendarCardPro extends LitElement {
    * only the draw knows (`layoutBand`, its rows kept for to-dos included), so `_syncSearchRing`
    * reads it there once drawn (RV1 finding 24).
    */
-  private _searchRingGridDay: { column: number; day: Date } | null = null;
+  private _searchRingGridDay: { column: string; day: Date } | null = null;
 
   /**
    * Whether the render just made holds the event a pick rings in a narrow month's list the card
@@ -4767,7 +4787,10 @@ class CalendarCardPro extends LitElement {
    * The configuration as it applies to the view currently on screen.
    */
   get effectiveConfig(): Types.Config {
-    return (!this._isBeingEdited && this._day.dayConfig) || this._layoutConfig;
+    const day = !this._isBeingEdited && this._day.dayConfig;
+    if (day) return day;
+    const config = this._layoutConfig;
+    return this._layoutView === 'grid' ? this._gridRoom.limited(config) : config;
   }
 
   /** The configuration as it applies to the view on screen, or behind the day opened over it. */
@@ -5454,6 +5477,7 @@ class CalendarCardPro extends LitElement {
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
     this._dayCards.release();
+    this._gridRoom.rest();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -7083,6 +7107,7 @@ class CalendarCardPro extends LitElement {
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
     this._lines.beforeDraw();
+    this._gridRoom.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
       ? { part: listPart, day: this._month.monthListDrawn?.day ?? null }
@@ -7346,6 +7371,9 @@ class CalendarCardPro extends LitElement {
     this._scroll.syncHeadPin();
     if (this._yearDrawn) this._year.yearDrawn();
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
+    this._gridRoom.keepMoreFocus();
+    if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
+    else if (!this._day.dayIsOpen) this._gridRoom.fitBand(() => this._pages.pageShown ?? '');
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -11418,7 +11446,17 @@ class CalendarCardPro extends LitElement {
             )
           : -1;
       this._searchRingGridDay =
-        gridColumn < 0 ? null : { column: gridColumn, day: new Date(days[gridColumn].timestamp) };
+        gridColumn < 0
+          ? null
+          : {
+              column: GridRender.ringedMoreColumn(
+                days,
+                gridColumn,
+                this.effectiveConfig,
+                this._lanes.laneHeadings(this._lanes.lanesDrawn),
+              ),
+              day: new Date(days[gridColumn].timestamp),
+            };
       // A timed event only a "+N" strip stands for is no event on screen, so there is no ring to wait
       // for. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
       // (`_gridRingMore`).
@@ -11467,7 +11505,12 @@ class CalendarCardPro extends LitElement {
         month ||
         (dayAdd !== undefined && days.length > 0) ||
         (this._eventsActivatable &&
-          Render.drawsEvent(this.effectiveView, days, this.effectiveConfig)) ||
+          Render.drawsEvent(
+            this.effectiveView,
+            days,
+            this.effectiveConfig,
+            this._lanes.laneHeadings(this._lanes.lanesDrawn),
+          )) ||
         Render.drawsMore(
           this.effectiveView,
           days,
@@ -13441,9 +13484,8 @@ class CalendarCardPro extends LitElement {
   private _gridRingMore(): { button: HTMLElement; day: Date } | null {
     const at = this._searchRingGridDay;
     if (!at || this.renderRoot.querySelector('.search-ring')) return null;
-    // Its grid column, after the hour axis (`renderBandMore`).
     const button = [...this.renderRoot.querySelectorAll<HTMLElement>('.grid-more')].find(
-      (each) => each.style.gridColumn === String(at.column + 2),
+      (each) => each.style.gridColumn === at.column,
     );
     return button ? { button, day: at.day } : null;
   }

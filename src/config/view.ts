@@ -1361,6 +1361,17 @@ export function resolveTimeGridOption<K extends keyof typeof TIME_GRID_DEFAULTS>
 }
 
 /**
+ * Whether the events area has a height of its own: `height` with a length, which its content then
+ * scrolls in. `max_height` only caps it.
+ *
+ * @param config - The configuration drawn
+ * @returns True for a length
+ */
+export function fixedHeight(config: Pick<Types.Config, 'height'>): boolean {
+  return config.height != null && config.height !== '' && config.height !== 'auto';
+}
+
+/**
  * Week rows a calendar month draws (`month → start: month`): enough for any month, however its
  * first day falls. Also the most `month → weeks` draws.
  */
