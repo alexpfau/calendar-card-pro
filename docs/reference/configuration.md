@@ -189,13 +189,17 @@ format.
 
 ### Year Options
 
-[Year](/features/year-view) draws twelve months, a row each.
+[Year](/features/year-view) draws twelve months, a row each, or a list of their dates.
 
-| Option               | Type             | Default   | Description                                                                                            |
-| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------ |
-| `year → start_month` | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12` |
+| Option               | Type             | Default   | Description                                                                                                                            |
+| -------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`        | string           | `planner` | `planner`, a row per month, where the card is wide enough, or `dates`, a list of the year's events, which a narrower card always shows |
+| `year → modes`       | list             | both      | The modes viewers can pick, `planner` and `dates`. The one Year opens in is always offered                                             |
+| `year → start_month` | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12`                                 |
 
-**→ [Year View](/features/year-view)** — where a year begins, and how tall it is.
+`show_countdown` and `show_countdown_allday` can be set under `year` too.
+
+**→ [Year View](/features/year-view)** — the year as a list, where it begins, and how tall it is.
 
 ### Options With No Effect in Column View
 
