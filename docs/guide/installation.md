@@ -49,8 +49,9 @@ repositories, so there is no custom repository to add.
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `calendar-card-pro-de.js` for German, or all of them.
 
-   If you use the visual editor in German, Estonian, Italian, Japanese, Korean, Latvian,
-   Lithuanian, Norwegian, Polish, Slovak or Swedish, also download that language's file from the
+   If you use the visual editor in German, Basque, Estonian, Italian, Japanese, Korean,
+   Latvian, Lithuanian, Norwegian, Polish, Slovak, Spanish or Swedish, also download that
+   language's file from the
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `editor-de.js` for German, or all of them.
 
