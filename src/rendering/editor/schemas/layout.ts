@@ -5,6 +5,7 @@
 import { blockScope, bool, color, select, text } from './common';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
+import { OLD_BLOCKS } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
@@ -13,6 +14,7 @@ import type { HaFormSchema, SelectOption } from '../ha-form';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
+import { SUMMARY_SEPARATOR } from '../summary';
 import * as Synthetic from '../synthetic';
 import { todosMixed } from '../todos';
 import { viewForWorkspace } from '../workspace';
@@ -34,6 +36,21 @@ function viewArtwork(view: Types.SwitcherEntry): string {
 
 function svgDataUri(svg: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * A layout's name where it stands on its own, as a page's title: List and Day Cards are Agenda's,
+ * and say so.
+ *
+ * @param language - Effective language code
+ * @param view - The layout, or To-dos
+ * @returns The name
+ */
+export function layoutName(language: string, view: Types.SwitcherEntry): string {
+  const name = lookup(language, `view.option.${view}.label`) ?? humanize(view);
+  return view !== 'todos' && OLD_BLOCKS[view].place.layout === 'agenda'
+    ? `${lookup(language, 'layouts.agenda') ?? 'Agenda'}${SUMMARY_SEPARATOR}${name}`
+    : name;
 }
 
 /**

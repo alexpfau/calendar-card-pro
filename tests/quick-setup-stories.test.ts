@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { PROFILES_CONFIG_VERSION } from '../src/config/migrate';
 import * as Profiles from '../src/rendering/editor/profiles';
 import { buildQuickSetupConfig, initialAnswers } from '../src/rendering/editor/quick-setup';
 import { STORIES } from '../src/rendering/editor/stories';
@@ -78,7 +78,7 @@ describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, st
     expect(type).toBe('custom:calendar-card-pro');
     // Every story writes its calendars under profiles, Usage's Your First Card (Simple Agenda's,
     // and the README's quick start) included.
-    expect(config_version).toBe(CURRENT_CONFIG_VERSION);
+    expect(config_version).toBe(PROFILES_CONFIG_VERSION);
     expect(Array.isArray(profiles)).toBe(true);
     expect(story.shell()).toEqual(documentedShell(documented));
   });

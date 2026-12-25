@@ -105,7 +105,8 @@ src/
 │   │   ├── chip-labels.ts        # Each chip's label
 │   │   ├── colors.ts             # The composed color control's data
 │   │   ├── ha-form.ts            # Home Assistant's schema shape, and the element each node needs
-│   │   ├── value.ts              # Serialization, legacy migration, authored-value retention
+│   │   ├── layout-lines.ts       # v8's blocks per layout and mode as the pages' block per view, and back
+│   │   ├── value.ts              # Serialization and authored-value retention
 │   │   ├── entities.ts           # Per-calendar schema and form helpers
 │   │   ├── buttons.ts            # Write path for the toolbar's own buttons
 │   │   ├── exceptions.ts         # Removes stored view overrides for Reset controls
@@ -335,7 +336,7 @@ resolved configuration is never changed in place.
 
 - **Scopes.** The scope is the place, not a setting: a layout's page and its topic pages carry
   the layout in their route (`navigation.ts` › `Route`, `routeScope`), and `_workspace` derives
-  from the route. **Layout Defaults** (`shared`) writes roots; **List**, **Columns**, **Grid** and
+  from the route. **Layout Defaults** (`shared`) writes roots; **List**, **Day Cards**, **Grid** and
   **Month** write their blocks (`workspace.ts`). Whole Card's pages (`pages.ts` ›
   `WHOLE_CARD_PAGES`) edit in the shared scope, and the overview edits in the layout the card
   opens in. A calendar's page belongs to no layout: its options are stored once, on the entry, so
@@ -349,26 +350,26 @@ resolved configuration is never changed in place.
   `data-field` and a reference does not, so Pick From Preview, landing on the page a part opens,
   finds a copy there and passes over a reference. `routing.ts` captures
   the destination with each rendered form, so a delayed event cannot write into another scope.
-- **Format marker.** `config_version: 6` records editor adoption, not renderer precedence.
-  `configVersionState` reads a missing marker or an older nonnegative integer as legacy, accepts
-  the current version, and blocks visual-editor writes for a future version or any other value,
-  negative, fractional or not a number; it does not coerce `'5'` to a number.
-- **Adoption.** An ambiguous legacy List or Grid card is upgraded when the editor opens, as one
-  undo step: authored divergent roots keep the List appearance (moved into `list:`), and the
-  receipt offers to apply them to all layouts instead (kept at the root), as a second step. Both
-  move the List-only roots into `list:`, keep a value the block already holds over the older
-  root, and stamp the format (`migrateListConfig`). After an Undo of the upgrade, the next edit
-  upgrades the same way, inside its own step. Legacy Column cards, unambiguous cards and
-  versionless cards already carrying `list:`, `time_grid:` or `month:` adopt on their first real
-  edit, and
-  opening the editor writes nothing for them.
-- **Authored values.** Authorship is captured from raw input before defaults are merged, so
-  migration sees `false`, zero and default-equal values, and `_report` updates the editor's own
-  state before forms reopen or Home Assistant echoes the save. `toStoredConfig` takes the stored
-  YAML as its baseline: a value the YAML holds is kept, even at its default, unless the write
-  changed it; an explicit divergent root is kept whatever its value; implicit defaults stay absent.
-  A switch to Grid then copies those authored roots into `time_grid:` (`reconcileTimeGridValues`),
-  in the editor only, never when YAML loads.
+- **Opening & the first save.** `profiles.ts` › `open` is the one way a configuration gets in: it runs
+  the card's own upgrade (`config/v8/migrate.ts`), so the editor and the card never disagree about an
+  older card, and lays the result out as the editor's working form. Nothing is sent. `toNested` is
+  the one way out, and always writes v8's shape, so the first change sends the whole card in it. An
+  Undo back to the start sends the configuration as it was handed over, key for key. A version
+  newer than the editor's blocks every write.
+- **The layouts' lines.** The pages read and write a block per view, as version 7 stored them, and
+  `layout-lines.ts` is the lens between those and v8's blocks per layout and mode. The working form
+  keeps v8's lines whole beside the pages' blocks, under a key that is never sent, and a write moves
+  only the lines a page changed: each back to where it stood, a new one to its page's home. So a
+  line for all of Agenda, for a mode no page shows yet, or for Year survives every save. `drawn()`
+  answers what a layout draws, through the card's own rule for which value wins, for every place
+  that reads; it is never written from. `tests/editor-layout-lines.test.ts` proves that an unchanged
+  card comes back as it was, and `tests/editor-saves-v8.test.ts` that a first save draws the same.
+- **Authored values.** Authorship is captured from raw input before defaults are merged, and
+  `_report` updates the editor's own state before forms reopen or Home Assistant echoes the save.
+  `toStoredConfig` takes the stored YAML as its baseline: a value the YAML holds is kept, even at its
+  default, unless the write changed it; one a layout would otherwise take from another line, from
+  all of Agenda or the whole card, is kept whatever its value (`inheritedLine`); implicit defaults
+  stay absent.
 
 ::: warning Shared Is Not List
 Layout Defaults builds its fields as List (`baseViewForWorkspace`), but its conditional controls
@@ -377,11 +378,10 @@ them as List shows the wrong controls on the shared surface.
 :::
 
 ::: warning One Authorship Model
-Serialization (`toStoredConfig`), the shown set and its per-view words (`plan.ts` › `storedAt`),
-Reset (`reset.ts`) and the switch to Grid (`reconcileTimeGridValues`) must read authorship the same
-way, from the stored YAML and the authored root keys, never from the merged configuration. A write
-path or label that reads the merged values shows a kept line as inherited, or loses a choice the
-switch to Grid has to copy.
+Serialization (`toStoredConfig`), the shown set and its per-view words (`plan.ts` › `storedAt`) and
+Reset (`reset.ts`) must read authorship the same way, from the stored YAML and the authored root
+keys, never from the merged configuration. A write path or label that reads the merged values shows
+a kept line as inherited.
 :::
 
 See [Per-View Options](/features/layouts#per-view-options) and the
@@ -631,7 +631,7 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
 v8.0's YAML takes the card's shape: a block per layout (`agenda`, `time_grid`, `month`, `year`)
 holding a block per mode, and the nearest value written wins. `setConfig` reads every card through
 `config/v8/`, an older one upgraded in memory, once per configuration; the card never writes one. The
-editor still opens and saves v7's shape.
+editor opens a card through the same upgrade and writes v8's shape with the first change.
 
 - **`shape.ts`** tells a v8 card, an older one and one holding lines of both apart, by its keys as
   well as its number. The keys come from `types.ts` › `V8_KEYS`, which `tests/v8-shape.test.ts`

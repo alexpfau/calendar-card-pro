@@ -47,42 +47,24 @@ const rows = (editor: EditorElement) =>
   );
 
 describe('opening an older card', () => {
-  it('reads v7.1 calendars as profiles and says the card was upgraded, writing nothing', async () => {
+  it('reads v7.1 calendars as profiles, writing nothing and saying nothing', async () => {
     const editor = await mount({
       type: 'custom:calendar-card-pro',
       entities: ['calendar.anna', { entity: 'calendar.work', private: true }],
+      // An entry naming no list drew nothing, and goes with the first save.
+      todo_lists: ['calendar.family'],
     });
     expect(rows(editor)).toEqual(['Anna', 'Work']);
-    expect(root(editor).querySelector('[data-profiles-upgrade]')).not.toBeNull();
+    expect(root(editor).textContent).not.toMatch(/older format|leaves out/);
     expect(lastConfig(editor)).toBeUndefined();
     // The lock marks the private calendar in its profile's second line.
     const work = root(editor).querySelector('[data-profile="work"]')!;
     expect(work.querySelector('.profile-lock')).not.toBeNull();
   });
-
-  it('names what the upgrade leaves out because it drew nothing', async () => {
-    const editor = await mount({
-      type: 'custom:calendar-card-pro',
-      entities: ['calendar.anna'],
-      todo_lists: ['calendar.family'],
-    });
-    const line = root(editor).querySelector('[data-profiles-left-out]');
-    expect(line?.textContent).toContain('todo_lists: calendar.family');
-  });
-
-  it('draws no upgrade line on a card already in the profile shape', async () => {
-    const editor = await mount({
-      type: 'custom:calendar-card-pro',
-      config_version: 7,
-      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
-    });
-    expect(rows(editor)).toEqual(['Anna']);
-    expect(root(editor).querySelector('[data-profiles-upgrade]')).toBeNull();
-  });
 });
 
 describe('writing', () => {
-  it('writes the nested shape at version 7, every id written, on the first change', async () => {
+  it('writes the nested shape at the current version, every id written, on the first change', async () => {
     const editor = await mount({
       type: 'custom:calendar-card-pro',
       entities: ['calendar.anna', 'calendar.work'],
@@ -94,7 +76,7 @@ describe('writing', () => {
     await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(lastConfig(editor)).toEqual({
       type: 'custom:calendar-card-pro',
-      config_version: 7,
+      config_version: 8,
       // The upgrade keeps titles as they drew: no avatar before them yet.
       // Each takes a color (DESIGN A22): the first the card's accent, the next the most distinct.
       profiles: [
@@ -309,7 +291,7 @@ describe('writing', () => {
     await element.updateComplete;
     root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:up"]')!.click();
     await element.updateComplete;
-    expect(lastConfig(editor)?.config_version).toBe(7);
+    expect(lastConfig(editor)?.config_version).toBe(8);
     const undo = [...root(editor).querySelectorAll<HTMLButtonElement>('[data-focus^="history"]')]
       .concat([...root(editor).querySelectorAll<HTMLButtonElement>('button')])
       .find((button) =>

@@ -44,6 +44,7 @@ import {
   firstUnmet,
   needsText,
 } from './gates';
+import * as LayoutLines from './layout-lines';
 import { humanize, lookup } from './localize';
 import { normalizeRootValue } from './normalize';
 import {
@@ -98,7 +99,7 @@ export type FieldState =
   | { kind: 'live'; why: 'essential' | 'stored' | 'inherited' | 'added' | 'every' }
   | { kind: 'add' }
   | { kind: 'gated'; gate: Gate; unmet: Prereq }
-  | { kind: 'inactive'; gate: Gate; unmet: Prereq; source: 'here' | 'all-layouts' }
+  | { kind: 'inactive'; gate: Gate; unmet: Prereq; source: 'here' | 'agenda' | 'all-layouts' }
   | { kind: 'other-layout'; views: ReadonlyArray<Types.EffectiveView> }
   /**
    * Drawn nowhere on this page and named nowhere either: a mode value whose mode is not live, an
@@ -168,7 +169,7 @@ export interface HeadingPlan {
     readonly id: FieldId;
     readonly gate: Gate;
     readonly unmet: Prereq;
-    readonly source: 'here' | 'all-layouts';
+    readonly source: 'here' | 'agenda' | 'all-layouts';
   }>;
   /**
    * Whole-card settings named here by a row that opens them at home, in registry order. `off`:
@@ -195,13 +196,10 @@ export interface StateWords {
         readonly view: Types.EffectiveView;
         readonly sameAsDefault: boolean;
       }
-    /** `ignored`: the All Layouts value, stored and different, that does not apply here. */
-    | {
-        readonly kind: 'layout-default';
-        readonly view: Types.EffectiveView;
-        readonly ignored?: unknown;
-      }
+    | { readonly kind: 'layout-default'; readonly view: Types.EffectiveView }
     | { readonly kind: 'from-all-layouts' }
+    /** On List's and Day Cards' pages: the line for all of Agenda, which both read. */
+    | { readonly kind: 'from-agenda' }
     | { readonly kind: 'set-entry'; readonly shared: boolean }
     | { readonly kind: 'follows-card'; readonly value: unknown }
     /** Under `overlay:`: stored there, for the card opened full size. */
@@ -344,10 +342,8 @@ export type ResetOutcome =
       readonly kind: 'layout-default';
       readonly view: Types.EffectiveView;
       readonly value: unknown;
-      /** The All Layouts value, stored and different, that the layout's default beats. */
-      readonly ignored?: unknown;
     }
-  | { readonly kind: 'all-layouts'; readonly value: unknown }
+  | { readonly kind: 'agenda' | 'all-layouts'; readonly value: unknown }
   | { readonly kind: 'default'; readonly value: unknown }
   /** `differs`: the card's layouts hold different values, so the calendar follows each one's. */
   | { readonly kind: 'card'; readonly value: unknown; readonly differs?: boolean };
@@ -734,17 +730,52 @@ export function hasLayoutCopy(field: Pick<IndexedField, 'dataPath' | 'configKeys
 }
 
 /**
- * Whether a layout defaults one of a field's keys differently from the card.
+ * Whether a layout draws one of a field's keys at a default of its own, different from the card's,
+ * where its page writes none: no line for all of its layout or the whole card says otherwise.
  *
  * @param field - The field
  * @param view - The layout
+ * @param config - The configuration, merged or stored
  * @returns `true` when it does
  */
-function divergent(field: IndexedField, view: Types.EffectiveView): boolean {
+function divergent(field: IndexedField, view: Types.EffectiveView, config: object): boolean {
   return (
     field.dataPath.length === 0 &&
-    field.configKeys.some((key) => ViewConfig.hasDivergentDefault(key, view))
+    field.configKeys.some(
+      (key) =>
+        ViewConfig.hasDivergentDefault(key, view) && !Routing.inheritsLine(config, view, key),
+    )
   );
+}
+
+/**
+ * Whether one of a field's keys takes a line written for all of Agenda, on List's or Day Cards'
+ * page.
+ *
+ * @param field - The field
+ * @param ctx - Plan context
+ * @param view - The layout; the scope's where absent
+ * @returns `true` when it does
+ */
+function agendaStored(
+  field: IndexedField,
+  ctx: PlanCtx,
+  view: Types.EffectiveView | undefined = viewForWorkspace(ctx.workspace),
+): boolean {
+  const [group, ...rest] = field.dataPath;
+  if (group !== undefined) {
+    // A mode's own forecast takes the place of all of Agenda's as a whole.
+    const shared = group === 'weather' && LayoutLines.fromAgenda(ctx.raw, view, group)?.value;
+    return (
+      isConfigBlock(shared) &&
+      !isConfigBlock(Routing.atPath(ctx.raw, [view as string], group)) &&
+      field.configKeys.some((key) => holdsValue(Routing.atPath(shared, rest, key)))
+    );
+  }
+  return field.configKeys.some((key) => {
+    const line = LayoutLines.fromAgenda(ctx.raw, view, key);
+    return line !== undefined && holdsFor(field, key, line.value);
+  });
 }
 
 /**
@@ -773,7 +804,10 @@ function cardCounterpart(
   const key = CARD_COUNTERPART[option];
   if (key === undefined) return undefined;
   if (option === 'show_weather') {
-    return ViewConfig.showsEventWeatherIn(config as Types.Config, viewForWorkspace(workspace));
+    return ViewConfig.showsEventWeatherIn(
+      LayoutLines.drawn(config) as Types.Config,
+      viewForWorkspace(workspace),
+    );
   }
   const effective = Routing.workspaceConfig(config, workspace);
   return normalizeRootValue(key, effective[key as keyof Types.Config]);
@@ -803,19 +837,22 @@ function inheritedDifferent(field: IndexedField, ctx: PlanCtx): boolean {
     return values.some((value, at) => !deepEqual(value, defaults[at]));
   }
 
-  if (viewForWorkspace(ctx.workspace) === undefined || field.dataPath.length > 0) return false;
+  const view = viewForWorkspace(ctx.workspace);
+  if (view === undefined || field.dataPath.length > 0) return false;
   if (Routing.valueSource(ctx.config, ctx.workspace, field.node.name) !== 'inherited') return false;
   const fallback = Config.DEFAULT_CONFIG as unknown as Record<string, unknown>;
   const name = field.node.name;
+  // The nearest line: all of Agenda's, else the card's.
+  const line = (key: string): unknown =>
+    (LayoutLines.fromAgenda(ctx.raw, view, key) ?? { value: ctx.raw[key] }).value;
   if (isSyntheticKey(name)) {
     // A derived control differs by what it shows, not by its option's raw value: Leave Out
     // Repeated Countdowns reads `show_countdown: true` as off, which is its default.
-    const stored = field.configKeys.filter((key) => holdsFor(field, key, ctx.raw[key]));
+    const stored = field.configKeys.filter((key) => holdsFor(field, key, line(key)));
     if (stored.length === 0) return false;
     const top = { ...Config.DEFAULT_CONFIG } as Record<string, unknown>;
-    for (const key of stored) top[key] = ctx.raw[key];
+    for (const key of stored) top[key] = line(key);
     const { derive } = SYNTHETIC_FIELDS[name];
-    const view = viewForWorkspace(ctx.workspace);
     return !deepEqual(
       derive(top as unknown as Types.Config, view),
       derive(Config.DEFAULT_CONFIG, view),
@@ -823,8 +860,8 @@ function inheritedDifferent(field: IndexedField, ctx: PlanCtx): boolean {
   }
   return field.configKeys.some(
     (key) =>
-      holdsValue(ctx.raw[key]) &&
-      !deepEqual(normalizeRootValue(key, ctx.raw[key]), normalizeRootValue(key, fallback[key])),
+      holdsValue(line(key)) &&
+      !deepEqual(normalizeRootValue(key, line(key)), normalizeRootValue(key, fallback[key])),
   );
 }
 
@@ -1062,15 +1099,16 @@ export function fieldState(id: FieldId, appearance: Appearance, ctx: PlanCtx): F
       return { kind: 'gated', gate, unmet };
     }
     if (holdsOwnValue(field, ctx)) return { kind: 'inactive', gate, unmet, source: 'here' };
-    const view = viewForWorkspace(ctx.workspace);
+    if (!isEntryField(id) && agendaStored(field, ctx)) {
+      return { kind: 'inactive', gate, unmet, source: 'agenda' };
+    }
     if (
-      view !== undefined &&
+      viewForWorkspace(ctx.workspace) !== undefined &&
       !isEntryField(id) &&
       field.dataPath.length === 0 &&
       field.configKeys.some(
         (key) =>
           Routing.destination(key, ctx.workspace) !== undefined &&
-          !ViewConfig.hasDivergentDefault(key, view) &&
           holdsFor(field, key, ctx.raw[key]),
       )
     ) {
@@ -1590,9 +1628,11 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
       // destination is the top level, so `storedAt` would find the All Layouts line itself and
       // name it the layout's own: "Month Has Its Own: 7" for a Days To Show Month ignores.
       const copies = field.configKeys.some((key) => Routing.destination(key, each) !== undefined);
-      if (copies && storedAt(ctx.raw, field, each)) return [{ view: each, value, stored: true }];
+      if (copies && (storedAt(ctx.raw, field, each) || agendaStored(field, ctx, each))) {
+        return [{ view: each, value, stored: true }];
+      }
       const ownDefault =
-        divergent(field, each) &&
+        divergent(field, each, ctx.raw) &&
         universeIndex('en', each).fields.has(field.id) &&
         !deepEqual(value, top);
       return ownDefault ? [{ view: each, value, stored: false }] : [];
@@ -1607,12 +1647,10 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
         defaultHere(field, ctx),
       ),
     };
-  } else if (divergent(field, view)) {
-    const top = shownValue(ctx.config, 'shared', field);
-    words =
-      topStored(field, ctx) && !deepEqual(top, defaultHere(field, ctx))
-        ? { kind: 'layout-default', view, ignored: top }
-        : { kind: 'layout-default', view };
+  } else if (agendaStored(field, ctx)) {
+    words = { kind: 'from-agenda' };
+  } else if (divergent(field, view, ctx.raw)) {
+    words = { kind: 'layout-default', view };
   } else if (topStored(field, ctx)) {
     words = { kind: 'from-all-layouts' };
   }
@@ -1637,7 +1675,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
 
 /**
  * The editor's write state as a context implies it, for a reset computed from the context alone:
- * the authored root keys are the stored ones, and no Grid reset has happened yet.
+ * the authored root keys are the stored ones.
  *
  * @param ctx - Plan context
  * @returns The state
@@ -1648,7 +1686,6 @@ function impliedState(ctx: PlanCtx): WriteState {
     config: ctx.config as Types.Config,
     pending: ctx.pending ?? {},
     authoredRootKeys: new Set(Object.keys(ctx.raw)),
-    gridResetKeys: new Set(),
     entryKeys: ctx.entryKeys ?? entities.map((_, at) => at),
     buttonKeys: [],
   };
@@ -1698,12 +1735,10 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
   const value = shownValue(after.state.config, ctx.workspace, field, after.state.pending);
   const view = viewForWorkspace(ctx.workspace);
   if (view === undefined || !hasLayoutCopy(field)) return { kind: 'default', value };
-  if (divergent(field, view)) {
-    const top = shownValue(ctx.config, 'shared', field);
-    return topStored(field, ctx) && !deepEqual(top, value)
-      ? { kind: 'layout-default', view, value, ignored: top }
-      : { kind: 'layout-default', view, value };
+  if (agendaStored(field, { ...ctx, raw: after.state.config as unknown as PlanCtx['raw'] })) {
+    return { kind: 'agenda', value };
   }
+  if (divergent(field, view, ctx.raw)) return { kind: 'layout-default', view, value };
   return topStored(field, ctx) ? { kind: 'all-layouts', value } : { kind: 'default', value };
 }
 
@@ -1730,7 +1765,7 @@ function resetTargetFor(field: IndexedField, ctx: PlanCtx): Reset.ResetTarget {
  */
 function afterReset(ctx: PlanCtx, result: Reset.ResetResult): PlanCtx {
   const { state, clearAdded } = result;
-  const raw = toStoredConfig(state.config, state.authoredRootKeys, ctx.raw);
+  const raw = LayoutLines.settled(toStoredConfig(state.config, state.authoredRootKeys, ctx.raw));
   const config = { ...Config.DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
   if (!Array.isArray(config.entities)) config.entities = [];
   const added = new Set([...ctx.added].filter((key) => !clearAdded.includes(key)));

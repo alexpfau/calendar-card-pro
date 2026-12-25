@@ -271,7 +271,7 @@ describe('the fit summary', () => {
       toolbar: { show: true, view_switcher: true, view_switcher_layouts: ['list', 'month'] },
       list: { days_to_show: 3 },
     } as Partial<Types.Config>);
-    expect(result?.layouts).toEqual(['List', 'Columns', 'Month']);
+    expect(result?.layouts).toEqual(['List', 'Day Cards', 'Month']);
     // A seven-day Columns card sheds to two, the default floor, on a phone and in a Sections
     // column, and draws four at 768px, as measured in Chromium for the fit review.
     expect(result?.rows).toEqual([

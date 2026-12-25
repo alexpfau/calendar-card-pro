@@ -11,11 +11,12 @@ import {
   formsOf,
   mountEditor,
   openPanels,
+  pagesOf,
   resultRows,
+  savedAs,
   storedEntries,
   valueOf,
 } from './helpers/editor-host';
-import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
@@ -256,28 +257,8 @@ const PROFILE_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 async function mount(config: Types.Config, current = true): Promise<CalendarCardProEditor> {
-  const raw: Record<string, unknown> = { ...config };
-  if (current) {
-    // A current card stores its calendars under profiles (DESIGN §1): each one under its own, the
-    // entry's own color written as the calendar's `color`, its event color as `event_color`.
-    raw.config_version = Config.CURRENT_CONFIG_VERSION;
-    raw.profiles = (config.entities ?? []).map((each) => {
-      const {
-        accent_color: own,
-        color: events,
-        ...child
-      }: Record<string, unknown> = typeof each === 'string'
-        ? { entity: each }
-        : (each as unknown as Record<string, unknown>);
-      const calendar = {
-        ...child,
-        ...(own === undefined ? {} : { color: own }),
-        ...(events === undefined ? {} : { event_color: events }),
-      };
-      return { id: String(child.entity).split('.')[1], calendars: [calendar] };
-    });
-    delete raw.entities;
-  } else delete raw.config_version;
+  // A current card as the editor saves it; an older one holds the defaults nobody wrote as well.
+  const raw = current ? savedAs(config) : ({ ...config } as Record<string, unknown>);
   const editor = await mountEditor(raw, { hass: fakeHass() });
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
   await openPanels(editor);
@@ -520,7 +501,9 @@ describe('withholding is not a search filter or a config edit', () => {
     const seen: Types.Config[] = [];
     editor.addEventListener('config-changed', (event) => {
       seen.push(
-        buildConfig((event as CustomEvent<{ config: Partial<Types.Config> }>).detail.config),
+        buildConfig(
+          pagesOf((event as CustomEvent<{ config: Record<string, unknown> }>).detail.config)!,
+        ),
       );
     });
     const before = PANELS.flatMap((panel) => panel.build(context(config)));
@@ -658,7 +641,9 @@ describe('withholding is not a search filter or a config edit', () => {
     const editor = await mount(config, false);
     const seen: Record<string, unknown>[] = [];
     editor.addEventListener('config-changed', (event) => {
-      seen.push((event as CustomEvent<{ config: Record<string, unknown> }>).detail.config);
+      seen.push(
+        pagesOf((event as CustomEvent<{ config: Record<string, unknown> }>).detail.config)!,
+      );
     });
 
     expect(

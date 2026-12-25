@@ -383,8 +383,8 @@ profiles:
 
 A card written before profiles keeps working as it is. Each time it loads, the card reads its
 `entities`, `todo_lists` and `identities` as profiles and draws what it drew before, except for the
-changes listed below. The visual editor reads it the same way, says so in a line on its overview
-with a link here, and writes `profiles:` with `config_version: 7` once you edit and save the card.
+changes listed below. The visual editor reads it the same way, and writes `profiles:` once you edit
+and save the card.
 
 - **One chip, one profile.** A calendar's entries, with the lists `link_calendar` tied to it,
   become one profile. A list linked to nothing becomes a profile of its own, outside the lanes
@@ -405,8 +405,7 @@ with a link here, and writes `profiles:` with `config_version: 7` once you edit 
   their calendar's name, from Home Assistant where the card wrote none. A v7.2 identity keeps its
   `id`.
 - **Nothing that drew is dropped.** A `belongs_to` naming no identity, a `link_calendar` naming no
-  calendar on the card, and a list listed twice drew nothing, and the editor names them in its
-  line before they are left out.
+  calendar on the card, and a list listed twice drew nothing, and the first save leaves them out.
 
 What changes on screen:
 
