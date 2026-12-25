@@ -38,6 +38,8 @@ such a tap did nothing until you gave it something to do. A card with a `day_tap
 `tap_action` that does something, keeps it; with `day_tap_action: add-event`, only the date opens the
 day, and the rest of it goes on adding. A `hold_action` alone does not turn it off.
 
+In a narrow month a tap still selects a day, and a tap on the day already selected now opens it.
+
 **If you chose Nothing for Day Tap Action in v7's visual editor,** the card opens days now too: the
 editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, choose
 Nothing again on the **Taps & Refresh** page, or write it yourself:
