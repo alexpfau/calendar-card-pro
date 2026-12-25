@@ -25,6 +25,29 @@ export function ringChecks(row: RowModel): boolean {
   return row.checkable && state !== 'sending' && state !== 'acknowledged';
 }
 
+/**
+ * Whether a to-do can't be checked off here at all, so it draws a lock in its ring's place: a ring
+ * always means a press checks it off. One an open add form previews takes the ring it is about to
+ * have.
+ *
+ * @param row - The to-do
+ * @returns Whether it is read only
+ */
+export function readOnly(row: RowModel): boolean {
+  return !row.checkable && !row.adding;
+}
+
+/**
+ * What a ring says beside its own class: ` done` for a check, ` locked` for a read-only to-do,
+ * whose ring is a lock, or once done its check alone.
+ *
+ * @param row - The to-do
+ * @returns The classes, each led by a space
+ */
+export function ringMarks(row: RowModel): string {
+  return `${row.done ? ' done' : ''}${readOnly(row) ? ' locked' : ''}`;
+}
+
 /** How far the ring's hit area reaches past the ring, toward the title, in px. */
 export const RING_SLOP = 4;
 

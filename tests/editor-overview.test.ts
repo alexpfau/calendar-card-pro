@@ -823,6 +823,7 @@ describe('section row descriptions', () => {
       ['nav:events_weather_language', 'Start date, week start and time format'],
       ['nav:taps_refresh', 'Tap and hold actions, editing and refresh'],
       ['layout:shared', 'What a layout uses where it has no value of its own'],
+      ['nav:narrow_cards', 'Another start on a phone or in a narrow column'],
       ['nav:full_size', 'Layout, days and toolbar for the full-size view'],
       ['more:audit', 'What is set, grouped by where it lives'],
       ['more:example', 'Quick Setup: an example card and a few questions'],

@@ -282,6 +282,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   220: ['59960c387809866b'],
   // A month day's to-dos say which lines they hold, and count a tinted day without a name (item 781).
   221: ['e10beef1829dcf32'],
+  // The Day List's end has no line of its own (backlog item 776), and the card's strings say what the
+  // filter hides at full size (787).
+  222: ['95d138c80916e9df'],
 };
 
 describe('the kit version', () => {

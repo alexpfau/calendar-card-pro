@@ -50,6 +50,7 @@ import {
   type Appearance,
   ENTRY_GROUPS,
   FAMILIES,
+  NARROW_PAGES,
   PAGES,
   type PageDef,
   type PageId,
@@ -486,6 +487,10 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
         .map((chip) => ctx.t(`view.option.${chip.entry}.label`))
         .join(SUMMARY_SEPARATOR);
     }
+  }
+  // The index holds this field as one layout has it, without another's modes.
+  if (field.id === 'card:narrow.mode' && typeof value === 'string') {
+    return ctx.t(`narrow.mode.option.${value}.label`);
   }
   // A word list reads as its terms, as its control shows them, while its pattern reads as terms.
   if (WORD_LIST_FIELDS.has(field.id) && typeof value === 'string' && value !== '') {
@@ -1328,7 +1333,7 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (TODO_PAGES.has(page.id) && !lists) continue;
     // A card with lists alone has no layout, so no layout's topic, whose values it never reads
     // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
-    if (listsAlone && !isUnscopedPage(page.id)) continue;
+    if (listsAlone && (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id))) continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
       // A copy or a reference is found once, where its home is. But on a card of lists alone,

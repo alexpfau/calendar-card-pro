@@ -5105,6 +5105,10 @@ describe('days that scroll sideways (backlog item 663)', () => {
     expect(declared(names, 'max-width')).toBe('calc(100cqi - 64px)');
     const area = 'ha-card.days-scroll .content-container:has(.names-over)';
     expect(declared(area, 'container-type')).toBe('inline-size');
+    // Where a failed lane's name and note have no room beside each other, the note goes under it.
+    const says = '.column-grid.names-over > .lane-header > .lane-says';
+    expect(declared(says, 'flex-wrap')).toBe('wrap');
+    expect(declared('.column-grid.names-over .lane-failed', 'flex-flow')).toBe('row wrap');
     // The first lane's cells, which the words may make taller.
     const notice = '.column-grid.names-over .column-lanes > .lane-across';
     expect(declared(notice, 'grid-row')).toBe('3');

@@ -1003,6 +1003,14 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
   );
   // A list of all the days beside the weeks says no more than one of a week, the busiest day first.
   const oneWeek = { ...effective, month: { ...effective.month, start: 'week' as const, weeks: 1 } };
+  const run = (from: number) =>
+    dayLists.slice(busiest, busiest + 7).map((events, index) => ({
+      date: Dates.addDays(rowsStart, from + index),
+      events,
+      emptyDays: 'known' as const,
+      waits: from > 0,
+      held: false,
+    }));
   return html`${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null)}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: {
@@ -1035,10 +1043,18 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
       selected: rowsStart,
       dayLists: dayLists.slice(busiest),
       beside: {
-        days: true,
+        run: {
+          start: rowsStart,
+          count: 14,
+          named: rowsStart,
+          from: 0,
+          weeks: [run(0), run(7)],
+          months: [{ first: rowsStart, days: [...run(0), ...run(7)] }],
+        },
+        opens: rowsStart,
+        todosOn: () => undefined,
         scrolled: () => undefined,
         emptied: () => Render.renderCalendarsHidden('en', null, () => undefined),
-        next: () => undefined,
         back: () => undefined,
       },
     },
@@ -1518,8 +1534,8 @@ describe('every piece of text is sized by its own option', () => {
       'span in month-hint': ['time_font_size'],
       // The Day List beside a small month: the way on at its end in the event font, the way back in the time's
       // size, and a day the filter emptied in the event font, its button in the toolbar's own.
-      'month-day-list-more in month-days-day': ['event_font_size'],
-      'span in month-day-list-more': ['event_font_size'],
+      'label-name in month-day-list-empty': ['event_font_size'],
+      'span in month-day-list-empty': ['event_font_size'],
       'month-days-back in month-days-day': ['time_font_size'],
       'p in calendars-hidden': ['event_font_size'],
       'toolbar-button in calendars-hidden': ['--ha-font-size-m'],

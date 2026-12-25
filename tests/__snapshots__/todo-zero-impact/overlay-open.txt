@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 223781 4dba3666322cf0ef
+      #adopted 224310 e0080f91a02a955e
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1928,7 +1928,7 @@ todos: policy and lock: dom 1, activity 1
           #comment "?lit$#$"
           <calendar-card-pro-dev in-overlay="" class="">
             #shadow-root
-              #adopted 223781 4dba3666322cf0ef
+              #adopted 224310 e0080f91a02a955e
               #adopted 17480 d818a60ac6fa884b
               #comment ""
               #text "\n    "
@@ -2044,7 +2044,7 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         <p class="legend-menu-scope" id="legend-scope">
                           #comment "?lit$#$"
-                          #text "Hides calendars in every layout, on this device."
+                          #text "In this dialog only. Closing full size discards these choices."
                         #text "\n      "
                         <span class="legend-menu-status" role="status">
                           #comment "?lit$#$"

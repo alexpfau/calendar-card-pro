@@ -89,6 +89,7 @@
   "hideAll": "Tout masquer",
   "filterScope": "Masque des calendriers dans toutes les dispositions, sur cet appareil.",
   "filterScopeLists": "Masque des calendriers et des listes de tâches dans toutes les dispositions, sur cet appareil.",
+  "filterScopeFullSize": "Dans cette fenêtre uniquement. Ces choix sont abandonnés à la fermeture du grand format.",
   "calendarsHidden": "Tous les calendriers sont masqués par le filtre.",
   "filterProfiles": "Profils",
   "filterSources": "{name} : calendriers et listes",
@@ -116,7 +117,6 @@
   "datePickerNext": "Suivant",
   "datePickerCancel": "Annuler",
   "tapDate": "Touchez une date pour voir ses événements",
-  "nextDay": "Suivant : {day}",
   "backToMonth": "Retour au calendrier",
   "dayList": "Jours",
   "endedCount": "dont terminés : {count}",
@@ -130,5 +130,7 @@
   "freeUntil": "libre jusqu'à {time}",
   "freeToday": "libre aujourd'hui",
   "moreNow": "+{count} maintenant",
-  "calendarUnavailable": "indisponible : {name}"
+  "calendarUnavailable": "indisponible : {name}",
+  "laneUnavailable": "Indisponible",
+  "laneUnavailableSpoken": "calendrier indisponible"
 }

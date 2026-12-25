@@ -89,6 +89,7 @@
   "hideAll": "הסתרת הכל",
   "filterScope": "מסתיר לוחות שנה בכל הפריסות, במכשיר הזה.",
   "filterScopeLists": "מסתיר לוחות שנה ורשימות מטלות בכל הפריסות, במכשיר הזה.",
+  "filterScopeFullSize": "בחלון הזה בלבד. סגירת הגודל המלא מבטלת את הבחירות האלה.",
   "calendarsHidden": "כל לוחות השנה מוסתרים על ידי המסנן.",
   "filterProfiles": "פרופילים",
   "filterSources": "{name}: לוחות שנה ורשימות",
@@ -116,7 +117,6 @@
   "datePickerNext": "הבא",
   "datePickerCancel": "ביטול",
   "tapDate": "יש להקיש על תאריך כדי לראות את האירועים שלו",
-  "nextDay": "הבא: {day}",
   "backToMonth": "חזרה ללוח השנה",
   "dayList": "ימים",
   "endedCount": "מתוכם הסתיימו: {count}",
@@ -130,5 +130,7 @@
   "freeUntil": "פנוי עד {time}",
   "freeToday": "פנוי היום",
   "moreNow": "+{count} עכשיו",
-  "calendarUnavailable": "לא זמין: {name}"
+  "calendarUnavailable": "לא זמין: {name}",
+  "laneUnavailable": "לא זמין",
+  "laneUnavailableSpoken": "לוח השנה לא זמין"
 }

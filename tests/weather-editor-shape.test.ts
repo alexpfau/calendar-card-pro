@@ -187,8 +187,7 @@ describe('a card written before v6', () => {
       ...CARD,
       title: 'Family',
       weather_entity: 'weather.home',
-      list: { weather: LAYOUT },
-      column: { weather: LAYOUT },
+      agenda: { weather: LAYOUT },
       time_grid: { weather: LAYOUT },
     });
   });

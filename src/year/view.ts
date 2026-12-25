@@ -131,14 +131,13 @@ function widthsIn(font: string, size: number, weight = 400): (text: string) => n
 }
 
 /** From which width of a day the icon of what repeats stands beside its weekday, at any size. */
-const DAY_FOR_ICON = 36;
+const DAY_FOR_ICON = 34;
 
 /** The same with the weekday in fewer letters, where no line is left under it. */
-const DAY_FOR_LETTER = 24;
+const DAY_FOR_LETTER = 22;
 
-/** That icon's size, and that of the name of what repeats. */
-const ICON = 14;
-const NAME_SIZE = 12;
+/** That icon's size. */
+const ICON = 12;
 
 const sameItems = (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>) =>
   a.length === b.length && a.every((each, at) => each === b[at]);
@@ -543,7 +542,7 @@ export class YearView {
           : day >= DAY_FOR_LETTER * scale
             ? 'beside'
             : 'line';
-    const weekdaySize = size.letters;
+    const weekdaySize = size.text;
     const figures = widthsIn(look.family, 100)('00') / 100;
     const dateSize = Math.max(
       DATE_SIZE.least,
@@ -719,8 +718,8 @@ export class YearView {
       ],
       () => {
         const words = {
-          title: widthsIn(family, size.title, 500),
-          name: widthsIn(family, NAME_SIZE * sizes.scale),
+          title: widthsIn(family, size.text, 500),
+          name: widthsIn(family, size.text),
           weekday: (weekday: number) => weekdays[weekday],
           faces: (event: CalendarEventData) => looks.of(event).faces.length,
           more,
