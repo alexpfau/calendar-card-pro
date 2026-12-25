@@ -578,6 +578,24 @@ describe('the columns', () => {
     }
   });
 
+  it('are given up for good where a height from outside has each form read itself', async () => {
+    // As `height` on the card in someone's own CSS leaves it: the area is as tall as what it holds.
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (!this.classList.contains('content-container')) return height.get!.call(this) as number;
+        return this.querySelector('.list-columns.beside') ? 250 : 450;
+      },
+    });
+    const card = await mount();
+    expect(beside(card)).toBe(false);
+    const drawn = vi.spyOn(card as unknown as { updated(): void }, 'updated');
+    await redraw(card);
+    expect(drawn).toHaveBeenCalledOnce();
+    expect(beside(card)).toBe(false);
+  });
+
   it('are drawn once more where nothing changed, and no more', async () => {
     const card = await mount();
     const asked = vi.spyOn(card, 'requestUpdate');

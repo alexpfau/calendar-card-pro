@@ -445,6 +445,11 @@ describe('the month heading', () => {
       'Dec 10., Cs',
       '12月10日(木)',
     ]);
+    // What is measured carries a year where the day drawn does, and only there.
+    const measured = (date: Date) =>
+      Paging.dayHeadings('de', 'short', NOW, date).map(Paging.monthHeadingText);
+    expect(measured(day(2026, 12, 31)).some((text) => /\d{4}/.test(text))).toBe(false);
+    expect(measured(day(2027, 1, 1)).every((text) => / 2027$/.test(text))).toBe(true);
     // A date that counts its month stays a date.
     expect(short('fi')).toBe('To 10.12.');
     const full = Paging.dayHeadingParts(day(2026, 12, 10), 'de', 'long', NOW);

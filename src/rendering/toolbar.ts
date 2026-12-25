@@ -308,7 +308,7 @@ export interface MonthHeading {
   tight?: boolean;
   /** True where even the shortest leaves the controls beside it no room, which then stand below. */
   wraps?: boolean;
-  /** Every month in its shorter forms, measured as {@link full} is, beside a mode button. */
+  /** Every month in its shorter forms, measured as {@link full} is, once the full one does not fit. */
   shorter?: ReadonlyArray<ReadonlyArray<MonthHeadingText>>;
   /**
    * What follows the heading's words on their line, where the heading names a single day: what
@@ -1685,7 +1685,13 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
       >
         <span class="toolbar-month-label"
           ><bdi class="toolbar-month-text"><span class="toolbar-month-cap"></span>${words}</bdi
-          ><svg class="toolbar-month-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          ><svg
+            class="toolbar-month-icon"
+            viewBox="0 0 24 24"
+            preserveAspectRatio=${heading.tight ? 'xMidYMid slice' : nothing}
+            aria-hidden="true"
+            focusable="false"
+          >
             <path d=${mdiMenuDown}></path></svg
         ></span>
       </button>

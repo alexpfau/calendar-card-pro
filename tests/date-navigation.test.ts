@@ -383,7 +383,11 @@ function stubHeadingLayout(): void {
     if (this.localName === 'calendar-card-pro-dev') return box(0, layout.card);
     if (this.classList.contains('toolbar-heading')) return box(0, layout.card);
     if (this.classList.contains('toolbar-month')) return box(0, layout.probe);
-    if (this.classList.contains('toolbar-month-probe')) return box(0, layout.probe);
+    if (this.classList.contains('toolbar-month-probe')) {
+      // The month in full, then short, then short without its year.
+      const form = [...this.parentElement!.children].indexOf(this);
+      return box(0, layout.probe * (1 - form / 4));
+    }
     if (this.classList.contains('date-navigation')) {
       return box(layout.card - layout.navigation, layout.navigation);
     }
@@ -414,6 +418,24 @@ function stubHeadingLayout(): void {
       (element as HTMLElement).classList?.contains(cls),
     );
     return name ? ({ ...style, ...stubbed[name] } as CSSStyleDeclaration) : style;
+  });
+}
+
+/** Lays each measured date out at ten pixels a letter and the caret's 36, the mode button at 60, its icon at 50. */
+function measureByLetters(): void {
+  const boxes = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+  const laidOut = boxes.getMockImplementation()!;
+  const rect = (width: number) => new DOMRect(0, 0, width, 40);
+  boxes.mockImplementation(function (this: HTMLElement) {
+    const letters = (element: Element) => element.textContent!.trim().length * 10;
+    if (this.classList.contains('toolbar-month-probe')) {
+      return rect(Math.max(...[...this.children].map(letters)) + 36);
+    }
+    if (this.parentElement?.classList.contains('toolbar-month-probe')) return rect(letters(this));
+    if (this.parentElement?.classList.contains('mode-measure')) {
+      return rect(this.dataset.form === 'icon' ? 50 : 60);
+    }
+    return laidOut.call(this);
   });
 }
 
@@ -2002,21 +2024,7 @@ describe("the month's short form", () => {
   });
 
   it('keeps the year beside the mode button’s pictogram for each month it fits, moving no control', async () => {
-    // Ten pixels a letter, and the caret's 36 around each probe: what differs is each month's name.
-    const boxes = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
-    const laidOut = boxes.getMockImplementation()!;
-    const rect = (width: number) => new DOMRect(0, 0, width, 40);
-    boxes.mockImplementation(function (this: HTMLElement) {
-      const letters = (element: Element) => element.textContent!.trim().length * 10;
-      if (this.classList.contains('toolbar-month-probe')) {
-        return rect(Math.max(...[...this.children].map(letters)) + 36);
-      }
-      if (this.parentElement?.classList.contains('toolbar-month-probe')) return rect(letters(this));
-      if (this.parentElement?.classList.contains('mode-measure')) {
-        return rect(this.dataset.form === 'icon' ? 50 : 60);
-      }
-      return laidOut.call(this);
-    });
+    measureByLetters();
     Object.assign(layout, { probe: 200, navigation: 80 });
     const card = await mount({
       language: 'fi',
@@ -2041,8 +2049,29 @@ describe("the month's short form", () => {
     expect(button()).toBe('icon');
     expect(row().classList.contains('tight')).toBe(true);
 
-    await measure(card, 262);
+    // A resize over this month's own limit is enough, far from the widest month's.
+    await measure(card, 263);
     expect(month(card)).toBe('Heinä 2026');
+    await measure(card, 260);
+    expect(month(card)).toBe('Heinä');
+    await measure(card, 263);
+    expect(month(card)).toBe('Heinä 2026');
+  });
+
+  it('leaves the year out without a mode button too, where the short month does not fit with it', async () => {
+    measureByLetters();
+    Object.assign(layout, { probe: 200, navigation: 80 });
+    const card = await mount({ language: 'fi', toolbar: NAVIGATION_ONLY });
+
+    // "Kesä 2026" needs 214 beside the arrows and their gap.
+    await measure(card, 215);
+    expect(month(card)).toBe('Kesä 2026');
+    expect(root(card).querySelector('.toolbar-heading')!.classList.contains('tight')).toBe(false);
+    await measure(card, 211);
+    expect(month(card)).toBe('Kesä');
+    expect(heardMonth(card)).toBe('Kesäkuu 2026');
+    await measure(card, 215);
+    expect(month(card)).toBe('Kesä 2026');
   });
 
   it('never shortens the month while the chips show', async () => {

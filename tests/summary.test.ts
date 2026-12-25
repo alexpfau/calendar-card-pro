@@ -76,6 +76,11 @@ const benWith = (options: Record<string, unknown>) => ({
   calendars: [{ entity: BEN, ...options }],
 });
 
+const annaWith = (options: Record<string, unknown>) => ({
+  ...ANNA_ONLY,
+  calendars: [{ entity: ANNA, ...options }],
+});
+
 const LUNCH = ['2026-12-10T12:00', '2026-12-10T13:00'] as const;
 
 let layout: SummaryLayout;
@@ -632,6 +637,12 @@ describe('a Summary’s snippets', () => {
 
   const HOLIDAYS: Entry = [ANNA, 'Holidays', '2026-12-07', '2026-12-18'];
   const WEEK_AWAY: Entry = [ANNA, 'Camp', '2026-12-08', '2026-12-15'];
+  const WEEK = (more: number): Entry => [
+    ANNA,
+    'Week',
+    '2026-12-09T12:00',
+    `2026-12-16T12:0${more}`,
+  ];
   const LAKE: Entry = [BEN, 'Lake', '2026-12-11T16:00', '2026-12-13T17:00'];
   const AWAY: Entry = [ANNA, 'Away', '2026-12-11T16:00', '2026-12-25T17:00'];
   const CALL: Entry = [ANNA, 'Call', '2026-12-13T15:00', '2026-12-13T16:00'];
@@ -650,6 +661,7 @@ describe('a Summary’s snippets', () => {
   it.each<readonly [string, Entry[4], boolean]>([
     ['whose year its description gives', { description: 'YEAR=1986' }, true],
     ['that repeats every year', { rrule: 'FREQ=YEARLY;INTERVAL=1' }, true],
+    ['that says so as a calendar file does', { rrule: 'RRULE:FREQ=YEARLY;INTERVAL=1' }, true],
     ['that repeats every week, as the bins do', { rrule: 'FREQ=WEEKLY;BYDAY=TH' }, false],
     ['that says nothing of itself', {}, false],
   ])('keep the only place for an all-day event %s, or not', async (_what, rest, birthday) => {
@@ -657,7 +669,25 @@ describe('a Summary’s snippets', () => {
     expect(await onlyOne(entries)).toMatch(birthday ? /^B Mia/ : /^A 16:00 Piano$/);
   });
 
-  it('keep it for what Google calls a birthday, never for a yearly trip or a private one', async () => {
+  it.each<readonly [string, Record<string, unknown>]>([
+    ['its calendar is private', { private: true }],
+    ['its calendar replaces its title', { replace_with: 'Busy' }],
+  ])('keep nothing for a birthday where %s', async (_what, options) => {
+    const config = { profiles: [annaWith({}), benWith(options)] };
+    const google = { [BEN]: { entity_id: BEN, platform: 'google', translation_key: 'birthdays' } };
+    for (const [rest, entities] of [
+      [{ rrule: 'FREQ=YEARLY' }, {}],
+      [{ description: 'YEAR=1986' }, {}],
+      [{}, google],
+    ] as const) {
+      const card = await mount(config, [allDay('Mia', rest), PIANO]);
+      card.hass = { ...card.hass, entities };
+      await resize(card, 175);
+      expect(drawn(card, 10)[0]).toBe('A 16:00 Piano');
+    }
+  });
+
+  it('keep it for what Google calls a birthday, never for a yearly trip', async () => {
     const mia = [allDay('Bins', {}, ANNA), allDay('Mia'), PIANO];
     const card = await mount({}, mia);
     await resize(card, 175);
@@ -669,9 +699,6 @@ describe('a Summary’s snippets', () => {
 
     const camp: Entry = [BEN, 'Camp', '2026-12-10', '2026-12-13', { rrule: 'FREQ=YEARLY' }];
     expect(await onlyOne([camp, PIANO])).toBe('A 16:00 Piano');
-    const secret = { profiles: [ANNA_ONLY, benWith({ private: true })] };
-    const yearly = [allDay('Mia', { rrule: 'FREQ=YEARLY' }), PIANO];
-    expect(await onlyOne(yearly, secret)).toBe('A 16:00 Piano');
   });
 
   it('keep it for the appointment that is on or comes next, whichever way the days run', async () => {
@@ -696,12 +723,15 @@ describe('a Summary’s snippets', () => {
     // On Sunday the weekend is only still on; on Friday someone leaves.
     ['the call before the end of a weekend away', [LAKE, CALL], 13, 'A 15:00 Call'],
     ['a weekend’s start before the bins', [LAKE, FRIDAY_BINS], 11, 'B 16:00 Lake Day 1 of 3'],
+    ['the bins before the start of two weeks away', [AWAY, FRIDAY_BINS], 11, 'A Bins'],
+    // A week to the minute, over eight dates, and a minute more.
     [
-      'the start of two weeks away before the bins',
-      [AWAY, FRIDAY_BINS],
-      11,
-      'A 16:00 Away Day 1 of 15',
+      'a week away before the bins, from noon to noon',
+      [WEEK(0), allDay('Bins')],
+      10,
+      'A Week Day 2 of 8',
     ],
+    ['the bins before a minute more than a week', [WEEK(1), allDay('Bins')], 10, 'B Bins'],
     ['the bins before two weeks away', [AWAY, SUNDAY_BINS], 13, 'B Bins'],
   ])('keep the only place for %s', async (_what, entries, day, first) => {
     const card = await mount({}, entries);

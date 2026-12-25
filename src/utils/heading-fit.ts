@@ -6,7 +6,8 @@
  * and then draws its mode's pictogram, the spacing around it closing up. The year goes last of all,
  * since a month without one names no month, and only from a month too wide for it: every other step
  * is taken by the year's widest month, so paging moves no control, and leaving out a year moves none.
- * A row too narrow for that puts its controls under the date.
+ * A row too narrow for that puts its controls under the date. Without a mode
+ * button the date gives way the same, its button counted as nothing.
  */
 
 import type { HeadingForm } from './paging';
@@ -26,9 +27,6 @@ export const HEADING_STEPS: ReadonlyArray<HeadingStep> = [
   { month: 'short', mode: 'icon' },
   { month: 'bare', mode: 'icon' },
 ];
-
-/** The last way that keeps the year, which each month is given on its own. */
-const YEAR_LAST_STEP = 3;
 
 /** What the row's parts measured, in CSS pixels. */
 export interface HeadingParts {
@@ -55,20 +53,28 @@ export function headingFits({ months, modes, rest, tight }: HeadingParts): numbe
 }
 
 /**
+ * The same for the month a page names, which keeps its year for as long as it fits itself.
+ *
+ * @param fits - From {@link headingFits}
+ * @param spare - How much narrower than the year's widest that month is, in its short form
+ * @returns A width per step
+ */
+export function fitsNaming(fits: ReadonlyArray<number>, spare: number): number[] {
+  const last = HEADING_STEPS.length - 2;
+  return fits.map((from, step) => (step === last ? from - spare : from));
+}
+
+/**
  * The way a row this wide takes.
  *
  * @param widthPx - The row's width
- * @param fits - From {@link headingFits}
- * @param spare - How much narrower than the year's widest the month drawn is, in its short form
+ * @param fits - From {@link headingFits}, or {@link fitsNaming}
  * @returns The step, and whether even the last one is too wide, so the controls stand below
  */
 export function headingStep(
   widthPx: number,
   fits: ReadonlyArray<number>,
-  spare = 0,
 ): HeadingStep & { readonly wraps: boolean } {
-  const at = fits.findIndex(
-    (from, step) => widthPx >= from - (step === YEAR_LAST_STEP ? spare : 0),
-  );
+  const at = fits.findIndex((from) => widthPx >= from);
   return { ...HEADING_STEPS[at < 0 ? HEADING_STEPS.length - 1 : at], wraps: at < 0 };
 }

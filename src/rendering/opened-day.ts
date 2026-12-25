@@ -693,14 +693,14 @@ export class OpenedDayController {
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
-    const shortest = Paging.dayHeadings(language, 'short', now);
+    const shortest = Paging.dayHeadings(language, 'short', now, day);
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
       ...(short && {
         spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
       }),
       reserve: [],
-      full: Paging.dayHeadings(language, 'long', now),
+      full: Paging.dayHeadings(language, 'long', now, day),
       short,
       // A day has no shorter form than the short one.
       shorter: [shortest, shortest],

@@ -261,6 +261,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   210: ['e45e6136e4e9ab85'],
   // The lists the filter hides are the filter's own choices, no longer a to-do choice.
   211: ['ceb374976b23d448'],
+  // An event says whether the card keeps its title to itself (backlog item 769).
+  212: ['421c37d84d269464'],
 };
 
 describe('the kit version', () => {
