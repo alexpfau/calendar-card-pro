@@ -87,6 +87,7 @@
   "timeLeft": "{duration} jäljellä",
   "noEvents": "Ei tapahtumia",
   "noEventsLoaded": "Ei tapahtumia ladatuissa kalentereissa",
+  "laneEmpty": "Ei mitään ajoitettua",
   "yearEmpty": "Ei koko päivän tai monipäiväisiä tapahtumia näissä kalentereissa",
   "yearEarlier": "Aiemmin ({count})",
   "loading": "Ladataan kalenteritapahtumia...",

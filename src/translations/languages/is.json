@@ -74,6 +74,7 @@
   "timeLeft": "{duration} eftir",
   "noEvents": "Engir viðburðir",
   "noEventsLoaded": "Engir viðburðir úr dagatölunum sem hlóðust inn",
+  "laneEmpty": "Ekkert tímasett",
   "yearEmpty": "Engir heils dags eða margra daga viðburðir úr þessum dagatölum",
   "yearEarlier": "Fyrr ({count})",
   "loading": "Hleður inn dagatal...",

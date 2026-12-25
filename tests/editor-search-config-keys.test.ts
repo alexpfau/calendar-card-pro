@@ -112,6 +112,7 @@ describe('editor search finds the control that writes a key', () => {
 
     const misses: string[] = [];
     const seen = new Set<string>();
+    const shapes = new Set<string>();
     let checked = 0;
 
     for (const type of offered(LABEL_TYPE)) {
@@ -119,6 +120,10 @@ describe('editor search finds the control that writes a key', () => {
         for (const iconSource of ['custom', 'home_assistant']) {
           for (const imageSource of offered(LABEL_IMAGE_SOURCE)) {
             const schema = entitySchemaFor(base, type, accent, iconSource, true, imageSource);
+            // An icon's source shapes an icon's fields alone, and an image's an image's.
+            const shape = JSON.stringify(schema);
+            if (shapes.has(shape)) continue;
+            shapes.add(shape);
 
             for (const workspace of WORKSPACES) {
               const index = searchIndex(config, { workspace, entrySchemas: [schema] });

@@ -168,6 +168,11 @@ export interface TodoGridInput {
   /** The lanes each day is divided among, by key, in order; empty for none. */
   readonly lanes: ReadonlyArray<string>;
   /**
+   * What each lane's header shows alone, by place, while headers are drawn: a to-do in the lane
+   * leaves that out, and its profile's avatar, as in {@link TodoRows}.
+   */
+  readonly laneHeads?: ReadonlyArray<{ readonly label?: TodoRows['laneLabel'] }>;
+  /**
    * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
    * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
    * nothing at 1 (backlog item 680).

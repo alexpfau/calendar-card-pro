@@ -66,6 +66,7 @@
   "timeLeft": "još {duration}",
   "noEvents": "Nema događaja",
   "noEventsLoaded": "Nema događaja iz učitanih kalendara",
+  "laneEmpty": "Ništa nije zakazano",
   "yearEmpty": "Nema cjelodnevnih ni višednevnih događaja iz ovih kalendara",
   "yearEarlier": "Ranije ({count})",
   "loading": "Učitavanje događaja...",

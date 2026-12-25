@@ -115,6 +115,8 @@ const CHORE_ITEMS = [
 let moreEvents: typeof EVENTS = [];
 let lists: Record<string, unknown[]> = {};
 let subscribers = new Map<string, (message: unknown) => void>();
+/** Lists that answer only once a test pushes to them. */
+let silentLists: ReadonlySet<string> = new Set();
 /** Forecasts held back until a test sends them, or null to send each at once. */
 let heldForecast: Array<() => void> | null = null;
 
@@ -157,6 +159,7 @@ function fakeHass(): Types.Hass {
           return Promise.reject({ code: 'unknown_command' });
         }
         subscribers.set(message.entity_id as string, callback);
+        if (silentLists.has(message.entity_id as string)) return Promise.resolve(() => {});
         const items = lists[message.entity_id as string] ?? [];
         setTimeout(() => callback({ items: structuredClone(items) }), 0);
         return Promise.resolve(() => {});
@@ -309,6 +312,7 @@ beforeEach(() => {
   stopDialogs = dialogManager();
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: [] };
   moreEvents = [];
+  silentLists = new Set();
   subscribers = new Map();
   heldForecast = null;
   setDateWidth(60);
@@ -1226,6 +1230,33 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       expect(rows.match(/Fair|Picnic/g)).toEqual(['Fair', 'Picnic']);
     },
   );
+
+  it('says a lane holds nothing only once the list drawn in it has answered', async () => {
+    // Chores links Ben's calendar, so it is drawn in that calendar's lane; Shopping is in none.
+    silentLists = new Set([CHORES, SHOPPING]);
+    const config = {
+      lanes: true,
+      days_to_show: 1,
+      entities: [ANNA, { entity: BEN, lane: 'Team', allowlist: 'nothing' }],
+      todo_lists: [{ entity: CHORES, link_calendar: BEN }, SHOPPING],
+    };
+    const card = await mount(config);
+    const notes = (of = card) =>
+      $$(of, '.lane-header').map((head) => head.querySelector('.lane-note') !== null);
+    expect(notes()).toEqual([false, false]);
+    await push(card, CHORES, [pushed('g1', 'Call the dentist', { due: '2026-06-17' })]);
+    expect(notes()).toEqual([false, false]);
+    await push(card, CHORES, []);
+    expect(notes()).toEqual([false, true]);
+
+    // A card that starts from what the browser kept of the list has no answer yet either.
+    card.remove();
+    await play(null);
+    const again = await mount(config);
+    expect(notes(again)).toEqual([false, false]);
+    await push(again, CHORES, []);
+    expect(notes(again)).toEqual([false, true]);
+  });
 
   it('closes a Day Panel whose "+N more" moves to another day', async () => {
     const fairs = (date: string) =>

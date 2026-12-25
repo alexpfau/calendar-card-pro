@@ -487,7 +487,14 @@ function wrong(card: Raw, upgrade: (card: Raw) => Card = migrate): string[] {
         const builtIn =
           VIEW_BLOCKS[view]!.defaultOverrides[key] ?? (DEFAULT_CONFIG as unknown as Raw)[key];
         const drawn = (value: unknown) => JSON.stringify(coercePixelLength(key, value) ?? null);
-        const want = expected(view, key, where);
+        // v7's narrowest lane of Grid is kept only where Grid draws lanes (changed default 10).
+        const widens =
+          now === undefined &&
+          view === 'grid' &&
+          key === 'min_lane_width' &&
+          nearest(read, { layout, mode }, 'lanes')?.value !== true;
+        const said = expected(view, key, where);
+        const want = widens && said === v7.LAYOUT_DEFAULTS.grid[key] ? builtIn : said;
         if (drawn(now === undefined ? builtIn : now) !== drawn(want)) {
           out.push(`${where} ${view}.${key}: ${JSON.stringify(now)}, not ${JSON.stringify(want)}`);
         }

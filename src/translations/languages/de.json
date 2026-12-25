@@ -74,6 +74,7 @@
   "timeLeft": "noch {duration}",
   "noEvents": "Keine Termine",
   "noEventsLoaded": "Keine Termine aus den geladenen Kalendern",
+  "laneEmpty": "Nichts geplant",
   "yearEmpty": "Keine ganztägigen oder mehrtägigen Termine aus diesen Kalendern",
   "yearEarlier": "Früher ({count})",
   "loading": "Kalendereinträge werden geladen...",

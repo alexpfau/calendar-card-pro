@@ -341,6 +341,9 @@
  * its folded menu for that menu's observer, and, where the wider switcher leaves the row no room, the
  * add button in the row's menu. In the editor it is one checkbox more under View Switcher offers. The
  * variant whose list names To-dos writes it as v8's `views`, since a list in v7's words has no Year.
+ *
+ * The names under Grid's dates then change that fingerprint again, `reconfigured-from-a-list` by
+ * hand, and Lane Headers is found by every workspace's search.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
