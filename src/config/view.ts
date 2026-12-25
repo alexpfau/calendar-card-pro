@@ -3552,6 +3552,20 @@ function parsePx(value: string, fallback: number): number {
   return parsePixelLength(sanitizeGutter(value), fallback);
 }
 
+/**
+ * How tall Grid draws an hour where nothing compresses it, for arithmetic that needs pixels: the
+ * shipped height for one written in any other unit.
+ *
+ * @param config - Merged configuration
+ * @returns The height in pixels
+ */
+export function hourHeightPx(config: Types.Config): number {
+  return parsePixelLength(
+    resolveTimeGridOption(config, 'hour_height'),
+    parsePixelLength(TIME_GRID_DEFAULTS.hour_height, 48),
+  );
+}
+
 // Derived so the threshold fallback matches the rendered default gutter.
 const DEFAULT_DAY_GAP_PX = parsePx(DEFAULT_CONFIG.day_spacing, 10);
 

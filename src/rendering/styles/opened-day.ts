@@ -1,0 +1,277 @@
+/**
+ * An opened day (backlog item 772): the way back over the heading, what follows the day's name in
+ * it, and the marks a date that opens its day carries.
+ */
+
+import { type CSSResult, css } from 'lit';
+
+import {
+  EVENT_WASH_HOVER,
+  EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
+  EVENT_WASH_PRESSED,
+  EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+} from './wash';
+
+/**
+ * The ink of a way to somewhere, as a link has: the theme's primary color, deep enough to read as
+ * text. Without `color-mix()` the text's own color, which the declaration then inherits.
+ */
+export const DAY_LINK_INK = css`color-mix(in srgb, var(--primary-color) 60%, var(--primary-text-color))`;
+
+export const openedDayStyles: CSSResult = css`
+  /* ----- The way back -----
+
+     It stands where the title stands over the month, on a line of the title's height, so opening a
+     day on a card with a title moves nothing under it. The button reaches past the line, to 32px,
+     and past the words, so what a press answers is what the pointer washes; its hover, press and
+     ring are the month button's (HOVER MOTION, styles.ts). */
+  .day-way-back {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-start;
+    gap: 4px;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100%;
+    height: 32px;
+    margin: 0;
+    margin-block: calc((1.2em - 32px) / 2);
+    margin-inline-start: -8px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: ${DAY_LINK_INK};
+    font: inherit;
+    font-size: var(--ha-font-size-m, 14px);
+    font-weight: var(--ha-font-weight-medium, 500);
+    line-height: 1.2;
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The month's name begins where the line ends and is drawn over the button's foot, so a press
+     there is the name's: the button makes up for it over itself. */
+  .day-way-back::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0 0;
+  }
+
+  .day-way-back > svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+
+  .day-way-back:dir(rtl) > svg {
+    transform: scaleX(-1);
+  }
+
+  .day-way-back > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Without the toolbar's heading it stands on a line of its own, under the title and over the
+     day's date. */
+  .header-container > .day-way-back {
+    clear: both;
+    margin-block: calc((1.2em - 32px) / 2 - 6px) calc((1.2em - 32px) / 2 + 6px);
+  }
+
+  /* ----- The day in the heading ----- */
+
+  .toolbar-day {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .toolbar-day > .toolbar-month {
+    flex: 0 1 auto;
+  }
+
+  /* The forecast, the week and the second date, on the day's line while each has room there: one
+     that has none wraps to a line that is not shown. */
+  .day-facts {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    gap: 0 10px;
+    min-width: 0;
+    height: 24px;
+    overflow: hidden;
+    color: var(--secondary-text-color);
+    font-size: var(--ha-font-size-m, 14px);
+    line-height: 24px;
+    white-space: nowrap;
+  }
+
+  .day-facts > * {
+    flex: none;
+  }
+
+  .day-facts > .weather {
+    display: flex;
+    align-items: center;
+    color: var(--calendar-card-weather-date-color, var(--primary-text-color));
+  }
+
+  .day-facts > .weather ha-icon {
+    --mdc-icon-size: 1.3em;
+  }
+
+  .day-facts > .week-number {
+    line-height: 1;
+  }
+
+  /* ----- A day that holds nothing ----- */
+
+  .day-empty {
+    padding-block-end: 8px;
+    color: var(--secondary-text-color);
+    font-size: var(--ha-font-size-m, 14px);
+    line-height: 1.2;
+  }
+
+  /* ----- A date that opens its day ----- */
+
+  .day-opens-mark {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+    color: var(--secondary-text-color);
+    pointer-events: none;
+  }
+
+  .day-opens-mark:dir(rtl) {
+    transform: scaleX(-1);
+  }
+
+  /* On a day header's own grid: beside its month, on its capitals, or beside its number where it
+     shows no month. */
+  .column-date-content > .day-opens-mark {
+    grid-area: month;
+    justify-self: end;
+    align-self: baseline;
+    margin-block-end: -4px;
+    margin-inline-end: -16px;
+  }
+
+  .column-date-content:has(> .day-opens-mark) .weather {
+    margin-inline-start: 12px;
+  }
+
+  .day-date-words {
+    display: contents;
+  }
+
+  /* After the day's name over a narrow month's list, on the name's line. */
+  .month-day-list-header > .day-opens-mark {
+    width: 20px;
+    height: 20px;
+  }
+
+  .month-day-list-header.day-add-button:has(> .day-opens-mark) {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .month-day-list-header:has(> .day-opens-mark) > .month-day-list-date {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  /* Where the rest of the day adds an event, the date's own box is what opens it, and a hairline
+     says where the two meet: one look in every view. It washes as an image, so today's tile stays
+     under it. */
+  .day-opens-apart {
+    border-radius: 6px;
+    outline: 1px solid var(--divider-color);
+    outline-offset: 2px;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .day-opens-apart:hover {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+  }
+
+  .day-opens-apart:active {
+    background-image: linear-gradient(${EVENT_WASH_PRESSED}, ${EVENT_WASH_PRESSED});
+  }
+
+  .day-opens-apart:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+  }
+
+  .column-date-content.day-opens-apart {
+    justify-self: start;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .month-date > .day.day-opens-apart {
+    position: relative;
+    outline-offset: 1px;
+    pointer-events: auto;
+  }
+
+  /* 24px for a finger, where the number is as small as 9px by 16px: over the empty space around it
+     alone, toward the day's own middle, so neither the day beside it nor a line under it, which is
+     drawn over it, loses any of its own. */
+  .month-date > .day.day-opens-apart::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - 24px) / 2));
+    inset-inline: -3px min(0px, calc(100% - 21px));
+  }
+
+  @media (forced-colors: active) {
+    @media (hover: hover) {
+      .day-opens-apart:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .day-opens-apart:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .day-way-back {
+      color: var(--primary-text-color);
+    }
+
+    @media (hover: hover) {
+      .day-opens-apart:hover {
+        background-image: linear-gradient(
+          ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX},
+          ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX}
+        );
+      }
+    }
+
+    .day-opens-apart:active {
+      background-image: linear-gradient(
+        ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX},
+        ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX}
+      );
+    }
+  }
+`;

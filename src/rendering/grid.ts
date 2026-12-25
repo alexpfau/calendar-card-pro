@@ -104,6 +104,16 @@ function sortDayEvents(day: Types.EventsByDay): DayParts {
 }
 
 /**
+ * A day's events that stand among the hours, with the minutes each covers on it.
+ *
+ * @param day - The day, grouped for Grid
+ * @returns Its timed events, without those drawn as banners
+ */
+export function timedOn(day: Types.EventsByDay): ReadonlyArray<Grid.LaneInput> {
+  return sortDayEvents(day).timed;
+}
+
+/**
  * Render one vertical separator, centered in the gutter before a day column.
  *
  * The rule overlays the outer grid and is pulled into the gap with a negative margin,
@@ -1262,6 +1272,7 @@ function gridTimedEventContentParts(
  * @param edges - What lies against its upper and lower edges
  * @param horizontal - Where it sits across the column
  * @param mark - The card language's mark, from `TextDirection.languageMark`
+ * @param more - What the count opens, the day's panel, and what it is called
  * @returns Rendered overflow block
  */
 function renderOverflow(
@@ -1270,6 +1281,7 @@ function renderOverflow(
   edges: Grid.BlockEdges,
   horizontal: BlockHorizontal,
   mark: TextDirection.LanguageMark,
+  more?: { readonly name: string; open(button: HTMLElement): void },
 ): TemplateResult {
   // A bare numeral, deliberately: the strip is often a sliver too narrow for a word, and the card's
   // "+N more" (`moreEvents`) would ellipsize to nothing there. The hidden summaries are on the
@@ -1287,7 +1299,22 @@ function renderOverflow(
       })}
       .calendarCardDaySlot=${Activation.COVERED}
     >
-      <div class="grid-event-overflow-label">${label}</div>
+      ${
+        more
+          ? html`<button
+              class="grid-event-overflow-label"
+              type="button"
+              aria-label=${more.name}
+              @pointerdown=${stopCardGesture}
+              @click=${(ev: MouseEvent) => {
+                stopCardGesture(ev);
+                more.open(ev.currentTarget as HTMLElement);
+              }}
+            >
+              ${label}
+            </button>`
+          : html`<div class="grid-event-overflow-label">${label}</div>`
+      }
     </div>
   `;
 }
@@ -1893,25 +1920,46 @@ function renderBandMore(
 }
 
 /**
- * Whether grid view draws a "+N more" in its all-day band for these days: a day with more
- * banners than the band has rows. Asked before the content renders, as `gridDrawsEvent` is: a
- * card drawing one hosts a control, and may not present itself as a button. A card with to-do
- * lists hosts controls already, so the to-dos' own "+N more" are not asked about.
+ * Whether grid view draws a "+N" that opens a day's panel for these days: "+N more" in its all-day
+ * band, a day with more banners than the band has rows, or the "+N" of an overlap in the hours,
+ * laid out as it is drawn. Asked before the content renders, as `gridDrawsEvent` is: a card drawing
+ * one hosts a control, and may not present itself as a button. A card with to-do lists hosts controls
+ * already, so the to-dos' own "+N more" are not asked about.
  *
  * @param gridDays - The days grid view renders, after any width-driven reduction
  * @param config - Card configuration, resolved for grid view
- * @returns True when at least one day draws its "+N more"
+ * @param cascadeThresholdMin - As `renderGridGroupedEvents` takes it
+ * @param overflowStripPct - As `renderGridGroupedEvents` takes it
+ * @param lanes - As `renderGridGroupedEvents` takes them
+ * @returns True when at least one day draws one
  */
-export function gridDrawsMore(gridDays: Types.EventsByDay[], config: Types.Config): boolean {
+export function gridDrawsMore(
+  gridDays: Types.EventsByDay[],
+  config: Types.Config,
+  cascadeThresholdMin:
+    number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
+  overflowStripPct = Infinity,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+): boolean {
   if (gridDays.length === 0) return false;
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  return layoutBand(gridDays, maxRows).hidden.some((count) => count > 0);
+  if (layoutBand(gridDays, maxRows).hidden.some((count) => count > 0)) return true;
+  const band = Grid.resolveBand(
+    ViewConfig.resolveTimeGridOption(config, 'start_time'),
+    ViewConfig.resolveTimeGridOption(config, 'end_time'),
+  );
+  const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
+  return gridDays.some(
+    (day) =>
+      layoutDayBlocks(day, band, config, maxLanes, cascadeThresholdMin, overflowStripPct, lanes)
+        .overflowBlocks.length > 0,
+  );
 }
 
 /**
  * Whether grid view draws at least one event of its own for these days: a banner, or a
  * timed block inside the visible hours. The `+N` block does not count; it stands for
- * several events and is not a tap target.
+ * several events and opens their day's panel (`gridDrawsMore`).
  *
  * Grid view draws a subset of what its days hold, so the days alone cannot answer this.
  * It is built from the steps the renderer itself takes rather than a model of them.
@@ -2024,7 +2072,7 @@ export function gridDrawsRing(
  *   measured by the host off a rendered label; `Infinity` until then, which leaves the strip
  *   as wide as its bounds allow. See `grid-overflow-strip.ts`
  * @param eventsTappable - Whether each timed block and banner is a tap target of its own; the
- *   `+N` strip stays inert, since it stands for several events rather than one
+ *   `+N` strip stands for several events and opens the day's panel instead
  * @param dayAdd - How to draw each day's header as its add button, or undefined while a tap
  *   on a day adds nothing
  * @param bandOpenForNew - Whether the card draws a new all-day event it is adding into the
@@ -2035,10 +2083,13 @@ export function gridDrawsRing(
  *   fixed `height` does
  * @param lanes - The lanes each day is divided among (`lanes`), in order, or none: each takes
  *   an even slice of every day's hours
- * @param openDay - Opens a day's panel from its "+N more" in the all-day band
+ * @param openDay - Opens a day's panel from its "+N more" in the all-day band, and from the "+N" of
+ *   an overlap in its hours
  * @param scrollDayPx - The width each day keeps while the grid holds its days below
  *   `min_day_width` under `cramp` and the events area scrolls them sideways, `0` while they
  *   fit
+ * @param dayNote - What it draws of an opened day's date, or undefined while none is open
+ * @param takesHours - Whether a press or a hold on an hour adds there or runs an action
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -2058,6 +2109,8 @@ export function renderGridGroupedEvents(
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   openDay?: (date: Date, button: HTMLElement) => void,
   scrollDayPx = 0,
+  dayNote?: DayNote,
+  takesHours = false,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2281,7 +2334,7 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class=${scrolls && showAxisLabels ? 'grid-container axis-pinned' : 'grid-container'}
+      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${takesHours ? ' takes-hours' : ''}`}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,
@@ -2340,19 +2393,22 @@ export function renderGridGroupedEvents(
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
       <div class="grid-head">
-        ${renderWeekNumbers(gridDays, config)}
+        ${dayNote?.headed ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
           gridDays.map((day, index) =>
-            renderDayHeader(
-              day,
-              config,
-              language,
-              index,
-              weatherForecasts,
-              hass,
-              dayLabelIds[index],
-              dayAdd,
-            ),
+            dayNote?.headed
+              ? renderUndated(day, dayNote.note, dayLabelIds[index], language)
+              : renderDayHeader(
+                  day,
+                  config,
+                  language,
+                  index,
+                  weatherForecasts,
+                  hass,
+                  dayLabelIds[index],
+                  dayAdd,
+                  dayNote?.note,
+                ),
           ),
           todos?.head,
         )}
@@ -2448,6 +2504,7 @@ export function renderGridGroupedEvents(
           lanes,
           index === gridDays.length - 1,
           index === 0 && pillShown,
+          openDay,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -2499,6 +2556,38 @@ function renderWeekNumbers(
 }
 
 /**
+ * Render the place of an opened day's header, whose date the card's heading names: empty, or the
+ * card's word for a day that holds nothing. Its events are still described by their date to a screen
+ * reader, which finds it here.
+ *
+ * @param day - The day
+ * @param note - What stands there
+ * @param dayLabelId - The day's id, given only while its events are tap targets
+ * @param language - The card's language
+ * @returns The cell
+ */
+function renderUndated(
+  day: Types.EventsByDay,
+  note: TemplateResult | typeof nothing,
+  dayLabelId: string | undefined,
+  language: string,
+) {
+  return html`<div
+    class="grid-day-header grid-day-undated"
+    style=${styleMap({ gridColumn: '2', gridRow: '2' })}
+    .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
+  >
+    ${
+      dayLabelId
+        ? html`<span class="day-label" id=${dayLabelId} hidden
+            >${Leaves.dayName(new Date(day.timestamp), language)}</span
+          >`
+        : nothing
+    }${note}
+  </div>`;
+}
+
+/**
  * Render one day's header cell.
  *
  * Uses the same date leaf as column view, so the two layouts label a day identically
@@ -2521,6 +2610,7 @@ function renderWeekNumbers(
  * @param dayLabelId - The day's id, given only while the day's events are tap targets or the
  *   header is the day's add button
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
+ * @param note - What an opened day that holds nothing says under its date
  * @returns Rendered header
  */
 function renderDayHeader(
@@ -2532,6 +2622,7 @@ function renderDayHeader(
   hass?: Types.Hass | null,
   dayLabelId?: string,
   dayAdd?: Activation.DayAddButtons,
+  note?: DayNote['note'],
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2559,10 +2650,19 @@ function renderDayHeader(
         null,
         hass,
         dayLabelId,
-        dayAdd && { label: dayAdd.label, timestamp: day.timestamp },
+        dayAdd && { ...dayAdd, timestamp: day.timestamp, marked: dayAdd.name !== undefined },
+        note,
       )}
     </div>
   `;
+}
+
+/** What Grid draws of an opened day's date (backlog item 772). */
+export interface DayNote {
+  /** Whether the card's heading names the day, so its own date is left out. */
+  readonly headed: boolean;
+  /** What a day that holds nothing says there. */
+  readonly note: TemplateResult | typeof nothing;
 }
 
 /** One day's timed blocks as the column draws them, and the `+N` strips for what does not fit. */
@@ -2580,9 +2680,16 @@ interface DayBlocks {
   }>;
 }
 
+/** What each day was last laid out into, and by what (`layoutDayBlocks`). */
+const laidOut = new WeakMap<
+  Types.EventsByDay,
+  { readonly config: Types.Config; readonly by: string; readonly blocks: DayBlocks }
+>();
+
 /**
  * Lay one day's timed events out into the blocks the column draws and the `+N` strips for the
- * ones that do not fit. What `renderDayBody` draws and `gridDrawsRing` asks about, so a search
+ * ones that do not fit. Once per day as grouped, whoever asks: the column that draws them, and what
+ * the card asks of them before and after (`gridDrawsMore`, `gridDrawsRing`). What `renderDayBody` draws and `gridDrawsRing` asks about, so a search
  * pick is judged against the blocks that are drawn rather than against the events a day holds.
  *
  * @param day - Day whose events to place
@@ -2604,6 +2711,16 @@ function layoutDayBlocks(
   overflowStripPct: number,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): DayBlocks {
+  const by = [
+    band.startMin,
+    band.endMin,
+    maxLanes,
+    overflowStripPct,
+    typeof cascadeThresholdMin === 'number' ? cascadeThresholdMin : [...cascadeThresholdMin].join(),
+    ...lanes.map((lane) => `${lane.key}\n${lane.name}`),
+  ].join('\n');
+  const known = laidOut.get(day);
+  if (known?.config === config && known.by === by) return known.blocks;
   const { timed } = sortDayEvents(day);
   // Lanes are shared out among events that overlap, so the set they are computed over
   // decides how wide each drawn block is. Handing `layoutLanes` the whole day let an event
@@ -2704,7 +2821,9 @@ function layoutDayBlocks(
     }
   });
 
-  return { blocks, overflowBlocks };
+  const result = { blocks, overflowBlocks };
+  laidOut.set(day, { config, by, blocks: result });
+  return result;
 }
 
 /**
@@ -2729,6 +2848,7 @@ function layoutDayBlocks(
  * @param lastDay - Whether the column is the grid's last, which has no day rule after it
  * @param fromPill - Whether the now pill ends at the column's leading rule, so today's line starts
  *   at the pill and draws no dot
+ * @param openDay - Opens the day's panel from the "+N" of an overlap
  * @returns Rendered column
  */
 function renderDayBody(
@@ -2749,6 +2869,7 @@ function renderDayBody(
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   lastDay = false,
   fromPill = false,
+  openDay?: (date: Date, button: HTMLElement) => void,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2852,6 +2973,12 @@ function renderDayBody(
                 edges[blocks.length + index],
                 horizontal,
                 TextDirection.languageMark(language, hass),
+                openDay && {
+                  name: `${Localize.getTranslations(language).moreEvents.replace('{count}', () =>
+                    String(overflow.hidden.length),
+                  )}, ${Leaves.dayName(dayDate, language)}`,
+                  open: (button) => openDay(Dates.startOfDay(dayDate), button),
+                },
               )
             : nothing;
         })}

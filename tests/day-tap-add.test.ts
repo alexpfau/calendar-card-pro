@@ -40,6 +40,7 @@ interface Card extends HTMLElement {
   editMode: boolean;
   requestUpdate(): void;
   readonly updateComplete: Promise<boolean>;
+  _day: { readonly dayAsked: Date | null; readonly dayIsOpen: boolean; leaveDay(): void };
   _calendarFilter: { hiddenCalendars: ReadonlySet<string> };
   _holdIndicator: HTMLElement | null;
 }
@@ -119,8 +120,11 @@ const textOf = (card: Card): string => root(card).textContent ?? '';
 const all = <T extends Element = HTMLElement>(card: Card, selector: string): T[] =>
   Array.from(root(card).querySelectorAll<T>(selector));
 
-/** Each day's add button: the list's date, or the column and grid header. */
-const dayButtons = (card: Card) => all(card, '.day-add-button');
+/** Each day's button: the list's date, or the column and grid header's. */
+const dayButtons = (card: Card) => all(card, '.day-add-button, .day-opens-apart');
+
+/** What holds each day's date, whose space around it is the day's. */
+const daySpace = (card: Card) => all(card, '.date-column, .column-day-header');
 
 /** The innermost element showing `text`, where a real pointer lands. */
 function leafShowing(card: Card, text: string): Element {
@@ -145,14 +149,14 @@ function pointer(target: Element, type: string, x = 0, y = 0): void {
   );
 }
 
-const click = (target: Element) =>
-  target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+const click = (target: Element, detail = 0) =>
+  target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
 
 /** A press and release where it started, then the click a browser derives from them. */
 function tap(target: Element, x = 0, y = 0): void {
   pointer(target, 'pointerdown', x, y);
   pointer(target, 'pointerup', x, y);
-  click(target);
+  click(target, 1);
 }
 
 /** A press held past the hold threshold, then released. */
@@ -229,9 +233,8 @@ describe('day_tap_action: add-event', () => {
     async (view) => {
       const { card, dialogs } = await mount({ view, ...ADD });
 
-      const buttons = dayButtons(card);
-      expect(buttons).toHaveLength(3);
-      tap(buttons[1]);
+      expect(dayButtons(card)).toHaveLength(3);
+      tap(daySpace(card)[1]);
       await settle();
 
       // FROZEN_NOW is 10:00. The read-only calendar listed first is passed over, and the
@@ -242,7 +245,7 @@ describe('day_tap_action: add-event', () => {
 
   it('opens the new event at the point a day was tapped, with no box', async () => {
     const { card, dialogs } = await mount({ view: 'grid', ...ADD });
-    tap(dayButtons(card)[1], 120, 80);
+    tap(daySpace(card)[1], 120, 80);
     await settle();
     const anchor = dialogs[dialogs.length - 1].dialogParams.anchor;
     expect(anchor).toMatchObject({ x: 120, y: 80 });
@@ -422,35 +425,27 @@ describe('day_tap_action: add-event', () => {
     expect(hassActions.map(({ action }) => action)).toEqual(['hold']);
   });
 
-  it('adds from the keyboard: Enter on keydown, Space on keyup, neither repeating', async () => {
-    const { card, dialogs } = await mount(ADD);
-    const [first, second] = dayButtons(card);
-
-    key(first, 'keydown', 'Enter');
-    key(first, 'keydown', 'Enter', true);
-    key(second, 'keydown', ' ');
-    await settle();
-    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(17, 10)]]);
-
-    key(second, 'keyup', ' ');
-    await settle();
-    expect(adds(dialogs)).toEqual([
-      [ANNA, ...SPAN(17, 10)],
-      [ANNA, ...SPAN(18, 10)],
-    ]);
-  });
-
-  it("adds when assistive technology clicks a day's button", async () => {
-    const { card, dialogs } = await mount(ADD);
-
-    click(dayButtons(card)[2]);
-    await settle();
-
-    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(19, 10)]]);
-  });
+  it.each(['list', 'column', 'grid'])(
+    'opens the day by its date in %s view, pointed at, keyed or clicked by assistive technology',
+    async (view) => {
+      const { card, dialogs } = await mount({ view, ...ADD });
+      for (const press of [
+        (button: HTMLElement) => tap(button),
+        (button: HTMLElement) => key(button, 'keydown', 'Enter'),
+        (button: HTMLElement) => click(button),
+      ]) {
+        press(dayButtons(card)[1]);
+        await settle();
+        expect(card._day.dayAsked?.getTime()).toBe(JUNE(18).getTime());
+        card._day.leaveDay();
+        await settle();
+      }
+      expect(adds(dialogs)).toEqual([]);
+    },
+  );
 
   it.each(['list', 'column', 'grid'])(
-    "names each day's button by Home Assistant's own words and describes it by the date in %s view",
+    "names each day's button by what it opens, and describes its events by the date in %s view",
     async (view) => {
       const { card } = await mount({
         view,
@@ -462,12 +457,13 @@ describe('day_tap_action: add-event', () => {
       const button = dayButtons(card)[0];
       expect(button.getAttribute('role')).toBe('button');
       expect(button.getAttribute('tabindex')).toBe('0');
-      expect(button.getAttribute('aria-label')).toBe('Add event');
-      const id = button.getAttribute('aria-describedby')!;
+      expect(button.getAttribute('aria-label')).toBe('Open Day, Wednesday, June 17, 2026');
+      expect(button.hasAttribute('aria-describedby')).toBe(false);
+      const id = 'calendar-card-day-2026-06-17';
       const date = root(card).querySelector(`[id="${id}"]`)!;
       expect(date.textContent).toMatch(/\b17\b/);
-      // The date sits inside the button and has no name of its own, so it describes the
-      // button and the day's events by the date, never by the button's "Add event".
+      // The date sits inside the button and has no name of its own, so it describes the day's
+      // events by the date, never by the button's "Open Day".
       expect(button.contains(date)).toBe(true);
       expect(date.hasAttribute('aria-label')).toBe(false);
       const dentist = all(card, '[role="button"]').find((el) =>
@@ -502,7 +498,7 @@ describe('day_tap_action: add-event', () => {
     // page under, and so none to refuse once it has.
     const { card, dialogs } = await mount(ADD);
 
-    tap(dayButtons(card)[1]);
+    tap(daySpace(card)[1]);
 
     expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 10)]]);
   });
@@ -521,7 +517,7 @@ describe('day_tap_action: add-event', () => {
     },
   );
 
-  it('draws no day button and adds nothing where no calendar accepts new events', async () => {
+  it('adds nothing where no calendar accepts new events, and still opens the day', async () => {
     const { card, dialogs } = await mount(ADD, {
       states: {
         ...STATES,
@@ -530,10 +526,11 @@ describe('day_tap_action: add-event', () => {
       },
     });
 
-    expect(dayButtons(card)).toEqual([]);
+    // With nothing to add, the whole of the date is what opens the day.
     tap(all(card, '.date-column')[1]);
     await settle();
     expect(adds(dialogs)).toEqual([]);
+    expect(card._day.dayIsOpen).toBe(true);
   });
 
   it.each(['details', 'expand', 'refresh', 'reset', 'overlay', 'back'])(
@@ -793,7 +790,6 @@ describe('focus after a press', () => {
   const focused = (card: Card) => root(card).activeElement;
 
   it.each([
-    ['a day', ADD, (card: Card) => dayButtons(card)[1]],
     [
       'an event',
       { event_tap_action: { action: 'details' } },
@@ -817,9 +813,9 @@ describe('focus after a press', () => {
   );
 
   it('keeps the focus of a key that opens it', async () => {
-    const { card, dialogs } = await mount(ADD);
+    const { card, dialogs } = await mount({ event_tap_action: { action: 'details' } });
 
-    const button = dayButtons(card)[1];
+    const button = all(card, '[role="button"]').find((el) => el.textContent?.includes('Dentist'))!;
     button.focus();
     key(button, 'keydown', 'Enter');
     await settle();
@@ -867,7 +863,7 @@ describe('the calendar a new event starts in', () => {
   };
 
   it.each([
-    ['a day', (card: Card) => tap(dayButtons(card)[0])],
+    ['a day', (card: Card) => tap(daySpace(card)[0])],
     ['the add button', (card: Card) => click(root(card).querySelector('.add-event-button')!)],
   ])('skips a calendar the legend hides, from %s', async (_name, press) => {
     const { card, dialogs } = await mount({ ...ADD, ...LEGEND });

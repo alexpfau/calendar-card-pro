@@ -139,6 +139,7 @@ src/
 │   ├── pinch-zoom.ts             # The part of a pinch-zoomed page in sight, for placing
 │   ├── search-panel.ts           # The search panel: its field, its results, the keyboard
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
+│   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
@@ -164,6 +165,7 @@ src/
 │       ├── grid.ts               # Grid, its banners and its now indicator
 │       ├── month.ts              # Month, wide and narrow, and its day list
 │       ├── day-press.ts          # A day that answers a tap: its button and its wash, in every view
+│       ├── opened-day.ts         # The way back from an opened day, and the marks of a date that opens
 │       └── wash.ts               # The washes and the focus ring, as values other sheets write
 ├── todos/                        # `todos.js`, the third bundle: only a card with lists loads it
 │   ├── index.ts                  # Build entry: `install` builds the runtime from the kit

@@ -21,6 +21,7 @@ import { gridDraftStyles, gridStyles } from './styles/grid';
 import { laneReachStyles, laneStyles } from './styles/lanes';
 import { listDateWashStyles, listStyles, listWashStyles } from './styles/list';
 import { monthOverlayStyles, monthStyles } from './styles/month';
+import { openedDayStyles } from './styles/opened-day';
 import {
   EVENT_FOCUS_RING,
   EVENT_WASH_HOVER,
@@ -721,7 +722,8 @@ const frameStyles = css`
      in a dark theme, where the item washes' strength would take a ring under 3:1. */
   ha-card,
   .day-panel-head,
-  .day-panel-rows {
+  .day-panel-rows,
+  .day-panel-open {
     --calendar-card-state-color: var(--ha-ripple-hover-color);
     --calendar-card-wash-hover: color-mix(
       in srgb,
@@ -779,6 +781,7 @@ const frameStyles = css`
     ha-card,
     .day-panel-head,
     .day-panel-rows,
+    .day-panel-open,
     .event-interactive,
     .legend-menu-row {
       --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
@@ -799,7 +802,8 @@ const frameStyles = css`
      popover's buttons and the add row's do, snaps, as no browser interpolates a gradient. */
   ha-card,
   .day-panel-head,
-  .day-panel-rows {
+  .day-panel-rows,
+  .day-panel-open {
     --calendar-card-motion-in: 15ms;
     --calendar-card-motion-out: 15ms;
     --calendar-card-motion-press: 15ms;
@@ -808,7 +812,8 @@ const frameStyles = css`
   @media (prefers-reduced-motion: reduce) {
     ha-card,
     .day-panel-head,
-    .day-panel-rows {
+    .day-panel-rows,
+    .day-panel-open {
       --calendar-card-motion-in: 0s;
       --calendar-card-motion-out: 0s;
       --calendar-card-motion-press: 0s;
@@ -822,6 +827,7 @@ const frameStyles = css`
   .date-navigation-segment,
   .view-switcher-segment,
   .toolbar-month-button,
+  .day-way-back,
   .legend-chip,
   .custom-menu-row,
   .layout-menu-row,
@@ -832,6 +838,7 @@ const frameStyles = css`
   .month-day-list-header.day-add-button::before,
   .grid-day-header::before,
   .grid-more,
+  button.grid-event-overflow-label,
   .month-more,
   .month-day-list-more {
     transition-property: background-color, box-shadow;
@@ -854,6 +861,7 @@ const frameStyles = css`
     .date-navigation-segment:hover,
     .view-switcher-segment:hover,
     .toolbar-month-button:hover,
+    .day-way-back:hover,
     .legend-chip:hover,
     .custom-menu-row:hover,
     .layout-menu-row:hover,
@@ -864,6 +872,7 @@ const frameStyles = css`
     .month-day-list-header.day-add-button:hover::before,
     .grid-day-header:hover::before,
     .grid-more:hover,
+    button.grid-event-overflow-label:hover,
     .month-more:hover,
     .month-day-list-more:hover {
       transition-duration: var(--calendar-card-motion-in, 15ms);
@@ -884,6 +893,7 @@ const frameStyles = css`
   .date-navigation-segment:active,
   .view-switcher-segment:active,
   .toolbar-month-button:active,
+  .day-way-back:active,
   .legend-chip:active,
   .custom-menu-row:active,
   .layout-menu-row:active,
@@ -891,6 +901,7 @@ const frameStyles = css`
   .legend-menu-action:active,
   .legend-menu-disclose:active,
   .grid-more:active,
+  button.grid-event-overflow-label:active,
   .month-more:active,
   .month-day-list-more:active {
     transition-duration: var(--calendar-card-motion-press, 15ms);
@@ -919,6 +930,7 @@ const frameStyles = css`
       .date-navigation-segment:hover:not(:focus-visible),
       .view-switcher-segment:hover:not(:focus-visible),
       .toolbar-month-button:hover:not(:focus-visible),
+      .day-way-back:hover:not(:focus-visible),
       .legend-chip:hover:not(:focus-visible),
       .custom-menu-row:hover:not(:focus-visible),
       .layout-menu-row:hover:not(:focus-visible),
@@ -928,6 +940,7 @@ const frameStyles = css`
       .column-day-header.day-add-button:hover:not(:focus-visible),
       .month-day-list-header.day-add-button:hover:not(:focus-visible),
       .grid-more:hover:not(:focus-visible),
+      button.grid-event-overflow-label:hover:not(:focus-visible),
       .month-more:hover:not(:focus-visible),
       .month-day-list-more:hover:not(:focus-visible) {
         outline: 1px dashed Highlight;
@@ -946,6 +959,7 @@ const frameStyles = css`
     .date-navigation-segment:active:not(:focus-visible),
     .view-switcher-segment:active:not(:focus-visible),
     .toolbar-month-button:active:not(:focus-visible),
+    .day-way-back:active:not(:focus-visible),
     .legend-chip:active:not(:focus-visible),
     .custom-menu-row:active:not(:focus-visible),
     .layout-menu-row:active:not(:focus-visible),
@@ -955,6 +969,7 @@ const frameStyles = css`
     .column-day-header.day-add-button:active:not(:focus-visible),
     .month-day-list-header.day-add-button:active:not(:focus-visible),
     .grid-more:active:not(:focus-visible),
+    button.grid-event-overflow-label:active:not(:focus-visible),
     .month-more:active:not(:focus-visible),
     .month-day-list-more:active:not(:focus-visible) {
       outline: 3px double Highlight;
@@ -2632,6 +2647,7 @@ const frameStyles = css`
     .layout-menu-row:hover,
     .legend-menu-row:hover,
     .legend-menu-action:not(.unavailable):hover,
+    .day-way-back:hover,
     .toolbar-month-button:hover {
       background: ${EVENT_WASH_HOVER};
     }
@@ -2650,6 +2666,7 @@ const frameStyles = css`
   .layout-menu-row:active,
   .legend-menu-row:active,
   .legend-menu-action:not(.unavailable):active,
+  .day-way-back:active,
   .toolbar-month-button:active {
     background: ${EVENT_WASH_PRESSED};
   }
@@ -2661,6 +2678,7 @@ const frameStyles = css`
       .layout-menu-row:hover,
       .legend-menu-row:hover,
       .legend-menu-action:not(.unavailable):hover,
+      .day-way-back:hover,
       .toolbar-month-button:hover {
         background: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       }
@@ -2670,6 +2688,7 @@ const frameStyles = css`
     .layout-menu-row:active,
     .legend-menu-row:active,
     .legend-menu-action:not(.unavailable):active,
+    .day-way-back:active,
     .toolbar-month-button:active {
       background: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
@@ -2731,6 +2750,7 @@ const frameStyles = css`
      on a control. Where :has is not supported the rule is dropped and both hover at once. */
   ha-card:has(.toolbar-button:hover) > ha-ripple,
   ha-card:has(.toolbar-month-button:hover) > ha-ripple,
+  ha-card:has(.day-way-back:hover) > ha-ripple,
   ha-card:has(.view-switcher:hover) > ha-ripple,
   ha-card:has(.date-navigation:hover) > ha-ripple,
   ha-card:has(.toolbar-legend:hover) > ha-ripple,
@@ -2744,6 +2764,7 @@ const frameStyles = css`
   .view-switcher-segment:focus,
   .date-navigation-segment:focus,
   .toolbar-month-button:focus,
+  .day-way-back:focus,
   .legend-chip:focus,
   .legend-menu:focus,
   .legend-menu-action:focus,
@@ -2758,6 +2779,7 @@ const frameStyles = css`
   .view-switcher-segment:focus-visible,
   .date-navigation-segment:focus-visible,
   .toolbar-month-button:focus-visible,
+  .day-way-back:focus-visible,
   .legend-chip:focus-visible {
     outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: 2px;
@@ -6831,6 +6853,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   laneStyles,
   gridStyles,
   monthStyles,
+  openedDayStyles,
 ];
 
 /** The card's one stylesheet, its pieces joined with nothing between them. */

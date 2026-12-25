@@ -296,6 +296,11 @@ export interface MonthHeading {
   /** True while the short form is drawn, because the full one does not fit. */
   short: boolean;
   /**
+   * What follows the heading's words on their line, where the heading names a single day: what
+   * that day's own header would say besides its date (`opened-day.ts`).
+   */
+  after?: TemplateResult;
+  /**
    * The dates on screen, in the card's language: the heading's tooltip, and what assistive
    * technology announces when they change.
    */
@@ -1654,6 +1659,18 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
 }
 
 /**
+ * Render the heading: the month, or an opened day with what its own header would say after it.
+ *
+ * @param heading - Heading description from the card
+ * @param nav - The date navigation, when the card draws it
+ * @returns The heading
+ */
+function renderHeading(heading: MonthHeading, nav: DateNavigation | undefined): TemplateResult {
+  const name = renderMonth(heading, nav);
+  return heading.after ? html`<div class="toolbar-day">${name}${heading.after}</div>` : name;
+}
+
+/**
  * The legend, when its button is drawn in the action row: folded, beside chips that scroll or hold
  * a person's (`drawsFilterButton`), or in the To-dos body, which draws the button alone whatever
  * `legend` says (backlog item 708).
@@ -1804,7 +1821,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
   if (toolbar.legend?.only) {
     return html`<div class=${className}>
         <div class="toolbar-identity">
-          ${title}${heading ? renderMonth(heading, toolbar.navigation) : nothing}
+          ${title}${heading ? renderHeading(heading, toolbar.navigation) : nothing}
         </div>
         ${chips ? renderLegendChips(chips) : nothing}
         <div class="toolbar-heading-end">
@@ -1816,7 +1833,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
   }
   return html`<div class=${className}>
     <div class="toolbar-identity">
-      ${title}${heading ? renderMonth(heading, toolbar.navigation) : nothing}
+      ${title}${heading ? renderHeading(heading, toolbar.navigation) : nothing}
     </div>
     ${chips ? renderLegendChips(chips) : nothing}
     <div class="toolbar-heading-end">
