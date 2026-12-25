@@ -94,8 +94,8 @@ refresh_on_navigate: false
 
 ### What the Card Keeps
 
-The card keeps three sets of events, each for its own purpose, and each device remembers the
-choices made on its toolbar:
+The card keeps three sets of events, each for its own purpose. Each device also remembers the
+choices made on its toolbar and how the cards on a dashboard are set up:
 
 - **The events it last loaded,** up to 24 hours old, in the browser's storage. They are what the
   card draws the moment it appears, and what it keeps showing for a calendar that
@@ -116,6 +116,12 @@ choices made on its toolbar:
   cards with identical configurations share them. A browser keeps these choices for at most 50
   configurations, each holding a layout, hidden calendars or both, and drops the least recently
   changed first. One that refuses storage keeps them only while the page stays open.
+- **How the cards on a dashboard are set up,** in the browser's storage, written two seconds after
+  a dashboard is drawn. It only prepares a later upgrade of the card and changes nothing you see.
+  It holds the ids of your calendars, to-do lists and profiles, and settings such as the layout.
+  What a button or a tap does is left out except for its kind, such as `navigate`, and so is who
+  sees what. Names, titles, labels, patterns, templates and image
+  addresses are stored as short fingerprints in their place.
 
 ### How Search Loads
 

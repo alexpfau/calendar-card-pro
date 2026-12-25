@@ -157,6 +157,12 @@
  * every record and in the rebuilt one (`reconfigured-from-a-list`) by hand. The laned records'
  * headers draw a name and its initials, whose box and place in the DOM are as they were.
  *
+ * The note of how the dashboard's cards are written (backlog item 948) arms one timer of two
+ * seconds on every card, at its first draw and again where it is configured anew or put back, and
+ * clears it as the card leaves: those lines of the activity, and the numbers of the timers after
+ * them. No card here stands on a dashboard, so none writes one, and nothing drawn moved.
+ * `reconfigured-from-a-list` takes its three lines by hand.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  *
  * Every profile has a color (DESIGN A22). The cards here write `entities: [calendar.anna,
