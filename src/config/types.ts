@@ -2179,10 +2179,16 @@ export interface CalendarEventData {
    */
   _privateTitle?: boolean;
   /**
-   * Set on a row whose event carries a birth or anniversary year the card may say
-   * (`utils/event-age.ts`), by `groupEventsByDay`. Agenda's Summary tells a birthday by it.
+   * Set on a row whose event carries a birth or anniversary year (`utils/event-age.ts`), by
+   * `groupEventsByDay`. Agenda's Summary tells a birthday by it.
    */
   _yearKnown?: boolean;
+  /**
+   * Set on a row that keeps its event's title to itself: a private event's, and one whose title the
+   * card's text replacement replaces or removes whole. Nothing drawn may tell what the event is by
+   * other means, its place among the day's events included.
+   */
+  _titleWithheld?: boolean;
 }
 
 /**
