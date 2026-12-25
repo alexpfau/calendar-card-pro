@@ -805,8 +805,11 @@ describe('a year as a list of dates', () => {
     expect(rows(await dates(lines))).toEqual(['Ben, ben | Mon, Dec 28 · in 19 days']);
   });
 
-  it('is a mode anyone can pick, and the way a card too narrow for the Planner draws', async () => {
-    const year = await mount({ toolbar: { show: true, view_switcher: true } });
+  it('is a mode to pick where the author names it, and the way a card too narrow for the Planner draws', async () => {
+    const toolbar = { show: true, view_switcher: true };
+    expect((await mount({ toolbar })).card._modes.modeMenu()).toBeUndefined();
+    observers.length = 0;
+    const year = await mount({ toolbar, year: { modes: ['planner', 'dates'] } });
     const menu = () => year.card._modes.modeMenu();
     expect(menu()?.rows.map((row: { label: string }) => row.label)).toEqual(['Planner', 'Dates']);
     menu().onPick('dates');

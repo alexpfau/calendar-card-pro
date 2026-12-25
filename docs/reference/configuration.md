@@ -213,13 +213,13 @@ v8's format.
 
 [Year](/features/year-view) draws twelve months, a row each, or a list of their dates.
 
-| Option               | Type             | Default   | Description                                                                                                                            |
-| -------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `year → mode`        | string           | `planner` | `planner`, a row per month, where the card is wide enough, or `dates`, a list of the year's events, which a narrower card always shows |
-| `year → modes`       | list             | both      | The modes viewers can pick, `planner` and `dates`. The one Year opens in is always offered                                             |
-| `year → start_month` | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12`                                 |
-| `year → sources`     | list             | -         | The calendars and profiles a year shows, by entity or by profile `id`; all when unset                                                  |
-| `year → max_rows`    | number           | `4`       | The most rows of trips at the same time in a month, `2` at the least, or `0` for as many as it needs                                   |
+| Option               | Type             | Default   | Description                                                                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`        | string           | `planner` | `planner`, a row per month, where the card is wide enough, or `dates`, a list of the year's events, which a narrower card always shows      |
+| `year → modes`       | list             | -         | The modes viewers can pick, `planner` and `dates`. The one Year opens in is always offered; `dates` only where `mode` or this list names it |
+| `year → start_month` | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12`                                      |
+| `year → sources`     | list             | -         | The calendars and profiles a year shows, by entity or by profile `id`; all when unset                                                       |
+| `year → max_rows`    | number           | `4`       | The most rows of trips at the same time in a month, `2` at the least, or `0` for as many as it needs                                        |
 
 `show_countdown` and `show_countdown_allday` can be set under `year` too.
 

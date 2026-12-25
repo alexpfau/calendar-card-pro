@@ -123,7 +123,7 @@ hears how much each day holds, and whose it is.
 
 A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
 longer, from today on, under the name of its month. The twelve rows are called Planner and this list
-Dates; they are two modes of one year, and a wide card can show either:
+Dates; they are two modes of one year, and a wide card can show Dates too:
 
 ```yaml
 view: year
@@ -131,10 +131,10 @@ year:
   mode: dates
 ```
 
-| Option         | Type   | Default   | Description                                                                                               |
-| -------------- | ------ | --------- | --------------------------------------------------------------------------------------------------------- |
-| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `dates`: the list at every width |
-| `year → modes` | list   | both      | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered    |
+| Option         | Type   | Default   | Description                                                                                                                                              |
+| -------------- | ------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `dates`: the list at every width                                                |
+| `year → modes` | list   | -         | The modes viewers can pick from the button beside the heading: `[planner, dates]` offers both. Unset, a wide card offers Dates only where it opens in it |
 
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
   Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
