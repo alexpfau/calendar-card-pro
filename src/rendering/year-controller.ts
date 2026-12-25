@@ -7,6 +7,7 @@
 import type { TemplateResult } from 'lit';
 
 import type * as Activation from './activation';
+import { PANEL_HEIGHT } from './columns-fit';
 import * as Render from './render';
 import type * as Toolbar from './toolbar';
 import * as Config from '../config/config';
@@ -46,6 +47,8 @@ export interface YearControllerHost {
   monthOpener(): ((first: Date) => void) | undefined;
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   setSpaceArmedOn(target: EventTarget | null): void;
+  holdsSectionsSlot(): boolean;
+  inPanelView(): boolean;
   /** What the calendar filter hides. */
   hiddenCalendars(): ReadonlySet<string>;
   /** Holds the card's first draw until the file is in. */
@@ -180,6 +183,14 @@ export class YearController {
     return drawnLength(roomHeight(size, Config.asksForToolbar(config)));
   }
 
+  /** The card's height where the dashboard's panel gives it the screen, unless its author wrote one. */
+  get yearPanelHeight(): string | undefined {
+    if (!this._host.inPanelView() || this._host.holdsSectionsSlot()) return undefined;
+    const config = this._host.config();
+    const { height } = ViewConfig.resolveCardSize(config, 'year');
+    return height === 'auto' && config.height === 'auto' ? PANEL_HEIGHT : undefined;
+  }
+
   /** Whether the card is too narrow for twelve rows of days. */
   get yearNarrow(): boolean {
     return this._view?.narrow === true;
@@ -203,6 +214,11 @@ export class YearController {
   /** The cell of a day in a year drawn as a grid, where focus comes back to. */
   yearCell(day: Date): HTMLElement | undefined {
     return this._view?.cellOf(day);
+  }
+
+  /** Focuses the day under a press on a trip or a mark. */
+  yearFocusUnder(pressed: Element, x: number): void {
+    this._view?.focusUnder(pressed, x);
   }
 
   /** After a render: what the year reads of what was drawn. */

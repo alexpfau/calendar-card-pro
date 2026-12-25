@@ -440,6 +440,23 @@ const resize = async (year: Mounted, px: number) => {
   await year.settle();
 };
 
+describe('a year in a panel view', () => {
+  it('fills the screen under the dashboard’s header, unless its author wrote a height', async () => {
+    const heights = async (config: Record<string, unknown>) => {
+      const { card, one, settle: drawn } = await mount(config);
+      card.layout = 'panel';
+      await drawn();
+      const { height, maxHeight } = one('ha-card')!.style;
+      return [height, maxHeight, card._year._view._host.fills()];
+    };
+    const screen = 'calc(100svh - var(--header-height, 56px))';
+    expect(await heights({})).toEqual([screen, '', true]);
+    expect(await heights({ year: { mode: 'dates' } })).toEqual([screen, '', true]);
+    expect(await heights({ card_height: '900px' })).toEqual(['900px', '', true]);
+    expect(await heights({ height: '900px' })).toEqual(['', '', true]);
+  });
+});
+
 describe('a year that isn’t on screen', () => {
   it('has no failures, and nothing asks for it, once the filter hides every calendar', async () => {
     answers = (id) => (id === 'calendar.ben' ? new Error('gone') : []);
@@ -839,7 +856,15 @@ describe('a press in the Planner', () => {
 
   it('opens the details of a trip, and of what is alone on its day', async () => {
     const year = await mount();
+    // The mocked layout has every day at the same place but the one the press is on.
+    const under = cell(year, 'December 24');
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    box.mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(this === under ? 0 : 500, 0, 38, 60);
+    });
     expect(await tap(year, year.one('.year-bar')!)).toBe('details: Break');
+    expect(focused(year)).toBe(under);
+    box.mockRestore();
     expect(await tap(year, mark(year, 'Mia'))).toBe('details: Mia');
   });
 

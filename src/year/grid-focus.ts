@@ -100,6 +100,23 @@ export class GridFocus {
   }
 
   /**
+   * Focuses the day under a point of what is drawn over a month's days.
+   *
+   * @param pressed - What was pressed
+   * @param x - Where, from the screen's left
+   */
+  under(pressed: Element, x: number): void {
+    const cells = [
+      ...(pressed.closest('.year-month')?.querySelectorAll<HTMLElement>('.year-day') ?? []),
+    ];
+    const cell = cells.find((each) => {
+      const { left, right } = each.getBoundingClientRect();
+      return left <= x && x < right;
+    });
+    cell?.focus({ preventScroll: true });
+  }
+
+  /**
    * A day's cell, where the year drawn holds it.
    *
    * @param day - Any moment of the day

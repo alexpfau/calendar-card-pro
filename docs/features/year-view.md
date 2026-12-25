@@ -151,8 +151,13 @@ last September to August.
 ## 📏 How Tall It Is
 
 - **Where nothing sets the card's height,** a month is 76 px high and the year about 940 px.
-- **With `card_height` or `card_max_height`,** the months grow or shrink to fill it, down to 46 px.
-  Where twelve don't fit even then, they are full size and the year scrolls, opening at this month.
+- **In a panel view,** where the card is the whole page, the year fills the screen under the dashboard's
+  header.
+- **`card_height` and `card_max_height`** set another height.
+
+In a height it is given, the months grow or shrink to fill it, down to 46 px. Where twelve don't fit
+even then, the year scrolls, opening at this month.
+
 - **`event_font_size` scales it all:** with larger text every month grows, and the card needs more
   width before a year fits.
 

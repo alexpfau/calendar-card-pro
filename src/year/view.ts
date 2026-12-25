@@ -359,6 +359,11 @@ export class YearView {
     return this._focus.cell(day);
   }
 
+  /** Focuses the day of the Planner under a press on something drawn over it. */
+  focusUnder(pressed: Element, x: number): void {
+    this._focus.under(pressed, x);
+  }
+
   /** Asks the calendars that failed again. */
   retry(): void {
     this._events.retry();
