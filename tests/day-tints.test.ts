@@ -310,6 +310,14 @@ describe('where a range’s name stands', () => {
     expect(place([1, 3], 2)).toBeNull();
     expect(place([1, 3], 2, 2)).toEqual({ on: 'date', column: 0 });
     expect(place([0, 1, 2, 3], 1, 0)).toBeNull();
+    // A second range in the same days finds what the first left of them.
+    const pair = weeks([BREAKS[0], allDay(SCHOOL, 'Exams', '2026-11-23', '2026-11-28')])[4];
+    const places = MonthTints.tintNames(
+      pair.tints,
+      { ...pair.layout, placements: [] },
+      { ...ROOM, capacity: 3, linesOf: (tint) => (tint === pair.tints[0] ? 2 : 1) },
+    );
+    expect(places.map((each) => each?.on === 'line' && each.line)).toEqual([1, 0]);
     // Of five lines asked of four, none.
     expect(place([], 5)).toBeNull();
   });
@@ -538,6 +546,34 @@ describe('the wide month', () => {
     });
     expect(second.month.querySelectorAll('.month-tint')).toHaveLength(1);
     expect(second.month.querySelectorAll('.month-bar')).toHaveLength(0);
+  });
+});
+
+describe('how many lines the date’s row is high', () => {
+  /** A month's probes at heights in layout pixels, drawn at a scale an ancestor applies. */
+  const month = (date: number, title: number, scale = 1, tinting = true) => {
+    const root = document.createElement('div');
+    root.innerHTML = `<div ${tinting ? 'data-tints' : ''}>${['date', 'title', 'time']
+      .map((name) => `<div class="month-probe" data-probe="${name}"></div>`)
+      .join('')}</div>`;
+    [date, title, title - 2].forEach((height, index) => {
+      const probe = root.querySelectorAll<HTMLElement>('.month-probe')[index];
+      Object.defineProperty(probe, 'offsetHeight', { value: height });
+      probe.getBoundingClientRect = () => ({ height: height * scale }) as DOMRect;
+    });
+    return root;
+  };
+
+  it('is the probe less the lines’ room, in lines of the card’s text, at any scale', () => {
+    // At the default sizes 27px of a date's row holds one line of 16.4; 30px text needs 38.
+    expect(MonthRender.measureMonthDateLines(month(32, 16.4))).toBe(1);
+    expect(MonthRender.measureMonthDateLines(month(32, 38))).toBe(0);
+    expect(MonthRender.measureMonthDateLines(month(42, 17, 0.5))).toBe(2);
+    expect(MonthRender.measureMonthDateLines(month(38, 17, 0.5))).toBe(1);
+  });
+
+  it('is asked of a month that tints alone', () => {
+    expect(MonthRender.measureMonthDateLines(month(32, 16.4, 1, false))).toBeNull();
   });
 });
 

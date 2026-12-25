@@ -2116,6 +2116,29 @@ describe('a wide month', () => {
     expect(text($(roomy, '.month-tint-name'))).toContain('Holiday');
   });
 
+  it('leaves today’s overdue entry its line, and its mark the corner beside the date', async () => {
+    const late = [pushed('late', 'Water the plants', { due: '2026-06-16' })];
+    lists[SHOPPING] = [];
+    const today = (extra: Record<string, unknown>) => {
+      const config = holiday(extra);
+      calendarEvents = [
+        { ...calendarEvents[0], start: { date: '2026-06-17' }, end: { date: '2026-06-18' } },
+      ];
+      return config;
+    };
+    const lined = await month(1, late, today({ todos: { sidebar: 'closed' } }));
+    expect($(lined, '#month-todo-2026-06-17-entry')).not.toBeNull();
+    expect($(lined, '.month-tint-name')).toBeNull();
+
+    // With the sidebar open the entry is the mark, and with no line at all a name asks for its place.
+    const corner = { secondary_calendar: undefined, todos: { sidebar: 'open' } };
+    const marked = await month(0, late, today(corner));
+    expect($(marked, '#month-todo-2026-06-17-mark')).not.toBeNull();
+    expect($(marked, '.month-tint-beside')).toBeNull();
+    const clear = await month(0, [], today(corner));
+    expect($(clear, '.month-tint-beside')).not.toBeNull();
+  });
+
   it.each([
     [4, '+10 more', 3],
     [1, '+12', 1],
