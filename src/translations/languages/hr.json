@@ -119,5 +119,10 @@
   "moreLeft": "Još lijevo",
   "moreRight": "Još desno",
   "dayContinues": "{day} se nastavlja",
-  "listColumns": "Popis u stupcima"
+  "listColumns": "Popis u stupcima",
+  "comingNext": "Slijedi",
+  "freeUntil": "slobodno do {time}",
+  "freeToday": "danas slobodno",
+  "moreNow": "+{count} sad",
+  "calendarUnavailable": "nedostupno: {name}"
 }

@@ -11,7 +11,7 @@
  * of its own for it, which is the one place where the two orders differ.
  *
  * What nothing draws yet is left out of the blocks and stays at the root untouched (`narrow`,
- * `now_next`, `idle_return`), for the item that builds it to read from here on.
+ * `idle_return`), for the item that builds it to read from here on.
  */
 
 import {

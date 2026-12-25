@@ -374,6 +374,8 @@ profiles:
 | `profiles → show_in_legend`    | boolean | `true`  | Whether the calendar filter offers its chip                     |
 | `profiles → hidden_by_default` | boolean | `false` | Whether the filter starts with its chip off                     |
 
+- **Put the conditions on the profile.** `visibility` written on a calendar inside a profile does
+  nothing, and the calendar is shown.
 - The conditions are the ones a card's **Visibility** tab takes; every rule for them is under
   [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions).
 - A calendar can be [private](/features/core-settings#keeping-a-calendar-private) while the rest of

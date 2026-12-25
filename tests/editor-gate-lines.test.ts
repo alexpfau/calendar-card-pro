@@ -103,6 +103,7 @@ describe('the gate lines’ clauses', () => {
       'event_details actions:event_tap_action': 'gate.when.event_details',
       'event_details actions:event_hold_action': 'gate.when.event_details',
       'compact_days content:compact_events_to_show': 'gate.when.events_limit',
+      'now_next card:now_next': 'gate.when.on',
       'open_links actions:event_tap_action': 'gate.when.no_event_actions',
       'open_links actions:event_hold_action': 'gate.when.no_event_actions',
       'empty_days content:show_empty_days': 'gate.when.empty_or_today',
@@ -166,7 +167,8 @@ describe('the gate lines’ clauses', () => {
     // Minimum Lane Width and a calendar's Lane. Then Show in Calendar Filter, for Hidden by Default.
     // Then Calendar Lanes again, for the line between two lanes. Then a calendar's Lane and Hidden
     // by Default left its page for its profile's (DESIGN A28).
-    expect(switches.length).toBe(9);
+    // Then Now & Next, for its font size.
+    expect(switches.length).toBe(10);
     expect(unclaused(ALL)).toEqual([]);
   });
 

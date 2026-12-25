@@ -70,8 +70,8 @@ export const TODO_VIEW_VALUES = ['card', 'full_size'] as const;
 export const TODO_SIDEBAR_DENSITY_VALUES = ['default', 'compact'] as const;
 
 /**
- * Builds the Card & Header panel schema: the title and the card's own background, then the
- * toolbar's switches, the first of which turns the whole toolbar on or off; only while it is on
+ * Builds the Card & Header panel schema: the title and the card's own background, Now & Next, then
+ * the toolbar's switches, the first of which turns the whole toolbar on or off; only while it is on
  * are the rest offered, in the order the toolbar is read, and the layouts the View Switcher
  * offers only while it is on too.
  *
@@ -94,6 +94,9 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
     text('title_font_size'),
     color('title_color'),
     color('background_color'),
+    // Above the days, so a card of lists alone has none; how large they are only while they show.
+    ...(calendars ? [bool('now_next')] : []),
+    ...(calendars && ctx.config.now_next ? [text('now_next_font_size')] : []),
     blockScope('toolbar', [
       bool('show'),
       ...(toolbar.show

@@ -69,7 +69,7 @@ const onDialog = (ev: Event) => {
 
 /** An hour of a day of March, on the wall clock. */
 const moment = (day: number, hour: number) =>
-  new Date(2026, 2, day, Math.floor(hour), (hour % 1) * 60);
+  new Date(2026, 2, day, Math.floor(hour), 0, Math.round((hour % 1) * 3600));
 
 function hass(events: DayEvents): Types.Hass {
   return {
