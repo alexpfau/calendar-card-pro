@@ -136,6 +136,7 @@ import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import * as PrivateEvents from './utils/private-events';
+import * as RowFit from './utils/row-fit';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
@@ -161,6 +162,9 @@ import * as ZoneLoader from './utils/zone-loader';
 
 /** How long after it draws a card notes the dashboard it stands on (`dashboard-note.ts`), in ms. */
 const NOTE_DELAY = 2000;
+
+/** Entries of full-size cards whose conditions nothing can judge, reported once on a page. */
+const UNJUDGED_AT_FULL_SIZE = new Set<string>();
 
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
@@ -13465,13 +13469,22 @@ class CalendarCardPro extends LitElement {
         );
       }
     }
-    for (const entry of this.config.entities) {
+    // A profile's conditions stand on its calendars; one holding lists alone, or nothing, speaks
+    // for itself.
+    const conditioned = (this.config._profiles?.profiles ?? []).map((profile) => ({
+      entity: profile.calendars[0] ?? profile.lists[0] ?? Profiles.profileKey(profile.id),
+      visibility: profile.visibility,
+    }));
+    for (const entry of [...this.config.entities, ...conditioned]) {
       const unjudged =
         typeof entry === 'string' || !entry.visibility
           ? []
           : Visibility.unjudgedConditions(entry.visibility);
       if (typeof entry === 'string' || unjudged.length === 0) continue;
-      Logger.warn(
+      const reported = this.overlayFrame ? UNJUDGED_AT_FULL_SIZE : this._unjudgedReported;
+      if (reported.has(entry.entity)) continue;
+      reported.add(entry.entity);
+      Logger.deprecation(
         `${entry.entity}: some of its visibility conditions cannot be judged ` +
           `(${unjudged.join(', ')}) and hide it wherever they would decide. A state or ` +
           'numeric_state condition that waits (for) or templates (value_template) needs ' +
@@ -13615,6 +13628,9 @@ class CalendarCardPro extends LitElement {
     }
     return startDate;
   }
+
+  /** The calendars and lists whose conditions nothing can judge that this card has reported, once. */
+  private readonly _unjudgedReported = new Set<string>();
 
   /**
    * Starts or stops listening for the page URL to change: Home Assistant's own navigation
@@ -15306,19 +15322,8 @@ class CalendarCardPro extends LitElement {
     const row = this.renderRoot.querySelector<HTMLElement>('.toolbar-actions');
     if (!row || !row.querySelector('.toolbar-button-label')) return;
 
-    const rowRect = row.getBoundingClientRect();
-    if (rowRect.width === 0) return;
-    const boxes = [...row.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher')]
-      .map((control) => control.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
-    if (boxes.length === 0) return;
-
-    const overflows = boxes.some(
-      (box) => box.right > rowRect.right + 0.5 || box.left < rowRect.left - 0.5,
-    );
-    const firstLineEnds = Math.min(...boxes.map((box) => box.bottom));
-    const wraps = boxes.some((box) => box.top > firstLineEnds - 0.5);
-    if (!overflows && !wraps) return;
+    const controls = row.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher');
+    if (!RowFit.overflowsLine(row, controls)) return;
 
     Logger.debug(`View switcher words do not fit at ${this._toolbarWidthPx}px`);
     this._toolbarLabelsOverflowed = {
@@ -18029,18 +18034,8 @@ class CalendarCardPro extends LitElement {
     if (widthPx === null || row === null || !actions) return;
     if (actions.querySelector('.toolbar-button-label')) return;
 
-    const rowBox = actions.getBoundingClientRect();
-    if (rowBox.width === 0) return;
-    const boxes = [...actions.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher')]
-      .map((control) => control.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
-    if (boxes.length === 0) return;
-    const overflows = boxes.some(
-      (box) => box.right > rowBox.right + 0.5 || box.left < rowBox.left - 0.5,
-    );
-    const firstLineEnds = Math.min(...boxes.map((box) => box.bottom));
-    const wraps = boxes.some((box) => box.top > firstLineEnds - 0.5);
-    if (!overflows && !wraps) return;
+    const controls = actions.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher');
+    if (!RowFit.overflowsLine(actions, controls)) return;
 
     // The planner's own next step, so the guard never asks for a fold it cannot make. With none
     // left, everything that can fold has: the end group wraps, as it does with no menu at all.

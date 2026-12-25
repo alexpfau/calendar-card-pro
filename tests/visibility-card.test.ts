@@ -565,6 +565,42 @@ describe('judging again', () => {
   });
 });
 
+describe('conditions nothing can judge', () => {
+  it('are reported at every log level, once each on a card', () => {
+    const waits = [{ condition: 'state', entity: VACATION, state: 'off', for: 60 }];
+    const reported = () =>
+      vi
+        .mocked(Logger.deprecation)
+        .mock.calls.map((call) => String(call[0]))
+        .filter((message) => message.includes('cannot be judged'));
+    vi.mocked(Logger.deprecation).mockClear();
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    const entities = [{ entity: ANNA, visibility: waits } as never, BEN];
+    card.setConfig(configFor({ entities }));
+    card.setConfig(configFor({ entities, title: 'Family' }));
+    expect(reported()).toHaveLength(1);
+    expect(reported()[0]).toMatch(/^calendar\.anna: .*state with for/);
+
+    // A profile's stand on its first calendar, else on its first list, or on itself: once each.
+    vi.mocked(Logger.deprecation).mockClear();
+    const others = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    others.setConfig({
+      config_version: 7,
+      profiles: [
+        { id: 'anna', calendars: [ANNA], todo_lists: ['todo.anna'], visibility: waits },
+        { id: 'home', todo_lists: ['todo.chores', 'todo.shopping'], visibility: waits },
+        { id: 'mia', name: 'Mia', visibility: waits },
+        { id: 'ben', calendars: [BEN], visibility: AT_WORK },
+      ],
+    });
+    expect(reported().map((message) => message.split(': ')[0])).toEqual([
+      ANNA,
+      'todo.chores',
+      'profile:mia',
+    ]);
+  });
+});
+
 describe('an event open as a condition hides it', () => {
   answerNullForFocusElsewhere();
 
