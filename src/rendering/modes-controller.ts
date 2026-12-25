@@ -712,8 +712,9 @@ export class ModesController {
    * author keeps one column, and while Agenda draws another mode.
    */
   get columnsPicked(): boolean | undefined {
-    if (!this.keepsPicks || this._drawnMode !== 'list' || this._columnsWritten === 1)
-      return undefined;
+    // Asked as the card is configured too, before any layout is drawn.
+    if (!this.keepsPicks || this._host.effectiveView() !== 'list') return undefined;
+    if (this._drawnMode !== 'list' || this._columnsWritten === 1) return undefined;
     return this._activePicks.columns;
   }
 

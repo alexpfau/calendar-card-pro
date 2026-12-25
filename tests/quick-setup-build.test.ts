@@ -65,8 +65,11 @@ describe('buildQuickSetupConfig', () => {
     // A card from the picker as it writes it now, and as the v7.2 betas wrote it, the color on
     // the calendar (backlog item 895).
     const now = pickerStarter(['calendar.ben', 'calendar.family']);
+    // The betas knew no columns.
+    const before = { ...now };
+    delete before.agenda;
     const beta = {
-      ...now,
+      ...before,
       profiles: [
         { calendars: [{ entity: 'calendar.ben', color: '#1e88e5' }] },
         { calendars: [{ entity: 'calendar.family', color: '#f4511e' }] },
@@ -321,7 +324,12 @@ describe('buildQuickSetupConfig', () => {
       // A story's event tap that opens details is the default, which the card leaves unwritten.
       const opensByDefault = (key: string, value: unknown) =>
         key === 'event_tap_action' && (value as { action?: unknown }).action === 'details';
-      const written = Object.entries(shell).filter(([key, value]) => !opensByDefault(key, value));
+      // A card that opens in its list, without lanes, starts with its days in columns.
+      const list = shell.view === undefined &&
+        shell.lanes !== true && { list: { columns: 'auto', ...(shell.list as object) } };
+      const written = Object.entries({ ...shell, ...list }).filter(
+        ([key, value]) => !opensByDefault(key, value),
+      );
 
       for (const [key, value] of written) {
         if (key === 'weather_entity') continue;
