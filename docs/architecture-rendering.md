@@ -84,6 +84,7 @@ the warning names a fault to fix.
   the list. Each day is drawn from one load, so nothing two loads hold is drawn twice. The card draws
   as another month is read and as one's events come. At rest the month read becomes the card's page
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
+  Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a

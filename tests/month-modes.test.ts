@@ -708,7 +708,7 @@ describe('the Day List beside the weeks', () => {
 
   it('lists the month and those on either side of it, each day under its name, today at the top', async () => {
     heights = beside(400);
-    const card = await mount(DAY_LIST, 900);
+    const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
     const days = [...list(card).querySelectorAll<HTMLElement>('[data-day]')];
     expect(days.map((day) => day.dataset.day)).toHaveLength(92);
     expect([days[0].dataset.day, days[91].dataset.day]).toEqual(['2026-10-01', '2026-12-31']);
@@ -759,7 +759,7 @@ describe('the Day List beside the weeks', () => {
 
   it('keeps the reader’s place as the days above it change', async () => {
     heights = beside(400);
-    const card = await mount(DAY_LIST, 900);
+    const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
     scroll(card, 2530);
     const top = list(card).scrollTop;
     dayPx = (index) => (index === 3 ? 180 : 100);
@@ -1044,7 +1044,10 @@ describe('the Day List beside the weeks', () => {
 
   it('heads each day by its name, and says a day chosen once, never one read', async () => {
     heights = beside(400);
-    const card = await mount(DAY_LIST, 900, { day_tap_action: { action: 'open-day' } });
+    const card = await mount(DAY_LIST, 900, {
+      day_tap_action: { action: 'open-day' },
+      toolbar: { show: true },
+    });
     expect(list(card).getAttribute('aria-label')).toBe('Days');
     const headings = [...list(card).querySelectorAll('[role="heading"][aria-level="3"]')];
     expect(headings).toHaveLength(92);

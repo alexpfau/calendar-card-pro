@@ -14,6 +14,9 @@ import { TIMING } from '../config/constants';
 /** The room above the first day, which the list writes on itself. */
 const LEAD = '--calendar-card-month-days-lead';
 
+/** The least height of the last day drawn, written alike. */
+const ROOM = '--calendar-card-month-days-room';
+
 /**
  * How much room stands empty above the first day drawn, in pixels. Days added above take theirs from
  * it, and give it back as they go, so what a reader sees never moves and the list is never scrolled
@@ -102,6 +105,8 @@ export class MonthDays {
   private _hidden: Parameters<MonthDays['sync']> | null = null;
   /** The room left above the first day (`LEAD_PX`). */
   private _lead = LEAD_PX;
+  /** Whether the list ends with its days, with no room above the first, and the last one as tall as it. */
+  private _ends = false;
 
   constructor(private readonly _host: MonthDaysHost) {}
 
@@ -147,16 +152,22 @@ export class MonthDays {
    * @param selection - What is selected, by identity, or null for the page's own day
    * @param put - Where the reader was put last, by identity: a page turned, not one scrolled into
    * @param day - The day selected, `YYYY-MM-DD`
+   * @param ends - Whether the list ends with the days drawn
    */
-  sync(selection: unknown, put: unknown, day: string): void {
+  sync(selection: unknown, put: unknown, day: string, ends = false): void {
     const box = this.box;
     this._observe(box);
     if (!box) {
       this.leave();
       return;
     }
-    this._hidden = box.clientHeight === 0 ? [selection, put, day] : null;
+    this._hidden = box.clientHeight === 0 ? [selection, put, day, ends] : null;
     if (this._hidden) return;
+    if (ends !== this._ends) {
+      this._ends = ends;
+      this._lead = ends ? 0 : LEAD_PX;
+      this._place = null;
+    }
     this._leave(box);
     const was = this._place;
     const same = was !== null && was.put === put && was.day === day;
@@ -210,16 +221,17 @@ export class MonthDays {
     const at = box.scrollTop;
     // A list that got shorter is moved up by the browser, or to its start by having been hidden, which
     // is no reading.
-    const cut = at < place.at && (at === 0 || at + box.clientHeight >= box.scrollHeight - 1);
+    const cut =
+      at < place.at && ((at === 0 && !this._ends) || at + box.clientHeight >= box.scrollHeight - 1);
     const top = tops[index];
     const height = tops[index + 1] - top;
     const target = top + this._within(place, height, cut ? place.at : at);
     const by = target - at;
     place.height = height;
     place.waits = this._laid?.waits.has(place.day);
-    if (cut || this._lead < by) {
+    if (cut || this._ends || this._lead < by) {
       // Used up, after years: the room above is given anew.
-      const more = this._lead < by ? LEAD_PX - this._lead : 0;
+      const more = !this._ends && this._lead < by ? LEAD_PX - this._lead : 0;
       this._lead += more;
       this._leave(box);
       if (more > 0) this._measure(box);
@@ -301,10 +313,16 @@ export class MonthDays {
     this._pinned = pinned;
   }
 
-  /** Leaves the room above the first day. */
+  /** Leaves the room above the first day, and where the list ends, what lets its last come to the top. */
   private _leave(box: HTMLElement): void {
-    const lead = `${this._lead}px`;
-    if (box.style.getPropertyValue(LEAD) !== lead) box.style.setProperty(LEAD, lead);
+    const room = this._ends ? box.clientHeight : 0;
+    for (const [name, px] of [
+      [LEAD, this._lead],
+      [ROOM, room],
+    ] as const) {
+      const value = `${px}px`;
+      if (box.style.getPropertyValue(name) !== value) box.style.setProperty(name, value);
+    }
   }
 
   /** The list and what its days take are heard as a font loads or a size changes, with no update. */
@@ -330,7 +348,7 @@ export class MonthDays {
     this._pin(box);
     const at = box.scrollTop;
     // At its very start no day stands: the list was hidden.
-    if (at === 0 || (this._put !== null && Math.abs(at - this._put) < 1)) return;
+    if ((at === 0 && !this._ends) || (this._put !== null && Math.abs(at - this._put) < 1)) return;
     this._put = null;
     const { days, tops, waits: waiting, name } = this._laid ?? this._measure(box);
     if (days.length === 0) return;

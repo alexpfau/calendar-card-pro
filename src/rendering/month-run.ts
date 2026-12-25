@@ -59,6 +59,8 @@ export interface RunPage {
   readonly start: Date;
   readonly days: ReadonlyArray<ReadonlyArray<Types.CalendarEventData>>;
   readonly emptyDays: EmptyDays;
+  /** The 1st of its month where the card turns no pages: the list ends with it, and the weeks stand. */
+  readonly only?: Date;
 }
 
 const WEEKS = ViewConfig.MONTH_ROWS;
@@ -84,7 +86,8 @@ export class MonthRun {
   /** Whether a reader has scrolled since the month was put somewhere. */
   private _reads = false;
   /** The card's page when the run was last drawn. */
-  private _page: { readonly start: Date; readonly days: number } | null = null;
+  private _page: { readonly start: Date; readonly days: number; readonly only: boolean } | null =
+    null;
 
   constructor(private readonly _host: MonthRunHost) {
     this._held = new MonthsHeld(_host);
@@ -134,6 +137,7 @@ export class MonthRun {
    * @returns Whether anything else has to be drawn
    */
   readOn(day: Date, was: Date, waits: boolean): boolean {
+    if (this._page?.only) return false;
     if (!this._reads) {
       this._reads = true;
       // The months on either side are asked for with the first scroll, before anything is drawn.
@@ -177,15 +181,19 @@ export class MonthRun {
    * @param ready - Whether the card was measured, and so is known to draw this form
    */
   runView(day: Date, page: RunPage, ready: boolean): RunView {
-    if (!this._top) this.putMonth(day);
-    this._page = { start: page.start, days: page.days.length };
+    const { only } = page;
+    if (only) this._top = page.start;
+    else if (!this._top) this.putMonth(day);
+    this._page = { start: page.start, days: page.days.length, only: only !== undefined };
     if (ready) this._hold(day, this._page);
     const top = this._number(this._top!);
     // A count that starts over keeps the first week in view, whose first day may be another now.
     this._top = this._weekStart(top);
     // Another month draws every day anew, and so is when to draw weeks around those in view again.
-    const named = monthFrom(day);
-    this._from = drawnFrom(named.getTime() === this._named ? this._from : null, top, WEEKS);
+    const named = only ?? monthFrom(day);
+    this._from = only
+      ? top
+      : drawnFrom(named.getTime() === this._named ? this._from : null, top, WEEKS);
     this._named = named.getTime();
 
     const lists = new Map<number, MonthLists | undefined>();
@@ -211,20 +219,26 @@ export class MonthRun {
       };
     };
     const from = this._from;
+    const drawn = only ? WEEKS : WEEKS + 2 * FOLLOW.beyond;
+    const weeks = Array.from({ length: drawn }, (_week, row) =>
+      Array.from({ length: 7 }, (_day, column) =>
+        dayOf(Dates.addDays(this._weekStart(from + row), column)),
+      ),
+    );
+    if (only) {
+      const months = [{ first: only, days: weeks.flat() }];
+      return { start: page.start, count: drawn * 7, named, from, weeks, months };
+    }
     const firstWeek = this._weekStart(from);
     const firstMonth = monthFrom(day, -1);
     const start = firstWeek < firstMonth ? firstWeek : firstMonth;
-    const ends = [this._weekStart(from + WEEKS + 2 * FOLLOW.beyond), monthFrom(day, 2)];
+    const ends = [this._weekStart(from + drawn), monthFrom(day, 2)];
     return {
       start,
       count: Math.max(...ends.map((end) => FormatUtils.getCalendarDayDiff(start, end))),
       named,
       from,
-      weeks: Array.from({ length: WEEKS + 2 * FOLLOW.beyond }, (_week, row) =>
-        Array.from({ length: 7 }, (_day, column) =>
-          dayOf(Dates.addDays(this._weekStart(from + row), column)),
-        ),
-      ),
+      weeks,
       months: [-1, 0, 1].map((away) => {
         const first = monthFrom(day, away);
         const after = monthFrom(day, away + 1);
@@ -256,8 +270,9 @@ export class MonthRun {
    * the next one only near the month's end, so a card that just shows its month asks for little more
    * than before.
    */
-  private _hold(day: Date, page: { readonly start: Date; readonly days: number }): boolean {
-    if (this._host.isInitialLoad()) return false;
+  private _hold(day: Date, page: NonNullable<MonthRun['_page']>): boolean {
+    if (page.only) this._held.dropMonths();
+    if (page.only || this._host.isInitialLoad()) return false;
     const at = FormatUtils.getCalendarDayDiff(page.start, day);
     const wanted = [-1, 0, 1].filter((away) => {
       const first = FormatUtils.getCalendarDayDiff(page.start, monthFrom(day, away));

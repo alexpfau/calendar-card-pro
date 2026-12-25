@@ -191,7 +191,7 @@ beforeEach(() => {
   define('offsetTop', function () {
     if (!this.matches('.month-days-day')) return 0;
     const box = this.closest<HTMLElement>('.month-days')!;
-    let top = parseFloat(box.style.getPropertyValue('--calendar-card-month-days-lead'));
+    let top = parseFloat(box.style.getPropertyValue('--calendar-card-month-days-lead')) || 0;
     for (const day of box.querySelectorAll<HTMLElement>('.month-days-day')) {
       if (day === this) break;
       top += hidden ? 0 : dayPx(day.dataset.day!);
@@ -496,6 +496,60 @@ describe('the keyboard in the weeks', () => {
     await read(card, '2026-12-11', '2026-12-14');
     expect(seen(card).slice(1)).toEqual(['2026-12-14', '2026-11-23']);
   });
+});
+
+it('ends with its page on a card that turns none, whose month stands still', async () => {
+  vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+  for (const toolbar of [{ show: true, navigation: false }, { show: false }]) {
+    document.body.replaceChildren();
+    localStorage.clear();
+    EventUtils.clearPageStore();
+    widths = [];
+    asked = [];
+    const card = await mount({}, 900, { toolbar });
+    const days = [...list(card).querySelectorAll<HTMLElement>('[data-day]')];
+    expect(days.map((day) => day.dataset.day)).toHaveLength(42);
+    expect([days[0].dataset.day, days[41].dataset.day]).toEqual(['2026-10-26', '2026-12-06']);
+    expect(cells(card)).toHaveLength(42);
+    const month = () => [
+      $(card, '.month-container').getAttribute('aria-label'),
+      cells(card, '.other-month').length,
+      seen(card)[2],
+    ];
+    const was = month();
+    expect(was).toEqual(['November 2026', 12, '2026-10-26']);
+
+    await read(card, '2026-11-28', '2026-12-06');
+    await settle(card, REST);
+    expect(seen(card)[1]).toBe('2026-12-06');
+    expect([month(), card._pages.pageShown, asked]).toEqual([was, null, ['2026-10-26']]);
+    // Nothing above its first day, which is read at the very start, and the last can come to the top.
+    list(card).scrollTop = 0;
+    list(card).dispatchEvent(new Event('scroll'));
+    expect(seen(card)[1]).toBe('2026-10-26');
+    expect(dayOf(card, '2026-10-26').offsetTop).toBe(0);
+    expect(list(card).style.getPropertyValue('--calendar-card-month-days-room')).toBe('600px');
+
+    // The keyboard stops at its last week as well.
+    await settle(card, REST);
+    cellOf(card, '2026-12-02').focus();
+    await key(card, 'ArrowDown');
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-12-02');
+    expect(month()).toEqual(was);
+  }
+});
+
+it('keeps the place in a list that ends as a day above grows or shrinks', async () => {
+  const card = await mount({}, 900, { toolbar: { show: true, navigation: false } });
+  scroll(card, '2026-11-20', 30);
+  await settle(card, REST);
+  for (const px of [180, 40]) {
+    dayPx = (day) => (day === '2026-11-02' ? px : 100);
+    card.requestUpdate();
+    await settle(card);
+    expect(list(card).scrollTop - dayOf(card, '2026-11-20').offsetTop).toBe(30);
+    expect(dayOf(card, '2026-10-26').offsetTop).toBe(0);
+  }
 });
 
 describe('a month held beside the page', () => {

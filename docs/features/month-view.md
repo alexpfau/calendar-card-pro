@@ -523,6 +523,9 @@ The card is at most as tall as the screen then, unless you write a `card_height`
 inside it. Other months are loaded as you come near them; until their events are there, a day shows
 "…". Where your device is set to reduce motion, the month changes without sliding.
 
+On a card without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates), the
+list ends with the six weeks the month shows, and the month stays where it is.
+
 ::: details When the List Goes Under the Month
 
 - **On a low card.** The list needs about 320 pixels of height under the card's title and toolbar.

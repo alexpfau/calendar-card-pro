@@ -1563,6 +1563,12 @@ export const monthStyles: CSSResult = css`
     padding-block-start: var(--calendar-card-month-days-lead, 0);
   }
 
+  /* Where the list ends with its page, as tall as the list, so it too can be read at the top. */
+  .month-days-month:last-child > .month-days-day:last-child {
+    box-sizing: border-box;
+    min-height: var(--calendar-card-month-days-room, 0);
+  }
+
   .month-days .month-day-list {
     display: block;
     min-height: 0;

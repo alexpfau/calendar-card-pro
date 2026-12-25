@@ -269,6 +269,14 @@ export class MonthController {
     return this.listsBeside && this._scrollAsked !== 'off';
   }
 
+  /**
+   * Whether that list goes on past its page, the weeks following it. Not on a card that turns no pages:
+   * it stays on its dates, and would have no way home.
+   */
+  private get _runsOn(): boolean {
+    return this._runs && this._host.wantsNavigation();
+  }
+
   /** The least the day's list needs to be drawn, as last measured while it was. */
   private _listLeast: number | null = null;
 
@@ -400,7 +408,7 @@ export class MonthController {
    * by its page. Null while a page asked for is still to come, so that quick presses add up.
    */
   get namedMonth(): Date | null {
-    if (!this._runs || this._host.effectiveView() !== 'month') return null;
+    if (!this._runsOn || this._host.effectiveView() !== 'month') return null;
     if (this._host.pageRequested() !== this._host.pageShown()) return null;
     const day = this.monthSelectedDay();
     return Zone.at(Zone.year(day), Zone.month(day), 1);
@@ -870,7 +878,7 @@ export class MonthController {
     this._monthWidthPx = widthPx;
     if (widthPx === null) return false;
     const beside = this.listsBeside;
-    const read = this._runs ? this.monthSelectedDay() : null;
+    const read = this._runsOn ? this.monthSelectedDay() : null;
     this._besideForm.fit(widthPx);
     const moved = this._form.fit(widthPx, ViewConfig.monthWideLine(this._host.config()));
     if (!moved && beside === this.listsBeside) return false;
@@ -1071,7 +1079,7 @@ export class MonthController {
     const day = this.monthSelectedDay();
     this._mark(day, this.monthTabStop(this.monthRowsStart(this._host.pageShown())));
     this._run.syncRun(day, this._measured);
-    this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day));
+    this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
     this._tellDay(selection);
     const named = this.namedMonth?.getTime() ?? null;
     if (named !== null && this._namedDrawn !== null && named !== this._namedDrawn) {
@@ -1223,7 +1231,7 @@ export class MonthController {
   private _focusSelectedDay(scroll = true): void {
     const day = this.monthSelectedDay();
     this.monthFocusDay = FormatUtils.getLocalDateKey(day);
-    if (this._runs) this._run.showDay(day);
+    if (this._runsOn) this._run.showDay(day);
     const cell = this.monthCellFor(day);
     if (cell) this._focusCell(cell, scroll);
     else this.monthFocusPending = true;
@@ -1316,7 +1324,7 @@ export class MonthController {
     page: string | null,
     now: Date,
   ): Date | null {
-    if (this._runs && selection?.page === page) {
+    if (this._runsOn && selection?.page === page) {
       return MonthDay.monthSelectionDate(selection, now);
     }
     return MonthDay.selectionOnPage(
@@ -1465,6 +1473,7 @@ export class MonthController {
               ? dayLists.map((list, each) => (each === index ? listed.rows : list))
               : dayLists,
             emptyDays: this._host.emptyDays(),
+            only: this._runsOn ? undefined : this._pageMonth(this._host.pageShown()),
           },
           this._measured,
         )
@@ -1515,7 +1524,7 @@ export class MonthController {
    * @returns The day, at local midnight
    */
   monthTabStop(rowsStart: Date, now: Date = new Date()): Date {
-    const start = (this._runs && this._run.runTop) || rowsStart;
+    const start = (this._runsOn && this._run.runTop) || rowsStart;
     const range = { start, days: this.monthPageDays };
     if (this.monthFocusDay !== null) {
       const day = Paging.pageStart(this.monthFocusDay);
@@ -1556,7 +1565,7 @@ export class MonthController {
    * @param toItsMonth - Whether to page to the day's month even where its rows are drawn
    */
   private _moveMonthFocus(day: Date, toItsMonth = false): void {
-    if (this._runs) {
+    if (this._runsOn) {
       // The weeks go on with the keyboard as they do with a reader, past the page's own.
       this._run.showDay(day);
       this.monthFocusDay = FormatUtils.getLocalDateKey(day);
