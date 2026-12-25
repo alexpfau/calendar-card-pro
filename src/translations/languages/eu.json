@@ -137,5 +137,7 @@
   "freeUntil": "{time} arte libre",
   "freeToday": "gaur libre",
   "moreNow": "+{count} orain",
-  "calendarUnavailable": "ez dago erabilgarri: {name}"
+  "calendarUnavailable": "ez dago erabilgarri: {name}",
+  "laneUnavailable": "Ez dago erabilgarri",
+  "laneUnavailableSpoken": "egutegia ez dago erabilgarri"
 }

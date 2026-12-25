@@ -129,5 +129,7 @@
   "freeUntil": "volno do {time}",
   "freeToday": "dnes volno",
   "moreNow": "+{count} nyní",
-  "calendarUnavailable": "nedostupné: {name}"
+  "calendarUnavailable": "nedostupné: {name}",
+  "laneUnavailable": "Nedostupné",
+  "laneUnavailableSpoken": "kalendář nedostupný"
 }

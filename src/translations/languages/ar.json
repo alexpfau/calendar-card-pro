@@ -142,5 +142,7 @@
   "freeUntil": "وقت حر حتى {time}",
   "freeToday": "وقت حر اليوم",
   "moreNow": "+{count} الآن",
-  "calendarUnavailable": "غير متاح: {name}"
+  "calendarUnavailable": "غير متاح: {name}",
+  "laneUnavailable": "غير متاح",
+  "laneUnavailableSpoken": "التقويم غير متاح"
 }

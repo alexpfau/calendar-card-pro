@@ -150,5 +150,7 @@
   "freeUntil": "vapaata {time} asti",
   "freeToday": "tänään vapaata",
   "moreNow": "+{count} nyt",
-  "calendarUnavailable": "ei saatavissa: {name}"
+  "calendarUnavailable": "ei saatavissa: {name}",
+  "laneUnavailable": "Ei saatavissa",
+  "laneUnavailableSpoken": "kalenteri ei saatavissa"
 }

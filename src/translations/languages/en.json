@@ -129,5 +129,7 @@
   "freeUntil": "free until {time}",
   "freeToday": "free today",
   "moreNow": "+{count} now",
-  "calendarUnavailable": "{name} unavailable"
+  "calendarUnavailable": "{name} unavailable",
+  "laneUnavailable": "Unavailable",
+  "laneUnavailableSpoken": "calendar unavailable"
 }

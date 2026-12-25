@@ -129,5 +129,7 @@
   "freeUntil": "ledig til {time}",
   "freeToday": "ledig i dag",
   "moreNow": "+{count} nå",
-  "calendarUnavailable": "utilgjengelig: {name}"
+  "calendarUnavailable": "utilgjengelig: {name}",
+  "laneUnavailable": "Utilgjengelig",
+  "laneUnavailableSpoken": "kalenderen er utilgjengelig"
 }

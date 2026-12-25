@@ -137,5 +137,7 @@
   "freeUntil": "свободно до {time}",
   "freeToday": "сегодня свободно",
   "moreNow": "+{count} сейчас",
-  "calendarUnavailable": "недоступно: {name}"
+  "calendarUnavailable": "недоступно: {name}",
+  "laneUnavailable": "Недоступно",
+  "laneUnavailableSpoken": "календарь недоступен"
 }

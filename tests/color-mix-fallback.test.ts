@@ -147,8 +147,9 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // washes became the card's own tokens (backlog item 732 too), each wash a rule paints reads one
   // of two properties, set on the card, on the Day Panel's rows and on an event, and those carry
   // the fallback in place of each rule's own. And the mode menu's Auto while it applies, whose fills
-  // are the primary color's (backlog item 763). And the lines under a calendar's tinted days and its names on them
-  // (backlog item 781).
+  // are the primary color's (backlog item 763). And the lines under a calendar's tinted days and its
+  // names on them (backlog item 781). And a failed lane's Retry with the shade of its days (backlog
+  // item 770).
   it('gives each a fallback', () => {
     expect(covered).toEqual([
       '.allday-badge { --badge-ink }',
@@ -198,6 +199,10 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.grid-banner-title.own-color { --calendar-card-title-ink }',
       '.grid-container { --calendar-card-grid-now-ink }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
+      '.lane-cell.lane-untold::after { background-color }',
+      '.lane-failed { --calendar-card-toolbar-fill }',
+      '.lane-failed { --calendar-card-toolbar-fill-hover }',
+      '.lane-failed { --calendar-card-toolbar-fill-pressed }',
       '.lane-matrix { --calendar-card-lane-band }',
       '.lane-matrix { --calendar-card-lane-head-rule }',
       '.layout-menu { --calendar-card-accent-ink }',

@@ -137,5 +137,7 @@
   "freeUntil": "lliure fins a les {time}",
   "freeToday": "lliure avui",
   "moreNow": "+{count} ara",
-  "calendarUnavailable": "no disponible: {name}"
+  "calendarUnavailable": "no disponible: {name}",
+  "laneUnavailable": "No disponible",
+  "laneUnavailableSpoken": "calendari no disponible"
 }

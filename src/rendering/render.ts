@@ -602,8 +602,85 @@ export interface FetchErrorRow {
   key: string;
   /** Display names of what failed. */
   names: string[];
+  /** The calendars that failed. */
+  ids?: ReadonlyArray<string>;
   /** Asks again; undefined for a row with nothing to press. */
   retry?: () => void;
+}
+
+/** A Retry, with the calendars it stands for. */
+export interface RetryButton extends HTMLElement {
+  calendarCardFailed?: ReadonlyArray<string>;
+}
+
+/**
+ * The button that asks again for what failed.
+ *
+ * @param word - What it says
+ * @param name - What it is called, that word among it
+ * @param ids - The calendars that failed, by which it is found
+ * @param busy - Whether a refresh someone asked for is under way, which a press does not start again
+ * @param retry - Asks again
+ * @returns The button
+ */
+function renderRetry(
+  word: string,
+  name: string,
+  ids: ReadonlyArray<string>,
+  busy: boolean,
+  retry: () => void,
+): TemplateResult {
+  return html`<button
+    type="button"
+    class=${busy ? 'toolbar-button fetch-error-retry unavailable' : 'toolbar-button fetch-error-retry'}
+    aria-label=${name}
+    aria-disabled=${busy ? 'true' : nothing}
+    .calendarCardFailed=${ids}
+    @pointerdown=${Toolbar.stopCardGesture}
+    @click=${(ev: Event) => {
+      ev.stopPropagation();
+      retry();
+    }}
+  >
+    ${word}
+  </button>`;
+}
+
+/**
+ * What a lane says after its name where its calendar failed (backlog item 770): that it is
+ * unavailable, and the button that asks again, "Unavailable · Retry". It takes the place of the
+ * calendar's row in the notice at the card's foot, and is a status as that is.
+ *
+ * @param name - The lane's name
+ * @param ids - Its calendars
+ * @param language - Language code for translations
+ * @param busy - Whether a refresh someone asked for is under way
+ * @param said - Moves each time a refresh someone asked for ends in a failure
+ * @param aloud - Whether it is a status, which one of a lane's headers is where it has several
+ * @param retry - Asks again
+ * @returns The note
+ */
+export function renderLaneFailure(
+  name: string,
+  ids: ReadonlyArray<string>,
+  language: string,
+  busy: boolean,
+  said: number,
+  aloud: boolean,
+  retry: () => void,
+): TemplateResult {
+  const words = Localize.getTranslations(language);
+  const spoken = `${name}, ${words.laneUnavailableSpoken}`;
+  return html`<span class="lane-failed" lang=${language}
+    ><span class="lane-failed-word" aria-hidden="true">${words.laneUnavailable}</span
+    ><span class="lane-failed-dot" aria-hidden="true"> · </span>${
+      aloud
+        ? html`<span class="lane-failed-status" role="status"
+            >${keyed(said, html`${spoken}`)}</span
+          >`
+        : nothing
+    }${renderRetry(words.retry, `${spoken}, ${words.retry}`, ids, busy, retry)}</span
+  >`;
 }
 
 /**
@@ -643,7 +720,7 @@ export function renderFetchErrorNotice(
   return html`${repeat(
     rows,
     (row) => row.key,
-    ({ names, retry }) => {
+    ({ names, ids = [], retry }) => {
       const text = names.join(', ');
       return html`
         <div class="fetch-error">
@@ -651,19 +728,7 @@ export function renderFetchErrorNotice(
           <span class="fetch-error-text" role="status">${keyed(said, html`${label} ${text}`)}</span>
           ${
             retry &&
-            html`<button
-              type="button"
-              class=${busy ? 'toolbar-button fetch-error-retry unavailable' : 'toolbar-button fetch-error-retry'}
-              aria-label=${`${translations.retry}, ${text}`}
-              aria-disabled=${busy ? 'true' : nothing}
-              @pointerdown=${Toolbar.stopCardGesture}
-              @click=${(ev: Event) => {
-                ev.stopPropagation();
-                retry();
-              }}
-            >
-              ${translations.retry}
-            </button>`
+            renderRetry(translations.retry, `${translations.retry}, ${text}`, ids, busy, retry)
           }
         </div>
       `;
@@ -1653,7 +1718,7 @@ function renderListLaneCell(
   // header, which tells assistive technology whose they are when the events are no buttons to
   // describe.
   return html`<div
-    class="lane-cell"
+    class=${LaneRender.laneCellClass(head, events)}
     data-lane=${head.key}
     role=${held ? 'group' : nothing}
     aria-labelledby=${held ? lane.id : nothing}

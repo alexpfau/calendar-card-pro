@@ -142,5 +142,7 @@
   "freeUntil": "ว่างถึง {time}",
   "freeToday": "วันนี้ว่าง",
   "moreNow": "+{count} ขณะนี้",
-  "calendarUnavailable": "{name} ไม่พร้อมใช้งาน"
+  "calendarUnavailable": "{name} ไม่พร้อมใช้งาน",
+  "laneUnavailable": "ไม่พร้อมใช้งาน",
+  "laneUnavailableSpoken": "ปฏิทินไม่พร้อมใช้งาน"
 }

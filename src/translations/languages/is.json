@@ -137,5 +137,7 @@
   "freeUntil": "laust til {time}",
   "freeToday": "laust í dag",
   "moreNow": "+{count} núna",
-  "calendarUnavailable": "ekki tiltækt: {name}"
+  "calendarUnavailable": "ekki tiltækt: {name}",
+  "laneUnavailable": "Ekki tiltækt",
+  "laneUnavailableSpoken": "dagatal ekki tiltækt"
 }

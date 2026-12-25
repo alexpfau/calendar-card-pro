@@ -129,5 +129,7 @@
   "freeUntil": "liber până la {time}",
   "freeToday": "liber azi",
   "moreNow": "+{count} acum",
-  "calendarUnavailable": "indisponibil: {name}"
+  "calendarUnavailable": "indisponibil: {name}",
+  "laneUnavailable": "Indisponibil",
+  "laneUnavailableSpoken": "calendar indisponibil"
 }

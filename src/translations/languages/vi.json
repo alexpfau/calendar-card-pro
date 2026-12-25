@@ -129,5 +129,7 @@
   "freeUntil": "rảnh đến {time}",
   "freeToday": "hôm nay rảnh",
   "moreNow": "+{count} bây giờ",
-  "calendarUnavailable": "{name} không có sẵn"
+  "calendarUnavailable": "{name} không có sẵn",
+  "laneUnavailable": "Không có sẵn",
+  "laneUnavailableSpoken": "lịch không có sẵn"
 }

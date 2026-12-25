@@ -137,5 +137,7 @@
   "freeUntil": "laisva iki {time}",
   "freeToday": "šiandien laisva",
   "moreNow": "+{count} dabar",
-  "calendarUnavailable": "nepasiekiama: {name}"
+  "calendarUnavailable": "nepasiekiama: {name}",
+  "laneUnavailable": "Nepasiekiama",
+  "laneUnavailableSpoken": "kalendorius nepasiekiamas"
 }

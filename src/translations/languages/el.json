@@ -137,5 +137,7 @@
   "freeUntil": "ελεύθερα έως {time}",
   "freeToday": "ελεύθερα σήμερα",
   "moreNow": "+{count} τώρα",
-  "calendarUnavailable": "μη διαθέσιμο: {name}"
+  "calendarUnavailable": "μη διαθέσιμο: {name}",
+  "laneUnavailable": "Μη διαθέσιμο",
+  "laneUnavailableSpoken": "μη διαθέσιμο ημερολόγιο"
 }
