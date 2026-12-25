@@ -329,7 +329,7 @@ describe('a Reset', () => {
     memory.cards[CHOOSING.key].choices = {};
     at.items.set(MEMORY, JSON.stringify(memory));
     v7.store(KEYS.profiles, { view: 'month' }, at);
-    expect(chosenOn(CHOOSING, at)).toEqual({ choices: {}, older: false });
+    expect(chosenOn(CHOOSING, at)).toEqual({ choices: {}, older: false, edited: false });
   });
 
   it('takes along a record there was no room to carry', () => {

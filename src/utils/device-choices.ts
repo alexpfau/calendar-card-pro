@@ -243,6 +243,8 @@ export interface Chosen {
   readonly choices: Choices;
   /** Whether it is what v7 kept, which this version has not written down yet (`carryOlder`). */
   readonly older: boolean;
+  /** Whether the card was edited since, so that a page still showing it so has nothing to learn. */
+  readonly edited: boolean;
 }
 
 /**
@@ -261,7 +263,8 @@ export function chosenOn(
   const recalled = recall(card.key, storage);
   if (!recalled) return undefined;
   const older = saysSomething(card, recalled) ? undefined : olderChoices(card, storage);
-  return { choices: older ?? recalled.choices, older: older !== undefined };
+  const { choices, edited } = recalled;
+  return { choices: older ?? choices, older: older !== undefined, edited };
 }
 
 const choicesOf = (card: ChoosingCard, storage: ChoiceStorage | null): Choices =>

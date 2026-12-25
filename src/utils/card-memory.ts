@@ -351,14 +351,15 @@ const became = (memory: Memory, key: string) =>
  * still shows it so has nothing to learn from the storage until it is built anew.
  */
 export function wasEdited(key: string, storage: ChoiceStorage | null = deviceStorage()): boolean {
-  const memory = load(storage, Date.now());
-  return memory !== undefined && became(memory, key).length > 0;
+  return recall(key, storage)?.edited === true;
 }
 
 /** What a device has of a card. */
 export interface Recalled {
   /** Whether it has a record of it, chosen on or not. */
   readonly known: boolean;
+  /** Whether it was edited since ({@link wasEdited}). */
+  readonly edited: boolean;
   readonly choices: Choices;
 }
 
@@ -374,7 +375,13 @@ export function recall(
   storage: ChoiceStorage | null = deviceStorage(),
 ): Recalled | undefined {
   const memory = load(storage, Date.now());
-  return memory && { known: hasOwn(memory.cards, key), choices: standingIn(memory.cards[key]) };
+  return (
+    memory && {
+      known: hasOwn(memory.cards, key),
+      edited: became(memory, key).length > 0,
+      choices: standingIn(memory.cards[key]),
+    }
+  );
 }
 
 /**

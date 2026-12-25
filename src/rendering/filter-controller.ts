@@ -317,9 +317,9 @@ export class FilterController {
   resyncHiddenCalendars(): void {
     const card = this._host.choosing();
     if (!this.wantsLegend || card === null || !this._hiddenMatchesStorage) return;
-    if (wasEdited(card.key)) return;
-    const choices = DeviceChoices.chosenOn(card)?.choices;
-    if (choices === undefined) return;
+    const chosen = DeviceChoices.chosenOn(card);
+    if (!chosen || chosen.edited) return;
+    const { choices } = chosen;
     if (this.wantsOnly) this._adoptOnly(DeviceChoices.chosenOnly(choices) ?? null);
 
     const hideable = this._hideableIds();
