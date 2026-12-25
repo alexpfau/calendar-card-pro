@@ -185,6 +185,7 @@ import * as DayLine from '../../config/day-line';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
+import { spelledOut } from '../../config/v8/resolve';
 import * as ViewConfig from '../../config/view';
 import { resolveAvatar } from '../../rendering/avatar-shape';
 import { holdPicture, settlePictures } from '../../rendering/picture';
@@ -709,6 +710,9 @@ type PlanOwner =
   | { readonly kind: 'todo_list'; readonly key: number };
 
 const CARD: PlanOwner = { kind: 'card' };
+
+/** Viewers Can Pick, drawn as a checkbox per mode of Month. */
+const MONTH_MODES_FIELD = 'layout:month.modes' as FieldId;
 
 /** The toolbar's Open Full Size chip, which leads to what it opens the card with while pressed. */
 const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
@@ -3735,11 +3739,13 @@ export class CalendarCardProEditor extends LitElement {
         ? this._renderStartDate(field, ctx, show)
         : Chips.isSwitcherLayoutsField(field.id)
           ? this._renderSwitcherLayouts(field, ctx, show)
-          : Chips.isLegendField(field.id)
-            ? this._renderLegendAlone(field, ctx, show)
-            : field.id in Chips.CHIP_LABELS
-              ? this._renderLoneChip(field, ctx)
-              : undefined;
+          : field.id === MONTH_MODES_FIELD
+            ? this._renderMonthModes(field, ctx, show)
+            : Chips.isLegendField(field.id)
+              ? this._renderLegendAlone(field, ctx, show)
+              : field.id in Chips.CHIP_LABELS
+                ? this._renderLoneChip(field, ctx)
+                : undefined;
     if (composed !== undefined) return this._jumpedCardField(field, ctx, composed);
     const workspace = ctx.workspace ?? ctx.view;
     const slot = `field.${workspace}.${field.id}`;
@@ -4464,6 +4470,7 @@ export class CalendarCardProEditor extends LitElement {
         onPress: () => this._resetField(field, owner, action, label, heading),
       });
     }
+    const modes = owner.kind === 'card' ? this._modeNotes(field, ctx) : [];
     if (why !== undefined) {
       return this._settingShow(
         field,
@@ -4475,11 +4482,80 @@ export class CalendarCardProEditor extends LitElement {
         actions,
         ctx,
         why,
+        modes,
       );
     }
     // A control with no head row of its own (the overview's) says its facts on the line under it.
-    return { line: ShownView.fieldLine({ notes: [], calendars, actions, facts }) };
+    return { line: ShownView.fieldLine({ notes: [], calendars, modes, actions, facts }) };
   }
+
+  /**
+   * What Month's modes set for themselves of a setting on Month's pages, which shows and edits the
+   * line they share: each says so under it, with a Remove that takes that line alone.
+   *
+   * @param field - The setting
+   * @param ctx - Schema context
+   * @param chip - Whether it is one chip of a group, whose line names it
+   * @returns A note per line, in the YAML's order
+   */
+  private _modeNotes(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    chip = false,
+  ): NonNullable<ShownView.FieldLine['modes']> {
+    if (Workspace.viewForWorkspace(this._workspace) !== 'month') return [];
+    const t = this._t(ctx);
+    const colors = this._cardColors(ctx).specs;
+    // A color drawn inside its mode's control has no line of its own.
+    const isIts = (id: FieldId | undefined): boolean =>
+      id === field.id ||
+      (id !== undefined && colors.get(id)?.value === id && colors.get(id)?.mode === field.id);
+    return this._modeLines(this._rawConfig, this._config!)
+      .filter((line) => isIts(line.field))
+      .map((line) => {
+        const mode = this._monthModeName(line.forMode!, ctx);
+        const own = Audit.anyField(line.field!, ctx.language) ?? field;
+        const label = t('audit.in_layout', {
+          label: fieldLabel(own, ctx.language),
+          layout: mode,
+        });
+        const value = Audit.outsideOptions(own.node, line.value)
+          ? t('value.from_yaml', { value: String(line.value) })
+          : this._auditWord(own, line.value, ctx);
+        const remove = {
+          label: t('reset.remove'),
+          name: t('audit.remove_named', { label }),
+          focus: `remove-mode:${line.text}`,
+          kind: 'remove' as const,
+          resetKeys: line.text,
+          onPress: () => {
+            this._commit(this._string(ctx, 'history.remove', { name: label }), undefined, () =>
+              this._applyReset({ kind: 'path', path: line.path }, []),
+            );
+            this._say(`${this._string(ctx, 'status.removed', { name: label })}.`);
+            this._focusSoon([`[data-field="${field.id}"]`, '.page-title']);
+          },
+        };
+        return {
+          text: chip
+            ? t('summary.pair', { label, value })
+            : t('state.layout_own', { layout: mode, value }),
+          remove,
+        };
+      });
+  }
+
+  /** The lines of Month's modes, read again only once the configuration changes. */
+  private _modeLines = Helpers.memoizeLast(
+    (
+      raw: Readonly<Record<string, unknown>>,
+      config: Readonly<Types.Config>,
+    ): ReadonlyArray<Audit.AuditLine> =>
+      Audit.monthModeLines({ raw, config, entryKeys: [] }).filter(
+        ({ field, path: [, , mode, key] }) =>
+          field !== undefined && !Plan.MONTH_UNREAD_IN_MODE[mode].includes(key),
+      ),
+  );
 
   /**
    * What one of a to-do list's settings shows besides its control (spec §18.2): Set while its entry
@@ -4641,6 +4717,7 @@ export class CalendarCardProEditor extends LitElement {
     actions: ReadonlyArray<ShownView.LineButton>,
     ctx: SchemaCtx,
     why: Extract<Plan.FieldState, { kind: 'live' }>['why'],
+    modes: ShownView.FieldLine['modes'] = [],
   ): FieldShow {
     const t = this._t(ctx);
     const label = fieldLabel(field, ctx.language);
@@ -4752,7 +4829,7 @@ export class CalendarCardProEditor extends LitElement {
       switchRow: isSwitch,
       describedBy: helper ? helpId : undefined,
       facts: ShownView.spokenFacts(facts, quiet),
-      line: ShownView.fieldLine({ notes: [], calendars, actions: [] }),
+      line: ShownView.fieldLine({ notes: [], calendars, modes, actions: [] }),
     };
   }
 
@@ -6970,7 +7047,7 @@ export class CalendarCardProEditor extends LitElement {
     const lines = Audit.fullSizeLines(this._rawConfig.overlay, this._config!);
     if (lines.length === 0) return nothing;
     return lines.map((line, at) => {
-      const { label, value } = this._fullSizeLineWords(line, line, ctx);
+      const { label, value } = this._fullSizeLineWords(line, { ...line, mode: line.forMode }, ctx);
       const next = lines[at + 1] ?? lines[at - 1];
       return keyed(
         line.text,
@@ -6983,6 +7060,7 @@ export class CalendarCardProEditor extends LitElement {
             warning:
               line.unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
           }),
+          ...this._startWarning(line, ctx),
           remove: {
             label: t('reset.remove'),
             name: t('history.remove', { name: label }),
@@ -7007,7 +7085,11 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _fullSizeLineWords(
     line: Pick<Audit.AuditLine, 'text' | 'value'>,
-    by: { readonly field?: FieldId; readonly view?: Types.EffectiveView | 'agenda' },
+    by: {
+      readonly field?: FieldId;
+      readonly view?: Types.EffectiveView | 'agenda';
+      readonly mode?: Audit.MonthMode;
+    },
     ctx: SchemaCtx,
   ): { label: string; value: string } {
     const t = this._t(ctx);
@@ -7025,7 +7107,10 @@ export class CalendarCardProEditor extends LitElement {
         ? name
         : t('audit.in_layout', {
             label: name,
-            layout: t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
+            layout:
+              by.mode !== undefined
+                ? this._monthModeName(by.mode, ctx)
+                : t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
           });
     const value =
       field === undefined
@@ -7034,6 +7119,27 @@ export class CalendarCardProEditor extends LitElement {
           ? t('value.from_yaml', { value: String(line.value) })
           : this._auditWord(field, line.value, ctx);
     return { label, value };
+  }
+
+  /** What Month opens in where the mode a line names is one viewers can't pick, as its warning. */
+  private _startWarning(
+    { applies }: Pick<Audit.AuditLine, 'applies'>,
+    ctx: SchemaCtx,
+  ): { warning?: string } {
+    if (applies === undefined) return {};
+    const mode = this._string(ctx, `month.start.option.${String(applies)}.label`);
+    return { warning: this._string(ctx, 'audit.start_left_out', { mode }) };
+  }
+
+  /**
+   * One of Month's modes by the name its page gives it: "Day List".
+   *
+   * @param mode - The mode
+   * @param ctx - Schema context
+   * @returns Its name
+   */
+  private _monthModeName(mode: Audit.MonthMode, ctx: SchemaCtx): string {
+    return this._string(ctx, `month.start.option.${LayoutLines.START_OF[mode]}.label`);
   }
 
   /**
@@ -8291,17 +8397,21 @@ export class CalendarCardProEditor extends LitElement {
                   this._open({ kind: 'entry', key }, `calendar-link:chips:${kind}:${key}`),
               })),
           };
+    const modes = heading.fields.flatMap(([id]) => {
+      const field = chips.some((chip) => chip.id === id) && pctx.present.fields.get(id);
+      return field ? this._modeNotes(field, ctx, true) : [];
+    });
     const jumped = chips.some(
       ({ id }) => this._jump?.target.kind === 'field' && this._jump.target.id === id,
     );
     return html`${jumped ? this._jumpTo(ctx, group) : group}
       ${
         facts.length === 0
-          ? ShownView.fieldLine({ notes: [], actions, calendars })
-          : calendars === undefined
+          ? ShownView.fieldLine({ notes: [], actions, calendars, modes })
+          : calendars === undefined && modes.length === 0
             ? html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>`
             : html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>
-                ${ShownView.fieldLine({ notes: [], actions: [], calendars })}`
+                ${ShownView.fieldLine({ notes: [], actions: [], calendars, modes })}`
       }
       ${
         absent.length > 0 && view !== undefined
@@ -8626,6 +8736,61 @@ export class CalendarCardProEditor extends LitElement {
       ],
       false,
     );
+  }
+
+  /**
+   * Viewers Can Pick: a checkbox per mode of Month, checked for each the mode menu offers. The one
+   * Month opens in stays checked, focusable and `aria-disabled`, its reason after its name.
+   *
+   * @param field - `layout:month.modes`
+   * @param ctx - Schema context
+   * @param show - Its state words and the line under it
+   * @returns The checkboxes
+   */
+  private _renderMonthModes(field: IndexedField, ctx: SchemaCtx, show?: FieldShow): TemplateResult {
+    const workspace = ctx.workspace ?? ctx.view;
+    const all = this._formDataFor(this._config!, workspace, this._pending);
+    const { modes, start } = all.month as { modes: string[]; start: string };
+    const narrow = LayoutLines.narrowMonthStart(this._rawConfig);
+    const isNarrow = (mode: string) => mode === narrow && mode !== start;
+    const name = fieldLabel(field, ctx.language);
+    return ChipsView.qualifier({
+      qualifies: field.id,
+      field: field.id,
+      legend: groupName(name, show),
+      named: { describedBy: show?.describedBy },
+      kind: 'checkbox',
+      choices: ViewConfig.MONTH_DEFAULTS.modes.map((mode) => ({
+        value: mode,
+        label: this._string(ctx, `month.start.option.${mode}.label`),
+        checked: mode === start || mode === narrow || modes.includes(mode),
+        kept:
+          mode === start
+            ? this._string(ctx, 'month.start')
+            : isNarrow(mode)
+              ? this._string(ctx, 'chip.kept_narrow')
+              : undefined,
+      })),
+      notes: ViewConfig.MONTH_DEFAULTS.modes.filter(isNarrow).map((mode) => ({
+        text: this._string(ctx, 'month.modes.narrow', {
+          mode: this._string(ctx, `month.start.option.${mode}.label`),
+        }),
+      })),
+      line: show?.line,
+      onPick: (mode) => {
+        const picked = modes.includes(mode)
+          ? modes.filter((each) => each !== mode)
+          : [...modes, mode];
+        // A list written now offers the narrow start at every width, as its checkbox says.
+        const next = narrow === undefined ? picked : [...new Set([...picked, narrow])];
+        this._commit(
+          this._string(ctx, 'history.change', { setting: name }),
+          undefined,
+          () => this._writeFieldValue(WriteFrames.CARD_OWNER, field.id, next, workspace),
+          `field:${field.id}`,
+        );
+      },
+    });
   }
 
   /**
@@ -17572,9 +17737,11 @@ export class CalendarCardProEditor extends LitElement {
         ? undefined
         : group.kind === 'agenda'
           ? t('layouts.agenda')
-          : group.kind === 'layout'
-            ? this._layoutName(ctx)(group.workspace)
-            : undefined;
+          : line.forMode !== undefined
+            ? this._monthModeName(line.forMode, ctx)
+            : group.kind === 'layout'
+              ? this._layoutName(ctx)(group.workspace)
+              : undefined;
     const setting = layout === undefined ? label : t('audit.in_layout', { label, layout });
     const to =
       next === undefined || next === null || next === ''
@@ -18239,7 +18406,7 @@ export class CalendarCardProEditor extends LitElement {
   private _auditWord(field: IndexedField, value: unknown, ctx: SchemaCtx): string {
     const word = Summary.wordValue(
       field,
-      this._throughMode(field, value),
+      this._throughMode(field, spelledOut(field.node.name, value)),
       ctx.language,
       this._describe,
     );
@@ -18454,14 +18621,18 @@ export class CalendarCardProEditor extends LitElement {
         ...(unused !== undefined && {
           warning: unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
         }),
+        ...this._startWarning(line, ctx),
       });
     }
     if (line.profileHeld && (group.kind === 'entry' || group.kind === 'todo_list')) {
       return this._auditProfileHeldRow(line, group, groupKey, ctx, { open, toggle, yaml });
     }
     if (line.field === undefined) return kept();
-    if (line.forAgenda) {
-      const by = { field: line.field, view: 'agenda' as const };
+    if (line.forAgenda || line.forMode !== undefined) {
+      const by =
+        line.forMode === undefined
+          ? { field: line.field, view: 'agenda' as const }
+          : { field: line.field, view: 'month' as const, mode: line.forMode };
       const { label, value } = this._fullSizeLineWords(line, by, ctx);
       return AuditView.auditRow({
         path: line.text,
@@ -18626,6 +18797,7 @@ export class CalendarCardProEditor extends LitElement {
             when: whenText(line.inactive.gate, data, ctx.language, labelOf) ?? '',
           })
         : undefined,
+      ...this._startWarning(line, ctx),
       menu: {
         name: t('summary.pair', { label: named, value }),
         stripName: this._string(ctx, 'calendars.actions', { name: named }),

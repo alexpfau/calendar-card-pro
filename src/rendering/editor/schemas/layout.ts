@@ -2,15 +2,17 @@
  * Layout schema rows.
  */
 
-import { blockScope, bool, color, select, text } from './common';
+import { blockScope, bool, color, multiSelect, select, text } from './common';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
+import { WIDE_LINE } from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
+import { drawn } from '../layout-lines';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
@@ -182,17 +184,16 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
 
 /**
  * Everything the `month:` block owns that has no top-level counterpart: the whole card's height and
- * its cap in the narrow form, the day width below which the narrow form draws, which week the first
- * row is and, from the start date's week, how many weeks follow, the weekend's and today's
+ * its cap in the narrow form, the day width below which the narrow form draws, the mode it opens in,
+ * how many weeks Weeks shows, whether the Day List runs through its days, the weekend's and today's
  * shading, and the font sizes of the wide month's days. The wide form's pair is the card's own
  * Card Height, which the panel builds for every layout.
  *
  * @param blockKey - Config key holding this view's override block
  * @param language - Effective language code
- * @param start - First Week as the configuration reads it (`month → start`)
  * @returns The fields, in the view's own block
  */
-function monthFields(blockKey: string, language: string, start: Types.MonthStart): HaFormSchema[] {
+function monthFields(blockKey: string, language: string): HaFormSchema[] {
   // No ceiling on the width, for the reason `densityFields` gives. Its floor is `1`, the smallest
   // integer the runtime's `parsed > 0` admits.
   return [
@@ -203,18 +204,15 @@ function monthFields(blockKey: string, language: string, start: Types.MonthStart
         name: 'min_day_width',
         selector: { number: { min: 1, step: 1, mode: 'box', unit_of_measurement: 'px' } },
       },
-      select(language, 'start', ['month', 'week'], `${blockKey}.start`),
-      // Weeks Shown only from the start date's week: a calendar month always draws six.
-      ...(start === 'week'
-        ? [
-            {
-              name: 'weeks',
-              selector: {
-                number: { min: 1, max: ViewConfig.MONTH_ROWS, step: 1, mode: 'box' as const },
-              },
-            },
-          ]
-        : []),
+      select(language, 'start', ['month', 'week', 'day_list'], `${blockKey}.start`),
+      multiSelect(language, 'modes', ViewConfig.MONTH_DEFAULTS.modes, `${blockKey}.start`),
+      // Weeks Shown and the list's scrolling in every mode: a viewer can pick another than it opens in,
+      // and a card too low for its month draws the Day List.
+      {
+        name: 'weeks',
+        selector: { number: { min: 1, max: ViewConfig.MONTH_ROWS, step: 1, mode: 'box' } },
+      },
+      select(language, 'scroll', ['auto', 'on', 'off'], `${blockKey}.scroll`),
       color('weekend_background_color'),
       color('today_background_color'),
       text('cell_event_font_size'),
@@ -232,7 +230,6 @@ function monthFields(blockKey: string, language: string, start: Types.MonthStart
  * @param fit - When Too Narrow as the configuration reads, for Columns and Grid
  * @param daysToShow - Configured day count
  * @param language - Effective language code
- * @param monthStart - Month's First Week as the configuration reads it
  * @param lanes - Whether the layout draws lanes (`lanes`), which Minimum Lane Width sizes and,
  *   in List, When Lanes Don't Fit follows
  * @returns The panel's schema
@@ -245,7 +242,6 @@ const layoutSchema = Helpers.memoizeLast(
     fit: string,
     daysToShow: number,
     language: string,
-    monthStart: Types.MonthStart,
     lanes: boolean,
   ): HaFormSchema[] => {
     // Grid keeps none of them: `event_spacing` and `event_gap` are inert there and withheld
@@ -300,7 +296,7 @@ const layoutSchema = Helpers.memoizeLast(
     }
 
     if (view === 'month' && blockKey !== undefined) {
-      schema.push(...monthFields(blockKey, language, monthStart));
+      schema.push(...monthFields(blockKey, language));
     }
 
     // A fixed place in every day per lane, built in every layout and withheld where it has no
@@ -340,7 +336,6 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     fit,
     ViewConfig.layoutDays(ctx.config, view),
     ctx.language,
-    ViewConfig.resolveMonthOption(ctx.config, 'start'),
     drawsLanes(ctx),
   );
 }
@@ -424,16 +419,16 @@ export const FIT_SUMMARY_WIDTHS: ReadonlyArray<readonly [number, string]> = [
 ];
 
 /**
- * The configuration as the card reads it, every layout's block in place: the one each layout is
- * resolved from, whatever layout the page edits.
+ * The configuration as the card reads it, every layout's block in place, the lines of the mode it
+ * opens in among them: the one each layout is resolved from, whatever layout the page edits.
  *
  * @param ctx - Schema context
  * @returns The merged configuration
  */
 function cardConfig(ctx: SchemaCtx): Types.Config {
-  if (ctx.workspace === 'shared' || ctx.rawConfig === undefined) return ctx.config;
+  if (ctx.rawConfig === undefined) return ctx.config;
   return Config.normalizeLengthOptions(
-    Config.normalizeNumericOptions({ ...Config.DEFAULT_CONFIG, ...ctx.rawConfig }),
+    Config.normalizeNumericOptions({ ...Config.DEFAULT_CONFIG, ...drawn(ctx.rawConfig) }),
   );
 }
 
@@ -459,7 +454,13 @@ export function cardLayouts(config: Types.Config): ReadonlyArray<Types.Effective
 function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
   const t = (key: string, values: Record<string, string | number> = {}): string =>
     translate(ctx, key, values);
-  if (fit.kind === 'month') return t(`fit_summary.month_${fit.form}`);
+  if (fit.kind === 'month') {
+    return t(
+      fit.form === 'day_list'
+        ? 'month.start.option.day_list.label'
+        : `fit_summary.month_${fit.form}`,
+    );
+  }
   const base = {
     days: 'fit_summary.days',
     narrower: 'fit_summary.narrower',
@@ -508,7 +509,10 @@ export function fitSummary(
  * @returns The table
  */
 export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'width-table' }> {
-  const line = ViewConfig.monthWideLine(ctx.config);
+  const config = cardConfig(ctx);
+  const daysList = ViewConfig.monthMode(config) === 'day_list';
+  // The list stands beside its small month by the one line, which Minimum Day Width leaves alone.
+  const line = daysList ? WIDE_LINE : ViewConfig.monthWideLine(config);
   const wideFromPx = Math.ceil(line.holdPx);
   return {
     kind: 'width-table',
@@ -516,14 +520,18 @@ export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'wi
     rows: [
       {
         width: translate(ctx, 'width_table.at_least', { width: wideFromPx }),
-        layout: translate(ctx, 'width_table.month_wide'),
+        layout: translate(ctx, daysList ? 'width_table.month_beside' : 'width_table.month_wide'),
       },
       {
         width: translate(ctx, 'width_table.below', { width: wideFromPx }),
-        layout: translate(ctx, 'width_table.month_narrow'),
+        layout: translate(ctx, daysList ? 'width_table.month_under' : 'width_table.month_narrow'),
       },
     ],
-    note: translate(ctx, 'width_table.month_hysteresis', { width: Math.ceil(line.enterPx) }),
+    note: translate(
+      ctx,
+      daysList ? 'width_table.month_beside_hysteresis' : 'width_table.month_hysteresis',
+      { width: Math.ceil(line.enterPx) },
+    ),
   };
 }
 

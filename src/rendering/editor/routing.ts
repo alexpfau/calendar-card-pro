@@ -156,7 +156,7 @@ export function workspaceConfig(
       ...Config.DEFAULT_CONFIG,
       // Where a reset has taken the day's line away, what stands in for it.
       ...Value.dayTapShown(config as unknown as Record<string, unknown>),
-      ...LayoutLines.drawn(config),
+      ...LayoutLines.paged(config),
     }),
   );
   // Shared shows the base itself, so no block is resolved over it and `view` keeps the
@@ -203,7 +203,7 @@ export function workspaceFormData(
   pending: Synthetic.PendingValues = {},
 ): Record<string, unknown> {
   const projected = workspaceConfig(config, workspace);
-  const read = LayoutLines.drawn(config);
+  const read = LayoutLines.paged(config);
   const blocks = Object.fromEntries(
     ViewConfig.VIEWS.flatMap((view) => {
       const block = ViewConfig.viewBlockFor(view);
@@ -417,7 +417,7 @@ export function applyWorkspaceChange(
     if (node.name === 'past_event_opacity' && !Value.deepEqual(previousRaw, nextRaw)) {
       Config.validatePastEventOpacity(nextRaw, pendingKey(node.name, frame.workspace, path));
     }
-    const read = LayoutLines.drawn(config);
+    const read = LayoutLines.paged(config);
     const previous = normalizeFieldValue(read, path, comparisonKey, previousRaw);
     const next = normalizeFieldValue(read, path, comparisonKey, nextRaw);
     const option = optionPath(path, comparisonKey);
@@ -504,7 +504,7 @@ export function workspaceWeather(
   const view = viewForWorkspace(workspace);
   return view === undefined
     ? structuredClone(ViewConfig.LAYOUT_WEATHER_BASE)
-    : ViewConfig.layoutWeather(LayoutLines.drawn(config) as Types.Config, view);
+    : ViewConfig.layoutWeather(LayoutLines.paged(config) as Types.Config, view);
 }
 
 /**
@@ -522,7 +522,7 @@ export function turnOnLayoutWeather(
 ): Types.Config {
   const view = viewForWorkspace(workspace);
   if (view === undefined || weatherEntityOf(config) === undefined) return config;
-  if (ViewConfig.layoutWeather(LayoutLines.drawn(config), view).position !== 'none') return config;
+  if (ViewConfig.layoutWeather(LayoutLines.paged(config), view).position !== 'none') return config;
   const block = ViewConfig.OVERRIDE_BLOCK_BY_VIEW[view] as string;
   return writePath(config, [block, 'weather'], 'position', view === 'month' ? 'event' : 'date');
 }

@@ -94,7 +94,7 @@ const ELSEWHERE = new Set<string>([
 const optionsOf = (view: Types.EffectiveView) => {
   const { overrideKeys, onlyKeys, pinned } = View.VIEW_BLOCKS[view]!;
   const keys = new Set([...overrideKeys, ...onlyKeys, ...Object.keys(pinned ?? {})]);
-  return [...keys].filter((key) => !['weather', 'start', 'weeks'].includes(key));
+  return [...keys].filter((key) => !['weather', 'start', 'modes', 'weeks', 'scroll'].includes(key));
 };
 /** What a day under Month's narrow weeks reads: Month's, without what only its weeks have. */
 const DAY_LIST_OPTIONS = optionsOf('month').filter(
@@ -199,7 +199,8 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
     offers: inWords(config, starts.offered),
     switcher,
     month: {
-      start: View.resolveMonthOption(merged, 'start'),
+      // v7 has no Day List to open in.
+      start: View.monthStartsAtWeek(merged) ? 'week' : 'month',
       weeks: View.monthStartsAtWeek(merged) ? View.monthWeekRows(merged) : null,
       count: View.resolveMonthOption(merged, 'weeks'),
     },

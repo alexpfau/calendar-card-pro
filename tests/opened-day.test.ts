@@ -123,6 +123,87 @@ describe('a press on a day', () => {
     expect(card.focused()).toMatch(/month-day-list-header/);
   });
 
+  describe('on the day a narrow month has selected already', () => {
+    const narrow = (rest: Record<string, unknown>) => cardWithDays({ view: 'month', ...rest }, 380);
+    const later = () => vi.advanceTimersByTimeAsync(500);
+
+    it('opens the day, but not as a double tap, which selects it', async () => {
+      const card = await narrow({});
+      await card.pressDate(19);
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs()]).toEqual([null, []]);
+      expect(card.root.querySelector('.month-selected')!.getAttribute('aria-label')).toContain(
+        'March 19',
+      );
+      await later();
+      await card.pressDate(19);
+      expect(card.day()).toBe('2026-03-19');
+      await card.click('.day-way-back');
+      // Another day is selected first, however soon.
+      await card.pressDate(20);
+      expect(card.day()).toBeNull();
+    });
+
+    it('opens the day the month came up with, on the first press', async () => {
+      const card = await narrow({});
+      await card.pressDate(16);
+      expect(card.day()).toBe('2026-03-16');
+    });
+
+    it('runs what it is set to on the first tap of two, once', async () => {
+      const go = { action: 'navigate', navigation_path: '/trip/{date}' };
+      const card = await narrow({ day_tap_action: go });
+      await card.pressDate(16);
+      await card.pressDate(16);
+      expect(card.actions()).toHaveLength(1);
+    });
+
+    it('takes no key for the first half of a double tap', async () => {
+      const card = await narrow({});
+      card.date(16).focus();
+      await card.key('Enter');
+      expect(card.day()).toBeNull();
+      await card.pressDate(16);
+      expect(card.day()).toBe('2026-03-16');
+    });
+
+    it('does nothing where the author turned a day’s tap off', async () => {
+      const card = await narrow({ day_tap_action: { action: 'none' } });
+      await card.pressDate(19);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs(), card.actions()]).toEqual([null, [], []]);
+    });
+
+    it('opens the panel where a day’s tap is the panel', async () => {
+      const card = await narrow({ day_tap_action: { action: 'day-panel' } });
+      await card.pressDate(19);
+      expect(card.dialogs()).toEqual([]);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs().length]).toEqual([null, 1]);
+    });
+
+    it('opens the day where a day’s tap adds, as the date over the list does', async () => {
+      const card = await narrow({ day_tap_action: { action: 'add-event' } });
+      await card.pressDate(19);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs()]).toEqual(['2026-03-19', []]);
+    });
+
+    it('selects it again from the keyboard, as before', async () => {
+      const card = await narrow({});
+      await card.pressDate(19);
+      await later();
+      card.date(19).focus();
+      for (const key of ['Enter', ' ']) {
+        await card.key(key);
+        expect([card.day(), card.dialogs()]).toEqual([null, []]);
+      }
+    });
+  });
+
   it('leaves the press to the card’s tap where that runs, and wins over it once written', async () => {
     const tap = { tap_action: { action: 'navigate', navigation_path: '/there' } };
     const written = await cardWithDays({ view: 'list', ...tap, ...OPENS });
@@ -592,6 +673,39 @@ describe('what an opened day shows', () => {
     expect(await drawn(lanes({ lanes: false }))).toBe(false);
     expect(await drawn(lanes({}, false))).toBe(false);
     expect(await drawn(lanes({ day: { lanes: true } }, false))).toBe(true);
+  });
+
+  it('settles on one number of rows where the row that would not fit is the tallest', async () => {
+    const card = await cardWithDays({ view: 'grid', ...OPENS });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    Object.defineProperty(area, 'clientHeight', { value: 202, configurable: true });
+    const day = card.element._day;
+    const computed = window.getComputedStyle.bind(window);
+    // Two banners and, where a third row is let in, a to-do's pill, a little taller.
+    const rows = () => day.dayConfig?.allday_band_max_rows ?? 3;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-allday-band')
+        ? ({
+            gridTemplateRows: rows() >= 3 ? '16.4px 16.4px 18.8px' : '16.4px 16.4px',
+            rowGap: '3px',
+            paddingTop: '3px',
+            paddingBottom: '3px',
+          } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    // One frame throughout, so a day that never settles fails here rather than hanging the run.
+    Object.defineProperty(document.timeline, 'currentTime', { value: 1, configurable: true });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      Object.defineProperty(document.timeline, 'currentTime', { value: null, configurable: true });
+    });
+    await card.pressDate(22);
+    const settled: number[] = [];
+    for (let draw = 0; draw < 4; draw += 1) {
+      day._fitBand();
+      settled.push(rows());
+    }
+    expect(new Set(settled).size).toBe(1);
   });
 
   it('gives the all-day band what a third of the area holds', async () => {

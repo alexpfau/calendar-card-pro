@@ -146,7 +146,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     shared: [
       'weather',
       'scroll',
-      ...without(MONTH_ONLY_KEYS, ['start', 'weeks', ...NARROW_CARD_KEYS]),
+      ...without(MONTH_ONLY_KEYS, ['start', 'modes', 'weeks', 'scroll', ...NARROW_CARD_KEYS]),
     ],
     frame: FRAME,
   },

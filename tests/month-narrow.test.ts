@@ -909,7 +909,9 @@ describe('the selected day', () => {
     expect(selected(card)).toEqual(['18']);
     expect(reset().getAttribute('aria-disabled')).toBe('true');
     // Selecting today is no change from what the card shows by itself.
+    await tap(card, day(card, 12));
     await tap(card, day(card, 18));
+    expect(selected(card)).toEqual(['18']);
     expect(reset().getAttribute('aria-disabled')).toBe('true');
   });
 
@@ -1363,7 +1365,6 @@ describe('the list fitted to its room', () => {
 
   it('names its day on one line, shortening the weekday before the date and keeping its number', async () => {
     const card = await mount({}, 375);
-    await tap(card, day(card, 18));
     const date = list(card).querySelector('.month-day-list-date')!;
     // Read out in full; shown in the longest form that fits, which is not read out.
     expect(text(date.querySelector(':scope > .month-day-list-name'))).toBe(
