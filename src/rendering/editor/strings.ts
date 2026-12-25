@@ -228,6 +228,29 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A topic page under a layout: the jump to the same topic in another layout, and the walk on.
   'layouts.also_for': 'Also for:',
   'layouts.continue_with': 'Continue with',
+  // The bar at a topic's top, which says what an edit changes and stays in view: "Editing: All of
+  // Month · Full Month · Weeks · Day List", each mode with the number of settings it has of its own.
+  'modes.editing': 'Editing:',
+  'modes.group': 'Editing',
+  'modes.all': 'All of {layout}',
+  'modes.count': '{mode} ({count})',
+  'modes.count_named_one': '{mode}, 1 setting of its own',
+  'modes.count_named': '{mode}, {count} settings of its own',
+  // The line under it.
+  'modes.all_help': 'A change here applies in every mode, except where one has its own value.',
+  'modes.one_help': 'A change here applies in {mode} alone.',
+  // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
+  'modes.narrow_form':
+    'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
+  'modes.now': 'Editing {name}.',
+  // Hides what the mode takes from its layout, and what it says where the mode sets nothing.
+  'modes.only': 'Only What Differs',
+  'modes.only_none': 'Nothing on this page is set for {mode} alone.',
+  // A page's title in one mode, and a link under a setting to a mode's own value: "Day List: 5".
+  'modes.title': '{title} · {mode}',
+  'modes.own_named': '{label} in {mode}: {value}',
+  // On a layout's page, the modes with values of their own, each a link to them.
+  'modes.set_apart': 'Set for one mode:',
   'summary.pair': '{label}: {value}',
   'summary.on': 'On',
   'summary.off': 'Off',
@@ -262,12 +285,19 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.from_all_layouts': 'From Layout Defaults',
   // On List's and Day Cards' pages, a value the YAML writes for all of Agenda.
   'state.from_agenda': 'From Agenda',
+  // On the page of one mode: a value written for that mode alone, "Set for Day List", with "same as
+  // Month" after it where its layout says the same, and a value the mode takes from its layout.
+  'state.set_mode': 'Set for {mode}',
+  'state.same_as': '{state} · same as {layout}',
+  'state.from_layout': 'From {layout}',
   // Under a setting some layout draws nothing for: "Not in Grid". A whole-card one says it on
   // every page, a per-layout one on Layout Defaults.
   'state.not_in': 'Not in {layouts}',
   // Under a Month setting that acts only on the rows of a day: the Day List under the Narrow Month's
   // weeks and the Day Panel "+N more" opens in either form, never the weeks.
   'state.day_list': 'Day List & Day Panel',
+  // The same on Full Month's or Weeks' own page, whose small month reads the Day List's settings.
+  'state.day_panel': 'Day Panel',
   // Under a Month setting that acts only on the Wide Month's days: nothing in the Narrow Month, the
   // Day List or the Day Panel draws it.
   'state.wide_month': 'Wide Month',
@@ -293,11 +323,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // readers, which name the setting too.
   'reset.to': 'Reset ({value})',
   'reset.empty': 'Reset (Empty)',
+  // On the page of one mode, naming whose value it goes back to: "Reset to 14, as in Month".
+  'reset.to_as_in': 'Reset to {value}, as in {layout}',
   'reset.reset': 'Reset',
   'reset.remove': 'Remove',
   'reset.named': 'Reset {label}',
   'reset.named_to': 'Reset {label} to {value}',
   'reset.named_empty': 'Reset {label} to Empty',
+  'reset.named_to_as_in': 'Reset {label} to {value}, as in {layout}',
   'reset.remove_setting': 'Remove Setting',
   'reset.remove_named': 'Remove {label} and Reset It',
   'reset.remove_named_to': 'Remove {label} and Reset It to {value}',
@@ -1147,6 +1180,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'chip.not_in': 'Not in {layout}: {names}.',
   // Month's parts that act only on the Day List and the Day Panel, never on its weeks.
   'chip.day_list': 'Day List & Day Panel: {names}.',
+  'chip.day_panel': 'Day Panel: {names}.',
   // The chips stored in the scope the page edits, under the chips with where the others come from.
   'chip.chosen_here': 'Chosen Here: {names}',
   // A part in those lines, with whether it is on: "Countdown (Off)".

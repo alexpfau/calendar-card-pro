@@ -709,7 +709,8 @@ export default css`
 
   /* --- Overview and pages ---------------------------------------------------
      Drawn by the editor itself from Home Assistant's theme variables. Every target is at least
-     44px tall, nothing is sticky, and labels wrap rather than truncate. */
+     44px tall, nothing but the bar saying which mode is edited is sticky, and labels wrap rather
+     than truncate. */
   .overview,
   .page {
     display: flex;
@@ -2251,6 +2252,125 @@ export default css`
 
   .drag-handle[aria-pressed='true'] {
     color: var(--calendar-card-editor-accent-ink);
+  }
+
+  /* --- One mode at a time --------------------------------------
+     The bar at a topic's top says which mode an edit is for and stays in view while the page
+     scrolls under it, so its ground is opaque: the theme's gray while every mode is edited, the
+     primary's tint and frame while one is by itself. The choice is a pill of the card's own ground
+     in it, framed, so it never rests on color alone. Drawn unlike the toggle chips, any number of
+     which can be on: here one always is. */
+  .mode-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+    padding: 3px 4px;
+    border: 1px solid var(--divider-color);
+    border-radius: 12px;
+    background: var(--secondary-background-color);
+  }
+
+  .mode-bar.one {
+    border-color: var(--primary-color);
+    background: var(--card-background-color);
+  }
+
+  /* The tint over the card's ground, under the choices. */
+  .mode-bar.one::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 11px;
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.18);
+  }
+
+  /* What the keyboard moves to stays clear of the bar, two rows of it on a phone. */
+  .mode-bar ~ * :is([data-focus], [data-field], .heading) {
+    scroll-margin-top: 108px;
+  }
+
+  .mode-lead {
+    padding-inline: 8px 2px;
+    color: var(--primary-text-color);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  /* On a phone the lead takes a small line of its own, so the choices fit the one under it. */
+  :host([narrow]) .mode-lead {
+    flex-basis: 100%;
+    padding-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  :host([narrow]) .mode-choice {
+    padding: 0 8px;
+  }
+
+  .mode-choice {
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: none;
+    color: var(--primary-text-color);
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+  }
+
+  .mode-choice[aria-pressed='true'] {
+    border-color: var(--calendar-card-editor-accent-ink);
+    background: var(--card-background-color);
+    color: var(--calendar-card-editor-accent-ink);
+    font-weight: 500;
+  }
+
+  @media (hover: hover) {
+    .mode-choice:hover:not([aria-pressed='true']) {
+      background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+    }
+  }
+
+  .mode-choice:active:not([aria-pressed='true']),
+  .mode-choice[aria-pressed='true']:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22);
+  }
+
+  .mode-choice:focus-visible {
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: -4px;
+  }
+
+  .mode-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 16px;
+    margin-top: -12px;
+  }
+
+  .mode-only {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  .mode-only input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--primary-color);
+    cursor: inherit;
   }
 
   /* --- Chips and the toolbar ------------------------------------
@@ -4301,6 +4421,13 @@ export default css`
     .split-done-row .cal-dot {
       background: var(--cal-dot, var(--primary-color));
       box-shadow: 0 0 0 1px CanvasText;
+    }
+
+    /* The mode chosen in the bar, whose frame every choice has here. */
+    .mode-choice[aria-pressed='true'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
     }
 
     /* A chosen chip, whose tint is dropped, says so in the selection's color. */

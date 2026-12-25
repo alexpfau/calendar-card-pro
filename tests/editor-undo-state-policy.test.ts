@@ -110,6 +110,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // How the results are drawn: Edit Here, and the calendars' rows a folded result opened.
     '_editHere',
     '_openResults',
+    // Whether a mode's page draws only what the mode sets for itself.
+    '_onlyApart',
     // What a page shows besides what is stored: the settings opened this session,
     // the helpers shown behind their ⓘ, and the preference,
     // which this browser remembers instead.
@@ -204,6 +206,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_ctxFor',
     '_heldModes',
     '_formDataFor',
+    '_seenIn',
     '_mintEntryKey',
     '_mintButtonKey',
     '_mintTodoListKey',

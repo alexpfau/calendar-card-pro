@@ -33,7 +33,7 @@
 
 import { normalizeRootValue } from './normalize';
 import * as Config from '../../config/config';
-import { LINE_DEFAULT_KEYS } from '../../config/day-line';
+import { LINE_DEFAULT_KEYS, TINTED_LINE_GAP, rootDefaults } from '../../config/day-line';
 import type { TodoKind } from '../../config/todo-config';
 import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -84,6 +84,15 @@ const WRITTEN = 'written';
  */
 const COUNTED = 'counted';
 
+/** Where {@link HELD} keeps which of those options the card writes empty, which says nothing. */
+const EMPTY = 'empty';
+
+/** What the day line brings for the whole card (`day-line.ts` › `rootDefaults`). */
+const BROUGHT: Readonly<Record<string, unknown>> = {
+  date_vertical_alignment: 'top',
+  event_gap: TINTED_LINE_GAP,
+};
+
 /** Where {@link HELD} names the mode a working form is seen in ({@link seenIn}). */
 const SEEN = 'seen';
 
@@ -97,7 +106,7 @@ const UNDER = 'under';
  * @returns `true` where it does
  */
 export function holdsLayoutLines(raw: Raw): boolean {
-  return Object.keys(block(raw[HELD])).some((key) => key !== WRITTEN);
+  return Object.keys(block(raw[HELD])).some((key) => key !== WRITTEN && key !== EMPTY);
 }
 
 /**
@@ -478,7 +487,12 @@ export function toViews(config: Raw): Block {
   const written = Object.keys(config).filter(
     (key) => hasOwn(Config.DEFAULT_CONFIG, key) && !LIST_ONLY.includes(key),
   );
-  out[HELD] = { ...block(out[HELD]), [WRITTEN]: written.sort() };
+  const empty = LINE_DEFAULT_KEYS.filter((key) => config[key] === null);
+  out[HELD] = {
+    ...block(out[HELD]),
+    [WRITTEN]: written.sort(),
+    ...(empty.length > 0 && { [EMPTY]: empty }),
+  };
   return out;
 }
 
@@ -811,17 +825,37 @@ export const withoutOther = (working: Raw, path: Path): Block => withLine(workin
  */
 function writtenFor(config: Raw): Block {
   const noted = listOf(block(config[HELD])[WRITTEN]) ?? [];
+  const empty = listOf(block(config[HELD])[EMPTY]) ?? [];
   const defaults = Config.DEFAULT_CONFIG as unknown as Raw;
   return Object.fromEntries(
-    Object.entries(config).filter(
-      ([key, value]) =>
-        noted.includes(key) ||
-        !hasOwn(defaults, key) ||
-        (!(LINE_DEFAULT_KEYS as ReadonlyArray<string>).includes(key) &&
-          !same(value ?? null, defaults[key] ?? null)),
-    ),
+    Object.entries(config)
+      .filter(
+        ([key, value]) =>
+          noted.includes(key) ||
+          !hasOwn(defaults, key) ||
+          (!(LINE_DEFAULT_KEYS as ReadonlyArray<string>).includes(key) &&
+            !same(value ?? null, defaults[key] ?? null)),
+      )
+      // What the day line brings stands for the whole card over an empty line, which stays empty.
+      .map(([key, value]) => [
+        key,
+        empty.includes(key) && same(value, BROUGHT[key]) ? null : value,
+      ]),
   );
 }
+
+/**
+ * What the day line brings where nothing is written for the whole card, as the card reads its
+ * layouts: an Agenda that opens in its Summary draws no line.
+ *
+ * @param raw - The working form as stored
+ * @param merged - The same merged with the defaults
+ * @returns The values
+ */
+export const lineDefaultsOf = (
+  raw: Raw,
+  merged: Readonly<Types.Config>,
+): ReturnType<typeof rootDefaults> => rootDefaults({ ...drawn(raw), ...lineBlocks(raw) }, merged);
 
 //-----------------------------------------------------------------------------
 // ONE MODE'S OWN LINES
@@ -885,6 +919,7 @@ export function seenIn<T extends object>(config: T, place: Place): T {
   if (!isEmpty(own)) out[key] = own;
   out[HELD] = {
     ...only(lines, LAYOUT_KEYS),
+    ...only(block(from[HELD]), [EMPTY]),
     [WRITTEN]: block(from[HELD])[WRITTEN] ?? [],
     [SEEN]: place,
     [UNDER]: only(from, LIST_ONLY),
@@ -925,7 +960,11 @@ export function seenOut<T extends object>(config: T): T {
     ...without(from, [...VIEW_BLOCK_KEYS, ...LIST_ONLY]),
     ...block(block(from[HELD])[UNDER]),
     ...only(read, VIEW_BLOCK_KEYS),
-    [HELD]: { ...block(read[HELD]), [WRITTEN]: block(from[HELD])[WRITTEN] },
+    [HELD]: {
+      ...without(block(read[HELD]), [EMPTY]),
+      ...only(block(from[HELD]), [EMPTY]),
+      [WRITTEN]: block(from[HELD])[WRITTEN],
+    },
   };
   return out as T;
 }
@@ -1042,7 +1081,15 @@ function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
       delete read.days_to_show;
       if (days && days.from !== 'card') read.days_to_show = days.value;
     }
-    if (Object.keys(read).length > 0) out[key] = { ...(isSeen ? {} : block(from[key])), ...read };
+    const own: Block = { ...(isSeen ? {} : block(from[key])), ...read };
+    // Over an empty line for the whole card, List takes what the day line brings.
+    for (const option of view === 'list' ? LINE_DEFAULT_KEYS : []) {
+      const line = nearest(lines, isSeen ? seen : OLD_BLOCKS.list.place, option);
+      if (line?.from !== 'card' || line.value !== null) continue;
+      if (hasOwn(BROUGHT, option) && same(from[option], BROUGHT[option]))
+        own[option] = from[option];
+    }
+    if (Object.keys(read).length > 0 || !same(own, block(from[key]))) out[key] = own;
   }
   projections[as].set(config, out);
   projected.add(out);
@@ -1290,6 +1337,19 @@ export function monthModeOf(path: Path): Mode | undefined {
   if (layout !== 'month' || key === undefined) return undefined;
   const mode = modesOf('month').find((each) => each === name);
   return mode !== undefined && appliesToMode(key, { layout, mode }) ? mode : undefined;
+}
+
+/**
+ * The working form with Month opening in a mode, at every width: what the preview draws while that
+ * mode is edited by itself. Never saved.
+ *
+ * @param raw - The working form
+ * @param mode - The mode of Month
+ * @returns A new working form
+ */
+export function openingIn(raw: Raw, mode: Mode): Block {
+  const start = START_OF[mode as keyof typeof START_OF];
+  return { ...without(raw, ['narrow']), month: { ...block(raw.month), start } };
 }
 
 /**

@@ -10,12 +10,19 @@ import type { HaFormSchema } from './ha-form';
 import type { ResetOutcome, StateWords } from './plan';
 import { interpolate } from './strings';
 import type * as Types from '../../config/types';
+import type { Place } from '../../config/v8/layouts';
 
 /** Resolves one of the editor's own strings by its literal key. */
 export type Translate = (key: string) => string;
 
 /** Names a layout: "Grid". */
 export type LayoutName = (view: Types.EffectiveView | 'shared') => string;
+
+/** Names a layout's mode, "Day List", and the layout itself, "Month", for one mode's page. */
+export interface PlaceNames {
+  readonly mode: (place: Place) => string;
+  readonly layout: (place: Place) => string;
+}
 
 /** Words a value as the field's control shows it. */
 export type WordValue = (value: unknown) => string;
@@ -81,6 +88,7 @@ export interface Fact {
  * @param word - Words a value
  * @param siblings - For a calendar option its entries share, the other entries' positions
  * @param list - Joins layout names as the language lists them: "List and Month"
+ * @param names - Names a mode and its layout
  * @returns The facts
  */
 export function stateFacts(
@@ -90,6 +98,7 @@ export function stateFacts(
   word: WordValue,
   siblings: ReadonlyArray<number> = [],
   list: (names: ReadonlyArray<string>) => string = (names) => names.join(', '),
+  names?: PlaceNames,
 ): Fact[] {
   const facts: Fact[] = [];
   const words = state?.words;
@@ -129,6 +138,20 @@ export function stateFacts(
     case 'from-agenda':
       facts.push({ kind: 'source', text: t('state.from_agenda') });
       break;
+    case 'set-mode': {
+      const text = interpolate(t('state.set_mode'), { mode: names?.mode(words.place) ?? '' });
+      const layout = names?.layout(words.place) ?? '';
+      facts.push({
+        kind: 'set',
+        text: words.same ? interpolate(t('state.same_as'), { state: text, layout }) : text,
+      });
+      break;
+    }
+    case 'from-layout': {
+      const layout = names?.layout(words.place) ?? '';
+      facts.push({ kind: 'source', text: interpolate(t('state.from_layout'), { layout }) });
+      break;
+    }
     case 'layout-default':
     case undefined:
       break;
@@ -149,6 +172,7 @@ export function stateFacts(
     });
   }
   if (state?.dayList) facts.push({ kind: 'layout', view: 'month', text: t('state.day_list') });
+  if (state?.dayPanel) facts.push({ kind: 'layout', view: 'month', text: t('state.day_panel') });
   if (state?.wideMonth) facts.push({ kind: 'layout', view: 'month', text: t('state.wide_month') });
   for (const own of state?.layoutsOwn ?? []) {
     const text = own.stored ? t('state.layout_own') : t('state.layout_default');
@@ -168,9 +192,14 @@ export function stateFacts(
  *
  * @param state - What `plan.ts` › `stateOf` found
  * @param t - The editor's strings
+ * @param names - Names a mode and its layout
  * @returns The word, or `undefined`
  */
-export function stateText(state: StateWords | undefined, t: Translate): string | undefined {
+export function stateText(
+  state: StateWords | undefined,
+  t: Translate,
+  names?: PlaceNames,
+): string | undefined {
   const words = state?.words;
   switch (words?.kind) {
     case undefined:
@@ -187,6 +216,10 @@ export function stateText(state: StateWords | undefined, t: Translate): string |
       return t('state.from_all_layouts');
     case 'from-agenda':
       return t('state.from_agenda');
+    case 'set-mode':
+      return interpolate(t('state.set_mode'), { mode: names?.mode(words.place) ?? '' });
+    case 'from-layout':
+      return interpolate(t('state.from_layout'), { layout: names?.layout(words.place) ?? '' });
     case 'follows-card':
       return t('state.from_card');
     case 'set-full-size':
@@ -200,13 +233,15 @@ export function stateText(state: StateWords | undefined, t: Translate): string |
  * The words of the button under a field: Reset keeps the control and names the value
  * it goes back to, "Reset (In the Day Header)", or "Reset (Empty)" where nothing comes back;
  * Remove takes the control back to its heading's Add row, "Remove Setting". Its accessible name
- * also names the setting: "Reset Show The Forecast to In the Day Header".
+ * also names the setting: "Reset Show The Forecast to In the Day Header". On one mode's page it
+ * says whose value that is: "Reset to 14, as in Month".
  *
  * @param action - Reset keeps the control; Remove takes it away
  * @param outcome - What `plan.ts` › `resetOutcome` found
  * @param label - The setting's label
  * @param t - The editor's strings
  * @param word - Words a value
+ * @param names - Names a mode's layout
  * @returns The button's label and its accessible name
  */
 export function resetText(
@@ -215,6 +250,7 @@ export function resetText(
   label: string,
   t: Translate,
   word: WordValue,
+  names?: PlaceNames,
 ): { readonly label: string; readonly name: string } {
   const value = outcome?.value;
   const empty =
@@ -240,6 +276,14 @@ export function resetText(
   }
   if (outcome === undefined) {
     return { label: t('reset.reset'), name: interpolate(t('reset.named'), { label }) };
+  }
+  if (worded !== '' && (outcome.kind === 'layout' || outcome.kind === 'card-line')) {
+    const layout =
+      outcome.kind === 'layout' ? (names?.layout(outcome.place) ?? '') : t('layouts.defaults');
+    return {
+      label: interpolate(t('reset.to_as_in'), { value: worded, layout }),
+      name: interpolate(t('reset.named_to_as_in'), { label, value: worded, layout }),
+    };
   }
   return worded === ''
     ? { label: t('reset.empty'), name: interpolate(t('reset.named_empty'), { label }) }

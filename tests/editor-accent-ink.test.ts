@@ -106,6 +106,7 @@ describe('the editor’s accent ink', () => {
       '.docs-link | color: var(--calendar-card-editor-accent-ink)',
       '.link | color: var(--calendar-card-editor-accent-ink)',
       ".drag-handle[aria-pressed='true'] | color: var(--calendar-card-editor-accent-ink)",
+      ".mode-choice[aria-pressed='true'] | color: var(--calendar-card-editor-accent-ink)",
       ".chip[aria-pressed='true'] | color: var(--calendar-card-editor-accent-ink)",
       '.strip-button | color: var(--calendar-card-editor-accent-ink)',
       '.result-go | color: var(--calendar-card-editor-accent-ink)',
