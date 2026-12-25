@@ -267,6 +267,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   213: ['a5994a43ab7c30b5'],
   // The strings name the menu's switch for List's columns (backlog item 768).
   214: ['425408d5b925b297'],
+  // A day's date stays whole over the lanes that scroll under it (backlog item 773).
+  215: ['cad5e41a22a71da3'],
 };
 
 describe('the kit version', () => {

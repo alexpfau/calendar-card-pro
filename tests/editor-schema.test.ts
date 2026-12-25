@@ -38,8 +38,8 @@ import {
   VIEW_SCOPE,
   appliesToView,
   describeColumnLayoutBands,
-  fitAtWidth,
   entityScopeFor,
+  fitAtWidth,
   resolveColumnFit,
   resolveEffectiveConfig,
 } from '../src/config/view';
