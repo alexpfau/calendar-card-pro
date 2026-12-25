@@ -334,8 +334,15 @@ export const columnStyles: CSSResult = css`
 
   /* Under a header that washes, the rule stands over the wash (THE DAY'S WASH), as the lines
      between lanes do; positioned without an offset, it moves nothing. */
-  .column-day-header.day-add-button ~ .column-header-separator {
+  .column-day-header.day-add-button ~ .column-header-separator,
+  .column-day-heading ~ .column-header-separator {
     position: relative;
+  }
+
+  /* The heading around a date that is a button, for a screen reader alone: the header stays the
+     day's own to lay out, so the rules above reach it as a descendant. */
+  .column-day-heading {
+    display: contents;
   }
 
   /* Week numbers occupy the grid's own band row. Every column emits the cell and
@@ -366,14 +373,14 @@ export const columnStyles: CSSResult = css`
     align-self: stretch;
   }
 
-  .column-grid[data-pinned] > .day-column > .column-day-header {
+  .column-grid[data-pinned] > .day-column .column-day-header {
     position: sticky;
     top: 0;
     z-index: 1;
     background-color: transparent;
   }
 
-  .column-grid[data-pinned] > .day-column > .column-day-header::before {
+  .column-grid[data-pinned] > .day-column .column-day-header::before {
     content: '';
     position: absolute;
     inset: 0;

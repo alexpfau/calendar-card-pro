@@ -778,7 +778,11 @@ describe('columns drawing lanes', () => {
     // header and its rule are placed in the day's first row, the rule at its end. Placement is the
     // stylesheet's, which happy-dom does not lay out; Chromium and WebKit draw the rule where a
     // single stack of events draws it, to the pixel.
-    const { card } = await mount({ view: 'column', column: { day_header_separator_width: '2px' } });
+    const { card } = await mount({
+      view: 'column',
+      column: { day_header_separator_width: '2px' },
+      day_tap_action: { action: 'none' },
+    });
     const rules: CSSStyleRule[] = [];
     const walk = (list: CSSRuleList) => {
       for (const each of [...list]) {

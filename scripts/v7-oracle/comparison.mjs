@@ -486,7 +486,11 @@ export function compare(
   cards,
   { allow = [], rules = CHANGED_DEFAULTS, strict = false, memory = true } = {},
 ) {
-  const allowed = allow.map((id) => {
+  // In the table's order, whatever order they were named in: where two speak of one point, as S7 and
+  // 9 do of a retired `overlay` on a day, the first there answers.
+  const order = Object.keys(rules);
+  const ordered = [...allow].sort((a, b) => order.indexOf(String(a)) - order.indexOf(String(b)));
+  const allowed = ordered.map((id) => {
     if (!rules[id]) throw new Error(`There is no changed default ${id}.`);
     return [id, rules[id]];
   });

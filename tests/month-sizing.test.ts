@@ -733,6 +733,7 @@ describe('the height a month writes on its card', () => {
           narrow_card_max_height: '300px',
         },
         event_font_size: '20px',
+        day_tap_action: { action: 'day-panel' },
       });
       expect(written(card)).toEqual(['50rem', '400px']);
       const cell = card.shadowRoot!.querySelector<HTMLElement>(
