@@ -177,7 +177,8 @@ lane_separator_color: '#03a9f440'
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
   column view.
 - A lane whose calendar [couldn't be loaded](/features/performance#when-a-calendar-fails-to-load) says
-  "Unavailable" beside its name, with a **Retry** button.
+  "Unavailable" beside its name, with a **Retry** button. In grid view it says so in the lane's hours,
+  which are shaded; where the card still shows its events from before, the line at the card's foot says it.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
   between its slices.
 

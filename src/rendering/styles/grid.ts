@@ -990,6 +990,66 @@ export const gridStyles: CSSResult = css`
     container-type: size;
   }
 
+  /* ----- A lane whose calendar failed -----
+
+     Its part of each day is shaded under the blocks, and says once why, over them, in view under the
+     rows pinned at the top however far the hours are scrolled. Neither takes a press but its Retry. */
+  .grid-lane-untold,
+  .grid-lane-says {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: calc(100% * var(--lane) / var(--lanes));
+    width: calc(100% / var(--lanes));
+    pointer-events: none;
+  }
+
+  .grid-lane-untold {
+    background-color: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .grid-lane-untold {
+      background-color: rgba(128, 128, 128, 0.12);
+    }
+  }
+
+  .grid-lane-says {
+    z-index: 4;
+    container-type: inline-size;
+  }
+
+  /* On a ground of its own, as the hours' rules and the now line would run through the words, and
+     below where the hours fade out under the pinned rows. */
+  .grid-lane-says > div {
+    position: sticky;
+    top: calc(var(--calendar-card-pinned-head-height, 0px) + 24px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    margin: 8px auto 0;
+    padding: 2px 6px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: var(--ha-card-background, var(--card-background-color, #fff));
+  }
+
+  .grid-lane-says .lane-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .grid-lane-says .fetch-error-retry {
+    pointer-events: auto;
+  }
+
   /* ----- Weekend shading -----
 
      Grid only, and the option is grid-only too, so there is no shared property here and

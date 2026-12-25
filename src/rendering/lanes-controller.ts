@@ -384,15 +384,20 @@ export class LanesController {
    * another profile than the header names, who would be taken for the one it concerns.
    *
    * @param heads - The lanes drawn, as `laneHeadings` heads them
+   * @param unknownOnly - Whether only a lane says it whose calendars nothing is known of: Grid says it
+   *   in the lane's hours, which an earlier load's events need
    * @returns Them, and what they say
    */
-  tellFailures(heads: ReadonlyArray<LaneRender.LaneHead>): ReadonlyArray<LaneRender.LaneHead> {
+  tellFailures(
+    heads: ReadonlyArray<LaneRender.LaneHead>,
+    unknownOnly = false,
+  ): ReadonlyArray<LaneRender.LaneHead> {
     const failures = this._host.laneFailures();
     const failed = (head: LaneRender.LaneHead) =>
       failures &&
       !head.holdsOthers &&
       head.entityIds.length > 0 &&
-      head.entityIds.every((id) => failures.failed.has(id));
+      head.entityIds.every((id) => failures.failed.has(id) && !(unknownOnly && failures.known(id)));
     this.toldInLanes = new Set(heads.filter(failed).flatMap((head) => head.entityIds));
     if (!failures || this.toldInLanes.size === 0) return heads;
     return heads.map((head) =>

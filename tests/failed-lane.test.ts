@@ -1,6 +1,6 @@
 /**
- * A lane whose calendar failed to load says so beside its name, in List and in Columns alike, in
- * place of a line at the card's foot (backlog item 770).
+ * A lane whose calendar failed to load says so beside its name, in List and in Columns alike, and in
+ * its hours in Grid, in place of a line at the card's foot (backlog items 770 and 773).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -206,9 +206,7 @@ describe.each(Object.keys(LAYOUTS) as Array<keyof typeof LAYOUTS>)(
         );
         expect(heads(all)).toEqual(['A Anna', 'M Mia']);
         expect(text(card.shadowRoot!.querySelector('ha-card'))).not.toMatch(/\bben\b/i);
-        expect(told(all)).toEqual(
-          layout === 'grid' ? { lanes: [], foot: ["Couldn't load: calendar.anna"] } : LANES,
-        );
+        expect(told(all)).toEqual(LANES);
         // Seen, the lane is Ben's again.
         card.hass = { ...card.hass, user: { id: 'u-ben' } } as unknown as Types.Hass;
         await settle();
@@ -291,4 +289,47 @@ it('asks for nothing again while a Retry is under way, the to-dos included', asy
   await card.updateComplete;
   retry.click();
   expect(asked).toHaveBeenCalledTimes(2);
+});
+
+describe('a failed calendar’s lane in Grid', () => {
+  const failed = async (time_grid = {}) =>
+    mount({ view: 'grid', time_grid: { min_lane_width: 40, ...time_grid } }, new Set([ANNA]));
+
+  it('is shaded on every day, and says why once, in its hours', async () => {
+    const { all, callApi, settle } = await failed();
+    expect(told(all)).toEqual(LANES);
+    const days = all('.grid-day-body');
+    expect(days).toHaveLength(2);
+    for (const day of days) {
+      const shade = [...day.querySelectorAll<HTMLElement>('.grid-lane-untold')];
+      expect(shade.map((each) => each.style.getPropertyValue('--lane'))).toEqual(['0']);
+    }
+    expect(days[0].querySelectorAll('.grid-lane-says .fetch-error-retry')).toHaveLength(1);
+    expect(days[1].querySelector('.grid-lane-says')).toBeNull();
+    // Its header names it, and nothing more.
+    expect(text(all('.grid-lane-heads .lane-header')[0])).toMatch(/Anna$/);
+    expect(all('.grid-lane-says .lane-name')).toHaveLength(0);
+    const asked = callApi.mock.calls.length;
+    all('.fetch-error-retry')[0].click();
+    await settle();
+    expect(callApi.mock.calls.length).toBeGreaterThan(asked);
+  });
+
+  it('is named there where no header names it', async () => {
+    const { all } = await failed({ lane_headers: 'never' });
+    expect(all('.grid-lane-says .lane-name').map(text)).toEqual(['Anna']);
+  });
+
+  it('leaves it to the card’s foot where an earlier load still says what is on', async () => {
+    const down = new Set<string>();
+    const { card, all, settle } = await mount(
+      { view: 'grid', time_grid: { min_lane_width: 40 } },
+      down,
+    );
+    down.add(ANNA);
+    void card.updateEvents(true);
+    await settle();
+    expect(all('.grid-lane-untold, .grid-lane-says')).toHaveLength(0);
+    expect(told(all).foot).toHaveLength(1);
+  });
 });

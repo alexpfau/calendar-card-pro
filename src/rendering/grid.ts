@@ -3263,6 +3263,38 @@ function renderDayBody(
     ? styleMap({ top: `${nowPct}%`, '--calendar-card-grid-now-end': '0px' })
     : nowTop;
 
+  // A lane whose calendar failed is shaded, under the to-dos a list put there, so the day never reads
+  // as free, and says so once, on the first day (backlog item 773).
+  const laneBox = (index: number) =>
+    styleMap({ '--lane': String(index), '--lanes': String(lanes.length) });
+  const untold = lanes.flatMap(({ failed }, index) =>
+    failed ? [html`<div class="grid-lane-untold" style=${laneBox(index)}></div>`] : [],
+  );
+  const says = lanes.flatMap(({ failed, name }, index) =>
+    failed && columnIndex === 0
+      ? [
+          html`<div class="grid-lane-says" style=${laneBox(index)}>
+            <div>
+              ${ofLane ? nothing : html`<span class="lane-name" aria-hidden="true">${name}</span>`}
+              ${failed.note(true)}
+            </div>
+          </div>`,
+        ]
+      : [],
+  );
+  const line =
+    nowPct === null
+      ? nothing
+      : html`<div
+          class=${fromPill ? 'grid-now-line grid-now-line-from-pill' : 'grid-now-line'}
+          aria-hidden="true"
+          style=${lineStyle}
+        ></div>`;
+  const dot =
+    nowPct === null || fromPill
+      ? nothing
+      : html`<div class="grid-now-dot" aria-hidden="true" style=${nowTop}></div>`;
+
   // The line and the dot are drawn over the blocks by a z-index. The line goes before the plane, so
   // an event a drag moves, on the same rung, is drawn over it. See `.grid-now-line` in the
   // stylesheet.
@@ -3282,15 +3314,7 @@ function renderDayBody(
         lanes.length > 0 ? lanes.map((lane) => lane.key) : undefined,
       )}
     >
-      ${
-        nowPct === null
-          ? nothing
-          : html`<div
-              class=${fromPill ? 'grid-now-line grid-now-line-from-pill' : 'grid-now-line'}
-              aria-hidden="true"
-              style=${lineStyle}
-            ></div>`
-      }
+      ${untold.length > 0 ? html`${untold}${line}` : line}
       <div class="grid-day-plane">
         ${repeat(
           blocks,
@@ -3337,11 +3361,7 @@ function renderDayBody(
             : nothing;
         })}
       </div>
-      ${
-        nowPct === null || fromPill
-          ? nothing
-          : html`<div class="grid-now-dot" aria-hidden="true" style=${nowTop}></div>`
-      }
+      ${says.length > 0 ? html`${says}${dot}` : dot}
     </div>
   `;
 }

@@ -11487,7 +11487,10 @@ class CalendarCardPro extends LitElement {
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
-        const lanes = this._lanes.laneHeadings(this._lanes.lanesDrawn);
+        const lanes = this._lanes.tellFailures(
+          this._lanes.laneHeadings(this._lanes.lanesDrawn),
+          true,
+        );
         return Render.renderGridGroupedEvents(
           days,
           this.effectiveConfig,
