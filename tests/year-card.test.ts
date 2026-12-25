@@ -754,6 +754,7 @@ describe('a press in the Planner', () => {
     const year = await mount({ day_tap_action: { action: 'none' } });
     // A mark on a day that holds more is a press on the day.
     expect(await tap(year, mark(year, 'Fair'))).toMatch(/^Tuesday, December 15.*Fair.*Dentist/);
+    expect(focused(year)).toBe(cell(year, 'December 15'));
     expect(await tap(year, cell(year, 'December 15'))).toMatch(/Fair.*Dentist/);
     expect(focused(year)).toBe(cell(year, 'December 15'));
     expect(await tap(year, cell(year, 'February 3'))).toMatch(/: No events$/);
@@ -849,7 +850,9 @@ describe('a press in the Planner', () => {
     await key(year, 'PageDown');
     await vi.advanceTimersByTimeAsync(100);
     expect(focused(year)).toBe(cell(year, 'December 10, 2027'));
+    cell(year, 'February 29, 2028').focus();
     await key(year, 'PageUp');
+    expect(focused(year)).toBe(cell(year, 'February 28, 2027'));
     await key(year, 'Enter');
     expect([opened(), year.card._day.dayIsOpen]).toEqual([undefined, true]);
   });
