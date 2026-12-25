@@ -76,9 +76,9 @@ export class WideEvents {
     return this._answered;
   }
 
-  /** The calendars whose last request failed. */
+  /** The calendars whose last request failed, in the order configured. */
   get failed(): ReadonlySet<string> {
-    return this._failed;
+    return new Set(this._ids.filter((id) => this._failed.has(id)));
   }
 
   /** The calendars still to answer. */
@@ -91,25 +91,27 @@ export class WideEvents {
    *
    * @param ask - What would be asked
    * @param now - The current moment, in epoch milliseconds
+   * @param live - Whether a live change outdates it: not where {@link changed} answers for those
    * @returns True while it can be trusted
    */
-  isCurrent({ config, window }: Pick<WideAsk, 'config' | 'window'>, now: number): boolean {
+  isCurrent(
+    { config, window }: Pick<WideAsk, 'config' | 'window'>,
+    now: number,
+    live = true,
+  ): boolean {
     const ids = EventUtils.calendarEntityIds(config.entities);
     return (
       this._window?.key === window.key &&
       this._ids.join('\u0000') === ids.join('\u0000') &&
       now - this._startedAt < EventUtils.getCacheDuration(config) &&
-      this._stale().length === 0
+      this._ids.every((id) => {
+        const stamp = this._stamps.get(id);
+        return (
+          stamp?.writes === EventUtils.currentWriteGeneration() &&
+          (!live || stamp.live === LiveCalendars.eventChanges([id]))
+        );
+      })
     );
-  }
-
-  /** The calendars written to, or changed live, since they were asked. */
-  private _stale(): string[] {
-    const writes = EventUtils.currentWriteGeneration();
-    return this._ids.filter((id) => {
-      const stamp = this._stamps.get(id);
-      return stamp?.writes !== writes || stamp.live !== LiveCalendars.eventChanges([id]);
-    });
   }
 
   /**
