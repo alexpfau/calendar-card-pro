@@ -191,6 +191,19 @@ export function startingView(config: Readonly<Types.Config>): Types.EffectiveVie
 }
 
 /**
+ * The layout the switcher always offers for being the start: Year where the card opens in it, which
+ * no page shows, else {@link startingView}.
+ *
+ * @param config - The card's configuration
+ * @returns The layout whose checkbox stays checked
+ */
+export function switcherStart(config: Readonly<Types.Config>): Types.EffectiveView {
+  return LayoutLines.startsInYear(config as unknown as Record<string, unknown>)
+    ? 'year'
+    : startingView(config);
+}
+
+/**
  * Builds full form data while leaving write destinations to the router.
  *
  * @param config - Raw merged configuration

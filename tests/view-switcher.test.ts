@@ -1627,6 +1627,29 @@ describe('words or pictograms', () => {
     ]);
   });
 
+  it('tries the words again at the same width once the switcher offers other layouts', async () => {
+    let layout: RowLayout = 'wraps';
+    reportActionRow(() => layout);
+    const card = await mount({ toolbar: SWITCHER_AND_ADD });
+    await measure(card, LABELED_WIDTH);
+    await card.updateComplete;
+    expect(wordsDrawn(card)).toBe(false);
+
+    layout = 'fits';
+    card.setConfig(
+      configFor({
+        toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', 'grid', 'month'] },
+      }),
+    );
+    await card.updateComplete;
+    await card.updateComplete;
+    expect(segments(card).map((button) => button.textContent!.trim())).toEqual([
+      'Agenda',
+      'Grid',
+      'Month',
+    ]);
+  });
+
   it("names each view in the card's language", async () => {
     const card = await mount({ language: 'de' });
     await measure(card, WIDE);

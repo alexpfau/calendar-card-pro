@@ -20,6 +20,7 @@ import { CHIP_LABELS } from './chip-labels';
 import { type FieldId, parseFieldId } from './field-index';
 import { fullSizeToolbarConfig } from './full-size';
 import { GATES, type GateData, firstUnmet, needsText } from './gates';
+import { namesUnknownLayout, startsInYear } from './layout-lines';
 import { LEGEND_OFF } from './normalize';
 import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
@@ -335,6 +336,8 @@ export const SWITCHER_ENTRIES: ReadonlyArray<Types.SwitcherEntry> = [...DRAWN_VI
 export interface SwitcherState {
   /** The list as the YAML writes it: its order, members the card cannot draw and an empty one kept. */
   readonly written?: ReadonlyArray<unknown>;
+  /** Whether the YAML's list also names what no checkbox stands for, which `written` leaves out. */
+  readonly namesUnknown: boolean;
   /** The layouts offered, in `DRAWN_VIEWS` order, the layout the card opens in among them. */
   readonly layouts: ReadonlyArray<Types.EffectiveView>;
   /** Whether To-dos is offered. */
@@ -391,9 +394,12 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
   const onTodos = setup.kind === 'mixed' && (config.view as string) === 'todos';
   const layout = onTodos
     ? setup.returnLayout
-    : (VIEWS.find((view) => view === config.view) ?? 'list');
+    : startsInYear(config as unknown as Record<string, unknown>)
+      ? 'year'
+      : (VIEWS.find((view) => view === config.view) ?? 'list');
   return {
     ...(written === undefined ? {} : { written }),
+    namesUnknown: namesUnknownLayout(config as unknown as Record<string, unknown>),
     layouts: DRAWN_VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
     todos: setup.kind === 'mixed' && setup.reachable,
     todosOption: setup.kind === 'mixed',
@@ -424,6 +430,7 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
   const reachable = fullSizeReachable(config, setup);
   return {
     ...(written === undefined ? {} : { written }),
+    namesUnknown: namesUnknownLayout(config as unknown as Record<string, unknown>, true),
     layouts: DRAWN_VIEWS.filter((view) => view === opens || named.includes(view)),
     todos: mixed && (written === undefined ? reachable : written.includes('todos')),
     todosOption: mixed,
@@ -514,6 +521,7 @@ export function pressEntry(
     state.unwrittenOffersTodos &&
     all &&
     entriesOnly(list) &&
+    !state.namesUnknown &&
     (!state.returnsToFirst || first === NO_TODOS.returnLayout)
   ) {
     return { remove: true };

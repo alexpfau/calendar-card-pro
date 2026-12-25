@@ -515,12 +515,13 @@ describe('the start and the switcher’s list', LONG, () => {
           const at = JSON.stringify([card, view, lists]);
           // A card that opens in Year draws List until Year is built, so picking List says nothing.
           const stays = view === 'list' && card.view === 'year';
-          expect([at, after.card.start]).toEqual([at, stays ? 'year' : view]);
+          const start = stays ? 'year' : view;
+          expect([at, after.card.start]).toEqual([at, start]);
           const kept = (lists ?? list ?? before.card.offers) as string[];
           expect([at, after.card.offers]).toEqual([
             at,
             expect.arrayContaining([
-              view,
+              start,
               ...kept
                 .filter((each) => after.card.kind !== 'none' || each !== 'todos')
                 .filter((each) => (VIEWS as readonly string[]).includes(each)),
@@ -554,11 +555,12 @@ describe('the start and the switcher’s list', LONG, () => {
           const after = read(saved, {}) as unknown as Surfaces;
           const at = JSON.stringify([card, view, lists]);
           const stays = view === 'list' && (migrate(card).overlay as Raw)?.view === 'year';
-          expect([at, after.full.start]).toEqual([at, stays ? 'year' : view]);
+          const start = stays ? 'year' : view;
+          expect([at, after.full.start]).toEqual([at, start]);
           expect([at, after.full.offers]).toEqual([
             at,
             expect.arrayContaining([
-              view,
+              start,
               // The layout it opened in was offered for that alone where the list leaves it out.
               ...(lists ?? before.full.offers.filter((each) => each !== before.full.start)),
             ]),

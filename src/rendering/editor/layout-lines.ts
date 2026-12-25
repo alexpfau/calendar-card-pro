@@ -334,6 +334,22 @@ function viewOfSurface({ own, drawn, full }: Surface): unknown {
   return own.view === undefined && (full || opens === 'list') ? undefined : opens;
 }
 
+/**
+ * Whether the card, or full size, opens in Year. Its pages edit such a surface as one that opens in
+ * List ({@link viewOfSurface}), until somebody picks another layout there, but its switcher offers
+ * Year, so the checkboxes read the start here.
+ *
+ * @param config - The working form, as stored or merged with the defaults
+ * @param full - Whether full size is asked about
+ * @returns `true` where it does
+ */
+export function startsInYear(config: Raw, full = false): boolean {
+  const surface = full ? block(config.overlay) : config;
+  const own = only(block(surface[HELD]), LAYOUT_KEYS);
+  const drawn = full ? composed(only(block(config[HELD]), LAYOUT_KEYS), own) : own;
+  return (surface.view ?? 'list') === 'list' && openingView(drawn) === 'year';
+}
+
 const listOf = (value: unknown): ReadonlyArray<unknown> | undefined =>
   Array.isArray(value) ? (value as unknown[]) : undefined;
 
@@ -369,6 +385,19 @@ export function inheritedLayouts(held: unknown, overlay: unknown): string[] | un
   if (at(overlay, ['toolbar', 'view_switcher_layouts']) !== undefined) return undefined;
   const drawn = composed(card, only(block(block(overlay)[HELD]), LAYOUT_KEYS));
   return switcherOf({ own: drawn, drawn, full: true }, false);
+}
+
+/**
+ * Whether the switcher's list, as written, names something that is no entry of it. Only its author
+ * knows what that was meant to be, so the list stays though every checkbox is checked.
+ *
+ * @param config - The working form, as stored or merged with the defaults
+ * @param full - Whether full size's list is asked about
+ * @returns `true` where it does
+ */
+export function namesUnknownLayout(config: Raw, full = false): boolean {
+  const held = block((full ? block(config.overlay) : config)[HELD]);
+  return listOf(held.views)?.some((member) => !isShown(member)) ?? false;
 }
 
 /** Whether To-dos is offered on a surface: a card that starts on it always offers it. */
@@ -559,7 +588,10 @@ function offering(
     ? [...shown, ...unshown]
     : [...shown, ...unshown, ...(todos ? ['todos'] : [])];
   if (!todos) views.splice(0, views.length, ...views.filter((view) => view !== 'todos'));
-  const all = (mixed ? VIEW_NAMES : LAYOUT_NAMES).every((view) => views.includes(view));
+  // What names no layout stays too, and the line with it ({@link namesUnknownLayout}).
+  const all =
+    unshown.length === 0 &&
+    (mixed ? VIEW_NAMES : LAYOUT_NAMES).every((view) => views.includes(view));
   // To-dos leads back to the first layout named, so there the order says something.
   const unwritten = (every && !fullOnly) || (all && own.view !== 'todos');
   if (unwritten) delete out.views;
@@ -641,9 +673,9 @@ function linesOf(
   if (!same(now.list ?? null, wanted.list ?? null) || now.fullOnly !== fullOnly) {
     // What the surface opens in is always offered, whether the list names it or not.
     const composedNow = drawnBy(own);
-    const opens = viewOfSurface({ own: composedNow, drawn: composedNow, full: false }) ?? VIEWS[0];
+    const opens = composedNow.view === 'todos' ? undefined : openingView(composedNow);
     const offered =
-      list !== undefined && isView(opens) && !list.includes(opens) ? [...list, opens] : list;
+      list !== undefined && opens !== undefined && !list.includes(opens) ? [...list, opens] : list;
     own = offering(own, drawnBy, { list: offered, fullOnly }, mixed);
   }
   return own;

@@ -7210,7 +7210,11 @@ export class CalendarCardProEditor extends LitElement {
     const data = { view: lists && setup.startsOnTodos ? 'todos' : value };
     const kept = lists
       ? undefined
-      : Chips.layoutsKeptOnStart(this._config!, value, view as Types.EffectiveView);
+      : Chips.layoutsKeptOnStart(
+          this._config!,
+          Routing.switcherStart(this._config!),
+          view as Types.EffectiveView,
+        );
     const keptEntries = lists
       ? Chips.entriesKeptOnStart(
           this._config!,
@@ -8848,7 +8852,7 @@ export class CalendarCardProEditor extends LitElement {
     const target = fullSize ? FullSize.fullSizeToolbarConfig(this._config!) : this._config!;
     const starting = fullSize
       ? (target.view as Types.EffectiveView)
-      : this._viewForConfig(this._config!);
+      : Routing.switcherStart(this._config!);
     const name = fieldLabel(field, ctx.language);
     const choices = Chips.layoutChips(offered, starting).map((chip): ChipsView.QualifierChoice => ({
       value: chip.view,

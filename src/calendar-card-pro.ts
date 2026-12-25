@@ -11731,7 +11731,7 @@ class CalendarCardPro extends LitElement {
   private _toolbarLabelSignature(controls: ToolbarControls): string {
     return [
       this.effectiveLanguage,
-      controls.viewSwitcher ? 'views' : '',
+      `views:${controls.viewSwitcher?.views.map(({ view }) => view).join() ?? ''}`,
       controls.addEvent ? 'add' : '',
       controls.reset ? 'reset' : '',
       controls.refresh ? 'refresh' : '',
