@@ -66,7 +66,8 @@ export const CHANGED_DEFAULTS = {
       if (context.was[where].options.grid.lanes === true) return undefined;
       const lines =
         where === 'full' ? [context.profiles.overlay, context.profiles] : [context.profiles];
-      const says = (block) => context.oracle.validNumber(block?.[option], 0) !== undefined;
+      const says = (block) =>
+        context.oracle.validNumber(block?.[option], Number.MIN_VALUE) !== undefined;
       const written = lines.some((block) => says(block) || says(block?.[BLOCK.grid]));
       return written ? undefined : 56;
     },
