@@ -792,6 +792,8 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
     // What Weeks shows where nobody wrote a count, whichever mode the month is in.
     weeks: WEEKS_SHOWN,
     ...(config.month ?? {}),
+    // A bare `on` or `off` is a boolean in YAML, which no choice of the dropdown is.
+    scroll: ViewConfig.monthScroll(config as Types.Config),
   };
 }
 

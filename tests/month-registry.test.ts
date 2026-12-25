@@ -70,7 +70,9 @@ describe('the month block', () => {
       'narrow_card_max_height',
       'min_day_width',
       'start',
+      'modes',
       'weeks',
+      'scroll',
       'weekend_background_color',
       'today_background_color',
       'cell_event_font_size',
@@ -83,7 +85,11 @@ describe('the month block', () => {
       // A calendar month, in the six weeks that hold any month; `weeks` is read only under
       // `start: week`.
       start: 'month',
+      // Viewers can pick every mode.
+      modes: ['month', 'week', 'day_list'],
       weeks: 6,
+      // The Day List beside its weeks runs through every day where the card is tall enough.
+      scroll: 'auto',
       // Grid's two tints, under Grid's defaults.
       weekend_background_color: 'color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
       today_background_color: 'transparent',
@@ -456,11 +462,12 @@ describe('a month-only option', () => {
     }
   });
 
-  it('reads `start` as `week` or `month`, and `weeks` as a whole number from 1 to 6', () => {
+  it('reads `start` as one of its three modes, and `weeks` as a whole number from 1 to 6', () => {
     const start = (value: unknown) =>
       ViewConfig.resolveMonthOption(buildConfig({ month: { start: value } } as never), 'start');
     expect(start('week')).toBe('week');
     expect(start('month')).toBe('month');
+    expect(start('day_list')).toBe('day_list');
     expect(start('Week')).toBe('month');
     expect(start(true)).toBe('month');
 
@@ -469,6 +476,14 @@ describe('a month-only option', () => {
     expect([1, 4, 6].map(weeks)).toEqual([1, 4, 6]);
     expect(['3', 2.6, 0, -2, 9].map(weeks)).toEqual([3, 3, 1, 1, 6]);
     expect(['', 'many', null, Number.NaN].map(weeks)).toEqual([6, 6, 6, 6]);
+  });
+
+  it('reads `scroll` as `auto`, `on` or `off`, a bare YAML `on` or `off` among them', () => {
+    const scroll = (value: unknown) =>
+      ViewConfig.monthScroll(buildConfig({ month: { scroll: value } } as never));
+    expect(['on', true].map(scroll)).toEqual(['on', 'on']);
+    expect(['off', false].map(scroll)).toEqual(['off', 'off']);
+    expect(['auto', undefined, 'On', 1].map(scroll)).toEqual(['auto', 'auto', 'auto', 'auto']);
   });
 
   it('draws six weeks unless `start: week` asks for its own count', () => {

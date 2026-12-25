@@ -48,7 +48,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Month's Event Appearance page: where its marks say a setting acts, in the four names Month's
   // pages use for what it draws (Wide Month, Narrow Month, Day List, Day Panel).
   'page.month_rows.note':
-    'A mark under a setting says where Month draws it: Wide Month in the wide form’s days only; Day List & Day Panel in the Narrow Month’s list and in what “+N more” opens in either form. Unmarked settings act in both forms.',
+    'A mark under a setting says where Month draws it: Wide Month in the wide form’s days only; Day List & Day Panel in the Day List and in what “+N more” opens in either form. Unmarked settings act in both forms.',
   // Month's Weather page: the forecast is drawn beside a day's events, never in the weeks.
   'page.month_weather.note':
     'Month draws the forecast beside each event in the Day List and the Day Panel, never in its weeks.',
@@ -77,6 +77,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The first group of a page, a card of its own like every other heading.
   'heading.selection_and_order': 'Selection & Order',
   // Which Events' first heading: Days To Show and Start Date.
+  // Month's modes, first on its Which Events page.
+  heading_month_modes: 'Modes',
   'heading.date_range': 'Date Range',
   'heading.general': 'General',
   'heading.todo_text': 'To-do Text',
@@ -131,6 +133,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.on_calendar': '{label} on {name}',
   'audit.on_list': '{label} on {name}',
   'audit.same': 'Same as the Default',
+  'audit.start_left_out': 'Viewers Can Pick leaves it out, so Month opens in {mode}',
   'audit.inactive': 'Not in Use until {when}',
   'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
@@ -221,7 +224,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.page_note': "This layout's own settings. Opening them changes nothing on the card.",
   // Under it on Month's page: the four names Month's pages use for what it draws.
   'layouts.month_note':
-    'Month draws one of two forms, chosen by the card’s width. The Wide Month shows events in its days; the Narrow Month shows a dot per event and the chosen day’s Day List under its weeks. “+N more” opens the Day Panel in both.',
+    'Full Month and Weeks draw one of two forms, chosen by the card’s width and height. The Wide Month shows events in its days; the Narrow Month shows a dot per event and the chosen day’s Day List under its weeks. The Day List mode is the small month at every width, with the list beside it on a wide card that is tall enough. “+N more” opens the Day Panel.',
   // A topic page under a layout: the jump to the same topic in another layout, and the walk on.
   'layouts.also_for': 'Also for:',
   'layouts.continue_with': 'Continue with',
@@ -230,6 +233,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'summary.off': 'Off',
   // Layouts in Switcher's value while it offers every layout; otherwise their names.
   'summary.all_layouts': 'All Layouts',
+  // Viewers Can Pick's, while Month offers every mode.
+  'summary.all_modes': 'All Modes',
   'announce.removed': 'Removed {name}.',
   'announce.applied': 'Applied {story}.',
   'announce.moved': 'Moved {name} to position {position} of {total}.',
@@ -655,6 +660,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'width_table.month_hysteresis':
     'Once narrow, it draws the Wide Month again only from {width} px, so a card sitting on ' +
     'the line settles instead of flickering.',
+  // The same where Month opens in Day List: where its list stands.
+  'width_table.month_beside': 'the list beside the month',
+  'width_table.month_under': 'the list under the month',
+  'width_table.month_beside_hysteresis':
+    'Once under the month, the list comes back beside it only from {width} px, on a card tall enough for it.',
   // Under both tables, on a card with a calendar and to-do lists.
   'width_table.sidebar':
     'Beside an open to-do sidebar, read these widths as the calendar’s, not the card’s.',
@@ -1146,6 +1156,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // layout the card opens in is always offered, and a switcher of one layout is not drawn.
   'chip.kept_starting': 'Starting Layout',
   'chip.kept_second': 'Switcher Needs Two',
+  'chip.kept_narrow': 'Narrow Start',
   // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',
@@ -1692,19 +1703,30 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Times in the Wide Month’s days. Time Font Size sets the Day List and the Day Panel.',
   'month.min_day_width': 'Minimum Day Width',
   'month.min_day_width.helper':
-    'Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
-  // Which week Month's first row is: the week of the 1st, a calendar month, or the week of the
-  // start date, the coming weeks.
-  'month.start': 'First Week',
+    'For Full Month and Weeks. Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
+  // The mode Month opens in, named as the card's own menu names each.
+  'month.start': 'Opens In',
   // The words of the request that asked for it: the next weeks rather than a month.
   'month.start.aliases':
-    'next weeks, coming weeks, upcoming weeks, rolling weeks, current week, this week, weeks ahead, four weeks',
+    'next weeks, coming weeks, upcoming weeks, rolling weeks, current week, this week, weeks ahead, four weeks, first week, compact month, mini month, agenda beside month',
   'month.start.helper':
-    'Week of the start date shows the coming weeks instead of a calendar month, from today’s week without a start date, and pages by them.',
-  'month.start.option.month.label': 'Week of the 1st',
-  'month.start.option.week.label': 'Week of the start date',
+    'Weeks starts at the start date’s week, or today’s, and pages by them. Day List is a small month beside a list of its days, or above it on a narrow card.',
+  'month.start.option.month.label': 'Full Month',
+  'month.start.option.week.label': 'Weeks',
+  'month.start.option.day_list.label': 'Day List',
+  'month.modes': 'Viewers Can Pick',
+  'month.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'month.modes.helper':
+    'What the button beside the date offers. With only Full Month or only Day List, that button goes. With only Weeks, it still sets how many weeks show.',
+  'month.modes.narrow': 'A narrow card opens in {mode}, so viewers can always pick it there.',
   'month.weeks': 'Weeks Shown',
-  'month.weeks.helper': 'Fewer weeks make each one taller; the card keeps its height.',
+  'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
+  'month.scroll': 'Scroll Through Dates',
+  'month.scroll.helper':
+    'For a Day List beside its month. Automatic runs through every date where the card is tall enough; Off shows one day at a time.',
+  'month.scroll.option.auto.label': 'Automatic',
+  'month.scroll.option.on.label': 'Also on shorter cards',
+  'month.scroll.option.off.label': 'Off',
 
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',
@@ -2101,6 +2123,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   weekend_month_color: 'Weekend Month Color',
 
   heading_today: 'Today',
+  // On Month's page, whose small month marks two days with an ink of their own.
+  'heading_today.month_note':
+    'In a small month, the month’s name beside a 1st takes the ink of today’s date tile or of the selected day, not Today’s Month Color.',
   today_date_scale: "Today's Date Scale",
   'today_date_scale.helper': '1.25 is a quarter larger; 1 leaves it as it is.',
   today_date_font_weight: "Today's Font Weight",

@@ -705,6 +705,18 @@ describe('the Day List beside the weeks', () => {
     expect(list(card).scrollTop).toBe(1000);
   });
 
+  it('goes to the day being read by a press on it, however late, and never opens it', async () => {
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900);
+    scroll(card, 2550);
+    expect(selected(card)).toEqual(['November 20']);
+    for (let time = 0; time < 2; time += 1) {
+      await vi.advanceTimersByTimeAsync(600);
+      await press(card, 20);
+      expect([list(card)?.scrollTop, find(card, '.day-way-back')]).toEqual([2500, null]);
+    }
+  });
+
   it('keeps the reader’s place as the days above it change', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900);

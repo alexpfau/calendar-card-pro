@@ -250,6 +250,31 @@ describe('Month’s widths', () => {
     expect(note({})).toEqual([]);
   });
 
+  it('says where the list stands on a card that opens in Day List', () => {
+    const month = { start: 'day_list', min_day_width: 200 } as const;
+    const config = buildConfig({ view: 'month', month });
+    const table = monthWidthTable({ view: 'month', config, language: 'en' });
+    // Minimum Day Width moves the Wide Month's line, and never this one.
+    expect(table.rows).toEqual([
+      { width: '\u2265 594 px', layout: 'the list beside the month' },
+      { width: '< 594 px', layout: 'the list under the month' },
+    ]);
+    expect(table.note).toContain('622 px');
+    expect(ViewConfig.fitAtWidth(config, 'month', 1280)).toEqual({
+      kind: 'month',
+      form: 'day_list',
+    });
+    const summary = fitSummary({
+      view: 'list',
+      workspace: 'shared',
+      config: buildConfig({ view: 'column', month, toolbar: { show: true, view_switcher: true } }),
+      language: 'en',
+    });
+    expect(summary?.rows.map(({ cells }) => cells[summary.layouts.indexOf('Month')])).toEqual(
+      summary?.rows.map(() => 'Day List'),
+    );
+  });
+
   it('names whole pixels for a line that falls between two', () => {
     const config = buildConfig({ view: 'month', month: { min_day_width: 100.5 } });
     const table = monthWidthTable({ view: 'month', config, language: 'en' });

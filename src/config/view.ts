@@ -456,7 +456,9 @@ export const MONTH_ONLY_KEYS = [
   'narrow_card_max_height',
   'min_day_width',
   'start',
+  'modes',
   'weeks',
+  'scroll',
   'weekend_background_color',
   'today_background_color',
   'cell_event_font_size',
@@ -1383,7 +1385,9 @@ export const MONTH_DAYS = MONTH_ROWS * 7;
 export const MONTH_DEFAULTS = {
   min_day_width: 80,
   start: 'month',
+  modes: ['month', 'week', 'day_list'],
   weeks: MONTH_ROWS,
+  scroll: 'auto',
   weekend_background_color: TIME_GRID_DEFAULTS.weekend_background_color,
   today_background_color: TIME_GRID_DEFAULTS.today_background_color,
   cell_event_font_size: '12px',
@@ -1395,9 +1399,11 @@ export const MONTH_DEFAULTS = {
  */
 type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
   ? Types.MonthStart
-  : (typeof MONTH_DEFAULTS)[K] extends number
-    ? number
-    : string;
+  : K extends 'scroll' | 'modes'
+    ? NonNullable<Types.MonthOverrides[K]>
+    : (typeof MONTH_DEFAULTS)[K] extends number
+      ? number
+      : string;
 
 /**
  * Normalizes a month-only option to a usable value of its declared type.
@@ -1406,7 +1412,9 @@ type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
  * length accepts a bare number from YAML or the editor's text field and gains `px`, for the
  * reason {@link normalizeColumnValue} gives. The card's height and cap take `auto` and `none` as
  * well, and fold anything else that is not a length to them. `min_day_width` is a width above
- * zero. `start` is `week` or `month`, anything else `month`; `weeks` a whole number from 1 to 6,
+ * zero. `start` is `week`, `day_list` or `month`, anything else `month`; `modes` those of the three
+ * it names, every one where it is no list; `scroll` `on`, `off` or
+ * `auto`, anything else `auto`; `weeks` a whole number from 1 to 6,
  * rounded and held there, and anything that is no number 6. The two tints take any string, as
  * Grid's do ({@link normalizeTimeGridValue}), and the two cell sizes any font size the card's own
  * take.
@@ -1418,11 +1426,22 @@ type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
 export function normalizeMonthValue(
   key: keyof typeof MONTH_DEFAULTS,
   value: unknown,
-): string | number {
+): string | number | ReadonlyArray<string> {
+  if (key === 'modes') {
+    const all = MONTH_DEFAULTS.modes;
+    return Array.isArray(value) ? all.filter((mode) => (value as unknown[]).includes(mode)) : all;
+  }
+
   const fallback = MONTH_DEFAULTS[key];
 
   if (key === 'start') {
-    return value === 'week' ? 'week' : 'month';
+    return value === 'week' || value === 'day_list' ? value : 'month';
+  }
+
+  if (key === 'scroll') {
+    // YAML 1.1 reads a bare `on` or `off` as a boolean.
+    if (value === true || value === 'on') return 'on';
+    return value === false || value === 'off' ? 'off' : fallback;
   }
 
   if (key === 'weeks') {
@@ -2330,7 +2349,9 @@ export interface ViewBlock {
   readonly onlyKeys: ReadonlyArray<string>;
 
   /** Defaults for `onlyKeys`, which have no top-level default to fall back to. */
-  readonly onlyDefaults: Readonly<Record<string, string | number | boolean>>;
+  readonly onlyDefaults: Readonly<
+    Record<string, string | number | boolean | ReadonlyArray<string>>
+  >;
 
   /** Options whose shipped default differs in this view. */
   readonly defaultOverrides: Readonly<Record<string, unknown>>;
@@ -3311,8 +3332,6 @@ function misplacedInBlock(config: Record<string, unknown>, block: ViewBlock): Mi
     ) {
       continue;
     }
-    // Month's mode, which v8's configuration names and `runtime.ts` hands on here.
-    if (key === 'mode' && from === 'month') continue;
     // A view's own weather, unless the top-level block written before v6 decides every view's.
     if (key === 'weather' && !readsWeatherAsBefore(config as Pick<Types.Config, 'weather'>)) {
       continue;
@@ -4306,9 +4325,9 @@ export type MonthMode = 'full_month' | 'weeks' | 'day_list';
  * @returns The mode
  */
 export function monthMode(config: Types.Config): MonthMode {
-  if (monthStartsAtWeek(config)) return 'weeks';
-  const block = blockValues(config, 'month') as { mode?: unknown } | undefined;
-  return block?.mode === 'day_list' ? 'day_list' : 'full_month';
+  const start = resolveMonthOption(config, 'start');
+  if (start === 'week') return 'weeks';
+  return start === 'day_list' ? start : 'full_month';
 }
 
 /** Each configuration's small month, so a render finds the same object. */
@@ -4340,8 +4359,7 @@ export function smallMonthConfig(config: Types.Config): Types.Config {
  * @returns The answer
  */
 export function monthScroll(config: Types.Config): 'auto' | 'on' | 'off' {
-  const block = blockValues(config, 'month') as { scroll?: unknown } | undefined;
-  return block?.scroll === 'on' || block?.scroll === 'off' ? block.scroll : 'auto';
+  return resolveMonthOption(config, 'scroll');
 }
 
 /**
@@ -4905,7 +4923,7 @@ export type LayoutFit =
       readonly days: number;
       readonly lanes?: 'matrix' | 'scroll';
     }
-  | { readonly kind: 'month'; readonly form: MonthCardForm };
+  | { readonly kind: 'month'; readonly form: MonthCardForm | 'day_list' };
 
 /**
  * The list's lanes at a width on a fresh load, for a {@link LayoutFit}: how they are drawn, or
@@ -4939,7 +4957,12 @@ export function fitAtWidth(
   if (view === 'month') {
     return {
       kind: 'month',
-      form: WideLine.isWideAt(widthPx, false, monthWideLine(config)) ? 'wide' : 'narrow',
+      form:
+        monthMode(config) === 'day_list'
+          ? 'day_list'
+          : WideLine.isWideAt(widthPx, false, monthWideLine(config))
+            ? 'wide'
+            : 'narrow',
     };
   }
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(view)) {

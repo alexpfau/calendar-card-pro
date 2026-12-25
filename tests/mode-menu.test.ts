@@ -488,6 +488,21 @@ describe('the Summary', () => {
     ]);
     expect((await mount(raw)).effectiveView).toBe('grid');
   });
+
+  it('counts the weeks a narrow start draws', async () => {
+    const raw = config({
+      config_version: 8,
+      view: 'month',
+      month: { weeks: { count: 2 } },
+      narrow: { view: 'month', mode: 'weeks', below: 900 },
+    });
+    const card = await mount(raw, { width: 800 });
+    await open(card);
+    const count = () => find(card, '.mode-count')!.getAttribute('aria-label');
+    expect([label(card), count()]).toEqual(['2 Weeks', 'Weeks, 2, Automatic']);
+    await press(card, '.mode-step[aria-label="Fewer weeks"]');
+    expect([label(card), count()]).toEqual(['1 Week', 'Weeks, 1']);
+  });
 });
 
 describe('Month', () => {
