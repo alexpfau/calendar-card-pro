@@ -1868,12 +1868,14 @@ function formatMultiDayTime(
  * @param endDate Inclusive end date of the event
  * @param language Language code, which selects the date order
  * @param translations Resolved translations for that language
+ * @param weekdays Which of the language's weekday names the date takes
  * @returns The end-date phrase, with no leading label and no separator
  */
 function formatMultiDayAllDayEnd(
   endDate: Date,
   language: string,
   translations: Types.Translations,
+  weekdays: 'fullDaysOfWeek' | 'daysOfWeek' = 'fullDaysOfWeek',
 ): string {
   const now = new Date();
   const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
@@ -1888,7 +1890,24 @@ function formatMultiDayAllDayEnd(
     return endsWithoutTime(translations.endsTomorrow);
   }
 
-  return `${translations.multiDay} ${sentenceDate(endDate, language, translations)}`;
+  return `${translations.multiDay} ${sentenceDate(endDate, language, translations, weekdays)}`;
+}
+
+/**
+ * The day an event ends, for a line with little room: "until Fri, Jan 8", or "ends tomorrow".
+ *
+ * @param end - Event end, as Home Assistant sent it: the moment after its last
+ * @param language - Card language
+ * @returns The phrase
+ */
+export function formatLastDay(end: Types.CalendarEventData['end'], language: string): string {
+  const over = end.dateTime ? Zone.parse(end.dateTime) : parseAllDayDate(end.date ?? '');
+  return formatMultiDayAllDayEnd(
+    new Date(over.getTime() - 1),
+    language,
+    Localize.getTranslations(language),
+    'daysOfWeek',
+  );
 }
 
 /**
@@ -1950,10 +1969,16 @@ function sentenceDateFormat(language: string): Intl.DateTimeFormat | null {
  * @param date The day
  * @param language Language code
  * @param translations Resolved translations for that language
+ * @param weekdays Which of the language's weekday names it takes
  * @returns The day as it reads after `multiDay`
  */
-function sentenceDate(date: Date, language: string, translations: Types.Translations): string {
-  const weekday = translations.fullDaysOfWeek[Zone.day(date)];
+function sentenceDate(
+  date: Date,
+  language: string,
+  translations: Types.Translations,
+  weekdays: 'fullDaysOfWeek' | 'daysOfWeek' = 'fullDaysOfWeek',
+): string {
+  const weekday = translations[weekdays][Zone.day(date)];
   const lang = language?.toLowerCase() || Localize.DEFAULT_LANGUAGE;
   const format = sentenceDateFormat(Localize.TRANSLATIONS[lang] ? lang : Localize.DEFAULT_LANGUAGE);
 
