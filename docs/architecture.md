@@ -250,11 +250,12 @@ src/
     ├── title-motion.ts           # Pure per-title timing and cohort admission state
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
-    ├── view-choice.ts            # Per-device view choice and hidden calendars
-    ├── card-memory.ts            # What a device's viewers chose, kept across an edit (not wired yet)
+    ├── view-choice.ts            # Configuration fingerprints, and the storage choices are kept in
+    ├── device-choices.ts         # What a viewer can choose, and the setting each choice answers to
+    ├── card-memory.ts            # What a device's viewers chose, kept across an edit
     ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
     ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
-    ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
+    ├── todo-choice.ts            # The to-do choices, and the two the card reads itself
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card

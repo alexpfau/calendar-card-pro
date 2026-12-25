@@ -7,6 +7,16 @@ and how to go back to the previous version if you need to.
 
 ## 📐 Upgrading From v7 to v8
 
+### Editing a Card No Longer Resets Every Device
+
+Until v7, any edit of a card brought every device back to how the card was set up. Now each device
+keeps the layout, hidden calendars and other choices made on it, and an edit takes only the choice
+about the setting you changed; see
+[What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). To bring a device
+back, turn on the [reset button](/features/header-toolbar#resetting-the-card), `toolbar → reset`, and
+press it there. Choices made with v7 come along, unless you edit the card before the device has shown
+it with v8.
+
 ### Week Numbers No Longer Make the Month Narrow Sooner
 
 A Month card with [week numbers](/features/month-view#week-numbers) now turns narrow at the same

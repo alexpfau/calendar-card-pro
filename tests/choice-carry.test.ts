@@ -17,7 +17,14 @@ import {
   readChoices,
 } from '../src/utils/card-memory';
 import { keysOf } from '../src/utils/choice-carry';
-import { carryOlder, choosingCard, olderChoices, resetChoices } from '../src/utils/device-choices';
+import {
+  carryOlder,
+  choosingCard,
+  chosenOn,
+  olderChoices,
+  resetChoices,
+  settleAround,
+} from '../src/utils/device-choices';
 
 /** A card from v7.1, whose Anna is one calendar in two lanes, so her chip splits. */
 const CARD = {
@@ -203,6 +210,38 @@ describe('what v7 kept moves once', () => {
     expect(Object.keys(records(at, OLD.width))).toEqual(['["/home","another card"]']);
   });
 
+  it('for every card of a dashboard, as it is settled', () => {
+    const at = storage();
+    const other = { ...CARD, title: 'Hall' };
+    const card = (written: Raw) => {
+      const upgraded = upgradeV8(written);
+      return choosingCard(upgraded.config as Raw, () => keysOf(upgraded, written));
+    };
+    v7.store(keysOf(upgradeV8(other), other).profiles, { view: 'month' }, at);
+    v7.store(KEYS.profiles, { view: 'grid' }, at);
+    settleAround({ path: 'home', since: 1, editing: false, cards: [CARD, other] }, card, at);
+    expect([held(at), values(readChoices(card(other).key, at))]).toEqual([
+      { view: 'time_grid' },
+      { view: 'month' },
+    ]);
+    expect(at.items.has(OLD.view)).toBe(false);
+  });
+
+  it('and nothing where a record names no page, or what every object has', () => {
+    const at = storage();
+    v7.store(KEYS.written, { hidden: ['constructor', 'toString'], only: 'constructor' }, at);
+    const width = { [JSON.stringify([7, KEYS.profiles])]: { sidebarWidth: 300, at: 1 } };
+    at.items.set(OLD.width, JSON.stringify({ version: 1, choices: width }));
+    expect(olderChoices(CHOOSING, at)).toEqual({});
+  });
+
+  it('from the first version of v7’s stores alone', () => {
+    const at = storage();
+    v7.store(KEYS.profiles, { view: 'grid' }, at);
+    at.items.set(OLD.view, at.items.get(OLD.view)!.replace('"version":1', '"version":2'));
+    expect(olderChoices(CHOOSING, at)).toBeUndefined();
+  });
+
   it('leaves alone what a newer version wrote', () => {
     const at = storage();
     v7.store(KEYS.profiles, { view: 'grid', todos: TODOS }, at);
@@ -265,6 +304,32 @@ describe('a Reset', () => {
     expect(reset(at)).toBe(true);
     carry(at);
     expect(held(at)).toEqual({ 'width./kitchen': 340 });
+  });
+
+  it('keeps another page’s width that was still in v7’s store', () => {
+    const at = storage();
+    v7.store(KEYS.profiles, { view: 'grid', widths: { '/home': 300, '/kitchen': 340 } }, at);
+    expect(reset(at)).toBe(true);
+    expect(held(at)).toEqual({ 'width./kitchen': 340 });
+    expect([at.items.has(OLD.view), at.items.has(OLD.width)]).toEqual([false, false]);
+  });
+
+  it('has worked where there was nothing to forget', () => {
+    expect(reset(storage())).toBe(true);
+  });
+
+  it('stands against what a tab still running v7 chose since', () => {
+    const at = storage();
+    v7.store(KEYS.profiles, { widths: { '/kitchen': 340 }, view: 'grid' }, at);
+    reset(at);
+    resetChoices(CHOOSING, '/kitchen', at);
+    // The card's dashboard has it on record, with nothing chosen.
+    choose(CHOOSING.key, { only: { value: 'profile:ben' } }, at);
+    const memory = JSON.parse(at.items.get(MEMORY)!);
+    memory.cards[CHOOSING.key].choices = {};
+    at.items.set(MEMORY, JSON.stringify(memory));
+    v7.store(KEYS.profiles, { view: 'month' }, at);
+    expect(chosenOn(CHOOSING, at)).toEqual({ choices: {}, older: false });
   });
 
   it('takes along a record there was no room to carry', () => {

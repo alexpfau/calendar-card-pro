@@ -591,9 +591,6 @@ export function carryOlder(
 // A DASHBOARD
 //-----------------------------------------------------------------------------
 
-/** Fired on `window` once a dashboard was settled and its cards have to read their choices again. */
-export const CHOICES_SETTLED_EVENT = 'calendar-card-pro-choices-settled';
-
 /** The states of dashboards this page has settled, each once, whichever card asked. */
 const settled = new WeakSet<object>();
 let changes = 0;
@@ -648,6 +645,5 @@ export function settleAround(
   if (!settleDashboard(around, cards, storage)) return false;
   for (const card of carried) forgetOlder(card, storage);
   changes += 1;
-  window.dispatchEvent(new CustomEvent(CHOICES_SETTLED_EVENT));
   return true;
 }

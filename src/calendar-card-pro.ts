@@ -4487,7 +4487,6 @@ class CalendarCardPro extends LitElement {
 
     window.addEventListener(CalendarChanges.CALENDARS_CHANGED_EVENT, this._handleCalendarsChanged);
     window.addEventListener(Legend.LEGEND_CHANGED_EVENT, this._calendarFilter.handleLegendChanged);
-    window.addEventListener(DeviceChoices.CHOICES_SETTLED_EVENT, this._handleChoicesSettled);
     window.addEventListener('storage', this._calendarFilter.handleStorageChanged);
     // On the shadow root: a move between two of its elements never reaches the host.
     this.renderRoot.addEventListener(
@@ -4620,7 +4619,6 @@ class CalendarCardPro extends LitElement {
       CalendarChanges.CALENDARS_CHANGED_EVENT,
       this._handleCalendarsChanged,
     );
-    window.removeEventListener(DeviceChoices.CHOICES_SETTLED_EVENT, this._handleChoicesSettled);
     if (this._settleTimer !== undefined) this._pendingSettle = true;
     clearTimeout(this._settleTimer);
     this._settleTimer = undefined;
@@ -8676,11 +8674,8 @@ class CalendarCardPro extends LitElement {
     if (around?.editing) return;
     this._pendingSettle = false;
     if (around && DeviceChoices.isUrgent(around, card)) {
-      // Whoever asked reads the choices next, so this card has no use for the announcement.
-      const was = this._choosing;
-      this._choosing = null;
+      // Whoever asked reads the choices next.
       DeviceChoices.settleAround(around, upgradeWritten);
-      this._choosing = was;
     }
     const unsettled = around !== undefined && DeviceChoices.isUnsettled(around);
     if (!unsettled && !this._showsOlder) return;
@@ -8714,13 +8709,6 @@ class CalendarCardPro extends LitElement {
     if (this._cardWidthPx !== null) this._handleWidthMeasured(this._cardWidthPx);
     this.requestUpdate();
   }
-
-  /** Takes up what a settled dashboard gave the card. */
-  private readonly _handleChoicesSettled = (): void => {
-    if (this._choosing !== null && !this._isBeingEdited && this._missedChoices) {
-      this._readChoicesAgain();
-    }
-  };
 
   /**
    * Adopts what this device remembers for a newly set configuration: the view its switcher

@@ -147,9 +147,9 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   `view` and answers none where that comes to fewer than two, as one layout draws no switcher. A
   layout left off the list leaves the load too, which is how a card avoids Month's six weeks.
   Neither option ever writes the other: the list never turns the switcher off.
-- **Per configuration.** `utils/view-choice.ts` stores the choice under a fingerprint of the
-  configuration in v8's shape (`choice-carry.ts` › `keyOf`), so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
-  never deleted on edit, since no card learns which configuration it replaced.
+- **Kept across an edit.** The layout and its mode are two choices of the device
+  (`utils/device-choices.ts` › `rememberView`), each forgotten when the author changes the setting it
+  answers to and by no other edit; see [Choices Across an Edit](/architecture-data#choices-across-an-edit).
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
   layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and List
   is marked, so the bar never says one layout over another (backlog item 663). The pick is held
@@ -195,19 +195,19 @@ controller's.
 - **Display only.** `_shownEvents` is `events` without the hidden calendars, a set replaced rather
   than mutated. Grouping, counts and the now-boundary timer read it; the cache, the page store, the
   request identity and the failure notice stay on `events`, so a press fetches nothing.
-- **Synced.** The set shares the switcher's `view-choice.ts` entry. Cards on one page follow
-  `LEGEND_CHANGED_EVENT`, other tabs the `storage` event (`hiddenCalendarsChange`). The switcher's
-  view is not synced, and is written as a patch of its own half so a stale tab cannot overwrite it.
+- **Synced.** Cards on one page follow `LEGEND_CHANGED_EVENT`, other tabs the `storage` event
+  (`handleStorageChanged`). The switcher's view is not synced, and each choice is stored by its own
+  name, so a press on the filter never writes a layout.
 - **Only what it lists can hide.** A stored set and an announced one pass through
   `legendCalendarIds`, which leaves out a calendar with `show_in_legend: false`, and a press comes
   only from a chip or row it drew, or from the menu's Show all and Hide all, which act on that same
   list (`setAllCalendars`). A calendar with no chip therefore can never be hidden, whatever a
   device remembers, and a legend left with no calendar is no legend (`wantsLegend`).
 - **Nothing stored is the configured start.** A device that has chosen nothing hides the
-  calendars `startHiddenCalendarIds` names (`hidden_by_default`), so the stored entry tells no
-  `hidden` (the start) from an empty one (every calendar shown). `_hideCalendars` forgets the
-  entry whenever the set is the start, so a card that starts nothing hidden never stores an empty
-  list, and reset and every reader pass the start in (`_startHiddenCalendars`).
+  calendars `startHiddenCalendarIds` names (`hidden_by_default`). Only what differs from the start is
+  stored, one choice for each key, `hidden` or `shown` (`rememberFilter`), so a profile added later
+  starts as its author wrote it, and one whose start is edited loses its own choice alone. Every
+  reader passes the start in (`_startHidden`).
 - **Chips fit, scroll or fold by measurement.** `syncLegendFit` reads the chips after a render
   and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
   while the first three and their gaps fit the strip scroll in it (`_legendStrip`,
@@ -231,7 +231,7 @@ controller's.
   toolbar, the row's label signature and `legendMenuMayStayOpen` all ask it, never `folded`.
 - **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
   `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `hiddenCalendars`, which it never
-  changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
+  changes; it is a choice of its own, `only`, written with the chips' in one go, travels in
   `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists on every
   card with two or more profiles that is not lists alone (`wantsOnly`, backlog item 782), and `onlyActive`
   drops a choice the card no longer offers. While it is on, `activeHiddenCalendars` is

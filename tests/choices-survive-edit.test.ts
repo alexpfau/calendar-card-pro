@@ -251,6 +251,28 @@ describe('a choice always shows at once', () => {
     expect(shows(card)).toEqual(['list', []]);
   });
 
+  it('and stays, whatever is settled before the card comes back to the page', async () => {
+    const [card] = open([CARD]);
+    await settle();
+    const place = card.parentNode as ShadowRoot;
+    device.refuses = 'writing';
+    choose(card);
+    device.refuses = 'nothing';
+    open([{ ...CARD, title: 'Work' }], { path: 'work' });
+    await settle();
+    document.body.append(place.host);
+    await settle();
+    expect(shows(card)).toEqual(['month', [BEN]]);
+  });
+
+  it('in one write for all the filter changes', async () => {
+    const [card] = open([CARD]);
+    await settle();
+    device.writes = 0;
+    card._calendarFilter._hideCalendars(new Set([BEN, 'profile:anna']), '');
+    expect(device.writes).toBe(1);
+  });
+
   it('where the storage cannot even be read', async () => {
     device.refuses = 'everything';
     const [card] = open([CARD]);

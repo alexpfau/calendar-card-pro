@@ -327,6 +327,23 @@ describe('what a store may hold', () => {
     expect(chosenWidth(holding({ 'width./home': width }), '/home')).toBeUndefined();
   });
 
+  it.each([
+    ['view', 'week'],
+    ['surface', 'drawer'],
+    ['mode.agenda', 'spiral'],
+    ['filter.profile:ben', true],
+    ['only', 7],
+    ['sidebarOpen', 'yes'],
+    ['sidebarMode', 'week'],
+    ['width./home', 4000],
+    ['listSorts.todo.anna', 7],
+    ['sidebarList', ['list:todo.anna']],
+    ['destination', 7],
+    ['add', 'note'],
+  ])('%s is no choice as %s, so an edit keeps none of it', (name, value) => {
+    expect(choosingCard(CARD).author(name, { value })).toBeUndefined();
+  });
+
   it('names every object has are no rows', () => {
     const { author } = choosingCard(CARD);
     expect(author('constructor', { value: 1 })).toBe(true);

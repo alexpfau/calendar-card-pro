@@ -27,8 +27,8 @@ view: column
 - **Month shows six weeks**, or [the coming weeks](/features/month-view#the-coming-weeks) in a
   count of its own, whatever `days_to_show` says.
 - **One card can offer all four.** With the [toolbar](/features/header-toolbar) on, the view
-  switcher offers every layout, and each device remembers the one picked on it until the card is
-  edited.
+  switcher offers every layout, and
+  [each device remembers](/features/header-toolbar#what-each-device-remembers) the one picked on it.
 - **To-dos come along.** On a card with [to-do lists](/features/todos), every layout shows a
   day's dated to-dos among its events, and the switcher offers the To-dos view after the layouts.
 
