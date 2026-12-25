@@ -31,6 +31,10 @@
  * Only those rows' text hashes and the workspace hashes changed.
  * The time of all-day events over several days then named which day a row is (backlog item 771), which
  * rewords that setting's helper; Split Multi-Day Events is on by default. The counts are unchanged.
+ * Month's modes then took a heading of their own (backlog item 775): First Week became Opens In with
+ * Day List beside its two, Weeks Shown lost its gate, and Scroll Through Dates adds one row per
+ * workspace. On Month's own pages the five settings of a 1st's month lost their Wide Month mark, since
+ * the small month draws one too. Every other row is unchanged.
  *
  * Every name is invented.
  */
