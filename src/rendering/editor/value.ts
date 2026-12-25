@@ -33,17 +33,20 @@ export const ATOMIC_KEYS = [
 ] as const;
 
 /**
- * A day's tap on a card that writes none while its own tap runs something, which a day then leaves to
- * it (`day-press.ts`): what the field shows there. Known by identity, so it is never written; the
- * same action chosen, and Open Day chosen, which only a written line puts before the card's tap, are.
+ * What a day's tap is on a card that writes none while its own tap is set: the card's, wherever that
+ * runs, else Open Day (`day-press.ts`). An action of the editor's own, which its field shows and
+ * offers there and which is never written: choosing it takes the line away.
  */
-const DAY_LEFT_TO_CARD: Types.ActionConfig = Object.freeze({ action: 'none' });
+export const CARD_TAP_ACTION = 'card-tap';
 
-/** Whether a value of a day's tap only says that the card's own tap runs there. */
-export const leavesDayToCard = (value: unknown): boolean => value === DAY_LEFT_TO_CARD;
-
-/** Whether an action written for the card's own tap runs something. */
-const taps = (action: unknown): boolean =>
+/**
+ * Whether the card's own tap is set to do something. Whether it then runs can hang on the layout, on
+ * a calendar's rights or on what there is to reset, which is why the field names both outcomes.
+ *
+ * @param action - `tap_action`
+ * @returns `true` for any action but Nothing
+ */
+export const cardTapIsSet = (action: unknown): boolean =>
   Helpers.isConfigBlock(action) && typeof action.action === 'string' && action.action !== 'none';
 
 /**
@@ -55,8 +58,8 @@ const taps = (action: unknown): boolean =>
 export function dayTapShown(
   raw: Readonly<Record<string, unknown>>,
 ): { day_tap_action: Types.ActionConfig } | undefined {
-  if (Helpers.hasOwn(raw, 'day_tap_action') || !taps(raw.tap_action)) return undefined;
-  return { day_tap_action: DAY_LEFT_TO_CARD };
+  if (Helpers.hasOwn(raw, 'day_tap_action') || !cardTapIsSet(raw.tap_action)) return undefined;
+  return { day_tap_action: { action: CARD_TAP_ACTION } };
 }
 
 /** The nested groups of a `weather:` block, each defaulted option by option. */
@@ -538,9 +541,10 @@ export function toStoredConfig(
   if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
-    if (leavesDayToCard(value)) continue;
+    if (Helpers.isConfigBlock(value) && value.action === CARD_TAP_ACTION) continue;
     // Open Day is the default, but only written does it go before a tap of the card's own.
-    const chosen = key === 'day_tap_action' && authoredRootKeys.has(key) && taps(config.tap_action);
+    const chosen =
+      key === 'day_tap_action' && authoredRootKeys.has(key) && cardTapIsSet(config.tap_action);
     if (
       value !== undefined &&
       (chosen || !deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))

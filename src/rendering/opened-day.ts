@@ -985,19 +985,28 @@ export class OpenedDayController {
     this._behind = null;
     const returned = behind?.page === this._pages.pageRequested;
     if (area && behind && returned) {
+      // As in `_placeHours`: what is pinned only once measured would take the place along with it.
+      area.style.setProperty('overflow-anchor', 'none');
       area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => area.style.removeProperty('overflow-anchor')),
+      );
     }
     const target = this._dateOn(Paging.pageStart(focus.day));
-    // The day it was opened on stands where it stood; one turned to since may be out of sight.
-    if (area && target && !(returned && behind?.day === focus.day)) {
+    // The day it was opened on stands where it stood; one turned to since may be out of sight. A
+    // header that stays at the area's top reads as out of sight until it is measured again, so its
+    // place is never asked of it.
+    const stands = returned && behind?.day === focus.day;
+    if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);
     }
     const card = this._card;
     if (card && target && !onScreen(target)) {
       if (behind?.day === focus.day) scrollPage(card, card.getBoundingClientRect().top - behind.at);
-      if (!onScreen(target)) target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+      if (!stands && !onScreen(target))
+        target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
     focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
   }

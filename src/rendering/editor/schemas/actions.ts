@@ -20,6 +20,7 @@ import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
+import { CARD_TAP_ACTION, cardTapIsSet } from '../value';
 import { blockScope, bool, multiSelect, number, select } from './common';
 
 /**
@@ -80,6 +81,7 @@ export const LABELED_ACTIONS: ReadonlyArray<string> = [
   ...CARD_ACTIONS,
   ...EVENT_ACTIONS,
   ...DAY_ACTIONS,
+  CARD_TAP_ACTION,
 ];
 
 /**
@@ -110,6 +112,9 @@ export const DAY_ACTION_OPTIONS: ReadonlyArray<string> = [
   ADD_EVENT_ACTION,
   ...HA_ACTIONS.filter((action) => action !== 'toggle'),
 ];
+
+/** The same on a card whose own tap is set, which a day takes until it is given one. */
+const DAY_ACTIONS_OR_CARD_TAP: ReadonlyArray<string> = [CARD_TAP_ACTION, ...DAY_ACTION_OPTIONS];
 
 /**
  * String key naming one card-specific action in the editor's own table.
@@ -188,6 +193,7 @@ function fullSizeToolbarControls(
  * @param calendars - Whether the card has a calendar, or no list at all: what that toolbar's
  *   calendar controls wait on, and the presses, locks and refresh that act on events
  * @param lists - Whether the card has to-do lists, which gives that toolbar its Sidebar Button
+ * @param cardTaps - Whether the card's own tap is set, which a day then takes until given one
  * @returns The panel's schema
  */
 const actionsSchema = Helpers.memoizeLast(
@@ -200,6 +206,7 @@ const actionsSchema = Helpers.memoizeLast(
     todos: boolean,
     calendars: boolean,
     lists: boolean,
+    cardTaps: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -217,7 +224,12 @@ const actionsSchema = Helpers.memoizeLast(
     // to load (`todos.ts` › `CALENDAR_FIELDS`).
     ...(calendars
       ? [
-          { name: 'day_tap_action', selector: { ui_action: { actions: DAY_ACTION_OPTIONS } } },
+          {
+            name: 'day_tap_action',
+            selector: {
+              ui_action: { actions: cardTaps ? DAY_ACTIONS_OR_CARD_TAP : DAY_ACTION_OPTIONS },
+            },
+          },
           { name: 'event_tap_action', selector: { ui_action: { actions: EVENT_ACTION_OPTIONS } } },
           {
             name: 'event_hold_action',
@@ -283,5 +295,6 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     todosMixed(ctx.config),
     !todoOnly(ctx.config),
     todosApply(ctx.config),
+    cardTapIsSet(ctx.config.tap_action),
   );
 }

@@ -131,9 +131,6 @@ export function unsetWord(
       : t('color.theme.secondary_text');
   }
   switch (name) {
-    // The card's own tap runs on a day until the day is given one (`value.ts` › `dayTapShown`).
-    case 'day_tap_action':
-      return t('value.same_as', { label: label('card_tap_action') });
     case 'title_font_size':
     case 'title_color':
       return t('value.theme_default');

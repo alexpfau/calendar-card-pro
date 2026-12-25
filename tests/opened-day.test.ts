@@ -397,11 +397,12 @@ describe('paging an opened day', () => {
     const area = card.root.querySelector<HTMLElement>('.content-container')!;
     const place = Element.prototype.getBoundingClientRect;
     // A date the scroll has taken partly out of the area, above its top.
+    let top = 60;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
       if (this === area) return new DOMRect(0, 100, 900, 400);
-      if (this.matches('.day-add-button')) return new DOMRect(0, 60, 100, 40);
+      if (this.matches('.day-add-button')) return new DOMRect(0, top, 100, 40);
       return place.call(this);
     });
     const at = () => card.root.querySelector<HTMLElement>('.content-container')!.scrollTop;
@@ -409,6 +410,22 @@ describe('paging an opened day', () => {
     await card.pressDate(19);
     await card.click('.day-way-back');
     expect(at()).toBe(53);
+
+    // Nor where a deeper scroll leaves the header over the screen until it is pinned again.
+    top = -130;
+    const brought = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: brought,
+    });
+    area.scrollTop = 190;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(190);
+    expect(brought).not.toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    top = 60;
+    area.scrollTop = 53;
 
     await card.pressDate(19);
     await card.click('.date-navigation-segment[aria-label="Next"]');
