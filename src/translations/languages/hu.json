@@ -89,6 +89,7 @@
   "hideAll": "Összes elrejtése",
   "filterScope": "Naptárakat rejt el minden elrendezésben, ezen az eszközön.",
   "filterScopeLists": "Naptárakat és teendőlistákat rejt el minden elrendezésben, ezen az eszközön.",
+  "filterScopeFullSize": "Csak ebben az ablakban. A teljes méret bezárásakor ezek a választások elvesznek.",
   "calendarsHidden": "A szűrő minden naptárat elrejt.",
   "filterProfiles": "Profilok",
   "filterSources": "{name}: naptárak és listák",
@@ -116,7 +117,6 @@
   "datePickerNext": "Következő",
   "datePickerCancel": "Mégse",
   "tapDate": "Koppints egy dátumra az eseményeihez",
-  "nextDay": "Következő: {day}",
   "backToMonth": "Vissza a naptárhoz",
   "dayList": "Napok",
   "endedCount": "ebből véget ért: {count}",
@@ -129,5 +129,7 @@
   "comingNext": "Utána",
   "upNext": "Következik",
   "moreNow": "+{count} most",
-  "calendarUnavailable": "nem elérhető: {name}"
+  "calendarUnavailable": "nem elérhető: {name}",
+  "laneUnavailable": "Nem elérhető",
+  "laneUnavailableSpoken": "a naptár nem elérhető"
 }

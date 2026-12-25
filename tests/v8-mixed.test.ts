@@ -158,6 +158,14 @@ describe('each case, before the save and in what is saved', () => {
     expect(reads(saved).config).toEqual(migrate({ ...ANNA, ...saved, config_version: 8 }));
   });
 
+  it('a line written for one mode stays that mode’s, though an old block says the same', () => {
+    const line = { show_time: false };
+    const { saved } = reads({ column: line, agenda: { mode: 'summary', list: line } });
+    expect(saved).toEqual({ agenda: { mode: 'summary', list: line, day_cards: line } });
+    const full = reads({ overlay: { list: line, agenda: { day_cards: line } } });
+    expect(full.saved.overlay).toEqual({ agenda: { list: line, day_cards: line } });
+  });
+
   it('a forecast counts whole over one List and Columns share', () => {
     const event = { show_temp: false };
     const shared = { weather: { position: 'event', event } };

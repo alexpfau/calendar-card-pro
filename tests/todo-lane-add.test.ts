@@ -25,6 +25,7 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
 import type * as PopoverModel from '../src/interaction/popover-model';
 import { calendarList, laneList } from '../src/todos/add';
 import type { Model } from '../src/todos/model';
@@ -740,5 +741,71 @@ describe('the list a lane’s press adds to', () => {
   it('is, on the calendar, the first the filter shows, and none where it hides every one (670)', () => {
     expect(calendarList(model, new Set([CHORES]))).toBe(GROCERIES);
     expect(calendarList(model, new Set([CHORES, GROCERIES]))).toBeUndefined();
+  });
+});
+
+describe.each([
+  ['list', { view: 'agenda', agenda: { mode: 'list' } }],
+  ['column', { view: 'agenda', agenda: { mode: 'day_cards' } }],
+  ['grid', { view: 'time_grid', time_grid: { mode: 'days' } }],
+] as const)('a lane whose only calendar the viewer may not see, in %s', (view, layout) => {
+  /** Anna holds a list in Ben's lane, whose calendar the other user sees alone. */
+  const card = (anna: object, more: object[] = []) => ({
+    ...layout,
+    config_version: 8,
+    lanes: true,
+    days_to_show: 2,
+    show_empty_days: true,
+    profiles: [
+      {
+        id: 'ben',
+        name: 'Ben',
+        calendars: [BEN],
+        visibility: [{ condition: 'user', users: ['u-ben'] }],
+      },
+      { id: 'mia', name: 'Mia', calendars: [ANNA] },
+      { id: 'anna', name: 'Anna', todo_lists: [CHORES], ...anna },
+      ...more,
+    ],
+  });
+  const names = (on: Card) => [
+    ...new Set(
+      [...on.shadowRoot!.querySelectorAll('.lane-header .lane-name')].map((name) => text(name)),
+    ),
+  ];
+  const drawn = (on: Card) => text(on.shadowRoot!.querySelector('.content-container')) ?? '';
+  const counted = (on: Card) =>
+    ViewConfig.laneFit((on as unknown as { _fitConfig: Types.Config })._fitConfig, view)?.count;
+
+  it('stays for the lists of a profile they do see, which the width counts', async () => {
+    const at = home();
+    const on = await mount(card({ lane: 'ben' }), at);
+    at.fake.push(CHORES, [pushed('due', 'Water plants', { due: '2026-11-21' })]);
+    await settle([on]);
+    expect(names(on)).toEqual(['Mia', 'Anna']);
+    expect(drawn(on)).toContain('Water plants');
+    expect(counted(on)).toBe(2);
+
+    // Ben's calendar shown, the lane is his, where it was.
+    on.hass = { ...at.hass, user: { id: 'u-ben' } } as unknown as Types.Hass;
+    await settle([on]);
+    expect(names(on)).toEqual(['Ben', 'Mia']);
+    expect(drawn(on)).toContain('Water plants');
+    expect(counted(on)).toBe(2);
+    on.hass = { ...at.hass } as unknown as Types.Hass;
+    await settle([on]);
+    expect(names(on)).toEqual(['Mia', 'Anna']);
+    expect(drawn(on)).toContain('Water plants');
+  });
+
+  it('goes where they see no list of it either', async () => {
+    const at = home();
+    const visibility = [{ condition: 'user', users: ['u-ben'] }];
+    const on = await mount(card({ lane: 'ben', visibility }), at);
+    at.fake.push(CHORES, [pushed('due', 'Water plants', { due: '2026-11-21' })]);
+    await settle([on]);
+    expect(names(on)).not.toContain('Anna');
+    expect(names(on)).not.toContain('Ben');
+    expect(drawn(on)).not.toContain('Water plants');
   });
 });

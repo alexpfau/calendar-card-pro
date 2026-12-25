@@ -799,7 +799,11 @@ function composedForm(editor: EditorElement, control: Element): FormElement {
         const { data, field } = composedFieldOf(editor, control);
         const name = field.node.name;
         if (kind === 'chips') {
-          const checked = control.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+          // Read off each radio: happy-dom keeps what a `:checked` query found once, whatever is
+          // checked since.
+          const checked = [
+            ...control.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+          ].find((radio) => radio.checked);
           return withValue({}, field.dataPath, name, checked?.value);
         }
         if (kind === 'layouts') {
@@ -2781,6 +2785,12 @@ export function pagesOf(
   if (config === undefined) return undefined;
   const pages = { ...toWorking(config) };
   delete pages._layouts;
+  // The lines Agenda's modes share, which its page of all of them edits.
+  if (Helpers.isConfigBlock(config.agenda)) {
+    const shared: Record<string, unknown> = { ...config.agenda };
+    for (const key of ['mode', 'modes', 'list', 'summary', 'day_cards']) delete shared[key];
+    if (Object.keys(shared).length > 0) pages.agenda = shared;
+  }
   if (Helpers.isConfigBlock(pages.overlay)) {
     const overlay = { ...pages.overlay };
     delete overlay._layouts;

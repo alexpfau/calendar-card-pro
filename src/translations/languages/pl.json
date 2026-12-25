@@ -97,6 +97,7 @@
   "hideAll": "Ukryj wszystkie",
   "filterScope": "Ukrywa kalendarze we wszystkich układach na tym urządzeniu.",
   "filterScopeLists": "Ukrywa kalendarze i listy zadań we wszystkich układach na tym urządzeniu.",
+  "filterScopeFullSize": "Tylko w tym oknie. Zamknięcie pełnego rozmiaru odrzuca te wybory.",
   "calendarsHidden": "Filtr ukrywa wszystkie kalendarze.",
   "filterProfiles": "Profile",
   "filterSources": "{name}: kalendarze i listy",
@@ -124,7 +125,6 @@
   "datePickerNext": "Dalej",
   "datePickerCancel": "Anuluj",
   "tapDate": "Dotknij daty, aby zobaczyć jej wydarzenia",
-  "nextDay": "Dalej: {day}",
   "backToMonth": "Wróć do kalendarza",
   "dayList": "Dni",
   "endedCount": "w tym zakończone: {count}",
@@ -137,5 +137,7 @@
   "comingNext": "Potem",
   "upNext": "Następne",
   "moreNow": "+{count} teraz",
-  "calendarUnavailable": "niedostępne: {name}"
+  "calendarUnavailable": "niedostępne: {name}",
+  "laneUnavailable": "Niedostępne",
+  "laneUnavailableSpoken": "kalendarz niedostępny"
 }

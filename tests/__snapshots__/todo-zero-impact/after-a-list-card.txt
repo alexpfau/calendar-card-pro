@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 223781 4dba3666322cf0ef
+      #adopted 224310 e0080f91a02a955e
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "

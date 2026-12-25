@@ -89,6 +89,7 @@
   "hideAll": "Tümünü gizle",
   "filterScope": "Bu cihazdaki tüm düzenlerde takvimleri gizler.",
   "filterScopeLists": "Bu cihazdaki tüm düzenlerde takvimleri ve yapılacaklar listelerini gizler.",
+  "filterScopeFullSize": "Yalnızca bu pencerede. Tam boyut kapatılınca bu seçimler silinir.",
   "calendarsHidden": "Filtre tüm takvimleri gizliyor.",
   "filterProfiles": "Profiller",
   "filterSources": "{name}: takvimler ve listeler",
@@ -116,7 +117,6 @@
   "datePickerNext": "Sonraki",
   "datePickerCancel": "İptal",
   "tapDate": "Etkinliklerini görmek için bir tarihe dokunun",
-  "nextDay": "Sonraki: {day}",
   "backToMonth": "Takvime dön",
   "dayList": "Günler",
   "endedCount": "biten: {count}",
@@ -129,5 +129,7 @@
   "comingNext": "Sırada",
   "upNext": "Sırada",
   "moreNow": "+{count} şimdi",
-  "calendarUnavailable": "kullanım dışı: {name}"
+  "calendarUnavailable": "kullanım dışı: {name}",
+  "laneUnavailable": "Kullanım dışı",
+  "laneUnavailableSpoken": "takvim kullanım dışı"
 }

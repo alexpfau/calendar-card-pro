@@ -62,15 +62,20 @@ export const CHANGED_DEFAULTS = {
     title: 'Grid’s lanes are at least 56 px wide where v7.3 draws none',
     expects({ where, what, layout, option }, context) {
       if (what !== 'option' || layout !== 'grid' || option !== 'min_lane_width') return undefined;
-      // A Grid that draws lanes keeps v7's 40 px, and so does a line for the width: the nearest one
-      // that isn't blank, where the card can use it.
+      // A Grid that draws lanes keeps v7's 40 px, and so does a line for the width the card can use,
+      // or the 40 px written over one where a nearer line is none.
       if (context.was[where].options.grid.lanes === true) return undefined;
-      const blocks =
-        where === 'full' ? [context.profiles.overlay, context.profiles] : [context.profiles];
-      const line = blocks
-        .flatMap((block) => [block?.[BLOCK.grid]?.[option], block?.[option]])
-        .find((value) => value !== undefined && value !== null && value !== '');
-      const written = context.oracle.validNumber(line, Number.MIN_VALUE) !== undefined;
+      const usable = (line) => context.oracle.validNumber(line, Number.MIN_VALUE) !== undefined;
+      const inGrid = (block) => block?.[BLOCK.grid]?.[option];
+      const forAll = (block) => block?.[option];
+      const { overlay, ...card } = context.profiles;
+      // A width in quotes is none to v7 and one to v8, so 40 px are written for the card's Grid.
+      const isKept = typeof forAll(card) === 'string' && usable(forAll(card));
+      const written = [inGrid, forAll].some((read) => {
+        const own = where === 'full' ? read(overlay) : undefined;
+        // `null` in `overlay` takes the card's line in the same place away.
+        return own !== null && (usable(own) || usable(read(card)) || (read === inGrid && isKept));
+      });
       return written ? undefined : 56;
     },
   },

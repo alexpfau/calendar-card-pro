@@ -186,6 +186,35 @@ export function inClosedDialog(element: Element): boolean {
   return false;
 }
 
+/**
+ * The checkbox focus is on, if any, for `handOnRing` to know it went.
+ *
+ * @param target - What took focus
+ * @returns The checkbox
+ */
+export const ringIn = (target: HTMLElement): HTMLElement | undefined =>
+  target.matches('input.todo-ring') ? target : undefined;
+
+/**
+ * Moves the focus a checkbox lost by leaving a row that stays, as its list turned read-only, to the
+ * row's details button. Not where focus has a place of its own by then.
+ *
+ * @param memo - What had focus last, and its checkbox, if any (`ringIn`), let go of once it went
+ * @param row - Its row as drawn now
+ * @param home - What holds focus where nothing in it does: the card's own target, or the panel
+ */
+export function handOnRing(
+  memo: { ring?: HTMLElement } | undefined,
+  row: Element | null,
+  home: Element,
+): void {
+  if (!memo?.ring || memo.ring.isConnected) return;
+  memo.ring = undefined;
+  const active = deepActive();
+  const lost = !active || active === document.body || active === home || inClosedDialog(active);
+  if (lost) row?.querySelector<HTMLElement>('.todo-body')?.focus({ preventScroll: true });
+}
+
 //-----------------------------------------------------------------------------
 // THE LEDGER
 //-----------------------------------------------------------------------------

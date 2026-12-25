@@ -784,6 +784,18 @@ describe('what comes in and what stays out', () => {
   });
 });
 
+describe('the calendar filter inside', () => {
+  const scope = (card: CardUnderTest) =>
+    card.shadowRoot!.querySelector('.legend-menu-scope')?.textContent;
+
+  it('says that it ends with full size, which the card’s own doesn’t', async () => {
+    const card = await mount();
+    const opened = await open(card);
+    expect(scope(opened)).toBe('In this dialog only. Closing full size discards these choices.');
+    expect(scope(card)).toBe('Hides calendars in every layout, on this device.');
+  });
+});
+
 describe('the press that opened it', () => {
   /** A press by `pointerType` on what holds `summary`, or on `ha-card` itself for none. */
   const press = (

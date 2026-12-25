@@ -89,6 +89,7 @@
   "hideAll": "Sakrij sve",
   "filterScope": "Skriva kalendare u svim rasporedima na ovom uređaju.",
   "filterScopeLists": "Skriva kalendare i liste obaveza u svim rasporedima na ovom uređaju.",
+  "filterScopeFullSize": "Samo u ovom prozoru. Zatvaranjem pune veličine ovi izbori se odbacuju.",
   "calendarsHidden": "Filter skriva sve kalendare.",
   "filterProfiles": "Profili",
   "filterSources": "{name}: kalendari i liste",
@@ -116,7 +117,6 @@
   "datePickerNext": "Sledeće",
   "datePickerCancel": "Otkaži",
   "tapDate": "Dodirnite datum da vidite njegove događaje",
-  "nextDay": "Dalje: {day}",
   "backToMonth": "Nazad na kalendar",
   "dayList": "Dani",
   "endedCount": "od toga završeno: {count}",
@@ -129,5 +129,7 @@
   "comingNext": "Sledi",
   "upNext": "Sledi",
   "moreNow": "+{count} sada",
-  "calendarUnavailable": "nedostupno: {name}"
+  "calendarUnavailable": "nedostupno: {name}",
+  "laneUnavailable": "Nedostupno",
+  "laneUnavailableSpoken": "kalendar nedostupan"
 }

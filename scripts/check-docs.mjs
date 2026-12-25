@@ -2627,6 +2627,9 @@ function readEnumOptions() {
   // An option of the `overlay:` block's own, beside the card's options it takes: its row is checked
   // against its own type, not against a same-named option elsewhere (`toolbar → size`).
   if (aliases.has('OverlaySize')) out.set('overlay → size', aliases.get('OverlaySize'));
+  // `narrow:` is v8's alone and names v8's layouts, not the views the card's `view` is typed as.
+  // Year joins them once the card draws it.
+  out.set('narrow → view', ['agenda', 'time_grid', 'month', 'todos']);
   assertFound(out, 'enumerated options', TYPES_TS);
   return out;
 }

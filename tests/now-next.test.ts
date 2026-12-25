@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
-import * as EventUtils from '../src/utils/events';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -109,11 +108,11 @@ describe('Now & Next', () => {
       ]);
       expect(lines(card)?.[0]).toBe('Now: Client call until 10:15');
       await pass(card, 16);
-      expect(lines(card)).toEqual(['Now: free until 10:30', 'Next: 10:30 Lunch']);
+      expect(lines(card)).toEqual(['Next: 10:30 Lunch']);
       await pass(card, 15);
       expect(lines(card)).toEqual(['Now: Lunch until 10:45', 'Next: Tomorrow 8:00 School']);
       await pass(card, 15);
-      expect(lines(card)).toEqual(['Now: free today', 'Next: Tomorrow 8:00 School']);
+      expect(lines(card)).toEqual(['Next: Tomorrow 8:00 School']);
     },
   );
 
@@ -123,11 +122,11 @@ describe('Now & Next', () => {
       [16, 10 + 5 * second, 10 + 40 * second, 'Doorbell'],
       DAY[1],
     ]);
-    expect(lines(card)?.[0]).toBe('Now: free until 10:00');
+    expect(lines(card)).toEqual(['Next: 10:00 Doorbell']);
     await pass(card, 10 / 60);
     expect(lines(card)?.[0]).toBe('Now: Doorbell until 10:00');
     await pass(card, 32 / 60);
-    expect(lines(card)).toEqual(['Now: free until 12:30', 'Next: 12:30 Lunch']);
+    expect(lines(card)).toEqual(['Next: 12:30 Lunch']);
   });
 
   describe('keeps the focus', () => {
@@ -196,7 +195,7 @@ describe('Now & Next', () => {
       const card = await mount({}, [[16, 9, 10.25, 'Client call']]);
       stops(card)[0].focus();
       await pass(card, 16);
-      expect(lines(card)).toEqual(['Now: free today']);
+      expect(lines(card)).toBeNull();
       expect(focused(card)?.localName).toBe('ha-card');
     });
   });
@@ -322,6 +321,21 @@ describe('Now & Next', () => {
       expect(oneLine(card)).toBe('');
     });
 
+    it('has Next, alone, under its word where both don’t fit beside each other', async () => {
+      let below = 0;
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.now-next dd') ? below : 0;
+      });
+      const card = await mount({}, [DAY[1]]);
+      const line = strip(card).querySelector('.now-next-line')!;
+      expect(line.hasAttribute('data-above')).toBe(false);
+      below = 32;
+      await at(card, 300);
+      expect(line.hasAttribute('data-above')).toBe(true);
+    });
+
     it('has nothing to join where only one of them is said', async () => {
       const card = await mount({}, [DAY[0]]);
       expect(await at(card, 5000)).toBeNull();
@@ -358,11 +372,25 @@ describe('Now & Next', () => {
     expect(card.dialogs()[0].title).toBe('Monday, March 16, 2026');
   });
 
-  it('has nothing to come where no more is loaded', async () => {
+  it('has nothing to come where no more is loaded, and is gone once nothing is on either', async () => {
     const card = await mount({}, [DAY[0]]);
     expect(lines(card)).toEqual(['Now: Client call until 11:00']);
     await pass(card, 61);
-    expect(lines(card)).toEqual(['Now: free today']);
+    expect(lines(card)).toBeNull();
+  });
+
+  it('says what comes next in a word of its own where nothing is on', async () => {
+    const card = await mount({ language: 'de' }, [
+      [16, 10.5, 10.75, 'Mittagessen'],
+      [17, 8, 9, 'Schule'],
+    ]);
+    expect(lines(card)).toEqual(['Als Nächstes: 10:30 Mittagessen']);
+    const spoken = card.root.querySelector('.now-next .event')?.getAttribute('aria-label');
+    expect(spoken?.replace(MARKS, '')).toMatch(/^Als Nächstes, 10:30/);
+    await pass(card, 31);
+    expect(lines(card)).toEqual(['Jetzt: Mittagessen bis 10:45', 'Danach: Morgen 8:00 Schule']);
+    await pass(card, 15);
+    expect(lines(card)).toEqual(['Als Nächstes: Morgen 8:00 Schule']);
   });
 
   it('opens an event as a press on it does elsewhere, and is plain text where none does', async () => {
@@ -390,58 +418,38 @@ describe('Now & Next', () => {
     const entities = ['calendar.anna', 'calendar.ben', 'calendar.family', 'calendar.bins'];
     const later: DayEvents = [DAY[1]];
 
-    it('never says free, and names who is missing', async () => {
+    it('names it after what comes next while nothing is on', async () => {
       const card = await mount({ entities }, later);
-      expect(lines(card)?.[0]).toBe('Now: free until 12:30');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch']);
       await fail(card, 'calendar.ben');
-      expect(lines(card)).toEqual(['Now: Ben unavailable', 'Next: 12:30 Lunch']);
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben unavailable']);
       await fail(card, 'calendar.ben', 'calendar.family');
-      expect(lines(card)?.[0]).toBe('Now: Ben, Family unavailable');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben, Family unavailable']);
       await fail(card, 'calendar.ben', 'calendar.family', 'calendar.bins');
-      expect(lines(card)?.[0]).toBe('Now: Ben, Family +1 unavailable');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch | Ben, Family +1 unavailable']);
     });
 
-    it('says nothing of a free moment while one has yet to answer', async () => {
-      const config = { entities: entities.slice(0, 2) };
-      const { hass } = (await mount(config, later)).element;
-      const answer = hass.callApi;
-      let slow: () => void = () => undefined;
-      const held = new Promise<never[]>((resolve) => {
-        slow = () => resolve([]);
-      });
-      EventUtils.clearPageStore();
-      localStorage.clear();
-      const element = document.createElement('calendar-card-pro-dev') as Card['element'];
-      element.setConfig({ view: 'list', now_next: true, ...config });
-      element.hass = {
-        ...hass,
-        callApi: (method: string, path: string) =>
-          path.includes('ben') ? held : answer(method, path),
-      };
-      document.body.append(element);
-      const said = async () => {
-        await vi.advanceTimersByTimeAsync(100);
-        await element.updateComplete;
-        return lines({ root: element.shadowRoot } as Card);
-      };
-      expect(await said()).toEqual(['Next: 12:30 Lunch']);
-      slow();
-      expect(await said()).toEqual(['Now: free until 12:30', 'Next: 12:30 Lunch']);
+    it('leaves naming it to the card’s notice where nothing is to come', async () => {
+      const card = await mount({ entities }, []);
+      await fail(card, 'calendar.ben');
+      expect(lines(card)).toBeNull();
+      expect(card.root.querySelector('.fetch-error')?.textContent).toContain('Ben');
     });
 
-    it('still says what is on', async () => {
+    it('names only what is on while something is', async () => {
       const card = await mount({ entities: entities.slice(0, 2) });
       await fail(card, 'calendar.ben');
       expect(lines(card)?.[0]).toContain('Client call until 11:00');
+      expect(lines(card)?.[1]).toBe('Next: 12:30 Lunch');
     });
 
-    it('says free of the calendars the filter shows', async () => {
+    it('names none the filter hides', async () => {
       const card = await mount({ entities: entities.slice(0, 2) }, later);
       await fail(card, 'calendar.ben');
       const filter = card.element._calendarFilter;
       filter.toggleCalendar(filter.filterIds[1]);
       await card.settle();
-      expect(lines(card)?.[0]).toBe('Now: free until 12:30');
+      expect(lines(card)).toEqual(['Next: 12:30 Lunch']);
     });
   });
 

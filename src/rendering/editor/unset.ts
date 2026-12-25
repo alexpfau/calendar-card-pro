@@ -160,6 +160,9 @@ export function unsetWord(
       return t('value.no_limit');
     case 'skip_first_events':
       return t('value.none');
+    // Return After: without minutes, nothing returns.
+    case 'minutes':
+      return t('summary.off');
     case 'sidebar_width':
       return t('todos.sidebar.option.auto.label');
     // The sidebar's sizes, left empty, are the density's (backlog item 605).

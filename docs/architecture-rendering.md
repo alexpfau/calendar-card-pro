@@ -82,10 +82,25 @@ the warning names a fault to fix.
   updates nothing. A small month reads the Day List's lines, whichever mode it stands in for
   (`ViewConfig.smallMonthConfig`), on the weeks that mode shows.
 - **`month-days.ts`** is the Day List beside the weeks (`MonthController.listsBeside`), which runs
-  through every day of the page. The list leads: a reader's scroll makes the day at its top the
-  selected one, and only a day chosen, a page turned or a change above that day moves the list. A day
-  read is marked on the weeks' cells directly, by places measured once per layout, and the card draws again, at rest, only where the home
-  button has to change, so scrolling renders nothing.
+  on without an end. The list leads: a reader's scroll makes the day at its top the selected one, and
+  only a day chosen or a page turned moves the list. A day read is marked on the weeks' cells
+  directly, by places measured once per layout. Days added, filled or taken away above the reader
+  take their height from an empty lead over the first day (`LEAD_PX`), so nothing on screen moves and
+  no script scrolls the list, which would stop a finger's momentum. A fling into the lead reads the day
+  that far back, which is drawn right there; at rest the lead is made as tall as it was.
+- **`month-run.ts`** is what that list and its weeks have in common: which weeks are in view and
+  drawn, and which three months the list holds. How the weeks follow the day read is decided from
+  numbers alone in `utils/month-follow.ts`, where every number of the rule is (`FOLLOW`).
+  `month-track.ts` is the weeks' box, years of weeks of one height with 20 of them drawn, those out of view hidden from
+  a screen reader (`veilWeeks`): a move sets
+  its scroll position once, on a whole week, and slides the weeks there. It snaps by no CSS, since the
+  weeks drawn are exchanged under what the browser snapped to. `months-held.ts` loads the months
+  beside the page as the pages they are, from the page store, follows them live, and drops them with
+  the list. Two are on their way at most, however fast the reader goes, and one more for the month
+  rested on. Each day is drawn from one load, so nothing two loads hold is drawn twice. The card draws
+  as another month is read and as one's events come. At rest the month read becomes the card's page
+  (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
+  Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a
@@ -335,6 +350,13 @@ layout engine.
   divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
   lanes as their columns in place of the days, an event several lanes hold spans neighbors
   (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).
+  A lane whose every calendar failed says so in its header, through `LanesController.tellFailures`
+  and `Render.renderLaneFailure` in List and Columns alike, and the notice at the card's foot leaves
+  out what a lane told (`toldInLanes`). A header drawn once more, over Day Cards' second row, says it
+  without the status, so a screen reader is told once. The name is the heading profile's
+  (`headingProfile` in `lanes.ts`), never one the viewer's conditions hide (`isHiddenProfile`).
+  Where another profile's calendar is what failed there (`LaneHead.holdsOthers`), the notice stays at
+  the foot, which names the calendar.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column
@@ -418,8 +440,10 @@ draws them.
   name what the days below draw, duplicates and private titles included. The later days are asked
   only once today has nothing left to begin. An event `Dates.reachesFullDay` calls a full day, asked
   of the whole event rather than of one day's part, is never on.
-- **"Free" needs every calendar.** With one that failed, Now names it; while one has yet to answer
-  (`_pagePartial`), Now says nothing.
+- **Now is drawn only while something is on.** Otherwise Next stands alone, with a word of its own
+  (`upNext`) where the language's `comingNext` says "after that", and names a calendar that failed
+  after its event, as that one may hold what is on. With nothing to come either, nothing is drawn, and
+  the failure is the card's notice's to say.
 - **`rendering/now-next.ts` draws them from the card's configuration**, not the view's, so they keep
   their size and colors as the layout changes.
 - **Their size is CSS alone**: container units against the lines' own width, between 1.2 times the

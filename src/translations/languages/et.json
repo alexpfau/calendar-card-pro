@@ -110,6 +110,7 @@
   "hideAll": "Peida kõik",
   "filterScope": "Peidab kalendreid kõigis paigutustes selles seadmes.",
   "filterScopeLists": "Peidab kalendreid ja ülesannete loendeid kõigis paigutustes selles seadmes.",
+  "filterScopeFullSize": "Ainult selles aknas. Täissuuruse sulgemisel need valikud kaovad.",
   "calendarsHidden": "Filter peidab kõik kalendrid.",
   "filterProfiles": "Profiilid",
   "filterSources": "{name}: kalendrid ja loendid",
@@ -137,7 +138,6 @@
   "datePickerNext": "Järgmine",
   "datePickerCancel": "Loobu",
   "tapDate": "Puuduta kuupäeva, et näha selle sündmusi",
-  "nextDay": "Järgmine: {day}",
   "backToMonth": "Tagasi kalendrisse",
   "dayList": "Päevad",
   "endedCount": "neist lõppenud: {count}",
@@ -150,5 +150,7 @@
   "comingNext": "Järgmine",
   "upNext": "Järgmine",
   "moreNow": "+{count} nüüd",
-  "calendarUnavailable": "{name} pole saadaval"
+  "calendarUnavailable": "{name} pole saadaval",
+  "laneUnavailable": "Pole saadaval",
+  "laneUnavailableSpoken": "kalender pole saadaval"
 }

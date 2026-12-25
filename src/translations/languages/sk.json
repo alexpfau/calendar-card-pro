@@ -89,6 +89,7 @@
   "hideAll": "Skryť všetky",
   "filterScope": "Skrýva kalendáre vo všetkých rozloženiach na tomto zariadení.",
   "filterScopeLists": "Skrýva kalendáre a zoznamy úloh vo všetkých rozloženiach na tomto zariadení.",
+  "filterScopeFullSize": "Len v tomto okne. Zatvorením plnej veľkosti sa tieto voľby zahodia.",
   "calendarsHidden": "Filter skrýva všetky kalendáre.",
   "filterProfiles": "Profily",
   "filterSources": "{name}: kalendáre a zoznamy",
@@ -116,7 +117,6 @@
   "datePickerNext": "Nasledujúci",
   "datePickerCancel": "Zrušiť",
   "tapDate": "Klepnutím na dátum zobrazíte jeho udalosti",
-  "nextDay": "Ďalej: {day}",
   "backToMonth": "Späť do kalendára",
   "dayList": "Dni",
   "endedCount": "z toho skončilo: {count}",
@@ -129,5 +129,7 @@
   "comingNext": "Potom",
   "upNext": "Nasleduje",
   "moreNow": "+{count} teraz",
-  "calendarUnavailable": "nedostupné: {name}"
+  "calendarUnavailable": "nedostupné: {name}",
+  "laneUnavailable": "Nedostupné",
+  "laneUnavailableSpoken": "kalendár nedostupný"
 }

@@ -59,7 +59,9 @@ profiles:
 - A profile hidden by the [calendar filter](/features/header-toolbar#showing-hiding-calendars)
   takes its lane with it, and the other lanes widen. A profile its
   [visibility conditions](/features/people#who-sees-a-profile) hide takes its lane with it too,
-  for the people who do not see it.
+  for the people who do not see it. Where others share its lane, the lane stays for them, under the
+  name and avatar of the first of those they see. A lane with a name of its own, such as `lane: Kids`,
+  goes once they see none of its calendars, with the to-dos in it.
 
 :::
 
@@ -174,6 +176,8 @@ lane_separator_color: '#03a9f440'
   [progress bar](/features/event-content#progress-bar-display) each take a row of their own,
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
   column view.
+- A lane whose calendar [couldn't be loaded](/features/performance#when-a-calendar-fails-to-load) says
+  "Unavailable" beside its name, with a **Retry** button.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
   between its slices.
 

@@ -28,12 +28,16 @@ interface Card extends HTMLElement {
   hass: unknown;
   preview: boolean;
   events: ReadonlyArray<{ readonly summary?: string; readonly _source?: object }>;
-  readonly _calendarFilter: { _hideCalendars(next: ReadonlySet<string>, message: string): void };
+  readonly _calendarFilter: {
+    readonly activeChipChoices: Iterable<string>;
+    _hideCalendars(next: ReadonlySet<string>, message: string): void;
+  };
   readonly updateComplete: Promise<boolean>;
   _openTodoPopover(session: unknown, anchor?: Element): void;
   _openPopover(params: Record<string, unknown>): void;
   _openTodoPeek(peek: unknown, anchor: HTMLElement): void;
   _openDayPanel(day: Date, anchor: HTMLElement): void;
+  _openOverlay(): void;
   readonly _dayPanelOrigin: { readonly anchor: Element } | null;
 }
 
@@ -319,6 +323,20 @@ describe('a press before the file is there', () => {
       await arrive();
       expect(shown).toEqual([]);
     });
+  });
+
+  it('opens full size with the calendars the filter hides by then, not at the press', async () => {
+    // What another test hid is remembered for this card.
+    localStorage.clear();
+    const card = await mount({ toolbar: { show: true, legend: 'chips' } });
+    expect([...card._calendarFilter.activeChipChoices]).toEqual([]);
+    card._openOverlay();
+    card._calendarFilter._hideCalendars(new Set(['profile:anna']), '');
+    await arrive();
+    expect([shown, opened]).toEqual([
+      [OVERLAY_TAG],
+      expect.objectContaining({ hidden: ['profile:anna'] }),
+    ]);
   });
 
   it('lets go of what it held where it never opens', async () => {

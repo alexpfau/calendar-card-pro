@@ -97,6 +97,7 @@
   "hideAll": "Alle ausblenden",
   "filterScope": "Blendet Kalender auf diesem Gerät in allen Layouts aus.",
   "filterScopeLists": "Blendet Kalender und To-do-Listen auf diesem Gerät in allen Layouts aus.",
+  "filterScopeFullSize": "Nur in diesem Fenster. Beim Schließen der vollen Größe wird diese Auswahl verworfen.",
   "calendarsHidden": "Alle Kalender sind durch den Filter ausgeblendet.",
   "filterProfiles": "Profile",
   "filterSources": "{name}: Kalender und Listen",
@@ -124,7 +125,6 @@
   "datePickerNext": "Weiter",
   "datePickerCancel": "Abbrechen",
   "tapDate": "Tippe auf ein Datum, um seine Termine zu sehen",
-  "nextDay": "Weiter: {day}",
   "backToMonth": "Zurück zum Kalender",
   "dayList": "Tage",
   "endedCount": "davon beendet: {count}",
@@ -137,5 +137,7 @@
   "comingNext": "Danach",
   "upNext": "Als Nächstes",
   "moreNow": "+{count} jetzt",
-  "calendarUnavailable": "{name} nicht verfügbar"
+  "calendarUnavailable": "{name} nicht verfügbar",
+  "laneUnavailable": "Nicht verfügbar",
+  "laneUnavailableSpoken": "Kalender nicht verfügbar"
 }

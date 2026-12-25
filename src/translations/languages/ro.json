@@ -89,6 +89,7 @@
   "hideAll": "Ascunde toate",
   "filterScope": "Ascunde calendare în toate aspectele, pe acest dispozitiv.",
   "filterScopeLists": "Ascunde calendare și liste de sarcini în toate aspectele, pe acest dispozitiv.",
+  "filterScopeFullSize": "Doar în această fereastră. La închiderea dimensiunii complete, aceste alegeri se pierd.",
   "calendarsHidden": "Filtrul ascunde toate calendarele.",
   "filterProfiles": "Profiluri",
   "filterSources": "{name}: calendare și liste",
@@ -116,7 +117,6 @@
   "datePickerNext": "Înainte",
   "datePickerCancel": "Anulați",
   "tapDate": "Atinge o dată pentru a-i vedea evenimentele",
-  "nextDay": "Urmează: {day}",
   "backToMonth": "Înapoi la calendar",
   "dayList": "Zile",
   "endedCount": "dintre care încheiate: {count}",
@@ -129,5 +129,7 @@
   "comingNext": "Urmează",
   "upNext": "Urmează",
   "moreNow": "+{count} acum",
-  "calendarUnavailable": "indisponibil: {name}"
+  "calendarUnavailable": "indisponibil: {name}",
+  "laneUnavailable": "Indisponibil",
+  "laneUnavailableSpoken": "calendar indisponibil"
 }

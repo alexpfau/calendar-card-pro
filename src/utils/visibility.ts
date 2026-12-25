@@ -236,17 +236,7 @@ function judge(condition: unknown, context: VisibilityContext): boolean | undefi
   const type = condition.condition;
   if (typeof type !== 'string') return undefined;
 
-  if (LOGICAL.has(type)) {
-    // No `conditions` at all holds, as in Home Assistant.
-    if (condition.conditions === undefined) return true;
-    const values = (asList(condition.conditions) ?? [])
-      .filter((child) => !isDisabled(child))
-      .map((child) => judge(child, context));
-    if (type === 'or') return anyOf(values);
-    const all = allOf(values);
-    // Home Assistant's `not` is not(all of them).
-    return type === 'not' ? (all === undefined ? undefined : !all) : all;
-  }
+  if (LOGICAL.has(type)) return judgeGroup(condition, (child) => judge(child, context));
 
   if (!JUDGED.has(type)) return undefined;
   if (needsCore(condition)) return undefined;
@@ -270,6 +260,46 @@ function judge(condition: unknown, context: VisibilityContext): boolean | undefi
     default:
       return judgeState(condition, context);
   }
+}
+
+/**
+ * An `and`, an `or` or a `not`.
+ *
+ * @param condition - The group
+ * @param judgeChild - Judges one of its conditions
+ * @returns True, false, or undefined where the card cannot tell
+ */
+function judgeGroup(
+  condition: VisibilityCondition,
+  judgeChild: (child: unknown) => boolean | undefined,
+): boolean | undefined {
+  // No `conditions` at all holds, as in Home Assistant.
+  if (condition.conditions === undefined) return true;
+  const values = (asList(condition.conditions) ?? [])
+    .filter((child) => !isDisabled(child))
+    .map(judgeChild);
+  if (condition.condition === 'or') return anyOf(values);
+  const all = allOf(values);
+  // Home Assistant's `not` is not(all of them).
+  return condition.condition === 'not' ? (all === undefined ? undefined : !all) : all;
+}
+
+/**
+ * Whether a list of conditions holds wherever and whenever it is judged, since every one of them is
+ * disabled or an empty group: it reads as a restriction and is none.
+ *
+ * @param conditions - The conditions as written
+ * @returns `true` for a list that restricts nothing
+ */
+export function restrictsNothing(conditions: ReadonlyArray<unknown>): boolean {
+  const fold = (condition: unknown): boolean | undefined => {
+    if (!isRecord(condition)) return undefined;
+    if ('enabled' in condition && typeof condition.enabled !== 'boolean') return undefined;
+    // A card has no column count to compare, as `judge` says.
+    if (condition.condition === 'view_columns') return true;
+    return LOGICAL.has(condition.condition as string) ? judgeGroup(condition, fold) : undefined;
+  };
+  return allOf(conditions.filter((each) => !isDisabled(each)).map(fold)) === true;
 }
 
 function judgeUser(condition: VisibilityCondition, context: VisibilityContext): boolean {

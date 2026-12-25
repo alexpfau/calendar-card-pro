@@ -89,6 +89,7 @@
   "hideAll": "Ẩn tất cả",
   "filterScope": "Ẩn lịch trong mọi bố cục, trên thiết bị này.",
   "filterScopeLists": "Ẩn lịch và danh sách việc cần làm trong mọi bố cục, trên thiết bị này.",
+  "filterScopeFullSize": "Chỉ trong cửa sổ này. Đóng kích thước đầy đủ sẽ bỏ các lựa chọn này.",
   "calendarsHidden": "Bộ lọc đang ẩn mọi lịch.",
   "filterProfiles": "Hồ sơ",
   "filterSources": "{name}: lịch và danh sách",
@@ -116,7 +117,6 @@
   "datePickerNext": "Sau",
   "datePickerCancel": "Hủy",
   "tapDate": "Chạm vào một ngày để xem sự kiện",
-  "nextDay": "Tiếp theo: {day}",
   "backToMonth": "Quay lại lịch",
   "dayList": "Ngày",
   "endedCount": "trong đó đã kết thúc: {count}",
@@ -129,5 +129,7 @@
   "comingNext": "Tiếp theo",
   "upNext": "Tiếp theo",
   "moreNow": "+{count} bây giờ",
-  "calendarUnavailable": "{name} không có sẵn"
+  "calendarUnavailable": "{name} không có sẵn",
+  "laneUnavailable": "Không có sẵn",
+  "laneUnavailableSpoken": "lịch không có sẵn"
 }

@@ -89,6 +89,7 @@
   "hideAll": "모두 숨기기",
   "filterScope": "이 기기의 모든 레이아웃에서 캘린더를 숨깁니다.",
   "filterScopeLists": "이 기기의 모든 레이아웃에서 캘린더와 할 일 목록을 숨깁니다.",
+  "filterScopeFullSize": "이 창에서만 적용됩니다. 크게 보기를 닫으면 이 선택은 사라집니다.",
   "calendarsHidden": "필터로 인해 모든 캘린더가 숨겨져 있습니다.",
   "filterProfiles": "프로필",
   "filterSources": "{name}: 캘린더 및 목록",
@@ -116,7 +117,6 @@
   "datePickerNext": "다음",
   "datePickerCancel": "취소",
   "tapDate": "날짜를 누르면 일정이 표시됩니다",
-  "nextDay": "다음: {day}",
   "backToMonth": "달력으로 돌아가기",
   "dayList": "날짜",
   "endedCount": "그중 종료 {count}개",
@@ -129,5 +129,7 @@
   "comingNext": "다음",
   "upNext": "다음",
   "moreNow": "지금 +{count}개",
-  "calendarUnavailable": "{name} 사용할 수 없음"
+  "calendarUnavailable": "{name} 사용할 수 없음",
+  "laneUnavailable": "사용할 수 없음",
+  "laneUnavailableSpoken": "캘린더를 사용할 수 없음"
 }

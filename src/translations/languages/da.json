@@ -89,6 +89,7 @@
   "hideAll": "Skjul alle",
   "filterScope": "Skjuler kalendere i alle layouts på denne enhed.",
   "filterScopeLists": "Skjuler kalendere og opgavelister i alle layouts på denne enhed.",
+  "filterScopeFullSize": "Kun i dette vindue. Når fuld størrelse lukkes, kasseres disse valg.",
   "calendarsHidden": "Alle kalendere er skjult af filteret.",
   "filterProfiles": "Profiler",
   "filterSources": "{name}: kalendere og lister",
@@ -116,7 +117,6 @@
   "datePickerNext": "Næste",
   "datePickerCancel": "Annuller",
   "tapDate": "Tryk på en dato for at se dens begivenheder",
-  "nextDay": "Næste: {day}",
   "backToMonth": "Tilbage til kalenderen",
   "dayList": "Dage",
   "endedCount": "heraf afsluttet: {count}",
@@ -129,5 +129,7 @@
   "comingNext": "Næste",
   "upNext": "Næste",
   "moreNow": "+{count} nu",
-  "calendarUnavailable": "utilgængelig: {name}"
+  "calendarUnavailable": "utilgængelig: {name}",
+  "laneUnavailable": "Utilgængelig",
+  "laneUnavailableSpoken": "kalenderen er utilgængelig"
 }

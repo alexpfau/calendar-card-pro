@@ -301,16 +301,13 @@ export function childrenWithConditions(value: unknown): string[] {
   return [...new Set(conditioned.map((child) => child.entity))];
 }
 
-/** Conditions for chips with no calendar or list to carry them. Never used for fetching. */
+/**
+ * Conditions of profiles with no calendar or list to carry them, for their chips and the lanes named
+ * after them. Never used for fetching.
+ */
 export function chipConditions(config: Pick<Types.Config, '_profiles'>): Types.EntityConfig[] {
   return (config._profiles?.profiles ?? [])
-    .filter(
-      (profile) =>
-        profile.visibility &&
-        !profile.calendars.length &&
-        !profile.lists.length &&
-        profile.show_in_legend !== false,
-    )
+    .filter((profile) => profile.visibility && !profile.calendars.length && !profile.lists.length)
     .map((profile) => ({ entity: profileKey(profile.id), visibility: profile.visibility }));
 }
 
@@ -457,6 +454,27 @@ export function isUnnamable(
   const { name, person, calendars, lists } = asSeen(profile, config);
   const holds = profile.calendars.length + profile.lists.length > 0;
   return holds && name === undefined && person === undefined && !calendars.length && !lists.length;
+}
+
+/**
+ * Whether the conditions hide a profile from this viewer, all it holds, so nothing may name it.
+ *
+ * @param profile - The profile
+ * @param config - The card's configuration
+ * @returns True where they see nothing of it
+ */
+export function isHiddenProfile(
+  profile: Types.Profile,
+  config: Pick<Types.Config, '_profiles'>,
+): boolean {
+  const seen = config._profiles && seenOf.get(config._profiles);
+  if (!seen) return false;
+  if (profile.calendars.length + profile.lists.length === 0) {
+    const { id, visibility } = profile;
+    return visibility !== undefined && seen.hides({ entity: profileKey(id), visibility });
+  }
+  const { calendars, lists } = asSeen(profile, config);
+  return calendars.length + lists.length === 0;
 }
 
 /**
