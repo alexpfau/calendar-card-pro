@@ -119,5 +119,10 @@
   "moreLeft": "Còn nữa bên trái",
   "moreRight": "Còn nữa bên phải",
   "dayContinues": "{day} còn tiếp",
-  "listColumns": "Danh sách theo cột"
+  "listColumns": "Danh sách theo cột",
+  "comingNext": "Tiếp theo",
+  "freeUntil": "rảnh đến {time}",
+  "freeToday": "hôm nay rảnh",
+  "moreNow": "+{count} bây giờ",
+  "calendarUnavailable": "{name} không có sẵn"
 }

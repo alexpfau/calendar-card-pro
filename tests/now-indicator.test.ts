@@ -257,7 +257,11 @@ describe('now_color', () => {
     // side only, or added to one side only, fails here.
     const text = Styles.cardStyles.cssText.replace(/\s+/g, ' ');
     const decl = (selector: string, property: string) =>
-      [...text.matchAll(new RegExp(`${selector} \\{ ${property}: ([^;]*);`, 'g'))].map((m) => m[1]);
+      [
+        ...text.matchAll(
+          new RegExp(`${selector}(?:, \\.now-next)? \\{ ${property}: ([^;]*);`, 'g'),
+        ),
+      ].map((m) => m[1]);
     const list = decl('\\.event-now', '--calendar-card-now-ink');
     const grid = decl('\\.grid-container', '--calendar-card-grid-now-ink');
     const swap = (value: string) =>

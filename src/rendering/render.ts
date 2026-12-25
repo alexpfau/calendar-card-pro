@@ -333,6 +333,8 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * place over the heading, or under the title where the card draws no heading
  * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
  * than are in view, which the events area scrolls sideways (`columns-scroll`)
+ * @param nowNext Now & Next above the days (`now-next.ts`), null where the page on screen has
+ * none, and undefined on a card without it, which keeps the header's nodes as they are
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -387,6 +389,7 @@ export function renderMainCardStructure(
   areaPins?: FadeOptions['pins'],
   wayBack?: TemplateResult,
   listColumns?: 'beside' | 'scroll',
+  nowNext?: TemplateResult | typeof nothing | null,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -433,6 +436,9 @@ export function renderMainCardStructure(
   // h1.card-header` still finds it, `.header-container > h1.card-header` only without one.
   const toolbarBlock = Toolbar.renderHeaderToolbar(toolbar, titleBlock);
   const headerClass = toolbarBlock ? 'header-container has-toolbar' : 'header-container';
+  // Last above the days, in the row's own binding: one template whether the lines are drawn or not,
+  // so paging to and from today keeps the header's controls, and focus on them.
+  const above = (row: unknown) => (nowNext === undefined ? row : html`${row}${nowNext}`);
   // Days about to give way to another page's are dimmed until its events arrive. A class
   // only while that is so, so the container reads as it always has otherwise.
   const contentClass = `content-container${contentPending ? ' page-pending' : ''}${unknownEmptyDays ? ' unknown-empty-days' : ''}`;
@@ -486,7 +492,8 @@ export function renderMainCardStructure(
     const titleRow = rows ? undefined : todo.titleRow?.(ownTitle);
     const header =
       rows?.[0] ?? (titleRow ? (wayBack ? html`${titleRow}${wayBack}` : titleRow) : titleBlock);
-    const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
+    const beside = Boolean(todo.sidebar || todo.view);
+    const heading = beside ? nothing : above(rows?.[1] ?? nothing);
     // The days sit flush inside the area, with no text node either side, as a card without lists
     // draws them; Prettier would break the line around them.
     // prettier-ignore
@@ -523,7 +530,7 @@ export function renderMainCardStructure(
           : todo.sidebar
             ? html`<div class="todo-dock">
                 ${todo.sidebar} ${todo.sidebarSeparator ?? nothing}
-                <div class="todo-calendar">${rows?.[1] ?? nothing}${calendar}</div>
+                <div class="todo-calendar">${above(rows?.[1] ?? nothing)}${calendar}</div>
               </div>`
             : calendar
       }
@@ -575,7 +582,7 @@ export function renderMainCardStructure(
       }
 
       <div class=${headerClass}>
-        ${toolbarBlock ?? titleBlock}
+        ${above(toolbarBlock ?? titleBlock)}
       </div>
 
       <div class=${contentClass} tabindex=${scrollStop} ${fades}>${content}</div>

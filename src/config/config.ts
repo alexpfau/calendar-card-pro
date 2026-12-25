@@ -65,6 +65,9 @@ export const DEFAULT_CONFIG: Types.Config = {
   title_font_size: undefined,
   title_color: undefined,
 
+  now_next: false,
+  now_next_font_size: undefined, // 1.5 times event_font_size
+
   background_color: 'var(--ha-card-background)',
   // The theme's primary color, so a calendar nobody colored and the today tile, and through it
   // the week-number pills and the week separators, take a custom theme's accent instead of a
@@ -993,6 +996,7 @@ export const LENGTH_OPTIONS_FOLDED_WHEN_UNUSABLE: ReadonlySet<string> = new Set(
  */
 export const FONT_SIZE_OPTIONS_FOLDED_WHEN_UNUSABLE: ReadonlySet<string> = new Set([
   'title_font_size',
+  'now_next_font_size',
   'week_number_font_size',
   'month_separator_label_font_size',
   'weekday_font_size',
@@ -1488,23 +1492,24 @@ export function validateFoldedLengths(config: Types.Config, prefix = ''): void {
  *
  * Inferring length-ness from the default is right for almost every option and is what
  * keeps this from being a list somebody has to remember to update — but it can only work
- * when the default *is* a pixel length. These six ship something else, so the inference
+ * when the default *is* a pixel length. These seven ship something else, so the inference
  * reads them as ordinary strings and returns every value untouched:
  *
  * | Option                | Ships          | Why it is not a pixel length          |
  * | --------------------- | -------------- | ------------------------------------- |
  * | `title_font_size`     | `undefined`    | unset means "inherit the HA card size" |
+ * | `now_next_font_size`  | `undefined`    | unset means 1.5 times the event font size |
  * | `progress_bar_width`  | `undefined`    | unset means "per placement" — 60px in list view, 80% in column |
  * | `progress_bar_height` | `'0.75em'`     | follows the time font size            |
  * | `height`              | `'auto'`       | a CSS keyword                         |
  * | `max_height`          | `'none'`       | a CSS keyword                         |
  * | `axis_width`          | `'max-content'` | scales with the axis label text       |
  *
- * All six reach CSS where a length is expected, so a bare number breaks them exactly as
+ * All seven reach CSS where a length is expected, so a bare number breaks them exactly as
  * it breaks `day_spacing`: `font-size: var(--calendar-card-font-size-title, …)` given a
  * unitless `24` **substitutes** rather than falling back, so the declaration goes invalid
  * at computed-value time and the title silently drops to its inherited size — worse than
- * never setting the option. Four of the six are free-text fields in the visual editor,
+ * never setting the option. Five of the seven are free-text fields in the visual editor,
  * where typing `24` is the natural thing to do.
  *
  * `today_indicator_position` is deliberately absent. It ships `'15% 50%'`, which is a
@@ -1518,6 +1523,7 @@ export function validateFoldedLengths(config: Types.Config, prefix = ''): void {
  */
 export const LENGTH_OPTIONS_WITHOUT_PIXEL_DEFAULT: ReadonlySet<string> = new Set([
   'title_font_size',
+  'now_next_font_size',
   // Unset by default, so a layout drawing lanes can tell a rule nobody set from one set to 0.
   'day_separator_width',
   'progress_bar_width',

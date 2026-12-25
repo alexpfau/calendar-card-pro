@@ -39,6 +39,7 @@ import '../src/calendar-card-pro';
 /** Every font-size option, by option path, with the custom property it reaches CSS through. */
 const FONT_SIZES = [
   ['title_font_size', '--calendar-card-font-size-title'],
+  ['now_next_font_size', '--calendar-card-font-size-now-next'],
   ['week_number_font_size', '--calendar-card-week-number-font-size'],
   ['month_separator_label_font_size', '--calendar-card-month-separator-label-font-size'],
   ['weekday_font_size', '--calendar-card-font-size-weekday'],
@@ -353,7 +354,9 @@ describe('the folded value reaches the stylesheet by every path', () => {
       const expected = size ?? shipped(path);
 
       expect(read(config, path)).toBe(expected);
-      expect(generateCustomPropertiesObject(config)[property]).toBe(expected);
+      // Now & Next measures its size against its own width, so a percentage reaches it as a length.
+      const written = path === 'now_next_font_size' && size === '150%' ? '1.5em' : expected;
+      expect(generateCustomPropertiesObject(config)[property]).toBe(written);
     });
   });
 

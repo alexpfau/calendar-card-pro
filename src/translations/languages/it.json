@@ -119,5 +119,10 @@
   "moreLeft": "Altro a sinistra",
   "moreRight": "Altro a destra",
   "dayContinues": "{day} continua",
-  "listColumns": "Lista in colonne"
+  "listColumns": "Lista in colonne",
+  "comingNext": "Poi",
+  "freeUntil": "libero fino a {time}",
+  "freeToday": "libero oggi",
+  "moreNow": "+{count} ora",
+  "calendarUnavailable": "non disponibile: {name}"
 }
