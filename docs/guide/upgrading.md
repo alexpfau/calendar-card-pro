@@ -7,6 +7,33 @@ and how to go back to the previous version if you need to.
 
 ## 📐 Upgrading From v7 to v8
 
+### What You Will Notice
+
+**A tap on a day opens the day.** In every layout, a tap on a day's date, and in a wide month
+anywhere on the day, shows [that day large inside the card](/features/actions#opening-a-day), with one
+press to come back. Before, such a tap did nothing until you gave it something to do. A card with a
+`day_tap_action`, or a `tap_action` that does something, keeps it; with `day_tap_action: add-event`,
+only the date opens the day, and the rest of it goes on adding. To turn it off:
+
+```yaml
+day_tap_action:
+  action: none
+```
+
+**At full size, a tap on a day opens it too,** where it used to add an event. A tap on one of Grid's
+hours still adds. To add by a tap on a day's empty space as before:
+
+```yaml
+overlay:
+  day_tap_action:
+    action: add-event
+```
+
+**Every "+N" opens the Day Panel,** the one among Grid's hours too, which did nothing before. The
+panel lists the whole day, events that are over included, and ends in **Open Day**.
+
+### What Older Cards Read Differently
+
 ### Week Numbers No Longer Make the Month Narrow Sooner
 
 A Month card with [week numbers](/features/month-view#week-numbers) now turns narrow at the same
@@ -66,7 +93,7 @@ view: time_grid
 ```
 
 **A day's tap set to `overlay` is left out.** v7.2 dropped that action after its betas, so the line
-ran nothing. At full size, a tap on a day now adds an event there, as on any card:
+ran nothing. At full size, a tap on a day now opens the day there, as on any card:
 
 ```yaml
 entities:

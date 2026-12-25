@@ -28,6 +28,18 @@ const withView = (views, view) => ORDER.filter((each) => each === view || views.
 /** A view only v8 has, in v7's words: Agenda opens in List, Time Grid is Grid. */
 const NEW_VIEWS = { agenda: 'list', time_grid: 'grid', year: 'year' };
 
+const DAY_TAP = 'day_tap_action';
+
+/** A surface's own line for a day's tap, or undefined; `overlay` there is no line at all (S7). */
+const dayTapLine = (block) =>
+  has(block, DAY_TAP) && block[DAY_TAP]?.action !== 'overlay' ? block[DAY_TAP] : undefined;
+
+/** Whether v7.3 runs a card's own day tap at full size too, rather than what it assumes there. */
+const runsAtFullSize = (line, { oracle }) =>
+  line?.action === 'add-event' ||
+  (line !== undefined &&
+    oracle.read({ [DAY_TAP]: line }).full.card[DAY_TAP]?.action !== 'add-event');
+
 export const CHANGED_DEFAULTS = {
   2: {
     title: 'Year is offered where the author wrote no list of layouts',
@@ -37,6 +49,22 @@ export const CHANGED_DEFAULTS = {
       if (isBlock(toolbar) && Array.isArray(toolbar.view_switcher_layouts)) return undefined;
       // A switcher that is not drawn draws no Year either.
       return was.length > 0 ? withView(was, 'year') : undefined;
+    },
+  },
+  9: {
+    title: 'A pressed day opens where the author wrote nothing for it',
+    expects({ where, what, option }, context) {
+      if (where !== 'card' || what !== 'card' || option !== DAY_TAP) return undefined;
+      return dayTapLine(context.raw) === undefined ? { action: 'open-day' } : undefined;
+    },
+  },
+  14: {
+    title: 'A pressed day opens at full size too, where it added an event unasked',
+    expects({ where, what, option }, context) {
+      if (where !== 'full' || what !== 'card' || option !== DAY_TAP) return undefined;
+      if (dayTapLine(context.raw.overlay) !== undefined) return undefined;
+      if (runsAtFullSize(dayTapLine(context.raw), context)) return undefined;
+      return { action: 'open-day' };
     },
   },
   35: {

@@ -66,6 +66,7 @@ const EVENTS: RawEvent[] = [
 ];
 
 interface CardUnderTest extends HTMLElement {
+  _dayPresses: { date: string; hours: string };
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   preview: boolean;
@@ -401,11 +402,12 @@ describe('opening the overlay', () => {
     ).toBe(null);
   });
 
-  it('adds an event from a day inside, so Grid draws one, where the card leaves a day’s tap to its own', async () => {
-    const opened = await open(await mount());
-    expect(opened.config.day_tap_action).toEqual({ action: 'add-event' });
-    const adds = await open(await mount({ day_tap_action: { action: 'none' } }));
-    expect(adds.config.day_tap_action).toEqual({ action: 'add-event' });
+  it('opens a day inside, and adds on its hours, where the card leaves a day’s tap to its own', async () => {
+    for (const card of [{}, { day_tap_action: { action: 'none' } }]) {
+      const opened = await open(await mount(card));
+      expect(opened.config.day_tap_action).toEqual({ action: 'open-day' });
+      expect(opened._dayPresses).toMatchObject({ date: 'open', hours: 'add' });
+    }
     const kept = await open(await mount({ overlay: { day_tap_action: { action: 'none' } } }));
     expect(kept.config.day_tap_action).toEqual({ action: 'none' });
   });
@@ -534,7 +536,7 @@ describe('opening on the day pressed', () => {
     tap(monthCell(opening, 27));
     await settle();
     expect(lastParams().day).toEqual(new Date(2026, 10, 27));
-    expect(inner()!.config.day_tap_action).toEqual({ action: 'add-event' });
+    expect(inner()!.config.day_tap_action).toEqual({ action: 'open-day' });
   });
 });
 

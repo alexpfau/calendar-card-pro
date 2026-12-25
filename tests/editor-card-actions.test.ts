@@ -48,6 +48,7 @@ import { walkSchema } from '../src/rendering/editor/panels';
 import {
   ACTION_OPTIONS,
   CARD_ACTIONS,
+  DAY_ACTIONS,
   DAY_ACTION_OPTIONS,
   EVENT_ACTIONS,
   EVENT_ACTION_OPTIONS,
@@ -98,6 +99,8 @@ const EXPECTED_EVENT_ACTIONS = [
  * on a day, so they are not offered.
  */
 const EXPECTED_DAY_ACTIONS = [
+  'open-day',
+  'day-panel',
   'add-event',
   'more-info',
   'navigate',
@@ -188,10 +191,13 @@ describe('card action options', () => {
   it('defines an English label for every card action', () => {
     // Reconciled against CARD_ACTIONS rather than listed again, so a second card action
     // added later is covered without anyone remembering this file.
-    for (const action of [...CARD_ACTIONS, ...EVENT_ACTIONS]) {
+    for (const action of [...CARD_ACTIONS, ...EVENT_ACTIONS, ...DAY_ACTIONS]) {
       expect(EDITOR_STRINGS[cardActionLabelKey(action)]).toBeTruthy();
     }
     expect([...EVENT_ACTIONS]).toEqual(['details']);
+    expect([...DAY_ACTIONS]).toEqual(['open-day', 'day-panel']);
+    expect(EDITOR_STRINGS[cardActionLabelKey('open-day')]).toBe('Open Day');
+    expect(EDITOR_STRINGS[cardActionLabelKey('day-panel')]).toBe('Open Day Panel');
     expect(EDITOR_STRINGS[cardActionLabelKey('details')]).toBe('Show Event Details');
     expect(EDITOR_STRINGS[cardActionLabelKey('expand')]).toBe('Toggle Compact/Expanded View');
     expect(EDITOR_STRINGS[cardActionLabelKey('refresh')]).toBe('Refresh Events');
@@ -655,14 +661,14 @@ describe('the day tap action in the editor', () => {
 
   const last = (reported: ReadonlyArray<Record<string, unknown>>) => reported[reported.length - 1];
 
-  it('stores Add Event and Home Assistant’s actions whole, and Nothing as no key', async () => {
+  it('stores Add Event, Home Assistant’s actions and Nothing whole, and Open Day as no key', async () => {
     const script = {
       action: 'perform-action',
       perform_action: 'script.add_shift',
       data: { date: '{date}' },
     };
     const { element, reported } = await mount({});
-    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'none' });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'open-day' });
 
     await changeField(element, 'actions:day_tap_action', { action: 'add-event' });
     expect(last(reported)).toEqual({
@@ -675,6 +681,9 @@ describe('the day tap action in the editor', () => {
     expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: script });
 
     await changeField(element, 'actions:day_tap_action', { action: 'none' });
+    expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: { action: 'none' } });
+
+    await changeField(element, 'actions:day_tap_action', { action: 'open-day' });
     expect(last(reported)).toEqual({ profiles: PROFILES });
   });
 

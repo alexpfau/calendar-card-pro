@@ -2433,11 +2433,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Its sixth: back to the page before this one, as Home Assistant's own back arrow goes. Each
   // translation takes the word its language's back buttons carry.
   'card_action.option.back.label': 'Go Back',
-  // Home Assistant's action editor, as for an event: Add Event, the card action's label, then
-  // Home Assistant's own actions, which run with the tapped day filled in.
+  // Home Assistant's action editor, as for an event: the day's own two, Add Event, the card
+  // action's label, then Home Assistant's own actions, which run with the tapped day filled in.
+  // Open Day is the button at the Day Panel's end too (`openDay` in the card's strings).
+  'card_action.option.open-day.label': 'Open Day',
+  'card_action.option.day-panel.label': 'Open Day Panel',
   day_tap_action: 'Day Tap Action',
   'day_tap_action.helper':
-    'Add Event opens a new event when you tap an empty spot of a day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
+    'Open Day shows the tapped day by the hour, inside the card. Add Event opens a new event when you tap an empty spot of a day; its date still opens the day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
   // Home Assistant's action editor, as for the card's two. `details` is the one action only an
   // event takes, labeled as the dropdown's other card actions are; "Show Event Details" is the
   // wording the event's own two-choice dropdown carried before, in every language.

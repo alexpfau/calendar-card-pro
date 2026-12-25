@@ -81,7 +81,7 @@ toolbar:
 
 ## 🔎 Opening a Day
 
-A tap on a day can open that day large, inside the card: its hours, its all-day events and to-dos, and everything on it, with one press to come back. Set `day_tap_action` to `open-day`:
+A tap on a day opens that day large, inside the card: its hours, its all-day events and to-dos, and everything on it, with one press to come back. Every card does this unless you give a tap on a day, or on the card, something else to do. To turn it off:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -90,7 +90,7 @@ profiles:
   - calendars:
       - calendar.anna
 day_tap_action:
-  action: open-day
+  action: none
 ```
 
 - **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list. An event and a "+N more" keep their own tap. A small arrow beside a date in Grid and over a narrow month's list says that it opens.
@@ -105,11 +105,11 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 ::: details More About Opening a Day
 
 - With `day_tap_action: add-event`, or one of Home Assistant's actions, that action runs on the day instead; with `add-event` the date still [opens the day](#where-you-can-tap-a-day).
-- Written in the card's YAML, `open-day` and `day-panel` win over `tap_action` on a day. A tap anywhere else on the card still runs it.
+- A card with a `tap_action` that does something keeps it on its days too. To open days there all the same, write `day_tap_action: open-day` (or `day-panel`); a tap anywhere else on the card still runs `tap_action`.
 - On a day, a tap on an hour does nothing by itself; with `add-event` it adds there. The [add button](#add-event-button) starts a new event on the day shown.
 - The day opens an hour before now for today, and just before the first timed event for any other day.
 - On a card without a toolbar, the way back stands over the day's date.
-- In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay, and Escape closes the day first.
+- In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay, a tap on an hour adds an event, and Escape closes the day first.
 - Nothing opens while the card is being edited.
 
 :::
@@ -339,7 +339,7 @@ Two things on the card are not events, so a tap on them is a tap on the card: th
 Keyboard users reach each event with Tab and open it with Enter or Space, and screen readers announce each event as a button, named with [whose it is](/features/people#telling-profiles-apart-without-avatars) and described by its day, so two events with the same title can be told apart.
 
 ::: tip A Tap on an Event Is Not a Tap on the Card
-Tapping an event opens it and does **not** run the card's `tap_action`, which still runs for a tap anywhere else on the card, such as the title or a day's date, though never for one on a [header toolbar](/features/header-toolbar) control: the space between the toolbar's controls is the card's. With `day_tap_action: add-event` a tap on a day adds instead, which leaves the title. A hold is the card's: holding an event runs `hold_action`, exactly as holding anywhere else does, unless you [give events a hold of their own](#holding-an-event). In list view events fill most of the card, so if you also use `tap_action: expand`, tap a day's date or the card title to expand it, or set `event_tap_action: none` and [hold an event](#holding-an-event) to open it.
+Tapping an event opens it and does **not** run the card's `tap_action`, which still runs for a tap anywhere else on the card, such as the title or a day's date, though never for one on a [header toolbar](/features/header-toolbar) control: the space between the toolbar's controls is the card's. With a `day_tap_action` you write yourself, a tap on a day runs that instead, which leaves the title. A hold is the card's: holding an event runs `hold_action`, exactly as holding anywhere else does, unless you [give events a hold of their own](#holding-an-event). In list view events fill most of the card, so if you also use `tap_action: expand`, tap a day's date or the card title to expand it, or set `event_tap_action: none` and [hold an event](#holding-an-event) to open it.
 :::
 
 ::: details The Card's Own Tap From the Keyboard
@@ -862,7 +862,7 @@ tap_action:
   do not, since it fills the overlay. Nor does an [`event_tap_action`](#tapping-an-event) or a
   [`day_tap_action`](#tapping-a-day-to-add-an-event) that leaves the tap to the card's own tap,
   such as `none` on a card whose every tap opens it full size: there a tap on an event opens it,
-  and a tap on a day adds one. Set any option for it under `overlay`, `none` included, which it
+  and a tap on a day opens the day. Set any option for it under `overlay`, `none` included, which it
   takes over the card's own:
 
   ```yaml
@@ -877,11 +877,12 @@ tap_action:
 - **Inside, it works as the card does.** Events open, the Day Panel, search and adding an event
   all work, each closing before the overlay does on Back. `back` closes the overlay, and
   `overlay` does nothing there.
-- **A tap on a day adds an event there,** as
-  [`day_tap_action: add-event`](#tapping-a-day-to-add-an-event) does, and so does
-  [drawing one across Grid's hours](#drawing-an-event-in-grid-view), unless the card's own
-  `day_tap_action` runs one of [Home Assistant's actions](#running-another-action-from-a-day),
-  which runs there instead. To add nothing there, set `day_tap_action: none` under `overlay`.
+- **A tap on a day [opens the day](#opening-a-day) there too,** inside the overlay, and a tap on one
+  of Grid's hours adds an event, as does [drawing one across them](#drawing-an-event-in-grid-view).
+  Where the card's own `day_tap_action` adds an event, opens the Day Panel or runs one of
+  [Home Assistant's actions](#running-another-action-from-a-day), it does so there as well. To add
+  an event by a tap on a day's empty space, as before v8, set `day_tap_action: add-event` under
+  `overlay`; to do nothing on a day or an hour, set it to `none`.
 - **A narrow month lists the whole day.** Where the full-size card draws Month's
   [narrow form](/features/month-view#the-narrow-month), as on a phone, the day's list shows every
   event and scrolls them, while the weeks stay put. A "+N more" with an arrow floats at its foot

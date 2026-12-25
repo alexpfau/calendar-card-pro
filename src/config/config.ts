@@ -233,7 +233,7 @@ export const DEFAULT_CONFIG: Types.Config = {
 
   tap_action: { action: 'none' },
   hold_action: { action: 'none' },
-  day_tap_action: { action: 'none' },
+  day_tap_action: { action: Constants.OPEN_DAY_ACTION },
   // A tap on an event opens it, in every layout: a month's weeks show little more than each title,
   // and nowhere else does one event open. `none` turns it off, leaving the tap to `tap_action`.
   event_tap_action: { action: Constants.EVENT_DETAILS_ACTION },
