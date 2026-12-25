@@ -1,12 +1,13 @@
 /**
- * Whether a row's controls fit on one line of it, as the action row asks before it folds any: read
+ * Whether a row's controls fit on one line of it, as the action row asks before it folds any, and
+ * how wide a row's parts are, as the heading row and the filter's chips do: read
  * as drawn, and as laid out while the full-size window around the card still grows. happy-dom lays
  * nothing out, so each element is given its boxes.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { overflowsLine } from '../src/utils/row-fit';
+import { overflowsLine, widthsIn } from '../src/utils/row-fit';
 
 type Laid = [left: number, top: number, width: number, height: number];
 
@@ -73,5 +74,35 @@ describe('a row in a window still growing', () => {
   it('still does not fit where it was laid out too wide, or on two lines', () => {
     expect(fits([FIRST, [342, 0, 36, 36]], 0.6, 0.58)).toBe(false);
     expect(fits([FIRST, [16, 44, 36, 36]], 0.1)).toBe(false);
+  });
+});
+
+describe('the widths in a row', () => {
+  /** A part 100.5px wide, 10px of it padding, read at a scale of its own a moment after its row. */
+  function width(rowScale: number, partScale: number, style: string): number {
+    const row = document.body.appendChild(document.createElement('div'));
+    place(row, [0, 0, 358, 36], rowScale);
+    const part = place(
+      row.appendChild(document.createElement('div')),
+      [0, 0, 100.5, 36],
+      partScale,
+    );
+    part.style.cssText = style;
+    const read = widthsIn(row)(part);
+    row.remove();
+    return read;
+  }
+
+  it('are as drawn at the size it was laid out at', () => {
+    expect(width(1, 1, 'width: 7px')).toBe(100.5);
+  });
+
+  it('are as laid out while it grows, whatever a part is drawn at by then', () => {
+    expect(width(0.6, 0.62, 'box-sizing: border-box; width: 100.5px; padding: 0 5px')).toBe(100.5);
+    expect(width(0.6, 0.62, 'box-sizing: content-box; width: 90.5px; padding: 0 5px')).toBe(100.5);
+  });
+
+  it('are the ones drawn, scaled back, where a part has no width of its own to read', () => {
+    expect(width(0.5, 0.5, 'width: auto')).toBeCloseTo(100.5, 5);
   });
 });

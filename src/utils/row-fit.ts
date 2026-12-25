@@ -18,7 +18,7 @@ interface Box {
  * @param row - The row
  * @returns Its box, from the row's corner
  */
-function laidBox(element: HTMLElement, row: HTMLElement): Box {
+export function laidBox(element: HTMLElement, row: HTMLElement): Box {
   let left = 0;
   let top = 0;
   let at: Element | null = element;
@@ -32,6 +32,46 @@ function laidBox(element: HTMLElement, row: HTMLElement): Box {
     top -= row.offsetTop;
   }
   return { left, top, right: left + element.offsetWidth, bottom: top + element.offsetHeight };
+}
+
+/**
+ * Whether an element is drawn at another size than it was laid out at. `offsetWidth` is whole
+ * pixels, so one within a pixel of it is not.
+ *
+ * @param element - An element, laid out
+ * @returns True where something scales it
+ */
+export function isScaled(element: HTMLElement): boolean {
+  const laid = element.offsetWidth;
+  return laid > 0 && Math.abs(element.getBoundingClientRect().width - laid) >= 1;
+}
+
+/**
+ * How wide the parts of a row are in the row's own pixels, fractions included: as drawn, or, where
+ * something scales the row, as laid out. The scale one reading gives is no help for the next one
+ * while an animation runs (`overflowsLine`).
+ *
+ * @param row - The row
+ * @returns Reads a part's width, border and padding included
+ */
+export function widthsIn(row: HTMLElement): (part: Element) => number {
+  const drawn = (part: Element) => part.getBoundingClientRect().width;
+  if (!isScaled(row)) return drawn;
+  const scale = drawn(row) / row.offsetWidth;
+  return (part) => {
+    const style = getComputedStyle(part);
+    const width = parseFloat(style.width);
+    // No width to read: an inline box, or no layout.
+    if (!Number.isFinite(width)) return drawn(part) / scale;
+    if (style.boxSizing === 'border-box') return width;
+    const beside = [
+      style.paddingLeft,
+      style.paddingRight,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+    ];
+    return beside.reduce((sum, each) => sum + (parseFloat(each) || 0), width);
+  };
 }
 
 /**
@@ -50,7 +90,7 @@ function laidBox(element: HTMLElement, row: HTMLElement): Box {
 export function overflowsLine(row: HTMLElement, controls: Iterable<HTMLElement>): boolean {
   const drawn = row.getBoundingClientRect();
   if (drawn.width === 0) return false;
-  const scaled = row.offsetWidth > 0 && Math.abs(drawn.width - row.offsetWidth) >= 1;
+  const scaled = isScaled(row);
   const edge: Pick<Box, 'left' | 'right'> = scaled ? { left: 0, right: row.offsetWidth } : drawn;
   const give = scaled ? 1.5 : 0.5;
   const boxes = [...controls]
