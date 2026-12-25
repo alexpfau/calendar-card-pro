@@ -405,7 +405,7 @@ async function mount(config: Record<string, unknown> = {}, width?: number) {
 /** Reports a card width, as the card's resize observer would. */
 async function setWidth(card: CardUnderTest, width: number): Promise<void> {
   for (const observer of RecordingResizeObserver.instances) {
-    observer.callback([{ contentRect: { width } }]);
+    observer.callback([{ contentRect: { width }, target: card } as never]);
   }
   await settle(card);
 }
@@ -943,7 +943,7 @@ describe('the selected day', () => {
     expect(starts).toEqual([new Date(2026, 10, 18, 10), new Date(2026, 11, 1)]);
   });
 
-  it('adds on its day from the list, where day_tap_action adds', async () => {
+  it('adds on its day from the empty list, and opens it by its name, where day_tap_action adds', async () => {
     const card = await mount({ day_tap_action: { action: 'add-event' } }, 375);
     await tap(card, day(card, 19));
     expect(dayList(card).rows).toEqual([]);
@@ -951,13 +951,15 @@ describe('the selected day', () => {
 
     const header = root(card).querySelector<HTMLElement>('.month-day-list-header')!;
     expect(header.getAttribute('role')).toBe('button');
-    expect(header.getAttribute('aria-label')).toBe('Add event');
-    await tap(card, header);
+    expect(header.getAttribute('aria-label')).toBe('Open Day, Thursday, November 19, 2026');
     await tap(card, root(card).querySelector('.month-day-list-empty')!);
     const starts = dialogs
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
       .map(({ dialogParams }) => (dialogParams as PopoverParams).times?.start);
-    expect(starts).toEqual([new Date(2026, 10, 19, 10), new Date(2026, 10, 19, 10)]);
+    expect(starts).toEqual([new Date(2026, 10, 19, 10)]);
+    await tap(card, header);
+    expect(root(card).querySelector('.day-way-back')).not.toBeNull();
+    expect(dialogs).toHaveLength(1);
   });
 
   it('never adds from among its rows, between them or under them (backlog item 603)', async () => {
@@ -981,9 +983,10 @@ describe('the selected day', () => {
       await tap(card, spot);
     }
     expect(added()).toEqual([]);
-    // The day's name still adds, and holds the day.
+    // The day's name opens the day.
     await tap(card, list.querySelector('.month-day-list-header')!);
-    expect(added()).toEqual([new Date(2026, 10, 12, 10)]);
+    expect(added()).toEqual([]);
+    expect(root(card).querySelector('.day-way-back')).not.toBeNull();
   });
 
   it('runs nothing from among its rows, not even the card’s tap, where the day’s tap adds (backlog item 603)', async () => {
@@ -1010,10 +1013,12 @@ describe('the selected day', () => {
     }
     expect(added()).toEqual([]);
     expect(hassActions).toEqual([]);
-    // The day's name adds; the title, outside the days, is the card's.
+    // The day's name opens the day; the title, outside the days, is the card's.
     await tap(card, list.querySelector('.month-day-list-header')!);
-    expect(added()).toHaveLength(1);
+    expect(root(card).querySelector('.day-way-back')).not.toBeNull();
+    expect(added()).toEqual([]);
     expect(hassActions).toEqual([]);
+    await tap(card, root(card).querySelector('.day-way-back')!);
 
     // Where a tap on the day runs nothing, a press there is the card's, as anywhere off the days.
     const plain = await mount(
@@ -2150,17 +2155,17 @@ describe('the day panel', () => {
   });
 
   it('adds on its day from its title where day_tap_action adds, opened by a key on the day', async () => {
-    // The keys open the day's panel whatever a press on the day runs, as that is how they reach
-    // the day's events; where that press adds, the panel's title adds, as a narrow day's name does.
+    // Space lists the day in its panel whatever a press on the day runs, as that is how the keys
+    // reach the day's events; where that press adds, the panel's title adds.
     const manager = playDialogManager();
     const card = await mount({ day_tap_action: { action: 'add-event' } });
     const cell = root(card).querySelector<HTMLElement>(
       '.month-day[aria-label^="Tuesday, November 10, 2026"]',
     )!;
     cell.focus();
-    cell.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    for (const type of ['keydown', 'keyup']) {
+      cell.dispatchEvent(new KeyboardEvent(type, { key: ' ', bubbles: true, composed: true }));
+    }
     await settle(card);
     const panel = manager.panel()!;
     await panel.updateComplete;

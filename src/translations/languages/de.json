@@ -24,6 +24,7 @@
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
   "openFullSize": "In voller Größe öffnen",
+  "openDay": "Tag öffnen",
   "moreEvents": "+{count} mehr",
   "eventCount": "{count} Termine",
   "eventCountOne": "{count} Termin",

@@ -648,7 +648,8 @@ conference, kept in the hours as above, keeps half the width all day. Each lane 
 
 `max_simultaneous_events` caps how many events share the width side by side, `3` by default.
 The rest collapse into a narrow `+N` strip at the column's edge, which says how many it stands
-for and lists their titles on hover, so nothing is hidden without being counted:
+for, lists their titles on hover and opens the day's panel when pressed, so nothing is hidden
+without being counted:
 
 ```yaml
 time_grid:

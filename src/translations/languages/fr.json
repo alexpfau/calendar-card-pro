@@ -16,6 +16,7 @@
   "layout": "Disposition",
   "layoutCurrent": "Disposition : {view}",
   "openFullSize": "Ouvrir en grand",
+  "openDay": "Ouvrir la journée",
   "moreEvents": "+{count} de plus",
   "eventCount": "{count} événements",
   "eventCountOne": "{count} événement",

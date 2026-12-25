@@ -742,7 +742,102 @@ describe('paging', () => {
   });
 });
 
+describe('a day opened from the columns', () => {
+  const OPENS = { day_tap_action: { action: 'open-day' } };
+  type Day = {
+    dayIsOpen: boolean;
+    dayDrawn: Date | null;
+    slideToDay(day: Date): void;
+    leaveDay(keyboard?: boolean): void;
+  };
+  const opened = (card: CardUnderTest) => (card as unknown as { _day: Day })._day;
+  /** Presses a date as a finger does. */
+  const tap = async (card: CardUnderTest, date: HTMLElement) => {
+    const at = {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+    };
+    date.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
+    date.dispatchEvent(new PointerEvent('pointerup', at));
+    await settle(card);
+  };
+  const focusedDay = (card: CardUnderTest) =>
+    card.shadowRoot!.activeElement?.querySelector('.day')?.textContent?.trim();
+
+  it('is the day of the date pressed, the one that goes on too, and comes back to its column', async () => {
+    june = { 17: 14, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({ columns: 2 }, OPENS);
+    expect(columns(card)).toEqual(['17:9', '17*:5 18:4', '18*:5 19:4', '19*:5 20:4', '20*:5']);
+    await press(card, 'ArrowRight');
+    expect(area(card).scrollLeft).toBe(STEP);
+
+    const again = all(card, '.date-again').find((each) => each.textContent!.includes('18'))!;
+    await tap(card, again);
+    expect(opened(card).dayIsOpen).toBe(true);
+    expect(opened(card).dayDrawn!.getDate()).toBe(18);
+    expect($(card, '.list-columns')).toBeNull();
+    // The day is not drawn as far along as the columns were scrolled.
+    expect(area(card).scrollLeft).toBe(0);
+
+    opened(card).leaveDay(true);
+    await settle(card);
+    expect(beside(card)).toBe(true);
+    expect(area(card).scrollLeft).toBe(STEP);
+    expect(focusedDay(card)).toBe('18');
+  });
+
+  it('brings the column of the day read last into view', async () => {
+    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({ columns: 2 }, OPENS);
+    await tap(card, $(card, '.day')!);
+    expect(opened(card).dayDrawn!.getDate()).toBe(17);
+    opened(card).slideToDay(new Date(2026, 5, 20));
+    await settle(card);
+    opened(card).leaveDay(true);
+    await settle(card);
+    expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
+    expect(focusedDay(card)).toBe('20');
+    expect(area(card).scrollLeft).toBe(2 * STEP);
+  });
+
+  it('keeps the height the columns had', async () => {
+    const card = await mount(
+      { columns: 'auto', card_height: '500px', narrow_card_height: '300px' },
+      OPENS,
+    );
+    const height = () => $(card, 'ha-card')!.style.height;
+    await tap(card, $(card, '.day')!);
+    expect(opened(card).dayIsOpen).toBe(true);
+    expect(height()).toBe('500px');
+  });
+
+  it('keeps a panel’s height', async () => {
+    const panel = await mount({ columns: 'auto' }, OPENS);
+    panel.layout = 'panel';
+    await redraw(panel);
+    await tap(panel, $(panel, '.day')!);
+    expect($(panel, 'ha-card')!.style.height).toBe('calc(100svh - var(--header-height, 56px))');
+  });
+});
+
 describe('what stays as the columns move', () => {
+  it('is where the reader is, not an item with focus they scrolled away from', async () => {
+    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({ columns: 2 });
+    all(card, '.day-table .event-button')[0].focus();
+    area(card).scrollLeft = 2 * STEP;
+    area(card).dispatchEvent(new Event('scroll'));
+    june = { ...june, 20: 12 };
+    await card.updateEvents(true);
+    await settle(card);
+    expect(area(card).scrollLeft).toBe(2 * STEP);
+    expect(card.shadowRoot!.activeElement?.textContent).toContain('17-0');
+  });
+
   it('is the day in the first column, as items arrive before it', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });

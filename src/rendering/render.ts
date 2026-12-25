@@ -62,20 +62,28 @@ export function drawsEvent(
 }
 
 /**
- * Whether a view draws a "+N more" of its own outside Month, whose day cells are controls anyway:
- * Grid's, in its all-day band, where a day has more banners than rows.
+ * Whether a view draws a "+N" of its own outside Month, whose day cells are controls anyway: Grid's,
+ * in its all-day band and its hours.
  *
  * @param view - The view that renders the days
  * @param days - The days it renders, after any width-driven reduction
  * @param config - Card configuration, resolved for that view
+ * @param cascadeThresholdMin - As Grid lays its hours out with them (`renderGridGroupedEvents`)
+ * @param overflowStripPct - The width it gives a strip
+ * @param lanes - The lanes it divides them among
  * @returns True when at least one is drawn
  */
 export function drawsMore(
   view: Types.EffectiveView,
   days: Types.EventsByDay[],
   config: Types.Config,
+  cascadeThresholdMin?: Parameters<typeof gridDrawsMore>[2],
+  overflowStripPct?: number,
+  lanes?: Parameters<typeof gridDrawsMore>[4],
 ): boolean {
-  return view === 'grid' && gridDrawsMore(days, config);
+  return (
+    view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, overflowStripPct, lanes)
+  );
 }
 
 /**
@@ -309,10 +317,12 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * @param areaName What the events area is called where it takes a tab stop or more waits past an
  * edge of it: the card's title, or else the layout's name
  * @param unknownEmptyDays Whether to hide empty-day notices while keeping their space
- * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
- * than are in view, which the events area scrolls sideways (`columns-scroll`)
  * @param areaPins Reads what stays in place over the events area while it scrolls, which never
  * fades (`edge-fade.ts`)
+ * @param wayBack The way back from an opened day (`opened-day.ts`), which stands in the title's
+ * place over the heading, or under the title where the card draws no heading
+ * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
+ * than are in view, which the events area scrolls sideways (`columns-scroll`)
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -365,6 +375,7 @@ export function renderMainCardStructure(
   areaName?: string,
   unknownEmptyDays: boolean = false,
   areaPins?: FadeOptions['pins'],
+  wayBack?: TemplateResult,
   listColumns?: 'beside' | 'scroll',
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
@@ -391,9 +402,14 @@ export function renderMainCardStructure(
   const ripple = isPointerInteractive ? html`<ha-ripple></ha-ripple>` : nothing;
   const lead = tapButton === nothing ? ripple : html`${tapButton}${ripple}`;
   const hasTitle = Boolean(title || titlePending);
-  const titleBlock = hasTitle
+  const ownTitle = hasTitle
     ? html`<h1 class="card-header">${title}</h1>`
     : html`<div class="card-header-placeholder"></div>`;
+  const titleBlock = !wayBack
+    ? ownTitle
+    : Toolbar.drawsToolbar(toolbar)
+      ? wayBack
+      : html`${ownTitle}${wayBack}`;
   // The header toolbar rule:
   // - no control: no toolbar, and the header exactly as it was before there was one. Hence
   //   a single binding below; a second, even one rendering nothing, adds a marker and a
@@ -457,7 +473,9 @@ export function renderMainCardStructure(
     // place in the header in every body, so a press on a control there keeps its element and
     // focus across a switch.
     const rows = Toolbar.toolbarRows(toolbar, titleBlock);
-    const header = rows?.[0] ?? todo.titleRow?.(titleBlock) ?? titleBlock;
+    const titleRow = rows ? undefined : todo.titleRow?.(ownTitle);
+    const header =
+      rows?.[0] ?? (titleRow ? (wayBack ? html`${titleRow}${wayBack}` : titleRow) : titleBlock);
     const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
     // The days sit flush inside the area, with no text node either side, as a card without lists
     // draws them; Prettier would break the line around them.
@@ -1292,7 +1310,7 @@ function dateGoingOn(
     return {
       id: nothing,
       date: html`<div
-        class=${dayAdd ? 'day-add-button' : 'day-again'}
+        class=${dayAdd ? dayButtonClass(dayAdd) : 'day-again'}
         aria-hidden="true"
         .calendarCardDayAdd=${dayAdd ? day.timestamp : undefined}
       >
@@ -2034,6 +2052,10 @@ function renderEventButton(
   </div>`;
 }
 
+/** The class a day's button takes: bounded by itself where the rest of its day adds an event. */
+const dayButtonClass = (dayAdd: Activation.DayAddButtons): string =>
+  dayAdd.apart ? 'day-opens-apart' : 'day-add-button';
+
 /**
  * A list day's date, inside the button that runs `day_tap_action` on the day while a tap on a
  * day runs something.
@@ -2058,10 +2080,10 @@ function renderDayAddButton(
 ): TemplateResult {
   if (!dayAdd) return content;
   return html`<div
-    class="day-add-button"
+    class=${dayButtonClass(dayAdd)}
     role="button"
     tabindex="0"
-    aria-label=${dayAdd.label ?? nothing}
+    aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}
     aria-describedby=${dayAdd.label ? (dayLabelId ?? nothing) : nothing}
     .calendarCardDayAdd=${timestamp}
   >

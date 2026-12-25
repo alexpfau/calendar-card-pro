@@ -24,6 +24,7 @@
   "layout": "Antolamendua",
   "layoutCurrent": "Antolamendua: {view}",
   "openFullSize": "Ireki tamaina osoan",
+  "openDay": "Ireki eguna",
   "moreEvents": "+{count} gehiago",
   "eventCount": "{count} gertaera",
   "eventCountOne": "{count} gertaera",

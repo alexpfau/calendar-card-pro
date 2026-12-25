@@ -24,6 +24,7 @@
   "layout": "Διάταξη",
   "layoutCurrent": "Διάταξη: {view}",
   "openFullSize": "Άνοιγμα σε πλήρες μέγεθος",
+  "openDay": "Άνοιγμα ημέρας",
   "moreEvents": "+{count} ακόμη",
   "eventCount": "{count} γεγονότα",
   "eventCountOne": "{count} γεγονός",

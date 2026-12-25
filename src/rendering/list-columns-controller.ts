@@ -115,6 +115,7 @@ export class ListColumnsController {
     () => this.refit(),
   );
   private _layout: Layout | null = null;
+  private _stood = false;
   /** What `draw` last handed the list, and the days it was for. */
   private _drawn: { readonly draw: ListColumnsDraw; readonly days: Types.EventsByDay[] } | null =
     null;
@@ -144,8 +145,8 @@ export class ListColumnsController {
   private _pagesOf: Types.Config | null = null;
   /** What to bring to the first column once the days stand where they go. */
   private _arrive: RowPlace | 'start' | 'end' | null = null;
-  /** What had focus as the days were about to move. */
-  private _focus: (RowPlace & { readonly nth: number }) | null = null;
+  /** What had focus as the days were about to move, and whether it was in view. */
+  private _focus: (RowPlace & { readonly nth: number; readonly seen: boolean }) | null = null;
 
   /** The first column in view, and the one a scroll under way ends at. */
   private _first = 0;
@@ -183,6 +184,16 @@ export class ListColumnsController {
   /** Whether the columns stand side by side now. */
   get beside(): boolean {
     return this.active && this._layout !== null;
+  }
+
+  /** Whether they do, or did when another view was laid over the list (`opened-day.ts`). */
+  get stands(): boolean {
+    return this.active ? this.beside : this._stood;
+  }
+
+  /** Whether what is on the page is about to be drawn again, so that nothing is placed on it yet. */
+  get unsettled(): boolean {
+    return this._again;
   }
 
   /** Whether more columns wait than are in view, so that they scroll sideways. */
@@ -280,7 +291,7 @@ export class ListColumnsController {
 
   /** The declarations for the card's height where the dashboard's panel gives it the screen. */
   get panelHeight(): string | undefined {
-    if (!this.beside || this._host.holdsSectionsSlot()) return undefined;
+    if (!this.stands || this._host.holdsSectionsSlot()) return undefined;
     return this._host.hostLayout() === 'panel' && this._size.height === 'auto'
       ? PANEL_HEIGHT
       : undefined;
@@ -312,6 +323,7 @@ export class ListColumnsController {
       return;
     }
     if (!this._fit()) this._settle();
+    this._stood = this.beside;
   }
 
   /** Fits the days again after something changed size without an update: the card, a font, a row. */
@@ -329,6 +341,8 @@ export class ListColumnsController {
     this._watched.clear();
     this._area?.removeEventListener('scroll', this._onScroll);
     this._area?.removeEventListener('focusin', this._onFocus);
+    // What is drawn there next starts at its start.
+    if (this._layout && this._area) this._area.scrollLeft = 0;
     this._area = null;
     this._layout = null;
     this._drawn = null;
@@ -664,8 +678,10 @@ export class ListColumnsController {
     const row = focused?.closest('tr');
     const at = row && list.contains(row) ? this._placeOf(list, row) : null;
     if (at && focused) {
-      this._focus = { ...at, nth: focusables(row!).indexOf(focused) };
-      this._arrive ??= at;
+      const { column } = this._find(list, at)!;
+      const seen =
+        !this._layout || (column >= this._first && column < this._first + this._layout.inView);
+      this._focus = { ...at, nth: focusables(row!).indexOf(focused), seen };
     }
     this._arrive ??= this._layout ? this._here() : (this._topmost(list) ?? 'start');
   }
@@ -762,6 +778,7 @@ export class ListColumnsController {
       const target = found && (focusables(found.row)[focus.nth] ?? focusables(found.row)[0]);
       (target as HTMLElement | null)?.focus({ preventScroll: true });
     }
+    if (focus?.seen) this._show(list, focus, false);
     this._read(area);
     measureEdges(area);
   }
@@ -816,19 +833,30 @@ export class ListColumnsController {
 
   /** Brings a focused item's column wholly into view. */
   private readonly _onFocus = (ev: FocusEvent): void => {
-    const layout = this._layout;
     const area = this._area;
     const row = (ev.target as Element | null)?.closest('tr');
-    if (!layout || !area || !row) return;
-    const list = area.querySelector<HTMLElement>('.list-columns');
-    const place = list && this._placeOf(list, row);
-    const found = place && this._find(list, place);
-    if (!found) return;
-    if (found.column < this._first) this._scrollTo(found.column);
-    else if (found.column >= this._first + layout.inView) {
-      this._scrollTo(found.column - layout.inView + 1);
-    }
+    const list = area?.querySelector<HTMLElement>('.list-columns');
+    const place = row && list && this._layout && this._placeOf(list, row);
+    if (!place) return;
+    // Focus may come right after a scroll nothing has told of yet.
+    this._read(area!);
+    this._show(list!, place, true);
   };
+
+  /** Scrolls no further than it takes to have a row in view. */
+  private _show(list: HTMLElement, place: RowPlace, animated: boolean): void {
+    const found = this._find(list, place);
+    if (!found) return;
+    if (!this._layout) {
+      found.row.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    const { column } = found;
+    if (column < this._first) this._scrollTo(column, animated);
+    else if (column >= this._first + this._layout.inView) {
+      this._scrollTo(column - this._layout.inView + 1, animated);
+    }
+  }
 
   /**
    * The keys on the columns: ← and → a column, Home and End to the page's ends, and on the area

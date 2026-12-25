@@ -84,6 +84,19 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 - **Search** pages to the month of the event you pick, and opens the day's list where the
   event is behind "+N more", or selects its day on a [narrow month](#the-narrow-month).
 
+### Opening a Day Inside the Card
+
+With `day_tap_action: open-day` a tap anywhere on a day opens it large inside the card, hour by hour,
+and **← Month** over its name comes back:
+
+```yaml
+view: month
+day_tap_action:
+  action: open-day
+```
+
+See [Opening a Day](/features/actions#opening-a-day).
+
 ### Opening a Day on a Page of Its Own
 
 A tap on a day can open a page of your dashboard that shows that day large, hour by hour with a lane
@@ -313,15 +326,15 @@ month:
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_month_day_panel.png" alt="The wide month with Monday, October 19 open in the Day Panel over it: Anna's invoice to send, the boarding pass already checked off and the oven to clean, then the office, baby gym and book club with their times, each with its calendar's color and faces" width="1100"><br>
 
 Where a day has more events than its week holds, its last line reads "+2 more", and a press
-opens the day in the Day Panel: every event that day, drawn as in [the Day List](#the-day-list) of a
+opens the day in the Day Panel: every event that day, those that are over included, drawn as in [the Day List](#the-day-list) of a
 narrow month, with their times, locations and the other details the card shows. A press on an
 event there does what a press on it in the month would, and a hold runs `event_hold_action`, else
 the card's `hold_action`. The panel stays: an event's details open above it, beside the event, and
 Escape or Back closes them and returns to the day, so you can go through its events one by one.
 Only an action that takes you elsewhere, a page, a link, the card full size or Back, closes the
-panel first. With `day_tap_action: add-event`, a press on the day's name at the top of the panel
-adds an event on that day, its form opening above the panel, as the selected day's name does over
-a narrow month's list.
+panel first. **Open Day** at its end opens the [whole day inside the card](/features/actions#opening-a-day).
+With `day_tap_action: add-event`, a press on the day's name at the top of the panel
+adds an event on that day, its form opening above the panel.
 
 ::: details Limits the Day List Ignores
 The list shows the whole day whatever the list layout's own limits say: `skip_first_events`,
@@ -377,9 +390,11 @@ the wide form once it closes.
   shape. Without the tile, a selected today takes the same mark as any other day. Under a mouse,
   and while pressed, another day's number shows a faint gray tile of the same shape.
 - **Adding an event:** the toolbar's [add button](/features/actions#add-event-button) dates a new
-  event on the selected day, and with `day_tap_action: add-event`, so does a press on the day's
-  name over its list. A press between or under the list's rows runs nothing, so a tap that just
-  misses a row never opens a new event. A tap on a day only selects it.
+  event on the selected day. With `day_tap_action: add-event`, so does a press on the "No events" of
+  a day without any, and the day's name over its list
+  [opens the day](/features/actions#opening-a-day), where any hour adds. A press between or under the
+  list's rows runs nothing, so a tap that just misses a row never opens a new event. A tap on a day
+  only selects it.
 - **At midnight**, a selected today moves on to the new day.
 - **A very busy day:** the capsule draws its first 36 segments, one pixel each, and no more; on a
   card with [to-do lists](/features/todos#on-calendar-days), its to-dos count among them, in the
@@ -390,8 +405,9 @@ the wide form once it closes.
 The chosen day's events are listed under the weeks, in the room the weeks leave of the card. The
 list shows as many of the day's events as fit that room, in order, and "+N more" for the rest,
 which opens the day in a panel. The room is the same on every day, so the card stays one height as
-you tap from day to day and page from month to month. To let a busy day list more, give the
-narrow month a maximum and no height, and it grows with the list up to that maximum:
+you tap from day to day and page from month to month. On a card too low to show the list at all, a
+tap on a day opens it in the [Day Panel](#the-day-panel) instead. To let a busy day list more, give
+the narrow month a maximum and no height, and it grows with the list up to that maximum:
 
 ```yaml
 view: month
@@ -453,15 +469,16 @@ to the ends of the week. With the toolbar's
 [date navigation](/features/header-toolbar#paging-through-dates), Page Up and Page Down go to the
 month before or after the one shown, on the same date where it has one, or with
 [the coming weeks](#the-coming-weeks) to the page before or after, on the same weekday in the
-same row, and an arrow past the weeks drawn pages there too. Enter or Space opens the day's list in a panel, or on a narrow month
-selects the day. Each day is announced with its full date and how many events it holds, and on a
-wide month as opening a dialog. Rotating or zooming between the wide and narrow month keeps focus
+same row, and an arrow past the weeks drawn pages there too. Space opens the day's list in a panel,
+and so does Enter unless a tap on a day or on the card does something; on a narrow month both
+select the day. Each day is announced with its full date and how many events it holds, and on a
+wide month as opening a dialog where Enter opens the panel. Rotating or zooming between the wide and narrow month keeps focus
 on your day.
 
-On a wide month the keys always open the panel, whatever a press on the day's empty part does.
-That press stays in reach: with `day_tap_action: add-event`, the day's name at the top of the
-panel adds an event, as a narrow day's name over its list does. A `tap_action` has
-[the card's own tap button](/features/actions#where-you-can-tap), first in the card's Tab order.
+On a wide month Enter does what a tap that opens a day does: with `day_tap_action: open-day` or
+`add-event` it opens the day inside the card, and with an action of its own, or the card's
+`tap_action`, it runs that. Space always opens the panel, and with `add-event` the day's name at
+its top adds an event.
 
 The events in a wide month's days are not stops of their own, so a busy month does not hold
 hundreds of them; the day's list reaches each one.

@@ -54,6 +54,7 @@ const LANE_START = 8;
 
 /** What the scrolling body asks of the card. */
 export interface ScrollHost {
+  dayIsOpen(): boolean;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
   isConnected(): boolean;
@@ -118,6 +119,8 @@ export class ScrollController {
     const view = this._host.effectiveView();
     return (
       (view === 'grid' || view === 'column') &&
+      // An opened day is one day, with every bit of the width.
+      !this._host.dayIsOpen() &&
       ViewConfig.columnFitCrams(view, this._host.fitConfig(), this._host.measuredWidthPx(), {
         view,
         columns: this._host.shownColumnCount(),

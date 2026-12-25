@@ -242,9 +242,11 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   202: ['bb70b43654bd1a16'],
   // A row says which day of its trip it is (backlog item 771).
   203: ['0707f57d85143e54'],
+  // The card's strings, which the kit hands over, name what opens a day (backlog item 772).
+  204: ['dc65be8f2e8df79d'],
   // A day's rows may be drawn in runs, one in each of List's columns it goes through, the leaves say
-  // which event a row draws, and the card's strings gain the words for that (backlog item 768). 204 is other work's.
-  205: ['0f5e74e9926a0b31'],
+  // which event a row draws, and the card's strings gain the words for that (backlog item 768).
+  205: ['f5497e9d39ab2dfe'],
 };
 
 describe('the kit version', () => {

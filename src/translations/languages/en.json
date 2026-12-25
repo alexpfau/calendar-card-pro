@@ -16,6 +16,7 @@
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
   "openFullSize": "Open full size",
+  "openDay": "Open Day",
   "moreEvents": "+{count} more",
   "eventCount": "{count} events",
   "eventCountOne": "{count} event",

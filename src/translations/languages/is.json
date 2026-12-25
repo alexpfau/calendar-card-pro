@@ -24,6 +24,7 @@
   "layout": "Útlit",
   "layoutCurrent": "Útlit: {view}",
   "openFullSize": "Opna í fullri stærð",
+  "openDay": "Opna daginn",
   "moreEvents": "+{count} í viðbót",
   "eventCount": "{count} viðburðir",
   "eventCountOne": "{count} viðburður",

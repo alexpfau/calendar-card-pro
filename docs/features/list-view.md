@@ -95,6 +95,8 @@ agenda:
 
 ::: details Keys, Long Events & the To-do Sidebar
 
+- **A tap on a date [opens its day](/features/actions#opening-a-day)** where `day_tap_action` says so,
+  on the gray date that goes on as well. The way back brings that day's column into view.
 - **With the keyboard**, ← and → scroll by a column while the columns have focus, Home and End go to
   the first and the last, and Enter goes to the first event in view. Tab goes through the events in
   reading order, and the columns follow.

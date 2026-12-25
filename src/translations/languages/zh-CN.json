@@ -29,6 +29,7 @@
   "layout": "布局",
   "layoutCurrent": "布局：{view}",
   "openFullSize": "放大查看",
+  "openDay": "打开当天",
   "moreEvents": "还有 {count} 项",
   "eventCount": "{count} 项活动",
   "eventCountOne": "{count} 项活动",
