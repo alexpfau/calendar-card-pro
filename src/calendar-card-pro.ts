@@ -696,8 +696,20 @@ interface StartMenuDrawn {
 
 /** The days a grid shows, and where they stand (`_gridGround`). */
 interface GridGround {
+  /** Each day, and the hours it draws. */
   readonly days: string;
-  readonly edges: ReadonlyArray<number>;
+  /** Each day's left, width, top and height in the viewport. */
+  readonly boxes: ReadonlyArray<readonly number[]>;
+  /** What scrolls them. */
+  readonly scrolls: ReadonlyMap<Element, GridScroll>;
+}
+
+/** How far an element has scrolled, how far it can, and how large it is drawn beside its own pixels. */
+interface GridScroll {
+  readonly left: number;
+  readonly top: number;
+  readonly most: { readonly left: number; readonly top: number };
+  readonly scale: number;
 }
 
 /**
@@ -6644,6 +6656,7 @@ class CalendarCardPro extends LitElement {
     }
 
     this._endGesture();
+    this._forgetDropped();
     this._derivedClick = null;
     this._spaceArmedOn = null;
     this._swipeArrival = null;
@@ -11158,57 +11171,113 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The days a grid shows, and where they and their hours stand, whatever has been scrolled. An
-   * all-day event is drawn by its day alone, so there the hours don't count.
+   * The days a grid shows, and where they and their hours stand. An all-day event is drawn by its day
+   * alone, so there the hours don't count.
    *
-   * @returns The days, and each one's edges in viewport pixels
+   * @returns The days, their boxes, and what scrolls them
    */
   private _gridGround(): GridGround {
     const bodies = [...this.renderRoot.querySelectorAll('.grid-day-body')];
-    let x = 0;
-    let y = 0;
+    const scrolls = new Map<Element, GridScroll>();
     let at: Node | null = bodies[0] ?? null;
     while (at) {
       if (at instanceof Element) {
-        x += at.scrollLeft;
-        y += at.scrollTop;
+        const own = (at as HTMLElement).offsetWidth;
+        const { width } = at.getBoundingClientRect();
+        // `offsetWidth` is rounded, so within a pixel of it nothing is scaled.
+        const scale = own && Math.abs(width - own) >= 1 ? width / own : 1;
+        const most = {
+          left: at.scrollWidth - at.clientWidth,
+          top: at.scrollHeight - at.clientHeight,
+        };
+        scrolls.set(at, { left: at.scrollLeft, top: at.scrollTop, most, scale });
       }
       at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host ?? null;
     }
     const hours = !this._pointerDraftFrom?.allDay;
     const days = bodies.map((body) => {
       const slot = Activation.daySlotOn(body);
-      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
+      if (slot?.kind !== 'time') return '';
+      const day = GridDraft.dayOf(slot.timestamp);
+      return hours ? `${day} ${slot.startMin}-${slot.endMin}` : day;
     });
-    const edges = bodies.flatMap((body) => {
+    const boxes = bodies.map((body) => {
       const { left, width, top, height } = body.getBoundingClientRect();
-      return hours ? [left + x, width, top + y, height] : [left + x, width];
+      return hours ? [left, width, top, height] : [left, width];
     });
-    return { days: days.join(), edges };
+    return { days: days.join(), boxes, scrolls };
   }
 
   /**
    * Whether the grid's days, or their hours, are not where the active press found them. A press tells
    * the day and the hour by where they lie, so all-day events that push the hours down under it, or
-   * midnight, would have it write a time nobody chose.
+   * midnight, would have it write a time nobody chose. A scroll is no such move: the events area's
+   * carries them all the way, the page's no further than it went, as a pinned card stays. But one the
+   * browser cuts short, as in a card that grows, is nobody's.
    */
   private get _groundMoved(): boolean {
     const was = this._groundTaken;
     if (!was) return false;
     const now = this._gridGround();
-    return (
-      now.days !== was.days ||
-      now.edges.length !== was.edges.length ||
-      now.edges.some((edge, index) => Math.abs(edge - was.edges[index]) > 0.1)
+    if (now.days !== was.days || now.boxes.length !== was.boxes.length) return true;
+    const scrolled = (axis: 'left' | 'top') => {
+      let [inside, around, near] = [0, 0, 0.1];
+      for (const [element, before] of was.scrolls) {
+        const after = now.scrolls.get(element) ?? before;
+        const by = (before[axis] - after[axis]) * before.scale;
+        const most = after.most[axis];
+        if (by !== 0 && most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return null;
+        if (this.renderRoot.contains(element)) inside += by;
+        else around += by;
+        // The scale is read off a rounded size, and WebKit rounds how far a zoomed page scrolled.
+        if (by !== 0 && before.scale !== 1) near += 1 + Math.abs(by) / 500;
+      }
+      return [inside + Math.min(0, around) - near, inside + Math.max(0, around) + near];
+    };
+    const still = [-0.1, 0.1];
+    const left = scrolled('left');
+    const top = scrolled('top');
+    if (!left || (!top && now.boxes[0]?.length > 2)) return true;
+    const reach = [left, still, top ?? still, still];
+    return now.boxes.some((box, day) =>
+      box.some((edge, side) => {
+        const by = edge - was.boxes[day][side];
+        return by < reach[side][0] || by > reach[side][1];
+      }),
     );
   }
 
-  /** Ends a press that lost its ground, with none of what it would have run, its click included. */
+  /** The contact of a press that ended before it was let go (`_dropPress`), if its click may come. */
+  private _dropped: number | null = null;
+
+  /**
+   * Ends a press that lost its ground, with none of what it would have run. The browser derives the
+   * click from where the contact is let go, which by then may be on something else, so that click is
+   * kept from the whole card.
+   */
   private _dropPress(): void {
-    const element = this._pointerHandedTo ?? this._pointerTapTarget?.element ?? null;
+    const contact = this._activePointerId;
     this._endGesture();
-    this._derivedClick = { element, deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW };
+    this._forgetDropped();
+    this._dropped = contact;
+    window.addEventListener('click', this._droppedClick, true);
+    window.addEventListener('pointerdown', this._forgetDropped, true);
   }
+
+  private readonly _droppedClick = (ev: MouseEvent): void => {
+    const contact = (ev as PointerEvent).pointerId ?? this._dropped;
+    // A click of no count is a key's or assistive technology's.
+    if (ev.detail === 0 || contact !== this._dropped || !ev.composedPath().includes(this)) return;
+    this._forgetDropped();
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  };
+
+  private readonly _forgetDropped = (): void => {
+    this._dropped = null;
+    window.removeEventListener('click', this._droppedClick, true);
+    window.removeEventListener('pointerdown', this._forgetDropped, true);
+  };
 
   /**
    * Where a press may draw a new event from: a grid's time area or its all-day band, while a
