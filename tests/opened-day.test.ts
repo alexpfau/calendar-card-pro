@@ -594,6 +594,39 @@ describe('what an opened day shows', () => {
     expect(await drawn(lanes({ day: { lanes: true } }, false))).toBe(true);
   });
 
+  it('settles on one number of rows where the row that would not fit is the tallest', async () => {
+    const card = await cardWithDays({ view: 'grid', ...OPENS });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    Object.defineProperty(area, 'clientHeight', { value: 202, configurable: true });
+    const day = card.element._day;
+    const computed = window.getComputedStyle.bind(window);
+    // Two banners and, where a third row is let in, a to-do's pill, a little taller.
+    const rows = () => day.dayConfig?.allday_band_max_rows ?? 3;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-allday-band')
+        ? ({
+            gridTemplateRows: rows() >= 3 ? '16.4px 16.4px 18.8px' : '16.4px 16.4px',
+            rowGap: '3px',
+            paddingTop: '3px',
+            paddingBottom: '3px',
+          } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    // One frame throughout, so a day that never settles fails here rather than hanging the run.
+    Object.defineProperty(document.timeline, 'currentTime', { value: 1, configurable: true });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      Object.defineProperty(document.timeline, 'currentTime', { value: null, configurable: true });
+    });
+    await card.pressDate(22);
+    const settled: number[] = [];
+    for (let draw = 0; draw < 4; draw += 1) {
+      day._fitBand();
+      settled.push(rows());
+    }
+    expect(new Set(settled).size).toBe(1);
+  });
+
   it('gives the all-day band what a third of the area holds', async () => {
     const written = { time_grid: { allday_band_max_rows: 15 } };
     const card = await cardWithDays({ view: 'month', ...OPENS, ...written });

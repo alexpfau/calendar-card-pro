@@ -15,6 +15,12 @@ start at the [architecture overview](/architecture).
 A change meant for every view goes into the shared modules, or earlier into processing, never into
 each renderer.
 
+**A measurement never depends on what it decided.** The card draws, measures and draws again where the
+measurement changed what fits. One read off the rows it just let in can undo itself in the next draw,
+and Lit runs those draws without a pause. So the card stops at `DRAWS_PER_FRAME` of them: past that it
+draws once a frame and logs one warning (`_drawsWithoutEnd`). A page then flickers rather than hangs;
+the warning names a fault to fix.
+
 - **`render.ts`** draws the card shell (title, toolbar, states, errors, the ripple) and the list
   view, one table row per event, and exposes the other two renderers to the main component's view
   dispatch.
@@ -350,7 +356,8 @@ state on the card and nowhere else.
   in (`settleDay`), as a page does.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
-  slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead.
+  slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
+  takes a third of the area, in rows as tall as the tallest it has held that day (`_fitBand`).
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
