@@ -26,6 +26,10 @@ the warning names a fault to fix.
   dispatch.
 - **`column.ts`** lays the same leaves out as side-by-side day tracks, adding per-column headers
   and gutter separators.
+  Where `agenda.day_cards.arrange` asks for two rows, it draws two of its grids one under the other,
+  each with tracks for the longer one. A fit then says so (`ColumnFit.rows`), its `columns` still the
+  days drawn. `ViewConfig.stacksDays` allows it by the configuration and the card's host alone, never by
+  how tall the days come out.
 - **`grid.ts`** draws the hour gutter, the timed columns, the all-day band and the now line, joining
   each all-day event's columns into one banner and placing blocks from `utils/grid.ts`. A timed
   event a full day or longer is a banner too (`multiday_banners`): grouping stamps its days

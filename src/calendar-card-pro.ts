@@ -3031,6 +3031,7 @@ class CalendarCardPro extends LitElement {
   private _redrawFit(fit: ViewConfig.ColumnFit): boolean {
     const listsDays = (view: Types.EffectiveView) => view === 'list' || view === 'column';
     const reads =
+      this.hasUpdated &&
       (fit.view !== this._effectiveView || (fit.rows === 2) !== this._twoRows) &&
       listsDays(fit.view) &&
       listsDays(this._effectiveView);
