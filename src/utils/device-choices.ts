@@ -32,6 +32,7 @@ import { hashText, outlineOf } from './card-pairing';
 import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
 import { hasOwn, isConfigBlock } from './helpers';
+import { columnsLimit } from './list-columns';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
 import { type ChoiceStorage, ONLY_UNASSIGNED, canonicalJson, deviceStorage } from './view-choice';
 import { DEFAULT_CONFIG, toValidNumber } from '../config/config';
@@ -200,6 +201,16 @@ const TABLE: Readonly<Record<string, Row>> = {
       lines.map((line) => line === true),
       lines.find((line) => line !== undefined),
     );
+  },
+  /** List's days in columns, on or off, unless the author keeps one. Any other line is another card. */
+  columns: ({ config }, _about, value) => {
+    const line = nearest(config, { layout: 'agenda', mode: 'list' }, 'columns')?.value;
+    const most = columnsLimit(line);
+    return typeof value !== 'boolean' ||
+      most === 1 ||
+      !offeredModes(config, 'agenda').includes('list')
+      ? undefined
+      : says('agenda.list.columns', most === Infinity ? 'auto' : (most ?? 1), line);
   },
   /**
    * Hidden or shown, by the filter's key: kept only where it differs from the start. A calendar
@@ -596,8 +607,12 @@ export function chosenLayouts(
   return {
     view: chosenView(made, configAt(card, at)),
     picks:
-      readPicks({ modes: under('mode.'), counts: under('count.'), lanes: made.lanes?.value }) ??
-      NO_PICKS,
+      readPicks({
+        modes: under('mode.'),
+        counts: under('count.'),
+        lanes: made.lanes?.value,
+        columns: made.columns?.value,
+      }) ?? NO_PICKS,
   };
 }
 
@@ -647,7 +662,7 @@ export function rememberView(
 }
 
 /**
- * Remembers what the menu beside the date changed: a mode, a number or Grid's lanes. Agenda's modes
+ * Remembers what the menu beside the date changed: a mode, a number, Grid's lanes or List's columns. Agenda's modes
  * are views of their own, which {@link rememberView} keeps.
  *
  * @param card - The card
@@ -664,7 +679,7 @@ export function rememberPicks(
   at: ChoosingPlace = {},
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  const named = ({ modes, counts, lanes }: Picks): Record<string, unknown> => ({
+  const named = ({ modes, counts, lanes, columns }: Picks): Record<string, unknown> => ({
     ...Object.fromEntries(
       Object.entries(modes ?? {}).flatMap(([layout, mode]) =>
         layout === 'agenda' ? [] : [[`mode.${layout}`, mode]],
@@ -674,6 +689,7 @@ export function rememberPicks(
       Object.entries(counts ?? {}).map(([mode, count]) => [`count.${mode}`, count]),
     ),
     lanes,
+    columns,
   });
   const [before, after] = [named(was), named(now)];
   // Only what this press changed: full size opened on a pressed day has read none of the others.
