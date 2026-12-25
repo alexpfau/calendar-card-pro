@@ -589,7 +589,6 @@
   "row.starts_before": "Začína pred {time}",
   "row.starts_between": "Začína {from}–{until}",
   "row.expires": "Končí o {time}",
-  "row.conditions": "Zobrazené za určitých podmienok",
   "row.name": "{name}, položka {position}, {part}",
   "row.invalid": "Neplatný kalendár, položka {position}",
   "row.invalid_calendar": "Neplatný kalendár",

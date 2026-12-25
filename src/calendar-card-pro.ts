@@ -13342,6 +13342,15 @@ class CalendarCardPro extends LitElement {
           `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
       );
     }
+    // The full-size card reads its opener's profiles, which has reported them.
+    if (!this.overlayFrame) {
+      for (const entity of Profiles.childrenWithConditions(this.config.profiles)) {
+        Logger.warn(
+          `${entity}: ignoring its "visibility", which does nothing on a calendar or list inside a ` +
+            'profile, so it is shown whenever its profile is. Set the conditions on the profile.',
+        );
+      }
+    }
     for (const entry of this.config.entities) {
       const unjudged =
         typeof entry === 'string' || !entry.visibility

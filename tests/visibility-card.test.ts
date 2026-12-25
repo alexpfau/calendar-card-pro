@@ -559,6 +559,37 @@ describe('judging again', () => {
   });
 });
 
+describe('conditions written on a calendar or list inside a profile', () => {
+  const warned = (profiles: unknown) => {
+    vi.mocked(Logger.warn).mockClear();
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.setConfig({ config_version: 7, profiles });
+    return vi
+      .mocked(Logger.warn)
+      .mock.calls.map((call) => String(call[0]))
+      .filter((message) => message.includes('"visibility"'));
+  };
+
+  it('are reported once each, by what they are on', () => {
+    const messages = warned([
+      { id: 'anna', calendars: [{ entity: ANNA, visibility: BEN_ONLY }, { entity: BEN }] },
+      { id: 'ben', todo_lists: [{ entity: 'todo.ben', visibility: BEN_ONLY[0] }] },
+    ]);
+    expect(messages.map((message) => message.split(':')[0])).toEqual([ANNA, 'todo.ben']);
+    expect(messages[0]).toContain('Set the conditions on the profile');
+  });
+
+  it('are not reported where the profile has them, or an older card its entries', () => {
+    expect(warned([{ id: 'anna', calendars: [ANNA], visibility: BEN_ONLY }])).toEqual([]);
+    vi.mocked(Logger.warn).mockClear();
+    const older = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    older.setConfig(configFor());
+    expect(
+      vi.mocked(Logger.warn).mock.calls.filter((call) => String(call[0]).includes('"visibility"')),
+    ).toEqual([]);
+  });
+});
+
 describe('conditions only core can judge', () => {
   const SUN = { condition: 'sun', after: 'sunset' };
 

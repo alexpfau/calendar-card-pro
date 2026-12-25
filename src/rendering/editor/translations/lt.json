@@ -588,7 +588,6 @@
   "row.starts_before": "Prasideda prieš {time}",
   "row.starts_between": "Prasideda {from}–{until}",
   "row.expires": "Baigiasi {time}",
-  "row.conditions": "Rodoma pagal sąlygas",
   "row.name": "{name}, įrašas {position}, {part}",
   "row.invalid": "Netinkamas kalendorius, įrašas {position}",
   "row.invalid_calendar": "Netinkamas kalendorius",
