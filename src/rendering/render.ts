@@ -1321,7 +1321,7 @@ function dateGoingOn(
   }
   const name = Localize.getTranslations(language).dayContinues.replace(
     '{day}',
-    Paging.dayName(moment, language),
+    Paging.longDayName(moment, language),
   );
   return {
     id: nothing,

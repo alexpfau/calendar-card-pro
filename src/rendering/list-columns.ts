@@ -18,6 +18,7 @@ import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
 import * as Localize from '../translations/localize';
+import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -94,20 +95,22 @@ type Item =
   | { readonly key: string; readonly foot: Types.EventsByDay; readonly column: number }
   | { readonly key: string };
 
-/** The line under a column that says its last day goes on in the next. */
+/** The line under a column that says its last day goes on in the next, read with the whole date. */
 function renderFoot(
   day: Types.EventsByDay,
   column: number,
   { language, hass }: ListColumnsContext,
 ): TemplateResult {
   const strings = Localize.getTranslations(language);
-  const text = strings.dayContinues.replace(
-    '{day}',
-    strings.daysOfWeek[Zone.day(new Date(day.timestamp))],
-  );
+  const date = new Date(day.timestamp);
+  const says = (name: string) =>
+    TextDirection.inLanguageDirection(
+      strings.dayContinues.replace('{day}', name),
+      TextDirection.languageMark(language, hass),
+    );
   return html`<div class="list-foot" data-column=${column}>
-    ${TextDirection.inLanguageDirection(text, TextDirection.languageMark(language, hass))}
-    <span aria-hidden="true">›</span>
+    <span class="label-name">${says(Paging.longDayName(date, language))}</span>
+    <span aria-hidden="true">${says(strings.daysOfWeek[Zone.day(date)])} ›</span>
   </div>`;
 }
 

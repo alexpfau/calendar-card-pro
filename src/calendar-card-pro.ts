@@ -10139,15 +10139,29 @@ class CalendarCardPro extends LitElement {
       this._todoStructure(),
       this._scroll.daysScroll,
       this._scroll.areaScrollsAlone,
-      this.effectiveTitle ||
-        Localize.getTranslations(this.effectiveLanguage)[
-          Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
-        ],
+      this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
       this._showsTodos ? undefined : this._day.wayBack,
       this._listColumns.scrolls ? 'scroll' : this._listColumns.beside ? 'beside' : undefined,
     );
+  }
+
+  /**
+   * What the events area is called: the card's title or its layout, and with List's columns waiting
+   * beside it the days they hold, which nothing in view may say.
+   *
+   * @returns The name
+   */
+  private _areaName(): string {
+    const language = this.effectiveLanguage;
+    const name =
+      this.effectiveTitle ||
+      Localize.getTranslations(language)[Toolbar.VIEW_LABEL_KEYS[this.effectiveView]];
+    if (!this._listColumns.scrolls) return name;
+    const now = new Date();
+    const days = this._pages.pageRange(this._pages.pageShown, now);
+    return `${name}, ${Paging.rangeLabel(days, language, now)}`;
   }
 
   /**

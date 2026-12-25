@@ -356,11 +356,11 @@ describe('the columns', () => {
     expect(columns(card)).toEqual(['17:9', '17*:9', '17*:6 18:3', '18*:6']);
     expect($(card, 'ha-card')!.className).toContain('columns-scroll');
     const feet = all(card, '.list-foot');
-    expect(feet.map((foot) => foot.textContent!.trim().replace(/\s+/g, ' '))).toEqual([
-      'Wed continues ›',
-      'Wed continues ›',
-      'Thu continues ›',
-    ]);
+    const seen = (foot: HTMLElement) => foot.querySelector('[aria-hidden]')!.textContent!.trim();
+    expect(feet.map(seen)).toEqual(['Wed continues ›', 'Wed continues ›', 'Thu continues ›']);
+    // Heard with its date, as the region is with its days.
+    expect(feet[2].querySelector('.label-name')!.textContent).toBe('Thursday, June 18 continues');
+    expect(area(card).getAttribute('aria-label')).toMatch(/^List, Jun 17\s–\s20$/);
     const shown = () => feet.map((foot) => foot.classList.contains('last-in-view'));
     expect(shown()).toEqual([false, true, false]);
     await press(card, 'ArrowRight');
@@ -642,6 +642,9 @@ describe('paging', () => {
     expect(columns(card)).toEqual(['17*:6', '18:2']);
     expect($(card, '.event-title')!.textContent).toContain('17-18');
     expect($(card, '.date-again')!.closest('[aria-hidden="true"]')).toBeNull();
+    expect($(card, '.date-column [role="heading"]')!.textContent!.trim()).toBe(
+      'Wednesday, June 17 continues',
+    );
     await turn(card, 0);
     expect(columns(card)[0]).toBe('17:9');
   });
