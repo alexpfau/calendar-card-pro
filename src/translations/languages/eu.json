@@ -99,6 +99,7 @@
   "hideAll": "Ezkutatu guztiak",
   "filterScope": "Egutegiak ezkutatzen ditu antolamendu guztietan, gailu honetan.",
   "filterScopeLists": "Egutegiak eta egitekoen zerrendak ezkutatzen ditu antolamendu guztietan, gailu honetan.",
+  "filterScopeFullSize": "Leiho honetan bakarrik. Tamaina osoa ixtean aukera hauek baztertzen dira.",
   "calendarsHidden": "Iragazkiak egutegi guztiak ezkutatzen ditu.",
   "filterProfiles": "Profilak",
   "filterSources": "{name}: egutegiak eta zerrendak",
@@ -126,7 +127,6 @@
   "datePickerNext": "Hurrengoa",
   "datePickerCancel": "Utzi",
   "tapDate": "Sakatu data bat haren gertaerak ikusteko",
-  "nextDay": "Hurrengoa: {day}",
   "backToMonth": "Itzuli egutegira",
   "dayList": "Egunak",
   "endedCount": "horietatik amaituta: {count}",
@@ -140,5 +140,7 @@
   "freeUntil": "{time} arte libre",
   "freeToday": "gaur libre",
   "moreNow": "+{count} orain",
-  "calendarUnavailable": "ez dago erabilgarri: {name}"
+  "calendarUnavailable": "ez dago erabilgarri: {name}",
+  "laneUnavailable": "Ez dago erabilgarri",
+  "laneUnavailableSpoken": "egutegia ez dago erabilgarri"
 }

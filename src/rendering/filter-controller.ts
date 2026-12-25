@@ -1004,7 +1004,12 @@ export class FilterController {
       }),
       startsHidden,
       hiddenName: translations.filterHidden,
-      scopeText: lists.length > 0 ? translations.filterScopeLists : translations.filterScope,
+      // What full size hides ends with it, and the card behind keeps its own.
+      scopeText: this._host.overlayFrame()
+        ? translations.filterScopeFullSize
+        : lists.length > 0
+          ? translations.filterScopeLists
+          : translations.filterScope,
       status: this._status,
       inert: this._host.isBeingEdited(),
       showAllLabel: translations.showAll,

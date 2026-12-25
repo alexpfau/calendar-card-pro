@@ -320,6 +320,8 @@ describe('buildQuickSetupConfig', () => {
       const answers = initialAnswers(opening, id, ONE_WEATHER);
       // By page, as the stories are written.
       const built = pagesOf(Profiles.toNested(buildQuickSetupConfig(opening, answers)))!;
+      // What only List reads stands under Agenda and on List's page alike.
+      delete built.agenda;
       const shell = storyById(id).shell();
       // A story's event tap that opens details is the default, which the card leaves unwritten.
       const opensByDefault = (key: string, value: unknown) =>

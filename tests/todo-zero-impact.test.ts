@@ -351,6 +351,10 @@
  * hand, and Lane Headers is found by every workspace's search.
  *
  * So do one day's all-day items in their lanes, `reconfigured-from-a-list` by hand. Nothing else moved.
+ *
+ * The editor then has a page more, Narrow Start (backlog item 788): its row under Layouts in
+ * `editor-overview`, a record of its own, and in `editor-activity` what one page more reads and
+ * observes. No other page's record changed.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

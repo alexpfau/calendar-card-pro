@@ -104,6 +104,7 @@
   "hideAll": "إخفاء الكل",
   "filterScope": "يخفي التقويمات في كل التخطيطات، على هذا الجهاز.",
   "filterScopeLists": "يخفي التقويمات وقوائم المهام في كل التخطيطات، على هذا الجهاز.",
+  "filterScopeFullSize": "في هذه النافذة فقط. إغلاق الحجم الكامل يلغي هذه الاختيارات.",
   "calendarsHidden": "كل التقويمات مخفية بواسطة المرشّح.",
   "filterProfiles": "الملفات الشخصية",
   "filterSources": "{name}: التقويمات والقوائم",
@@ -131,7 +132,6 @@
   "datePickerNext": "التالي",
   "datePickerCancel": "إلغاء",
   "tapDate": "اضغط على تاريخ لعرض أحداثه",
-  "nextDay": "التالي: {day}",
   "backToMonth": "العودة إلى التقويم",
   "dayList": "الأيام",
   "endedCount": "منها انتهت: {count}",
@@ -145,5 +145,7 @@
   "freeUntil": "وقت حر حتى {time}",
   "freeToday": "وقت حر اليوم",
   "moreNow": "+{count} الآن",
-  "calendarUnavailable": "غير متاح: {name}"
+  "calendarUnavailable": "غير متاح: {name}",
+  "laneUnavailable": "غير متاح",
+  "laneUnavailableSpoken": "التقويم غير متاح"
 }

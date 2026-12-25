@@ -143,7 +143,12 @@ function reached(
 function sharedNames(editor: MountedEditor): string[] {
   const byName = new Map<string, string[]>();
   for (const frame of editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-field]')) {
-    const name = (frame.getAttribute('aria-label') ?? '').trim().toLowerCase();
+    // A fieldset is named by its legend.
+    const legend = frame.querySelector(':scope > legend')?.textContent;
+    const name = (frame.getAttribute('aria-label') ?? legend ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
     byName.set(name, [...(byName.get(name) ?? []), frame.dataset.field!]);
   }
   const buttons = new Map<string, number>();

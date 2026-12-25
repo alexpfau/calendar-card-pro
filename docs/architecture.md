@@ -158,6 +158,10 @@ src/
 │   ├── event-line.ts             # What a Summary's snippet and Now & Next share: faces, clock, words
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
+│   ├── month-days.ts             # The Day List beside the weeks: the day read, and its place in the list
+│   ├── month-run.ts              # The weeks that follow that list, and the months it holds
+│   ├── month-track.ts            # Those weeks' box: years of weeks, moved a week at a time
+│   ├── months-held.ts            # The months beside the page: loaded, followed live, let go
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
@@ -286,6 +290,7 @@ src/
     ├── summary-days.ts           # The days of a Summary that List leaves out: those that are over
     ├── summary-fit.ts            # What a Summary day's lines hold, and where a cut title ends
     ├── month-day.ts              # A month day's list and the selected day
+    ├── month-follow.ts           # How a small month follows its list: the rule and its numbers
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at
     ├── list-columns.ts           # Which day, or part of one, stands in which of List's columns
     ├── events-room.ts            # How tall the events area could be, whatever it draws now

@@ -128,7 +128,7 @@ These live only inside the `month:` block. All but the first two have no top-lev
 | `month → min_day_width`            | number | `80`                                                            | Narrowest a day may be, in pixels, before the month draws its narrow form: a colored mark per event, and the chosen day's events listed under the weeks                                                                                                                                                                                                                       |
 | `month → mode`                     | string | `full_month`                                                    | How the month is drawn: `full_month`, six weeks with their events in the days; `weeks`, the coming weeks; or `day_list`, the small month with the chosen day's events under it. A card too narrow for titles draws the small month in every mode; see [Full Month, Weeks & Day List](/features/month-view#full-month-weeks-day-list)                                          |
 | `month → modes`                    | list   | every mode                                                      | The modes viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). The one Month opens in is always offered                                                                                                                                                                                                                          |
-| `month → scroll`                   | string | `auto`                                                          | Whether the Day List beside the small month runs through every day: `auto`, on a card tall enough; `on`, a little lower too, as long as all six weeks fit; or `off`, one day at a time. See [The List Beside the Month](/features/month-view#the-list-beside-the-month)                                                                                                       |
+| `month → scroll`                   | string | `auto`                                                          | Whether the Day List beside the small month goes on day after day, the month following it: `auto`, on a card tall enough; `on`, a little lower too, as long as all six weeks fit; or `off`, one day at a time. See [The List Beside the Month](/features/month-view#the-list-beside-the-month)                                                                                |
 | `month → weeks → count`            | number | `4`                                                             | How many weeks `mode: weeks` shows, `1` to `6`. A calendar month always shows six                                                                                                                                                                                                                                                                                             |
 | `month → start`                    | string | `month`                                                         | Which week the first row is: `month`, the week of the 1st of the month holding `start_date`, or `week`, the week holding `start_date` itself, or today's week without one, so the month shows the coming weeks and pages by them. The older way to write `mode: weeks`, which still works; see [The Coming Weeks](/features/month-view#the-coming-weeks)                      |
 | `month → weeks`                    | number | `6`                                                             | How many weeks `start: week` shows, `1` to `6`. A calendar month always shows six                                                                                                                                                                                                                                                                                             |
@@ -194,6 +194,20 @@ format.
 | `agenda → summary → lines` | number | `1`     | The most lines a day takes in a summary: `1`, `2`, `3`, or `0` for as many as all its events need |
 
 **→ [Summary View](/features/summary-view)** — what a day's line says, and the options it leaves out.
+
+### Narrow Card Options
+
+What a [narrow card](/features/header-toolbar#starting-another-way-on-a-narrow-card) opens in, in
+v8's format.
+
+| Option           | Type   | Default          | Description                                                                                                                                                               |
+| ---------------- | ------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `narrow → view`  | string | same as `view`   | The layout a card narrower than `below` opens in: `agenda`, `time_grid`, `month` or `year`, and `todos` on a card with a to-do list. Without it, the other two do nothing |
+| `narrow → mode`  | string | the layout's own | The mode it opens in there: `list`, `summary` or `day_cards`; `day` or `days`; `full_month`, `weeks` or `day_list`; `planner` or `dates`                                  |
+| `narrow → below` | number | `600`            | The width of the card's own box, in pixels, below which it is a narrow one                                                                                                |
+
+**→ [Starting Another Way on a Narrow Card](/features/header-toolbar#starting-another-way-on-a-narrow-card)**
+— when it is decided, and what goes before it.
 
 ### Year Options
 

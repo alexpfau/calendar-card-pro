@@ -91,6 +91,7 @@
   "hideAll": "Skrýt všechny",
   "filterScope": "Skrývá kalendáře ve všech rozloženích na tomto zařízení.",
   "filterScopeLists": "Skrývá kalendáře a seznamy úkolů ve všech rozloženích na tomto zařízení.",
+  "filterScopeFullSize": "Jen v tomto okně. Zavřením plné velikosti se tyto volby zahodí.",
   "calendarsHidden": "Filtr skrývá všechny kalendáře.",
   "filterProfiles": "Profily",
   "filterSources": "{name}: kalendáře a seznamy",
@@ -118,7 +119,6 @@
   "datePickerNext": "Další",
   "datePickerCancel": "Zrušit",
   "tapDate": "Klepnutím na datum zobrazíte jeho události",
-  "nextDay": "Dále: {day}",
   "backToMonth": "Zpět do kalendáře",
   "dayList": "Dny",
   "endedCount": "z toho skončilo: {count}",
@@ -132,5 +132,7 @@
   "freeUntil": "volno do {time}",
   "freeToday": "dnes volno",
   "moreNow": "+{count} nyní",
-  "calendarUnavailable": "nedostupné: {name}"
+  "calendarUnavailable": "nedostupné: {name}",
+  "laneUnavailable": "Nedostupné",
+  "laneUnavailableSpoken": "kalendář nedostupný"
 }

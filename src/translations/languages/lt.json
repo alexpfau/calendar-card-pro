@@ -99,6 +99,7 @@
   "hideAll": "Slėpti visus",
   "filterScope": "Slepia kalendorius visuose išdėstymuose šiame įrenginyje.",
   "filterScopeLists": "Slepia kalendorius ir užduočių sąrašus visuose išdėstymuose šiame įrenginyje.",
+  "filterScopeFullSize": "Tik šiame lange. Uždarius viso dydžio vaizdą šie pasirinkimai atmetami.",
   "calendarsHidden": "Filtras slepia visus kalendorius.",
   "filterProfiles": "Profiliai",
   "filterSources": "{name}: kalendoriai ir sąrašai",
@@ -126,7 +127,6 @@
   "datePickerNext": "Kitas",
   "datePickerCancel": "Atšaukti",
   "tapDate": "Bakstelėkite datą, kad pamatytumėte jos įvykius",
-  "nextDay": "Toliau: {day}",
   "backToMonth": "Atgal į kalendorių",
   "dayList": "Dienos",
   "endedCount": "iš jų pasibaigę: {count}",
@@ -140,5 +140,7 @@
   "freeUntil": "laisva iki {time}",
   "freeToday": "šiandien laisva",
   "moreNow": "+{count} dabar",
-  "calendarUnavailable": "nepasiekiama: {name}"
+  "calendarUnavailable": "nepasiekiama: {name}",
+  "laneUnavailable": "Nepasiekiama",
+  "laneUnavailableSpoken": "kalendorius nepasiekiamas"
 }

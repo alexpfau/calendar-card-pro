@@ -79,7 +79,7 @@ export interface ModesHost {
   /** The layout on screen. */
   shownFit(): ViewConfig.ColumnFit;
   /** Starts the card on the To-dos view, or in the calendar, where nothing on this device says. */
-  startOnTodos(todos: boolean): void;
+  startOnTodos(todos: boolean, goes: boolean): void;
   todoSetup(): TodoConfig.TodoSetup;
 }
 
@@ -118,8 +118,11 @@ export class ModesController {
     readonly result: Types.Config;
   } | null = null;
 
-  /** Whether the narrow start was decided for this configuration, and how. */
+  /** Where the card starts: open until a width says, or in the layout this device picked. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
+
+  /** Whether the author's start for this card is `narrow`'s, once a width has said so. */
+  private _narrowHere: boolean | undefined;
 
   /** The mode whose number the open menu shows, which keeps its line until the menu closes. */
   private _countHeld: PickableMode | null = null;
@@ -160,6 +163,7 @@ export class ModesController {
     cardPx: number | null,
   ): Types.EffectiveView | undefined {
     this._start = 'open';
+    this._narrowHere = undefined;
     const stored = kept?.view;
     const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
     this._picks = kept?.picks ?? NO_PICKS;
@@ -192,28 +196,42 @@ export class ModesController {
 
   /**
    * Decides, at the first width, whether the card starts as `narrow` says. Once per configuration:
-   * a turned tablet keeps what it opened with. A layout this device picked is never decided over.
+   * a turned tablet keeps what it opened with. A layout this device picked is never decided over, but
+   * the start it stands in for is offered beside it.
    *
    * @param cardPx - The card's own width, once the dashboard has settled at it
    * @returns Whether the card waited for it
    */
   decideStart(cardPx: number | null): boolean {
-    if (this._start !== 'open' || cardPx === null || cardPx <= 0) return false;
+    if (this._narrowHere !== undefined || cardPx === null || cardPx <= 0) return false;
     const narrow = this._narrow;
-    this._start = narrow && cardPx < narrow.below ? 'narrow' : 'wide';
+    this._narrowHere = narrow !== undefined && cardPx < narrow.below;
+    if (this._start !== 'picked') this._start = this._narrowHere ? 'narrow' : 'wide';
     if (!narrow) return false;
-    if (this._start === 'narrow') {
-      const { view } = narrow.config;
-      if (this._host.todoSetup().kind === 'mixed') this._host.startOnTodos(view === 'todos');
-      Logger.debug(`Starting as a card under ${narrow.below}px does, in ${String(view)}`);
+    this.startTodos(true);
+    if (this._narrowHere) {
+      Logger.debug(
+        `Starting as a card under ${narrow.below}px does, in ${String(this._authored.view)}`,
+      );
       this.settleShown();
     }
     return true;
   }
 
+  /**
+   * Hands the card's to-dos the start `narrow` left it with, once that is decided.
+   *
+   * @param goes - Whether the card's body follows, rather than only what it offers
+   */
+  startTodos(goes: boolean): void {
+    if (this._narrowHere === undefined || !this.hasNarrowStart) return;
+    if (this._host.todoSetup().kind !== 'mixed') return;
+    this._host.startOnTodos(this._authored.view === 'todos', goes);
+  }
+
   /** The author's configuration as the card starts from it, narrow or not, in v8's shape. */
   private get _authored(): Raw {
-    return (this._start === 'narrow' && this._narrow?.config) || this._config;
+    return (this._narrowHere && this._narrow?.config) || this._config;
   }
 
   /** What Year goes by, for the start the card took: a card too narrow for its mode draws Dates. */
@@ -227,7 +245,7 @@ export class ModesController {
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
   private get _startCard(): Types.Config | null {
     const card = this._card;
-    if (!card || this._start !== 'narrow') return card;
+    if (!card || !this._narrowHere) return card;
     if (this._narrowStartCard?.card !== card || this._narrowStartCard.config !== this._config) {
       const result = this._narrowCard(card, this._authored);
       this._narrowStartCard = { card, config: this._config, result };
@@ -250,7 +268,7 @@ export class ModesController {
     const card = this._card;
     if (!card) return false;
     const picks = this._activePicks;
-    const narrowed = this._start === 'narrow';
+    const narrowed = this._narrowHere === true;
     const narrowMonth = this._monthTooNarrow;
     const last = this._shown;
     const same =
@@ -315,9 +333,21 @@ export class ModesController {
     return show && modeButton && this._host.todoSetup().kind !== 'todo-only';
   }
 
-  /** Whether the card still waits for a width to say where it starts (`narrow`). */
+  /** Whether the author gave narrow cards a start of their own (`narrow`). */
+  get hasNarrowStart(): boolean {
+    return this._narrow !== undefined;
+  }
+
+  /**
+   * Whether the card still waits for a width to say where it starts (`narrow`). A layout this device
+   * picked needs none, but with To-dos beside the calendar the width says which of the two is drawn.
+   */
   get startOpen(): boolean {
-    return this._start === 'open' && this._narrow !== undefined;
+    return (
+      this._narrowHere === undefined &&
+      this._narrow !== undefined &&
+      (this._start === 'open' || this._host.todoSetup().kind === 'mixed')
+    );
   }
 
   /**
@@ -349,11 +379,7 @@ export class ModesController {
    * device stands in for it at that width.
    */
   get startsNarrow(): boolean {
-    const px = this._host.cardWidthPx();
-    return (
-      this._start === 'narrow' ||
-      (this._start === 'picked' && px !== null && px < (this._narrow?.below ?? 0))
-    );
+    return this._narrowHere === true;
   }
 
   /** Forgets every pick and lets the width decide the start again, for a reset. */
@@ -361,6 +387,7 @@ export class ModesController {
     this._picks = NO_PICKS;
     this._said = null;
     this._start = 'open';
+    this._narrowHere = undefined;
     this.decideStart(cardPx);
     this.settleShown();
   }

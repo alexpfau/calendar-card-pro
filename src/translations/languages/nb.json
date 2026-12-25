@@ -91,6 +91,7 @@
   "hideAll": "Skjul alle",
   "filterScope": "Skjuler kalendere i alle layouter på denne enheten.",
   "filterScopeLists": "Skjuler kalendere og gjøremålslister i alle layouter på denne enheten.",
+  "filterScopeFullSize": "Bare i dette vinduet. Når full størrelse lukkes, forkastes disse valgene.",
   "calendarsHidden": "Alle kalendere er skjult av filteret.",
   "filterProfiles": "Profiler",
   "filterSources": "{name}: kalendere og lister",
@@ -118,7 +119,6 @@
   "datePickerNext": "Neste",
   "datePickerCancel": "Avbryt",
   "tapDate": "Trykk på en dato for å se hendelsene",
-  "nextDay": "Neste: {day}",
   "backToMonth": "Tilbake til kalenderen",
   "dayList": "Dager",
   "endedCount": "hvorav avsluttet: {count}",
@@ -132,5 +132,7 @@
   "freeUntil": "ledig til {time}",
   "freeToday": "ledig i dag",
   "moreNow": "+{count} nå",
-  "calendarUnavailable": "utilgjengelig: {name}"
+  "calendarUnavailable": "utilgjengelig: {name}",
+  "laneUnavailable": "Utilgjengelig",
+  "laneUnavailableSpoken": "kalenderen er utilgjengelig"
 }

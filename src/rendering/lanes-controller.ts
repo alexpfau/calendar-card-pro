@@ -5,6 +5,7 @@
  */
 
 import { html, nothing } from 'lit';
+import type { TemplateResult } from 'lit';
 
 import * as Activation from './activation';
 import { FADE, drawnScale } from './edge-fade';
@@ -36,7 +37,7 @@ const NONE_HIDDEN: ReadonlySet<string> = new Set();
  * @param gone - The lists the conditions hide
  * @returns The lists shown
  */
-export function shownLaneLists(
+function shownLaneLists(
   lists: Types.Config['todo_lists'],
   gone: ReadonlySet<string>,
 ): Types.Config['todo_lists'] {
@@ -61,6 +62,11 @@ export interface LanesHost {
   fitConfig(): Types.Config;
   isBeingEdited(): boolean;
   isConnected(): boolean;
+  /**
+   * What a lane may say of a calendar that failed: none where nothing did, or everything, which the
+   * notice at the card's foot says once.
+   */
+  laneFailures(): LaneFailures | null;
   measuredWidthPx(): number | null;
   overlayFrame(): Overlay.OverlayFrame | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -70,6 +76,15 @@ export interface LanesHost {
   todos(): TodoRuntime | null | undefined;
   todoSetup(): TodoConfig.TodoSetup;
   visibility(): Visibility.EntryVerdicts;
+}
+
+/** The calendars that failed on a card where another answered. */
+export interface LaneFailures {
+  readonly failed: ReadonlySet<string>;
+  /** Whether an earlier load of a calendar is still what the card draws of it. */
+  known(id: string): boolean;
+  /** What a lane says of it, by its name and calendars (`Render.renderLaneFailure`). */
+  note(name: string, ids: ReadonlyArray<string>, aloud: boolean): TemplateResult;
 }
 
 /**
@@ -167,6 +182,26 @@ export class LanesController {
   }
 
   /**
+   * The lists that make a lane their own for this viewer, for the fit and the lanes drawn alike:
+   * `laneLists` without those hidden from them, and with a profile's lists where another profile's
+   * lane, which they are drawn in, holds only calendars hidden from them: its to-dos keep the lane,
+   * under a name they see. A lane named by text goes with its calendars, whose name it is.
+   *
+   * @param config - The card's configuration
+   * @returns `{ entity, lane }` per list, or the configuration's own `todo_lists`
+   */
+  seenLaneLists(config: Types.Config): Types.Config['todo_lists'] {
+    const { hidden, lists: gone } = this._host.visibility();
+    const own = shownLaneLists(this.laneLists(config), gone);
+    if (hidden.size === 0 || !Array.isArray(own)) return own;
+    // `Lanes.listLanes` leaves out those whose lane a calendar they see still draws in.
+    const drawn = [...(this._identityLaneLists(gone) ?? [])].flatMap(([lane, ids]) =>
+      Profiles.isProfileUnit(lane) ? ids.map((entity) => ({ entity, lane })) : [],
+    );
+    return drawn.length > 0 ? [...own, ...drawn] : own;
+  }
+
+  /**
    * The lanes the layout on screen draws, in order (`lanes`): those of the entries shown to this
    * viewer, less those whose every calendar the calendar filter hides. None where the layout
    * draws none.
@@ -210,7 +245,7 @@ export class LanesController {
         {
           ...config,
           entities,
-          todo_lists: shownLaneLists(this.laneLists(config), visibility.lists),
+          todo_lists: this.seenLaneLists(config),
         },
         view,
       ),
@@ -337,6 +372,39 @@ export class LanesController {
       this._host.safeHass(),
       lists,
       this._host.effectiveLanguage(),
+    );
+  }
+
+  /** The calendars whose failure their lane says as last drawn, which the card's notice leaves out. */
+  toldInLanes: ReadonlySet<string> = new Set();
+
+  /**
+   * Has each lane whose every calendar failed say so in its header. One that shares its lane with a
+   * calendar that loaded is left to the notice at the card's foot, which names it, and so is one of
+   * another profile than the header names, who would be taken for the one it concerns.
+   *
+   * @param heads - The lanes drawn, as `laneHeadings` heads them
+   * @returns Them, and what they say
+   */
+  tellFailures(heads: ReadonlyArray<LaneRender.LaneHead>): ReadonlyArray<LaneRender.LaneHead> {
+    const failures = this._host.laneFailures();
+    const failed = (head: LaneRender.LaneHead) =>
+      failures &&
+      !head.holdsOthers &&
+      head.entityIds.length > 0 &&
+      head.entityIds.every((id) => failures.failed.has(id));
+    this.toldInLanes = new Set(heads.filter(failed).flatMap((head) => head.entityIds));
+    if (!failures || this.toldInLanes.size === 0) return heads;
+    return heads.map((head) =>
+      failed(head)
+        ? {
+            ...head,
+            failed: {
+              note: (aloud) => failures.note(head.name, head.entityIds, aloud),
+              known: head.entityIds.every((id) => failures.known(id)),
+            },
+          }
+        : head,
     );
   }
 

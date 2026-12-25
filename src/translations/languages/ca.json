@@ -99,6 +99,7 @@
   "hideAll": "Amaga-ho tot",
   "filterScope": "Amaga calendaris en totes les disposicions, en aquest dispositiu.",
   "filterScopeLists": "Amaga calendaris i llistes de tasques en totes les disposicions, en aquest dispositiu.",
+  "filterScopeFullSize": "Només en aquesta finestra. En tancar la mida completa es descarten aquestes opcions.",
   "calendarsHidden": "El filtre amaga tots els calendaris.",
   "filterProfiles": "Perfils",
   "filterSources": "{name}: calendaris i llistes",
@@ -126,7 +127,6 @@
   "datePickerNext": "Següent",
   "datePickerCancel": "Cancel·la",
   "tapDate": "Toca una data per veure'n els esdeveniments",
-  "nextDay": "Següent: {day}",
   "backToMonth": "Torna al calendari",
   "dayList": "Dies",
   "endedCount": "d'ells acabats: {count}",
@@ -140,5 +140,7 @@
   "freeUntil": "lliure fins a les {time}",
   "freeToday": "lliure avui",
   "moreNow": "+{count} ara",
-  "calendarUnavailable": "no disponible: {name}"
+  "calendarUnavailable": "no disponible: {name}",
+  "laneUnavailable": "No disponible",
+  "laneUnavailableSpoken": "calendari no disponible"
 }

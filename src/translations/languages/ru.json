@@ -99,6 +99,7 @@
   "hideAll": "Скрыть все",
   "filterScope": "Скрывает календари во всех макетах на этом устройстве.",
   "filterScopeLists": "Скрывает календари и списки дел во всех макетах на этом устройстве.",
+  "filterScopeFullSize": "Только в этом окне. При закрытии полного размера этот выбор сбрасывается.",
   "calendarsHidden": "Все календари скрыты фильтром.",
   "filterProfiles": "Профили",
   "filterSources": "{name}: календари и списки",
@@ -126,7 +127,6 @@
   "datePickerNext": "Вперёд",
   "datePickerCancel": "Отмена",
   "tapDate": "Нажмите на дату, чтобы увидеть её события",
-  "nextDay": "Далее: {day}",
   "backToMonth": "Назад к календарю",
   "dayList": "Дни",
   "endedCount": "из них завершено: {count}",
@@ -140,5 +140,7 @@
   "freeUntil": "свободно до {time}",
   "freeToday": "сегодня свободно",
   "moreNow": "+{count} сейчас",
-  "calendarUnavailable": "недоступно: {name}"
+  "calendarUnavailable": "недоступно: {name}",
+  "laneUnavailable": "Недоступно",
+  "laneUnavailableSpoken": "календарь недоступен"
 }

@@ -91,6 +91,7 @@
   "hideAll": "Ocultar todos",
   "filterScope": "Oculta calendarios en todos los diseños, en este dispositivo.",
   "filterScopeLists": "Oculta calendarios y listas de tareas en todos los diseños, en este dispositivo.",
+  "filterScopeFullSize": "Solo en esta ventana. Al cerrar el tamaño completo se descartan estas opciones.",
   "calendarsHidden": "El filtro oculta todos los calendarios.",
   "filterProfiles": "Perfiles",
   "filterSources": "{name}: calendarios y listas",
@@ -118,7 +119,6 @@
   "datePickerNext": "Siguiente",
   "datePickerCancel": "Cancelar",
   "tapDate": "Toca una fecha para ver sus eventos",
-  "nextDay": "Siguiente: {day}",
   "backToMonth": "Volver al calendario",
   "dayList": "Días",
   "endedCount": "de ellos terminados: {count}",
@@ -132,5 +132,7 @@
   "freeUntil": "libre hasta las {time}",
   "freeToday": "libre hoy",
   "moreNow": "+{count} ahora",
-  "calendarUnavailable": "no disponible: {name}"
+  "calendarUnavailable": "no disponible: {name}",
+  "laneUnavailable": "No disponible",
+  "laneUnavailableSpoken": "calendario no disponible"
 }
