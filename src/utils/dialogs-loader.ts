@@ -27,6 +27,7 @@ import {
   monthHeadingYear,
   todayWord,
 } from './paging';
+import { guardPress } from './press-focus';
 import { isRingTarget, ringTargetOf } from './search';
 import { inLanguageDirection, languageMark } from './text-direction';
 import { TITLE_UNHYPHENATED, fitTitlesBesideTime, unhyphenateTitleCuts } from './title-fit';
@@ -139,6 +140,7 @@ const cardKit = () => ({
   monthHeadingMonth,
   monthHeadingYear,
   todayWord,
+  guardPress,
   isRingTarget,
   ringTargetOf,
   inLanguageDirection,

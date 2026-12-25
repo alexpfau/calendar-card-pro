@@ -52,6 +52,7 @@ import * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { deepActiveElement } from '../utils/focus';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
+import { guardPress } from '../utils/press-focus';
 import { type RingTarget, isRingTarget, ringTargetOf } from '../utils/search';
 import type { SecondaryText } from '../utils/secondary-date';
 import * as TitleFit from '../utils/title-fit';
@@ -545,6 +546,18 @@ export class DayPanel extends Shell.PopoverShell {
     this._detach = params.source.attach(handle);
     this._wantOpen = true;
     this.requestUpdate();
+  }
+
+  /** Ends the guard against what the press that opened the panel still sends (`_cameUp`). */
+  private _unguard?: () => void;
+
+  /**
+   * Keeps the second tap of a double tap, on a day or on a "+N more", off the row that came up under
+   * the finger.
+   */
+  protected override _cameUp(): void {
+    this._unguard?.();
+    this._unguard = guardPress(this.renderRoot);
   }
 
   /**

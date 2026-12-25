@@ -1445,6 +1445,7 @@ export abstract class PopoverShell extends LitElement {
       } catch (error) {
         Logger.warn(`${this._logName}: could not open`, error);
       }
+      this._cameUp();
       dialog.addEventListener('close', this._onDialogClose);
       this._guardScroll(dialog.open);
       this._position();
@@ -1858,6 +1859,9 @@ export abstract class PopoverShell extends LitElement {
    * panel or the screen changes size, which the panel's width follows. Nothing here.
    */
   protected _fitContent(): void {}
+
+  /** The panel's modal has just opened, under whatever pressed for it. Nothing by default. */
+  protected _cameUp(): void {}
 
   /**
    * A field taking or losing the focus changes whether the visual viewport is read

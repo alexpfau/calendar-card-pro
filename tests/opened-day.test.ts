@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import * as GridModel from '../src/utils/grid';
 
 vi.mock('../src/utils/logger', () => ({
@@ -232,6 +233,35 @@ describe('a press on a day', () => {
     expect(card.day()).toBe('2026-03-19');
     // A day that is open leads no further.
     expect(params.source.openDay!()!).toBeUndefined();
+  });
+
+  it('keeps the second tap of a double tap off the panel that came up under it', async () => {
+    const card = await cardWithDays({ view: 'list', day_tap_action: { action: 'day-panel' } });
+    await card.pressDate(19);
+    const panel = document.createElement(DAY_PANEL_TAG) as HTMLElement & {
+      hass: unknown;
+      showDialog(params: unknown): void;
+    };
+    panel.hass = card.element.hass;
+    panel.showDialog(card.dialogs()[0]);
+    document.body.append(panel);
+    await card.settle();
+    const rows = panel.shadowRoot!.querySelector('.day-panel-rows')!;
+    const heard: string[] = [];
+    for (const type of ['pointerdown', 'click'])
+      rows.addEventListener(type, () => heard.push(type));
+    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+    const tap = () => {
+      const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+      rows.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+      rows.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    };
+    tap();
+    expect(heard).toEqual([]);
+    await vi.advanceTimersByTimeAsync(400);
+    tap();
+    expect(heard).toEqual(['pointerdown', 'click']);
+    panel.remove();
   });
 
   it('takes one tap, and the click and the second tap it still sends reach nothing', async () => {
