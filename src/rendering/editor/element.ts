@@ -6599,7 +6599,7 @@ export class CalendarCardProEditor extends LitElement {
     const clearAdded: string[] = [];
     const targets: ReadonlyArray<Reset.ResetTarget> = Array.isArray(target) ? target : [target];
     // A line of Stored Settings says itself where it stands.
-    const state = targets.reduce<WriteFrames.WriteState>((from, each) => {
+    const after = (each: Reset.ResetTarget, from: WriteFrames.WriteState) => {
       const at = (each.kind === 'path' && each.edited) || edited;
       const run = <S extends WriteFrames.WriteState>(seen: S): S => {
         const result = Reset.reset(seen, each);
@@ -6607,7 +6607,9 @@ export class CalendarCardProEditor extends LitElement {
         return { ...seen, ...result.state };
       };
       return at == null ? run(from) : inMode(from, at, run);
-    }, this._writeState());
+    };
+    const before = this._writeState();
+    const state = targets.reduce((from, each) => after(each, from), before);
     this._pending = { ...state.pending };
     this._authoredRootKeys = new Set(state.authoredRootKeys);
     // A reset value is read from the YAML again, not from Custom or the text held for it.
@@ -6623,8 +6625,24 @@ export class CalendarCardProEditor extends LitElement {
       return;
     }
     const devices = this._idleReturn.devices;
-    this._config = state.config;
-    this._report(this._config);
+    // A line of the layouts goes from the YAML itself, with the rest reset beside it.
+    const lines = targets.map((each) => Reset.layoutLine(each, this._rawConfig, edited));
+    const ofLayouts = lines.filter((line) => line !== undefined);
+    if (ofLayouts.length > 0) {
+      const rest = targets.filter((_, at) => lines[at] === undefined);
+      const beside = rest.reduce((from, each) => after(each, from), before).config;
+      this._writeYamlPrepared((raw) =>
+        LayoutLines.withoutLines(
+          rest.length === 0
+            ? raw
+            : LayoutLines.settled(Value.toStoredConfig(beside, this._authoredRootKeys, raw)),
+          ofLayouts,
+        ),
+      );
+    } else {
+      this._config = state.config;
+      this._report(this._config);
+    }
     // A reset choice of devices is neither answer again, with nothing left to bring back.
     if (devices !== undefined && this._idleReturn.devices === undefined) {
       this._returnSome = false;

@@ -2820,7 +2820,11 @@ Four things follow for new code:
 - **Every Reset and Remove goes through `reset.ts` › `reset`**, applied by `_applyReset`, which
   updates the YAML, the authored root keys, the held text and the added set together, as one undo
   step. Do not delete a key from `_config` for a reset by hand: a root key left among the authored
-  ones is written back by the next unrelated edit.
+  ones is written back by the next unrelated edit. **A line of the layouts goes from the YAML
+  itself** (`reset.ts` › `layoutLine`, `layout-lines.ts` › `withoutLines`), and every page is read
+  again from what is left: the start and the switcher's list are worked out from a layout's `mode`
+  and `modes`, so a line taken out of a page's block alone comes back. What Reset says applies then is
+  read the same way (`plan.ts` › `withoutLayoutLine`).
   `plan.ts` › `resetAction` decides Reset (the control stays) or Remove (it leaves) by planning
   the state the reset would leave; its one shortcut, Reset for an essential field, rests on
   resetting a field's own line never withholding it, which `tests/editor-shown-set.test.ts`

@@ -629,6 +629,8 @@ export function storedAt(
     // A list that only follows Agenda's modes is theirs, not the switcher's.
     if (isConfigBlock(surface) && LayoutLines.offersByModes(surface)) return false;
   }
+  // The view that draws the mode Agenda opens in is no starting layout anybody wrote.
+  if (field.id === 'display:view' && !LayoutLines.writesStart(raw)) return false;
   if (field.dataPath.length > 0) {
     // A layout group is stored in the block of the layout being edited, and in none for All Layouts.
     const path = storedPath(field.dataPath, workspace);
@@ -1894,6 +1896,26 @@ function impliedState(ctx: PlanCtx): WriteState {
 }
 
 /**
+ * The state a reset leaves of a line that says what a layout opens in or offers, which every page is
+ * read again without, as its save reads them (`layout-lines.ts` › `withoutLines`).
+ *
+ * @param target - The reset
+ * @param ctx - Plan context
+ * @returns The state, or undefined for any other line
+ */
+function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState | undefined {
+  const line = Reset.layoutLine(target, ctx.raw);
+  if (line === undefined) return undefined;
+  const { edited } = ctx;
+  const bare = LayoutLines.withoutLines(edited ? LayoutLines.seenOut({ ...ctx.raw }) : ctx.raw, [
+    line,
+  ]);
+  const raw = edited ? LayoutLines.seenIn(bare, edited) : bare;
+  const config = { ...Config.DEFAULT_CONFIG, ...dayTapShown(raw), ...raw };
+  return { ...impliedState(ctx), config: config as unknown as Types.Config };
+}
+
+/**
  * The default a field has here: what it shows once its line is gone both here and at the top
  * level, the prototype's base for "Same as the Default". That is the layout's own default where it
  * has one, else the card's, worked out from this card, since some defaults follow other options
@@ -1904,7 +1926,10 @@ function impliedState(ctx: PlanCtx): WriteState {
  * @returns The value its form would show
  */
 function defaultHere(field: IndexedField, ctx: PlanCtx): unknown {
-  const here = Reset.reset(impliedState(ctx), { kind: 'field', field, workspace: ctx.workspace });
+  const target = { kind: 'field', field, workspace: ctx.workspace } as const;
+  const said = withoutLayoutLine(target, ctx);
+  if (said) return shownValue(said.config, ctx.workspace, field, said.pending);
+  const here = Reset.reset(impliedState(ctx), target);
   const bare = Reset.reset(here.state, { kind: 'field', field, workspace: 'shared' });
   return shownValue(bare.state.config, ctx.workspace, field, bare.state.pending);
 }
@@ -1968,6 +1993,8 @@ function valueAfterReset(field: IndexedField, ctx: PlanCtx): unknown {
  */
 function withoutLine(field: IndexedField, ctx: PlanCtx): WriteState {
   const target = { kind: 'field', field, workspace: ctx.workspace } as const;
+  const said = withoutLayoutLine(target, ctx);
+  if (said) return said;
   const { state } = Reset.reset(impliedState(ctx), target);
   if (ctx.edited === undefined) return state;
   const view = viewForWorkspace(ctx.workspace) as Types.BlockView;

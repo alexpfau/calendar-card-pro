@@ -911,7 +911,16 @@ function linesOf(
     openingView(before.drawn) !== 'year' &&
     layoutModes(drawnBy(own), 'agenda').opens !== opens;
   if (!started && (view !== viewOfSurface(surface()) || isMoved)) {
-    if (view === undefined) {
+    // Agenda stays the layout the card starts in, whichever of its modes it opens in now.
+    const stays =
+      !full &&
+      isConfigBlock(working[HELD]) &&
+      isAgendaView(view) &&
+      isAgendaView(opened) &&
+      openingView(before.drawn) !== 'year';
+    if (stays) {
+      own = openIn(own, drawnBy, drawnAs((view as 'list' | 'column' | undefined) ?? 'list'));
+    } else if (view === undefined) {
       delete own.view;
       if (!full) own = openIn(own, drawnBy, drawnAs('list'));
     } else {
@@ -920,22 +929,25 @@ function linesOf(
     }
   }
 
-  const list = listOf(block(working.toolbar).view_switcher_layouts) as string[] | undefined;
+  const named = listOf(block(working.toolbar).view_switcher_layouts) as string[] | undefined;
   const was = offersOf(before, overlay, mixed);
   const saysOnly = !full && block(working.todos).view_in === 'full_size';
+  // Offered On, taken back from Full Size Only, offers To-dos in the list that left it out.
+  const isBack = was.fullOnly && !saysOnly && same(named ?? null, was.list ?? null);
+  const list = isBack && named && !named.includes('todos') ? [...named, 'todos'] : named;
   // Checking To-dos in the switcher takes Full Size Only back, as Offered On does.
   const fullOnly = saysOnly && !(was.fullOnly && list?.includes('todos'));
   const wanted: Offers = { list, fullOnly };
   const now = offersOf(surface(), overlay, mixed);
-  const isOffered = ({ list: named, fullOnly: only }: Offers) =>
-    same(named ?? null, wanted.list ?? null) && only === fullOnly;
+  const isOffered = (offers: Offers) =>
+    same(offers.list ?? null, wanted.list ?? null) && offers.fullOnly === fullOnly;
   // What was offered before is no change of the page's, whatever moved under it since.
   if (!isOffered(was) && !isOffered(now)) {
     // What the surface opens in is always offered, whether the list names it or not.
     const composedNow = drawnBy(own);
     const opens = composedNow.view === 'todos' ? undefined : openingView(composedNow);
     const offered =
-      list !== undefined && opens !== undefined && !list.includes(opens) ? [...list, opens] : list;
+      list && opens !== undefined && !isBack && !list.includes(opens) ? [...list, opens] : list;
     own = offering(own, drawnBy, { list: offered, fullOnly }, mixed);
   }
   return own;
@@ -1079,6 +1091,45 @@ export const settled = (working: Raw): Block => {
  * @returns A new working form
  */
 export const withoutOther = (working: Raw, path: Path): Block => withLine(working, path, undefined);
+
+/**
+ * Whether a line stands in what the pages hold in the views' words, so that taking it out moves what
+ * they say of the start and of what is offered.
+ *
+ * @param path - The line's keys in the YAML
+ * @returns `true` for a line of the layouts, the card's or `overlay`'s
+ */
+export const isLayoutLine = (path: Path): boolean =>
+  LAYOUT_KEYS.includes(path[path[0] === 'overlay' ? 1 : 0]);
+
+/**
+ * The working form of the same YAML without some lines, and without the blocks they leave empty: every
+ * page is read again from what is left. Taken out of a page's block alone, a line that says what a
+ * layout opens in or offers would come back, since the start and the switcher's list still say it.
+ *
+ * @param working - The working form as stored
+ * @param paths - The lines' keys in the YAML
+ * @returns A new working form
+ */
+export function withoutLines(working: Raw, paths: ReadonlyArray<Path>): Block {
+  const yaml = paths.reduce<Raw>(
+    (from, path) => (holds(from, path) ? withLine(from, path, undefined) : from),
+    toLayouts(working),
+  );
+  const read = toViews(yaml);
+  if (!hasOwn(working, 'config_version')) delete read.config_version;
+  return read;
+}
+
+/**
+ * Whether the YAML names the layout the card starts in. A card that names none and opens Agenda in its
+ * Day Cards holds that view on its pages all the same ({@link viewOfSurface}).
+ *
+ * @param raw - The working form as stored
+ * @returns `true` where it does
+ */
+export const writesStart = (raw: Raw): boolean =>
+  raw.view !== undefined && (!isConfigBlock(raw[HELD]) || hasOwn(raw[HELD], 'view'));
 
 //-----------------------------------------------------------------------------
 // WHAT A LAYOUT DRAWS

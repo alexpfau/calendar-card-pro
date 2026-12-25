@@ -12,6 +12,7 @@ import {
   goOverview,
   lastConfig,
   mountEditor,
+  openPageOf,
   resultRows,
   searchFor,
 } from './helpers/editor-host';
@@ -329,6 +330,145 @@ describe('Stored Settings', () => {
     }
     expect(kept?.mode).toBeUndefined();
   });
+});
+
+describe('a Reset or a Remove', () => {
+  /** A card without a line of its YAML, and without the blocks that leaves empty. */
+  function without(from: Raw, [key, ...rest]: string[]): Raw {
+    const { [key]: held, ...out } = from;
+    if (rest.length === 0) return out;
+    const inner = without(held as Raw, rest);
+    return Object.keys(inner).length === 0 ? out : { ...from, [key]: inner };
+  }
+  const cards = [
+    { view: 'month', agenda: { mode: 'day_cards', modes: ['day_cards'] } },
+    { agenda: { mode: 'day_cards' } },
+    { view: 'agenda', agenda: { mode: 'summary', modes: ['summary', 'day_cards'] } },
+    { views: ['agenda', 'month'], agenda: { modes: ['summary'], summary: { lines: 2 } } },
+    { view: 'month', month: { mode: 'weeks', modes: ['weeks', 'day_list'], weeks: { count: 3 } } },
+    { overlay: { view: 'agenda', agenda: { mode: 'day_cards' } } },
+    { overlay: { view: 'agenda', agenda: { modes: ['summary'] } } },
+    {
+      view: 'time_grid',
+      agenda: { mode: 'day_cards', day_cards: { event_gap: '7px' } },
+      overlay: {
+        view: 'agenda',
+        views: ['agenda', 'month'],
+        agenda: { mode: 'summary', modes: ['summary', 'list'], event_gap: '2px' },
+        month: { mode: 'weeks', modes: ['weeks'], weeks: { count: 2 } },
+      },
+    },
+  ].map((rest) => card(rest));
+  const lineOf = (path: string) => path.split('.');
+
+  it.each(cards)('of Stored Settings takes out its line and nothing else: %j', async (yaml) => {
+    const first = await mountEditor(yaml);
+    await press(first, 'more:audit');
+    const paths = [...first.shadowRoot!.querySelectorAll<HTMLElement>('[data-audit]')]
+      .map((row) => row.dataset.audit!)
+      // Full size's rows lead to its page, whose own are next.
+      .filter((path) => !/^(profiles|overlay)/.test(path));
+    for (const path of paths) {
+      const editor = await mountEditor(yaml);
+      await press(editor, 'more:audit');
+      await press(editor, `more:audit:${path}`);
+      const actions = editor.shadowRoot!.querySelectorAll<HTMLElement>(
+        `[data-audit="${CSS.escape(path)}"] .strip button`,
+      );
+      [...actions].find((button) => /^(Reset|Remove)/.test(text(button)))!.click();
+      await editor.updateComplete;
+      expect(lastConfig(editor), path).toEqual(without(yaml, lineOf(path)));
+    }
+  });
+
+  it('of Full-Size Settings does, too', async () => {
+    let removed = 0;
+    for (const yaml of cards) {
+      const opened = async () => {
+        const editor = await mountEditor(yaml);
+        await press(editor, 'nav:full_size');
+        return editor;
+      };
+      const keys = [
+        ...(await opened()).shadowRoot!.querySelectorAll<HTMLElement>(
+          '[data-focus^="full-size:remove:"]',
+        ),
+      ].map((button) => button.dataset.focus!);
+      for (const key of keys) {
+        const editor = await opened();
+        await press(editor, key);
+        const path = key.slice('full-size:remove:'.length);
+        expect(lastConfig(editor), path).toEqual(without(yaml, lineOf(path)));
+        expect($(editor, `[data-focus="${CSS.escape(key)}"]`), path).toBeNull();
+        removed += 1;
+      }
+    }
+    expect(removed).toBeGreaterThan(5);
+  });
+
+  it('is offered for a Starting Layout somebody wrote, and for no other', async () => {
+    const rows = async (yaml: Raw) => {
+      const editor = await mountEditor(yaml);
+      await press(editor, 'more:audit');
+      return $(editor, '[data-audit="view"]');
+    };
+    expect(await rows(card({ agenda: { mode: 'day_cards' } }))).toBeNull();
+    expect(await rows(card({ view: 'agenda', agenda: { mode: 'day_cards' } }))).not.toBeNull();
+  });
+
+  it.each<[Raw, string, string]>([
+    [{ agenda: { mode: 'summary' } }, 'agenda.mode', 'List'],
+    [{ agenda: { mode: 'summary', modes: ['summary', 'day_cards'] } }, 'agenda.mode', 'Summary'],
+    [{ month: { mode: 'weeks' } }, 'month.mode', 'Full Month'],
+    [{ month: { mode: 'weeks', modes: ['weeks'] } }, 'month.mode', 'Weeks'],
+  ])('of %j says what applies then, and only that is the default', async (rest, path, word) => {
+    const layout = path.split('.')[0];
+    const editor = await mountEditor(card(rest));
+    await press(editor, `layout:${layout}`);
+    await press(editor, 'nav:which_events');
+    const start = layout === 'agenda' ? 'layout:list.start' : 'layout:month.start';
+    expect(text($(editor, `[data-focus="reset:${start}"]`))).toBe(`Reset (${word})`);
+    const stored = await mountEditor(card(rest));
+    await press(stored, 'more:audit');
+    const isDefault = layoutModes(card(rest), layout as 'agenda').opens;
+    const then = layoutModes(without(card(rest), lineOf(path)), layout as 'agenda').opens;
+    expect(text($(stored, `[data-audit="${path}"]`)).includes('Same as the Default')).toBe(
+      isDefault === then,
+    );
+  });
+
+  it('of Offered On, and the choice itself, offer To-dos in a list that left them out', async () => {
+    const mixed = {
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.anna'] }],
+      view: 'month',
+      views: ['agenda', 'time_grid'],
+    };
+    const wanted = card({ ...mixed, views: ['agenda', 'time_grid', 'todos'] });
+    const offered = 'card:todos.view_in' as FieldId;
+    const picked = await mountEditor(card(mixed));
+    await changeField(picked, offered, 'card');
+    expect(lastConfig(picked)).toEqual(wanted);
+    const editor = await mountEditor(card(mixed));
+    await openPageOf(editor, offered);
+    await press(editor, `reset:${offered}`);
+    expect(lastConfig(editor)).toEqual(wanted);
+  });
+});
+
+it('leaves the starting layout as written, or unwritten, as another mode opens', async () => {
+  const modes = ['list', 'summary', 'day_cards'];
+  for (const view of [undefined, 'agenda', 'month']) {
+    for (const from of [undefined, ...modes]) {
+      for (const to of modes.filter((mode) => mode !== (from ?? 'list'))) {
+        const start = { ...(view && { view }) };
+        const editor = await modesPage(card({ ...start, ...(from && { agenda: { mode: from } }) }));
+        await changeField(editor, STARTS, to);
+        const { agenda, ...rest } = lastConfig(editor)!;
+        expect(rest, `${view} ${from} ${to}`).toEqual(card(start));
+        expect((agenda as Raw | undefined)?.mode ?? 'list').toBe(to);
+      }
+    }
+  }
 });
 
 it('says why a page opens on a mode by what decides it', async () => {

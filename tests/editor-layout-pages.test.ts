@@ -325,8 +325,9 @@ describe('the start and the switcher’s list', LONG, () => {
   it('opens in each layout', () => {
     const start = (view: string | undefined, card: Raw = base) =>
       after(card, (working) => ({ ...working, view }));
-    expect(start('list')).toEqual({ view: 'agenda' });
-    expect(start('column')).toEqual({ view: 'agenda', agenda: { mode: 'day_cards' } });
+    // Agenda is where a card starts that names no layout, so only the mode is written.
+    expect(start('list')).toEqual({});
+    expect(start('column')).toEqual({ agenda: { mode: 'day_cards' } });
     expect(start('grid')).toEqual({ view: 'time_grid' });
     expect(start('month')).toEqual({ view: 'month' });
     const dayCards = { ...base, view: 'agenda', agenda: { mode: 'day_cards' } };

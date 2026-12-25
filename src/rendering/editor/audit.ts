@@ -38,6 +38,7 @@ import {
   seenIn,
   unopenedStart,
   viewsOf,
+  writesStart,
   yamlLine,
 } from './layout-lines';
 import { isOnlyOf, readsLine } from './modes';
@@ -579,6 +580,7 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       if (
         saidByList ||
         saidByModes ||
+        (at === 'view' && !writesStart(raw)) ||
         !listed(value) ||
         (prefix.length === 0 &&
           (SKIPPED.has(key) ||

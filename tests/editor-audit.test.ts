@@ -551,8 +551,8 @@ describe('Stored Settings, its groups', () => {
         const texts = lines.map((line) => line.text);
         expect(new Set(texts).size, name).toBe(texts.length);
         for (const leaf of storedLeaves(yaml)) {
-          // Agenda's mode and modes are said by the layout the card opens in and the switcher's.
-          const line = { 'agenda.mode': 'view', 'agenda.modes': 'views' }[leaf] ?? leaf;
+          // Agenda's modes are said by the switcher's list.
+          const line = leaf === 'agenda.modes' ? 'views' : leaf;
           const under = texts.filter((each) => line === each || line.startsWith(`${each}.`));
           expect(under, `${name}: ${leaf}`).toHaveLength(1);
           leaves += 1;
