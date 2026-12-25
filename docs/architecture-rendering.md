@@ -223,17 +223,24 @@ another line under a fixed heading the same attribute rather than a scroll liste
 `agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
 measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
 where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
-without the option makes no controller and draws what it always has.
+without the option draws what it always has until its viewer turns the menu's switch on; only a card
+whose menu could offer that switch makes a controller, which measures nothing but whether they fit. That choice is a pick beside the modes (`Picks.columns`), kept out of the
+configuration drawn: the controller asks for it (`listColumnsChoice`) and lets the days go to one
+column as on a narrow card, so the row read stays where it was.
 
 - **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
   columns, which takes a whole line of the flex box, so a day wraps where the plan says and never
   where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
   its elements from one plan to another and between one column and several. A day that is divided
   carries the run it draws (`EventsByDay._part`).
-- **Judged by the room, never by the drawing.** Columns need the one wide line and a floor under the
-  height the events area _could_ have (`utils/events-room.ts`): the height the card is given or
-  wrote, else a month's default and the screen's. A quiet week, or a card the columns made lower,
-  cannot take the form away. Both have a band to stay in.
+- **One answer to whether they fit** (`columns-fit.ts` › `ColumnsFit`), which the menu's switch, the
+  card's form and the columns all go by. Columns need the one wide line and a floor under the height
+  the events area _could_ have (`utils/events-room.ts`): the height the card is given or wrote, else a
+  month's default and the screen's. Both have a band to stay in. Only the width, that height, the
+  configuration, full size and the viewer's choice may change the answer, never a drawing: a quiet
+  week cannot take the form away, and the row that the switch's own button brings is counted whether
+  or not it is there. **Nothing the columns draw may feed what they are measured by**, so the list
+  also counts as one width, whatever its columns take (`_write`).
 - **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
@@ -249,7 +256,9 @@ without the option makes no controller and draws what it always has.
   named by its day's date and by what it draws (`dayKey`, `dayRowKey`), never by its place or by the
   day's `timestamp`, which is its first event's and moves as another comes in before it. As the
   columns become one and are columns again, the row read stands as far down the screen as it did
-  (`_left`).
+  (`_left`), and the page keeps the row it opened at and the way back (`_kept`). A menu open then
+  closes before the page scrolls (`_scrollPage`), since it would go off the screen and leave the
+  dashboard locked under it.
 - **Paging** starts the next page at the first day not wholly in view (`nextPageStart`), or inside a
   day taller than a page, and keeps the way back (`turnColumns`). Where a page opens inside a day is
   held by the day, never as an offset alone, since home is another day after midnight. What

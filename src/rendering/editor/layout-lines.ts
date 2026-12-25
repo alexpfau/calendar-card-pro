@@ -157,7 +157,6 @@ function withLine(from: Raw, path: Path, value: unknown): Block {
 const UNSHOWN: ReadonlySet<string> = new Set([
   'mode',
   'modes',
-  'columns',
   'arrange',
   'lanes_switch',
   'lane_headers',
@@ -195,8 +194,7 @@ function ownBlocks(
   if (view === 'column') return [[['agenda', 'day_cards'], () => true]];
   if (view === 'list') {
     return [
-      // List's height once its days stand in columns, which nothing draws yet.
-      [['agenda', 'list'], (key) => key !== 'narrow_card_height'],
+      [['agenda', 'list'], () => true],
       [['agenda'], (key) => LIST_READS.includes(key)],
       [[], (key) => LIST_ONLY.includes(key)],
     ];
