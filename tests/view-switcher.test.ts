@@ -549,7 +549,12 @@ describe('swiping across the view switcher', () => {
 const originalResizeObserver = globalThis.ResizeObserver;
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // The clock is held as well: a dashboard's card and its preview are drawn one after the other, and
+  // compared, so a minute passing between them would move Grid's now line in one alone.
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'Date'],
+    now: new Date('2026-06-17T10:00:00Z'),
+  });
   handleAction.mockClear();
   callApi.mockReset();
   callApi.mockResolvedValue([]);
