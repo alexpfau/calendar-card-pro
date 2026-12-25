@@ -242,8 +242,19 @@ describe('Only Some', () => {
       box.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { devices } } }));
       await editor.updateComplete;
     };
-    await type('wall');
-    expect(stored(editor)).toBeUndefined();
+    // What names no condition asks nothing, at any depth.
+    const nothing = ['wall', {}, [{}], [USER, {}], { condition: '' }, { alias: 'Wall' }];
+    for (const devices of [...nothing, { condition: 'or', conditions: [USER, {}] }]) {
+      await type(devices);
+      expect(stored(editor), JSON.stringify(devices)).toBeUndefined();
+    }
+    expect(lines(editor)).toEqual([EMPTY]);
+    // As a dashboard wrote a state before conditions had a kind, which the card still reads.
+    await type({ entity: 'input_boolean.wall', state: 'on' });
+    expect(stored(editor)).toEqual({
+      minutes: 5,
+      devices: [{ entity: 'input_boolean.wall', state: 'on' }],
+    });
     await type(USER);
     expect(stored(editor)).toEqual({ minutes: 5, devices: [USER] });
     expect(typeof readIdleReturn(stored(editor))).toBe('object');

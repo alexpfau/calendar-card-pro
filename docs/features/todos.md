@@ -355,7 +355,8 @@ todos:
   as tall as the band's banners so the band keeps its height, and one with a time at that time,
   wherever no event is drawn, lined up with an event starting then and with its lane's events.
   To-dos that would touch are drawn
-  as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted in the day's
+  as one, such as **Feed the cat · +1 more**, with a small list in place of the circle: a press on
+  it opens the day's panel, which lists them all. What Grid cannot draw is counted in the day's
   **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
   last line. Where the band has no row for today's overdue count, Grid puts the count beside

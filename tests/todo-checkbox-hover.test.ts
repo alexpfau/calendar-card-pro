@@ -27,6 +27,7 @@ import type * as Types from '../src/config/types';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
+import { deepActive } from '../src/todos/checkoff';
 import type { RowModel } from '../src/todos/model';
 import { ringMarks } from '../src/todos/ring';
 import { todoStyles } from '../src/todos/styles';
@@ -508,6 +509,36 @@ describe('a lock where a press checks nothing off (backlog item 789)', () => {
       }
     },
   );
+
+  // Lines have no box of their own, a to-do's details no row, and a Day List nothing is measured in
+  // has only the copy it measures.
+  const boxless = /lines|markers|details|Day List/;
+  const rows = PLACES.filter(([at]) => !boxless.test(at));
+  it.each(rows)('hands a checkbox’s focus in %s to its details button', async (_at, reach) => {
+    const card = await reach();
+    const keyOf = (element: Element | null) => element?.closest<HTMLElement>('[data-key]');
+    const boxes = ringsOf(card).filter(
+      (ring) => ring.matches('input.todo-ring') && !ring.closest('[inert]'),
+    );
+    // Not the first, which a day's chain could land on by itself.
+    const box = boxes[boxes.length - 1];
+    const { key } = keyOf(box)!.dataset;
+    box.focus();
+    expect(deepActive()).toBe(box);
+    const hass = card.hass as Types.Hass;
+    const chores = hass.states[CHORES];
+    const attributes = { ...chores.attributes, supported_features: 0 };
+    const next = { ...hass, states: { ...hass.states, [CHORES]: { ...chores, attributes } } };
+    for (const root of roots(card)) {
+      if (root instanceof ShadowRoot && 'hass' in root.host) (root.host as Card).hass = next;
+    }
+    await play(card);
+    expect(box.isConnected).toBe(false);
+    expect([deepActive()?.className, keyOf(deepActive())?.dataset.key]).toEqual([
+      expect.stringContaining('todo-body'),
+      key,
+    ]);
+  });
 
   it('is no ring to look at, in a column too narrow for one beside its title too', () => {
     const drawn = declarations(todoStyles(css).cssText);

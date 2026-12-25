@@ -254,7 +254,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /**
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
-   * event's calendar label leads its title. In a lane whose header is drawn, what the header shows is
+   * event's calendar label leads its title. A marker that stands for several has a list's lines for a
+   * ring, since a press on it opens them all and checks none off. In a lane whose header is drawn, what the header shows is
    * left out, as an event there leaves it out.
    */
   const face = (
@@ -283,7 +284,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // place on the hours (decision A33).
     const lead = label === nothing ? nothing : html`<span class="todo-grid-label">${label}</span>`;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
-    return html`<span class=${`todo-line-ring${ringMarks(todo.row)}`}></span>${
+    const mark = single ? ringMarks(todo.row) : ' group';
+    return html`<span class=${`todo-line-ring${mark}`}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
       }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
@@ -514,7 +516,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       type="button"
       class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}
       style=${style}
-      aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
+      aria-haspopup="dialog"
+      aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}${h.separator(session)}${session.t().showAll}`}
       data-todo-day=${day.key}
       data-todo-focus="grid"
       data-gives-way=${givesWay(session, first.todo, labeled, head?.lane) ? '' : nothing}

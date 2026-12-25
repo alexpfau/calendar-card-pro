@@ -71,6 +71,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       /* Material Design's lock-outline, cropped to its ink: the ring of a to-do that can't be
          checked off. The filled lock leads a private event's title. */
       --todo-lock-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 1 16 21'%3E%3Cpath d='M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z'/%3E%3C/svg%3E");
+      /* Material Design's format-list-bulleted, cropped to its ink. */
+      --todo-group-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 3 19.5 18'%3E%3Cpath d='M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z'/%3E%3C/svg%3E");
       --todo-overdue-ink: color-mix(
         in srgb,
         var(--warning-color, #ffa600) 30%,
@@ -6504,6 +6506,21 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       mask: var(--todo-lock-shape) center / contain no-repeat;
     }
 
+    /* A marker for several to-dos, whose press opens them all: a list's lines, no one's color. */
+    .todo-line-ring.group {
+      border: none;
+    }
+
+    .todo-line-ring.group::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      background: var(--secondary-text-color);
+      -webkit-mask: var(--todo-group-shape) center / contain no-repeat;
+      mask: var(--todo-group-shape) center / contain no-repeat;
+    }
+
     .todo-ring.locked.done::before,
     .todo-line-ring.locked.done::before {
       inline-size: 75%;
@@ -7561,6 +7578,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         forced-color-adjust: none;
         background: Highlight;
       }
+      .todo-line-ring.group::before,
       .todo-ring.locked:not(.done)::before,
       .todo-line-ring.locked:not(.done)::before,
       .todo-cell .todo-read-only:not(.todo-completed) .todo-body::before {

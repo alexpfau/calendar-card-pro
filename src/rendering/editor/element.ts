@@ -253,14 +253,33 @@ function conditionsEditorHass(hass: Types.Hass | undefined): unknown {
   return conditionsEditorTakes('hass') ? hass : noChange;
 }
 
-/** Whether every item, and every item under an `and`, `or` or `not`, is a condition. */
-function allConditions(list: ReadonlyArray<unknown>): boolean {
+/**
+ * Whether every item, and every item under an `and`, `or` or `not`, is a condition.
+ *
+ * @param list - The items
+ * @param isCondition - What else each has to be
+ * @returns True where all are
+ */
+function allConditions(
+  list: ReadonlyArray<unknown>,
+  isCondition: (item: object) => boolean = () => true,
+): boolean {
   return list.every((item) => {
     if (typeof item !== 'object' || item === null || Array.isArray(item)) return false;
+    if (!isCondition(item)) return false;
     const children = (item as { conditions?: unknown }).conditions;
     if (children === undefined || children === null) return true;
-    return allConditions(Array.isArray(children) ? children : [children]);
+    return allConditions(Array.isArray(children) ? children : [children], isCondition);
   });
+}
+
+/**
+ * Whether a condition says what it asks: by its kind, or, as dashboards wrote a state before
+ * conditions had one and the card still reads it, by the entity or the state. `{}` asks nothing.
+ */
+function asksSomething(item: object): boolean {
+  if ('condition' in item) return typeof item.condition === 'string' && item.condition !== '';
+  return ['entity', 'entity_id', 'state', 'state_not'].some((key) => key in item);
 }
 
 /**
@@ -14301,7 +14320,7 @@ export class CalendarCardProEditor extends LitElement {
         if (typed === undefined || typed === null || typed === '') return write(undefined);
         const list: unknown[] = Array.isArray(typed) ? typed : [typed];
         // Only what reads as conditions, at every depth, replaces what is written.
-        if (!allConditions(list)) return;
+        if (!allConditions(list, asksSomething)) return;
         write(list.length > 0 ? list : undefined);
       },
     );
