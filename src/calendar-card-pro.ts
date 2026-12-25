@@ -5192,6 +5192,7 @@ class CalendarCardPro extends LitElement {
           this.requestUpdate();
         }
         this._listColumns?.refit();
+        if (this._yearDrawn) this._year.yearResized();
         this._calendarFilter.scheduleLegendFit();
         // Drawn before it had a width, as in a hidden tab, and now about to be seen.
         if (this.hasUpdated && this._cardWidthPx === null && this._drawsAtFirstWidth) {
@@ -11448,6 +11449,8 @@ class CalendarCardPro extends LitElement {
       const now = new Date();
       return AddEvent.newEventDate(this._month.monthOwnDay(this._pages.pageShown, now), 1, now);
     }
+    const inYear = this._yearDrawn && this._year.yearDay;
+    if (inYear) return AddEvent.newEventDate(Dates.startOfDay(inYear), 1);
     return AddEvent.newEventDate(range.start, range.days);
   }
 
@@ -13555,6 +13558,7 @@ class CalendarCardPro extends LitElement {
     return (
       this._day.dayIsOpen ||
       this._pages.pageRequested !== null ||
+      this._year.yearAway ||
       this._viewChoiceShows ||
       this._calendarFilter.legendDiffersFromStart ||
       this._calendarFilter.onlyActive !== null ||
@@ -13746,6 +13750,7 @@ class CalendarCardPro extends LitElement {
     this._month.monthFocusDay = null;
     this._pages.carriedDay = null;
     this._pages.goToPage(null);
+    this._year.resetYear();
     // Reset switches the body without the motion a press makes, so the body it draws anew fades
     // in here: another body, or the calendar on another layout or page. The calendars it shows
     // again alone do not.

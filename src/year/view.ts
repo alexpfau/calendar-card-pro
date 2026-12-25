@@ -15,6 +15,7 @@ import { fittingForm, weekdayForms } from './weekdays';
 import { entryFiltered } from '../config/profiles';
 import type { Config, Hass } from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
+import { FADE } from '../rendering/edge-fade';
 import { renderCalendarsHidden } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
@@ -126,6 +127,11 @@ export class YearView {
   /** Shows the year that holds today, with its month in view. */
   goHome(): void {
     this._go(0);
+  }
+
+  /** Whether another year is shown than the one holding today. */
+  get away(): boolean {
+    return this._turned !== 0;
   }
 
   /**
@@ -270,9 +276,9 @@ export class YearView {
     const small = this._heights.size.weekday <= 12 * look.scale ? 10 : 11;
     const weekdaySize = small * look.scale;
     const figures = widthsIn(look.family, 100)('00') / 100;
-    const dateSize = Math.min(
-      DATE_SIZE.most * look.scale,
-      Math.max(DATE_SIZE.least, (day - SIDES) / figures),
+    const dateSize = Math.max(
+      DATE_SIZE.least,
+      Math.min(DATE_SIZE.most * look.scale, (day - SIDES) / figures),
     );
     return html`<div
       class=${this._host.dark() ? 'year dark' : 'year'}
@@ -331,6 +337,13 @@ export class YearView {
     return this._host.root()?.querySelector<HTMLElement>('.content-container') ?? null;
   }
 
+  /** The card is another size: the year is drawn again where that changes it. */
+  resized(): void {
+    const width = this._host.widthPx();
+    if (width !== null && this._form.fit(width)) this._host.requestUpdate();
+    else this.updated();
+  }
+
   /** Reads what the year was drawn in, and draws it again where that says otherwise. */
   updated(): void {
     const area = this._area;
@@ -350,8 +363,9 @@ export class YearView {
     if (!this._toToday) return;
     this._toToday = false;
     const month = planner.querySelector<HTMLElement>('.year-month.current');
-    // Just far enough to have today's month whole; a year without today starts at its top.
-    const under = month ? month.offsetTop + month.offsetHeight - area.clientHeight : 0;
+    // Just far enough to have today's month whole above the fade; a year without today starts at its
+    // top.
+    const under = month ? month.offsetTop + month.offsetHeight + FADE - area.clientHeight : 0;
     area.scrollTop = Math.max(0, Math.ceil(under));
   }
 

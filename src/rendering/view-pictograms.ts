@@ -104,12 +104,13 @@ export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray
       ['34.5', '26', '5', '4', '1', '.4'],
       ['41', '26', '5', '4', '1', '.4'],
     ],
-    // Twelve small months, four across and three down.
-    year: [3, 12, 21].flatMap((y) =>
-      [2, 13.5, 25, 36.5].flatMap((x): PictogramRect[] => [
-        [`${x}`, `${y}`, '9.5', '2.5', '1'],
-        [`${x}`, `${y + 3.5}`, '9.5', '4.5', '1', '.4'],
-      ]),
+    // Twelve small months, four across and three down, the first of them this one.
+    year: [3, 12.25, 21.5].flatMap((y) =>
+      [2, 13.5, 25, 36.5].map((x): PictogramRect =>
+        x + y === 5
+          ? [`${x}`, `${y}`, '9.5', '7.5', '1.5']
+          : [`${x}`, `${y}`, '9.5', '7.5', '1.5', '.4'],
+      ),
     ),
   };
 

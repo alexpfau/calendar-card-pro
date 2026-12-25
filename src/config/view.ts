@@ -4519,7 +4519,7 @@ export function loadConfig(
   const day = home
     ? monthHomeDay(window.start, monthOpensToday(config.start_date), now)
     : window.start;
-  const others = views.some((view) => view !== 'month');
+  const others = views.some((view) => view !== 'month' && view !== 'year');
   // Weeks a viewer can count, or switch to whole months, load as far as any of that reaches.
   const { weeks: countable, wholeMonth } = config._shown ?? {};
   const pageDays = countable === undefined ? monthPageDays(config) : countable * 7;

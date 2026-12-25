@@ -2,7 +2,7 @@
 
 import type { YearMonth } from './months';
 import type { MonthHeadingPart, MonthHeadingText } from '../utils/paging';
-import { monthHeading, monthHeadingParts } from '../utils/paging';
+import { monthHeading, monthHeadingParts, monthHeadingYear } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 const firstOf = ({ year, month }: YearMonth): Date => Zone.at(year, month, 1);
@@ -32,10 +32,13 @@ export interface YearHeading {
  */
 export function yearHeading(months: ReadonlyArray<YearMonth>, language: string): YearHeading {
   const [first, last] = [months[0], months[months.length - 1]];
-  const year = (of: YearMonth): MonthHeadingPart => ({ text: String(of.year), month: true });
+  const year = (of: YearMonth): MonthHeadingPart => ({
+    text: monthHeadingYear(firstOf(of), language),
+    month: true,
+  });
   if (first.year === last.year) {
     const name = [year(first)];
-    return { full: name, short: name, range: String(first.year) };
+    return { full: name, short: name, range: name[0].text };
   }
   const named = (of: YearMonth) => monthHeadingParts(firstOf(of), language, 'short');
   const spoken = (of: YearMonth) => monthHeading(firstOf(of), language);

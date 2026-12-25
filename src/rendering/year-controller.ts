@@ -128,6 +128,11 @@ export class YearController {
     if (this._shown) this._view?.updated();
   }
 
+  /** The card is another size. */
+  yearResized(): void {
+    if (this._shown) this._view?.resized();
+  }
+
   //---------------------------------------------------------------------------
   // THE TOOLBAR
   //---------------------------------------------------------------------------
@@ -193,6 +198,16 @@ export class YearController {
     this._view.turn(direction);
     if (slides) this._arrive(direction);
     return true;
+  }
+
+  /** Whether another year is on screen than the one holding today, for the reset button. */
+  get yearAway(): boolean {
+    return this._shown && this._view?.away === true;
+  }
+
+  /** Back to the year holding today, for a reset. */
+  resetYear(): void {
+    this._view?.goHome();
   }
 
   private _slide(show: () => number | undefined): void {

@@ -11,7 +11,7 @@ import type { PlannerHeights } from './heights';
 import type { YearMonth } from './months';
 import type { WeekdayForm } from './weekdays';
 import { monthDayTitle } from '../rendering/month';
-import { monthChoiceLabel } from '../utils/paging';
+import { monthChoiceLabel, monthHeadingYear } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** The dates over the months, whatever a month has of them. */
@@ -90,7 +90,11 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
           >`,
       )}
     </div>
-    ${months.map(
+    ${
+      draw.says === undefined
+        ? nothing
+        : html`<div class="year-says"><span role="status">${draw.says}</span></div>`
+    }${months.map(
       (month, at) =>
         html`<div
           class=${at === thisMonth ? 'year-month current' : 'year-month'}
@@ -99,15 +103,15 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
         >
           <div class="year-name" role="rowheader">
             <b>${monthChoiceLabel(Zone.at(month.year, month.month, 1), language)}</b>${
-              at === 0 || month.month === 0 ? html`<span>${month.year}</span>` : nothing
+              at === 0 || month.month === 0
+                ? html`<span
+                    >${monthHeadingYear(Zone.at(month.year, month.month, 1), language)}</span
+                  >`
+                : nothing
             }
           </div>
           ${DATES.slice(0, month.days).map((day) => dayOf(month, day, at === thisMonth))}
         </div>`,
-    )}${
-      draw.says === undefined
-        ? nothing
-        : html`<div class="year-says"><span role="status">${draw.says}</span></div>`
-    }
+    )}
   </div>`;
 }

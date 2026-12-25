@@ -269,6 +269,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   214: ['425408d5b925b297'],
   // An event over several days stands once in Agenda's Summary, and says where (backlog item 769).
   215: ['aeb7eaedc85fec6b'],
+  // The calendar on screen can be a year (backlog item 777).
+  216: ['a4b6f7d3a437f3b1'],
 };
 
 describe('the kit version', () => {

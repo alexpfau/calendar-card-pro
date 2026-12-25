@@ -77,7 +77,7 @@ describe('the view pictograms', () => {
       Object.fromEntries(
         Object.entries(VIEW_PICTOGRAMS).map(([view, rects]) => [view, rects.length]),
       ),
-    ).toEqual({ list: 6, column: 6, grid: 11, month: 27 });
+    ).toEqual({ list: 6, column: 6, grid: 11, month: 27, year: 12 });
   });
 
   /**

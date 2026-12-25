@@ -407,6 +407,8 @@ export function sidebarOpens(
 ): boolean {
   if (stored !== undefined) return stored;
   if (setup.sidebar !== 'auto') return setup.sidebar === 'open';
+  // Year wants all the width there is; its button opens the lists beside it.
+  if (view === 'year') return false;
   if (view !== 'month') {
     const calendar = calendarWidth(cardPx, baseline);
     return roomy(open ? calendar : calendar - DOCK_HYSTERESIS);

@@ -145,7 +145,7 @@ export const yearStyles = css`
   /* What the year says of itself stands over its days, which stay to be read. */
   .year-says {
     position: absolute;
-    top: calc(var(--year-dates) + 24px);
+    top: calc(var(--year-dates) + var(--year-weekday) + 2px);
     inset-inline: 0;
     z-index: 2;
     display: flex;
@@ -163,7 +163,7 @@ export const yearStyles = css`
 
   .year-says > span {
     max-width: 80%;
-    padding: 8px 16px;
+    padding: 5px 16px;
     border-radius: 16px;
     background: var(--calendar-card-background-color, var(--card-background-color));
     box-shadow: 0 0 0 1px var(--divider-color);

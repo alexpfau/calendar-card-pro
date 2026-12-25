@@ -20,7 +20,7 @@ import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
-import { monthChoiceLabel, monthHeading, monthHeadingParts } from './paging';
+import { monthChoiceLabel, monthHeading, monthHeadingParts, monthHeadingYear } from './paging';
 import { inLanguageDirection, languageMark } from './text-direction';
 import { configEntryHidden, entryHidden } from './visibility';
 import { getFirstDayOfWeek, getWeekendDays } from './week';
@@ -28,6 +28,7 @@ import { WideForm } from './wide-line';
 import * as Zone from './zone';
 import { entryFiltered } from '../config/profiles';
 import { WideEvents } from '../interaction/wide-events';
+import { FADE } from '../rendering/edge-fade';
 import { monthDayTitle } from '../rendering/month';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
 import { renderCalendarsHidden } from '../rendering/render';
@@ -46,6 +47,7 @@ const cardKit = () => ({
   html,
   nothing,
   styleMap,
+  FADE,
   PINNED_HEAD_HEIGHT_PROPERTY,
   WideEvents,
   WideForm,
@@ -70,6 +72,7 @@ const cardKit = () => ({
   monthDayTitle,
   monthHeading,
   monthHeadingParts,
+  monthHeadingYear,
   processEvents,
   reachesFullDay,
   renderCalendarsHidden,
