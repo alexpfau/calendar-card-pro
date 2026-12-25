@@ -404,7 +404,7 @@ an edit changes, and stays in view as you scroll:
 
 In one mode, a setting it takes from elsewhere says where from, such as **8px · From Month**. Change
 it, and it reads **Set for Day List**, with a reset that names what comes back: **Reset to 6px, as in
-Month**. **Only What's Set Here** hides everything else.
+Month**. **Show Only What's Set Here** hides everything else.
 
 The example's Day List has a gap of its own, and the other two modes share the 6px:
 
@@ -418,7 +418,7 @@ month:
 ::: tip Agenda May Open on List
 A card set up in the editor before v8 has what you chose for List and for Day Cards written for each.
 Where the card has more settings for the mode it opens in than for all of Agenda, Agenda's topics open
-on that mode, so you find your values where you left them.
+on that mode, so you find your values where you left them. The line under the bar says so.
 :::
 
 The preview draws the mode you edit. On a narrow card, Full Month and Weeks give way to the Day List,

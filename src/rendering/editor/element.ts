@@ -1852,6 +1852,11 @@ export class CalendarCardProEditor extends LitElement {
     return { kind: 'page', page, scope, ...(mode && { mode }) };
   }
 
+  /** Whether a topic opens on a mode by itself ({@link _topic}), which its page then says. */
+  private _isHome({ layout, mode }: Place): boolean {
+    return layout === 'agenda' && LayoutLines.homeMode(this._rawConfig) === mode;
+  }
+
   /**
    * The layout the preview draws other than the one the card opens in: the layout being edited.
    * That is the scope, on the overview and on every page; on Stored Settings, the layout of
@@ -10105,7 +10110,9 @@ export class CalendarCardProEditor extends LitElement {
     })}${ModeBar.modeLine(
       place === undefined
         ? t('modes.all_help')
-        : t('modes.one_help', { mode: this._modeName(place, ctx) }),
+        : t(this._isHome(place) ? 'modes.home_help' : 'modes.one_help', {
+            mode: this._modeName(place, ctx),
+          }),
       place === undefined
         ? undefined
         : {

@@ -132,7 +132,7 @@ export interface PlanCtx {
   readonly place?: Place;
   /** What the page edits (`SchemaCtx.edited`): that mode, or all of Agenda's together. */
   readonly edited?: LayoutLines.Edited;
-  /** Whether a mode's page draws only what the mode sets for itself (Only What's Set Here). */
+  /** Whether a mode's page draws only what the mode sets for itself (Show Only What's Set Here). */
   readonly onlySet?: boolean;
   /** The configuration as the editor holds it, merged with root defaults. */
   readonly config: Readonly<Types.Config>;
@@ -1273,7 +1273,7 @@ export function isSetHere(id: FieldId, ctx: PlanCtx): boolean {
 }
 
 /**
- * Whether Only What's Set Here keeps a setting: one the mode writes, or text held for it.
+ * Whether Show Only What's Set Here keeps a setting: one the mode writes, or text held for it.
  *
  * @param id - Field id
  * @param state - Its place in the shown set

@@ -235,12 +235,12 @@ describe('one mode’s page', () => {
       GAP,
       'weeks',
     );
-    expect(text($(editor, '.mode-only'))).toBe("Only What's Set Here");
+    expect(text($(editor, '.mode-only'))).toBe("Show Only What's Set Here");
     await press(editor, focus('mode-only'));
     expect($$(editor, '[data-setting]')).toEqual([]);
     expect(text($(editor, '.mode-none'))).toBe('Nothing on this page is set for Weeks alone.');
     await press(editor, focus('mode:day_list'));
-    expect(text($(editor, '.mode-only'))).toBe("Only What's Set Here (1)");
+    expect(text($(editor, '.mode-only'))).toBe("Show Only What's Set Here (1)");
     expect($$(editor, '[data-setting]').map((each) => each.dataset.setting)).toEqual([GAP]);
     // It goes with the page.
     await press(editor, focus('mode:all'));
