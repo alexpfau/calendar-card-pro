@@ -1218,7 +1218,7 @@
   "month.show_single_allday_time": "Mostrar hora en eventos de todo el día",
   "month.show_single_allday_time.helper": "Mes divide un evento de todo el día de varios días en sus días, así que esto abarca cada uno de ellos.",
   "show_multiday_allday_time": "Mostrar hora en eventos de todo el día de varios días",
-  "show_multiday_allday_time.helper": "Su fila de hora dice “Todo el día, hasta el …” y lleva la fecha de fin.",
+  "show_multiday_allday_time.helper": "Su fila de hora dice “Todo el día, hasta el …” o, en un día posterior, “Día 2 de 3”.",
   "time_two_digit_hours": "Mostrar las horas con dos dígitos",
   "time_font_size": "Tamaño de fuente de la hora",
   "time_color": "Color de la hora",

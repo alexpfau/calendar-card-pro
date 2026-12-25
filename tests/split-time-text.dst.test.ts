@@ -151,17 +151,17 @@ describe.each(['list', 'column'] as const)('a split event in %s', (view) => {
     ]);
   });
 
-  it('writes "All day" on a middle day and the end alone on the last', () => {
+  it('names the day on a middle day, and the end and the day on the last', () => {
     expect(rows(event(at(14, 22), at(16, 7, 30)), view, split)).toEqual([
       '22:00 until Friday, Jan 16 at 7:30',
-      'All day',
-      'Until 7:30',
+      'Day 2 of 3',
+      'Until 7:30 · day 3 of 3',
     ]);
     expect(rows(event(at(14, 9), at(17, 17)), view, split)).toEqual([
       '9:00 until Saturday, Jan 17 at 17:00',
-      'All day',
-      'All day',
-      'Until 17:00',
+      'Day 2 of 4',
+      'Day 3 of 4',
+      'Until 17:00 · day 4 of 4',
     ]);
   });
 
@@ -184,8 +184,8 @@ describe.each(['list', 'column'] as const)('a split event in %s', (view) => {
     expect(rows(event(at(14, 22), at(16, 7, 30)), view, { ...split, show_duration: true })).toEqual(
       [
         '22:00 until Friday, Jan 16 at 7:30 (1 day, 9 hr, 30 min)',
-        'All day (1 day, 9 hr, 30 min total)',
-        'Until 7:30 (1 day, 9 hr, 30 min total)',
+        'Day 2 of 3 (1 day, 9 hr, 30 min total)',
+        'Until 7:30 · day 3 of 3 (1 day, 9 hr, 30 min total)',
       ],
     );
   });
@@ -199,7 +199,7 @@ describe.each(['list', 'column'] as const)('a split event in %s', (view) => {
   it('gives an event ending at a later midnight no row on that midnight’s date', () => {
     expect(rows(event(at(14, 19), at(16, 0)), view, split)).toEqual([
       '19:00 until Friday, Jan 16 at 0:00',
-      'All day',
+      'Day 2 of 2',
     ]);
   });
 
@@ -251,9 +251,13 @@ describe('the last day, in a language whose "until" a date follows', () => {
 
 describe('an unsplit row', () => {
   it('reads as it always has', () => {
-    expect(rows(NIGHT, 'list')).toEqual(['22:05, ends tomorrow at 1:35']);
+    expect(rows(NIGHT, 'list', { split_multiday_events: false })).toEqual([
+      '22:05, ends tomorrow at 1:35',
+    ]);
     vi.setSystemTime(at(12, 12));
-    expect(rows(NIGHT, 'list')).toEqual(['22:05 until Thursday, Jan 15 at 1:35']);
+    expect(rows(NIGHT, 'list', { split_multiday_events: false })).toEqual([
+      '22:05 until Thursday, Jan 15 at 1:35',
+    ]);
     expect(rows(NIGHT, 'column', { column: { split_multiday_events: false } })).toEqual([
       '22:05 until Thursday, Jan 15 at 1:35',
     ]);
@@ -274,7 +278,7 @@ describe('an unsplit row', () => {
     expect(first._splitFromTimedEvent).toBe(true);
     const whole = { ...first, start: first._sourceStart!, end: first._sourceEnd! };
     expect(read(formatEventTime(whole, config, 'en'))).toBe('Ends today at 1:35');
-    expect(rows(NIGHT, 'list')).toEqual(['Ends today at 1:35']);
+    expect(rows(NIGHT, 'list', { split_multiday_events: false })).toEqual(['Ends today at 1:35']);
   });
 });
 

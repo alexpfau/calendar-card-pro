@@ -1165,7 +1165,7 @@
   "month.show_single_allday_time": "Rādīt laiku visas dienas notikumiem",
   "month.show_single_allday_time.helper": "Mēnesis sadala vairāku dienu visas dienas notikumu pa dienām, tāpēc šis iestatījums attiecas uz katru no tām.",
   "show_multiday_allday_time": "Rādīt laiku vairāku dienu visas dienas notikumiem",
-  "show_multiday_allday_time.helper": "To laika rindā ir „Visu dienu, līdz …“ un beigu datums.",
+  "show_multiday_allday_time.helper": "To laika rindā ir „Visu dienu, līdz …“ vai vēlākā dienā „Diena 2 no 3“.",
   "time_two_digit_hours": "Rakstīt stundas ar diviem cipariem",
   "time_font_size": "Laika fonta izmērs",
   "time_color": "Laika krāsa",

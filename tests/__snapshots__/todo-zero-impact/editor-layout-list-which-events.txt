@@ -795,7 +795,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     #comment "?lit$#$"
                     <ha-form class="field-form" data-hass="steady">
                       @schema [{"name":"split_multiday_events","selector":{"boolean":{}}}]
-                      @data {"split_multiday_events":false}
+                      @data {"split_multiday_events":true}
                     #text "\n      "
                     #comment "?lit$#$"
                     #text "\n      "

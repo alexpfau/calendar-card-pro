@@ -354,7 +354,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 1 of 2</span>
 </div>
 </div>
 </div>
@@ -392,7 +392,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 2 of 2</span>
 </div>
 </div>
 </div>
@@ -1145,7 +1145,7 @@ exports[`column view DOM > renders past events 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 1 of 2</span>
 </div>
 </div>
 </div>
@@ -1183,7 +1183,7 @@ exports[`column view DOM > renders past events 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 2 of 2</span>
 </div>
 </div>
 </div>
@@ -1352,7 +1352,7 @@ exports[`column view DOM > renders the default configuration 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 1 of 2</span>
 </div>
 </div>
 </div>
@@ -1390,7 +1390,7 @@ exports[`column view DOM > renders the default configuration 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 2 of 2</span>
 </div>
 </div>
 </div>
@@ -1571,7 +1571,7 @@ exports[`column view DOM > renders the optional content rows 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span class="time-text"><span>All day</span><span class="time-countdown"><span class="time-countdown-words">tomorrow</span></span></span>
+<span class="time-text"><span>Day 1 of 2</span><span class="time-countdown"><span class="time-countdown-words">tomorrow</span></span></span>
 </div>
 </div>
 </div>
@@ -1609,7 +1609,7 @@ exports[`column view DOM > renders the optional content rows 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span class="time-text"><span>All day</span><span class="time-countdown"><span class="time-countdown-words">in 2 days</span></span></span>
+<span class="time-text"><span>Day 2 of 2</span><span class="time-countdown"><span class="time-countdown-words">in 2 days</span></span></span>
 </div>
 </div>
 </div>
@@ -1970,7 +1970,7 @@ exports[`column view DOM > renders weather on both surfaces 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 1 of 2</span>
 </div>
 </div>
 <div class="event-weather"><ha-icon></ha-icon><span class="event-weather-text"><span>21°</span></span></div>
@@ -2010,7 +2010,7 @@ exports[`column view DOM > renders weather on both surfaces 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 2 of 2</span>
 </div>
 </div>
 <div class="event-weather"><ha-icon></ha-icon><span class="event-weather-text"><span>17°</span></span></div>

@@ -172,13 +172,16 @@ describe('a split timed event', () => {
       node.textContent?.includes(LONG.summary!),
     );
     expect(rows).toHaveLength(3);
+    // Where the bar would be on the first row; the later ones name their day as their time.
     expect(rows.map((row) => row.querySelector('.day-counter')?.textContent?.trim())).toEqual([
       'Day 1 of 3',
-      'Day 2 of 3',
-      'Day 3 of 3',
+      undefined,
+      undefined,
     ]);
+    expect(rows[1].querySelector('.time')?.textContent?.trim()).toBe('Day 2 of 3');
+    expect(rows[2].querySelector('.time')?.textContent?.trim()).toMatch(/\s·\sday\s3\sof\s3$/);
     expect(container.querySelector('.progress-bar')).toBeNull();
-    // A middle day still reads as all-day, and an all-day row is never marked "Now".
+    // A middle day is all-day, and an all-day row is never marked "Now".
     expect(rows[1].querySelector('.now-indicator')).toBeNull();
   });
 

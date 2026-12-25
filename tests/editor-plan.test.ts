@@ -334,7 +334,7 @@ describe('inherited and different', () => {
     ['show_time', { show_time: false }],
     ['show_location', { show_location: false }],
     ['show_description', { show_description: true }],
-    ['split_multiday_events', { split_multiday_events: true }],
+    ['split_multiday_events', { split_multiday_events: false }],
     ['multiday_banners', { view: 'grid', multiday_banners: false }],
     ['event_type', { event_type: 'timed' }],
     ['show_weather', { weather_entity: 'weather.home', list: { weather: { position: 'event' } } }],

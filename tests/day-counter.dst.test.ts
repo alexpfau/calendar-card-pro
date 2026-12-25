@@ -124,7 +124,7 @@ describe('counting across a change of clocks', () => {
     const days = 29;
     const expected = Array.from({ length: days }, (_, index) => ({
       date: dateAfter(isoDate(firstDate), index),
-      dayOfEvent: { day: index + 1, days },
+      dayOfEvent: { day: index + 1, days, row: 'column' },
     }));
     expect(expected.map((row) => row.date)).toContain(isoDate(new Date(...change)));
 
@@ -228,9 +228,9 @@ describe.runIf(ZONE === 'Atlantic/Azores')('midnights that are missing or repeat
     expect(FormatUtils.fullDaySpan(atSecond.start, atSecond.end)?.days).toBe(3);
     expect(splitRows(atSecond, '2026-10-23')).toHaveLength(3);
     expect(splitRows(atSecond, '2026-10-23')).toEqual([
-      { date: '2026-10-23', dayOfEvent: { day: 1, days: 3 } },
-      { date: '2026-10-24', dayOfEvent: { day: 2, days: 3 } },
-      { date: '2026-10-25', dayOfEvent: { day: 3, days: 3 } },
+      { date: '2026-10-23', dayOfEvent: { day: 1, days: 3, row: 'column' } },
+      { date: '2026-10-24', dayOfEvent: { day: 2, days: 3, row: 'column' } },
+      { date: '2026-10-25', dayOfEvent: { day: 3, days: 3, row: 'column' } },
     ]);
   });
 });
