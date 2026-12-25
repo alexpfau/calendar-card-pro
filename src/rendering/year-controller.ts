@@ -82,6 +82,8 @@ export class YearController {
   private _asked: Promise<Year> | undefined;
   private _failed = false;
   private _shown = false;
+  /** The day to show once the file is here. */
+  private _toDay: Date | undefined;
 
   /** Whether Year is what the card shows, or stands behind a day opened over it. */
   get yearShown(): boolean {
@@ -150,6 +152,8 @@ export class YearController {
       root: () => this._host.shadowRoot(),
       requestUpdate: () => this._host.requestUpdate(),
     });
+    if (this._toDay) this._view.showDay(this._toDay);
+    this._toDay = undefined;
   }
 
   /** What stands in the card's body. */
@@ -294,9 +298,23 @@ export class YearController {
     this._slide(() => this._view?.showDay(day));
   }
 
-  /** Has the year that holds a day shown, with the day in view, as on the way back from a day. */
+  /**
+   * Has the year that holds a day shown, with the day in view, as on the way back from a day. Before
+   * the file is here the day is kept for it.
+   *
+   * @param day - Any moment of the day
+   */
   yearToDay(day: Date): void {
-    this._view?.showDay(day);
+    if (this._view) this._view.showDay(day);
+    else this._toDay = day;
+  }
+
+  /**
+   * The day a viewer went to in the year, by scrolling or turning it, for another layout to go on
+   * from; null where nobody did since it was last brought to a day.
+   */
+  get yearDayRead(): Date | null {
+    return this._view?.dayRead ?? null;
   }
 
   /**
@@ -343,6 +361,7 @@ export class YearController {
    * @param asked - Whether somebody asked for it, or the card does it by itself (`YearView.goHome`)
    */
   resetYear(asked = true): void {
+    this._toDay = undefined;
     this._view?.goHome(asked);
   }
 

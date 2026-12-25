@@ -213,8 +213,9 @@ export class YearView {
   private _asDates: boolean | undefined;
   /** The configuration as it applies to Year, and what it was made from. */
   private _own: { from: Config; lines: string; config: Config } | undefined;
-  /** How many years on from the one holding today. */
+  /** How many years on from the one holding today, and whether that was turned to. */
   private _turned = 0;
+  private _isTurned = false;
   private _look: Look | undefined;
   private _heights: PlannerHeights | undefined;
   private readonly _reading = new Reading();
@@ -247,6 +248,7 @@ export class YearView {
    */
   turn(by: number): void {
     this._go(this._turned + by);
+    this._isTurned = true;
   }
 
   /**
@@ -265,6 +267,19 @@ export class YearView {
   /** Whether another year is shown than the one holding today. */
   get away(): boolean {
     return this._turned !== 0;
+  }
+
+  /**
+   * The day a viewer went to in the year, by scrolling or turning it: another layout goes on there.
+   * Null where nobody did since the year was brought to a day, home among them.
+   */
+  get dayRead(): Date | null {
+    const scrolled = this._asDates
+      ? this._dates.dayRead
+      : this._reading.isScrolled
+        ? this._reading.day
+        : undefined;
+    return scrolled ?? (this._isTurned ? this.day : null);
   }
 
   /**
@@ -301,6 +316,7 @@ export class YearView {
   }
 
   private _go(turned: number, day?: Date): void {
+    this._isTurned = false;
     if (turned !== this._turned) this._dates.fold();
     this._turned = turned;
     this._dates.show(day ?? this.day);

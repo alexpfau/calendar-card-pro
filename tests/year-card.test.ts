@@ -262,6 +262,22 @@ describe('a card that opens in Year', () => {
     expect(heading(year)).toBe('Dec 2028 – Nov 2029');
   });
 
+  it('keeps a day it is brought to before its file is here, and says where a viewer went', async () => {
+    let bring!: (file: unknown) => void;
+    fetchFile.mockImplementationOnce(() => new Promise((resolve) => (bring = resolve)));
+    const year = await mount();
+    const control = year.card._year;
+    control.yearToDay(new Date(2028, 7, 18));
+    expect(control.yearDayRead).toBeNull();
+    bring({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    await year.settle();
+    expect([heading(year), control.yearDayRead]).toEqual(['Dec 2027 – Nov 2028', null]);
+    await year.press('.date-navigation button:nth-of-type(3)');
+    expect(control.yearDayRead).toEqual(new Date(2028, 11, 1));
+    await year.press('.date-navigation button:nth-of-type(2)');
+    expect([heading(year), control.yearDayRead]).toEqual(['Dec 2026 – Nov 2027', null]);
+  });
+
   it('offers the way back on the reset button, once another year is on screen', async () => {
     const year = await mount();
     const active = () => year.one('.reset-button')?.matches('.unavailable, [aria-hidden="true"]');
