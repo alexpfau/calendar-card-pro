@@ -349,6 +349,8 @@
  *
  * The names under Grid's dates then change that fingerprint again, `reconfigured-from-a-list` by
  * hand, and Lane Headers is found by every workspace's search.
+ *
+ * So do one day's all-day items in their lanes, `reconfigured-from-a-list` by hand. Nothing else moved.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

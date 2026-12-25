@@ -2644,7 +2644,8 @@ class CalendarCardPro extends LitElement {
     heightGiven: () =>
       this._day.dayIsOpen ||
       CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
-      ViewConfig.fixedHeight(this.effectiveConfig),
+      // As drawn: working it out again reads the page.
+      ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
     held: () => this._edits.drawingPress,
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
@@ -7282,7 +7283,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     this._gridRoom.keepMoreFocus();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
-    else if (!this._day.dayIsOpen) this._gridRoom.drawn(this._pages.pageShown ?? '');
+    else if (!this._day.dayIsOpen) this._gridRoom.fitBand(() => this._pages.pageShown ?? '');
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =

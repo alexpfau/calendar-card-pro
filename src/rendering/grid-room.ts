@@ -37,8 +37,8 @@ export class GridRoom {
   /** The tallest of its rows since these days were drawn at this width, which every one gets. */
   private _row: { readonly key: string; readonly px: number } | null = null;
 
-  /** The days drawn last (`fitBand`). */
-  private _days = '';
+  /** What names the days drawn (`fitBand`). */
+  private _days = (): string => '';
 
   /** The events area watched for its height, which the band is a share of. */
   private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
@@ -70,15 +70,6 @@ export class GridRoom {
       this._limited = { config, rows, limited: { ...config, time_grid: block } };
     }
     return this._limited.limited;
-  }
-
-  /**
-   * After every update that draws Grid: the band's rows.
-   *
-   * @param days - What says whether these are the days drawn before
-   */
-  drawn(days: string): void {
-    this.fitBand(days);
   }
 
   /** Before every update: the "+N more" focus is on, which can go with what it counts. */
@@ -122,9 +113,9 @@ export class GridRoom {
    * one drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
    * height, a to-do could leave for want of room, and come back for the room it left, without end.
    *
-   * @param days - What says whether these are the days drawn before
+   * @param days - Names the days drawn, asked only where there is a row to count
    */
-  fitBand(days: string): void {
+  fitBand(days: () => string): void {
     this._days = days;
     if (this._host.held()) return;
     const area = this._area;
@@ -152,7 +143,7 @@ export class GridRoom {
     if (single || area.clientHeight <= 0) return;
     const drawn = Math.max(...tracks);
     if (!Number.isFinite(drawn)) return;
-    const key = `${days} ${area.clientWidth}`;
+    const key = `${days()} ${area.clientWidth}`;
     const row = Math.max(drawn, this._row?.key === key ? this._row.px : 0);
     this._row = { key, px: row };
     const gap = computedPx(rowsIn.rowGap);

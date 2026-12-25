@@ -947,7 +947,7 @@ export class OpenedDayController {
     if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
-      this._room.fitBand(this._drawn!);
+      this._room.fitBand(() => this._drawn!);
       this._growToLeast();
       this._placeHours();
     }
