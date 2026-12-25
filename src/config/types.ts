@@ -2160,6 +2160,11 @@ export interface CalendarEventData {
    * title instead.
    */
   _privateTitle?: boolean;
+  /**
+   * Set on a row whose event carries a birth or anniversary year the card may say
+   * (`utils/event-age.ts`), by `groupEventsByDay`. Agenda's Summary tells a birthday by it.
+   */
+  _yearKnown?: boolean;
 }
 
 /**

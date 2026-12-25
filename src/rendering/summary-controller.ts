@@ -268,9 +268,10 @@ export class SummaryController {
 
   /** What a day's snippets have to fit into. */
   private _roomOf({ line, elements }: Day, length: number, pass: Pass): SummaryFit.DayRoom {
-    // What has the focus keeps its place, and what is on now takes one.
+    // What has the focus keeps its place, then come a birthday and the next appointment.
     const held = elements.findIndex((element) => element === pass.focused);
-    const now = elements.findIndex((element) => element.classList.contains('event-now'));
+    const events = elements.filter((element) => element.classList.contains('event'));
+    const first = (line.calendarCardSummary?.first ?? []).map((at) => elements.indexOf(events[at]));
     return {
       line: length - LINE_SLACK,
       gap: this._gap,
@@ -278,7 +279,7 @@ export class SummaryController {
       lines: pass.lines,
       beyond: (line.calendarCardSummary?.beyond.count ?? 0) > 0,
       moreApart: this._stacked,
-      keep: [...new Set([held, now])].filter((at) => at >= 0),
+      keep: [...new Set([held, ...first])].filter((at) => at >= 0),
     };
   }
 

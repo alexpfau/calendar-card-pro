@@ -25,6 +25,7 @@ import * as Localize from '../translations/localize';
 import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
+import * as PrivateEvents from '../utils/private-events';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -59,6 +60,8 @@ export interface SummaryWords {
   readonly day: number;
   /** The day's items in all. */
   readonly items: number;
+  /** Which of its events get a place before the rest, by their place among them. */
+  readonly first: ReadonlyArray<number>;
   readonly beyond: SummaryBeyond;
   /** The number it shows: "+3", or "3 ended" and "5 items" where no snippet stands before it. */
   text(count: number, as: 'more' | 'ended' | 'items'): string;
@@ -275,6 +278,54 @@ export function renderSummaryDate(parts: unknown, date: SummaryDate): TemplateRe
   </div>`;
 }
 
+/** A rule that repeats every so many years. */
+const YEARLY = /(?:^|;)FREQ=YEARLY(?:;|$)/i;
+
+/**
+ * Whether an event is a birthday, as far as the card can tell without reading its title, which
+ * would take a word for it in every language: an all-day event of one day whose year the card
+ * knows, that repeats every year, or that is on Google's Birthdays calendar. An anniversary and a
+ * yearly holiday count as well. A private event never does, since its place would say so.
+ *
+ * `rrule` comes with the events of Google's calendars, Local Calendar and calendars subscribed to by
+ * their address, and never with CalDAV's, whose birthdays need their year.
+ */
+function isBirthday(event: Types.CalendarEventData, hass?: Types.Hass | null): boolean {
+  if (event.start.dateTime || event._isMultiDaySegment || PrivateEvents.isPrivate(event)) {
+    return false;
+  }
+  const entity = event._entityId === undefined ? undefined : hass?.entities?.[event._entityId];
+  return (
+    event._yearKnown === true ||
+    YEARLY.test(event._source?.rrule ?? '') ||
+    (entity?.platform === 'google' && entity.translation_key === 'birthdays')
+  );
+}
+
+/**
+ * The events that get a day's first places where its lines can't hold them all: a birthday, then the
+ * appointment that is running or comes next. The rest have theirs in the day's order, which begins
+ * with its other all-day events, so the bins never hide the day's only appointment.
+ *
+ * @param events - The day's events
+ * @param hass - Home Assistant, whose registry names Google's Birthdays calendar
+ * @returns Their places among the day's events, first the one that keeps the only place there is
+ */
+export function firstPlaces(
+  events: ReadonlyArray<Types.CalendarEventData>,
+  hass?: Types.Hass | null,
+): number[] {
+  const birthday = events.findIndex((event) => isBirthday(event, hass));
+  let next = -1;
+  let starts = Infinity;
+  events.forEach((event, at) => {
+    if (!event.start.dateTime || Presentation.isEventPast(event)) return;
+    const start = Zone.parse(event.start.dateTime).getTime();
+    if (start < starts) [next, starts] = [at, start];
+  });
+  return [birthday, next].filter((at) => at >= 0);
+}
+
 /** What a snippet's name says, in the order it shows it, each part isolated for direction. */
 function spoken(words: ReadonlyArray<string | null | undefined>, language: string): string {
   return words
@@ -287,6 +338,7 @@ function spoken(words: ReadonlyArray<string | null | undefined>, language: strin
 function wordsOf(
   day: Types.EventsByDay,
   items: number,
+  first: ReadonlyArray<number>,
   beyond: SummaryBeyond,
   language: string,
   hass?: Types.Hass | null,
@@ -303,6 +355,7 @@ function wordsOf(
   return {
     day: day.timestamp,
     items,
+    first,
     beyond,
     // Left to right in either direction, so "+3" never reads "3+".
     text: (count, as) => (as === 'more' ? `\u2066+${count}\u2069` : said(KEYS[as], count)),
@@ -355,7 +408,7 @@ export function renderSummaryCell(
       class="summary-line"
       role="group"
       aria-labelledby=${dayLabelId}
-      .calendarCardSummary=${wordsOf(day, count, beyond, language, hass)}
+      .calendarCardSummary=${wordsOf(day, count, firstPlaces(events, hass), beyond, language, hass)}
     >
       ${
         leaves

@@ -2195,6 +2195,7 @@ export function groupEventsByDay(
         _gridSource: event._gridSource,
         _gridBanner: event._gridBanner,
         _privateTitle: privateText?.locked.title || undefined,
+        _yearKnown: (birthYear !== null && !privateText && !titleWithheld) || undefined,
       } satisfies Types.EveryMember<Types.CalendarEventData, LeftOffDisplayCopy>);
     });
   }

@@ -41,7 +41,7 @@ costs little. A calendar's label longer than a short word or two is cut as well.
 
 The date stands on one line too, "Wed 9", with the month named on its first day, and on the card's
 first day where no toolbar names it. Its number is drawn at 20px unless `day_font_size` says
-otherwise. The rules between days, `event_order` and paging are [List](/features/list-view)'s.
+otherwise. A summary shows no weather forecast. The rules between days, `event_order` and paging are [List](/features/list-view)'s.
 
 ## 🔢 How Many Lines a Day Takes
 
@@ -59,9 +59,12 @@ agenda:
 | -------------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
 | `agenda → summary → lines` | number | `1`     | The most lines a day takes: `1`, `2`, `3`, or `0` for as many as all its events need |
 
-- **What stays when there is no room.** The day's first events, and always the one happening now.
-  An all-day event comes first, so with one line a birthday can leave an appointment to "+N";
-  `lines: 2` often shows both.
+- **What stays when there is no room.** A birthday first, then the appointment that is on or comes
+  next, then the bins and the day's other events in their order. Whatever stays stands in the day's
+  order, all-day events ahead.
+- **A birthday** is an all-day event of one day that repeats every year, is on Google's Birthdays
+  calendar, or has [a year the card knows](/features/event-content#birthday-ages-anniversary-counts). A
+  CalDAV calendar doesn't say what repeats, so give its birthdays their year.
 - **On a narrow card** the date moves above its events. With large text there, a trip's day gives way
   before a time does, and a time before a title.
 - **Between a day's lines** the room is `event_gap`, and above and below them `event_spacing`.

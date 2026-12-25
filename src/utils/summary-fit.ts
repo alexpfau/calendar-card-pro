@@ -49,7 +49,10 @@ export interface DayRoom {
   readonly beyond: boolean;
   /** Whether "+N" stands outside the lines, beside the date. */
   readonly moreApart: boolean;
-  /** Snippets that keep a place: what is on now, and what has the focus. */
+  /**
+   * Snippets that get a place before the others, the first of them the only one there is: what has
+   * the focus, a birthday and the next appointment.
+   */
   readonly keep: ReadonlyArray<number>;
 }
 
@@ -203,7 +206,7 @@ function mostShown(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): number {
   return count;
 }
 
-/** The first `count` snippets of a day, those that keep a place among them, in the day's order. */
+/** `count` snippets of a day: those that get a place first, then its first ones, in the day's order. */
 function firstOf(total: number, count: number, keep: ReadonlyArray<number>): number[] {
   const chosen = new Set(keep.slice(0, count));
   for (let item = 0; item < total && chosen.size < count; item += 1) chosen.add(item);
