@@ -60,9 +60,10 @@ export class KitFile<Kit, Given> {
     return this._loading !== undefined;
   }
 
-  /** Has the file come from somewhere else than its URL, for a test. */
+  /** Has the file come from somewhere else than its URL, on a page that never had it, for a test. */
   importFrom(use: Importer<Kit, Given>): void {
     this._importer = use;
+    this._given = this._loading = undefined;
   }
 
   /**

@@ -386,7 +386,7 @@ function columnsWritten(value: string): unknown {
  */
 const BLOCK_STRIPPERS: Readonly<
   Record<
-    Types.EffectiveView,
+    Types.BlockView,
     (config: Readonly<Types.Config>, authored?: unknown) => Record<string, unknown> | undefined
   >
 > = {

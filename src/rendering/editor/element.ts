@@ -9072,7 +9072,7 @@ export class CalendarCardProEditor extends LitElement {
     if (at < 0) return undefined;
     if (at + 1 < topics.length) return { page: topics[at + 1], scope };
     if (scope === 'shared') return undefined;
-    const view = ViewConfig.VIEWS[ViewConfig.VIEWS.indexOf(scope) + 1];
+    const view = ViewConfig.VIEWS[ViewConfig.VIEWS.findIndex((each) => each === scope) + 1];
     return view === undefined ? undefined : { page: topicsFor(view)[0], scope: view };
   }
 
@@ -18624,7 +18624,7 @@ export class CalendarCardProEditor extends LitElement {
       const label = this._string(ctx, key === 'view' ? 'view' : 'toolbar.buttons.heading');
       const value =
         key === 'view'
-          ? ViewConfig.VIEWS.includes(line.value as Types.EffectiveView)
+          ? ViewConfig.VIEWS.includes(line.value as Types.BlockView)
             ? layout(line.value as Types.EffectiveView)
             : Audit.plainValue(line.value)
           : Audit.buttonNames(line.value, this._string(ctx, 'toolbar.buttons.untitled'));

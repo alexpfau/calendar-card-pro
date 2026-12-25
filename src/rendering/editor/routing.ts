@@ -182,7 +182,8 @@ export function workspaceConfig(
  * @returns The starting layout
  */
 export function startingView(config: Readonly<Types.Config>): Types.EffectiveView {
-  if (ViewConfig.VIEWS.includes(config.view)) return config.view;
+  const view = ViewConfig.VIEWS.find((each) => each === config.view);
+  if (view) return view;
   const setup = (config.view as unknown) === 'todos' ? todoSetupOf(config) : undefined;
   // Read whether or not the card starts on To-dos: under `todos.view_in: full_size` it does not,
   // and still opens in that layout.

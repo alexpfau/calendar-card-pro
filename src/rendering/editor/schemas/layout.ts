@@ -506,7 +506,7 @@ function cardConfig(ctx: SchemaCtx): Types.Config {
 export function cardLayouts(config: Types.Config): ReadonlyArray<Types.EffectiveView> {
   const offered = Config.switcherOffers(config);
   if (offered.length > 0) return offered;
-  return [ViewConfig.VIEWS.includes(config.view) ? config.view : 'list'];
+  return [ViewConfig.VIEWS.find((view) => view === config.view) ?? 'list'];
 }
 
 /**

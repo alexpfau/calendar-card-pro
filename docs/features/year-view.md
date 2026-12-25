@@ -1,0 +1,96 @@
+# Year View
+
+A year shows twelve months at once, a row each, as on a year planner on the wall. It suits a big
+screen in a hallway or an office, where people look up when the next break is and how far off it is.
+
+## 📅 Twelve Months on One Card
+
+```yaml
+type: custom:calendar-card-pro
+profiles:
+  - name: Family
+    calendars:
+      - calendar.family
+      - calendar.school
+view: year
+toolbar:
+  show: true
+```
+
+- **Each row is a month and each column a date,** 1 to 31. The weekday stands in every day, and
+  weekends are shaded.
+- **The year begins with this month** and runs for twelve. The heading names it, "Dec 2026 – Nov
+  2027", ‹ and › turn a whole year, and the home button comes back.
+- **It needs a wide card.** From about 600 px a year has room for its 31 days, more with larger text.
+- **Every calendar's events are loaded for the whole year** when the card first shows one, and for
+  another year when you turn to it.
+
+## 🧳 Trips, Birthdays & What Repeats
+
+Year draws all-day events and events of a full day or longer. An appointment at 10:00 isn't drawn, or
+a year of them would bury the trips.
+
+- **A trip or a break** is a bar over its days, with its profile's avatar and its title. A short bar has
+  the title after its end, and an arrow says that it goes on in the next month.
+- **What happens once,** such as a birthday or a public holiday, is an avatar on its day with the
+  title beside it, as far as there is room up to the next one.
+- **What repeats** steps back: a title that comes more than twelve times a year, such as the bins, is a
+  small icon beside the weekday on each of its days, and its name stands once a month where there is
+  room. The icon is the calendar's own [`label`](/features/event-content), such as `mdi:recycle`,
+  else the profile's avatar.
+- **Days that are over** are paler.
+
+### Which Calendars a Year Shows
+
+By default all of them. `sources` names the calendars or profiles a year is for, and leaves out what
+fills every week:
+
+```yaml
+view: year
+year:
+  sources:
+    - family
+    - calendar.school_holidays
+```
+
+| Option           | Type | Default | Description                                                                           |
+| ---------------- | ---- | ------- | ------------------------------------------------------------------------------------- |
+| `year → sources` | list | -       | The calendars and profiles a year shows, by entity or by profile `id`; all when unset |
+
+### Trips at the Same Time
+
+Trips that share a day stand in rows, and the month grows with them. `max_rows` says how far:
+
+| Option            | Type   | Default | Description                                                                              |
+| ----------------- | ------ | ------- | ---------------------------------------------------------------------------------------- |
+| `year → max_rows` | number | `4`     | The most rows of trips in a month, `2` at the least, or `0` for as many as a month needs |
+
+What finds no row is counted over its days, "+3 more". On a card with a set height a month drops to two
+rows before the year scrolls.
+
+## 🗓️ Where the Year Begins
+
+A school or a business may plan from another month. `start_month` sets it:
+
+```yaml
+view: year
+year:
+  start_month: 9
+```
+
+| Option               | Type             | Default   | Description                                                                                 |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `year → start_month` | string or number | `current` | `current` for this month, `january` for the calendar year, or a month's number, `1` to `12` |
+
+With a month of its own, the year shown is the one that holds today: with `9`, a card in May shows
+last September to August.
+
+## 📏 How Tall It Is
+
+- **Where nothing sets the card's height,** a month is 76 px high and the year about 940 px.
+- **With `card_height` or `card_max_height`,** the months grow or shrink to fill it, down to 46 px.
+  Where twelve don't fit even then, they are full size and the year scrolls, opening at this month.
+- **`event_font_size` scales it all:** with larger text every month grows, and the card needs more
+  width before a year fits.
+
+Every option of Year is in the [configuration reference](/reference/configuration#year-options).

@@ -28,7 +28,7 @@ import {
 } from './config';
 import { HA_CARD_KEYS, UI } from './constants';
 import * as Types from './types';
-import { VIEWS } from './views';
+import { DRAWN_VIEWS, VIEWS } from './views';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as Helpers from '../utils/helpers';
@@ -2565,7 +2565,7 @@ export function viewAppliesCompactLimits(view: Types.EffectiveView): boolean {
  * always been able to turn it off card-wide, and a per-calendar value can now do the
  * same for one calendar.
  *
- * Grid and month view return `never`: grouping uses Grid's daily coverage instead of the List
+ * Grid, month and year view return `never`: grouping uses Grid's daily coverage instead of the List
  * splitter, which would rewrite the middle day of a timed event as all-day data. A month draws
  * its all-day and multi-day events as bars across their days, as Grid's banners are.
  *
@@ -2578,6 +2578,7 @@ export function multidaySplitPolicy(view: Types.EffectiveView): MultidaySplitPol
   switch (view) {
     case 'grid':
     case 'month':
+    case 'year':
       return 'never';
     case 'column':
     case 'list':
@@ -2603,6 +2604,8 @@ export function viewCssClass(view: Types.EffectiveView): string {
       return 'grid-view';
     case 'month':
       return 'month-view';
+    case 'year':
+      return 'year-view';
     case 'list':
       return '';
   }
@@ -2998,7 +3001,10 @@ export function weatherForecastTypes(
   config: Types.Config,
   everyView = false,
 ): Array<'daily' | 'hourly'> {
-  const views = everyView ? VIEWS : reachableViews(config);
+  // Year draws no weather, but a day opened over it is Grid's.
+  const views = everyView
+    ? VIEWS
+    : reachableViews(config).map((view) => (view === 'year' ? 'grid' : view));
   const types = new Set(
     views.flatMap((view) => getRequiredForecastTypes(drawnViewWeather(config, view))),
   );
@@ -3020,7 +3026,7 @@ export function weatherForecastTypes(
 export function validateView(config: Types.Config): void {
   const view = config.view as unknown;
 
-  if (VIEWS.includes(view as Types.EffectiveView)) {
+  if (DRAWN_VIEWS.includes(view as Types.EffectiveView)) {
     return;
   }
 
@@ -4394,7 +4400,8 @@ export function reachableViews(config: Types.Config): ReadonlyArray<Types.Effect
 
 /**
  * The longest `days_to_show` among the views the card can show that draw a count of days:
- * every view but month, which draws its weeks whatever the count says. A card that can show
+ * every view but month, which draws its weeks whatever the count says, and Year, which loads its
+ * own events. A card that can show
  * month alone draws no count, and this is its top-level `days_to_show`.
  *
  * Each of those views then draws a prefix of one load, which is why switching views never
@@ -4406,7 +4413,7 @@ export function reachableViews(config: Types.Config): ReadonlyArray<Types.Effect
  * @returns Days to load from the start date
  */
 export function loadedDaysToShow(config: Types.Config): number {
-  const counted = reachableViews(config).filter((view) => view !== 'month');
+  const counted = reachableViews(config).filter((view) => view !== 'month' && view !== 'year');
   if (counted.length === 0) return config.days_to_show;
   return Math.max(
     ...counted.map((view) => resolveViewOption(config, 'days_to_show', view)),
@@ -4635,7 +4642,7 @@ export function loadConfig(
   const day = home
     ? monthHomeDay(window.start, monthOpensToday(config.start_date), now)
     : window.start;
-  const others = views.some((view) => view !== 'month');
+  const others = views.some((view) => view !== 'month' && view !== 'year');
   // Weeks a viewer can count, or switch to whole months, load as far as any of that reaches.
   const { weeks: countable, wholeMonth } = config._shown ?? {};
   const pageDays = countable === undefined ? monthPageDays(config) : countable * 7;
