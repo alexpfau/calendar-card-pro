@@ -728,8 +728,8 @@ export const startsHidden = (config: Raw): string[] =>
  * edit may move it, and a profile hidden through such rows alone gets none.
  *
  * @param before - What was stored
- * @param pressed - The keys hidden just now, which say what was hidden by itself where the set does
- *   not
+ * @param pressed - The keys whose own chip or row was just pressed to hide them, which say what was
+ *   hidden by itself where the set does not
  */
 function filterValues(
   { config, places }: ChoosingCard,
@@ -788,7 +788,7 @@ function filterValues(
 /**
  * Remembers what the filter hides, and what Only shows, undefined for everyone.
  *
- * @param pressed - The keys hidden just now, if any
+ * @param pressed - The keys whose own chip or row was just pressed to hide them, if any
  */
 export function rememberFilter(
   card: ChoosingCard,

@@ -1256,8 +1256,9 @@ export class FilterController {
    * @param shown - True to show them, false to hide them
    */
   showCalendars(ids: ReadonlyArray<string>, shown: boolean): void {
+    // Every key of a profile's chip comes at once, so none of them was hidden by itself.
     const next = Profiles.withKeysShown(this.hiddenCalendars, ids, shown, this._splitSources);
-    this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`, shown ? [] : ids);
+    this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`);
   }
 
   /**
@@ -1314,8 +1315,8 @@ export class FilterController {
    *
    * @param next - Entity ids of the calendars to hide, each one the legend lists
    * @param message - What changed, for the log
-   * @param pressed - The keys it hides just now: one calendar of a profile is hidden by itself, also
-   *   where that leaves the set the profile's name alone
+   * @param pressed - The key whose own chip or row was pressed to hide it: one calendar of a profile
+   *   is hidden by itself, also where that leaves the set the profile's name alone
    */
   private _hideCalendars(
     next: ReadonlySet<string>,

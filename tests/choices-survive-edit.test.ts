@@ -291,10 +291,34 @@ describe('an edit of the card', () => {
       ]);
     });
 
-    it('shows one that was hidden with its whole profile, which is the profile’s choice', async () => {
-      press(await load(TWO), BEN);
-      const moved = holding(profile('anna', 'anna', 'work'), profile('ben', 'ben'));
-      expect(hides(await load(moved))).toEqual([BEN]);
+    /** The control a viewer presses, as the card draws it. */
+    const click = async (card: Card, selector: string) => {
+      card.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+      await card.updateComplete;
+    };
+    const MOVED = holding(profile('anna', 'anna', 'work'), profile('ben', 'ben'));
+    const inMenu = (config: Config) => ({ ...config, toolbar: { show: true, legend: 'menu' } });
+    const HEAD = '.legend-menu-row[data-person="profile:ben"] input';
+    const ROW = '.legend-menu-row[data-calendar="source:ben/calendar.work"] input';
+
+    it('shows one that was hidden with its whole profile, by the profile’s chip', async () => {
+      await click(await load(TWO), '.toolbar-legend [data-calendar="profile:ben"]');
+      expect(hides(await load(MOVED))).toEqual([BEN]);
+    });
+
+    it('and by the profile’s checkbox in the menu', async () => {
+      const card = await load(inMenu(TWO));
+      await click(card, HEAD);
+      expect(hides(card)).toEqual([BEN]);
+      expect(hides(await load(inMenu(MOVED)))).toEqual([BEN]);
+    });
+
+    it('but not one that was hidden by its own row there', async () => {
+      const card = await load(inMenu(TWO));
+      await click(card, '.legend-menu-disclose');
+      await click(card, ROW);
+      expect(hides(card)).toEqual(['source:ben/calendar.work']);
+      expect(hides(await load(inMenu(MOVED)))).toEqual(['source:anna/calendar.work']);
     });
 
     it('shows one somebody showed again', async () => {
