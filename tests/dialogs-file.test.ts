@@ -27,6 +27,8 @@ interface Card extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
   hass: unknown;
   preview: boolean;
+  events: ReadonlyArray<{ readonly summary?: string; readonly _source?: object }>;
+  readonly _calendarFilter: { _hideCalendars(next: ReadonlySet<string>, message: string): void };
   readonly updateComplete: Promise<boolean>;
   _openTodoPopover(session: unknown, anchor?: Element): void;
   _openPopover(params: Record<string, unknown>): void;
@@ -51,6 +53,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: new Date('2026-06-17T10:00:00Z') });
   asked = [];
   shown = [];
+  opened = undefined;
   notices = [];
   page.loader.setDialogsImporter((href) => {
     asked.push(href);
@@ -79,8 +82,12 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-const show = (ev: Event) =>
-  void shown.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag);
+let opened: { entry?: { summary?: string } } | undefined;
+const show = (ev: Event) => {
+  const { dialogTag, dialogParams } = (ev as CustomEvent).detail;
+  shown.push(dialogTag);
+  opened = dialogParams;
+};
 const notify = (ev: Event) =>
   void notices.push((ev as CustomEvent<{ message: string }>).detail.message);
 
@@ -125,6 +132,13 @@ const press = (card: Card, title: string) => {
   target.click();
   return target;
 };
+const ANNA = { type: 'custom:calendar-card-pro-dev', entities: ['calendar.anna'] };
+const key = (name: string, repeat = false) =>
+  document.body.dispatchEvent(
+    new KeyboardEvent('keydown', { key: name, repeat, bubbles: true, composed: true }),
+  );
+const pointerDown = () => new Event('pointerdown', { bubbles: true, composed: true });
+const input = () => document.createElement('input');
 const idle = () => vi.advanceTimersByTimeAsync(3000);
 
 describe('the page', () => {
@@ -237,6 +251,76 @@ describe('a press before the file is there', () => {
     expect([shown, notices]).toEqual([[], []]);
   });
 
+  it.each<[string, (card: Card) => void]>([
+    ['Escape', () => key('Escape')],
+    ['a press elsewhere', () => document.body.dispatchEvent(pointerDown())],
+    ['focus moved out of the card', () => document.body.appendChild(input()).focus()],
+    [
+      'the card taken off the page and put back',
+      (card) => {
+        card.remove();
+        document.body.append(card);
+      },
+    ],
+    ['another configuration', (card) => card.setConfig({ ...ANNA, title: 'Hall' })],
+  ])('is let go by %s', async (_what, go) => {
+    const card = await mount();
+    const target = press(card, 'Piano');
+    go(card);
+    expect(target.hasAttribute('aria-busy')).toBe(false);
+    await arrive();
+    expect([shown, notices]).toEqual([[], []]);
+    press(card, 'Football');
+    expect(shown, 'the next one opens').toEqual([EVENT_POPOVER_TAG]);
+  });
+
+  it('is not let go by the key that made it, still held', async () => {
+    const card = await mount();
+    press(card, 'Piano');
+    key('Enter', true);
+    await arrive();
+    expect(shown).toEqual([EVENT_POPOVER_TAG]);
+  });
+
+  describe('opens what the calendar says by then:', () => {
+    const later = async (change: (card: Card) => void) => {
+      const card = await mount();
+      press(card, 'Piano');
+      change(card);
+      await arrive();
+      return opened?.entry?.summary;
+    };
+    const piano = (card: Card) => card.events.find((each) => each.summary === 'Piano')!;
+
+    it('the event as it was changed', async () => {
+      expect(
+        await later((card) => {
+          const now = { location: 'Room 2', description: 'Bring the notes' };
+          const { _source, ...rest } = piano(card);
+          const changed = { ...rest, ...now, _source: { ..._source, ...now } };
+          card.events = card.events.map((each) => (each.summary === 'Piano' ? changed : each));
+        }),
+      ).toBe('Piano');
+      expect(opened?.entry).toMatchObject({ location: 'Room 2', description: 'Bring the notes' });
+    });
+
+    it('nothing for one that is gone', async () => {
+      const gone = (card: Card) =>
+        void (card.events = card.events.filter((each) => each.summary !== 'Piano'));
+      expect([await later(gone), shown]).toEqual([undefined, []]);
+    });
+
+    it('nothing for one whose calendar the filter hides', async () => {
+      const hide = (card: Card) =>
+        card._calendarFilter._hideCalendars(new Set(['profile:anna']), '');
+      const card = await mount({ toolbar: { show: true, legend: 'chips' } });
+      press(card, 'Piano');
+      hide(card);
+      await arrive();
+      expect(shown).toEqual([]);
+    });
+  });
+
   it('lets go of what it held where it never opens', async () => {
     const card = await mount();
     const session = { dispose: vi.fn(), render: () => '' };
@@ -301,6 +385,45 @@ describe('a file that cannot be used', () => {
     expect(shown).toEqual([]);
     press(card, 'Piano');
     expect(shown).toEqual([EVENT_POPOVER_TAG]);
+  });
+
+  it('is asked for anew where it never came, and taken whenever it does', async () => {
+    const card = await mount();
+    press(card, 'Piano');
+    const late = arrive;
+    await vi.advanceTimersByTimeAsync(10_000);
+    press(card, 'Football');
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toMatch(/\?dialogs_retry=1$/);
+    const install = vi.fn(() => ({ openDateFieldPicker }));
+    await late({ install });
+    expect([shown, notices.length]).toEqual([[EVENT_POPOVER_TAG], 1]);
+    // The second attempt's file comes as well, and its elements are defined already.
+    await arrive({ install });
+    expect([shown.length, install.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('is waited for on, where an attempt given up on fails after all', async () => {
+    const card = await mount();
+    press(card, 'Piano');
+    const late = fail;
+    await vi.advanceTimersByTimeAsync(10_000);
+    const target = press(card, 'Football');
+    await late();
+    expect([notices.length, target.getAttribute('aria-busy')]).toEqual([1, 'true']);
+    await arrive();
+    expect(shown).toEqual([EVENT_POPOVER_TAG]);
+  });
+
+  it.each<[string, () => unknown]>([
+    ['Failed to fetch dynamically imported module', () => fail()],
+    ['it is of another build', () => arrive({ STAMP: 'another' })],
+    ['nothing came in 10 seconds', () => vi.advanceTimersByTimeAsync(10_000)],
+  ])('says in the console why: %s', async (why, go) => {
+    press(await mount(), 'Piano');
+    await go();
+    const said = vi.mocked(console.error).mock.calls.map(([line]) => String(line));
+    expect(said.filter((line) => line.includes(`could not be loaded: ${why}`))).toHaveLength(1);
   });
 
   it('is refused where it was built with another card', async () => {

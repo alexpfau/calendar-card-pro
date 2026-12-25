@@ -493,13 +493,16 @@ draws before a press, and it was a tenth of the card's file.
   once the browser is idle (`utils/dialogs-loader.ts` › `fetchWhenIdle`), once per page, so hardly
   any press waits. A preview asks for nothing.
 - **A press before that waits** (`CalendarCardPro._withDialogs`), with `aria-busy` on what was
-  pressed, and opens once the file is in. The next press takes its place, and it opens nothing where
-  the card has left the page or is being edited by then; either way it lets go of what it held, such
-  as a to-do's session or Grid's block for a new event. A card opens a dialog through
-  `_showDialog` or `_withDialogs` alone.
+  pressed, and opens once the file is in. Any other press or key lets it go, as does focus moving
+  out of the card (`interaction/pick-watch.ts`), and so does the card leaving the page or taking
+  another configuration. What was pressed is asked for again as it opens (`again`): an event as the
+  calendar holds it by then, and nothing where the card shows it no longer. A press that never opens
+  lets go of what it held, such as a to-do's session or Grid's block for a new event. A card opens a
+  dialog through `_showDialog` or `_withDialogs` alone.
 - **A file that can't be loaded** is said in Home Assistant's own notice, and the next press tries
   again under a URL of its own, since WebKit refuses a module's URL once it failed. After ten seconds
-  a press is given up.
+  a press is given up and so is its attempt, though the file is taken whenever it comes. The console
+  says why there was none.
 - **Nothing of the card in it.** The dialogs' modules import the card's as any module does, and a
   test runs them so. The build leaves those imports out and hands them over as a kit
   (`scripts/dialogs-kit.mjs`, `cardKit` in the loader), Lit first of all. It fails on a name the kit
@@ -508,8 +511,8 @@ draws before a press, and it was a tenth of the card's file.
 - **Both files of one build.** Each carries a stamp of the dialogs' sources, and the card refuses a
   file with another, such as one a manual update left behind.
 - **Shortened names.** The dialogs extend Lit's element across two files, so the build keeps their
-  shortened members off Lit's own short names, and `check:bundle` runs the built card and opens an
-  event's details, since nothing but the built files shows such a clash.
+  shortened members off Lit's own short names, and `check:bundle` runs the built card and opens
+  every dialog, since nothing but the built files shows such a clash.
 
 ### The To-do File
 

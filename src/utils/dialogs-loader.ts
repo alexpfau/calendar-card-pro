@@ -248,6 +248,7 @@ const PRESS_WAITS = LANGUAGE_FILE_TIMEOUT;
 
 /** The dialogs, once the page has them. */
 let installed: Dialogs | undefined;
+/** The attempt that counts: the last one, until it failed or took too long. */
 let loading: Promise<Dialogs> | undefined;
 let failures = 0;
 
@@ -258,10 +259,19 @@ let importer: Importer = (href) => import(/* @vite-ignore */ href) as Promise<Bu
 /** Has the file come from somewhere else than its URL, for a test. */
 export const setDialogsImporter = (use: Importer): void => void (importer = use);
 
+/** Says why there are no dialogs, and leaves the next press to ask anew. */
+function giveUp(reason: unknown): void {
+  loading = undefined;
+  failures += 1;
+  const why = reason instanceof Error ? reason.message : String(reason);
+  Logger.error(`${DIALOGS_FILE} could not be loaded: ${why}`);
+}
+
 /**
- * The page's dialogs, asked for once however many cards want them. A load that failed is
- * forgotten, so the next press tries again, under a URL of its own (`dialogs_retry=N` after the
- * card's query): WebKit keeps a failed module for the page's life and refuses its URL from then on.
+ * The page's dialogs, asked for once however many cards want them. An attempt that failed, or that
+ * a press gave up on, is forgotten, so the next press tries again, under a URL of its own
+ * (`dialogs_retry=N` after the card's query): WebKit keeps a failed module for the page's life and
+ * refuses its URL from then on. A file that comes after all is taken, whichever attempt it was.
  *
  * @param cardUrl - The card's own URL (`import.meta.url`)
  * @returns The dialogs
@@ -271,15 +281,19 @@ export function loadDialogs(cardUrl: string): Promise<Dialogs> {
     const url = siblingFileUrl(DIALOGS_URL, cardUrl);
     const href = failures ? `${url}${url.includes('?') ? '&' : '?'}dialogs_retry=${failures}` : url;
     const asked = importer(href).then((file) => {
-      if (file.STAMP !== STAMP) throw new Error(`${DIALOGS_FILE} is of another build`);
-      return (installed = file.install(cardKit()));
+      if (file.STAMP !== STAMP) throw new Error('it is of another build');
+      // Its elements can be defined once.
+      return (installed ??= file.install(cardKit()));
     });
     loading = asked;
-    asked.catch((error) => {
-      loading = undefined;
-      failures += 1;
-      Logger.error(`${DIALOGS_FILE} could not be loaded:`, error);
-    });
+    asked.then(
+      (dialogs) => settle((press) => press.open(dialogs)),
+      (error) => {
+        if (loading !== asked || installed) return;
+        giveUp(error);
+        settle((press) => press.failed());
+      },
+    );
   }
   return loading;
 }
@@ -288,43 +302,46 @@ export function loadDialogs(cardUrl: string): Promise<Dialogs> {
 export interface Press {
   /** Opens what was pressed for. */
   open(dialogs: Dialogs): void;
-  /** Another press took its place. */
+  /** Another press took its place, or it was let go. */
   dropped(): void;
   /** The file could not be loaded, or not in time. */
   failed(): void;
 }
 
 /** The press that waits for the file: the page's last. */
-let waiting: Press | undefined;
+let waiting: { readonly press: Press; readonly timer: ReturnType<typeof setTimeout> } | undefined;
+
+/** Ends the wait of the press that waits, if any. */
+function settle(then: (press: Press) => void): void {
+  if (!waiting) return;
+  const { press, timer } = waiting;
+  waiting = undefined;
+  clearTimeout(timer);
+  then(press);
+}
 
 /**
  * Runs a press at once where the page has the dialogs, else once they are in.
  *
  * @param cardUrl - The card's own URL (`import.meta.url`)
  * @param press - The press
- * @returns Whether it waits
+ * @returns Lets go of the press, where it waits
  */
-export function withDialogs(cardUrl: string, press: Press): boolean {
-  const before = waiting;
-  waiting = undefined;
-  before?.dropped();
+export function withDialogs(cardUrl: string, press: Press): (() => void) | undefined {
+  settle((before) => before.dropped());
   if (installed) {
     press.open(installed);
-    return false;
+    return undefined;
   }
-  waiting = press;
-  const end = (then: () => void) => {
-    clearTimeout(timer);
-    if (waiting !== press) return;
-    waiting = undefined;
-    then();
+  const timer = setTimeout(() => {
+    giveUp(`nothing came in ${PRESS_WAITS / 1000} seconds`);
+    settle(() => press.failed());
+  }, PRESS_WAITS);
+  waiting = { press, timer };
+  void loadDialogs(cardUrl).catch(() => undefined);
+  return () => {
+    if (waiting?.press === press) settle(() => press.dropped());
   };
-  const timer = setTimeout(() => end(() => press.failed()), PRESS_WAITS);
-  loadDialogs(cardUrl).then(
-    (dialogs) => end(() => press.open(dialogs)),
-    () => end(() => press.failed()),
-  );
-  return true;
 }
 
 let fetched = false;

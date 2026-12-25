@@ -97,7 +97,7 @@ the card refuses any other file, so there is no kit version to raise. Tests have
 start (`tests/setup/dialogs.ts`); `tests/dialogs-file.test.ts` takes them away. 🚨 **The dialogs
 extend Lit's element from another file than Lit's**, so a member terser shortened there can land on
 one of Lit's own short names and break every dialog, in production alone. The build reserves those
-names, and `check:bundle` runs the built card and opens an event (`scripts/run-built-card.mjs`).
+names, and `check:bundle` runs the built card and opens every dialog (`scripts/run-built-card.mjs`).
 
 **The to-do file.** Everything a card with to-do lists needs beyond the eager seams lives in
 `todos.js`: its stylesheet, its English strings, the store and the write

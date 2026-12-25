@@ -1077,8 +1077,25 @@ class CalendarCardPro extends LitElement {
     }
 
     const params = this._detailsParams(event, color, origin);
-    if (params) this._openPopover(params);
+    if (!params) return;
+    this._openPopover(params, () => {
+      const now = this._eventAsHeld(event);
+      return now && this._detailsParams(now, color, origin);
+    });
   };
+
+  /**
+   * An event as the card holds it by now, for a press that had to wait: it may have been changed,
+   * or its calendar may be shown here no longer.
+   *
+   * @param event - The event's display copy, as it was pressed
+   * @returns It with what its calendar says now, or undefined where the card shows it no longer
+   */
+  private _eventAsHeld(event: Types.CalendarEventData): Types.CalendarEventData | undefined {
+    const target = Search.ringTargetOf(event);
+    const now = this._shownEvents.find((each) => Search.isRingTarget(each, target));
+    return now && { ...event, ...now, _source: now._source ?? now };
+  }
 
   /**
    * The popover's parameters for an existing event.
@@ -1293,22 +1310,34 @@ class CalendarCardPro extends LitElement {
    * whole page, closes it on Back and gives focus back afterwards.
    *
    * @param params - The popover's parameters, without what every popover shares
+   * @param again - The parameters for a press that had to wait, from those it was made with; undefined
+   *   where what was pressed is gone
    */
   private _openPopover(
     params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
+    again: (held: typeof params) => typeof params | undefined = (held) => held,
   ): void {
     const above = this._openingAbove;
     this._openingAbove = undefined;
-    const dialogParams = this._dialogParams({
-      ...params,
-      ...(above && { attach: (close: () => void) => above.opened(close) }),
-    });
+    const whole = (all: typeof params) =>
+      this._dialogParams({
+        ...all,
+        ...(above && { attach: (close: () => void) => above.opened(close) }),
+      });
     this._edits.refuseLiftingTouch();
-    this._showDialog(DialogNames.EVENT_POPOVER_TAG, dialogParams, () => {
-      params.todo?.dispose();
-      params.shared?.todo.dispose();
-      params.closed?.();
-    });
+    this._showDialog(
+      DialogNames.EVENT_POPOVER_TAG,
+      whole(params),
+      () => {
+        params.todo?.dispose();
+        params.shared?.todo.dispose();
+        params.closed?.();
+      },
+      () => {
+        const now = again(params);
+        return now && whole(now);
+      },
+    );
     Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
@@ -1339,30 +1368,33 @@ class CalendarCardPro extends LitElement {
   /**
    * Runs what a press opens with the dialogs, which come in a file of their own
    * (`utils/dialogs-loader.ts`): at once where the page has it, as it has soon after the card first
-   * drew. Until then the press waits, on what was pressed, and opens once the file is in. A later
-   * press takes its place, and it opens nothing where the card has left the page or is being edited
-   * by then.
+   * drew. Until then the press waits, on what was pressed, and opens once the file is in. It is let
+   * go once the user does anything else (`watchPick`), the card leaves the page or is given another
+   * configuration, and it opens nothing where the card is being edited by then.
    *
-   * @param open - Opens it
+   * @param open - Opens it; told whether it waited, since what was pressed may be gone by then
    * @param dropped - Lets go of what the press holds, where it never opens
    * @param pressed - What was pressed, or a point on it
    * @returns Whether the press waits
    */
   private _withDialogs(
-    open: (dialogs: DialogsLoader.Dialogs) => void,
+    open: (dialogs: DialogsLoader.Dialogs, waited: boolean) => void,
     dropped: () => void,
     pressed: Element | { readonly x: number; readonly y: number } | undefined,
   ): boolean {
     let mark: Element | null | undefined;
     let wash: Animation | undefined;
+    let stopWatch: (() => void) | undefined;
     const settled = () => {
+      stopWatch?.();
+      this._dropWaitingPress = undefined;
       mark?.removeAttribute('aria-busy');
       wash?.cancel();
     };
-    const waits = DialogsLoader.withDialogs(import.meta.url, {
+    const letGo = DialogsLoader.withDialogs(import.meta.url, {
       open: (dialogs) => {
         settled();
-        if (this.isConnected && !this._isBeingEdited) open(dialogs);
+        if (this.isConnected && !this._isBeingEdited) open(dialogs, stopWatch !== undefined);
         else dropped();
       },
       dropped: () => {
@@ -1376,7 +1408,9 @@ class CalendarCardPro extends LitElement {
         this._notify(`${loadFailed} ${DialogsLoader.DIALOGS_FILE}`);
       },
     });
-    if (!waits) return false;
+    if (!letGo) return false;
+    this._dropWaitingPress = letGo;
+    stopWatch = watchPick(this, letGo);
     mark =
       pressed instanceof Element
         ? pressed
@@ -1389,6 +1423,7 @@ class CalendarCardPro extends LitElement {
     if (this._panelFeedback.feedback?.press !== false) {
       const pressedIn = { boxShadow: 'inset 0 0 0 100vmax rgba(128, 128, 128, 0.2)' };
       wash = mark?.animate?.(pressedIn, { duration: 1, fill: 'both' });
+      wash?.finished?.catch(() => undefined);
     }
     return true;
   }
@@ -1400,6 +1435,8 @@ class CalendarCardPro extends LitElement {
    * @param tag - The dialog's element name
    * @param params - What its `showDialog` receives
    * @param dropped - Lets go of what the parameters hold, where it never opens
+   * @param again - The parameters once more, for a press that had to wait; undefined where what was
+   *   pressed is gone
    */
   private _showDialog(
     tag: string,
@@ -1408,14 +1445,17 @@ class CalendarCardPro extends LitElement {
       readonly from?: Overlay.OverlayParams['from'];
     },
     dropped: () => void = () => undefined,
+    again: () => typeof params | undefined = () => params,
   ): void {
     this._withDialogs(
-      () => {
+      (_dialogs, waited) => {
+        const dialogParams = waited ? again() : params;
+        if (!dialogParams) return dropped();
         const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
         (showDialog as Event & { detail?: unknown }).detail = {
           dialogTag: tag,
           dialogImport: () => customElements.whenDefined(tag),
-          dialogParams: params,
+          dialogParams,
         };
         this.dispatchEvent(showDialog);
       },
@@ -2307,17 +2347,22 @@ class CalendarCardPro extends LitElement {
       return;
     }
     const root = anchor?.getRootNode();
-    this._openPopover({
-      mode: 'event',
-      todo: session,
-      todoAboveDay: root instanceof ShadowRoot && root.host.localName === DialogNames.DAY_PANEL_TAG,
-      calendarId: '',
-      calendars: [],
-      canEdit: false,
-      canDelete: false,
-      anchor: origin,
-      updated: () => undefined,
-    });
+    this._openPopover(
+      {
+        mode: 'event',
+        todo: session,
+        todoAboveDay:
+          root instanceof ShadowRoot && root.host.localName === DialogNames.DAY_PANEL_TAG,
+        calendarId: '',
+        calendars: [],
+        canEdit: false,
+        canDelete: false,
+        anchor: origin,
+        updated: () => undefined,
+      },
+      // Its row goes with the to-do, and with a list the card shows no longer.
+      (held) => (anchor && !anchor.isConnected ? undefined : held),
+    );
   }
 
   /**
@@ -2764,6 +2809,9 @@ class CalendarCardPro extends LitElement {
       this._finding = false;
     }
   }
+
+  /** Lets go of the press that waits for the dialogs' file, if one does (`_withDialogs`). */
+  private _dropWaitingPress?: () => void;
 
   /** Stops watching for what lets a pick go before it is shown (`watchPick`). */
   private _pickWatch?: () => void;
@@ -4958,6 +5006,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._dropWaitingPress?.();
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
     // (`scheduleUpdate` holds no card off the page).
@@ -8995,6 +9044,7 @@ class CalendarCardPro extends LitElement {
    */
   setConfig(config: Partial<Types.Config>): void {
     this.given = { config };
+    this._dropWaitingPress?.();
     const wasBlocked = this._futureConfig !== undefined;
     // The card reads every shape up to v8's (`config_version: 8`, backlog items 761, 762).
     if (ShapeV8.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
@@ -11584,55 +11634,58 @@ class CalendarCardPro extends LitElement {
     const follows = shown !== null && shown.inPopover;
     const todo = showNew && this._edits.gridDaysAdd ? shared?.todo : undefined;
 
-    this._openPopover({
-      mode: 'new',
-      ...(shared && { shared }),
-      calendarId,
-      calendars: writable.map((id) => this._popoverCalendar(id)),
-      times,
-      canEdit: true,
-      canDelete: false,
-      anchor: origin,
-      // The block stands for the event half: while the form shows a to-do, the grid shows that
-      // to-do in its place, and the block comes back with the length it had.
-      ...(shared &&
-        (follows || todo) && {
-          modeShown: (mode) => {
-            todo?.preview?.(mode === 'todo');
-            if (!shown || this._edits.newShown !== shown) return;
-            shown.aside = mode === 'todo';
-            this._edits.paintNew();
-            this.requestUpdate();
-          },
-        }),
-      // The popover names the calendar it wrote to; one that does not is any that accepts
-      // new events.
-      updated: (...ids) => {
-        shared?.added('event');
-        const saved = follows && shown && this._edits.newShown === shown ? shown : null;
-        if (saved) {
-          saved.saved = true;
-          saved.calendarId = ids[0] ?? saved.calendarId;
-        }
-        return this._refreshAfterWrite(
-          ids.length ? { ids } : { feature: Writes.CREATE_EVENT_FEATURE },
-          saved ?? undefined,
-        );
+    this._openPopover(
+      {
+        mode: 'new',
+        ...(shared && { shared }),
+        calendarId,
+        calendars: writable.map((id) => this._popoverCalendar(id)),
+        times,
+        canEdit: true,
+        canDelete: false,
+        anchor: origin,
+        // The block stands for the event half: while the form shows a to-do, the grid shows that
+        // to-do in its place, and the block comes back with the length it had.
+        ...(shared &&
+          (follows || todo) && {
+            modeShown: (mode) => {
+              todo?.preview?.(mode === 'todo');
+              if (!shown || this._edits.newShown !== shown) return;
+              shown.aside = mode === 'todo';
+              this._edits.paintNew();
+              this.requestUpdate();
+            },
+          }),
+        // The popover names the calendar it wrote to; one that does not is any that accepts
+        // new events.
+        updated: (...ids) => {
+          shared?.added('event');
+          const saved = follows && shown && this._edits.newShown === shown ? shown : null;
+          if (saved) {
+            saved.saved = true;
+            saved.calendarId = ids[0] ?? saved.calendarId;
+          }
+          return this._refreshAfterWrite(
+            ids.length ? { ids } : { feature: Writes.CREATE_EVENT_FEATURE },
+            saved ?? undefined,
+          );
+        },
+        unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
+        changed: follows
+          ? (draft) => {
+              if (this._edits.newShown === shown) this._edits.followNew(draft);
+              return undefined;
+            }
+          : undefined,
+        closed: follows
+          ? () => {
+              if (this._edits.newShown === shown) this._edits.newClosed();
+              return undefined;
+            }
+          : undefined,
       },
-      unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
-      changed: follows
-        ? (draft) => {
-            if (this._edits.newShown === shown) this._edits.followNew(draft);
-            return undefined;
-          }
-        : undefined,
-      closed: follows
-        ? () => {
-            if (this._edits.newShown === shown) this._edits.newClosed();
-            return undefined;
-          }
-        : undefined,
-    });
+      (held) => (this._writableCalendars.includes(calendarId) ? held : undefined),
+    );
     if (shared?.mode === 'todo') todo?.preview?.(true);
   }
 

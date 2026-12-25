@@ -1,6 +1,7 @@
 /**
  * Runs a built card and its `dialogs.js` once, in happy-dom: the card draws an event, fetches the
- * dialogs as a page does, and a press on the event opens its details.
+ * dialogs as a page does, and a press on the event opens its details. Then every other dialog is
+ * opened from the control that opens it, and has to show what it is there for.
  *
  * Two files that shorten member names apart can give two members of one element the same name:
  * the dialogs extend Lit's element, which is in the card, and a dialog's `_x` that became a name of
@@ -37,6 +38,31 @@ Object.assign(globalThis, {
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
 });
+// Nothing is laid out here, and a month is drawn as wide as it is said to be.
+globalThis.ResizeObserver = window.ResizeObserver = class {
+  constructor(tell) {
+    this._tell = tell;
+  }
+  observe(target) {
+    const size = [{ inlineSize: 900, blockSize: 700 }];
+    const contentRect = { width: 900, height: 700, top: 0, left: 0 };
+    const entry = { target, contentRect, borderBoxSize: size, contentBoxSize: size };
+    setTimeout(() => this._tell([entry], this));
+  }
+  unobserve() {}
+  disconnect() {}
+};
+// happy-dom throws where the focused element has been removed.
+const focused = Object.getOwnPropertyDescriptor(window.ShadowRoot.prototype, 'activeElement').get;
+Object.defineProperty(window.ShadowRoot.prototype, 'activeElement', {
+  get() {
+    try {
+      return focused.call(this);
+    } catch {
+      return null;
+    }
+  },
+});
 const said = [];
 for (const name of ['error', 'warn']) console[name] = (...all) => said.push(all.join(' '));
 for (const name of ['log', 'info', 'groupCollapsed', 'group']) console[name] = () => {};
@@ -65,13 +91,13 @@ async function run() {
     config: { time_zone: 'UTC' },
     themes: { darkMode: false },
     user: { id: 'u' },
-    callApi: async () => [
-      {
-        summary: EVENT,
+    // More than a day of a month has room for.
+    callApi: async () =>
+      Array.from({ length: 9 }, (_, at) => ({
+        summary: at === 0 ? EVENT : `Lesson ${at + 1}`,
         start: { dateTime: start.toISOString() },
         end: { dateTime: end.toISOString() },
-      },
-    ],
+      })),
     callWS: () => Promise.reject({ code: 'unknown_command' }),
     connection: {
       subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
@@ -86,10 +112,14 @@ async function run() {
     document.body.append(dialog);
     await dialog.showDialog(detail.dialogParams);
   });
-  const card = document.createElement(tag);
-  card.setConfig({ type: `custom:${tag}`, entities: ['calendar.anna'], days_to_show: 2 });
-  card.hass = hass;
-  document.body.append(card);
+  const mount = (config) => {
+    const card = document.createElement(tag);
+    card.setConfig({ type: `custom:${tag}`, entities: ['calendar.anna'], ...config });
+    card.hass = hass;
+    document.body.append(card);
+    return card;
+  };
+  const card = mount({ days_to_show: 2 });
 
   const row = await until(() =>
     [...card.shadowRoot.querySelectorAll('[role="button"]')].find((el) =>
@@ -128,14 +158,51 @@ async function run() {
     if (taken.length > 0) problems.push(`${name} gives a member of its own Lit's name: ${taken}`);
   }
 
-  row?.click();
-  const open = await until(() =>
-    document.body
-      .querySelector(TAGS[0])
-      ?.shadowRoot?.querySelector('dialog')
-      ?.textContent.includes(EVENT),
-  );
-  if (!open) problems.push(`a press on an event opens no details in ${cardFile}`);
+  const toolbar = { show: true, search: true, overlay: true };
+  const month = mount({ view: 'month', toolbar, overlay: { view: 'month' } });
+  const inMonth = (selector) => () => month.shadowRoot.querySelector(selector);
+  const says = (root, ...words) => words.every((word) => root?.textContent.includes(word));
+  /** Each dialog: what is pressed, what it has to show, and what is done in it first. */
+  const openings = [
+    ['event-popover', () => row, (dialog) => says(dialog, EVENT)],
+    ['day', inMonth('.month-more'), (dialog) => says(dialog, EVENT, 'Lesson 9')],
+    ['date-picker', inMonth('.toolbar-month-button'), (dialog) => says(dialog, '1', '15', '28')],
+    [
+      'search',
+      inMonth('.search-button'),
+      (dialog) => says(dialog, 'Lesson 7') && !says(dialog, EVENT),
+      (dialog) => {
+        const field = dialog.querySelector('input');
+        field.value = 'Lesson 7';
+        field.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }));
+      },
+    ],
+    [
+      'overlay',
+      inMonth('.overlay-button'),
+      (dialog) => says(dialog.querySelector(tag)?.shadowRoot, EVENT),
+    ],
+  ];
+  for (const [name, opener, shows, first] of openings) {
+    const control = await until(opener);
+    if (!control) {
+      problems.push(`${cardFile} draws nothing that opens ${tag}-${name}`);
+      continue;
+    }
+    control.click();
+    const find = () => {
+      const host = document.body.querySelector(`${tag}-${name}`);
+      return host?.shadowRoot?.querySelector('dialog[open]');
+    };
+    const dialog = await until(find);
+    if (!dialog) problems.push(`a press opens no ${tag}-${name}`);
+    else {
+      first?.(dialog);
+      if (!(await until(() => shows(find()))))
+        problems.push(`${tag}-${name} opens without its content`);
+    }
+    document.body.querySelector(`${tag}-${name}`)?.remove();
+  }
 }
 
 await run().catch((error) => problems.push(`breaks: ${error?.stack ?? error}`));
