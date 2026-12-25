@@ -296,9 +296,9 @@ To install v6.2.0:
   different version? → v6.2.0**, and turn off the card's **Pre-release** switch if you turned it
   on.
 
-Then reload the browser. On a manual install, the language files v7 added
-(`calendar-card-pro-de.js` and the others) and `todos.js` stay in the card's folder if you copy
-v6.2's files over it; v6.2 never loads them.
+Then reload the browser. On a manual install, the files v7 added, its language files
+(`calendar-card-pro-de.js` and the others), `todos.js` and `zone.js`, stay in the card's folder if
+you copy v6.2's files over it; v6.2 never loads them.
 
 ## 🔙 Upgrading From v5.3 to v6
 
