@@ -26,6 +26,7 @@ const room = (over: Partial<DayRoom> = {}): DayRoom => ({
   beyond: false,
   moreApart: false,
   keep: [],
+  last: [],
   ...over,
 });
 
@@ -118,6 +119,13 @@ describe('a day on its lines', () => {
     expect(drawn(day, { keep: [3, 2] })).toEqual(['3=160 +']);
     // Two places: the kept one, then the day's first, in the day's order.
     expect(drawn(day, { keep: [2], lines: 2 })).toEqual(['0', '2=160 +']);
+  });
+
+  it('gives what runs for weeks a place after everything else, and its own in the day’s order', () => {
+    const day = [snippet(200, 100), snippet(60, 40), snippet(60, 40)];
+    expect(drawn(day, { last: [0], line: 170 })).toEqual(['1 +']);
+    expect(drawn(day, { last: [0], line: 1000 })).toEqual(['0 1 2']);
+    expect(drawn([day[0]], { last: [0], line: 170 })).toHaveLength(1);
   });
 
   it('never draws fewer snippets on more room, nor one past its line', () => {

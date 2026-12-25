@@ -60,8 +60,7 @@ export interface SummaryWords {
   readonly day: number;
   /** The day's items in all. */
   readonly items: number;
-  /** Which of its events get a place before the rest, by their place among them. */
-  readonly first: ReadonlyArray<number>;
+  readonly order: SummaryOrder;
   readonly beyond: SummaryBeyond;
   /** The number it shows: "+3", or "3 ended" and "5 items" where no snippet stands before it. */
   text(count: number, as: 'more' | 'ended' | 'items'): string;
@@ -302,28 +301,52 @@ function isBirthday(event: Types.CalendarEventData, hass?: Types.Hass | null): b
   );
 }
 
+/** Which of a day's events get a place before the rest, and which only after it. */
+export interface SummaryOrder {
+  /** Their places among the day's events, the one that keeps the only place there is first. */
+  readonly first: ReadonlyArray<number>;
+  readonly last: ReadonlyArray<number>;
+}
+
+/** The most days a trip runs before it stands behind everything else of its days. */
+const WEEK = 7;
+
 /**
- * The events that get a day's first places where its lines can't hold them all: a birthday, then the
- * appointment that is running or comes next. The rest have theirs in the day's order, which begins
- * with its other all-day events, so the bins never hide the day's only appointment.
+ * Who gets a place where a day's lines can't hold everything: a birthday, then the appointment that
+ * is on or comes next, then the day's other events and to-dos in their order, which begins with its
+ * trips and the bins, and last what runs for more than a week. So neither the bins nor the school
+ * holidays hide the day's only appointment.
+ *
+ * A trip is an appointment on the day it begins at a time of day, when someone leaves, and a trip
+ * from then on, the day it ends included.
  *
  * @param events - The day's events
  * @param hass - Home Assistant, whose registry names Google's Birthdays calendar
- * @returns Their places among the day's events, first the one that keeps the only place there is
+ * @returns The order
  */
-export function firstPlaces(
+export function placesOf(
   events: ReadonlyArray<Types.CalendarEventData>,
   hass?: Types.Hass | null,
-): number[] {
-  const birthday = events.findIndex((event) => isBirthday(event, hass));
+): SummaryOrder {
+  const last: number[] = [];
   let next = -1;
   let starts = Infinity;
+  const timeOf = ({ dateTime }: Types.CalendarEventData['start']) =>
+    dateTime ? Zone.parse(dateTime).getTime() : undefined;
   events.forEach((event, at) => {
-    if (!event.start.dateTime || Presentation.isEventPast(event)) return;
-    const start = Zone.parse(event.start.dateTime).getTime();
+    const start = timeOf(event.start);
+    const source = event._sourceStart ?? event.start;
+    const span = FormatUtils.fullDaySpan(source, event._sourceEnd ?? event.end);
+    const begins = start !== undefined && start === timeOf(source);
+    if (span && !begins) {
+      if (span.days > WEEK) last.push(at);
+      return;
+    }
+    if (start === undefined || Presentation.isEventPast(event)) return;
     if (start < starts) [next, starts] = [at, start];
   });
-  return [birthday, next].filter((at) => at >= 0);
+  const birthday = events.findIndex((event) => isBirthday(event, hass));
+  return { first: [birthday, next].filter((at) => at >= 0), last };
 }
 
 /** What a snippet's name says, in the order it shows it, each part isolated for direction. */
@@ -338,7 +361,7 @@ function spoken(words: ReadonlyArray<string | null | undefined>, language: strin
 function wordsOf(
   day: Types.EventsByDay,
   items: number,
-  first: ReadonlyArray<number>,
+  order: SummaryOrder,
   beyond: SummaryBeyond,
   language: string,
   hass?: Types.Hass | null,
@@ -355,7 +378,7 @@ function wordsOf(
   return {
     day: day.timestamp,
     items,
-    first,
+    order,
     beyond,
     // Left to right in either direction, so "+3" never reads "3+".
     text: (count, as) => (as === 'more' ? `\u2066+${count}\u2069` : said(KEYS[as], count)),
@@ -408,7 +431,7 @@ export function renderSummaryCell(
       class="summary-line"
       role="group"
       aria-labelledby=${dayLabelId}
-      .calendarCardSummary=${wordsOf(day, count, firstPlaces(events, hass), beyond, language, hass)}
+      .calendarCardSummary=${wordsOf(day, count, placesOf(events, hass), beyond, language, hass)}
     >
       ${
         leaves

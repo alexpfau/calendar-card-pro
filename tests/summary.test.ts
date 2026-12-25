@@ -624,6 +624,14 @@ describe('a Summary’s snippets', () => {
     return drawn(card, day)[0];
   }
 
+  const HOLIDAYS: Entry = [ANNA, 'Holidays', '2026-12-07', '2026-12-18'];
+  const WEEK_AWAY: Entry = [ANNA, 'Camp', '2026-12-08', '2026-12-15'];
+  const LAKE: Entry = [BEN, 'Lake', '2026-12-11T16:00', '2026-12-13T17:00'];
+  const AWAY: Entry = [ANNA, 'Away', '2026-12-11T16:00', '2026-12-25T17:00'];
+  const CALL: Entry = [ANNA, 'Call', '2026-12-13T15:00', '2026-12-13T16:00'];
+  const LATE: Entry = [ANNA, 'Party', '2026-12-10T23:00', '2026-12-10T23:30'];
+  const FRIDAY_BINS: Entry = [ANNA, 'Bins', '2026-12-11', '2026-12-12'];
+  const SUNDAY_BINS: Entry = [BEN, 'Bins', '2026-12-13', '2026-12-14'];
   const PIANO: Entry = [ANNA, 'Piano', '2026-12-10T16:00', '2026-12-10T17:00'];
   const allDay = (title: string, rest?: Entry[4], calendar = BEN): Entry => [
     calendar,
@@ -671,6 +679,29 @@ describe('a Summary’s snippets', () => {
       expect(await onlyOne(today, config, 9)).toBe('B 14:00 Dentist');
       vi.setSystemTime(NOW);
     }
+  });
+
+  it.each<readonly [string, ReadonlyArray<Entry>, number, string]>([
+    // Eleven days, and seven.
+    ['the bins before school holidays', [HOLIDAYS, allDay('Bins')], 10, 'B Bins'],
+    ['a week away before the bins', [WEEK_AWAY, allDay('Bins')], 10, 'A Camp Day 3 of 7'],
+    ['an evening after the bins and before school holidays', [HOLIDAYS, LATE], 10, 'A 23:00 Party'],
+    ['school holidays where there is nothing else', [HOLIDAYS], 11, 'A Holidays Day 5 of 11'],
+    // On Sunday the weekend is only still on; on Friday someone leaves.
+    ['the call before the end of a weekend away', [LAKE, CALL], 13, 'A 15:00 Call'],
+    ['a weekend’s start before the bins', [LAKE, FRIDAY_BINS], 11, 'B 16:00 Lake Day 1 of 3'],
+    [
+      'the start of two weeks away before the bins',
+      [AWAY, FRIDAY_BINS],
+      11,
+      'A 16:00 Away Day 1 of 15',
+    ],
+    ['the bins before two weeks away', [AWAY, SUNDAY_BINS], 13, 'B Bins'],
+  ])('keep the only place for %s', async (_what, entries, day, first) => {
+    const card = await mount({}, entries);
+    await resize(card, 180);
+    expect(drawn(card, day)[0]).toBe(first);
+    expect(drawn(card, day)).toHaveLength(entries.length);
   });
 
   it('keep the day’s order whoever gets a place first', async () => {

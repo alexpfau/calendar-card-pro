@@ -268,10 +268,11 @@ export class SummaryController {
 
   /** What a day's snippets have to fit into. */
   private _roomOf({ line, elements }: Day, length: number, pass: Pass): SummaryFit.DayRoom {
-    // What has the focus keeps its place, then come a birthday and the next appointment.
+    // What has the focus keeps its place, whoever else would come first (`placesOf`).
     const held = elements.findIndex((element) => element === pass.focused);
     const events = elements.filter((element) => element.classList.contains('event'));
-    const first = (line.calendarCardSummary?.first ?? []).map((at) => elements.indexOf(events[at]));
+    const placed = (which: 'first' | 'last') =>
+      (line.calendarCardSummary?.order[which] ?? []).map((at) => elements.indexOf(events[at]));
     return {
       line: length - LINE_SLACK,
       gap: this._gap,
@@ -279,7 +280,8 @@ export class SummaryController {
       lines: pass.lines,
       beyond: (line.calendarCardSummary?.beyond.count ?? 0) > 0,
       moreApart: this._stacked,
-      keep: [...new Set([held, ...first])].filter((at) => at >= 0),
+      keep: [...new Set([held, ...placed('first')])].filter((at) => at >= 0),
+      last: placed('last'),
     };
   }
 
@@ -514,11 +516,12 @@ function sameDay(
 ): boolean {
   const same = <T>(a: ReadonlyArray<T>, b: ReadonlyArray<T>) =>
     a.length === b.length && a.every((each, at) => each === b[at]);
-  const { keep, ...rest } = room;
+  const { keep, last, ...rest } = room;
   return (
     same(before.elements, elements) &&
     same(before.known, known) &&
     same(before.room.keep, keep) &&
+    same(before.room.last, last) &&
     Object.entries(rest).every(
       ([key, value]) => before.room[key as keyof SummaryFit.DayRoom] === value,
     )

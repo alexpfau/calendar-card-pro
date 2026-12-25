@@ -60,8 +60,9 @@ agenda:
 | `agenda → summary → lines` | number | `1`     | The most lines a day takes: `1`, `2`, `3`, or `0` for as many as all its events need |
 
 - **What stays when there is no room.** A birthday first, then the appointment that is on or comes
-  next, then the bins and the day's other events in their order. Whatever stays stands in the day's
-  order, all-day events ahead.
+  next, then the rest of the day in its order: trips, the bins, later events. What runs for more than
+  a week, such as school holidays, comes last. Whatever stays stands in the day's order, all-day
+  events ahead.
 - **A birthday** is an all-day event of one day that repeats every year, is on Google's Birthdays
   calendar, or has [a year the card knows](/features/event-content#birthday-ages-anniversary-counts). A
   CalDAV calendar doesn't say what repeats, so give its birthdays their year.

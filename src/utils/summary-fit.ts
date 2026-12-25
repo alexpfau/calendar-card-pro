@@ -54,6 +54,8 @@ export interface DayRoom {
    * the focus, a birthday and the next appointment.
    */
   readonly keep: ReadonlyArray<number>;
+  /** Snippets that get one only after every other: what runs for more than a week. */
+  readonly last: ReadonlyArray<number>;
 }
 
 /** A snippet on a line, and what its title is cut to where it is cut. */
@@ -206,11 +208,12 @@ function mostShown(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): number {
   return count;
 }
 
-/** `count` snippets of a day: those that get a place first, then its first ones, in the day's order. */
-function firstOf(total: number, count: number, keep: ReadonlyArray<number>): number[] {
-  const chosen = new Set(keep.slice(0, count));
-  for (let item = 0; item < total && chosen.size < count; item += 1) chosen.add(item);
-  return [...chosen].sort((a, b) => a - b);
+/** `count` snippets of a day as they get a place, in the day's order. */
+function chosenOf(total: number, count: number, { keep, last }: DayRoom): number[] {
+  const rest = Array.from({ length: total }, (_, item) => item).filter(
+    (item) => !last.includes(item),
+  );
+  return [...new Set([...keep, ...rest, ...last])].slice(0, count).sort((a, b) => a - b);
 }
 
 /**
@@ -251,7 +254,7 @@ export function planDay(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPl
   if (room.lines === 0) return layAll(sizes, room);
   for (let count = Math.min(sizes.length, mostShown(sizes, room)); count > 0; count -= 1) {
     const counts = !room.moreApart && (count < sizes.length || room.beyond);
-    const laid = layRun(sizes, firstOf(sizes.length, count, room.keep), room, counts);
+    const laid = layRun(sizes, chosenOf(sizes.length, count, room), room, counts);
     if (laid) return { rows: laid.rows, moreAlone: laid.moreAlone, tight: false };
   }
   return { rows: [], moreAlone: false, tight: true };
