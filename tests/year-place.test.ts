@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CalendarEventData } from '../src/config/types';
-import { type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from '../src/year/place';
+import { type PlaceSizes, type PlacedMonth, placeMonth, rowsOf, start } from '../src/year/place';
 import type { MonthPlan, YearRun, YearTint } from '../src/year/plan';
 
 const DAY = 40;
@@ -105,6 +105,10 @@ describe('trips', () => {
     // A short first word is enough, an emoji alone isn't.
     expect(drawn('Ski weekend', 2, 27)).toEqual([true, 1]);
     expect(drawn('🏔️ Weekend', 2, 19)).toEqual([false, 1]);
+    // Nor are the many signs of one emoji letters.
+    expect(start('👨‍👩‍👧‍👦 Familienurlaub', 7)).toBe('👨‍👩‍👧‍👦 Familie…');
+    expect(start('Ski weekend', 7)).toBe('Ski…');
+    expect(['🏖️', 'Trip'].map((each) => start(each, 7))).toEqual(['🏖️', 'Trip']);
     expect(drawn('Trip', 1, 40)).toEqual([true, 0]);
     expect(drawn('Weekend', 1, 36, { after: true })).toEqual([false, 1]);
     const both = { event: event('Weekend', { _mergedFrom: [{}, {}] as never }) };

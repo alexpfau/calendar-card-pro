@@ -9,8 +9,18 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { DaysPressed } from './grid-focus';
+import {
+  type DayHolds,
+  type GridPress,
+  type GridWords,
+  dayName,
+  eachOnce,
+  marksOpen,
+  monthName,
+  renderMonthName,
+  renderUnnamed,
+} from './grid-parts';
 import type { PlannerHeights } from './heights';
-import type { YearLooks } from './looks';
 import type {
   PlaceSizes,
   PlacedBar,
@@ -21,13 +31,11 @@ import type {
 } from './place';
 import type { MonthPlan, YearRun } from './plan';
 import type { WeekdayForm } from './weekdays';
-import type { CalendarEventData, Config } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
-import { monthCellName } from '../rendering/month';
 import { stopCardGesture } from '../rendering/toolbar';
 import type { AvatarData } from '../todos/avatar';
-import { monthChoiceLabel, monthHeading, monthHeadingYear } from '../utils/paging';
+import { monthChoiceLabel, monthHeadingYear } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** The dates over the months, whatever a month has of them. */
@@ -37,10 +45,9 @@ const DATES = Array.from({ length: 31 }, (_, at) => at + 1);
 const DOTS = 4;
 
 /** What a Planner is drawn from. */
-export interface PlannerDraw {
+export interface PlannerDraw extends GridWords {
   readonly plan: ReadonlyArray<MonthPlan>;
   readonly placed: ReadonlyArray<PlacedMonth>;
-  readonly looks: YearLooks;
   readonly heights: PlannerHeights;
   /** The sizes its events were placed with (`placeMonth`). */
   readonly sizes: PlaceSizes;
@@ -50,47 +57,20 @@ export interface PlannerDraw {
   /** Which weekdays make a weekend, 0 for Sunday. */
   readonly weekend: ReadonlyArray<number>;
   readonly today: Date;
-  readonly language: string;
   /** What the year is called. */
   readonly name: string;
-  /** What stands between two things a day is read with. */
-  readonly separator: string;
-  /** What a pill says of so many events. */
-  readonly more: (count: number) => string;
   /** Whether events are still on their way. */
   readonly loading: boolean;
   /** What the year says over its days, where it holds nothing. */
   readonly says?: unknown;
-  /** The configuration its days are named with. */
-  readonly config: Config;
   /** What each day's list holds, month by month; undefined until it is counted. */
   readonly holds?: ReadonlyArray<ReadonlyArray<DayHolds>>;
-  /** Whether no calendar failed, so that a day without events has none. */
-  readonly sure: boolean;
   /** The day Tab goes to, by its first moment. */
   readonly stop: number;
   /** Whether a press on an event does anything. */
   readonly tappable: boolean;
   /** What a key and a press on the grid's own parts run. */
-  readonly press: PlannerPress;
-}
-
-/** What a day's list holds. */
-export interface DayHolds {
-  readonly events: number;
-  readonly todos: number;
-  /** Its to-dos as the day's name says them: ", 2 to-dos". */
-  readonly name: string;
-}
-
-/** What the Planner's own parts run. */
-export interface PlannerPress {
-  key(ev: KeyboardEvent): void;
-  focus(ev: FocusEvent): void;
-  /** Opens a month in Month, or undefined where that isn't offered. */
-  month?(first: Date, keyboard: boolean): void;
-  /** Lists what had no row. */
-  more(events: ReadonlyArray<CalendarEventData>, from: Date, days: number, pill: HTMLElement): void;
+  readonly press: GridPress;
 }
 
 const px = (value: number) => `${Math.round(value * 10) / 10}px`;
@@ -148,6 +128,7 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
     }${repeat(plan, monthKey, ({ month }, at) => {
       const first = Zone.at(month.year, month.month, 1);
       // The days that are over: all of an earlier month, none where today isn't in the year.
+      const name = monthName(month, monthChoiceLabel(first, language), draw.placed[at]);
       const over = at < thisMonth ? month.days : at === thisMonth ? now.day - 1 : 0;
       return html`<div
         class=${at === thisMonth ? 'year-month current' : 'year-month'}
@@ -155,12 +136,10 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
         style=${styleMap({ height: `${heights.months[at]}px` })}
       >
         <div class="year-name" role="rowheader">
-          ${renderMonthName(draw, at, first)}${
+          ${renderMonthName(draw, name)}${
             at === 0 || month.month === 0
-              ? html`<span
-                  >${monthHeadingYear(first, language)}${renderUnnamed(draw, at, first)}</span
-                >`
-              : renderUnnamed(draw, at, first)
+              ? html`<span>${monthHeadingYear(first, language)}${renderUnnamed(draw, name)}</span>`
+              : renderUnnamed(draw, name)
           }
         </div>
         ${renderDays(draw, at, at === thisMonth ? now.day : null, over)}${renderItems(draw, at, over)}
@@ -169,116 +148,8 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
   </div>`;
 }
 
-/** What a month has no room to name: the events behind its "+N more", and shaded days without a name. */
-const hiddenIn = ({ pills, tints }: PlacedMonth): CalendarEventData[] =>
-  each([...pills.flatMap(({ events }) => events), ...unnamedIn(tints)]);
-
-/** Events that shade days here and have their name on none of them, as where weekends are left out. */
-const unnamedIn = (tints: PlacedMonth['tints']): CalendarEventData[] => {
-  const named = new Set(tints.flatMap(({ tint, name }) => (name ? [sourceOf(tint.event)] : [])));
-  return each(tints.map(({ tint }) => tint.event)).filter((event) => !named.has(sourceOf(event)));
-};
-
-/** What the pieces of one event share: an event with the same words and days is still another. */
-const sourceOf = (event: CalendarEventData): object => event._source ?? event;
-
-/** Each event once, in whatever pieces its calendar's days leave it. */
-const each = (events: ReadonlyArray<CalendarEventData>): CalendarEventData[] =>
-  [...new Map([...events].reverse().map((event) => [sourceOf(event), event])).values()].reverse();
-
 /** A month keeps its elements as the year turns or a month ends, so what has focus stays its day. */
 const monthKey = ({ month: { year, month } }: MonthPlan): number => year * 12 + month;
-
-/** The names Space went down on. */
-const spaceOn = new WeakSet<EventTarget>();
-
-/**
- * A month's name, which opens the month where viewers can go to Month. Space on it lists what had no
- * row in the month, as each "+N more" does for its own days, which no key reaches.
- */
-function renderMonthName(draw: PlannerDraw, at: number, first: Date) {
-  const { press, language, separator, more } = draw;
-  const name = monthChoiceLabel(first, language);
-  const hidden = hiddenIn(draw.placed[at]);
-  if (!press.month && !hidden.length) return html`<b>${name}</b>`;
-  const list = (from: HTMLElement) => press.more(hidden, first, draw.plan[at].month.days, from);
-  const space = (ev: KeyboardEvent, run: (on: HTMLElement) => void) => {
-    if (ev.key !== ' ' || !hidden.length) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    run(ev.currentTarget as HTMLElement);
-  };
-  return html`<button
-    class="year-month-name"
-    type="button"
-    tabindex="-1"
-    aria-label=${[monthHeading(first, language), hidden.length ? more(hidden.length) : '']
-      .filter(Boolean)
-      .join(separator)}
-    .calendarCardYearMonth=${first.getTime()}
-    @pointerdown=${stopCardGesture}
-    @keydown=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.add(on))}
-    @keyup=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.delete(on) && list(on))}
-    @click=${(ev: MouseEvent) => {
-      stopCardGesture(ev);
-      if (press.month) press.month(first, ev.detail === 0);
-      else list(ev.currentTarget as HTMLElement);
-    }}
-  >
-    <b>${name}</b>
-  </button>`;
-}
-
-/** "+1 more" under a month's name, for shaded days whose name found no room. A key lists them too. */
-function renderUnnamed(draw: PlannerDraw, at: number, first: Date) {
-  const events = unnamedIn(draw.placed[at].tints);
-  if (!events.length) return nothing;
-  return html`<span
-    class="year-unnamed"
-    aria-hidden="true"
-    @pointerdown=${stopCardGesture}
-    @click=${(ev: MouseEvent) => {
-      stopCardGesture(ev);
-      const { month } = draw.plan[at];
-      draw.press.more(events, first, month.days, ev.currentTarget as HTMLElement);
-    }}
-    >+${events.length}</span
-  >`;
-}
-
-/**
- * What a day is read with: its date, how much its list holds, and what the year draws of it, each
- * calendar's after its name.
- */
-function dayName(
-  { plan, language, separator, config, holds, sure, looks }: PlannerDraw,
-  at: number,
-  day: number,
-): string {
-  const { month, runs, tints, days } = plan[at];
-  const { once, repeats } = days[day - 1];
-  const events: CalendarEventData[] = [
-    ...[...tints, ...runs]
-      .filter(({ from, to }) => from <= day && day <= to)
-      .map(({ event }) => event),
-    ...once,
-    ...repeats,
-  ];
-  const listed = holds?.[at]?.[day - 1];
-  const date = Zone.at(month.year, month.month, day);
-  // That nothing is on a day can be said only where every calendar answered.
-  const count = listed && (listed.events > 0 || sure) ? listed.events : undefined;
-  let last: string | undefined;
-  const said = events.map((event) => {
-    const { whose } = looks.of(event);
-    const named = whose && whose !== last ? `${whose}: ` : '';
-    last = whose;
-    return named + (event.summary ?? '');
-  });
-  return [monthCellName(date, count, language, config) + (listed?.name ?? ''), ...said]
-    .filter(Boolean)
-    .join(separator);
-}
 
 function renderDays(draw: PlannerDraw, at: number, today: number | null, over: number) {
   const {
@@ -309,7 +180,7 @@ function renderDays(draw: PlannerDraw, at: number, today: number | null, over: n
       .calendarCardDaySlot=${daySlot(midnight)}
       .calendarCardMonthCell=${midnight}
       aria-current=${day === today ? 'date' : nothing}
-      aria-label=${dayName(draw, at, day)}
+      aria-label=${dayName(draw, draw.plan[at], draw.holds?.[at], day)}
     >
       <div
         class="year-day-head"
@@ -491,16 +362,17 @@ function renderPill(
 ) {
   const { looks, more, press } = draw;
   const from = new Date(midnightOf(draw, at, pill.from));
-  const events = each(pill.events);
+  const events = eachOnce(pill.events);
   const colors = [...new Set(events.map((event) => looks.of(event).color))].slice(0, DOTS);
   const count = events.length;
   return html`<span
     class=${over ? 'year-pill over' : 'year-pill'}
     style=${styleMap({ bottom, 'inset-inline-start': px(pill.x), width: px(pill.width) })}
+    .calendarCardYearDays=${[pill.from, pill.to] satisfies DaysPressed}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
-      press.more(events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement);
+      press.more(events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement, ev);
     }}
     ><span>${pill.words ? more(count) : `+${count}`}</span>${
       pill.dots
@@ -514,10 +386,9 @@ function renderMark(draw: PlannerDraw, at: number, mark: PlacedMark, over: boole
   const { looks, holds, tappable } = draw;
   const { event, x, title, day } = mark;
   const look = looks.of(event);
-  // Alone on its day it opens itself; a day that holds more is listed, as anywhere else on it.
-  const listed = holds?.[at]?.[day - 1];
-  const alone = listed !== undefined && listed.events + listed.todos === 1;
-  const tap = alone ? eventTapTarget(event, look.color, tappable) : undefined;
+  const tap = marksOpen(holds?.[at]?.[day - 1])
+    ? eventTapTarget(event, look.color, tappable)
+    : undefined;
   return html`<span
     class=${over ? 'year-mark over' : 'year-mark'}
     style=${styleMap({ 'inset-inline-start': px(x) })}

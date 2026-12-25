@@ -21,16 +21,17 @@ const hasShape = (icon: Element): boolean =>
  * Shows a year's small icons, now or once they have their shapes.
  *
  * @param planner - The year, just drawn
+ * @param icons - What the small icons stand in
  */
-export function showIcons(planner: HTMLElement): void {
+export function showIcons(planner: HTMLElement, icons = ['.year-icons']): void {
   if (planner.dataset.icons) return;
   // One of each will do: they get their shapes together, the last one drawn last.
   const waiting = new Map<string, Element>();
-  for (const icon of planner.querySelectorAll('.year-icons ha-icon')) {
+  for (const icon of planner.querySelectorAll(icons.map((each) => `${each} ha-icon`).join())) {
     const name = icon.getAttribute('icon') ?? '';
     if (!known.has(name)) waiting.set(name, icon);
   }
-  if (!planner.querySelector('.year-icons')) return;
+  if (!planner.querySelector(icons.join())) return;
   planner.dataset.icons = waiting.size ? 'waiting' : 'shown';
   if (!waiting.size) return;
   const until = Date.now() + LONGEST;

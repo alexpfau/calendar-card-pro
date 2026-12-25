@@ -3,7 +3,7 @@
  * (`src/interaction/wide-events.ts`): what is asked when, and what a viewer sees of the answers.
  */
 
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type { CalendarEventData, Config, EntityConfig, Hass } from '../src/config/types';
@@ -55,7 +55,7 @@ const answerAll = async (events: unknown = [TRIP]) => {
   for (const each of asked.splice(0)) await each.answer(events);
 };
 const show = (config: Config, more: { year?: number; sources?: string[] } = {}) =>
-  years.show({ hass, config, window: window(more.year), sources: more.sources }, Date.now());
+  years.show([{ hass, config, window: window(more.year), sources: more.sources }], Date.now());
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
@@ -355,4 +355,52 @@ it('counts a day by the wall clock', () => {
   expect(timed('2027-01-15T00:00:00', '2027-01-16T00:00:00')).toBe(true);
   expect(timed('2027-01-15T22:00:00', '2027-01-16T06:00:00')).toBe(false);
   expect(lastsADay(DENTIST)).toBe(false);
+});
+
+describe('two years on screen', () => {
+  const ask = (config: Config, year: number) => ({ hass, config, window: window(year) });
+
+  it('ask for the next one only once those on screen are in, and wait for no other', async () => {
+    const config = configOf('calendar.family');
+    years.show([ask(config, 2026)], Date.now(), [ask(config, 2027)]);
+    expect(asked.map(({ year }) => year)).toEqual(['2026']);
+    await answerAll();
+    years.show([ask(config, 2026)], Date.now(), [ask(config, 2027)]);
+    expect([asked.map(({ year }) => year), years.loading, years.waiting]).toEqual([
+      ['2027'],
+      false,
+      [],
+    ]);
+    await asked[0].fail();
+    expect(years.failed).toEqual([]);
+    // On screen it is asked for again, and what failed counts.
+    asked = [];
+    years.show([ask(config, 2026), ask(config, 2027)], Date.now());
+    expect(asked.map(({ year }) => year)).toEqual(['2027']);
+    expect(years.loading).toBe(true);
+    await asked[0].fail();
+    expect(years.failed).toEqual(['calendar.family']);
+  });
+
+  it('hold an event that goes on from one to the next once, and each year by itself all of it', async () => {
+    const config = configOf('calendar.family', 'calendar.office');
+    const long = allDay('Long', '2027-11-20', '2027-12-05');
+    const next = allDay('Next', '2027-12-01', '2027-12-02');
+    years.show([ask(config, 2026), ask(config, 2027)], Date.now());
+    const answer = (id: string, year: string, events: CalendarEventData[]) =>
+      asked.find((each) => each.id === id && each.year === year)!.answer(events);
+    await answer('calendar.family', '2026', [long]);
+    await answer('calendar.family', '2027', [long, next]);
+    await answer('calendar.office', '2027', [long]);
+    const titles = (key?: string) =>
+      years.events(viewer(), key).map(({ summary, _entityId }) => `${_entityId} ${summary}`);
+    // What only the later year knows of yet isn't left out for that.
+    expect(titles()).toEqual([
+      'calendar.family Long',
+      'calendar.family Next',
+      'calendar.office Long',
+    ]);
+    expect(titles('2027-12-01')).toHaveLength(3);
+    expect([years.has('2027-12-01'), years.has('2028-12-01')]).toEqual([true, false]);
+  });
 });

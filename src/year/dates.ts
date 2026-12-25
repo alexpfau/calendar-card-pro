@@ -164,6 +164,8 @@ export class YearDates {
   private _open = false;
   /** The day still to be brought into view. */
   private _reveal: Date | undefined;
+  /** The day last brought into view. */
+  private _to: Date | undefined;
   /** Whether that may scroll the page, where nothing in the card scrolls the list. */
   private _movesPage = true;
   private _place: Place | undefined;
@@ -176,6 +178,8 @@ export class YearDates {
   private _loading = false;
   /** Where the list was last scrolled to from here, which is no reading. */
   private _put = 0;
+  /** Whether somebody scrolled it since a day was last brought into view. */
+  private _isRead = false;
   /** The list's width when its place was read. */
   private _width = 0;
   /** Whether the next draw keeps the place. */
@@ -198,7 +202,8 @@ export class YearDates {
    * @param movesPage - Whether the page may be scrolled to it, where the list grows with the page
    */
   show(day: Date, movesPage = true): void {
-    this._reveal = day;
+    this._reveal = this._to = day;
+    this._isRead = false;
     this._movesPage = movesPage;
   }
 
@@ -216,6 +221,16 @@ export class YearDates {
       if (row) return dayOf(month, row);
     }
     return undefined;
+  }
+
+  /** The day somebody scrolled to, or undefined where nobody did since one was brought into view. */
+  get dayRead(): Date | undefined {
+    return this._isRead ? this.dayInView() : undefined;
+  }
+
+  /** The day the list is at: where somebody scrolled it to, else the one it was brought to. */
+  get day(): Date | undefined {
+    return this.dayRead ?? this._to;
   }
 
   /**
@@ -692,6 +707,7 @@ export class YearDates {
     const scroller = this._scroller;
     if (scroller instanceof Element) scroller.scrollTop += by;
     else window.scrollBy({ top: by, behavior: 'instant' });
+    if (!this._isRead) this._put = this._position;
   }
 
   /** The row being read: the one with focus where it is in view, else the first wholly in view. */
@@ -818,7 +834,10 @@ export class YearDates {
       this._frame = 0;
       // Rows that wrap anew move what is in view: the place is the one read before (`resized`).
       if (this._list?.offsetWidth !== this._width) return;
-      if (Math.abs(this._position - this._put) >= 1) this._reveal = undefined;
+      if (Math.abs(this._position - this._put) >= 1) {
+        this._reveal = undefined;
+        this._isRead = true;
+      }
       this._remember();
     });
   };

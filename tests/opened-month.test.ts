@@ -96,6 +96,28 @@ describe('a month opened out of Year', () => {
     expect([card.marked(), focused(card)]).toEqual(['Year', weeks]);
   });
 
+  it('leads back to months side by side: as they stood, or with the month turned to in view', async () => {
+    const card = await cardWithDays({ ...YEAR, year: { mode: 'month_columns' } });
+    const next = '.date-navigation-segment[aria-label="Next"]';
+    await card.click(next);
+    const stood = card.heading();
+    expect(stood).toContain('Aug – Dec 2026');
+    await open(card, 'December 2026');
+    expect(shows(card)).toEqual(['Month', 'December 2026', 'Year']);
+    await card.click('.day-way-back');
+    expect([card.marked(), card.heading(), focused(card)]).toEqual([
+      'Year',
+      stood,
+      'December 2026',
+    ]);
+    await open(card, 'December 2026');
+    await card.click(next);
+    await card.click('.day-way-back');
+    expect(focused(card)).toBe('January 2027');
+    const { inView } = card.element._year._view._columns;
+    expect(inView.map(({ month }: { month: number }) => month)).toContain(0);
+  });
+
   it('is no choice of layout: the device goes on remembering Year', async () => {
     const card = await cardWithDays(PICKED);
     await pick(card, 'Year');
