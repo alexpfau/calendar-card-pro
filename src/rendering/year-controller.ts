@@ -337,9 +337,13 @@ export class YearController {
     return this._shown && this._view?.away === true;
   }
 
-  /** Back to the year holding today, for a reset. */
-  resetYear(): void {
-    this._view?.goHome();
+  /**
+   * Back to the year holding today, for a reset.
+   *
+   * @param asked - Whether somebody asked for it, or the card does it by itself (`YearView.goHome`)
+   */
+  resetYear(asked = true): void {
+    this._view?.goHome(asked);
   }
 
   private _slide(show: () => number | undefined): void {

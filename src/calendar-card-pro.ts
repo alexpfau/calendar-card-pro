@@ -14279,7 +14279,7 @@ class CalendarCardPro extends LitElement {
       }
       this._todoSurfaces.get('view')?.resetSorts?.();
     }
-    this._bringBack(EVERY_PART, forgotten);
+    this._bringBack(EVERY_PART, forgotten, true);
     // The check belongs to the button; a card reset by its action alone has none to show it.
     if (this._wantsReset) this._confirmReset();
   }
@@ -14291,10 +14291,12 @@ class CalendarCardPro extends LitElement {
    *
    * @param parts - Which
    * @param forgotten - Whether `localStorage` took it, or undefined where nothing was stored
+   * @param pressed - Whether somebody asked for it, or the card does it by itself
    */
   private _bringBack(
     parts: ReadonlySet<IdleReturn.ReturnPart>,
     forgotten: boolean | undefined,
+    pressed: boolean,
   ): void {
     // What the days were, to fade them in where another layout, page or body comes back.
     const was = {
@@ -14313,7 +14315,7 @@ class CalendarCardPro extends LitElement {
       this._month.monthFocusDay = null;
       this._pages.carriedDay = null;
       this._pages.goToPage(null);
-      this._year.resetYear();
+      this._year.resetYear(pressed);
       // Where the opened day stays, it is home's.
       if (this._day.dayIsOpen) this._day.showDay(this._pages.dayForOneDay());
     }
@@ -14402,7 +14404,7 @@ class CalendarCardPro extends LitElement {
       this._todoSurfaces.get('view')?.dispose();
       this._todoSurfaces.delete('view');
     }
-    this._bringBack(parts, forgotten);
+    this._bringBack(parts, forgotten, false);
     if (parts.has('today')) {
       this._month.monthToStart();
       this._scrollsToStart = true;

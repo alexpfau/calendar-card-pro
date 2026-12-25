@@ -293,6 +293,8 @@ describe('a card that opens in Year', () => {
     expect(card._year.yearAway).toBe(away);
     // Where its months scroll, the year brings today's into view itself.
     expect([brought.mock.calls.length, area.scrollTop]).toEqual([away ? 0 : 1, 300]);
+    // Nobody asked, so the page stays where it is.
+    if (!away) expect(brought).toHaveBeenCalledWith(false);
   });
 
   it('begins where its author says, and marks today after midnight', async () => {
