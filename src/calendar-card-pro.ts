@@ -87,6 +87,7 @@ import { LanesController, type LanesHost, shownLaneLists } from './rendering/lan
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
+import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
 import * as Menu from './rendering/menu';
 import { ModesController, type ModesHost } from './rendering/modes-controller';
@@ -1900,7 +1901,8 @@ class CalendarCardPro extends LitElement {
     SwitcherHost &
     ModesHost &
     OpenedDayHost &
-    SummaryHost {
+    SummaryHost &
+    DayCardsFitHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       activePointerId: () => this._activePointerId,
@@ -2000,6 +2002,7 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
       listColumnsChoice: () => this._modes.columnsPicked,
+      dayCardsReachable: () => this.requestedView === 'column' || this._modes.offersView('column'),
       listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
@@ -2331,6 +2334,8 @@ class CalendarCardPro extends LitElement {
     this._month,
     this._switcher,
   );
+  /** Whether the height is enough for Day Cards. */
+  private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
 
@@ -2493,13 +2498,16 @@ class CalendarCardPro extends LitElement {
     ids: ReadonlySet<string>;
   };
 
-  /** The configuration widths are fitted against (`_fitConfig`), and what it was made from. */
-  private _fitConfigCache: {
+  /** The configuration widths are fitted against (`_widthConfig`), and what it was made from. */
+  private _widthConfigCache: {
     config: Types.Config;
     visibility: Visibility.EntryVerdicts;
     gridLanes: number | null;
     fitted: Types.Config;
   } | null = null;
+
+  /** The same marked as too low for Day Cards (`_fitConfig`), and what it was made from. */
+  private _lowConfig: { readonly config: Types.Config; readonly low: Types.Config } | null = null;
 
   /** How many of Grid's lanes its days were last fitted with (`_syncGridLanes`). */
   private _gridLanesFitted: number | null = null;
@@ -3170,8 +3178,11 @@ class CalendarCardPro extends LitElement {
    * Grid's the calendar filter leaves (`_lanes.gridLanesFitted`). The card's own configuration
    * wherever no layout asks for lanes, or Grid does not, nothing hides an entry and the card has no
    * list, so the fit of such a card reads exactly what it always did.
+   *
+   * What docks beside the calendar is decided by this alone. What the calendar draws reads
+   * `_fitConfig`.
    */
-  private get _fitConfig(): Types.Config {
+  private get _widthConfig(): Types.Config {
     const config = this.config;
     const visibility = this._visibility;
     if (!ViewConfig.asksForLanes(config)) return config;
@@ -3185,7 +3196,7 @@ class CalendarCardPro extends LitElement {
       return config;
     }
 
-    const cache = this._fitConfigCache;
+    const cache = this._widthConfigCache;
     if (
       cache?.config === config &&
       cache.visibility === visibility &&
@@ -3203,8 +3214,44 @@ class CalendarCardPro extends LitElement {
           : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
       todo_lists: shownLaneLists(lists, visibility.lists),
     };
-    this._fitConfigCache = { config, visibility, gridLanes, fitted };
+    this._widthConfigCache = { config, visibility, gridLanes, fitted };
     return fitted;
+  }
+
+  /**
+   * The configuration a layout is fitted against: `_widthConfig`, marked where the height is too low
+   * for Day Cards (`DayCardsFit`), so all that asks what is drawn, or would be, gets one answer.
+   */
+  private get _fitConfig(): Types.Config {
+    const config = this._widthConfig;
+    if (!this._dayCards.low) return config;
+    if (this._lowConfig?.config !== config) {
+      this._lowConfig = { config, low: { ...config, _shown: { ...config._shown, low: true } } };
+    }
+    return this._lowConfig.low;
+  }
+
+  /** Draws Day Cards again, or List in their place, as the height for them came or went. */
+  private _fitDayCards(): void {
+    const layout = this._previewLayout;
+    if (this._previewFit) {
+      this._previewFit = ViewConfig.resolveColumnFitIfPicked(
+        layout,
+        this._fitConfig,
+        this._measuredWidthPx,
+      );
+    }
+    const fit = ViewConfig.resolveColumnFitIfPicked(
+      this.requestedView,
+      this._fitConfig,
+      this._measuredWidthPx,
+    );
+    if (fit.view !== this._effectiveView || fit.columns !== this._columnCount) {
+      this._effectiveView = fit.view;
+      this._columnCount = fit.columns;
+      this._refitPage();
+    }
+    this.requestUpdate();
   }
 
   /**
@@ -3833,10 +3880,10 @@ class CalendarCardPro extends LitElement {
       view === 'column' || view === 'grid'
         ? (calendarPx) => {
             const px = calendarPx - dockMargin;
-            const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
+            const fit = ViewConfig.resolveColumnFit(view, this._widthConfig, px, null);
             return (
               fit.view === view &&
-              !ViewConfig.columnFitCrams(view, this._fitConfig, px, { view, columns: 0 })
+              !ViewConfig.columnFitCrams(view, this._widthConfig, px, { view, columns: 0 })
             );
           }
         : undefined,
@@ -4008,15 +4055,21 @@ class CalendarCardPro extends LitElement {
     if (view === 'month') return true;
     // What `_handleWidthMeasured` fits (`_fitAt`); while the card is being edited and draws its
     // configured layout in place of a pick, that layout fitted afresh (`_shownColumnCount`).
+    // Day Cards the height is too low for are fitted as though drawn: a sidebar that went by the
+    // height could move it.
+    const low = view === 'column' && this._dayCards.low;
     const fit = (px: number): ViewConfig.ColumnFit =>
-      view === this.requestedView
-        ? this._fitAt(px)
-        : ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
+      low
+        ? ViewConfig.resolveColumnFitIfPicked(view, this._widthConfig, px)
+        : view === this.requestedView
+          ? this._fitAt(px)
+          : ViewConfig.resolveColumnFit(view, this._widthConfig, px, null);
     // Keeping its form, a layout keeps a day at least (`resolveMinDaysToShow`). Crammed is asked
     // as `_swipe.swipeAvailable` asks it of the layout once drawn there.
     const docked = fit(calendarPx);
     return (
-      docked.view === view && !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, docked)
+      docked.view === view &&
+      !ViewConfig.columnFitCrams(view, this._widthConfig, calendarPx, docked)
     );
   }
 
@@ -4041,17 +4094,17 @@ class CalendarCardPro extends LitElement {
       return this._todoSetup.kind !== 'mixed' || (this._listColumns?.keepsAt(calendarPx) ?? true);
     }
     if (view !== 'column' && view !== 'grid') return true;
-    const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, calendarPx, null);
+    const fit = ViewConfig.resolveColumnFit(view, this._widthConfig, calendarPx, null);
     const least = Math.min(
       TodoConfig.AUTO_DOCK_MIN_DAYS,
-      ViewConfig.layoutDays(this._fitConfig, view),
+      ViewConfig.layoutDays(this._widthConfig, view),
     );
     // Crammed is asked afresh too: under `cramp` a fresh fit reports its floor, and asking with
     // that as the layout on screen would grant it the band a cramp already drawn keeps.
     return (
       fit.view === view &&
       fit.columns >= least &&
-      !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, { view, columns: 0 })
+      !ViewConfig.columnFitCrams(view, this._widthConfig, calendarPx, { view, columns: 0 })
     );
   }
 
@@ -4904,6 +4957,7 @@ class CalendarCardPro extends LitElement {
     this._grid.stopGridDisclosureObserver();
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
+    this._dayCards.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -6639,6 +6693,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown) {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
+      this._dayCards.judge();
       this._month.syncMonthCapacity();
     }
     this._month.watchMonthProbes();

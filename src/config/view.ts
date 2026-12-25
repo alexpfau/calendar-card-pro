@@ -4676,6 +4676,8 @@ export function resolveColumnFit(
     return { view: requestedView, columns: 0 };
   }
 
+  if (requestedView === 'column' && config._shown?.low) return { view: 'list', columns: 0 };
+
   // Optimistic before the first measurement to avoid flashing the fallback.
   if (measuredWidthPx === null || measuredWidthPx <= 0) {
     return { view: requestedView, columns: days };

@@ -524,6 +524,14 @@ export const UI = {
   MONTH_ROOM_STAY: 404,
 
   /**
+   * The events area Day Cards need in a height a host sets, in CSS pixels, to be drawn and to stay
+   * once they are: a day's header and one whole event. From there they show as many events as List
+   * does on the narrowest card, and more on every wider one; below, List shows more.
+   */
+  DAY_CARDS_ROOM_ENTER: 160,
+  DAY_CARDS_ROOM_STAY: 144,
+
+  /**
    * The events area a Day List asked to scroll in any height (`month → scroll: on`) needs, in CSS
    * pixels: the weekday names and two weeks beside a day's name and two rows.
    */

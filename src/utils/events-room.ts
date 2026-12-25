@@ -63,6 +63,12 @@ export const ROOM_LINE: RoomLine = { enter: UI.EVENTS_ROOM_ENTER, stay: UI.EVENT
 /** Full Month's, in a height a host sets. */
 export const MONTH_ROOM_LINE: RoomLine = { enter: UI.MONTH_ROOM_ENTER, stay: UI.MONTH_ROOM_STAY };
 
+/** Day Cards', in a height a host sets. */
+export const DAY_CARDS_ROOM_LINE: RoomLine = {
+  enter: UI.DAY_CARDS_ROOM_ENTER,
+  stay: UI.DAY_CARDS_ROOM_STAY,
+};
+
 /** The least a form asked to scroll in any height still needs: two rows of what it lists. */
 export const SCROLL_ROOM_LINE: RoomLine = {
   enter: UI.SCROLL_ROOM_ENTER,
