@@ -39,6 +39,7 @@ import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import type { HeadingStep } from '../utils/heading-fit';
 import { hostOf, scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
@@ -687,20 +688,26 @@ export class OpenedDayController {
    * @param step - How it shares the row with the mode button, where one is drawn
    * @returns The heading
    */
-  dayHeading(short: boolean, step?: { readonly wraps: boolean }): Toolbar.MonthHeading | undefined {
+  dayHeading(
+    short: boolean,
+    step?: HeadingStep & { readonly wraps: boolean },
+  ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
-    const shortest = Paging.dayHeadings(language, 'short', now);
+    const shortest = Paging.dayHeadings(language, 'short', now, day);
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
+      ...(short && {
+        spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
+      }),
       reserve: [],
-      full: Paging.dayHeadings(language, 'long', now),
+      full: Paging.dayHeadings(language, 'long', now, day),
       short,
       // A day has no shorter form than the short one.
       shorter: [shortest, shortest],
-      ...(step && { wraps: step.wraps }),
+      ...(step && { wraps: step.wraps, tight: step.mode === 'icon' }),
       range: MonthRender.monthDayTitle(day, language),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),

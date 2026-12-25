@@ -350,7 +350,7 @@ list:
 
 All three belong inside `list:`.
 
-- The label reads "Dec 2026" in English and follows the card's language: "Dez. 2026" in German,
+- The label reads "Dec 2026" in English and follows the card's language: "Dez 2026" in German,
   "2026年12月" in Japanese.
 - It names the month below the rule, so a list read latest first labels each block with its own
   month.

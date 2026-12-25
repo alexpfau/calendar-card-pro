@@ -17,6 +17,7 @@ import { addDays, getCalendarDayDiff, getLocalDateKey, parseAllDayDate, startOfD
 import { isWeekRelative, parseStartDateExpression } from './start-date';
 import * as Zone from './zone';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
+import * as Localize from '../translations/localize';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -508,7 +509,7 @@ function rangeSeparator(format: RangeFormat): string {
   return separator;
 }
 
-/** How the month heading names a month: in full, or in the language's short form. */
+/** How the month heading names a month: in full, or by the card's own short name for it. */
 export type MonthForm = 'long' | 'short';
 
 /** The same, or the short form without its year, where a control beside it leaves no room for it. */
@@ -586,13 +587,45 @@ function standaloneMonth(written: string, day: Date, language: string): string {
   return written;
 }
 
+/**
+ * The card's short names of the months, as its days write them under their numbers: "Dez", not the
+ * "Dez." a date of the browser's writes. A dot that ends one is left off, and those inside one stay.
+ *
+ * @param language - Card language
+ * @returns Twelve names, January first
+ */
+function shortMonths(language: string): string[] {
+  return Localize.getTranslations(language).months.map((name) =>
+    /^[^.]+\.$/.test(name) ? name.slice(0, -1) : name,
+  );
+}
+
+/**
+ * The card's short name of a month, cased as the word it takes the place of: a language that writes
+ * its months small does so inside a phrase, and a heading that starts with one capitalizes it anyway.
+ *
+ * @param date - Any day of the month
+ * @param language - Card language
+ * @param written - The month as `Intl` wrote it there
+ * @returns The name
+ */
+function shortMonth(date: Date, language: string, written: string): string {
+  const name = shortMonths(language)[Zone.month(date)];
+  const locale = monthFormat(language, 'short').resolvedOptions().locale;
+  const first = written.charAt(0);
+  return first !== first.toLocaleUpperCase(locale)
+    ? name.charAt(0).toLocaleLowerCase(locale) + name.slice(1)
+    : name;
+}
+
 /** The punctuation that closes a weekday in a date, as in "Thursday,". */
 const WEEKDAY_END = /^\p{P}+/u;
 
 /**
  * Name a day as the toolbar's heading does while the card shows that day alone (backlog item 772):
- * "**Thursday,** December 10", or in the short form "**Thu,** Dec 10", in the order and the words
- * the card's language gives a date. The weekday is the run set heavy, as the month is in a month's
+ * "**Thursday,** December 10", or in the short form "**Thu,** Dec 10", in the order the card's
+ * language gives a date, and in full in its words. The short form takes the card's own name of the
+ * month and no dot after the weekday either: "Do, 10. Dez". The weekday is the run set heavy, as the month is in a month's
  * heading, with the punctuation that closes it. The year stands in it only where it is not this
  * one, as in the range beside it (`rangeLabel`).
  *
@@ -623,10 +656,14 @@ export function dayHeadingParts(
     else runs.push({ text, month });
   };
   const parts = format.formatToParts(utcCalendarDay(date));
+  const short = form === 'short';
   parts.forEach(({ type, value }, index) => {
     const end = parts[index - 1]?.type === 'weekday' ? (WEEKDAY_END.exec(value)?.[0] ?? '') : '';
-    push(end, true);
-    push(value.slice(end.length), type === 'weekday');
+    push(short ? end.replace('.', '') : end, true);
+    const rest = value.slice(end.length);
+    if (short && type === 'month' && /\p{L}/u.test(rest)) {
+      push(shortMonth(date, language, rest), false);
+    } else push(short && type === 'weekday' ? rest.replace(/\.$/, '') : rest, type === 'weekday');
   });
   const first = runs[0];
   if (first) {
@@ -647,17 +684,19 @@ const dayHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();
  * @param language - Card language
  * @param form - Their weekdays and months in full or short
  * @param now - The current moment
+ * @param day - The day drawn: one of another year is written with it, and so are these
  * @returns The headings, in that form
  */
 export function dayHeadings(
   language: string,
   form: MonthForm,
   now: Date,
+  day = now,
 ): ReadonlyArray<MonthHeadingText> {
-  const key = `${language}|${form}|${Zone.year(now)}`;
+  const year = Zone.year(now) + (Zone.year(day) === Zone.year(now) ? 0 : 1);
+  const key = `${language}|${form}|${Zone.year(now)}|${year}|${form === 'short' ? shortMonths(language).join() : ''}`;
   let headings = dayHeadingSets.get(key);
   if (!headings) {
-    const year = Zone.year(now);
     const heading = (date: Date) => dayHeadingParts(date, language, form, now);
     const longest = (dates: Date[]) =>
       dates.reduce((best, date) =>
@@ -698,10 +737,14 @@ export type MonthHeadingText = ReadonlyArray<MonthHeadingPart>;
  * Name the month a page starts in, with its year, as the toolbar's heading, in runs that tell
  * the month's name from the rest: "November" and " 2026", or in the short form "Nov" and " 2026".
  *
+ * The short form is the card's own name for the month (`shortMonths`) in the place the language gives
+ * it beside its year, without a word that joins the two ("Dezembro de 2026", "Dez 2026"). A language whose short form counts the month instead ("12/2026") is asked for
+ * its full one, and one that only ever counts it ("2026年12月") keeps what it writes.
+ *
  * Always the month of the first day, never two: the week of Nov 30 – Dec 6 reads "November
  * 2026", as a desktop calendar's week view does. `Intl` writes it in the card's language, in the
  * form a language uses for a month standing on its own ("listopad 2026", not the genitive a
- * date takes), so the card needs no month names of its own. Home Assistant's `Intl` polyfill
+ * date takes). Home Assistant's `Intl` polyfill
  * writes the genitive instead, and the month is put back in its own form (`standaloneMonth`).
  * Where the label starts with the month it is capitalized in that language's own casing, as a
  * heading is; a label that starts with the year ("2026 m. lapkritis") is left as `Intl` writes
@@ -729,25 +772,37 @@ export function monthHeadingParts(
   form: HeadingForm = 'long',
 ): MonthHeadingText {
   if (form === 'bare') {
-    // A month that is a number beside its year says nothing without it, and so goes by its name.
-    const runs = monthHeadingParts(date, language, namedMonthForm(date, language));
+    const runs = monthHeadingParts(date, language, 'short');
     const [name, ...rest] = runs.filter((run) => run.month);
     if (!name) return runs;
     const { locale } = monthFormat(language, 'short').resolvedOptions();
     const text = name.text.charAt(0).toLocaleUpperCase(locale) + name.text.slice(1);
     return [{ ...name, text }, ...rest];
   }
-  const format = monthFormat(language, form);
+  const named = form === 'short' && namesMonth(date, language, 'long');
+  const format = monthFormat(language, named ? namedMonthForm(date, language) : form);
   const day = utcCalendarDay(date);
   let parts = format.formatToParts(day);
   let text = format.format(day);
   const at = parts.findIndex((part) => part.type === 'month');
   const written = parts[at]?.value ?? '';
-  const month = at < 0 ? written : standaloneMonth(written, day, language);
+  const month =
+    at < 0
+      ? written
+      : named
+        ? shortMonth(date, language, written)
+        : standaloneMonth(written, day, language);
   const before = parts.slice(0, Math.max(at, 0)).reduce((n, part) => n + part.value.length, 0);
   if (month !== written && text.slice(before, before + written.length) === written) {
     text = text.slice(0, before) + month + text.slice(before + written.length);
     parts = parts.map((part, i) => (i === at ? { ...part, value: month } : part));
+  }
+  // The word that joins a month to the year after it goes too: "Dez de 2026" is "Dez 2026".
+  const joint = parts[at + 1];
+  if (named && parts[at + 2]?.type === 'year' && /\p{L}/u.test(joint.value)) {
+    const start = before + month.length;
+    text = `${text.slice(0, start)} ${text.slice(start + joint.value.length)}`;
+    parts = parts.map((part, i) => (i === at + 1 ? { ...part, value: ' ' } : part));
   }
   if (parts[0]?.type === 'month') {
     const locale = format.resolvedOptions().locale;
@@ -838,32 +893,31 @@ function namesMonth(date: Date, language: string, form: MonthForm): boolean {
   return month !== undefined && /\p{L}/u.test(month.value);
 }
 
+/**
+ * The form whose order and spacing the short heading takes: the language's short one, or the full
+ * one where the short counts the month, as Lithuanian's "2026-12" and Bulgarian's "12.2026 г." do.
+ */
 function namedMonthForm(date: Date, language: string): MonthForm {
   return namesMonth(date, language, 'short') || !namesMonth(date, language, 'long')
     ? 'short'
     : 'long';
 }
 
-/** The picker's month choice, abbreviated only where the abbreviation keeps its name. */
+/** The picker's month choice, by the card's short name for the month. */
 export function monthChoiceLabel(date: Date, language: string): string {
-  return monthHeadingMonth(date, language, namedMonthForm(date, language));
+  return monthHeadingMonth(date, language, 'short');
 }
 
 /**
  * The words a list writes at the start of a month rule: the month the rule opens, with its year,
- * abbreviated as the toolbar's heading is in its short form ("Dec 2026", "Dez. 2026").
- *
- * Some languages abbreviate a month to its number: Lithuanian writes "2026-12" and Bulgarian
- * "12.2026 г.", where the full form names it. There the full form is written instead, so the label
- * always names its month. A language whose full form is a number as well, such as Japanese's
- * "2026年12月", keeps the short form, which is the same.
+ * abbreviated as the toolbar's heading is in its short form ("Dec 2026", "Dez 2026").
  *
  * @param date - Any day of the month the rule opens
  * @param language - Card language
  * @returns The label
  */
 export function monthRuleLabel(date: Date, language: string): string {
-  return monthHeading(date, language, namedMonthForm(date, language));
+  return monthHeading(date, language, 'short');
 }
 
 const monthHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();
@@ -884,7 +938,8 @@ export function monthHeadings(
   language: string,
   form: HeadingForm = 'long',
 ): ReadonlyArray<MonthHeadingText> {
-  const key = `${language}|${form}`;
+  // The card's own names arrive with its language's file, which may be after a first draw.
+  const key = `${language}|${form}|${form === 'long' ? '' : shortMonths(language).join()}`;
   let headings = monthHeadingSets.get(key);
   if (!headings) {
     headings = Array.from({ length: 12 }, (_, month) =>

@@ -1328,6 +1328,7 @@ const frameStyles = css`
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
+    justify-items: start;
   }
 
   /* Holds the button and the input that lends it the picker, so the input covers the button
