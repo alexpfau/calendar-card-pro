@@ -56,6 +56,7 @@ export interface AgendaListBlock extends Types.ListOverrides {
 /** What Agenda's modes share and Summary's lines have no place for (`SUMMARY_IGNORED_KEYS`). */
 export type SummaryIgnoredKeys =
   | 'weather'
+  | 'split_multiday_events'
   | 'lanes'
   | 'lane_separator_width'
   | 'lane_separator_color'

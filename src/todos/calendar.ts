@@ -1066,8 +1066,10 @@ export function createCalendar(
   /**
    * A to-do's name on a dense line (spec §16): "To-do, Title, due, list", its state, and what its
    * check-off ended with where it ended unsaved or unconfirmed ({@link denseStatus}).
+   *
+   * @param timeLeads - Whether the line has the time before the title, which its name then follows
    */
-  const denseName = (session: Session, todo: DayTodo) => {
+  const denseName = (session: Session, todo: DayTodo, timeLeads = false) => {
     const s = session.strings();
     const { row } = todo;
     const clock = session.clock();
@@ -1083,8 +1085,9 @@ export function createCalendar(
     return session.inDirection(
       [
         s.todo,
+        timeLeads ? time : '',
         `${row.item.summary}${who}`,
-        time,
+        timeLeads ? '' : time,
         ...owners,
         saysList(owners, todo.list) ? '' : todo.list.name,
         state,
@@ -1140,7 +1143,7 @@ export function createCalendar(
       tabindex=${dense.id === undefined ? '0' : '-1'}
       style=${`${dense.style}--calendar-card-todo-ring: ${list.ring}${scaled}`}
       title=${status || nothing}
-      aria-label=${denseName(session, todo)}
+      aria-label=${denseName(session, todo, timeLeads)}
       data-todo-day=${day.key}
       data-key=${row.key}
       data-gives-way=${dense.id !== undefined && givesWay(session, todo, dense.showLabels) ? '' : nothing}

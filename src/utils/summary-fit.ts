@@ -65,6 +65,8 @@ export interface DayPlan {
   readonly rows: ReadonlyArray<ReadonlyArray<PlacedSnippet>>;
   /** Whether "+N" needs a line of its own after them. */
   readonly moreAlone: boolean;
+  /** Whether a snippet had no room for its floor, so the day is better laid with less in each. */
+  readonly tight: boolean;
 }
 
 /** A line's snippets, how many titles it cuts and how much it takes off them. */
@@ -208,11 +210,15 @@ function firstOf(total: number, count: number, keep: ReadonlyArray<number>): num
   return [...chosen].sort((a, b) => a - b);
 }
 
-/** Every snippet, on as many lines as it takes: only a title wider than a whole line is cut. */
-function layAll(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): PlacedSnippet[][] {
+/**
+ * Every snippet, on as many lines as it takes: only a title wider than a whole line is cut, and never
+ * below its floor, whatever else its snippet holds.
+ */
+function layAll(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPlan {
   const rows: PlacedSnippet[][] = [];
   let used = 0;
-  sizes.forEach(({ fixed, title }, item) => {
+  let tight = false;
+  sizes.forEach(({ fixed, title, em }, item) => {
     const width = fixed + title;
     const row = rows[rows.length - 1];
     if (row && used + room.gap + width <= room.line + SLACK) {
@@ -220,12 +226,14 @@ function layAll(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): PlacedSnippet
       used += room.gap + width;
       return;
     }
+    const least = Math.min(title, TITLE_ALONE_EM * em);
+    tight ||= fixed + least > room.line + SLACK;
     rows.push([
-      width <= room.line + SLACK ? { item } : { item, title: Math.max(0, room.line - fixed) },
+      width <= room.line + SLACK ? { item } : { item, title: Math.max(least, room.line - fixed) },
     ]);
     used = Math.min(width, room.line);
   });
-  return rows;
+  return { rows, moreAlone: false, tight };
 }
 
 /**
@@ -236,14 +244,14 @@ function layAll(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): PlacedSnippet
  * @returns The lines
  */
 export function planDay(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPlan {
-  if (sizes.length === 0) return { rows: [], moreAlone: false };
-  if (room.lines === 0) return { rows: layAll(sizes, room), moreAlone: false };
+  if (sizes.length === 0) return { rows: [], moreAlone: false, tight: false };
+  if (room.lines === 0) return layAll(sizes, room);
   for (let count = Math.min(sizes.length, mostShown(sizes, room)); count > 0; count -= 1) {
     const counts = !room.moreApart && (count < sizes.length || room.beyond);
     const laid = layRun(sizes, firstOf(sizes.length, count, room.keep), room, counts);
-    if (laid) return { rows: laid.rows, moreAlone: laid.moreAlone };
+    if (laid) return { rows: laid.rows, moreAlone: laid.moreAlone, tight: false };
   }
-  return { rows: [], moreAlone: false };
+  return { rows: [], moreAlone: false, tight: true };
 }
 
 //-----------------------------------------------------------------------------

@@ -15,6 +15,7 @@ import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import type { SearchPanelParams } from '../src/rendering/search-panel';
 import * as EventUtils from '../src/utils/events';
+import * as SummaryFit from '../src/utils/summary-fit';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/logger', () => ({
@@ -27,6 +28,11 @@ vi.mock('../src/utils/logger', () => ({
   initializeLogger: vi.fn(),
   printVersionInfo: vi.fn(),
 }));
+
+vi.mock('../src/utils/summary-fit', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/summary-fit')>();
+  return { ...original, planDay: vi.fn(original.planDay) };
+});
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -62,6 +68,13 @@ const DAYS: ReadonlyArray<Entry> = [
   [BEN, 'Weekend at the lake', '2026-12-11T16:00', '2026-12-13T17:00'],
   [BEN, 'Late shift', '2026-12-14T22:00', '2026-12-15T06:00'],
 ];
+
+const ANNA_ONLY = { id: 'anna', name: 'Anna', calendars: [ANNA] };
+const benWith = (options: Record<string, unknown>) => ({
+  id: 'ben',
+  name: 'Ben',
+  calendars: [{ entity: BEN, ...options }],
+});
 
 const LUNCH = ['2026-12-10T12:00', '2026-12-10T13:00'] as const;
 
@@ -259,10 +272,7 @@ describe('a Summary’s days', () => {
   it('read a private event as the card says it', async () => {
     const card = await mount(
       {
-        profiles: [
-          { id: 'anna', name: 'Anna', calendars: [ANNA] },
-          { id: 'ben', name: 'Ben', calendars: [{ entity: BEN, private: true }] },
-        ],
+        profiles: [ANNA_ONLY, benWith({ private: true })],
       },
       [[BEN, 'Interview', ...LUNCH]],
     );
@@ -287,6 +297,83 @@ describe('a Summary’s days', () => {
     expect(drawn(card, 9)).toEqual(['2 ended']);
     expect(spoken(more(card, 9))).toBe('2 ended, Wednesday, December 9');
     expect(drawn(card, 10)).toEqual(['No events']);
+  });
+
+  it.each<readonly [string, Record<string, unknown>, ReadonlyArray<Entry>, string[]]>([
+    [
+      'today, once its last event has ended',
+      {},
+      [DAYS[0], [ANNA, 'Lunch', ...LUNCH]],
+      ['9 1 ended', '10 A 12:00 Lunch'],
+    ],
+    // `allday_expires_at` ends an all-day event during its day, as the card's other layouts have it.
+    [
+      'today, once its all-day event has',
+      { profiles: [ANNA_ONLY, benWith({ allday_expires_at: '08:00' })] },
+      [
+        [BEN, 'Food waste', '2026-12-09', '2026-12-10'],
+        [ANNA, 'Lunch', ...LUNCH],
+      ],
+      ['9 1 ended', '10 A 12:00 Lunch'],
+    ],
+    [
+      'each past day of the card, in its order',
+      { start_date: 'today-2', event_order: 'latest_first' },
+      [[ANNA, 'Gym', '2026-12-07T18:00', '2026-12-07T19:00'], DAYS[0], [ANNA, 'Lunch', ...LUNCH]],
+      ['10 A 12:00 Lunch', '9 1 ended', '7 1 ended'],
+    ],
+    // In place of the notice that the card's first day is free.
+    ['a past day of a card with nothing left', { start_date: 'today-2' }, [DAYS[0]], ['9 1 ended']],
+    // What a calendar's own limit leaves out is not over: its first event alone is drawn.
+    [
+      'no day a calendar’s own limit empties',
+      { profiles: [ANNA_ONLY, benWith({ compact_events_to_show: 1 })] },
+      [
+        [BEN, 'Breakfast', '2026-12-09T07:00', '2026-12-09T08:00'],
+        [BEN, 'Lunch', ...LUNCH],
+        [BEN, 'Gym', '2026-12-11T12:00', '2026-12-11T13:00'],
+      ],
+      ['9 1 ended', '10 B 12:00 Lunch'],
+    ],
+    // The card it continues draws that day.
+    [
+      'no day before the one a card continues from',
+      { skip_first_events: 1 },
+      [DAYS[0], [ANNA, 'Lunch', ...LUNCH], [BEN, 'Gym', '2026-12-11T12:00', '2026-12-11T13:00']],
+      ['11 B 12:00 Gym'],
+    ],
+  ])('say what is over of %s', async (_what, config, entries, days) => {
+    const card = await mount(config, entries);
+    const shown = all(card, '.summary-day').map((table) => {
+      const day = words(table.querySelector('.day')!);
+      return [day, ...drawn(card, Number(day))].join(' ');
+    });
+    expect(shown).toEqual(days);
+  });
+
+  it('have a trip on every day it covers, whatever the card or its calendar says of List', async () => {
+    const trip: Entry = [BEN, 'Ski trip', '2026-12-10', '2026-12-13'];
+    const days = ['Day 1 of 3', 'Day 2 of 3', 'Day 3 of 3'].map((day) => [`B Ski trip ${day}`]);
+    const shown = (card: Card) => [10, 11, 12].map((day) => drawn(card, day));
+    expect(shown(await mount({ split_multiday_events: false }, [trip]))).toEqual(days);
+    const profiles = [ANNA_ONLY, benWith({ split_multiday_events: false })];
+    expect(shown(await mount({ profiles }, [trip]))).toEqual(days);
+    // Day Cards beside it still go by the option.
+    const cards = await mount(
+      {
+        agenda: { mode: 'day_cards', modes: ['day_cards', 'summary'] },
+        split_multiday_events: false,
+      },
+      [trip],
+    );
+    deliverWidth(cards, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([cards]);
+    expect(cards.effectiveView).toBe('column');
+    const holding = (cards.groupedEvents as Types.EventsByDay[]).filter(({ events }) =>
+      events.some(({ summary }) => summary === 'Ski trip'),
+    );
+    expect(holding).toHaveLength(1);
   });
 
   it('name a month on its first day, and the first day’s unless a heading does', async () => {
@@ -346,6 +433,71 @@ describe('a Summary’s days', () => {
     expect(drawn(card, 9)).toHaveLength(2);
     await resize(card, 400);
     expect(all(card, '[data-bare], [data-stacked]')).toEqual([]);
+  });
+});
+
+describe('what a Summary measures', () => {
+  /** The boxes read while something happens, those of the days' snippets apart. */
+  async function reads(act: () => Promise<void>): Promise<{ snippets: number; all: number }> {
+    const counted = { snippets: 0, all: 0 };
+    const read = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.closest('.summary-day')) counted.all += 1;
+      if (this.closest('.summary-snippet, .summary-more')) counted.snippets += 1;
+      return read.call(this);
+    };
+    try {
+      await act();
+    } finally {
+      Element.prototype.getBoundingClientRect = read;
+    }
+    return counted;
+  }
+
+  it('is the card’s width where nothing changed, and each line’s at another', async () => {
+    const card = await mount({}, DAYS, [
+      pushed('p1', 'Renew passport', { due: '2026-12-10' }),
+      pushed('p2', 'Water the plants', { due: '2026-12-10' }),
+    ]);
+    const again = async () => {
+      card.requestUpdate();
+      await settle([card]);
+    };
+    const before = lineOf(card, 10).outerHTML;
+    vi.mocked(SummaryFit.planDay).mockClear();
+    expect(await reads(again)).toEqual({ snippets: 0, all: 1 });
+    expect(SummaryFit.planDay).not.toHaveBeenCalled();
+    // Seven days' lines, and the card's width.
+    const { snippets, all: boxes } = await reads(() => resize(card, 300));
+    expect(snippets).toBe(0);
+    expect(boxes).toBeLessThanOrEqual(8);
+    expect(lineOf(card, 10).outerHTML).not.toBe(before);
+  });
+
+  it('is only what is new on the days, and everything in another configuration', async () => {
+    const card = await mount();
+    const starts = await reads(async () => {
+      vi.setSystemTime(new Date('2026-12-09T14:30:00Z'));
+      card.requestUpdate();
+      await settle([card]);
+    });
+    expect(drawn(card, 9)[0]).toBe('B Now14:00 Dentist');
+    // Its box and its title's.
+    expect(starts.snippets).toBe(2);
+    // A wider stripe takes room of every one, and changes no font.
+    const count = all(card, '.summary-snippet').length;
+    const whole = await reads(async () => {
+      card.setConfig({
+        type: 'custom:calendar-card-pro',
+        profiles: [ANNA_ONLY, benWith({})],
+        days_to_show: 7,
+        agenda: { mode: 'summary' },
+        vertical_line_width: '12px',
+      });
+      await settle([card]);
+    });
+    expect(all(card, '.summary-snippet')).toHaveLength(count);
+    expect(whole.snippets).toBeGreaterThanOrEqual(2 * count);
   });
 });
 
@@ -438,6 +590,49 @@ describe('a Summary’s "+N"', () => {
 });
 
 describe('a Summary’s snippets', () => {
+  it('keep a place for what is on now, ahead of what the day begins with', async () => {
+    const card = await mount({}, [DAYS[1], [BEN, 'Food waste', '2026-12-09', '2026-12-10']]);
+    expect(drawn(card, 9)).toEqual(['B Food waste', 'A Now9:45 Team standup']);
+    await resize(card, 230);
+    expect(drawn(card, 9)).toEqual(['A Now9:45 Team standup', '+1']);
+  });
+
+  it('are Tab stops in the order they are drawn, "+N" the last', async () => {
+    const card = await mount({}, DAYS, [
+      pushed('p1', 'Renew passport', { due: '2026-12-10' }),
+      pushed('p2', 'Water the plants', { due: '2026-12-10' }),
+    ]);
+    const stops = [...lineOf(card, 10).querySelectorAll<HTMLElement>('*')].filter(
+      (element) => !element.closest('[hidden]') && element.tabIndex >= 0,
+    );
+    expect(stops.map(words)).toEqual(['B Food waste', 'ARenew passport', '+2']);
+  });
+
+  it('leave each title its own direction', async () => {
+    const card = await mount({}, DAYS, [pushed('p1', 'חידוש דרכון', { due: '2026-12-10' })]);
+    const titles = all(card, '.month-line-title');
+    expect(titles.length).toBeGreaterThan(8);
+    expect(titles.map((title) => title.getAttribute('dir'))).toEqual(titles.map(() => 'auto'));
+  });
+
+  it('say a to-do’s time before its title, as they draw it', async () => {
+    const todo = pushed('p1', 'Call the bank', { due: '2026-12-10T09:00:00+00:00' });
+    const card = await mount({}, [], [todo]);
+    const line = lineOf(card, 10).querySelector('.todo-line');
+    expect(words(line!)).toBe('A9:00Call the bank');
+    expect(spoken(line)).toMatch(/^To-do, 9:00, Call the bank/);
+  });
+
+  it('hand their focus to "+N" where a line has room for none of them', async () => {
+    const card = await mount();
+    const standup = lineOf(card, 9).querySelector<HTMLElement>('.summary-snippet')!;
+    standup.focus();
+    // Too short for the least of a title and what stands beside it.
+    await resize(card, 10);
+    expect(drawn(card, 9)).toEqual(['4 items']);
+    expect(card.shadowRoot.activeElement).toBe(more(card, 9));
+  });
+
   it('open what they stand for, and keep their place while they have the focus', async () => {
     const card = await mount();
     const dentist = lineOf(card, 9).querySelectorAll<HTMLElement>('.summary-snippet')[1];
@@ -500,7 +695,7 @@ describe('what a Summary leaves to List', () => {
     const card = await mount();
     card.setConfig({
       type: 'custom:calendar-card-pro',
-      profiles: [{ id: 'anna', name: 'Anna', calendars: [ANNA] }],
+      profiles: [ANNA_ONLY],
       agenda: { mode: 'list' },
     });
     await settle([card]);

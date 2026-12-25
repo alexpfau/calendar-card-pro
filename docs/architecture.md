@@ -231,6 +231,7 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
+    ├── summary-days.ts           # The days of a Summary that List leaves out: those that are over
     ├── summary-fit.ts            # What a Summary day's lines hold, and where a cut title ends
     ├── month-day.ts              # A month day's list and the selected day
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at

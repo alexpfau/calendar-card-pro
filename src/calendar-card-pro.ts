@@ -143,6 +143,7 @@ import * as PersonPictures from './utils/person-pictures';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
+import { eventCounts, withEndedDays } from './utils/summary-days';
 import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
@@ -5631,6 +5632,60 @@ class CalendarCardPro extends LitElement {
     return { ...whole, filter_duplicates, ...(grid && { multiday_banners }) };
   }
 
+  /** How many events each day's panel lists, and how many of them are over, by date. */
+  private readonly _summaryCounts = new Map<string, { all: number; ended: number }>();
+
+  /**
+   * The days of Agenda's Summary, with those everything on is over, which List leaves out and a
+   * Summary says "2 ended" on. The day's panel decides what is on each, and List's grouping what of
+   * it is still on, so both agree with what a press opens and with what List draws.
+   *
+   * @returns The card's days, grouped for the view drawn
+   */
+  private _summaryGrouped(): Types.EventsByDay[] {
+    const days = this.groupedEvents;
+    this._summaryCounts.clear();
+    if (this.effectiveView !== 'list' || ViewConfig.summaryLines(this.config) === undefined) {
+      return days;
+    }
+    const config = this.effectiveConfig;
+    // What a calendar's own limit or a skip leaves out is not over, so where there is one, only a
+    // grouping without them says what is.
+    const limited =
+      Boolean(config.skip_first_events) ||
+      config.entities.some(
+        (entry) => typeof entry !== 'string' && entry.compact_events_to_show !== undefined,
+      );
+    const still = limited
+      ? EventUtils.groupEventsByDay(
+          this._shownEvents,
+          { ...config, skip_first_events: undefined },
+          true,
+          this.effectiveLanguage,
+          'list',
+          this.hass,
+        )
+      : days;
+    const on = eventCounts(still);
+    const { start, days: span } = this._pages.pageRange(this._pages.pageShown);
+    const over: Date[] = [];
+    MonthDay.monthDayLists(
+      this._shownEvents,
+      this._panelEligibility(this._pages.drawnConfig(this._pages.pageShown, 'month')),
+      start,
+      span,
+      this.effectiveLanguage,
+      this.hass,
+    ).forEach(({ length: all }, at) => {
+      const date = Dates.addDays(start, at);
+      const key = FormatUtils.getLocalDateKey(date);
+      const ended = Math.max(0, all - (on.get(key) ?? 0));
+      this._summaryCounts.set(key, { all, ended });
+      if (all > 0 && ended === all) over.push(date);
+    });
+    return withEndedDays(days, over, config, this.effectiveLanguage, this.hass);
+  }
+
   /**
    * What the days of Agenda's Summary leave to their panels, and what opens one.
    *
@@ -5641,25 +5696,13 @@ class CalendarCardPro extends LitElement {
     if (days.length === 0 || ViewConfig.summaryLines(this.config) === undefined) {
       return undefined;
     }
-    const stamps = days.map((day) => day.timestamp);
-    const first = new Date(Math.min(...stamps));
-    const after = (stamp: number) => FormatUtils.getCalendarDayDiff(first, new Date(stamp));
-    const listed = MonthDay.monthDayLists(
-      this._shownEvents,
-      this._panelEligibility(this._pages.drawnConfig(this._pages.pageShown, 'month')),
-      first,
-      after(Math.max(...stamps)) + 1,
-      this.effectiveLanguage,
-      this.hass,
-    );
-    const ended = (events: ReadonlyArray<Types.CalendarEventData>) =>
-      events.filter((event) => Presentation.isEventPast(event)).length;
+    const drawn = eventCounts(days);
     return {
-      beyond: (day) => {
-        const all = listed[after(day.timestamp)] ?? [];
-        const drawn = day.events.filter((event) => !event._isEmptyDay);
-        const count = Math.max(0, all.length - drawn.length);
-        return { count, ended: Math.min(count, Math.max(0, ended(all) - ended(drawn))) };
+      beyond: ({ timestamp }) => {
+        const key = FormatUtils.getLocalDateKey(new Date(timestamp));
+        const { all, ended } = this._summaryCounts.get(key) ?? { all: 0, ended: 0 };
+        const count = Math.max(0, all - (drawn.get(key) ?? 0));
+        return { count, ended: Math.min(count, ended) };
       },
       more: (date, button) => this._openDayPanel(date, button, false, true),
     };
@@ -9933,7 +9976,7 @@ class CalendarCardPro extends LitElement {
     // composed once, as `todos.js` counts each composition as a draw (`_drawsDaysBesideFailures`).
     let onScreen: Types.EventsByDay[] | undefined;
     let groupedOnce: Types.EventsByDay[] | undefined;
-    const grouped = () => (groupedOnce ??= this.groupedEvents);
+    const grouped = () => (groupedOnce ??= this._summaryGrouped());
     const noCalendarAnswered = this._shownFailures.length > 0 && !this._shownCalendarAnswered();
     const emptyDays = this._emptyDays;
     // A narrow month's selected day and every day's list, decided once the events are in.

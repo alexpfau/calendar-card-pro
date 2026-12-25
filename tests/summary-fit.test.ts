@@ -99,6 +99,19 @@ describe('a day on its lines', () => {
     expect(drawn(sizes, over)).toEqual(lines);
   });
 
+  it('says where a snippet has no room for its least, and never cuts a title below that', () => {
+    const day = [{ fixed: 290, title: 200, em: 10 }];
+    expect(planDay(day, room({ line: 320, lines: 0 }))).toMatchObject({
+      rows: [[{ item: 0, title: 30 }]],
+      tight: false,
+    });
+    expect(planDay(day, room({ line: 310, lines: 0 }))).toMatchObject({
+      rows: [[{ item: 0, title: 30 }]],
+      tight: true,
+    });
+    expect(planDay(day, room({ line: 310, lines: 1 }))).toMatchObject({ rows: [], tight: true });
+  });
+
   it('gives what is on now a place, and what has the focus before it', () => {
     const day = [snippet(200, 100), snippet(200, 100), snippet(200, 100), snippet(200, 100)];
     expect(drawn(day, { keep: [2] })).toEqual(['2=160 +']);

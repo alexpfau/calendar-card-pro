@@ -5,7 +5,10 @@
  * counts.
  *
  * It runs after every render, before anything is painted, and once more for each new width and after
- * a font has loaded. A pass reads every snippet of every day in one layout and writes them in one go.
+ * a font has loaded. A snippet is measured once, for as long as what it says and the fonts it is
+ * drawn in stay as they are, and a line once for each width of the card, so a pass over days nothing
+ * has changed on reads the card's width and no more. Everything that has to be measured is read in
+ * one layout.
  */
 
 import { SNIPPET_CLASS, type SummaryLineElement } from './summary';
@@ -28,10 +31,15 @@ export interface SummaryHost {
 export const STACKED = 'data-stacked';
 
 /**
- * What a line leaves out where not one snippet fits it whole: its trips' days, then its times too.
+ * What a line leaves out where a snippet doesn't fit it otherwise: its trips' days, then its times
+ * too.
  */
 export const BARE = 'data-bare';
-const GIVES_WAY = ['days', 'times'] as const;
+const LEVELS = ['', 'days', 'times'] as const;
+type Level = (typeof LEVELS)[number];
+
+/** On a line while its snippets are measured, each as wide as what it says. */
+export const MEASURED = 'data-measured';
 
 /** The line beside a date below which the date goes above it, in the titles' size. */
 const LEAST_LINE_EM = 12;
@@ -42,26 +50,44 @@ const STACK_HYSTERESIS = 8;
 /** Kept free at a line's end, so rounding never wraps its last snippet. */
 const LINE_SLACK = 0.5;
 
-/** One of a day's snippets. */
-interface Snippet {
-  readonly element: HTMLElement;
-  readonly title: HTMLElement;
-  readonly size: SummaryFit.SnippetSize;
+/** How many texts' widths are remembered at most. */
+const TEXTS = 4000;
+
+/** A snippet's size and what its title is measured with. */
+interface Size extends SummaryFit.SnippetSize {
+  readonly font: string;
+}
+
+/** What a snippet measured at each level, for as long as it says the same. */
+interface Known {
+  readonly says: string;
+  readonly sizes: Partial<Record<Level, Size>>;
 }
 
 /** One day's line. */
 interface Day {
   readonly line: SummaryLineElement;
+  readonly table: HTMLElement;
   readonly more: HTMLButtonElement;
   readonly elements: ReadonlyArray<HTMLElement>;
 }
 
-/** How a day's line was measured. */
-interface Measured {
-  readonly snippets: ReadonlyArray<Snippet>;
-  readonly line: number;
-  readonly gap: number;
-  readonly more: number;
+/** What a day's lines were last laid out from, and what was written on them. */
+interface Laid {
+  readonly elements: ReadonlyArray<HTMLElement>;
+  readonly known: ReadonlyArray<Known>;
+  readonly room: SummaryFit.DayRoom;
+  readonly over: ReadonlyArray<HTMLElement>;
+}
+
+/** What all the days of a pass share. */
+interface Pass {
+  readonly days: ReadonlyArray<Day>;
+  readonly lines: Types.SummaryLines;
+  readonly focused: Element | null;
+  /** The card's width for its days, in its own pixels, and the page's pixels per pixel of it. */
+  readonly width: number;
+  readonly scale: number;
 }
 
 /** One card's Summary. */
@@ -71,10 +97,19 @@ export class SummaryController {
   /** Whether the dates stand above their items. */
   private _stacked = false;
 
-  /** The line's length in the last pass, which a resize that leaves it alone needn't repeat. */
-  private _width: number | null = null;
+  /** What the measurements below were taken in: the configuration and the fonts it draws with. */
+  private _drawnIn = '';
+  private _drawnWith: Types.Config | null = null;
+  private _known = new WeakMap<HTMLElement, Known>();
+  private _laid = new WeakMap<HTMLElement, Laid>();
+  /** Each day's line, by its date's words, the card's width and where the date stands. */
+  private _lengths = new Map<string, number>();
+  private _mores = new Map<string, number>();
+  private _texts = new Map<string, number>();
+  private _gap = 0;
 
   private _observer: ResizeObserver | null = null;
+  private _observed: HTMLElement | null = null;
   private _frame: number | null = null;
   private _fontsCleanup: (() => void) | null = null;
 
@@ -127,7 +162,7 @@ export class SummaryController {
   stop(): void {
     this._observer?.disconnect();
     this._observer = null;
-    this._width = null;
+    this._observed = null;
     this._fontsCleanup?.();
     this._fontsCleanup = null;
     if (this._frame !== null) cancelAnimationFrame(this._frame);
@@ -138,26 +173,33 @@ export class SummaryController {
     const lines = this._host.renderRoot().querySelectorAll<SummaryLineElement>('.summary-line');
     return [...lines].flatMap((line) => {
       const more = line.querySelector<HTMLButtonElement>(':scope > .summary-more');
-      const elements = [...line.querySelectorAll<HTMLElement>(`:scope > .${SNIPPET_CLASS}`)];
-      return more ? [{ line, more, elements }] : [];
+      const table = line.closest('table');
+      const elements = [...line.querySelectorAll<HTMLElement>(`:scope > .${SNIPPET_CLASS}`)].filter(
+        titleOf,
+      );
+      return more && table ? [{ line, table, more, elements }] : [];
     });
   }
 
   /** Watches the length of the lines, all of them as long as the first, and the fonts. */
   private _watch(line: HTMLElement): void {
-    if (typeof ResizeObserver !== 'undefined') {
-      this._observer ??= new ResizeObserver(() => this._schedule(false));
+    if (typeof ResizeObserver !== 'undefined' && this._observed !== line) {
+      this._observer ??= new ResizeObserver(() => this._schedule());
       this._observer.disconnect();
       this._observer.observe(line);
+      this._observed = line;
     }
     const fonts = typeof document === 'undefined' ? undefined : document.fonts;
     if (this._fontsCleanup || !fonts) return;
-    // `ready` as well, since WebKit announces no font a page's first text loads.
+    // `ready` as well while one is on its way, since WebKit announces no font a page's first text
+    // loads.
     let watching = true;
     const loaded = () => {
-      if (watching) this._schedule(true);
+      if (!watching) return;
+      this._drawnWith = null;
+      this._schedule();
     };
-    void fonts.ready?.then(loaded);
+    if (fonts.status === 'loading') void fonts.ready?.then(loaded);
     fonts.addEventListener?.('loadingdone', loaded);
     this._fontsCleanup = () => {
       watching = false;
@@ -166,90 +208,246 @@ export class SummaryController {
   }
 
   /** Lays the days out again on the next frame, as laying them out resizes what is watched. */
-  private _schedule(always: boolean): void {
-    if (always) this._width = null;
+  private _schedule(): void {
     if (this._frame !== null || typeof requestAnimationFrame === 'undefined') return;
     this._frame = requestAnimationFrame(() => {
       this._frame = null;
       const drawn = this._lines === undefined ? [] : this._drawn();
-      if (drawn.length === 0) return;
-      if (this._width !== null && Math.abs(lengthOf(drawn[0].line) - this._width) < 0.5) return;
-      this._fit(drawn);
+      if (drawn.length > 0) this._fit(drawn);
     });
   }
 
   private _fit(days: ReadonlyArray<Day>): void {
-    const lines = this._lines ?? 1;
-    const focused = focusedIn(this._host.renderRoot());
-
-    this._place(days);
-    days.forEach(lay);
-    const room = lengthOf(days[0].line);
-    this._width = room;
+    this._forget(days);
+    const [{ table }] = days;
+    const rect = table.getBoundingClientRect();
     // Not laid out yet: every snippet stays, and the card's first width lays them out.
-    if (room <= 0) {
-      for (const { more } of days) more.hidden = true;
-      return;
-    }
-    const measured = days.map((day) => measure(day));
+    if (rect.width <= 0) return;
+    const scale = pageScale(table, rect);
+    const pass: Pass = {
+      days,
+      lines: this._lines ?? 1,
+      focused: focusedIn(this._host.renderRoot()),
+      width: rect.width / scale,
+      scale,
+    };
+    this._place(pass);
 
-    const planned = days.map((day, at) => {
-      const plan = this._plan(day, measured[at], lines, focused);
-      return { day, measured: measured[at], plan };
-    });
-    // Large text on a narrow line: what a day that would show nothing gives up for a title.
-    for (const given of GIVES_WAY) {
-      const empty = planned.filter(({ day, plan }) => day.elements.length > 0 && !plan.rows.length);
-      empty.forEach(({ day }) => day.line.setAttribute(BARE, given));
-      const again = empty.map(({ day }) => measure(day));
-      empty.forEach((each, at) => {
-        each.measured = again[at];
-        each.plan = this._plan(each.day, again[at], lines, focused);
+    let left = days.map((day) => ({ day, length: 0 }));
+    this._lengthsOf(pass).forEach((length, at) => (left[at].length = length));
+    this._measureMores(pass);
+    const writes: Array<() => void> = [];
+    // Large text on a narrow line: what a day gives up so that a title has room.
+    for (const level of LEVELS) {
+      this._measure(
+        left.map(({ day }) => day),
+        level,
+        scale,
+      );
+      left = left.filter(({ day, length }) => {
+        const known = day.elements.map((element) => this._known.get(element)!);
+        const room = this._roomOf(day, length, pass);
+        const before = this._laid.get(day.line);
+        if (before && level === '' && sameDay(before, day, known, room)) {
+          writes.push(() => say(day, before.over, pass));
+          return false;
+        }
+        const sizes = known.map((each) => each.sizes[level]!);
+        const plan = SummaryFit.planDay(sizes, room);
+        if (plan.tight && level !== LEVELS[LEVELS.length - 1]) return true;
+        const cuts = this._cutsOf(day, sizes, plan);
+        writes.push(() => {
+          const over = write(day, sizes, plan, cuts, room, level, pass);
+          this._laid.set(day.line, { elements: day.elements, known, room, over });
+        });
+        return false;
       });
     }
-
-    // Reads every cut title before anything is written.
-    const cuts = planned.map(({ measured, plan }) => cutsOf(measured, plan));
-    planned.forEach(({ day, measured, plan }, at) => {
-      write(day, measured, plan, cuts[at], lines, focused);
-    });
+    writes.forEach((run) => run());
   }
 
-  private _plan(
-    day: Day,
-    { snippets, line, gap, more }: Measured,
-    lines: Types.SummaryLines,
-    focused: Element | null,
-  ): SummaryFit.DayPlan {
+  /** What a day's snippets have to fit into. */
+  private _roomOf({ line, elements }: Day, length: number, pass: Pass): SummaryFit.DayRoom {
     // What has the focus keeps its place, and what is on now takes one.
-    const held = snippets.findIndex(({ element }) => element === focused);
-    const now = snippets.findIndex(({ element }) => element.classList.contains('event-now'));
-    return SummaryFit.planDay(
-      snippets.map(({ size }) => size),
-      {
-        line: line - LINE_SLACK,
-        gap,
-        more,
-        lines,
-        beyond: (day.line.calendarCardSummary?.beyond.count ?? 0) > 0,
-        moreApart: this._stacked,
-        keep: [...new Set([held, now])].filter((at) => at >= 0),
-      },
+    const held = elements.findIndex((element) => element === pass.focused);
+    const now = elements.findIndex((element) => element.classList.contains('event-now'));
+    return {
+      line: length - LINE_SLACK,
+      gap: this._gap,
+      more: this._mores.get(widest(line)) ?? 0,
+      lines: pass.lines,
+      beyond: (line.calendarCardSummary?.beyond.count ?? 0) > 0,
+      moreApart: this._stacked,
+      keep: [...new Set([held, now])].filter((at) => at >= 0),
+    };
+  }
+
+  /** Forgets every measurement once the card draws with another configuration or other fonts. */
+  private _forget(days: ReadonlyArray<Day>): void {
+    const [{ line, more }] = days;
+    const elements = days.flatMap((day) => day.elements);
+    const config = this._host.config();
+    const parts = ['.month-line-title', '.month-line-time', '.month-line-label'].map((part) =>
+      elements.map((element) => element.querySelector(`:scope > ${part}`)).find(Boolean),
     );
+    const gap = getComputedStyle(line).columnGap;
+    const drawnIn = [gap, ...[more, ...parts].map((part) => (part ? fontOf(part) : ''))].join('|');
+    if (this._drawnWith === config && this._drawnIn === drawnIn) return;
+    this._drawnWith = config;
+    this._drawnIn = drawnIn;
+    this._gap = computedPx(gap);
+    this._known = new WeakMap();
+    this._laid = new WeakMap();
+    for (const known of [this._lengths, this._mores, this._texts]) known.clear();
   }
 
   /** Puts the dates beside their lines, or above them where that leaves too little of a line. */
-  private _place(days: ReadonlyArray<Day>): void {
-    const tables = days.map(({ line }) => line.closest('table'));
-    const stack = (on: boolean) => tables.forEach((table) => table?.toggleAttribute(STACKED, on));
-    stack(false);
+  private _place(pass: Pass): void {
+    const { days } = pass;
+    const stack = (on: boolean) =>
+      days.forEach(({ table }) => {
+        if (table.hasAttribute(STACKED) !== on) table.toggleAttribute(STACKED, on);
+      });
     const { line } = days[0];
-    const beside = lengthOf(line);
-    const text = days.flatMap(({ elements }) => elements.map(titleOf)).find(Boolean) ?? line;
-    const em = Math.max(computedPx(getComputedStyle(text).fontSize), 1);
+    const first = days.find(({ elements }) => elements.length > 0)?.elements[0];
+    const key = lengthKey(days[0], pass.width, false);
+    let beside = this._lengths.get(key);
+    if (beside === undefined) {
+      stack(false);
+      beside = lengthOf(line, pass.scale);
+      this._remember(key, beside);
+    }
+    const em = Math.max(computedPx(getComputedStyle(titleOf(first) ?? line).fontSize), 1);
     const least = LEAST_LINE_EM * em + (this._stacked ? STACK_HYSTERESIS : 0);
     this._stacked = beside > 0 && beside < least;
-    if (this._stacked) stack(true);
+    stack(this._stacked);
+  }
+
+  /** How long each day's line is: read once for every date at every width of the card. */
+  private _lengthsOf({ days, width, scale }: Pass): number[] {
+    return days.map((day) => {
+      const key = lengthKey(day, width, this._stacked);
+      const known = this._lengths.get(key);
+      if (known !== undefined) return known;
+      const length = lengthOf(day.line, scale);
+      this._remember(key, length);
+      return length;
+    });
+  }
+
+  private _remember(key: string, length: number): void {
+    if (this._lengths.size > TEXTS) this._lengths.clear();
+    this._lengths.set(key, length);
+  }
+
+  /** Measures "+N" for every count of digits the days can need. */
+  private _measureMores({ days, scale }: Pass): void {
+    const due = new Map<string, HTMLButtonElement>();
+    for (const { line, more } of days) {
+      const text = widest(line);
+      if (!this._mores.has(text) && !due.has(text)) due.set(text, more);
+    }
+    const drawn = [...due].map(([text, more]) => {
+      const was = { text: more.textContent, hidden: more.hidden };
+      more.textContent = text;
+      more.hidden = false;
+      return { text, more, was };
+    });
+    for (const { text, more } of drawn) this._mores.set(text, lengthOf(more, scale));
+    for (const { more, was } of drawn) {
+      more.textContent = was.text;
+      more.hidden = was.hidden;
+    }
+  }
+
+  /** Measures the snippets that haven't been at this level, all of them in one layout. */
+  private _measure(days: ReadonlyArray<Day>, level: Level, scale: number): void {
+    const due = days.flatMap((day) =>
+      day.elements.flatMap((element) => {
+        const says = saysOf(element);
+        let known = this._known.get(element);
+        if (known?.says !== says) {
+          known = { says, sizes: {} };
+          this._known.set(element, known);
+        }
+        return known.sizes[level] ? [] : [{ day, element, known }];
+      }),
+    );
+    if (due.length === 0) return;
+    const lines = new Map(due.map(({ day }) => [day.line, day.line.getAttribute(BARE)]));
+    lines.forEach((_, line) => {
+      line.toggleAttribute(MEASURED, true);
+      bare(line, level);
+    });
+    for (const { element } of due) {
+      element.hidden = false;
+      element.style.marginInlineEnd = '';
+      titleOf(element)!.style.removeProperty('max-width');
+    }
+    for (const { element, known } of due) {
+      const title = titleOf(element)!;
+      const style = getComputedStyle(title);
+      const text = Math.max(
+        0,
+        lengthOf(title, scale) - computedPx(style.paddingLeft) - computedPx(style.paddingRight),
+      );
+      known.sizes[level] = {
+        fixed: lengthOf(element, scale) - text,
+        title: text,
+        em: computedPx(style.fontSize),
+        font: fontOf(title),
+      };
+    }
+    lines.forEach((was, line) => {
+      line.removeAttribute(MEASURED);
+      bare(line, (was ?? '') as Level);
+    });
+  }
+
+  /** How wide each cut title is drawn, by its snippet's place in the day. */
+  private _cutsOf(
+    { elements }: Day,
+    sizes: ReadonlyArray<Size>,
+    { rows }: SummaryFit.DayPlan,
+  ): ReadonlyMap<number, number> {
+    const cuts = new Map<number, number>();
+    for (const row of rows) {
+      for (const { item, title: width } of row) {
+        if (width === undefined) continue;
+        const title = titleOf(elements[item])!;
+        const { font, em } = sizes[item];
+        const text = title.textContent ?? '';
+        const measure = (part: string) => this._textWidth(part, title, font);
+        const ellipsis = measure('\u2026');
+        const floor = (row.length > 1 ? SummaryFit.TITLE_FLOOR_EM : SummaryFit.TITLE_ALONE_EM) * em;
+        const room = Math.floor(width);
+        cuts.set(
+          item,
+          ellipsis === undefined
+            ? room
+            : SummaryFit.cutWidth({
+                text,
+                width: room,
+                floor,
+                ellipsis,
+                measure: (end) => measure(text.slice(0, end)) ?? 0,
+              }),
+        );
+      }
+    }
+    return cuts;
+  }
+
+  /** A text's width in a title's font, measured once. */
+  private _textWidth(text: string, title: HTMLElement, font: string): number | undefined {
+    const key = `${font}\n${text}`;
+    const known = this._texts.get(key);
+    if (known !== undefined) return known;
+    const width = textWidth(text, title);
+    if (width === undefined) return undefined;
+    if (this._texts.size > TEXTS) this._texts.clear();
+    this._texts.set(key, width);
+    return width;
   }
 }
 
@@ -258,123 +456,133 @@ function focusedIn(root: HTMLElement | DocumentFragment): Element | null {
   return root instanceof ShadowRoot ? root.activeElement : null;
 }
 
-/** How long a line is, in the card's own pixels. */
-function lengthOf(line: HTMLElement): number {
-  const { width } = line.getBoundingClientRect();
-  return width / pageScale(line);
+/** How long a box is, in the card's own pixels. */
+function lengthOf(element: Element, scale: number): number {
+  return element.getBoundingClientRect().width / scale;
 }
 
-/** Draws a day whole, as it is measured: every snippet, no title cut, and "+N" at its widest. */
-function lay({ line, more, elements }: Day): void {
-  line.removeAttribute(BARE);
-  for (const element of elements) {
-    element.hidden = false;
-    element.style.marginInlineEnd = '';
-    titleOf(element)?.style.removeProperty('max-width');
-  }
-  more.hidden = false;
-  const words = line.calendarCardSummary;
-  const digits = String(words?.items ?? 0).replace(/\d/g, '8');
-  if (words) more.textContent = words.text(Number(digits), 'more');
+/** What decides how long a day's line is: its date, the card's width and where the date stands. */
+function lengthKey({ table }: Day, width: number, stacked: boolean): string {
+  const date = table.querySelector('.date-column');
+  const looks = `${table.className}|${date?.querySelector('.summary-date')?.className ?? ''}`;
+  return `${stacked}|${width.toFixed(1)}|${looks}|${date?.textContent ?? ''}`;
 }
 
-const titleOf = (element: HTMLElement) =>
-  element.querySelector<HTMLElement>(':scope > .month-line-title');
-
-/** Reads a day as {@link lay} drew it. */
-function measure({ line, more, elements }: Day): Measured {
-  const scale = pageScale(line);
-  const width = (element: Element) => element.getBoundingClientRect().width / scale;
-  return {
-    line: width(line),
-    gap: computedPx(getComputedStyle(line).columnGap),
-    more: width(more),
-    snippets: elements.flatMap((element) => {
-      const title = titleOf(element);
-      if (!title) return [];
-      const style = getComputedStyle(title);
-      const text = Math.max(
-        0,
-        width(title) - computedPx(style.paddingLeft) - computedPx(style.paddingRight),
-      );
-      const em = computedPx(style.fontSize);
-      return [{ element, title, size: { fixed: width(element) - text, title: text, em } }];
-    }),
-  };
+/** The font a text is drawn in, as far as it decides how wide the text is. */
+function fontOf(element: Element): string {
+  const style = getComputedStyle(element);
+  return [
+    style.fontStyle,
+    style.fontWeight,
+    style.fontStretch,
+    style.fontSize,
+    style.fontFamily,
+    style.letterSpacing,
+    style.wordSpacing,
+  ].join(' ');
 }
 
-/** How wide each cut title is drawn, by its snippet's place in the day. */
-function cutsOf({ snippets }: Measured, { rows }: SummaryFit.DayPlan): ReadonlyMap<number, number> {
-  const cuts = new Map<number, number>();
-  for (const row of rows) {
-    for (const { item, title: width } of row) {
-      if (width === undefined) continue;
-      const { title, size } = snippets[item];
-      const text = title.textContent ?? '';
-      const ellipsis = textWidth('\u2026', title);
-      const floor =
-        (row.length > 1 ? SummaryFit.TITLE_FLOOR_EM : SummaryFit.TITLE_ALONE_EM) * size.em;
-      const room = Math.floor(width);
-      cuts.set(
-        item,
-        ellipsis === undefined
-          ? room
-          : SummaryFit.cutWidth({
-              text,
-              width: room,
-              floor,
-              ellipsis,
-              measure: (end) => textWidth(text.slice(0, end), title) ?? 0,
-            }),
-      );
-    }
-  }
-  return cuts;
+/** What a snippet says and looks like, as far as either decides how wide it is. */
+function saysOf(element: HTMLElement): string {
+  const label = element.querySelector(':scope > .month-line-label');
+  // Without the margin `write` gives a line's last snippet.
+  const style = element.style.cssText.replace(/margin-inline-end:[^;]*;?\s*/, '');
+  return [element.className, style, label?.innerHTML ?? '', element.textContent].join('\n');
 }
 
-/** Writes a day's lines on what was drawn. */
+const titleOf = (element: HTMLElement | undefined) =>
+  element?.querySelector<HTMLElement>(':scope > .month-line-title');
+
+/** A day's "+N" with as many digits as it can need. */
+function widest({ calendarCardSummary: words }: SummaryLineElement): string {
+  if (!words) return '';
+  return words.text(Number(String(words.items).replace(/\d/g, '8')), 'more');
+}
+
+function bare(line: HTMLElement, level: Level): void {
+  if (level === '') line.removeAttribute(BARE);
+  else line.setAttribute(BARE, level);
+}
+
+/** Whether a day would be laid out from the very same as it was. */
+function sameDay(
+  before: Laid,
+  { elements }: Day,
+  known: ReadonlyArray<Known>,
+  room: SummaryFit.DayRoom,
+): boolean {
+  const same = <T>(a: ReadonlyArray<T>, b: ReadonlyArray<T>) =>
+    a.length === b.length && a.every((each, at) => each === b[at]);
+  const { keep, ...rest } = room;
+  return (
+    same(before.elements, elements) &&
+    same(before.known, known) &&
+    same(before.room.keep, keep) &&
+    Object.entries(rest).every(
+      ([key, value]) => before.room[key as keyof SummaryFit.DayRoom] === value,
+    )
+  );
+}
+
+/** Writes a day's lines on what was drawn, and returns the snippets they have no room for. */
 function write(
-  { line, more, elements }: Day,
-  { snippets, line: length, gap }: Measured,
+  day: Day,
+  sizes: ReadonlyArray<Size>,
   { rows, moreAlone }: SummaryFit.DayPlan,
   cuts: ReadonlyMap<number, number>,
-  lines: Types.SummaryLines,
-  focused: Element | null,
-): void {
-  const shown = new Set<HTMLElement>();
+  { line: length, gap }: SummaryFit.DayRoom,
+  level: Level,
+  pass: Pass,
+): HTMLElement[] {
+  const { line, elements } = day;
+  const placed = new Set(rows.flat().map(({ item }) => elements[item]));
+  bare(line, level);
+  elements.forEach((element, at) => {
+    if (placed.has(element)) element.hidden = false;
+    element.style.marginInlineEnd = '';
+    const cut = cuts.get(at);
+    titleOf(element)!.style.maxWidth = cut === undefined ? '' : `${cut}px`;
+  });
   rows.forEach((row, at) => {
-    let used = -gap;
-    for (const { item } of row) {
-      const { element, title, size } = snippets[item];
-      const cut = cuts.get(item);
-      if (cut !== undefined) title.style.maxWidth = `${cut}px`;
-      used += gap + size.fixed + (cut ?? size.title);
-      shown.add(element);
-    }
     // What is left of the line goes after its last snippet, so the next one starts a new line
     // whatever its width.
-    if (at < rows.length - 1 || moreAlone) {
-      const last = snippets[row[row.length - 1].item].element;
-      last.style.marginInlineEnd = `${Math.max(0, length - used - LINE_SLACK)}px`;
-    }
+    if (at === rows.length - 1 && !moreAlone) return;
+    const used = row.reduce(
+      (sum, { item }) => sum + gap + sizes[item].fixed + (cuts.get(item) ?? sizes[item].title),
+      -gap,
+    );
+    const last = elements[row[row.length - 1].item];
+    last.style.marginInlineEnd = `${Math.max(0, length - used)}px`;
   });
-  const over = elements.filter((element) => !shown.has(element));
+  const over = elements.filter((element) => !placed.has(element));
+  say(day, over, pass);
+  // After "+N" has the focus of the one that had it.
   for (const element of over) element.hidden = true;
+  return over;
+}
 
+/** Says in "+N" what the lines leave out, and hands it the focus of a snippet among that. */
+function say({ line, more, elements }: Day, over: ReadonlyArray<HTMLElement>, pass: Pass): void {
+  const { focused, lines } = pass;
+  const shown = elements.filter((element) => !over.includes(element));
   const words = line.calendarCardSummary;
   const beyond = words?.beyond ?? { count: 0, ended: 0 };
   const count = over.length + beyond.count;
   // All of a day's snippets on as many lines as they take leave nothing worth counting.
-  if (!words || count === 0 || (lines === 0 && shown.size > 0)) {
+  if (!words || count === 0 || (lines === 0 && shown.length > 0)) {
     // Its last snippet takes the focus of a "+N" the line no longer needs.
-    if (more === focused) [...shown].pop()?.focus({ preventScroll: true });
-    more.hidden = true;
+    if (more === focused) shown[shown.length - 1]?.focus({ preventScroll: true });
+    if (!more.hidden) more.hidden = true;
     return;
   }
   const has = (name: string) => over.filter(({ classList }) => classList.contains(name)).length;
   const ended = beyond.ended + has('past-event');
-  const as = shown.size > 0 ? 'more' : ended === count ? 'ended' : count > 1 ? 'items' : 'more';
-  more.textContent = words.text(count, as);
+  const as = shown.length > 0 ? 'more' : ended === count ? 'ended' : count > 1 ? 'items' : 'more';
+  const text = words.text(count, as);
+  if (more.textContent !== text) more.textContent = text;
+  const name = words.name(count, as, ended, has('todo-line'));
+  if (more.getAttribute('aria-label') !== name) more.setAttribute('aria-label', name);
   more.toggleAttribute('data-instead', as !== 'more');
-  more.setAttribute('aria-label', words.name(count, as, ended, has('todo-line')));
+  if (more.hidden) more.hidden = false;
+  if (over.some((element) => element === focused)) more.focus({ preventScroll: true });
 }

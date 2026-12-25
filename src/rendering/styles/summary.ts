@@ -145,11 +145,30 @@ export const summaryStyles: CSSResult = css`
     border-radius: 999px;
   }
 
-  /* The title has the rest of the snippet, and is the one part a line may cut. Its width is the
-     text's alone, so what the controller caps it to is what it measured. */
+  /* While it is measured, as wide as what it says (summary-controller.ts). */
+  .summary-line[data-measured] > .summary-snippet {
+    max-width: none;
+  }
+
+  /* The one part a line cuts. Its width is the text's alone, so what the controller caps it to is
+     what it measured. */
   .summary-snippet > .month-line-title {
-    flex: 0 1 auto;
+    flex: none;
     box-sizing: content-box;
+  }
+
+  /* A label written in words has room for a short one, and gives way before a title's last letters
+     do. Faces and icons stay whole. */
+  .summary-snippet > .month-line-label {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .summary-snippet .calendar-label:not(.label-emoji) {
+    min-width: 0;
+    max-width: 6em;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .summary-snippet > .month-line-time {
@@ -178,8 +197,8 @@ export const summaryStyles: CSSResult = css`
      faces, its title and its trip's day. The ring is a border here, since an event's wash is its
      shadow. */
   .summary-line > .summary-snippet.allday-title-pill {
-    min-height: 22px;
-    margin: 2px 0;
+    min-height: 24px;
+    margin: 1px 0;
     padding: 1px 8px;
     border: 1px solid transparent;
     border-radius: 999px;

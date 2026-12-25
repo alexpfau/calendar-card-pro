@@ -21,6 +21,7 @@ export interface SummaryLayout {
 }
 
 function widthOf(element: Element, line: number): number | undefined {
+  if (element.matches('.summary-day')) return line + 60;
   if (element.matches('.summary-line')) {
     return element.closest('[data-stacked]') ? line + 60 : line;
   }
@@ -61,9 +62,11 @@ export function layOutSummary(line: number): SummaryLayout {
   };
   window.getComputedStyle = ((element: Element, pseudo?: string | null) => {
     const style = getComputedStyle.call(window, element, pseudo ?? undefined);
-    if (!element.closest('.summary-line')) return style;
+    const styles = element.matches('.summary-day') ? { width: 'auto' } : STYLES;
+    if (!element.matches('.summary-day') && !element.closest('.summary-line')) return style;
     return new Proxy(style, {
-      get: (target, key) => STYLES[String(key)] ?? Reflect.get(target, key),
+      get: (target, key) =>
+        (styles as Readonly<Record<string, string>>)[String(key)] ?? Reflect.get(target, key),
     });
   }) as typeof window.getComputedStyle;
   return layout;

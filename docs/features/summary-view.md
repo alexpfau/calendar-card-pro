@@ -33,7 +33,7 @@ Each event is one short piece of its day's line, in the day's order:
 - **A to-do** has its ring in front, and turns the overdue color once it is overdue.
 
 A title too long for its line is cut, the longest one first, and ends after a whole word where that
-costs little.
+costs little. A calendar's label longer than a short word or two is cut as well.
 
 The date stands on one line too, "Wed 9", with the month named on its first day, and on the card's
 first day where no toolbar names it. Its number is drawn at 20px unless `day_font_size` says
@@ -65,8 +65,8 @@ agenda:
 ## ➕ What "+N" Opens
 
 "+3" counts everything of the day its lines leave out: more events, to-dos, and events that have
-already ended. A press opens the whole day in a panel. Where all of today's events are over, the day
-reads "3 ended" instead.
+already ended. A press opens the whole day in a panel. A day whose events are all over stays on the
+card and reads "3 ended" instead.
 
 Each event and to-do is pressed on its own, as everywhere on the card, and opens its
 [details](/features/actions#event-details) unless `event_tap_action` says otherwise.
@@ -76,20 +76,21 @@ Each event and to-do is pressed on its own, as everywhere on the card, and opens
 A line has room for whose, when and what. These options have no effect in a summary, and count again
 once the card draws another layout:
 
-| Options                                                                                                                                                | In Summary View                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `weather`                                                                                                                                              | A summary draws no forecast; List, Columns and Grid do                                       |
-| `lanes`, `lane_separator_width`, `lane_separator_color`, `min_lane_width`, `lanes_fallback`                                                            | Everyone shares the day's line, each event led by its avatars                                |
-| `compact_days_to_show`, `compact_events_to_show`, `compact_events_complete_days`, `compact_card_height`, `compact_card_max_height`                     | `lines` keeps a day short, and "+N" opens the rest. A calendar's own limit still counts      |
-| `show_location`, `show_location_allday`, `remove_location_country`, `location_color`, `location_font_size`, `location_icon_size`, `location_max_lines` | An event's details show its place                                                            |
-| `show_description`, `show_description_allday`, `description_color`, `description_font_size`, `description_icon_size`, `description_max_lines`          | An event's details show its description                                                      |
-| `time_position`, `time_icon_size`, `time_max_lines`, `show_end_time`, `show_duration`, `show_single_allday_time`                                       | The time is the start, before the title                                                      |
-| `allday_badge`                                                                                                                                         | An all-day event is always a pill; `allday_badge_style` and `allday_badge_color` still apply |
-| `show_countdown`, `show_countdown_allday`, `countdown_max_days`, `countdown_exact_days`, `show_time_left`                                              | There is no room for a countdown                                                             |
-| `show_progress_bar`, `progress_bar_color`, `progress_bar_height`, `progress_bar_width`                                                                 | **Now** marks what is running                                                                |
-| `title_max_lines`, `scroll_long_titles`, `event_icon_vertical_alignment`                                                                               | A title is one line, cut where it has to be                                                  |
-| `today_indicator_position`                                                                                                                             | The indicator stands between the weekday and the number                                      |
-| `day_line`                                                                                                                                             | To-dos stand on the line, among the events                                                   |
+| Options                                                                                                                                                | In Summary View                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `weather`                                                                                                                                              | A summary draws no forecast; List, Columns and Grid do                                        |
+| `split_multiday_events`                                                                                                                                | A trip is on every day it covers, whatever the card or its calendar says for List and Columns |
+| `lanes`, `lane_separator_width`, `lane_separator_color`, `min_lane_width`, `lanes_fallback`                                                            | Everyone shares the day's line, each event led by its avatars                                 |
+| `compact_days_to_show`, `compact_events_to_show`, `compact_events_complete_days`, `compact_card_height`, `compact_card_max_height`                     | `lines` keeps a day short, and "+N" opens the rest. A calendar's own limit still counts       |
+| `show_location`, `show_location_allday`, `remove_location_country`, `location_color`, `location_font_size`, `location_icon_size`, `location_max_lines` | An event's details show its place                                                             |
+| `show_description`, `show_description_allday`, `description_color`, `description_font_size`, `description_icon_size`, `description_max_lines`          | An event's details show its description                                                       |
+| `time_position`, `time_icon_size`, `time_max_lines`, `show_end_time`, `show_duration`, `show_single_allday_time`                                       | The time is the start, before the title                                                       |
+| `allday_badge`                                                                                                                                         | An all-day event is always a pill; `allday_badge_style` and `allday_badge_color` still apply  |
+| `show_countdown`, `show_countdown_allday`, `countdown_max_days`, `countdown_exact_days`, `show_time_left`                                              | There is no room for a countdown                                                              |
+| `show_progress_bar`, `progress_bar_color`, `progress_bar_height`, `progress_bar_width`                                                                 | **Now** marks what is running                                                                 |
+| `title_max_lines`, `scroll_long_titles`, `event_icon_vertical_alignment`                                                                               | A title is one line, cut where it has to be                                                   |
+| `today_indicator_position`                                                                                                                             | The indicator stands between the weekday and the number                                       |
+| `day_line`                                                                                                                                             | To-dos stand on the line, among the events                                                    |
 
 Both options of a summary are under
 [Summary Options](/reference/configuration#summary-options) in the reference.
