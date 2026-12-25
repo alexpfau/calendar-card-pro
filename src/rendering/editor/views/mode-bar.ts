@@ -36,21 +36,23 @@ export interface ModeBar {
  * @returns The bar
  */
 export function modeBar(bar: ModeBar): TemplateResult {
-  return html`<div class="mode-bar${bar.one ? ' one' : ''}" role="group" aria-label=${bar.name}>
-    <span class="mode-lead" aria-hidden="true">${bar.lead}</span>
-    ${bar.choices.map(
-      (choice) =>
-        html`<button
-          type="button"
-          class="mode-choice"
-          data-focus="mode:${choice.key}"
-          aria-pressed=${String(choice.chosen)}
-          aria-label=${choice.name ?? nothing}
-          @click=${choice.onPick}
-        >
-          ${choice.label}
-        </button>`,
-    )}
+  return html`<div class="mode-slot">
+    <div class="mode-bar${bar.one ? ' one' : ''}" role="group" aria-label=${bar.name}>
+      <span class="mode-lead" aria-hidden="true">${bar.lead}</span>
+      ${bar.choices.map(
+        (choice) =>
+          html`<button
+            type="button"
+            class="mode-choice"
+            data-focus="mode:${choice.key}"
+            aria-pressed=${String(choice.chosen)}
+            aria-label=${choice.name ?? nothing}
+            @click=${choice.onPick}
+          >
+            ${choice.label}
+          </button>`,
+      )}
+    </div>
   </div>`;
 }
 

@@ -107,6 +107,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_togglePick',
     // The preview drawn in the layout being edited, which writes nothing.
     '_scopePreview',
+    // The bar of modes, held at the top of what scrolls.
+    '_pinnedBar',
     // How the results are drawn: Edit Here, and the calendars' rows a folded result opened.
     '_editHere',
     '_openResults',

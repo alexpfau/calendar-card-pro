@@ -460,7 +460,7 @@ describe('the stylesheet', () => {
       ({ property, value }) => property === 'position' && /\bsticky\b/.test(value),
     );
     expect(declarations(styles.cssText).length).toBeGreaterThan(100);
-    expect(sticky.flatMap(({ selectors }) => selectors)).toEqual(['.mode-bar']);
+    expect(sticky.flatMap(({ selectors }) => selectors)).toEqual(['.mode-slot']);
   });
 
   // A folded value takes at most 45% of its row, so a setting's name keeps the rest to wrap in.

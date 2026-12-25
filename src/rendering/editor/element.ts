@@ -170,6 +170,7 @@ import * as MoveCopyView from './views/move-copy';
 import * as Overview from './views/overview';
 import * as PageView from './views/page';
 import * as PickView from './views/pick';
+import { PinnedBar } from './views/pinned-bar';
 import * as ProfilesView from './views/profiles';
 import * as QuickSetupView from './views/quick-setup';
 import * as ReorderView from './views/reorder';
@@ -801,7 +802,16 @@ export class CalendarCardProEditor extends LitElement {
         this.toggleAttribute('narrow', narrow);
       }
       this._fitSwitchRows();
+      this._pinBar();
     });
+  }
+
+  /** The bar saying which mode is edited, kept in view where `position: sticky` cannot. */
+  private _pinnedBar = new PinnedBar(this);
+
+  /** Hands it the bar drawn now, if any. */
+  private _pinBar(): void {
+    this._pinnedBar.sync(this.isConnected ? this.renderRoot.querySelector('.mode-bar') : null);
   }
 
   /** Watches the editor's own width and each switch row's control, which Home Assistant draws. */
@@ -836,6 +846,7 @@ export class CalendarCardProEditor extends LitElement {
     // The code editor keeps the preview, which goes back to the card as written: the layout it
     // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
     this._scopePreview.stop();
+    this._pinnedBar.stop();
     // The last editor or card out closes the registry subscription (`entity-colors.ts`). What a
     // control asked for is kept, for when the editor comes back (`_holdRegistry`).
     if (this._registryHeld) EntityColors.releaseEntityColors(this._registryChanged);
@@ -1017,6 +1028,7 @@ export class CalendarCardProEditor extends LitElement {
     // Said once attached, where a screen reader hears it: `setConfig` comes while detached.
     if (this._pendingDetails.length > 0 && this.hass && this.isConnected) this._tellDetails();
     this._syncPreview();
+    this._pinBar();
     this._greet();
     this._holdRegistry();
     if (!this._drawn) return;

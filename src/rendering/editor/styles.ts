@@ -2260,10 +2260,16 @@ export default css`
      primary's tint and frame while one is by itself. The choice is a pill of the card's own ground
      in it, framed, so it never rests on color alone. Drawn unlike the toggle chips, any number of
      which can be on: here one always is. */
-  .mode-bar {
+  .mode-slot {
     position: sticky;
     top: 0;
     z-index: 2;
+  }
+
+  .mode-bar {
+    position: relative;
+    z-index: 0;
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -2272,6 +2278,11 @@ export default css`
     border: 1px solid var(--divider-color);
     border-radius: 12px;
     background: var(--secondary-background-color);
+  }
+
+  /* Where the dialog's pane that could scroll never does (views/pinned-bar.ts). */
+  .mode-bar.pinned {
+    position: fixed;
   }
 
   .mode-bar.one {
@@ -2290,7 +2301,7 @@ export default css`
   }
 
   /* What the keyboard moves to stays clear of the bar, two rows of it on a phone. */
-  .mode-bar ~ * :is([data-focus], [data-field], .heading) {
+  .mode-slot ~ * :is([data-focus], [data-field], .heading) {
     scroll-margin-top: 108px;
   }
 
@@ -2309,8 +2320,12 @@ export default css`
     line-height: 16px;
   }
 
+  :host([narrow]) .mode-bar {
+    column-gap: 0;
+  }
+
   :host([narrow]) .mode-choice {
-    padding: 0 8px;
+    padding: 0 6px;
   }
 
   .mode-choice {

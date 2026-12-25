@@ -319,6 +319,64 @@ describe('the preview', () => {
   });
 });
 
+describe('the bar in a dialog whose pane never scrolls', () => {
+  // Home Assistant's dialog below 900px: a pane that could scroll and never does, in one that does.
+  const HEIGHT = 48;
+  let scrolled = 0;
+
+  async function inDialog(pane: string): Promise<{ bar: HTMLElement; scroll(to: number): void }> {
+    const editor = await on(card(), GAP, 'weeks');
+    const body = document.createElement('div');
+    body.style.overflowY = 'auto';
+    const inner = document.createElement('div');
+    inner.style.overflowY = pane;
+    Object.defineProperties(body, {
+      scrollHeight: { value: 3000 },
+      clientHeight: { value: 600 },
+    });
+    const bar = $(editor, '.mode-bar')!;
+    const at = (top: number, height: number) => () => new DOMRect(20, top, 360, height);
+    body.getBoundingClientRect = at(100, 600);
+    bar.getBoundingClientRect = at(0, HEIGHT);
+    bar.parentElement!.getBoundingClientRect = () => at(300 - scrolled, HEIGHT)();
+    bar.parentElement!.parentElement!.getBoundingClientRect = () => at(200 - scrolled, 2000)();
+    scrolled = 0;
+    inner.append(editor);
+    body.append(inner);
+    document.body.append(body);
+    (editor as unknown as { requestUpdate(): void }).requestUpdate();
+    await editor.updateComplete;
+    return {
+      bar,
+      scroll: (to) => {
+        scrolled = to;
+        body.dispatchEvent(new Event('scroll'));
+      },
+    };
+  }
+
+  it('is held at the top while its page is under it, and its place keeps its height', async () => {
+    const { bar, scroll } = await inDialog('auto');
+    const pinned = () => bar.classList.contains('pinned');
+    scroll(199);
+    expect(pinned()).toBe(false);
+    scroll(201);
+    expect(pinned()).toBe(true);
+    expect([bar.style.top, bar.style.width]).toEqual(['100px', '360px']);
+    expect(bar.parentElement!.style.height).toBe(`${HEIGHT}px`);
+    // Past the page's end, over what follows it.
+    scroll(2060);
+    expect(pinned()).toBe(false);
+    expect(bar.parentElement!.style.height).toBe('');
+  });
+
+  it('is left to the stylesheet where what could scroll does', async () => {
+    const { bar, scroll } = await inDialog('visible');
+    scroll(201);
+    expect(bar.classList.contains('pinned')).toBe(false);
+  });
+});
+
 it('names every mode as the card’s menu does', () => {
   expect(placesIn('month').map((place) => EDITOR_STRINGS[modeNameKey(place) as never])).toEqual([
     'Full Month',
