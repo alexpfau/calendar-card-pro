@@ -289,6 +289,47 @@ A bar breaks where a calendar's [`days_of_week`](/features/filtering#showing-a-c
 leaves a day out, and starts again after it, so a weekday-only trip never covers the weekend.
 :::
 
+### Shading the Days of a School Break
+
+`day_tint` on a calendar shades the days its all-day events cover instead of giving each event a bar.
+It suits school breaks and public holidays, which say something about a day rather than fill it:
+
+```yaml
+profiles:
+  - id: school
+    name: School
+    color: '#f4b400'
+    calendars:
+      - entity: calendar.school_breaks
+        day_tint: true
+```
+
+| Option                 | Type    | Default | Description                                                                                  |
+| ---------------------- | ------- | ------- | -------------------------------------------------------------------------------------------- |
+| `calendars → day_tint` | boolean | `false` | Shade the days this calendar's all-day events cover, in Month, rather than draw them as bars |
+
+In the visual editor, it is **Shade Its Days** on the calendar's own page.
+
+- **What it draws:** a light tint of the calendar's color behind the days, a line along the foot of
+  each week, and the event's name. Two breaks that touch have a line each, with a gap between them.
+- **The name** stands at the foot of the week, or higher where the days are busy, and a tap on it
+  opens the event as a tap on a bar does. It never takes a line an event or a to-do needs. In a
+  full week it moves up beside a date, and where even that is taken, the first "+N more" of its
+  days counts it.
+- **Everything else stays on top:** other events, a shaded weekend, today and the day you choose.
+- **A [narrow month](#the-narrow-month)** draws the tint and the line without the name, and no
+  segment in the capsules. The event is in the list of each day it covers.
+- **Timed events** of the calendar stay lines, and one a full day or longer stays a
+  [bar](#long-timed-events).
+
+::: details Overlapping Breaks & Other Layouts
+Where two shaded events share a day, their tints lie over each other and their lines one above the
+other, two at most. A third keeps its tint and its name.
+
+List, Day Cards and Grid draw the calendar's events as they draw any other all-day event. So does
+Month without the option, and any value but `true` leaves it off.
+:::
+
 ## 📏 How Tall the Month Is
 
 A month is one height whatever its events, so a busy month is as tall as a quiet one, and its six

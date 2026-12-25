@@ -512,13 +512,15 @@ function withTints(
       visible: true,
     });
   });
-  // A range whose name found no room counts in the first "+N more" its days draw. A short grid's
-  // counts would draw it instead, on the day's last line, and its days say it themselves.
+  // A range whose name found no room counts in the first "+N more" its days draw: last, so a short
+  // grid, whose last line holds the first item a day hides, never draws it there.
   const layoutDays = [...week.layout.days];
   places.forEach((place, index) => {
     const { columnIndex: from, span } = tints[index].placement;
-    const column = layoutDays.findIndex((day, at) => at >= from && at < from + span && day.more);
-    if (place || column === -1 || MonthLayout.isShortGrid(capacity)) return;
+    const column = layoutDays.findIndex(
+      ({ hidden }, at) => at >= from && at < from + span && hidden.length > 0,
+    );
+    if (place || column === -1) return;
     const day = layoutDays[column];
     const { event, placement } = tints[index];
     layoutDays[column] = { ...day, hidden: [...day.hidden, { kind: 'bar', event, placement }] };
@@ -1677,13 +1679,17 @@ function renderWeek(
           ? nothing
           : html`<div class="month-week-number" aria-hidden="true">${weekNumber}</div>`
       }
-      ${week.tints.map((tint) => renderTint(tint, week.tints, bars, language, hass))}
-      ${visible.map((placement) =>
-        week.names.has(placement)
-          ? renderName(placement.item.event, placement.item.placement, placement.line)
-          : renderItem(placement.item, placement.line, placement.lines),
-      )}
-      ${[...week.dateNames].map(([column, event]) => renderName(event, nameAt(column, 1), 'tint'))}
+      ${[
+        ...visible.map((placement) =>
+          week.names.has(placement)
+            ? renderName(placement.item.event, placement.item.placement, placement.line)
+            : renderItem(placement.item, placement.line, placement.lines),
+        ),
+        ...week.tints.map((tint) => renderTint(tint, week.tints, bars, language, hass)),
+        ...[...week.dateNames].map(([column, event]) =>
+          renderName(event, nameAt(column, 1), 'tint'),
+        ),
+      ]}
       ${[
         ...week.layout.days.map((_, column) => {
           if (short) {
@@ -2343,6 +2349,12 @@ function renderNarrowMonth(
   const rows = weeks.map((starts, row) => {
     const number = weekNumbers ? MonthDay.monthWeekNumber(starts[0], row, config) : null;
     const current = starts[0] <= today && today < Dates.addDays(starts[0], 7);
+    const tints = tinting
+      ? MonthTints.narrowTints(
+          starts.map((_, column) => narrow.dayLists[row * 7 + column] ?? []),
+          starts,
+        )
+      : [];
     return html`<div class="month-week" role="row">
       ${
         weekNumbers
@@ -2351,32 +2363,28 @@ function renderNarrowMonth(
             </div>`
           : nothing
       }
-      ${starts.map((start, column) => {
-        const todos = narrow.dayTodos?.[row * 7 + column];
-        const events = narrow.dayLists[row * 7 + column] ?? [];
-        return renderNarrowDay(
-          start,
-          page.dimAgainst,
-          FormatUtils.getLocalDateKey(start) === selectedKey,
-          FormatUtils.getLocalDateKey(start) === focusKey,
-          events,
-          config,
-          language,
-          hass,
-          todoLeaves(todos)?.narrow(todos, events),
-          emptyDays,
-        );
-      })}
-      ${
-        tinting
-          ? MonthTints.narrowTints(
-              starts.map((_, column) => narrow.dayLists[row * 7 + column] ?? []),
-              starts,
-            ).map((tint, _, tints) =>
-              renderTint(tint, tints, config, language, hass, weekNumbers ? 2 : 1),
-            )
-          : nothing
-      }
+      ${[
+        ...starts.map((start, column) => {
+          const todos = narrow.dayTodos?.[row * 7 + column];
+          const events = narrow.dayLists[row * 7 + column] ?? [];
+          return renderNarrowDay(
+            start,
+            page.dimAgainst,
+            FormatUtils.getLocalDateKey(start) === selectedKey,
+            FormatUtils.getLocalDateKey(start) === focusKey,
+            events,
+            config,
+            language,
+            hass,
+            todoLeaves(todos)?.narrow(todos, events),
+            emptyDays,
+          );
+        }),
+        // After the days, so a day's cell keeps its place, and focus, as the ranges change.
+        ...tints.map((tint) =>
+          renderTint(tint, tints, config, language, hass, weekNumbers ? 2 : 1),
+        ),
+      ]}
     </div>`;
   });
 

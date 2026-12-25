@@ -35,7 +35,11 @@ the warning names a fault to fix.
   hides behind "+N more", is `utils/month-layout.ts`, from the lines the card measures fit under a
   date. In a grid whose days hold three lines or fewer, `monthLastLines` ends a busy day's last line
   with its next item and "+N", one form for the whole grid; a bar that found no line there goes on as
-  pieces. Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
+  pieces. A calendar's `day_tint` takes its all-day events out of those lines (`utils/month-tints.ts`):
+  each is a wash behind its days (`renderTint`, at `z-index: -1` in a week that is a stacking context
+  only on such a card, so shades, marks and the focus ring paint over it) with a border at their
+  foot, and its name is the event's own bar without fill, placed after everything else in room the
+  week leaves (`tintNames`). Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
   and a capsule of one segment per event, which grows to six and then narrows them, and under the
   weeks the selected day's list. A day's list,
   there and in the panel "+N more" opens (`day-panel.ts`), is List's rows from one day model,

@@ -253,6 +253,7 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
+    ├── month-tints.ts            # Days a calendar tints, and where a tint's name stands
     ├── heading-fit.ts            # How the date and the mode button share the heading row
     ├── now-next.ts               # What is on now, and what comes next
     ├── summary-days.ts           # The days of a Summary that List leaves out: those that are over
