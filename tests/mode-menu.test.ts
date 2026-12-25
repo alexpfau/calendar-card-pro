@@ -1120,7 +1120,7 @@ function openedWith(card: CardUnderTest, day?: number): OverlayParams {
 }
 const fullSizeOf = (card: CardUnderTest) => {
   const params = openedWith(card);
-  return mount(params.config as Raw, { frame: { ...params, close: () => {} } });
+  return mount(params.config as Raw, { width: 1600, frame: { ...params, close: () => {} } });
 };
 
 it('opens full size in the layout, mode, number and lanes last chosen there, a reload later too', async () => {
