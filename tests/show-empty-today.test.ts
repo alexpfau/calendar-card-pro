@@ -129,13 +129,7 @@ describe('in list view, where empty days ship hidden', () => {
         end: { date: '2026-06-19' },
         _entityId: 'calendar.personal',
       };
-      const window = {
-        start_date: 'today-1',
-        show_past_events: true,
-        // On one row: split, the vacation has a row today, which is then not empty.
-        split_multiday_events: false,
-        ...compact,
-      };
+      const window = { start_date: 'today-1', show_past_events: true, ...compact };
 
       expect(layout([vacation, TODAY_LATER], { ...window, show_empty_today: true })).toEqual(
         layout([vacation, TODAY_LATER], window),

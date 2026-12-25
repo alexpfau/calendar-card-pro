@@ -526,7 +526,12 @@ describe('a focused row of a trip', () => {
       readonly updateComplete: Promise<boolean>;
     };
     let answer = [LAKE];
-    card.setConfig({ entities: ['calendar.anna'], start_date: '2026-12-11', days_to_show: 3 });
+    card.setConfig({
+      entities: ['calendar.anna'],
+      start_date: '2026-12-11',
+      days_to_show: 3,
+      split_multiday_events: true,
+    });
     card.hass = {
       states: { 'calendar.anna': { entity_id: 'calendar.anna', state: 'off', attributes: {} } },
       locale: { language: 'en' },

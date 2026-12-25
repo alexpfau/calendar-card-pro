@@ -87,12 +87,7 @@ describe("Split's review puts each shown event in the first part that keeps it",
   } as unknown as Types.Hass;
 
   it('lists all-day events under the first part and timed ones under the second', () => {
-    // The conference began before today; whole, it is one timed row.
-    const config = buildConfig({
-      entities: ['calendar.ben'],
-      days_to_show: 7,
-      split_multiday_events: false,
-    });
+    const config = buildConfig({ entities: ['calendar.ben'], days_to_show: 7 });
     const original = config.entities[0];
     const pair = splitEntry(original, { kind: 'type' });
     const window = reviewWindow(config, 'list', hass, reviewNow());

@@ -251,13 +251,9 @@ describe('the last day, in a language whose "until" a date follows', () => {
 
 describe('an unsplit row', () => {
   it('reads as it always has', () => {
-    expect(rows(NIGHT, 'list', { split_multiday_events: false })).toEqual([
-      '22:05, ends tomorrow at 1:35',
-    ]);
+    expect(rows(NIGHT, 'list')).toEqual(['22:05, ends tomorrow at 1:35']);
     vi.setSystemTime(at(12, 12));
-    expect(rows(NIGHT, 'list', { split_multiday_events: false })).toEqual([
-      '22:05 until Thursday, Jan 15 at 1:35',
-    ]);
+    expect(rows(NIGHT, 'list')).toEqual(['22:05 until Thursday, Jan 15 at 1:35']);
     expect(rows(NIGHT, 'column', { column: { split_multiday_events: false } })).toEqual([
       '22:05 until Thursday, Jan 15 at 1:35',
     ]);
@@ -278,7 +274,7 @@ describe('an unsplit row', () => {
     expect(first._splitFromTimedEvent).toBe(true);
     const whole = { ...first, start: first._sourceStart!, end: first._sourceEnd! };
     expect(read(formatEventTime(whole, config, 'en'))).toBe('Ends today at 1:35');
-    expect(rows(NIGHT, 'list', { split_multiday_events: false })).toEqual(['Ends today at 1:35']);
+    expect(rows(NIGHT, 'list')).toEqual(['Ends today at 1:35']);
   });
 });
 

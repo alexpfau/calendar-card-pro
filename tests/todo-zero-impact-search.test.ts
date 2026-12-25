@@ -30,7 +30,7 @@
  * The editor's Grid clock controls (backlog item 905) reworded the First Hour and Last Hour helpers.
  * Only those rows' text hashes and the workspace hashes changed.
  * The time of all-day events over several days then named which day a row is (backlog item 771), which
- * rewords that setting's helper; Split Multi-Day Events is on by default. The counts are unchanged.
+ * rewords that setting's helper. The counts are unchanged.
  * The five action settings are then found by the names and YAML values of the card's own actions they
  * offer (backlog item 772), such as Open Day Panel and `day-panel`: those five rows' text hashes and
  * the workspace hashes change, and nothing else of any row.
