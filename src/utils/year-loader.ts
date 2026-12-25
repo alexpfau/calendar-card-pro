@@ -3,9 +3,22 @@
  * once per page (`kit-file.ts`), and never before.
  */
 
+import { fullDaySpan, getLocalDateKey, reachesFullDay } from './dates';
+import {
+  calendarEntityIds,
+  entryOf,
+  getCacheDuration,
+  groupEventsByDay,
+  processEvents,
+} from './events';
+import { resolveBannerRuns } from './grid';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
+import { compareBars } from './month-layout';
+import { entryHidden } from './visibility';
 import * as Zone from './zone';
+import { entryFiltered } from '../config/profiles';
+import { WideEvents } from '../interaction/wide-events';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import type * as YearFile from '../year/index';
 
@@ -15,15 +28,29 @@ import type * as YearFile from '../year/index';
  * than Year names (`scripts/file-kits.mjs`).
  */
 const cardKit = () => ({
+  WideEvents,
+  calendarEntityIds,
+  compareBars,
   daysInMonth,
+  entryFiltered,
+  entryHidden,
+  entryOf,
+  fullDaySpan,
+  getCacheDuration,
+  getLocalDateKey,
+  groupEventsByDay,
+  processEvents,
+  reachesFullDay,
+  resolveBannerRuns,
   at: Zone.at,
   day: Zone.day,
   month: Zone.month,
+  parse: Zone.parse,
   year: Zone.year,
 });
 
 /** What the file gives back once it is handed the kit. */
-export type Year = Pick<typeof YearFile, 'yearMonths'>;
+export type Year = Pick<typeof YearFile, 'YearEvents' | 'planYear' | 'yearMonths'>;
 
 const file = new KitFile<ReturnType<typeof cardKit>, Year>({
   url: './year-dev.js',

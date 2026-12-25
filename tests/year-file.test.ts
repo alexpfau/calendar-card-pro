@@ -15,7 +15,7 @@ let loader: typeof Loader;
 let asked: string[];
 let answers: Array<{ arrive(file?: Partial<File>): void; fail(why: string): void }>;
 let said: string[];
-const install = vi.fn((_kit: object) => ({ yearMonths: () => [] }));
+const install = vi.fn((_kit: object) => ({ yearMonths: () => [] }) as unknown as Loader.Year);
 
 beforeEach(async () => {
   vi.resetModules();
