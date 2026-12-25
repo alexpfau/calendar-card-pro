@@ -46,6 +46,7 @@ import {
   updateEvent,
   writeErrorMessage,
 } from '../interaction/calendar-writes';
+import { dayHistory } from '../interaction/day-history';
 import {
   dateValue,
   moveStart,
@@ -160,6 +161,7 @@ const cardKit = () => ({
   invalidDurationMessage,
   updateEvent,
   writeErrorMessage,
+  dayHistory,
   dateValue,
   moveStart,
   parseDate,

@@ -96,9 +96,9 @@ day_tap_action:
 - **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list, or a tap on the day already selected, where the second tap of a double tap does not count. An event and a "+N more" keep their own tap. A small arrow beside a date in Grid and over a narrow month's list says that it opens.
 - **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, the day is in lanes wherever two have room; the others are a swipe away.
 - **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time. Over lanes that scroll, a swipe on the hours moves the lanes instead.
-- **The way back** stands over the heading, named for the layout you came from, such as **← Month**, or **← 5 Days** from Grid. Escape and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
+- **The way back** stands over the heading, named for the layout you came from, such as **← Month**, or **← 5 Days** from Grid. Escape, the browser's or phone's Back and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
 
-The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout, a change to the card, or going to another page and back ends the day.
+The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout or a change to the card ends the day. Go to another page with a day open, and Back brings you to that day again, while a link to the page shows the layout.
 
 Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instead, a quick look without leaving the layout, which ends in **Open Day**. To have a tap on a day open the panel too, set `day_tap_action` to `day-panel`. The panel also opens in place of the day, and without **Open Day**, on a card whose height leaves no room for one.
 
@@ -112,6 +112,10 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 - Lanes follow the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s **Lanes** switch once a viewer used it, else `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
 - On a card without a toolbar, the way back stands over the day's date.
 - In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay whatever the card's `tap_action` does, a tap on an hour adds an event, and Escape closes the day first. Opened from an open day, the overlay shows that day.
+- **Back** closes one thing at a time: an event's details first, then the day, then the page. However many days you turned, it is one step. Forward opens the day again after Back; after **← Month**, and at full size, it does nothing.
+- On a dashboard that also shows a web page, as with Home Assistant's webpage card, the browser counts that page's steps with its own. The card never takes one of those back, so after **← Month** one press of Back may do nothing there.
+- At full size, Back closes the day first from Home Assistant 2027.1 on. Before that it closes the day and full size together; **← Month** and Escape close the day alone.
+- Home Assistant draws the page anew after it lost its connection, as when a phone was asleep, and the card then shows its layout without the day.
 - Nothing opens while the card is being edited.
 
 :::
