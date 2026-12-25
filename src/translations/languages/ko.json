@@ -20,6 +20,8 @@
   "moreEvents": "+{count}개 더",
   "eventCount": "일정 {count}개",
   "eventCountOne": "일정 {count}개",
+  "dayEnded": "{count}개 종료",
+  "itemCount": "항목 {count}개",
   "endsToday": "오늘 {at}에 종료",
   "endsTomorrow": "내일 {at}에 종료",
   "dayOfEvent": "{days}일 중 {day}일째",

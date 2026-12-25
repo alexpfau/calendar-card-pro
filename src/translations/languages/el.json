@@ -28,6 +28,8 @@
   "moreEvents": "+{count} ακόμη",
   "eventCount": "{count} γεγονότα",
   "eventCountOne": "{count} γεγονός",
+  "dayEnded": "Έληξαν: {count}",
+  "itemCount": "{count} στοιχεία",
   "endsToday": "λήγει σήμερα",
   "endsTomorrow": "λήγει αύριο",
   "dayOfEvent": "Ημέρα {day} από {days}",
