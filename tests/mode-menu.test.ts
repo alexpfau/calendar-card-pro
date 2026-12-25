@@ -186,9 +186,9 @@ afterEach(() => {
 });
 
 describe('what there is to choose', () => {
-  it('names Agenda, Grid and Month, and Agenda’s modes in the menu', async () => {
+  it('names Agenda, Grid, Month and Year, and Agenda’s modes in the menu', async () => {
     const card = await mount(config());
-    expect(entries(card)).toEqual(['Agenda', 'Grid', 'Month']);
+    expect(entries(card)).toEqual(['Agenda', 'Grid', 'Month', 'Year']);
     expect(label(card)).toBe('List');
     expect(button(card)!.getAttribute('aria-label')).toBe('Mode: List');
     expect(rows(card)).toEqual([

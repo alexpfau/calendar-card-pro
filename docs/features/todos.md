@@ -1201,9 +1201,9 @@ toolbar:
     - month
 ```
 
-| Option                            | Type | Default                               | Description                                                                                  |
-| --------------------------------- | ---- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `toolbar → view_switcher_layouts` | list | `['list', 'column', 'grid', 'month']` | The layouts the switcher offers; on a card with lists, To-dos too, unless written without it |
+| Option                            | Type | Default                                       | Description                                                                                  |
+| --------------------------------- | ---- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `toolbar → view_switcher_layouts` | list | `['list', 'column', 'grid', 'month', 'year']` | The layouts the switcher offers; on a card with lists, To-dos too, unless written without it |
 
 - The view switcher offers the layouts alone, and without a toolbar the card draws no small
   switcher.

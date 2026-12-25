@@ -863,7 +863,7 @@ describe('buildQuickSetupConfig on a card with to-do lists', () => {
       const storyToolbar = (story.shell().overlay as { toolbar?: object } | undefined)?.toolbar;
       expect(overlay?.toolbar, story.id).toEqual({
         ...storyToolbar,
-        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
       });
     }
   });

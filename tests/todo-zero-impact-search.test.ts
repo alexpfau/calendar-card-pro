@@ -39,6 +39,8 @@
  * add a row each per workspace. On Month's own pages the five settings of a 1st's month lost their
  * Wide Month mark, since the small month draws one too, and Minimum Day Width's helper says which modes
  * it moves. Every other row is unchanged.
+ * Layouts in Switcher then offers Year, on the card and at full size (backlog item 777): those two
+ * rows' text hashes and the workspace hashes change, and nothing else of any row.
  *
  * Every name is invented.
  */

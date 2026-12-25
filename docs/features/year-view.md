@@ -132,6 +132,19 @@ never more than the screen. A year with less in it makes a shorter card. `card_h
 `card_max_height` set another height.
 :::
 
+## 🔀 Year in the View Switcher
+
+The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
+other layouts by default, so a card that opens in another layout has the year one press away. Its
+file and its events load the first time someone presses it. To leave it out, uncheck **Year** under
+**View Switcher offers** on Card & Header in the visual editor, or name the other layouts:
+
+```yaml
+toolbar:
+  show: true
+  view_switcher_layouts: [list, column, grid, month]
+```
+
 ## 🗓️ Where the Year Begins
 
 A school or a business may plan from another month. `start_month` sets it:

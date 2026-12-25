@@ -42,6 +42,7 @@ import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
 import * as ViewConfig from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
 import { weatherEntityOf } from '../../utils/weather-position';
 import * as Zone from '../../utils/zone';
@@ -660,7 +661,7 @@ export function carryTodoChoices(
       toolbar.view_switcher_layouts = [...layouts, 'todos'];
     }
   } else if (keptOut) {
-    toolbar.view_switcher_layouts = [...ViewConfig.VIEWS];
+    toolbar.view_switcher_layouts = [...DRAWN_VIEWS];
   }
   if (Object.keys(toolbar).length > 0) desired.toolbar = toolbar;
 
@@ -681,7 +682,7 @@ export function carryTodoChoices(
   const storyLayouts = fullSizeToolbar.view_switcher_layouts;
   fullSizeToolbar.view_switcher_layouts = Array.isArray(storyLayouts)
     ? storyLayouts.filter((layout) => layout !== 'todos')
-    : [...ViewConfig.VIEWS];
+    : [...DRAWN_VIEWS];
   desired.overlay = { ...desiredOverlay, toolbar: fullSizeToolbar };
 }
 

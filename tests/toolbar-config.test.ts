@@ -37,7 +37,7 @@ const DEFAULTS = {
   addEvent: true,
   viewSwitcher: true,
   modeButton: true,
-  switcherViews: ['list', 'column', 'grid', 'month'],
+  switcherViews: ['list', 'column', 'grid', 'month', 'year'],
   reset: false,
   refresh: true,
   search: true,
@@ -56,7 +56,7 @@ describe('the toolbar configuration', () => {
       navigation: true,
       add_event: true,
       view_switcher: true,
-      view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+      view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
       mode_button: 'auto',
       reset: false,
       refresh: true,
@@ -167,9 +167,19 @@ describe('the toolbar configuration', () => {
     // Two options, never one value: `view_switcher` alone turns the switcher on or off, and a
     // list in `view_switcher_layouts` never does.
     it.each([
-      ['nothing written, every layout', {}, true, ['list', 'column', 'grid', 'month']],
-      ['the switcher on', { view_switcher: true }, true, ['list', 'column', 'grid', 'month']],
-      ['the switcher off', { view_switcher: false }, false, ['list', 'column', 'grid', 'month']],
+      ['nothing written, every layout', {}, true, ['list', 'column', 'grid', 'month', 'year']],
+      [
+        'the switcher on',
+        { view_switcher: true },
+        true,
+        ['list', 'column', 'grid', 'month', 'year'],
+      ],
+      [
+        'the switcher off',
+        { view_switcher: false },
+        false,
+        ['list', 'column', 'grid', 'month', 'year'],
+      ],
       [
         'the switcher off with a list, which it keeps',
         { view_switcher: false, view_switcher_layouts: ['month'] },
@@ -206,13 +216,13 @@ describe('the toolbar configuration', () => {
         'a list of another kind, as the default',
         { view_switcher_layouts: 'month' },
         true,
-        ['list', 'column', 'grid', 'month'],
+        ['list', 'column', 'grid', 'month', 'year'],
       ],
       [
         'the list form `view_switcher` took during Month’s development, as the default',
         { view_switcher: ['list', 'month'] },
         true,
-        ['list', 'column', 'grid', 'month'],
+        ['list', 'column', 'grid', 'month', 'year'],
       ],
     ] as const)('reads %s', (_name, toolbar, viewSwitcher, switcherViews) => {
       expect(offered(toolbar)).toEqual({ viewSwitcher, switcherViews });
@@ -222,7 +232,7 @@ describe('the toolbar configuration', () => {
       switcherOffers({ view, toolbar: toolbar as Types.ToolbarConfig });
 
     it('offers the starting layout and the listed ones, two at least, while it is drawn', () => {
-      expect(offers('list', { show: true })).toEqual(['list', 'column', 'grid', 'month']);
+      expect(offers('list', { show: true })).toEqual(['list', 'column', 'grid', 'month', 'year']);
       // The starting layout is offered whether the list names it or not.
       expect(offers('grid', { show: true, view_switcher_layouts: ['list', 'month'] })).toEqual([
         'list',
@@ -338,7 +348,7 @@ describe('the toolbar block the editor shows', () => {
     const layouts = (view: Types.EffectiveView, toolbar: Types.ToolbarConfig) =>
       toolbarFormBlock({ ...DEFAULT_CONFIG, view, toolbar } as Types.Config).view_switcher_layouts;
 
-    expect(layouts('list', { show: true })).toEqual(['list', 'column', 'grid', 'month']);
+    expect(layouts('list', { show: true })).toEqual(['list', 'column', 'grid', 'month', 'year']);
     expect(layouts('grid', { show: true, view_switcher_layouts: ['month', 'list'] })).toEqual([
       'list',
       'grid',

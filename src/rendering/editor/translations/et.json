@@ -1649,5 +1649,6 @@
   "rules.field.color": "Värv",
   "rules.fold.offer": "Need kirjed ({count}) annavad kalendri {name} sündmustele sõnade järgi sildi või värvi. Koonda reegliteks teeb neist ühe kirje, igaühe jaoks üks reegel: kõik sündmused näevad välja nagu praegu ning kalendri {name} pealkiri ja filtri täpp näitavad seejärel kalendri enda välimust.",
   "rules.fold.button": "Koonda reegliteks",
-  "rules.fold.done": "{name} koondatud reegliteks"
+  "rules.fold.done": "{name} koondatud reegliteks",
+  "view.option.year.label": "Aasta"
 }

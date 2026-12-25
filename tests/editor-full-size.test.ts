@@ -30,7 +30,7 @@ import { overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import { migrate } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
-import { VIEWS } from '../src/config/views';
+import { DRAWN_VIEWS } from '../src/config/views';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
 import { toNested } from '../src/rendering/editor/profiles';
 import { overlayFormBlock, stripOverlayDefaults } from '../src/rendering/editor/value';
@@ -393,8 +393,9 @@ describe('the full-size toolbar', () => {
       'column',
       'grid',
       'Month, Starting Layout',
+      'year',
     ]);
-    expect(valueOf(editor, LAYOUTS)).toEqual([...VIEWS]);
+    expect(valueOf(editor, LAYOUTS)).toEqual([...DRAWN_VIEWS]);
 
     await changeField(editor, LAYOUTS, ['list', 'grid', 'month']);
     expect(lastOverlay(editor)).toEqual({
@@ -403,7 +404,7 @@ describe('the full-size toolbar', () => {
     });
     expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('toolbar');
     // Every layout again is what full size offers anyway.
-    await changeField(editor, LAYOUTS, [...VIEWS]);
+    await changeField(editor, LAYOUTS, [...DRAWN_VIEWS]);
     expect(lastOverlay(editor)).toEqual({ view: 'month' });
   });
 
@@ -708,7 +709,7 @@ describe('the overlay block as stored', () => {
       add_event: true,
       view_switcher: true,
       mode_button: 'auto',
-      view_switcher_layouts: [...VIEWS],
+      view_switcher_layouts: [...DRAWN_VIEWS],
       reset: false,
       refresh: true,
       search: true,
@@ -741,7 +742,12 @@ describe('the overlay block as stored', () => {
   it('drops a toolbar line that leaves full size as it would be, unless the YAML holds it', () => {
     const card = { toolbar: { show: true, search: false, legend: false } };
     // The same as the card's, the same as full size's own, and the card's default: all nothing.
-    const same = { search: false, navigation: true, refresh: true, view_switcher_layouts: VIEWS };
+    const same = {
+      search: false,
+      navigation: true,
+      refresh: true,
+      view_switcher_layouts: DRAWN_VIEWS,
+    };
     expect(stripOverlayDefaults(merged({ ...card, overlay: { toolbar: same } }))).toBeUndefined();
     expect(
       stripOverlayDefaults(merged({ ...card, overlay: { toolbar: same } }), {

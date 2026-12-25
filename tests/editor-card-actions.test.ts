@@ -706,7 +706,7 @@ describe('the event tap action in the editor', () => {
       overlay: false,
       legend: 'menu',
       // View Switcher is on, so its qualifier line is drawn, offering every layout.
-      view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+      view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
     });
 
     // The one control off by default reads back on once it is switched on: one flip.
@@ -811,7 +811,7 @@ describe('the event tap action in the editor', () => {
       title: 'Family',
       toolbar: { ...toolbar, refresh: false },
       // Full size offers every layout, as it did: the card's list never narrowed it.
-      overlay: { toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] } },
+      overlay: { toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'] } },
     });
 
     // The chip turns the switcher off and keeps the list; on again, the list is still there.
