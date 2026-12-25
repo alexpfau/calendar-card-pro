@@ -696,6 +696,13 @@ function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boo
   if (!same(modes ?? null, offered ?? null) && at(lines, ['agenda', 'modes']) === undefined) {
     lines = withLine(lines, ['agenda', 'modes'], offered ?? modesOf('agenda'));
   }
+  // The mode of Month full size is written to open in stays offered there, too.
+  const opened = at(lines, ['month', 'mode']);
+  const mode = modesOf('month').find((each) => each === opened);
+  const held = heldBy(lines);
+  if (mode !== undefined && layoutModes(held, 'month').offered.includes(mode)) {
+    lines = alsoOffering(lines, drawnOver(card), 'month', mode);
+  }
   // A line for one mode beats one for all of Agenda, wherever each stands.
   for (const mode of ['list', 'day_cards'] as const) {
     for (const key of Object.keys(block(at(own, ['agenda', mode])))) {

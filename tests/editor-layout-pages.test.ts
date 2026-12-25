@@ -432,6 +432,26 @@ describe('the start and the switcher’s list', LONG, () => {
     ]);
   });
 
+  it('leaves full size opening Month where it is written to as the card’s modes change', () => {
+    const pick = (month: Raw, full: Raw, modes: string[]) =>
+      after({ ...base, view: 'month', month, overlay: { month: full } }, (working) => ({
+        ...working,
+        month: { ...(working.month as Raw), modes },
+      })).overlay as Raw;
+    // Fewer on the card: full size goes on opening in Weeks, which it takes along.
+    expect(pick({}, { mode: 'weeks' }, ['month', 'day_list'])).toEqual({
+      month: { mode: 'weeks', modes: ['full_month', 'day_list', 'weeks'] },
+    });
+    // More: a mode the card didn't offer before stays as it is written.
+    expect(pick({ modes: ['day_list'] }, { mode: 'weeks' }, ['month', 'week', 'day_list'])).toEqual(
+      { month: { mode: 'weeks' } },
+    );
+    // One that names its own modes, or no mode, is left alone.
+    const own = { mode: 'weeks', modes: ['weeks'] };
+    expect(pick({}, own, ['month'])).toEqual({ month: own });
+    expect(pick({}, { event_gap: '3px' }, ['month'])).toEqual({ month: { event_gap: '3px' } });
+  });
+
   it('opens Month in another mode and leaves every line written for full size, copied or not', () => {
     const lines = {
       event_gap: '5px',
