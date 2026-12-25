@@ -1696,7 +1696,8 @@ export const monthStyles: CSSResult = css`
   /* The room above the first day, which days added above take theirs from, so nothing a reader sees
      moves and nothing is scrolled for it (month-days.ts). */
   .month-days-run {
-    padding-block-start: var(--calendar-card-month-days-lead, 0);
+    padding-block-start: max(0px, var(--calendar-card-month-days-lead, 0px));
+    margin-block-start: min(0px, var(--calendar-card-month-days-lead, 0px));
   }
 
   /* Where the list ends with its page, as tall as the list, so it too can be read at the top. */

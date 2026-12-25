@@ -115,7 +115,10 @@ export class MonthDays {
   private _hidden: Parameters<MonthDays['sync']> | null = null;
   /** Whether the list was hidden since it was last kept, whose place the browser may have lost. */
   private _gone = false;
-  /** Whether a finger is on the list, under which it is never scrolled. */
+  /**
+   * Whether a finger is on the list, under which it is never scrolled. The room above the first day may
+   * be less than none meanwhile, where the browser's own start was reached: the days then begin above it.
+   */
   private _touched = false;
   /** The room left above the first day (`LEAD_PX`). */
   private _lead = LEAD_PX;
@@ -242,7 +245,10 @@ export class MonthDays {
     const at = box.scrollTop;
     // A list that got shorter is moved up by the browser, or to its start by having been hidden, which
     // is no reading.
-    const cut = at < place.at && (this._gone || at + box.clientHeight >= box.scrollHeight - 1);
+    const cut =
+      !this._touched &&
+      at < place.at &&
+      (this._gone || at + box.clientHeight >= box.scrollHeight - 1);
     this._gone = false;
     const top = tops[index];
     const height = tops[index + 1] - top;
@@ -255,7 +261,7 @@ export class MonthDays {
     place.height = height;
     place.waits = this._laid?.waits.has(place.day);
     place.under = undefined;
-    if (cut || this._ends || this._lead < by) {
+    if (cut || this._ends || (this._lead < by && !this._touched)) {
       // Used up, after years: the room above is given anew.
       const more = !this._ends && this._lead < by ? LEAD_PX - this._lead : 0;
       this._lead += more;
@@ -425,10 +431,22 @@ export class MonthDays {
     this._watch.observe(box);
     this._watch.observe(run);
     this._touched = false;
-    const touched = (ev: TouchEvent) => (this._touched = ev.touches.length > 0);
-    for (const each of ['touchstart', 'touchend', 'touchcancel'] as const) {
-      box.addEventListener(each, touched, { passive: true });
-    }
+    const lifted = (ev: TouchEvent) => {
+      this._touched = ev.touches.length > 0;
+      // Lifted without another scroll, the list is made even all the same.
+      if (!this._touched && this._place && this._settling === undefined) this._settle();
+    };
+    box.addEventListener(
+      'touchstart',
+      ({ target }) => {
+        this._touched = true;
+        // What was touched hears it end, though it may have left the list by then.
+        for (const each of ['touchend', 'touchcancel'] as const) {
+          (target as HTMLElement).addEventListener(each, lifted, { once: true });
+        }
+      },
+      { passive: true },
+    );
   }
 
   /** A scroll of the list: the day now at its top is the one being read. */
@@ -442,14 +460,17 @@ export class MonthDays {
     if (this._gone || (at === 0 && box.clientHeight === 0)) return;
     if (this._put !== null && Math.abs(at - this._put) < 1) return;
     this._put = null;
-    if (!this._read(box) && this._settling === undefined) return;
+    if (this._read(box) || this._settling !== undefined) this._settle();
+  };
+
+  private _settle(): void {
     clearTimeout(this._settling);
     this._settling = setTimeout(() => {
       this._settling = undefined;
       this._even();
       this._host.settled();
     }, TIMING.READING_SETTLED);
-  };
+  }
 
   /** Reads the day at the top of the list, and says whether it is another one. */
   private _read(box: HTMLElement): boolean {

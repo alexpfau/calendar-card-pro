@@ -53,8 +53,8 @@ const storeOf = ({ page }: PageLoad): 'persistent' | 'page' =>
   page === null ? 'persistent' : 'page';
 
 /**
- * How many months may be on their way at once, those a fast scroll left behind included: one in each
- * direction, and besides them the one being read, once the reader rests.
+ * How many months may be on their way at once besides those a reader rested on, which wait for none: one
+ * in each direction, those a fast scroll left behind included.
  */
 const UNDER_WAY = 2;
 
@@ -63,7 +63,7 @@ const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boole
 
 export class MonthsHeld {
   private readonly _months = new Map<string, HeldMonth>();
-  /** The months on their way, dropped ones too, whose requests can't be called back. */
+  /** Those on their way that count, dropped ones too, whose requests can't be called back. */
   private readonly _underWay = new Set<object>();
   private _liveTimer?: ReturnType<typeof setTimeout>;
 
@@ -74,7 +74,7 @@ export class MonthsHeld {
    * not still on their way. The rest follow as those come.
    *
    * @param firsts - Each month's 1st, the one being read first
-   * @param rests - Whether the reader rests on the first, which then waits for none left behind
+   * @param rests - Whether the reader rests on the first, which is then asked for at once
    * @returns Whether one was at hand, so it can be drawn
    */
   holdMonths(firsts: ReadonlyArray<Date>, rests: boolean): boolean {
@@ -82,12 +82,10 @@ export class MonthsHeld {
     for (const [key, month] of this._months) {
       if (!keys.has(key)) this._drop(key, month);
     }
-    return firsts
-      .map((first, index) => this._hold(first, UNDER_WAY + Number(rests && index === 0)))
-      .includes(true);
+    return firsts.map((first, index) => this._hold(first, rests && index === 0)).includes(true);
   }
 
-  private _hold(first: Date, limit: number): boolean {
+  private _hold(first: Date, rested: boolean): boolean {
     const key = FormatUtils.getLocalDateKey(first);
     const load = this._host.pageLoad(first);
     let month = this._months.get(key);
@@ -107,19 +105,21 @@ export class MonthsHeld {
         this._answer(month, kept);
         month.due = kept.due || kept.inFlight;
       }
-      this._askDue(month, limit);
+      this._askDue(month, rested);
       return month.result !== undefined;
     }
     const again = month.result?.nextAttemptAt;
     if (again !== undefined && !month.waits && Date.now() >= again && !this._isLive(month)) {
       month.due = true;
     }
-    this._askDue(month, limit);
+    this._askDue(month, rested);
     return false;
   }
 
-  private _askDue(month: HeldMonth, limit: number): void {
-    if (month.due && !month.waits && this._underWay.size < limit) this._ask(month, 'network');
+  private _askDue(month: HeldMonth, rested: boolean): void {
+    if (!month.due || month.waits || (!rested && this._underWay.size >= UNDER_WAY)) return;
+    this._ask(month, 'network');
+    if (rested) this._underWay.delete(month.asked!);
   }
 
   private _drop(key: string, month: HeldMonth): void {
