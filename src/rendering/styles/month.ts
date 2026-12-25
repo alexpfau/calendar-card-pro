@@ -1626,6 +1626,48 @@ export const monthStyles: CSSResult = css`
     clip-path: inset(0 0 calc(100% - var(--calendar-card-month-week-px) * 6 + 1px));
   }
 
+  /* By hand as well; the weeks come to rest on whole ones by the card (month-track.ts). */
+  .month-tall > .month-browses {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .month-browses::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* In their columns whatever else stands over them. */
+  .month-beside > .month-container {
+    grid-area: 1 / 1;
+  }
+
+  .month-beside > .month-side {
+    grid-area: 1 / 2;
+  }
+
+  /* The way back to the day being read, over the foot of the weeks someone scrolled away from it. */
+  .month-return {
+    grid-area: 1 / 1;
+    place-self: end start;
+    z-index: 2;
+    min-height: 32px;
+    margin: 6px;
+    padding-inline: 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 16px;
+    background: var(--ha-card-background, var(--card-background-color));
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    font: inherit;
+    font-size: var(--calendar-card-font-size-time);
+    color: var(--primary-text-color);
+    cursor: pointer;
+  }
+
+  .month-return:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -4px;
+  }
+
   .month-track::before {
     content: '';
     display: block;

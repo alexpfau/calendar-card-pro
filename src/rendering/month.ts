@@ -2545,7 +2545,14 @@ function renderNarrowMonth(
       ${
         beside !== undefined
           ? run
-            ? html`<div class="month-weeks month-track" role="rowgroup">
+            ? html`<div
+                class=${classMap({
+                  'month-weeks': true,
+                  'month-track': true,
+                  'month-browses': run.scrolls,
+                })}
+                role="rowgroup"
+              >
                 <div class="month-track-weeks" style=${`--calendar-card-month-from:${run.from}`}>
                   ${repeat(
                     rows,
@@ -2570,6 +2577,23 @@ function renderNarrowMonth(
   if (beside) {
     return html`<div class="month-beside">
       ${grid}
+      ${
+        run?.back
+          ? html`<button
+              class="month-return"
+              type="button"
+              @pointerdown=${stopCardGesture}
+              @click=${(ev: Event) => {
+                stopCardGesture(ev);
+                beside.back();
+              }}
+            >
+              <span aria-hidden="true">${run.back}</span>
+              <span class="label-name">${Localize.getTranslations(language).backToMonth}</span>
+              ${monthDayBackTitle(narrow.selected, language)}
+            </button>`
+          : nothing
+      }
       <div class="month-side">
         ${
           run

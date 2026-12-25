@@ -1047,6 +1047,8 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
           start: rowsStart,
           count: 14,
           named: rowsStart,
+          back: '↑',
+          scrolls: true,
           from: 0,
           weeks: [run(0), run(7)],
           months: [{ first: rowsStart, days: [...run(0), ...run(7)] }],
@@ -1537,6 +1539,10 @@ describe('every piece of text is sized by its own option', () => {
       'label-name in month-day-list-empty': ['event_font_size'],
       'span in month-day-list-empty': ['event_font_size'],
       'month-days-back in month-days-day': ['time_font_size'],
+      // The way back from weeks browsed to, its arrow and its words.
+      'month-return in month-beside': ['time_font_size'],
+      'span in month-return': ['time_font_size'],
+      'label-name in month-return': ['time_font_size'],
       'p in calendars-hidden': ['event_font_size'],
       'toolbar-button in calendars-hidden': ['--ha-font-size-m'],
       // A month day's list: the day named as the weekday names are, in the form shown and in

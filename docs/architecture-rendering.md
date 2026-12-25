@@ -94,7 +94,9 @@ the warning names a fault to fix.
   `month-track.ts` is the weeks' box, years of weeks of one height with 20 of them drawn, those out of view hidden from
   a screen reader (`veilWeeks`): a move sets
   its scroll position once, on a whole week, and slides the weeks there. It snaps by no CSS, since the
-  weeks drawn are exchanged under what the browser snapped to. `months-held.ts` loads the months
+  weeks drawn are exchanged under what the browser snapped to. A hand scrolls the box as the browser
+  does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading goes by the
+  first week in view, and the weeks go back to where they waited. `months-held.ts` loads the months
   beside the page as the pages they are, from the page store, follows them live, and drops them with
   the list. Two are asked for ahead of a reader, however fast, and the month
   rested on at once, with at most four others on their way. Each day is drawn from one load, so nothing two loads hold is drawn twice. The card draws

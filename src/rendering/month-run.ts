@@ -44,6 +44,10 @@ export interface RunView {
   readonly count: number;
   /** The 1st of the month being read, which the heading names and the others stand back from. */
   readonly named: Date;
+  /** Which way the day being read lies from the weeks in view, while those are browsed by hand. */
+  readonly back?: '↑' | '↓';
+  /** Whether the weeks can be: not on a card that turns no pages. */
+  readonly scrolls: boolean;
   /** The number of the first week drawn in the track, and the weeks from there. */
   readonly from: number;
   readonly weeks: ReadonlyArray<ReadonlyArray<RunDay>>;
@@ -74,6 +78,10 @@ export class MonthRun {
   private readonly _track = new MonthTrack(
     () => this._host.renderRoot().querySelector<HTMLElement>('.month-track'),
     WEEKS,
+    (week, rests) => {
+      this._browseTo(week, rests);
+      this._browsed(rests);
+    },
   );
   private readonly _held: MonthsHeld;
 
@@ -81,6 +89,9 @@ export class MonthRun {
   private _origin: { readonly by: string; readonly day: Date } | null = null;
   /** The first week in view, by its first day, so a new count of the weeks leaves it standing. */
   private _top: Date | null = null;
+  /** The first week in view while someone browses the weeks, which then wait where `_top` is. */
+  private _browse: Date | null = null;
+  private _back?: '↑' | '↓';
   /** The number of the first week drawn, and the month named by then. */
   private _from: number | null = null;
   private _named = 0;
@@ -91,7 +102,14 @@ export class MonthRun {
   private _page: { readonly start: Date; readonly days: number; readonly only: boolean } | null =
     null;
 
-  constructor(private readonly _host: MonthRunHost) {
+  /**
+   * @param _host - The card
+   * @param _browsed - Hears that a hand scrolled the weeks, and whether they rest
+   */
+  constructor(
+    private readonly _host: MonthRunHost,
+    private readonly _browsed: (rests: boolean) => void = () => {},
+  ) {
     this._held = new MonthsHeld(_host);
   }
 
@@ -116,7 +134,46 @@ export class MonthRun {
 
   /** The first day in view. */
   get runTop(): Date | null {
-    return this._top;
+    return this._browse ?? this._top;
+  }
+
+  /** The month of the first week in view, by its last day, while the weeks are browsed. */
+  get browsedMonth(): Date | null {
+    return this._browse && monthFrom(Dates.addDays(this._browse, 6));
+  }
+
+  private _browseTo(week: number, rests: boolean): void {
+    const day = this._weekStart(week);
+    this._browse = rests && day.getTime() === this._top?.getTime() ? null : day;
+    this.veilWeeks();
+  }
+
+  private _wayBack(): '↑' | '↓' | undefined {
+    if (!this._browse || !this._top) return undefined;
+    return this._browse > this._top ? '↑' : '↓';
+  }
+
+  /** Whether what is drawn is no longer right for the weeks browsed to. */
+  get browseDiffers(): boolean {
+    const named = this.browsedMonth?.getTime() ?? this._named;
+    return (
+      named !== this._named ||
+      this._wayBack() !== this._back ||
+      drawnFrom(this._from, this._number(this.runTop!), WEEKS) !== this._from
+    );
+  }
+
+  /** Brings the weeks back from where they were browsed to. */
+  endBrowse(): void {
+    if (!this._browse) return;
+    this._browse = null;
+    this._showWeek(this._number(this._top!));
+  }
+
+  /** Has the weeks stay where they were browsed to, as a day of theirs is chosen. */
+  standHere(): void {
+    this._top = this.runTop;
+    this._browse = null;
   }
 
   /**
@@ -126,6 +183,7 @@ export class MonthRun {
    */
   putMonth(day: Date): void {
     this._top = ViewConfig.monthRowsStart(monthFrom(day), this._host.cardFirstWeekday());
+    this._browse = null;
     this._reads = false;
   }
 
@@ -146,14 +204,17 @@ export class MonthRun {
       // The months on either side are asked for with the first scroll, before anything is drawn.
       if (this._page) this._hold(day, this._page, false);
     }
+    const browsed = this._browse !== null && !waits;
     if (!waits && this._top) {
+      this._browse = null;
       const top = this._number(this._top);
       const next = followWeek(top, this._number(day), this._number(was), WEEKS);
-      if (next !== top) this._showWeek(next);
+      if (next !== top || browsed) this._showWeek(next);
     }
     return (
+      browsed ||
       monthFrom(day).getTime() !== monthFrom(was).getTime() ||
-      drawnFrom(this._from, this._number(this._top ?? day), WEEKS) !== this._from
+      drawnFrom(this._from, this._number(this.runTop ?? day), WEEKS) !== this._from
     );
   }
 
@@ -161,13 +222,18 @@ export class MonthRun {
    * Brings a day's week into view with the least move, as the keyboard goes to it.
    *
    * @param day - The day
+   * @param browses - Whether it goes on past the day being read, which then has a way back
    */
-  showDay(day: Date): void {
+  showDay(day: Date, browses: boolean): void {
     if (!this._top) return;
-    const top = this._number(this._top);
+    const top = this._number(this.runTop!);
     const week = this._number(day);
     const next = Math.min(week, Math.max(top, week - WEEKS + 1));
-    if (next !== top) this._showWeek(next);
+    if (next === top) return;
+    if (browses) {
+      this._browseTo(next, true);
+      this._track.moveTo(next);
+    } else this._showWeek(next);
   }
 
   private _showWeek(number: number): void {
@@ -181,9 +247,9 @@ export class MonthRun {
    * that holds focus stays until focus has left it.
    */
   veilWeeks(): void {
-    if (!this._top || this._from === null) return;
+    if (!this.runTop || this._from === null) return;
     const held = this._host.focusedInCard()?.closest('.month-week');
-    const top = this._number(this._top) - this._from;
+    const top = this._number(this.runTop) - this._from;
     const weeks = this._host.renderRoot().querySelectorAll('.month-track .month-week');
     weeks.forEach((week, index) => {
       const veiled = (index < top || index >= top + WEEKS) && week !== held;
@@ -208,11 +274,13 @@ export class MonthRun {
     else if (!this._top) this.putMonth(day);
     this._page = { start: page.start, days: page.days.length, only: only !== undefined };
     if (ready) this._hold(day, this._page, rests);
-    const top = this._number(this._top!);
     // A count that starts over keeps the first week in view, whose first day may be another now.
-    this._top = this._weekStart(top);
+    this._top = this._weekStart(this._number(this._top!));
+    if (this._browse) this._browse = this._weekStart(this._number(this._browse));
+    const top = this._number(this.runTop!);
     // Another month draws every day anew, and so is when to draw weeks around those in view again.
-    const named = only ?? monthFrom(day);
+    const named = only ?? this.browsedMonth ?? monthFrom(day);
+    this._back = this._wayBack();
     this._from = only
       ? top
       : drawnFrom(named.getTime() === this._named ? this._from : null, top, WEEKS);
@@ -249,7 +317,7 @@ export class MonthRun {
     );
     if (only) {
       const months = [{ first: only, days: weeks.flat() }];
-      return { start: page.start, count: drawn * 7, named, from, weeks, months };
+      return { start: page.start, count: drawn * 7, named, scrolls: false, from, weeks, months };
     }
     const firstWeek = this._weekStart(from);
     const firstMonth = monthFrom(day, -1);
@@ -259,6 +327,8 @@ export class MonthRun {
       start,
       count: Math.max(...ends.map((end) => FormatUtils.getCalendarDayDiff(start, end))),
       named,
+      back: this._back,
+      scrolls: true,
       from,
       weeks,
       months: [-1, 0, 1].map((away) => {
@@ -284,7 +354,7 @@ export class MonthRun {
    * @param rests - Whether the reader rests
    */
   syncRun(day: Date, ready: boolean, rests: boolean): void {
-    if (this._top) this._track.syncTrack(this._number(this._top));
+    if (this.runTop) this._track.syncTrack(this._number(this.runTop));
     this.veilWeeks();
     if (ready && this._page && this._hold(day, this._page, rests)) this._host.requestUpdate();
   }
@@ -298,17 +368,22 @@ export class MonthRun {
     if (page.only) this._held.dropMonths();
     if (page.only || this._host.isInitialLoad()) return false;
     const at = FormatUtils.getCalendarDayDiff(page.start, day);
-    const wanted = [0, this._onward, -this._onward].filter((away) => {
-      const first = FormatUtils.getCalendarDayDiff(page.start, monthFrom(day, away));
-      const end = FormatUtils.getCalendarDayDiff(page.start, monthFrom(day, away + 1));
-      if (first >= 0 && end <= page.days) return false;
-      const near = away === 0 || (away < 0 ? at : page.days - 1 - at) <= FOLLOW.ahead;
-      return this._reads || near;
-    });
-    return this._held.holdMonths(
-      wanted.map((away) => monthFrom(day, away)),
-      rests && wanted[0] === 0,
-    );
+    const inPage = (first: Date): boolean =>
+      first >= page.start &&
+      FormatUtils.getCalendarDayDiff(page.start, monthFrom(first, 1)) <= page.days;
+    const read = [0, this._onward, -this._onward]
+      .filter(
+        (away) => this._reads || away === 0 || (away < 0 ? at : page.days - 1 - at) <= FOLLOW.ahead,
+      )
+      .map((away) => monthFrom(day, away));
+    // The months of weeks browsed to come first, the one that names them before the next.
+    const browsed = this.browsedMonth;
+    const seen = browsed ? [browsed, monthFrom(browsed, 1), monthFrom(browsed, -1)] : [];
+    const first = (browsed ?? read[0]).getTime();
+    const wanted = [
+      ...new Map([...seen, ...read].map((month) => [month.getTime(), month])).values(),
+    ].filter((month) => !inPage(month));
+    return this._held.holdMonths(wanted, rests && wanted[0]?.getTime() === first);
   }
 
   /** Hears that events may have changed (`MonthsHeld.heldMonthsChanged`). */
@@ -324,7 +399,7 @@ export class MonthRun {
   leaveRun(forgets = false): void {
     this._track.leaveTrack();
     this._held.dropMonths();
-    this._from = null;
+    this._from = this._browse = null;
     if (forgets) this._top = null;
   }
 }
