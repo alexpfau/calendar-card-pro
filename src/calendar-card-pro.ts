@@ -2170,7 +2170,7 @@ class CalendarCardPro extends LitElement {
       holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
       inPanelView: () => this.layout === 'panel',
-      emptiedDay: (day) => this._filterEmptied(day, this.effectiveConfig),
+      emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
       isBeingEdited: () => this._isBeingEdited,
@@ -12687,11 +12687,16 @@ class CalendarCardPro extends LitElement {
    *
    * @param day - The day, at local midnight
    * @param config - What decides the day's events, as its rows are listed
+   * @param loaded - The events of the load the day is drawn from, where that is not the card's own
    * @returns The words and the button, or undefined where the filter took nothing from the day
    */
-  private _filterEmptied(day: Date, config: Types.Config): TemplateResult | undefined {
+  private _filterEmptied(
+    day: Date,
+    config: Types.Config,
+    loaded: ReadonlyArray<Types.CalendarEventData> = this.events,
+  ): TemplateResult | undefined {
     if (this._calendarFilter.activeHiddenCalendars.size === 0) return undefined;
-    const events = this.events.filter((event) => !Visibility.entryHidden(event, this._visibility));
+    const events = loaded.filter((event) => !Visibility.entryHidden(event, this._visibility));
     const held = MonthDay.monthDayEvents(events, config, day, this.effectiveLanguage, this.hass);
     const text = held.length > 0 ? this._calendarFilter.emptiedText() : undefined;
     return text === undefined

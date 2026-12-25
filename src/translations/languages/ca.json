@@ -118,7 +118,6 @@
   "datePickerNext": "Següent",
   "datePickerCancel": "Cancel·la",
   "tapDate": "Toca una data per veure'n els esdeveniments",
-  "nextDay": "Següent: {day}",
   "backToMonth": "Torna al calendari",
   "dayList": "Dies",
   "endedCount": "d'ells acabats: {count}",

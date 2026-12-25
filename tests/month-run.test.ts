@@ -1,0 +1,733 @@
+/**
+ * A small month whose list beside it runs on without an end (backlog item 776): the months on either
+ * side are loaded as a reader comes near them, the weeks follow the day being read, and the page of the
+ * card goes along at rest.
+ *
+ * happy-dom lays nothing out, so the boxes are given here: a day of the list is 100 px, a week 100 px.
+ *
+ * Wednesday, November 18, 2026, 10:00 UTC; Mondays first. Names are invented.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CHORES } from './helpers/dock-month';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { memoryStorage } from './memory-storage';
+import type * as Types from '../src/config/types';
+import { weeksLack } from '../src/rendering/month';
+import * as EventUtils from '../src/utils/events';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+interface CardUnderTest extends HTMLElement {
+  setConfig(config: Record<string, unknown>): void;
+  hass: Types.Hass;
+  updateEvents(force?: boolean): Promise<void>;
+  refreshEvents(afterWrite?: number): Promise<void>;
+  requestUpdate(): void;
+  updateComplete: Promise<boolean>;
+  readonly _pages: { readonly pageShown: string | null };
+}
+
+const DAY = 86_400_000;
+let widths: Array<(width: number) => void> = [];
+/** What Home Assistant was asked for: the first day of each request, in order. */
+let asked: string[] = [];
+/** What every answer waits for. */
+let gate: Promise<void> | null = null;
+/** Whether Home Assistant answers a request at all. */
+let answers = true;
+/** The Home Assistant a card is given, where a test has one of its own. */
+let given: Types.Hass | undefined;
+/** How tall a day of the list is, by its date. */
+let dayPx: (day: string) => number = () => 100;
+let title = 'Swim';
+/** Whether the card is hidden, as on a tab turned away from, where nothing has a height. */
+let hidden = false;
+/** Answers a calendar's subscriptions, by the first day each asks for; refused while undefined. */
+let pushes: Map<string, (events: unknown[]) => void> | undefined;
+
+const eventsFrom = (start: number, end: number) =>
+  Array.from({ length: Math.round((end - start) / DAY) }, (_day, index) => {
+    const day = new Date(start + index * DAY).toISOString().slice(0, 10);
+    return {
+      summary: `${title} ${day}`,
+      start: { dateTime: `${day}T12:00:00Z` },
+      end: { dateTime: `${day}T13:00:00Z` },
+    };
+  });
+
+const hass = (): Types.Hass =>
+  ({
+    states: {
+      'calendar.anna': {
+        entity_id: 'calendar.anna',
+        state: 'off',
+        attributes: { friendly_name: 'Anna' },
+      },
+      // With nothing on.
+      'calendar.ben': {
+        entity_id: 'calendar.ben',
+        state: 'off',
+        attributes: { friendly_name: 'Ben' },
+      },
+    },
+    language: 'en',
+    locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+    config: {},
+    themes: { darkMode: false },
+    connection: {
+      subscribeMessage: (
+        heard: (message: unknown) => void,
+        message: { type: string; start?: string; end?: string },
+      ) => {
+        if (!pushes || message.type !== 'calendar/event/subscribe') {
+          return Promise.reject({ code: 'unknown_command' });
+        }
+        const [start, end] = [message.start!, message.end!].map(Date.parse);
+        // Pushed as Home Assistant does, whose events are flat.
+        const push = (events: unknown[]) =>
+          heard({
+            events: (events as Array<{ start: { dateTime: string } }>).map((event) => ({
+              ...event,
+              start: event.start.dateTime,
+              end: (event as unknown as { end: { dateTime: string } }).end.dateTime,
+            })),
+          });
+        pushes.set(new Date(start).toISOString().slice(0, 10), push);
+        void Promise.resolve().then(() => push(eventsFrom(start, end)));
+        const key = new Date(start).toISOString().slice(0, 10);
+        return Promise.resolve(() => pushes?.delete(key));
+      },
+      subscribeEvents: () => Promise.resolve(() => {}),
+    },
+    localize: (key: string) => key,
+    callApi: async (_method: string, path: string) => {
+      if (path.includes('calendar.ben')) return [];
+      const params = new URL(path, 'http://ha').searchParams;
+      const [start, end] = ['start', 'end'].map((each) => Date.parse(params.get(each)!));
+      asked.push(new Date(start).toISOString().slice(0, 10));
+      await gate;
+      if (!answers) throw new Error('unreachable');
+      return eventsFrom(start, end);
+    },
+  }) as unknown as Types.Hass;
+
+const HEIGHTS: Array<[selector: string, px: number]> = [
+  ['ha-card', 800],
+  ['.content-container', 660],
+  ['.month-weekdays', 26],
+  ['.month-track', 600],
+  ['.month-week', 100],
+  ['.month-container', 626],
+  ['.month-days', 600],
+  ['.month-day-list-heading', 40],
+  ['[data-length]', 800],
+];
+const heightOf = (element: HTMLElement) =>
+  hidden
+    ? 0
+    : element.matches('.month-days-day')
+      ? dayPx(element.dataset.day!)
+      : (HEIGHTS.find(([selector]) => element.matches(selector))?.[1] ?? 0);
+
+const GIVEN = ['offsetHeight', 'offsetWidth', 'offsetTop', 'clientHeight'] as const;
+const originals = GIVEN.map(
+  (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const,
+);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
+  vi.stubGlobal('localStorage', memoryStorage());
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(heard: (entries: unknown[]) => void) {
+        widths.push((width) => heard([{ contentRect: { width } }]));
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+  EventUtils.clearPageStore();
+  widths = [];
+  asked = [];
+  gate = null;
+  answers = true;
+  given = undefined;
+  pushes = undefined;
+  dayPx = () => 100;
+  hidden = false;
+  title = 'Swim';
+  const define = (name: string, get: (this: HTMLElement) => number) =>
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
+  define('offsetHeight', function () {
+    return heightOf(this);
+  });
+  define('clientHeight', function () {
+    return heightOf(this);
+  });
+  define('offsetWidth', function () {
+    return heightOf(this) > 0 ? 300 : 0;
+  });
+  define('offsetTop', function () {
+    if (!this.matches('.month-days-day')) return 0;
+    const box = this.closest<HTMLElement>('.month-days')!;
+    let top = parseFloat(box.style.getPropertyValue('--calendar-card-month-days-lead'));
+    for (const day of box.querySelectorAll<HTMLElement>('.month-days-day')) {
+      if (day === this) break;
+      top += hidden ? 0 : dayPx(day.dataset.day!);
+    }
+    return top;
+  });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const height = heightOf(this as HTMLElement);
+    return { top: 0, bottom: height, height, width: height > 0 ? 300 : 0, left: 0 } as DOMRect;
+  });
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  for (const [name, original] of originals) {
+    if (original) Object.defineProperty(HTMLElement.prototype, name, original);
+    else Reflect.deleteProperty(HTMLElement.prototype, name);
+  }
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const settle = async (card: CardUnderTest, after = 0) => {
+  await vi.advanceTimersByTimeAsync(after);
+  for (let turn = 0; turn < 4; turn += 1) {
+    await vi.advanceTimersByTimeAsync(0);
+    await card.updateComplete;
+  }
+};
+/** Long enough for a scroll to rest and the page to go along. */
+const REST = 450;
+
+const CONFIG = {
+  config_version: 8,
+  view: 'month',
+  first_day_of_week: 'monday',
+  toolbar: { show: true },
+  profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+};
+
+async function mount(
+  month: Record<string, unknown> = {},
+  width = 900,
+  rest: Record<string, unknown> = {},
+): Promise<CardUnderTest> {
+  const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+  card.setConfig({ ...CONFIG, month: { mode: 'day_list', ...month }, ...rest });
+  card.hass = given ?? hass();
+  document.body.appendChild(card);
+  await settle(card);
+  for (const heard of widths) heard(width);
+  await settle(card);
+  return card;
+}
+
+const $ = <T extends HTMLElement>(card: CardUnderTest, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector)!;
+const list = (card: CardUnderTest) => $(card, '.month-days');
+const dayOf = (card: CardUnderTest, day: string) => $(card, `.month-days-day[data-day="${day}"]`);
+const words = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
+const keyOf = (cell: Element) =>
+  new Date((cell as unknown as { calendarCardMonthCell: number }).calendarCardMonthCell)
+    .toISOString()
+    .slice(0, 10);
+const cells = (card: CardUnderTest, selector = '.month-day') => [
+  ...card.shadowRoot!.querySelectorAll<HTMLElement>(`.month-track ${selector}`),
+];
+const cellOf = (card: CardUnderTest, day: string) =>
+  cells(card).find((cell) => keyOf(cell) === day)!;
+
+/** What a reader sees: the month named, the day marked, and the first day of the weeks in view. */
+const seen = (card: CardUnderTest) => {
+  const from = Number(
+    $(card, '.month-track-weeks').style.getPropertyValue('--calendar-card-month-from'),
+  );
+  const row = $(card, '.month-track').scrollTop / 100 - from;
+  return [
+    words($(card, '.toolbar-month-text')),
+    cells(card, '.month-selected').map(keyOf).join(),
+    keyOf(cells(card)[row * 7]),
+  ];
+};
+
+/** A reader's scroll to a day, or a way into it, which the card hears. */
+const scroll = (card: CardUnderTest, day: string, into = 0) => {
+  list(card).scrollTop = dayOf(card, day).offsetTop + into;
+  list(card).dispatchEvent(new Event('scroll'));
+};
+/** Reads day after day, as a slow scroll does. */
+const read = async (card: CardUnderTest, from: string, to: string) => {
+  const step = from < to ? DAY : -DAY;
+  for (let at = Date.parse(from); at !== Date.parse(to) + step; at += step) {
+    scroll(card, new Date(at).toISOString().slice(0, 10));
+    await settle(card, 16);
+  }
+};
+const press = async (card: CardUnderTest, day: string) => {
+  const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+  const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+  const cell = cellOf(card, day);
+  cell.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  cell.dispatchEvent(new PointerEvent('pointerup', pointer));
+  cell.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+  await settle(card);
+};
+const turn = async (card: CardUnderTest, to: 'previous' | 'home' | 'next', after = REST) => {
+  const at = { previous: 0, home: 1, next: 2 }[to];
+  card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation-segment')[at].click();
+  await settle(card, after);
+};
+const key = async (card: CardUnderTest, name: string) => {
+  (card.shadowRoot!.activeElement as HTMLElement).dispatchEvent(
+    new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true, cancelable: true }),
+  );
+  await settle(card);
+};
+
+describe('a list read on past the month', () => {
+  it('takes the month along a week at a time, and names the month of the day read', async () => {
+    const card = await mount();
+    expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-10-26']);
+    await read(card, '2026-11-19', '2026-11-22');
+    // The fourth week stands still, and past it each week read moves the month by one.
+    expect(seen(card)).toEqual(['November 2026', '2026-11-22', '2026-10-26']);
+    await read(card, '2026-11-23', '2026-11-30');
+    expect(seen(card)).toEqual(['November 2026', '2026-11-30', '2026-11-09']);
+    await read(card, '2026-12-01', '2026-12-07');
+    expect(seen(card)).toEqual(['December 2026', '2026-12-07', '2026-11-16']);
+    expect($(card, '.month-container').getAttribute('aria-label')).toBe('December 2026');
+    // The days of every other month stand back from it.
+    const back = cells(card, '.other-month').map((cell) => keyOf(cell).slice(0, 7));
+    expect(back).toHaveLength(cells(card).length - 31);
+    expect(back).not.toContain('2026-12');
+  });
+
+  it('asks for a month once, as the page it is, and for no more as the page goes along', async () => {
+    const card = await mount();
+    // Twelve days from the end of what the page holds, nobody having scrolled.
+    expect(asked).toEqual(['2026-10-26']);
+    scroll(card, '2026-11-19');
+    await settle(card);
+    expect(asked).toEqual(['2026-10-26', '2026-09-28', '2026-11-30']);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Swim 2026-12-20');
+
+    await read(card, '2026-11-20', '2026-12-04');
+    expect(card._pages.pageShown).toBeNull();
+    await settle(card, REST);
+    expect(card._pages.pageShown).toBe('2026-12-01');
+    // January, which December has beside it now.
+    expect(asked).toEqual(['2026-10-26', '2026-09-28', '2026-11-30', '2026-12-28']);
+    expect(seen(card)).toEqual(['December 2026', '2026-12-04', '2026-11-09']);
+    await turn(card, 'next');
+    expect(seen(card)[0]).toBe('January 2027');
+    expect(asked).toHaveLength(4);
+  });
+
+  it('holds the next month near the end of its own, though nobody has scrolled', async () => {
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+    await mount();
+    expect(asked).toEqual(['2026-10-26', '2026-11-30']);
+
+    // As well where its own events were at hand, and nothing draws the card again.
+    document.body.replaceChildren();
+    localStorage.clear();
+    asked = [];
+    EventUtils.clearPageStore();
+    const first = await mount({ scroll: 'off' });
+    expect(asked).toEqual(['2026-10-26']);
+    first.remove();
+    widths = [];
+    await mount();
+    expect(asked).toEqual(['2026-10-26', '2026-11-30']);
+  });
+
+  it('never says a day is free before its month has come, and stays with the reader as it does', async () => {
+    const card = await mount();
+    let answer = () => {};
+    gate = new Promise((resolve) => (answer = resolve));
+    scroll(card, '2026-11-19');
+    await settle(card);
+    expect(
+      words(dayOf(card, '2026-10-20').querySelector('.month-day-list-rows, .month-day-list')),
+    ).not.toContain('No events');
+    expect(words(dayOf(card, '2026-10-20'))).toContain('Loading calendar events...');
+    expect(cellOf(card, '2026-10-20').getAttribute('aria-label')).toBe('Tuesday, October 20, 2026');
+    // Eleven days up, past what the page holds, two thirds into a day still to come.
+    scroll(card, '2026-10-20', 60);
+    await settle(card, REST);
+    // Its month isn't here, so the page waits.
+    expect(card._pages.pageShown).toBeNull();
+    const at = list(card).scrollTop;
+    const below = dayOf(card, '2026-10-21').offsetTop - at;
+    dayPx = (day) => (day < '2026-10-26' ? 250 : 100);
+    answer();
+    await settle(card, REST);
+    expect(words(dayOf(card, '2026-10-20'))).toContain('Swim 2026-10-20');
+    // What stood under the reader stands there still, and nothing was scrolled for it.
+    expect(dayOf(card, '2026-10-21').offsetTop - list(card).scrollTop).toBe(below);
+    expect(list(card).scrollTop).toBe(at);
+    expect(card._pages.pageShown).toBe('2026-10-01');
+  });
+});
+
+it('slides the heading the way the reader goes, and leaves out the number of the week it opens on', async () => {
+  const slides: string[] = [];
+  const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+  Element.prototype.animate = function (this: Element, frames: unknown) {
+    if (this.matches('.toolbar-month-text')) {
+      slides.push((frames as [{ transform: string }])[0].transform);
+    }
+    return { cancel: () => {} } as Animation;
+  };
+  const card = await mount({}, 900, {
+    show_week_numbers: 'iso',
+    show_current_week_number: false,
+  });
+  const numbers = () =>
+    [...card.shadowRoot!.querySelectorAll('.month-track .month-week')]
+      .filter((week) => !words(week.querySelector('.month-week-number')))
+      .map((week) => keyOf(week.querySelector('.month-day')!));
+  expect(numbers()).toEqual(['2026-10-26']);
+  scroll(card, '2026-11-19');
+  await settle(card);
+  expect(slides).toEqual([]);
+  scroll(card, '2026-12-01');
+  await settle(card);
+  scroll(card, '2026-11-30');
+  await settle(card);
+  expect(slides).toEqual(['translateY(0.8em)', 'translateY(-0.8em)']);
+  expect(numbers()).toEqual(['2026-10-26']);
+  if (animate) Object.defineProperty(Element.prototype, 'animate', animate);
+  else Reflect.deleteProperty(Element.prototype, 'animate');
+});
+
+describe('the month after it was sent somewhere', () => {
+  it('has its 1st on top, and moves nothing with the first scroll', async () => {
+    const card = await mount();
+    await turn(card, 'next');
+    expect(seen(card)).toEqual(['December 2026', '2026-12-01', '2026-11-30']);
+    await read(card, '2026-12-01', '2026-12-06');
+    expect(seen(card)).toEqual(['December 2026', '2026-12-06', '2026-11-30']);
+    // Back over its start, two weeks at a time until the week read is among the middle ones.
+    await read(card, '2026-12-05', '2026-11-29');
+    expect(seen(card)[2]).toBe('2026-11-16');
+    await read(card, '2026-11-28', '2026-11-22');
+    expect(seen(card)[2]).toBe('2026-11-02');
+  });
+
+  it('comes home from anywhere in its own month, and back from the next before the page went along', async () => {
+    const card = await mount();
+    await read(card, '2026-11-19', '2026-11-29');
+    await settle(card, REST);
+    await turn(card, 'home');
+    expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-10-26']);
+
+    await read(card, '2026-11-19', '2026-12-02');
+    expect(card._pages.pageShown).toBeNull();
+    await turn(card, 'previous');
+    expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-10-26']);
+  });
+
+  it('never moves under a press, not even on another month’s day', async () => {
+    const card = await mount();
+    await press(card, '2026-12-05');
+    expect(seen(card)).toEqual(['December 2026', '2026-12-05', '2026-10-26']);
+    expect(list(card).scrollTop).toBe(dayOf(card, '2026-12-05').offsetTop);
+    await settle(card, REST);
+    expect(card._pages.pageShown).toBe('2026-12-01');
+    expect(seen(card)).toEqual(['December 2026', '2026-12-05', '2026-10-26']);
+    // Read on from there it follows, two weeks for the first and one for the next.
+    await read(card, '2026-12-06', '2026-12-07');
+    expect(seen(card)[2]).toBe('2026-11-09');
+  });
+});
+
+describe('the keyboard in the weeks', () => {
+  it('goes on past those in view, which follow it, and back to the day read', async () => {
+    const card = await mount();
+    cellOf(card, '2026-11-18').focus();
+    // The browser would scroll the weeks' box to the day, off its whole weeks.
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    for (let week = 0; week < 5; week += 1) await key(card, 'ArrowDown');
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-12-23');
+    expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-11-16']);
+    expect(focus.mock.calls.every(([options]) => options?.preventScroll)).toBe(true);
+    await key(card, 'Escape');
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-11-18');
+  });
+
+  it('holds the weeks where they are while it is on one of their days', async () => {
+    const card = await mount();
+    const cell = cellOf(card, '2026-11-18');
+    cell.focus();
+    const matches = cell.matches.bind(cell);
+    vi.spyOn(cell, 'matches').mockImplementation(
+      (selector) => selector === ':focus-visible' || matches(selector),
+    );
+    await read(card, '2026-11-19', '2026-12-10');
+    expect(seen(card).slice(1)).toEqual(['2026-12-10', '2026-10-26']);
+    cell.blur();
+    await read(card, '2026-12-11', '2026-12-14');
+    expect(seen(card).slice(1)).toEqual(['2026-12-14', '2026-11-23']);
+  });
+});
+
+describe('a month held beside the page', () => {
+  it('is asked for again past the cache by a refresh, and drawn anew', async () => {
+    const card = await mount();
+    scroll(card, '2026-11-19');
+    await settle(card);
+    title = 'Piano';
+    asked = [];
+    await card.refreshEvents();
+    await settle(card);
+    expect(asked.sort()).toEqual(['2026-09-28', '2026-10-26', '2026-11-30']);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Piano 2026-12-20');
+
+    // A month further on, those around that one, and no longer October.
+    scroll(card, '2026-12-02');
+    await settle(card, REST);
+    asked = [];
+    await card.refreshEvents();
+    await settle(card);
+    expect(asked.sort()).toEqual(['2026-10-26', '2026-11-30', '2026-12-28']);
+  });
+
+  it('lists its to-dos among its events, in the weeks as well', async () => {
+    const fake = fakeTodoHass({ lists: { [CHORES]: '1' } });
+    const base = hass();
+    given = { ...base, ...fake.hass, states: { ...base.states, ...fake.hass.states } };
+    given = { ...given, locale: base.locale, language: 'en', callApi: base.callApi };
+    const card = await mount({}, 900, {
+      profiles: [{ ...CONFIG.profiles[0], todo_lists: [CHORES] }],
+    });
+    fake.push(CHORES, [pushed('1', 'Buy milk', { due: '2026-12-20' })]);
+    scroll(card, '2026-11-19');
+    await settle(card, REST);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Buy milk');
+    // November's last week in view and those drawn after it hold the 20th of December.
+    expect(cellOf(card, '2026-12-20').getAttribute('aria-label')).toContain('1 to-do');
+  });
+
+  it('dims what is over by now', async () => {
+    // February begins on a Monday, so its page holds no day of January, whose list is its own then.
+    vi.setSystemTime(new Date('2027-01-18T12:58:00Z'));
+    const card = await mount();
+    scroll(card, '2027-02-01');
+    await settle(card, REST);
+    const over = () => dayOf(card, '2027-01-18').querySelector('.past-event') !== null;
+    expect(over()).toBe(false);
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    card.requestUpdate();
+    await settle(card);
+    expect(over()).toBe(true);
+  });
+
+  it('says nothing of its days where it could not be loaded, and keeps what it has', async () => {
+    const card = await mount();
+    answers = false;
+    scroll(card, '2026-11-19');
+    await settle(card, REST);
+    expect(words(dayOf(card, '2026-12-20'))).not.toContain('No events');
+
+    answers = true;
+    await card.refreshEvents();
+    await settle(card, REST);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Swim 2026-12-20');
+    answers = false;
+    await card.refreshEvents();
+    await settle(card, REST);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Swim 2026-12-20');
+  });
+
+  it('leaves out what the calendar filter hides', async () => {
+    const card = await mount({}, 900, {
+      toolbar: { show: true, legend: 'menu' },
+      profiles: [
+        { ...CONFIG.profiles[0], hidden_by_default: true },
+        { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+      ],
+    });
+    scroll(card, '2026-11-19');
+    await settle(card);
+    expect(words(dayOf(card, '2026-12-20'))).not.toContain('Swim');
+    dayOf(card, '2026-12-20').querySelector<HTMLElement>('.calendars-hidden-show')!.click();
+    await settle(card);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Swim 2026-12-20');
+  });
+
+  it('is loaded for the weeks as they begin by now', async () => {
+    const card = await mount({}, 900, { first_day_of_week: 'system' });
+    scroll(card, '2026-11-19');
+    await settle(card);
+    asked = [];
+    card.hass = {
+      ...hass(),
+      locale: { language: 'en', first_weekday: 'sunday', time_format: '24' },
+    } as unknown as Types.Hass;
+    await settle(card, REST);
+    // The first day in view stays there, in a week that begins the day before.
+    expect(seen(card)).toEqual(['November 2026', '2026-11-19', '2026-10-25']);
+    scroll(card, '2026-11-20');
+    await settle(card, REST);
+    expect(asked.sort()).toEqual(['2026-09-27', '2026-11-01', '2026-11-29']);
+  });
+
+  it('follows its calendars live, as the page does', async () => {
+    pushes = new Map();
+    const card = await mount();
+    scroll(card, '2026-11-19');
+    await settle(card, REST);
+    expect([...pushes.keys()].sort()).toEqual(['2026-09-28', '2026-10-26', '2026-11-30']);
+    title = 'Piano';
+    pushes.get('2026-11-30')!(eventsFrom(Date.UTC(2026, 10, 30), Date.UTC(2027, 0, 11)));
+    await settle(card, REST);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Piano 2026-12-20');
+    expect(words(dayOf(card, '2026-11-20'))).toContain('Swim 2026-11-20');
+    // Long after the load that began them, too.
+    await settle(card, 10 * 60_000);
+    title = 'Choir';
+    pushes.get('2026-11-30')!(eventsFrom(Date.UTC(2026, 10, 30), Date.UTC(2027, 0, 11)));
+    await settle(card, REST);
+    expect(words(dayOf(card, '2026-12-20'))).toContain('Choir 2026-12-20');
+    // The subscriptions answer, not a request.
+    expect(asked).toEqual([]);
+    // And end as the list goes.
+    for (const heard of widths) heard(500);
+    await settle(card, 10_000);
+    expect([...pushes.keys()]).toEqual(['2026-10-26']);
+  });
+
+  it('is let go once the list goes, and asked for by no card without one that runs on', async () => {
+    const card = await mount();
+    scroll(card, '2026-11-19');
+    await settle(card);
+    for (const heard of widths) heard(500);
+    await settle(card, REST);
+    asked = [];
+    await card.refreshEvents();
+    expect(asked).toEqual(['2026-10-26']);
+
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+    for (const [month, width] of [
+      [{ scroll: 'off' }, 900],
+      [{}, 500],
+      [{ mode: 'full_month' }, 900],
+    ] as const) {
+      document.body.replaceChildren();
+      widths = [];
+      EventUtils.clearPageStore();
+      localStorage.clear();
+      asked = [];
+      await mount(month, width);
+      expect(asked).toEqual(['2026-10-26']);
+    }
+  });
+});
+
+it('lists the day read where the card turns narrow, though its page did not hold it yet', async () => {
+  const card = await mount();
+  await read(card, '2026-11-19', '2026-12-09');
+  for (const heard of widths) heard(500);
+  await settle(card, REST);
+  expect($(card, '.month-beside')).toBeNull();
+  expect(words($(card, '.month-day-list-name'))).toBe('Wednesday, December 9, 2026');
+});
+
+it('stands where it was left once a hidden card shows again, or where it was sent meanwhile', async () => {
+  const card = await mount();
+  await read(card, '2026-11-19', '2026-11-27');
+  scroll(card, '2026-11-27', 30);
+  await settle(card, REST);
+  const hide = async (now: boolean) => {
+    hidden = now;
+    // A browser may leave both boxes at their start, and says so of the list.
+    if (now) {
+      list(card).scrollTop = $(card, '.month-track').scrollTop = 0;
+      list(card).dispatchEvent(new Event('scroll'));
+    }
+    for (const heard of widths) heard(900);
+    await settle(card, REST);
+  };
+  const into = (day: string) => list(card).scrollTop - dayOf(card, day).offsetTop;
+  const was = seen(card);
+  await hide(true);
+  await hide(false);
+  expect(seen(card)).toEqual(was);
+  expect(into('2026-11-27')).toBe(30);
+
+  await hide(true);
+  await turn(card, 'next');
+  await hide(false);
+  expect(seen(card)).toEqual(['December 2026', '2026-12-01', '2026-11-30']);
+  expect(into('2026-12-01')).toBe(0);
+});
+
+it('asks of its height what the weeks need, not what they were given in a taller card', () => {
+  const box = document.createElement('div');
+  box.className = 'month-track';
+  box.innerHTML = '<div class="month-track-weeks"><div class="month-week"></div></div>';
+  const week = box.querySelector<HTMLElement>('.month-week')!;
+  let needs = 72;
+  const given = () =>
+    week.parentElement!.style.getPropertyValue('--calendar-card-month-week-px') === '0px' ? 0 : 79;
+  // Its rule is a pixel of it.
+  for (const [name, more] of [
+    ['scrollHeight', 0],
+    ['clientHeight', 0],
+    ['offsetHeight', 1],
+  ] as const) {
+    Object.defineProperty(week, name, { get: () => Math.max(needs, given()) + more });
+  }
+  Object.defineProperty(box, 'clientHeight', { get: () => 448 });
+  expect(weeksLack(box)).toBeLessThanOrEqual(0);
+  needs = 90;
+  expect(weeksLack(box)).toBe(91 * 6 - 448);
+  expect(given()).toBe(79);
+});
+
+it('changes at most four times a second for a viewer who asked for less motion', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  const card = await mount();
+  const tops = new Set<string>();
+  // Six weeks in under half a second.
+  for (let day = 19; day <= 60; day += 1) {
+    scroll(card, new Date(Date.UTC(2026, 10, day)).toISOString().slice(0, 10));
+    await vi.advanceTimersByTimeAsync(10);
+    await card.updateComplete;
+    tops.add(String($(card, '.month-track').scrollTop));
+  }
+  expect(tops.size).toBeLessThanOrEqual(3);
+  await settle(card, REST);
+  expect(seen(card).slice(1)).toEqual(['2026-12-30', '2026-12-07']);
+});

@@ -273,6 +273,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   216: ['cc206bcb281312ac'],
   // The calendar on screen can be a year (backlog item 777).
   217: ['8f49da7c76313f7c'],
+  // Without the line at the end of the Day List, which has none now (backlog item 776).
+  218: ['73a33ced8c849766'],
 };
 
 describe('the kit version', () => {

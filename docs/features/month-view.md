@@ -496,7 +496,7 @@ limit.
 ### The List Beside the Month
 
 With `month → mode: day_list` on a card about 600 pixels wide or more, the list stands beside the
-small month and runs through all six weeks it shows:
+small month and goes on day after day, as far as you scroll, with the month following it:
 
 ```yaml
 view: month
@@ -504,22 +504,24 @@ month:
   mode: day_list
 ```
 
-- **Scroll the list** and the month marks the day you are reading, whose name stays at the top.
-- **Tap a date** and the list goes to that day.
+- **Scroll the list** and the month marks the day you are reading, whose name stays at the top. As
+  you read on, the month moves up a week at a time, so that day stays near its middle, and its
+  heading names the month the day is in.
+- **Tap a date** and the list goes to that day. The month stays where it is.
 - **Tap a day's name** in the list to [open the day](/features/actions#opening-a-day) inside the card.
-- **At its end**, "Next: Monday, January 11" turns to the next month and goes on from there. The
-  arrows, a sideways swipe and the home button turn the month as ever, and the list goes along.
+- **Turn the month** with the arrows, a sideways swipe or the home button, and the list goes along.
 
 `month → scroll` says whether the list runs on:
 
-| Option           | Type   | Default | Description                                                                                                                                                              |
-| ---------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `month → scroll` | string | `auto`  | `auto`: through every day, on a card tall enough. `on`: a little lower too, as long as all six weeks fit. `off`: one day at a time, the one you choose, beside the month |
+| Option           | Type   | Default | Description                                                                                                                                                                         |
+| ---------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month → scroll` | string | `auto`  | `auto`: day after day without an end, on a card tall enough. `on`: a little lower too, as long as all six weeks fit. `off`: one day at a time, the one you choose, beside the month |
 
 In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's Which Events.
 
 The card is at most as tall as the screen then, unless you write a `card_height`, so the list scrolls
-inside it.
+inside it. Other months are loaded as you come near them; until their events are there, a day shows
+"…". Where your device is set to reduce motion, the month changes without sliding.
 
 ::: details When the List Goes Under the Month
 

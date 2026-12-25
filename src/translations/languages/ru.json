@@ -118,7 +118,6 @@
   "datePickerNext": "Вперёд",
   "datePickerCancel": "Отмена",
   "tapDate": "Нажмите на дату, чтобы увидеть её события",
-  "nextDay": "Далее: {day}",
   "backToMonth": "Назад к календарю",
   "dayList": "Дни",
   "endedCount": "из них завершено: {count}",

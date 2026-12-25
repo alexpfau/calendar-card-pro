@@ -123,7 +123,6 @@
   "datePickerNext": "下一個",
   "datePickerCancel": "取消",
   "tapDate": "點一下日期即可查看活動",
-  "nextDay": "下一天：{day}",
   "backToMonth": "返回行事曆",
   "dayList": "日期",
   "endedCount": "其中{count}個已結束",

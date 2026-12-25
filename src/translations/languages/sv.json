@@ -110,7 +110,6 @@
   "datePickerNext": "Nästa",
   "datePickerCancel": "Avbryt",
   "tapDate": "Tryck på ett datum för att se dess händelser",
-  "nextDay": "Nästa: {day}",
   "backToMonth": "Tillbaka till kalendern",
   "dayList": "Dagar",
   "endedCount": "varav avslutade: {count}",

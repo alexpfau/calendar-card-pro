@@ -676,6 +676,7 @@ export class PagesController {
     const from = this.pageRange(this.pageRequested);
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
       const month = this._month.namedMonth ?? Paging.majorityMonth(from);
+      this._month.leaveReading();
       this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
       return;
     }
@@ -968,13 +969,7 @@ export class PagesController {
   dateInView(now: Date = new Date()): Date | null {
     const page = this.pageRequested;
     if (this._host.effectiveView() === 'month') {
-      const selected = MonthDay.selectionOnPage(
-        this._month.monthSelection,
-        page,
-        this._month.monthRowsStart(page, now),
-        now,
-        this._month.monthPageDays,
-      );
+      const selected = this._month.selectedDayOn(page, now);
       if (selected !== null) return selected;
       return page === null ? null : this._month.monthOwnDay(page, now);
     }
