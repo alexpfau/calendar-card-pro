@@ -129,12 +129,12 @@ export function layOutColumns(): () => void {
     }
     if (element.matches('.todo-entry-date')) return rect(0, 0, entryWidth, 24);
     if (!header) return real.call(element);
-    if (element.matches('.column-date-content > .weekday')) return along(0, weekdayWidth, 0, 16);
-    if (element.matches('.column-date-content > .day')) return along(0, dayWidth, 20, 25);
-    if (element.matches('.column-date-content > .month')) {
+    if (element.matches('.column-date-content .weekday')) return along(0, weekdayWidth, 0, 16);
+    if (element.matches('.column-date-content .day')) return along(0, dayWidth, 20, 25);
+    if (element.matches('.column-date-content .month')) {
       return along(dayWidth + GAP, MONTH_WIDTH, monthTop, 12);
     }
-    if (element.matches('.column-date-content > .weather')) {
+    if (element.matches('.column-date-content .weather')) {
       const start = dayWidth + GAP + MONTH_WIDTH + GAP;
       const room = columnWidth - lineLead - lineEndInset - start;
       // An empty one has no size, as a browser draws an empty grid item.
@@ -164,7 +164,7 @@ export function layOutColumns(): () => void {
     this: Range,
   ) {
     const element = this.commonAncestorContainer;
-    return element instanceof HTMLElement && element.matches('.column-date-content > .weekday')
+    return element instanceof HTMLElement && element.matches('.column-date-content .weekday')
       ? element.getBoundingClientRect()
       : rangeRect.call(this);
   });
