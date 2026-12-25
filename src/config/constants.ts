@@ -375,15 +375,15 @@ export const UI = {
 
   /**
    * Card width, in CSS pixels, from which the view switcher names its entries in words rather than
-   * pictograms, with no command beside it in the action row: 3px more than "Agenda", "Grid" and
-   * "Month" need in English, from the switcher's padding, its segments' and the row's inset and
-   * gaps, which `stylesheet.test.ts` reconciles. German needs 291px, Italian 306px and Slovak 335px.
+   * pictograms, with no command beside it in the action row: 3px more than "Agenda", "Grid",
+   * "Month" and "Year" need in English, from the switcher's padding, its segments' and the row's inset and
+   * gaps, which `stylesheet.test.ts` reconciles. German needs 348px, Italian 367px and Slovak 388px.
    * Measured in Roboto at the segment's 14px medium, in English, so the switcher shows its words
    * wherever they fit there: a language whose words do not fit draws them once, finds the row
    * overflowing and keeps the pictograms until the card is wider (`_syncToolbarLabelFit`), all
    * before anything is painted.
    */
-  TOOLBAR_SWITCHER_LABEL_MIN_WIDTH: 259,
+  TOOLBAR_SWITCHER_LABEL_MIN_WIDTH: 316,
 
   /**
    * Each entry's word in English, in CSS pixels at the segment's font, rounded up, and the padding
@@ -391,7 +391,7 @@ export const UI = {
    * shows its words from a narrower card by the segments it leaves out
    * (`utils/toolbar-fold.ts` › `switcherLabelWidth`).
    */
-  TOOLBAR_SWITCHER_WORD_WIDTH: { agenda: 49, time_grid: 26, month: 41 },
+  TOOLBAR_SWITCHER_WORD_WIDTH: { agenda: 49, time_grid: 26, month: 41, year: 29 },
   TOOLBAR_SWITCHER_SEGMENT_PADDING: 14,
 
   /**

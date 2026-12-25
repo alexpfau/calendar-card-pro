@@ -1649,5 +1649,6 @@
   "rules.field.color": "Krāsa",
   "rules.fold.offer": "Šie ieraksti ({count}) piešķir kalendāra {name} notikumiem etiķeti vai krāsu pēc to vārdiem. Apvienot noteikumos pārvērš tos vienā ierakstā ar noteikumu katram: visi notikumi tiek zīmēti kā tagad, un kalendāra {name} virsraksts un filtra punkts pēc tam rāda tā paša izskatu.",
   "rules.fold.button": "Apvienot noteikumos",
-  "rules.fold.done": "{name} apvienots noteikumos"
+  "rules.fold.done": "{name} apvienots noteikumos",
+  "view.option.year.label": "Gads"
 }

@@ -55,7 +55,9 @@ export class PinnedBar {
 
   /** Fixes the bar while its place is above what scrolls and the page still under it, else lets go. */
   private _place = (): void => {
-    const { _bar: bar, _scroller: scroller } = this;
+    // Read one by one: a name destructured here keeps every class of the card from shortening it.
+    const bar = this._bar;
+    const scroller = this._scroller;
     const slot = bar?.parentElement;
     if (!bar || !scroller || !slot) return;
     const own = slot.ownerDocument;

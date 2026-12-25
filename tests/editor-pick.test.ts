@@ -358,7 +358,7 @@ describe('Pick From Preview', () => {
     expect(jump?.getAttribute('data-field')).toBe('card:toolbar.view_switcher_layouts');
     expect(
       editor.shadowRoot!.querySelectorAll('[data-composed="layouts"] input[type="checkbox"]'),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
     expect(said).toContain('Showing Card & Header › Toolbar.');
   });
 
