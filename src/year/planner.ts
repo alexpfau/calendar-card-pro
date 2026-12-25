@@ -236,13 +236,12 @@ function renderBar({ looks }: PlannerDraw, bar: PlacedBar, over: boolean, bottom
       after
         ? html`<span
             class=${over ? 'year-bar-title over' : 'year-bar-title'}
-            dir="auto"
             style=${styleMap({
               ...color,
               'inset-inline-start': px(x + width),
               'max-width': px(after.width),
             })}
-            >${after.text}</span
+            ><span class="year-title" dir="auto">${after.text}</span></span
           >`
         : nothing
     }`;

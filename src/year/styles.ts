@@ -193,8 +193,9 @@ export const yearStyles = css`
     outline: 1.5px solid var(--calendar-card-background-color, var(--card-background-color));
   }
 
-  .year-title,
-  .year-bar-title {
+  /* The box around a title is placed; the title in it runs the way its own words do. */
+  .year-title {
+    min-width: 0;
     overflow: hidden;
     font-size: var(--year-title);
     font-weight: 500;
@@ -233,8 +234,9 @@ export const yearStyles = css`
   }
 
   .year-items > .year-bar-title {
+    display: flex;
+    align-items: center;
     height: var(--year-bar);
-    line-height: var(--year-bar);
     margin-inline-start: calc(5px * var(--year-scale, 1));
     color: var(--primary-text-color);
   }
