@@ -567,8 +567,9 @@ export class DayHistory {
    */
   private _stepOver(forward = false): Promise<void> {
     if (this._step) return this._step.done;
-    const { under = [], at = NaN } = markOf(history.state) ?? {};
-    let steps = -1;
+    const { under = [], at = NaN, next } = markOf(history.state) ?? {};
+    // Full size gone with its day, as by a reload: its own entry, right under, too.
+    let steps = next && !this._frame?.deref()?.isConnected() ? -2 : -1;
     for (let each = under.length - 1; each >= 0; each -= 1) {
       const { id, at: place } = under[each];
       if (!isOurs(id) || this._isAlive(id)) break;
@@ -576,7 +577,7 @@ export class DayHistory {
       steps -= 1;
     }
     // The lowest of them, which Forward would come to first.
-    const lowest = steps === -1 ? markOf(history.state)?.id : under[under.length + steps + 1].id;
+    const lowest = (under[under.length + steps + 1] ?? markOf(history.state))?.id;
     if (forward && (pagesAhead() ?? 1) > 0) steps = 1;
     let resolve: () => void = () => {};
     const done = new Promise<void>((settle) => (resolve = settle));

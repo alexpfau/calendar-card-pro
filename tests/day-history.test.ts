@@ -658,6 +658,8 @@ describe('an opened day in the browser’s history', () => {
       const day = before.day();
       day.full = true;
       await day.press();
+      // Known to lie right under each other, whatever the browser says of its entries.
+      vi.stubGlobal('navigator', { userAgent: 'Version/26.0 Safari/605.1.15' });
       await load();
       await arrive();
       expect(history.index).toBe(1);
