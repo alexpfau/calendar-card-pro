@@ -1647,5 +1647,6 @@
   "rules.fold.offer": "Estas {count} entradas dan a los eventos de {name} una etiqueta o un color según sus palabras. Agrupar en reglas las convierte en una entrada con una regla cada una: cada evento se dibuja como ahora, y el encabezado y el punto del filtro de {name} muestran entonces su propio aspecto.",
   "rules.fold.button": "Agrupar en reglas",
   "rules.fold.done": "{name} agrupado en reglas",
-  "rules.kept": "La tarjeta no puede leer esta regla, así que se conserva tal como está escrita en YAML."
+  "rules.kept": "La tarjeta no puede leer esta regla, así que se conserva tal como está escrita en YAML.",
+  "view.option.year.label": "Año"
 }

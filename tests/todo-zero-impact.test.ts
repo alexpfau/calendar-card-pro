@@ -340,6 +340,12 @@
  *
  * An opened full size hears the page change under it (backlog item 772), one listener more in
  * `overlay-open`, taken away as it leaves the page. No card without a day open adds one.
+ *
+ * Year then joined what a switcher offers where its author wrote no list (backlog item 777): one
+ * segment more in every record that draws one, `reconfigured-from-a-list` by hand, one row more in
+ * its folded menu for that menu's observer, and, where the wider switcher leaves the row no room, the
+ * add button in the row's menu. In the editor it is one checkbox more under View Switcher offers. The
+ * variant whose list names To-dos writes it as v8's `views`, since a list in v7's words has no Year.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

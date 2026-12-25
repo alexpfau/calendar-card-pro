@@ -35,7 +35,7 @@ import {
   validateBlockWeather,
   validateColumnOverrides,
 } from '../view';
-import { VIEWS } from '../views';
+import { DRAWN_VIEWS, VIEWS } from '../views';
 
 type Names = ReadonlyArray<unknown>;
 
@@ -83,7 +83,8 @@ function reportLayout(layout: Layout, block: Raw, where: string): void {
       isDisplayOption({ layout, mode: each }, key));
   const check = (values: Raw, path: string, readers: typeof modes) => {
     const known = readers.map((each) => viewOf({ layout, mode: each })).find((view) => view);
-    if (known) validateBlockValues(values, VIEW_BLOCKS[known]!, path);
+    const options = known && VIEW_BLOCKS[known];
+    if (options) validateBlockValues(values, options, path);
     if (shared.includes('weather')) {
       validateBlockWeather(values.weather, `${path}.weather`);
     }
@@ -137,7 +138,11 @@ function reportLines(raw: Raw, prefix: string, isOld: boolean, hasLists: boolean
     );
   }
   const offers: ReadonlyArray<readonly [string, unknown[], Names]> = [
-    ['toolbar.view_switcher_layouts', unknownSwitcherViews(raw as unknown as Types.Config), VIEWS],
+    [
+      'toolbar.view_switcher_layouts',
+      unknownSwitcherViews(raw as unknown as Types.Config),
+      DRAWN_VIEWS,
+    ],
     [
       'views',
       Array.isArray(raw.views)

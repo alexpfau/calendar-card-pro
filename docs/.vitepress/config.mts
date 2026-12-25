@@ -124,6 +124,7 @@ const LAYOUTS = [
   { text: 'Columns', link: '/features/column-view' },
   { text: 'Grid', link: '/features/grid-view' },
   { text: 'Month', link: '/features/month-view' },
+  { text: 'Year', link: '/features/year-view' },
 ];
 const LAYOUTS_MATCH = `^(${LAYOUTS.map((page) => page.link).join('|')})$`;
 

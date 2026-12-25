@@ -20,6 +20,7 @@ import { CHIP_LABELS } from './chip-labels';
 import { type FieldId, parseFieldId } from './field-index';
 import { fullSizeToolbarConfig } from './full-size';
 import { GATES, type GateData, firstUnmet, needsText } from './gates';
+import { namesUnknownLayout, startsInYear } from './layout-lines';
 import { LEGEND_OFF } from './normalize';
 import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
@@ -28,6 +29,7 @@ import { resolveToolbar, switcherOffers } from '../../config/config';
 import { NO_TODOS, type TodoSetup, fullSizeReachable } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS, appliesToView } from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import { isConfigBlock } from '../../utils/helpers';
 
 export { CHIP_LABELS };
@@ -228,7 +230,7 @@ export interface LayoutChip {
 }
 
 /**
- * Layouts in Switcher's chips, one per layout in `VIEWS` order: pressed for each layout the
+ * Layouts in Switcher's chips, one per layout in `DRAWN_VIEWS` order: pressed for each layout the
  * switcher offers, the starting layout always among them. The starting layout's chip is kept
  * pressed, and while it has one other layout beside it so is that one's, so no press leaves a
  * switcher of one layout, which the card would not draw. Turning the switcher off is View
@@ -243,8 +245,8 @@ export function layoutChips(
   starting: Types.EffectiveView,
 ): LayoutChip[] {
   const on = (view: Types.EffectiveView): boolean => view === starting || offered.includes(view);
-  const others = VIEWS.filter((view) => view !== starting && on(view));
-  return VIEWS.map((view) => {
+  const others = DRAWN_VIEWS.filter((view) => view !== starting && on(view));
+  return DRAWN_VIEWS.map((view) => {
     const kept: LayoutKept | undefined =
       view === starting
         ? 'starting'
@@ -257,7 +259,7 @@ export function layoutChips(
 
 /**
  * The list a press on a layout's chip writes: the layouts offered with that one turned on or off,
- * the starting layout among them, in `VIEWS` order, so the stored list says everything the
+ * the starting layout among them, in `DRAWN_VIEWS` order, so the stored list says everything the
  * switcher offers and keeps offering it if the starting layout changes.
  *
  * @param offered - The layouts offered, as the field's form holds them
@@ -303,7 +305,7 @@ export function switcherAlone(
  * The list Layouts in Switcher writes beside a change of starting layout, where the list stored
  * would otherwise leave the switcher offering one layout, which the card does not draw. A list of
  * one layout other than the starting one offers two; starting in that layout, it offers one. The
- * layout left joins the list, in `VIEWS` order, so the switcher keeps offering what it offered.
+ * layout left joins the list, in `DRAWN_VIEWS` order, so the switcher keeps offering what it offered.
  *
  * Nothing is written where the switcher offered nothing before, or still offers two or more. With
  * no list stored, the switcher offers every layout, so the key is never written where it is absent.
@@ -321,11 +323,11 @@ export function layoutsKeptOnStart(
   if (switcherOffers({ ...config, view: from }).length === 0) return undefined;
   if (switcherOffers({ ...config, view: to }).length > 0) return undefined;
   const named = resolveToolbar(config).switcherViews;
-  return VIEWS.filter((view) => view === from || named.includes(view));
+  return DRAWN_VIEWS.filter((view) => view === from || named.includes(view));
 }
 
 /** Every entry Layouts in Switcher offers on a card with lists: the layouts, then To-dos. */
-export const SWITCHER_ENTRIES: ReadonlyArray<Types.SwitcherEntry> = [...VIEWS, 'todos'];
+export const SWITCHER_ENTRIES: ReadonlyArray<Types.SwitcherEntry> = [...DRAWN_VIEWS, 'todos'];
 
 /**
  * Layouts in Switcher on a card with lists (spec §18.5), as one switcher's state: the card's own,
@@ -334,7 +336,9 @@ export const SWITCHER_ENTRIES: ReadonlyArray<Types.SwitcherEntry> = [...VIEWS, '
 export interface SwitcherState {
   /** The list as the YAML writes it: its order, members the card cannot draw and an empty one kept. */
   readonly written?: ReadonlyArray<unknown>;
-  /** The layouts offered, in `VIEWS` order, the layout the card opens in among them. */
+  /** Whether the YAML's list also names what no checkbox stands for, which `written` leaves out. */
+  readonly namesUnknown: boolean;
+  /** The layouts offered, in `DRAWN_VIEWS` order, the layout the card opens in among them. */
   readonly layouts: ReadonlyArray<Types.EffectiveView>;
   /** Whether To-dos is offered. */
   readonly todos: boolean;
@@ -366,13 +370,13 @@ export interface EntryChip {
 export type SwitcherWrite = { readonly list: ReadonlyArray<unknown> } | { readonly remove: true };
 
 /**
- * The layouts a list names, in `VIEWS` order: every layout where none is written.
+ * The layouts a list names, in `DRAWN_VIEWS` order: every layout where none is written.
  *
  * @param written - The list as written
  * @returns The layouts
  */
 function namedLayouts(written: ReadonlyArray<unknown> | undefined): Types.EffectiveView[] {
-  return VIEWS.filter((view) => written === undefined || written.includes(view));
+  return DRAWN_VIEWS.filter((view) => written === undefined || written.includes(view));
 }
 
 /**
@@ -388,10 +392,15 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
   const written = setup.rawSwitcher;
   // `view: todos` names the first layout the list writes, whether or not the card starts on To-dos.
   const onTodos = setup.kind === 'mixed' && (config.view as string) === 'todos';
-  const layout = onTodos ? setup.returnLayout : VIEWS.includes(config.view) ? config.view : 'list';
+  const layout = onTodos
+    ? setup.returnLayout
+    : startsInYear(config as unknown as Record<string, unknown>)
+      ? 'year'
+      : (VIEWS.find((view) => view === config.view) ?? 'list');
   return {
     ...(written === undefined ? {} : { written }),
-    layouts: VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
+    namesUnknown: namesUnknownLayout(config as unknown as Record<string, unknown>),
+    layouts: DRAWN_VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
     todos: setup.kind === 'mixed' && setup.reachable,
     todosOption: setup.kind === 'mixed',
     starting: setup.startsOnTodos ? 'todos' : layout,
@@ -421,7 +430,8 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
   const reachable = fullSizeReachable(config, setup);
   return {
     ...(written === undefined ? {} : { written }),
-    layouts: VIEWS.filter((view) => view === opens || named.includes(view)),
+    namesUnknown: namesUnknownLayout(config as unknown as Record<string, unknown>, true),
+    layouts: DRAWN_VIEWS.filter((view) => view === opens || named.includes(view)),
     todos: mixed && (written === undefined ? reachable : written.includes('todos')),
     todosOption: mixed,
     starting: opens,
@@ -431,7 +441,7 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
 }
 
 /**
- * Layouts in Switcher's checkboxes on a card with lists, the layouts in `VIEWS` order and To-dos
+ * Layouts in Switcher's checkboxes on a card with lists, the layouts in `DRAWN_VIEWS` order and To-dos
  * last where the card has a calendar. The starting entry is kept checked, To-dos among them
  * under `view: todos`, and so is the one other layout beside it alone, as on a card without
  * lists. To-dos is kept only as the starting entry: unchecking it may leave one layout and no
@@ -442,7 +452,7 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
  * @returns The checkboxes
  */
 export function entryChips(state: SwitcherState): EntryChip[] {
-  const entries = state.todosOption ? SWITCHER_ENTRIES : VIEWS;
+  const entries = state.todosOption ? SWITCHER_ENTRIES : DRAWN_VIEWS;
   const on = (entry: Types.SwitcherEntry): boolean =>
     entry === state.starting ||
     (entry === 'todos' ? state.todos : state.layouts.includes(entry as Types.EffectiveView));
@@ -473,7 +483,7 @@ function entriesOnly(list: ReadonlyArray<unknown>): boolean {
  * What a press on one of Layouts in Switcher's checkboxes writes on a card with lists (spec
  * §18.5). A written list is edited in place: a checked entry is appended, an unchecked one removed
  * where it stands, and nothing is sorted, so members the card cannot draw stay too. A list the
- * editor writes where none was is the entries checked, in `VIEWS` order with To-dos last. A press
+ * editor writes where none was is the entries checked, in `DRAWN_VIEWS` order with To-dos last. A press
  * that leaves every checkbox checked drops the line, the starting entry counted though the list
  * leaves it out, where leaving the line out offers the same: a list holding nothing the card cannot
  * draw, a switcher that offers To-dos unwritten, and no `view: todos` returning to a layout other
@@ -500,7 +510,7 @@ export function pressEntry(
   const list = chip.pressed
     ? state.written.filter((member) => member !== entry)
     : [...state.written, entry];
-  const first = list.find((member) => VIEWS.includes(member as Types.EffectiveView));
+  const first = list.find((member) => DRAWN_VIEWS.includes(member as Types.EffectiveView));
   // Every entry checked after the press, the starting one among them though the list leaves it
   // out (the layout the card opens in, or To-dos under `view: todos`), so it is the checkboxes
   // that say whether the press checked the last one, not the members written.
@@ -511,6 +521,7 @@ export function pressEntry(
     state.unwrittenOffersTodos &&
     all &&
     entriesOnly(list) &&
+    !state.namesUnknown &&
     (!state.returnsToFirst || first === NO_TODOS.returnLayout)
   ) {
     return { remove: true };

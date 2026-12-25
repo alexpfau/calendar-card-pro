@@ -139,8 +139,8 @@ describe('what each mode reads', () => {
       for (const mode of modesOf(layout)) {
         const view = viewOf({ layout, mode });
         for (const key of displayOptions({ layout, mode })) {
-          // What nothing draws yet applies as its row says.
-          const applies = view === undefined || appliesToView(key, view);
+          // Year has no block of v7's, so its options apply as its row says.
+          const applies = view === 'year' || appliesToView(key, view!);
           expect(appliesToMode(key, { layout, mode })).toBe(applies);
         }
         for (const key of LAYOUTS[layout].modes[mode].own) {
@@ -277,7 +277,7 @@ describe('what opens, and what is offered', () => {
     const starts = todos.kind === 'todo-only' || todos.startsOnTodos ? 'todos' : merged.view;
     return [starts, merged.view, switcherEntries(merged, todos).join(' ')];
   };
-  const ALL = 'list column grid month';
+  const ALL = 'list column grid month year';
   it.each<[string, Raw, string[]]>([
     ['nothing', ANNA, ['list', 'list', ALL]],
     ['Agenda in Day Cards', { ...ANNA, agenda: { mode: 'day_cards' } }, ['column', 'column', ALL]],
@@ -292,10 +292,10 @@ describe('what opens, and what is offered', () => {
     [
       'a mode outside the modes',
       { ...ANNA, agenda: { mode: 'list', modes: ['day_cards', 'summary'] } },
-      ['column', 'column', 'list column grid month'],
+      ['column', 'column', ALL],
     ],
     ['an empty list', { ...ANNA, view: 'month', views: [] }, ['month', 'month', '']],
-    ['Year, which nothing draws yet', { ...ANNA, view: 'year' }, ['list', 'list', ALL]],
+    ['Year', { ...ANNA, view: 'year' }, ['year', 'year', ALL]],
     ['lists', LISTS, ['list', 'list', `${ALL} todos`]],
     [
       'lists, and To-dos left out',

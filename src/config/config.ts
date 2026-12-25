@@ -9,7 +9,7 @@ import * as Profiles from './profiles';
 import { simpleAgenda, twoDayGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
-import { VIEWS } from './views';
+import { DRAWN_VIEWS } from './views';
 import { isTodoListId } from '../todos/id';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
@@ -260,7 +260,7 @@ export const DEFAULT_CONFIG: Types.Config = {
     navigation: true,
     add_event: true,
     view_switcher: true,
-    view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+    view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
     mode_button: 'auto',
     reset: false,
     refresh: true,
@@ -499,7 +499,7 @@ export interface ResolvedToolbar {
   /** Whether the layout switcher is on: drawn while it offers two layouts that fit. */
   viewSwitcher: boolean;
   /**
-   * The layouts `view_switcher_layouts` names, in `VIEWS` order, each once: every layout by
+   * The layouts `view_switcher_layouts` names, in `DRAWN_VIEWS` order, each once: every layout by
    * default. The switcher offers these and the card's own `view` (`switcherOffers`).
    */
   switcherViews: ReadonlyArray<Types.EffectiveView>;
@@ -589,7 +589,7 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
 }
 
 /**
- * The layouts a `view_switcher_layouts` value names, in `VIEWS` order: for a list, its members
+ * The layouts a `view_switcher_layouts` value names, in `DRAWN_VIEWS` order: for a list, its members
  * that name a layout, each once, so an empty list names none. A value of any other kind reads as
  * the default.
  *
@@ -602,12 +602,12 @@ function resolveSwitcherViews(
   fallback: ReadonlyArray<Types.EffectiveView>,
 ): ReadonlyArray<Types.EffectiveView> {
   const named: ReadonlyArray<unknown> = Array.isArray(value) ? value : fallback;
-  return VIEWS.filter((view) => named.includes(view));
+  return DRAWN_VIEWS.filter((view) => named.includes(view));
 }
 
 /**
  * The layouts the toolbar's view switcher offers: the card's own `view` and those
- * `view_switcher_layouts` names, in `VIEWS` order, while the toolbar is shown with its switcher
+ * `view_switcher_layouts` names, in `DRAWN_VIEWS` order, while the toolbar is shown with its switcher
  * on and that comes to two or more. None otherwise, since a switcher of one layout is not drawn.
  * Whether each fits the card's width is the card's to decide.
  *
@@ -623,10 +623,16 @@ export function switcherOffers(
 ): ReadonlyArray<Types.EffectiveView> {
   const toolbar = resolveToolbar(config);
   if (!toolbar.show || !toolbar.viewSwitcher) return [];
-  const offered = VIEWS.filter(
-    (view) => view === config.view || toolbar.switcherViews.includes(view),
-  );
+  const offered = offeredViews(config, toolbar);
   return offered.length >= 2 ? offered : [];
+}
+
+/** The card's own `view` and the layouts its list names. */
+function offeredViews(
+  { view: own }: Readonly<Pick<Types.Config, 'view'>>,
+  { switcherViews }: ResolvedToolbar,
+): Types.EffectiveView[] {
+  return DRAWN_VIEWS.filter((view) => view === own || switcherViews.includes(view));
 }
 
 /**
@@ -648,10 +654,7 @@ export function switcherEntries(
   if (setup.kind !== 'mixed' || !setup.reachable) return switcherOffers(config);
   const toolbar = resolveToolbar(config);
   if (!toolbar.show || !toolbar.viewSwitcher) return [];
-  return [
-    ...VIEWS.filter((view) => view === config.view || toolbar.switcherViews.includes(view)),
-    'todos',
-  ];
+  return [...offeredViews(config, toolbar), 'todos'];
 }
 
 /**
@@ -700,7 +703,7 @@ export function unknownSwitcherViews(config: Readonly<Pick<Types.Config, 'toolba
     ? config.toolbar.view_switcher_layouts
     : undefined;
   return Array.isArray(list)
-    ? list.filter((member) => !VIEWS.includes(member as Types.EffectiveView))
+    ? list.filter((member) => !DRAWN_VIEWS.includes(member as Types.EffectiveView))
     : [];
 }
 

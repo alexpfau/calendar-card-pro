@@ -64,7 +64,7 @@ import {
   resolveMonthOption,
   resolveTimeGridOption,
 } from '../../config/view';
-import { VIEWS } from '../../config/views';
+import { DRAWN_VIEWS, VIEWS } from '../../config/views';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 import { canonicalJson } from '../../utils/view-choice';
 
@@ -101,8 +101,8 @@ type Path = ReadonlyArray<string>;
 const block = (value: unknown): Block => (isConfigBlock(value) ? value : {});
 const same = (a: unknown, b: unknown) => a === b || canonicalJson(a) === canonicalJson(b);
 const isEmpty = (value: unknown) => isConfigBlock(value) && Object.keys(value).length === 0;
-const isView = (value: unknown): value is Types.EffectiveView =>
-  VIEWS.includes(value as Types.EffectiveView);
+const isView = (value: unknown): value is Types.BlockView =>
+  VIEWS.includes(value as Types.BlockView);
 
 /**
  * The options List alone reads, which an older card wrote for every layout. No page but List's could
@@ -328,16 +328,33 @@ interface Surface {
 /** The layout a surface opens in, by its page, as the card reads it: undefined while unwritten. */
 function viewOfSurface({ own, drawn, full }: Surface): unknown {
   if (own.view === 'todos') return own.view;
-  const opens = openingView(drawn);
+  const view = openingView(drawn);
+  // No page shows Year, so a card that opens in it is edited as one that opens in List.
+  const opens = view === 'year' ? 'list' : view;
   return own.view === undefined && (full || opens === 'list') ? undefined : opens;
+}
+
+/**
+ * Whether the card, or full size, opens in Year. Its pages edit such a surface as one that opens in
+ * List ({@link viewOfSurface}), until somebody picks another layout there, but its switcher offers
+ * Year, so the checkboxes read the start here.
+ *
+ * @param config - The working form, as stored or merged with the defaults
+ * @param full - Whether full size is asked about
+ * @returns `true` where it does
+ */
+export function startsInYear(config: Raw, full = false): boolean {
+  const surface = full ? block(config.overlay) : config;
+  const own = only(block(surface[HELD]), LAYOUT_KEYS);
+  const drawn = full ? composed(only(block(config[HELD]), LAYOUT_KEYS), own) : own;
+  return (surface.view ?? 'list') === 'list' && openingView(drawn) === 'year';
 }
 
 const listOf = (value: unknown): ReadonlyArray<unknown> | undefined =>
   Array.isArray(value) ? (value as unknown[]) : undefined;
 
 /** The members of `views` a page has a checkbox for. */
-const isShown = (member: unknown): member is View =>
-  member !== 'year' && VIEW_NAMES.includes(member as View);
+const isShown = (member: unknown): member is View => VIEW_NAMES.includes(member as View);
 
 /**
  * The switcher's list as its checkboxes read it, in the author's order and the card's own names for
@@ -370,6 +387,19 @@ export function inheritedLayouts(held: unknown, overlay: unknown): string[] | un
   return switcherOf({ own: drawn, drawn, full: true }, false);
 }
 
+/**
+ * Whether the switcher's list, as written, names something that is no entry of it. Only its author
+ * knows what that was meant to be, so the list stays though every checkbox is checked.
+ *
+ * @param config - The working form, as stored or merged with the defaults
+ * @param full - Whether full size's list is asked about
+ * @returns `true` where it does
+ */
+export function namesUnknownLayout(config: Raw, full = false): boolean {
+  const held = block((full ? block(config.overlay) : config)[HELD]);
+  return listOf(held.views)?.some((member) => !isShown(member)) ?? false;
+}
+
 /** Whether To-dos is offered on a surface: a card that starts on it always offers it. */
 const offersTodos = (own: Raw) =>
   own.view === 'todos' || (listOf(own.views)?.includes('todos') ?? true);
@@ -386,7 +416,7 @@ function offersOf(surface: Surface, overlay: Raw, mixed: boolean): Offers {
   const fullOnly =
     !surface.full && mixed && !offersTodos(surface.own) && offersTodos({ ...overlay, view: '' });
   // Offered On says that To-dos is left out, and every layout there is no list to say.
-  const every = fullOnly && VIEWS.every((view) => list?.includes(view));
+  const every = fullOnly && DRAWN_VIEWS.every((view) => list?.includes(view));
   return { list: every ? undefined : list, fullOnly };
 }
 
@@ -530,8 +560,8 @@ function offeredModes(own: Raw, drawnBy: (own: Raw) => Raw, list: boolean, colum
 }
 
 /**
- * A surface whose switcher offers what its checkboxes say. What no checkbox stands for, Year above
- * all, stays as it is, offered where it was.
+ * A surface whose switcher offers what its checkboxes say. What no checkbox stands for stays
+ * as it is.
  */
 function offering(
   own: Raw,
@@ -540,7 +570,7 @@ function offering(
   mixed: boolean,
 ): Block {
   const every = list === undefined;
-  const names = every ? VIEWS : list;
+  const names: ReadonlyArray<string> = every ? DRAWN_VIEWS : list;
   const todos = !fullOnly && (every ? mixed : names.includes('todos'));
   let out: Block = { ...own };
   if (names.includes('list') || names.includes('column')) {
@@ -552,13 +582,16 @@ function offering(
     }
   }
   const before = listOf(own.views);
-  const unshown = before?.filter((member) => !isShown(member)) ?? ['year'];
+  const unshown = before?.filter((member) => !isShown(member)) ?? [];
   const shown = [...new Set(names.map((name) => NEW_VIEW[name] ?? name))];
   const views: unknown[] = shown.includes('todos')
     ? [...shown, ...unshown]
     : [...shown, ...unshown, ...(todos ? ['todos'] : [])];
   if (!todos) views.splice(0, views.length, ...views.filter((view) => view !== 'todos'));
-  const all = (mixed ? VIEW_NAMES : LAYOUT_NAMES).every((view) => views.includes(view));
+  // What names no layout stays too, and the line with it ({@link namesUnknownLayout}).
+  const all =
+    unshown.length === 0 &&
+    (mixed ? VIEW_NAMES : LAYOUT_NAMES).every((view) => views.includes(view));
   // To-dos leads back to the first layout named, so there the order says something.
   const unwritten = (every && !fullOnly) || (all && own.view !== 'todos');
   if (unwritten) delete out.views;
@@ -640,9 +673,9 @@ function linesOf(
   if (!same(now.list ?? null, wanted.list ?? null) || now.fullOnly !== fullOnly) {
     // What the surface opens in is always offered, whether the list names it or not.
     const composedNow = drawnBy(own);
-    const opens = viewOfSurface({ own: composedNow, drawn: composedNow, full: false }) ?? VIEWS[0];
+    const opens = composedNow.view === 'todos' ? undefined : openingView(composedNow);
     const offered =
-      list !== undefined && isView(opens) && !list.includes(opens) ? [...list, opens] : list;
+      list !== undefined && opens !== undefined && !list.includes(opens) ? [...list, opens] : list;
     own = offering(own, drawnBy, { list: offered, fullOnly }, mixed);
   }
   return own;

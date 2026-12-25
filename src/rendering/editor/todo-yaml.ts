@@ -13,7 +13,7 @@ import { offersByModes } from './layout-lines';
 import { entityOf, entriesOf } from './todo-list';
 import { NO_TODOS, todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
-import { VIEWS } from '../../config/views';
+import { DRAWN_VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
 
 /**
@@ -137,7 +137,7 @@ export function removeTodoList(
   if (next.view === 'todos') {
     const list = Helpers.isConfigBlock(next.toolbar) ? next.toolbar.view_switcher_layouts : [];
     const layout = (Array.isArray(list) ? list : []).find((member: unknown) =>
-      VIEWS.includes(member as Types.EffectiveView),
+      DRAWN_VIEWS.includes(member as Types.EffectiveView),
     );
     if (layout === undefined || layout === NO_TODOS.returnLayout) delete next.view;
     else next.view = layout;

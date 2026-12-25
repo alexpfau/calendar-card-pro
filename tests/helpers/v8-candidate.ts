@@ -166,16 +166,7 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
       : inWords(config, [view])[0];
   // The mode button is a control v7.3 has not.
   const toolbar = omit({ ...Config.resolveToolbar(merged) }, 'switcherViews', 'modeButton');
-  // The switcher the card draws, and Year where v8 offers it, which it doesn't draw yet.
-  const drawn: Words[] = [...Config.switcherEntries(merged, todos)];
-  const switcher =
-    drawn.length > 0 && starts.offered.includes('year')
-      ? [
-          ...drawn.filter((view) => view !== 'todos'),
-          'year' as const,
-          ...drawn.filter((view) => view === 'todos'),
-        ]
-      : drawn;
+  const switcher: Words[] = [...Config.switcherEntries(merged, todos)];
   const options = Object.fromEntries(
     VIEWS.map((view) => [view, layoutOptions(configured, view)]),
   ) as Surface['options'];

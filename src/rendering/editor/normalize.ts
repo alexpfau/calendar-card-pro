@@ -61,7 +61,7 @@ export function normalizeRootValue(key: string, value: unknown): unknown {
  * rather than borrowing another layout's, as Month's would have borrowed Column's.
  */
 const ONLY_KEY_NORMALIZERS: Readonly<
-  Record<Types.EffectiveView, ((key: string, value: unknown) => unknown) | undefined>
+  Record<Types.BlockView, ((key: string, value: unknown) => unknown) | undefined>
 > = {
   list: undefined,
   column: (key, value) =>

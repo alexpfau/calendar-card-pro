@@ -76,8 +76,12 @@ export function lastsADay({ start, end }: CalendarEventData): boolean {
 export class YearEvents {
   /**
    * @param _heard - Hears that more of the year shown is in, or that it failed
+   * @param _dropped - Hears that the years have gone from memory
    */
-  constructor(private readonly _heard: () => void) {}
+  constructor(
+    private readonly _heard: () => void,
+    private readonly _dropped: () => void = () => {},
+  ) {}
 
   /** The years loaded, the last shown at the end, by their window and calendars. */
   private readonly _years = new Map<string, WideEvents>();
@@ -193,6 +197,7 @@ export class YearEvents {
     this._drop = setTimeout(() => {
       this._years.clear();
       this._shown = this._matched = undefined;
+      this._dropped();
     }, getCacheDuration(this._shown.ask.config));
   }
 
@@ -201,6 +206,12 @@ export class YearEvents {
     if (!this._shown) return false;
     const { ask, load } = this._shown;
     return [...this._drawn(ask)].some((id) => load.pending.has(id) && !load.answered.has(id));
+  }
+
+  /** The calendars that have still to answer for the first time, those the year doesn't draw too. */
+  get waiting(): ReadonlyArray<string> {
+    const { load } = this._shown ?? {};
+    return load ? [...load.pending.keys()].filter((id) => !load.answered.has(id)) : [];
   }
 
   /** The calendars that failed, those the year doesn't draw among them, since a day lists them. */

@@ -182,11 +182,25 @@ export function workspaceConfig(
  * @returns The starting layout
  */
 export function startingView(config: Readonly<Types.Config>): Types.EffectiveView {
-  if (ViewConfig.VIEWS.includes(config.view)) return config.view;
+  const view = ViewConfig.VIEWS.find((each) => each === config.view);
+  if (view) return view;
   const setup = (config.view as unknown) === 'todos' ? todoSetupOf(config) : undefined;
   // Read whether or not the card starts on To-dos: under `todos.view_in: full_size` it does not,
   // and still opens in that layout.
   return setup?.kind === 'mixed' ? setup.returnLayout : 'list';
+}
+
+/**
+ * The layout the switcher always offers for being the start: Year where the card opens in it, which
+ * no page shows, else {@link startingView}.
+ *
+ * @param config - The card's configuration
+ * @returns The layout whose checkbox stays checked
+ */
+export function switcherStart(config: Readonly<Types.Config>): Types.EffectiveView {
+  return LayoutLines.startsInYear(config as unknown as Record<string, unknown>)
+    ? 'year'
+    : startingView(config);
 }
 
 /**

@@ -1,0 +1,441 @@
+/** Year's stylesheet, which its file adds to the card once it is drawn. */
+
+import { css } from 'lit';
+
+import { datesStyles } from './dates-styles';
+import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
+
+export const yearStyles = css`
+  /* The room at the card's start that a month takes too: nothing hangs before Year's days. */
+  .calendar-card-pro.year-view {
+    padding-inline-start: 16px;
+  }
+
+  .calendar-card-pro.year-view .card-header,
+  .calendar-card-pro.year-view .fetch-error {
+    margin-inline-start: 0;
+  }
+
+  .calendar-card-pro.year-view .card-toolbar {
+    padding-inline-start: 0;
+  }
+
+  .year-view .content-container {
+    hyphens: manual;
+  }
+
+  /* Every size is one at the card's own text size, 14px, and grows with it: the root says what an
+     event's title is set in, and the Planner reads that back as --year-scale. */
+  .year-planner {
+    position: relative;
+    font-size: var(--calendar-card-font-size-event);
+    line-height: 1;
+    color: var(--primary-text-color);
+  }
+
+  .year-dates,
+  .year-month {
+    display: grid;
+    grid-template-columns: calc(52px * var(--year-scale, 1)) repeat(31, minmax(0, 1fr));
+    box-sizing: border-box;
+  }
+
+  /* The dates stay while the months pass under them. */
+  .year-dates {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: var(--year-dates);
+    background: var(--calendar-card-background-color, var(--card-background-color));
+    color: var(--secondary-text-color);
+    font-size: var(--year-date-size, calc(13px * var(--year-scale, 1)));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-date {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .year-date > b {
+    font-weight: 500;
+  }
+
+  .year-date.today > b {
+    padding: 0.2em 0.45em;
+    margin-inline: -0.45em;
+    border-radius: 0.45em;
+    background: var(--calendar-card-today-indicator-color);
+    background: ${todayTileFill};
+    color: ${todayTileInk};
+    font-weight: 700;
+  }
+
+  .year-month {
+    position: relative;
+    border-top: 1px solid var(--divider-color);
+  }
+
+  .year-month:last-child {
+    border-bottom: 1px solid var(--divider-color);
+  }
+
+  /* A month's name opens the month: a button as tall as a finger needs, on the room it had. */
+  .year-month-name {
+    align-self: start;
+    max-width: 100%;
+    min-height: 24px;
+    margin: 0;
+    margin-block: calc((1.15em - 24px) / 2);
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .year-month-name > b {
+    display: block;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  /* It stays in sight under the dates while a month of many trips passes. */
+  .year-name {
+    position: sticky;
+    top: var(--year-dates);
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: calc(3px * var(--year-scale, 1));
+    min-width: 0;
+    padding-top: calc(6px * var(--year-scale, 1));
+    font-size: calc(15px * var(--year-scale, 1));
+  }
+
+  .year-name > b {
+    overflow: hidden;
+    padding-inline-end: 4px;
+    font-weight: 700;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .year-name > span {
+    color: var(--secondary-text-color);
+    font-size: calc(11px * var(--year-scale, 1));
+  }
+
+  .year-day {
+    position: relative;
+    min-width: 0;
+    scroll-margin-block: var(--year-dates) 32px;
+    cursor: pointer;
+  }
+
+  .year-month-name {
+    scroll-margin-block: var(--year-dates) 32px;
+  }
+
+  .year-day:focus,
+  .year-month-name:focus {
+    outline: none;
+  }
+
+  .year-day:focus-visible,
+  .year-month-name:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .year-day[data-add-pressed] {
+    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
+  }
+
+  @media (hover: hover) {
+    .year-day:hover,
+    .year-month-name:hover {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+  }
+
+  .year-day.weekend::before,
+  .year-day.today::before {
+    position: absolute;
+    inset: 0;
+    background: var(--primary-text-color);
+    content: '';
+    opacity: 0.05;
+  }
+
+  .year.dark .year-day.weekend::before {
+    opacity: 0.1;
+  }
+
+  .year-planner .year-day.today::before {
+    background: var(--calendar-card-today-indicator-color);
+    opacity: 0.24;
+  }
+
+  .year-day-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    height: var(--year-weekday);
+  }
+
+  .year-weekday {
+    color: var(--secondary-text-color);
+    font-size: var(--year-weekday-size);
+    white-space: nowrap;
+  }
+
+  .year-weekday.first {
+    color: var(--primary-text-color);
+    font-weight: 700;
+  }
+
+  /* What repeats has its calendar's icon beside the weekday, or under it where a day is narrow. */
+  .year-icons {
+    position: relative;
+    display: flex;
+    flex: none;
+    justify-content: center;
+  }
+
+  .year-items > .year-icons {
+    position: absolute;
+    top: calc(var(--year-weekday) + var(--year-icons));
+    align-items: center;
+    height: var(--year-marks);
+  }
+
+  .year-icons > .ccp-avatar + .ccp-avatar {
+    margin-inline-start: var(--year-lap, 0);
+  }
+
+  /* Over the days, from the 1st to the 31st, whichever of them the month has. */
+  .year-items {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(52px * var(--year-scale, 1)) 0;
+    pointer-events: none;
+  }
+
+  .year-items > span {
+    position: absolute;
+    box-sizing: border-box;
+    white-space: nowrap;
+  }
+
+  /* What stands across days is pressed where it stands; the icons are their day's. */
+  .year-items > span:not(.year-icons) {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) {
+    .year-items > .year-bar.opens:hover {
+      filter: brightness(0.96);
+    }
+
+    .year.dark .year-items > .year-bar.opens:hover {
+      filter: brightness(1.15);
+    }
+  }
+
+  .year .over {
+    opacity: 0.5;
+  }
+
+  .year-faces {
+    display: flex;
+    flex: none;
+  }
+
+  .year-faces > .ccp-avatar + .ccp-avatar {
+    margin-inline-start: calc(var(--ccp-avatar-size) * -0.23);
+    outline: 1.5px solid var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  /* The box around a title is placed; the title in it runs the way its own words do. */
+  .year-title {
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--year-title);
+    font-weight: 500;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+  }
+
+  .year-items > .year-mark {
+    --ccp-avatar-size: var(--year-face);
+    top: calc(var(--year-weekday) + var(--year-icons));
+    display: flex;
+    align-items: center;
+    gap: calc(5px * var(--year-scale, 1));
+    height: var(--year-marks);
+  }
+
+  .year-items > .year-repeat {
+    top: calc(var(--year-weekday) + var(--year-icons));
+    color: var(--secondary-text-color);
+    font-size: calc(12px * var(--year-scale, 1));
+    line-height: var(--year-marks);
+  }
+
+  /* A trip as Month draws one: a tint of its calendar's color, opaque, so nothing shows through. */
+  .year-items > .year-bar {
+    --ccp-avatar-size: var(--year-bar-face);
+    display: flex;
+    align-items: center;
+    gap: calc(5px * var(--year-scale, 1));
+    height: var(--year-bar);
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(128, 128, 128, 0.25);
+    color: var(--primary-text-color);
+  }
+
+  .year-items > .year-bar-title {
+    display: flex;
+    align-items: center;
+    height: var(--year-bar);
+    margin-inline-start: calc(5px * var(--year-scale, 1));
+    color: var(--primary-text-color);
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    /* Its edge shows only where the fill is as light as the card, or as dark on a dark one, and so
+       wouldn't say where the trip ends: laid over any other fill it is the lighter of the two. */
+    .year-items > .year-bar {
+      --year-surface: var(--calendar-card-background-color, var(--card-background-color));
+      --year-edge: linear-gradient(
+        color-mix(in srgb, var(--primary-text-color) 12%, var(--year-surface)) 0 0
+      );
+      background:
+        var(--year-edge) top / 100% 1px no-repeat,
+        var(--year-edge) bottom / 100% 1px no-repeat,
+        var(--year-edge) left / 1px 100% no-repeat,
+        var(--year-edge) right / 1px 100% no-repeat,
+        color-mix(in srgb, var(--year-color) var(--year-tint, 24%), var(--year-surface));
+      background-blend-mode: darken;
+    }
+
+    .year.dark .year-bar {
+      --year-tint: 34%;
+      background-blend-mode: lighten;
+    }
+
+    .year-items > .year-bar,
+    .year-items > .year-bar-title {
+      color: color-mix(in srgb, var(--year-color) 40%, var(--primary-text-color));
+    }
+  }
+
+  /* Its end is square, with an arrow, where it goes on in another month. */
+  .year-bar.before {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  .year-bar.after {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .year-bar.arrows.before::before,
+  .year-bar.arrows.after::after {
+    flex: none;
+    width: 0.4em;
+    height: 0.4em;
+    border: solid currentColor;
+    border-width: 0;
+    border-block-start-width: 1.5px;
+    border-inline-start-width: 1.5px;
+    content: '';
+    transform: rotate(calc(-45deg * var(--year-way, 1)));
+  }
+
+  .year-bar.arrows.after::after {
+    margin-inline-start: auto;
+    border-inline-width: 0 1.5px;
+    transform: rotate(calc(45deg * var(--year-way, 1)));
+  }
+
+  .year-planner:dir(rtl) {
+    --year-way: -1;
+  }
+
+  /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
+  @media (forced-colors: active) {
+    .year-date.today > b,
+    .year-items > .year-bar {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  .year-items > .year-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(5px * var(--year-scale, 1));
+    height: var(--year-bar);
+    overflow: hidden;
+    border: 1px dashed var(--secondary-text-color);
+    border-radius: 4px;
+    background: rgba(128, 128, 128, 0.08);
+    color: var(--secondary-text-color);
+    font-size: calc(12px * var(--year-scale, 1));
+  }
+
+  .year-pill > i {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .year-pill > i + i {
+    margin-inline-start: -2px;
+  }
+
+  /* What the year says of itself stands over its days, which stay to be read, and stays in sight where
+     the year opens further down. */
+  .year-says {
+    position: sticky;
+    top: calc(var(--year-dates) + var(--year-weekday) + 2px);
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .year-says > span {
+    color: var(--secondary-text-color);
+    font-size: var(--calendar-card-font-size-event);
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .year-says > span {
+    height: max-content;
+    max-width: 80%;
+    padding: 5px 16px;
+    border-radius: 16px;
+    background: var(--calendar-card-background-color, var(--card-background-color));
+    box-shadow: 0 0 0 1px var(--divider-color);
+  }
+
+  ${datesStyles}
+`;

@@ -1,0 +1,1131 @@
+/**
+ * Year in the card (backlog items 777 and 778): what opens it, what it asks for and when, what stands
+ * in the card where it can't draw, and how the toolbar turns it. The file `year.js` is its modules
+ * here, as the page would have them once it is loaded.
+ */
+
+import { render } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { memoryStorage } from './memory-storage';
+import type * as Types from '../src/config/types';
+import * as EventUtils from '../src/utils/events';
+import { setYearImporter } from '../src/utils/year-loader';
+import { datesStyles } from '../src/year/dates-styles';
+import * as YearFile from '../src/year/index';
+import * as Planner from '../src/year/planner';
+import { yearStyles } from '../src/year/styles';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Card = any;
+type Asked = { id: string; from: string; answer(events: unknown[]): void; fail(): void };
+
+const NOW = new Date(2026, 11, 9, 10);
+const TRIP = { summary: 'Trip', start: { date: '2027-01-15' }, end: { date: '2027-01-18' } };
+const PROFILES = ['anna', 'ben'].map((id) => ({
+  id,
+  name: id[0].toUpperCase() + id.slice(1),
+  color: '#1e88e5',
+  calendars: [`calendar.${id}`],
+}));
+
+let widthPx: number;
+let asked: Asked[];
+/** Answers every calendar at once with these, or null to have a test answer. */
+let answers: ((id: string) => unknown[] | Error) | null;
+let fetchFile: ReturnType<typeof vi.fn>;
+const observers: Array<(entries: unknown[]) => void> = [];
+
+class Observer {
+  constructor(callback: (entries: unknown[]) => void) {
+    observers.push(callback);
+  }
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+const originalObserver = globalThis.ResizeObserver;
+
+/** The requests for a year: a page's own load asks for no more than some weeks. */
+const forYear = () => asked.filter(({ from }) => from.endsWith('-01'));
+
+function hass(): Types.Hass {
+  return {
+    states: Object.fromEntries(
+      PROFILES.map(({ calendars: [id], name }) => [
+        id,
+        { entity_id: id, state: 'off', attributes: { friendly_name: name, supported_features: 7 } },
+      ]),
+    ),
+    locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+    config: { country: 'DE' },
+    themes: { darkMode: false },
+    entities: {},
+    connection: {
+      subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
+      subscribeEvents: () => Promise.resolve(() => {}),
+    },
+    callWS: () => Promise.resolve({}),
+    localize: (key: string) => key,
+    callApi: (_method: string, path: string) =>
+      new Promise((resolve, reject) => {
+        const [, id, start] = /calendars\/(.*)\?start=([^&]*)/.exec(path)!;
+        const at = new Date(decodeURIComponent(start));
+        const from = [at.getFullYear(), at.getMonth() + 1, at.getDate()]
+          .map((each) => String(each).padStart(2, '0'))
+          .join('-');
+        const one = { id, from, answer: resolve, fail: () => reject(new Error('gone')) };
+        asked.push(one);
+        const now = answers?.(id);
+        if (now instanceof Error) one.fail();
+        else if (now) resolve(now);
+      }),
+  } as unknown as Types.Hass;
+}
+
+const settle = async (card: Card) => {
+  for (let at = 0; at < 4; at++) {
+    await vi.advanceTimersByTimeAsync(20);
+    // A first draw that waits for a file is complete only once that is here.
+    if (card.hasUpdated) await card.updateComplete;
+  }
+};
+
+async function mount(config: Record<string, unknown> = {}) {
+  const card: Card = document.createElement('calendar-card-pro-dev');
+  Object.defineProperty(card, 'offsetWidth', { get: () => widthPx });
+  card.setConfig({
+    config_version: 8,
+    profiles: PROFILES,
+    view: 'year',
+    toolbar: { show: true, reset: true },
+    ...config,
+  });
+  card.hass = hass();
+  document.body.append(card);
+  await settle(card);
+  for (const observer of [...observers]) observer([{ contentRect: { width: widthPx } }]);
+  await vi.advanceTimersByTimeAsync(500);
+  await settle(card);
+  const root: ShadowRoot = card.shadowRoot;
+  const one = (selector: string) => root.querySelector<HTMLElement>(selector);
+  return {
+    card,
+    one,
+    all: (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)],
+    text: (selector: string) => one(selector)?.textContent?.replace(/\s+/g, ' ').trim(),
+    press: async (selector: string) => {
+      one(selector)!.click();
+      await settle(card);
+    },
+    settle: () => settle(card),
+  };
+}
+type Mounted = Awaited<ReturnType<typeof mount>>;
+/** What the heading shows: its shorter form where that is drawn, with the full one only spoken. */
+const heading = ({ text }: Mounted) =>
+  text('.toolbar-month-text > [aria-hidden]') ?? text('.toolbar-month-text');
+const names = ({ all }: Mounted) => all('.year-name b').map((each) => each.textContent);
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW });
+  vi.stubGlobal('localStorage', memoryStorage());
+  globalThis.ResizeObserver = Observer as unknown as typeof ResizeObserver;
+  observers.length = 0;
+  EventUtils.clearPageStore();
+  widthPx = 1000;
+  asked = [];
+  answers = () => [TRIP];
+  fetchFile = vi.fn(async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile }));
+  setYearImporter(fetchFile as unknown as Parameters<typeof setYearImporter>[0]);
+});
+afterEach(async () => {
+  document.body.replaceChildren();
+  // Cards share a request under way, so one left unanswered would keep the next test's card waiting.
+  for (const each of asked) each.answer([]);
+  await vi.advanceTimersByTimeAsync(100);
+  globalThis.ResizeObserver = originalObserver;
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('a card that opens in another layout', () => {
+  it('offers Year, and fetches nothing of it before somebody opens it', async () => {
+    const list = await mount({ view: undefined });
+    expect(list.text('.view-switcher')).toContain('Year');
+    await mount({ view: 'month', views: ['month', 'year'] });
+    expect([fetchFile.mock.calls.length, forYear().length]).toEqual([0, 0]);
+  });
+
+  it('opens Year from the switcher, comes back to it on this device, and to the card’s own on Reset', async () => {
+    const config = { view: undefined };
+    const first = await mount(config);
+    await first.press('.view-switcher [data-view="year"]');
+    await vi.advanceTimersByTimeAsync(500);
+    expect([first.card.effectiveView, fetchFile.mock.calls.length]).toEqual(['year', 1]);
+    expect(names(first)).toHaveLength(12);
+    first.card.remove();
+
+    const again = await mount(config);
+    expect(again.card.effectiveView).toBe('year');
+    await again.press('.reset-button');
+    expect(again.card.effectiveView).toBe('list');
+    expect(again.one('[data-view="agenda"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('has none where the list of layouts leaves it out', async () => {
+    const list = await mount({ view: undefined, views: ['agenda', 'month'] });
+    expect(list.text('.view-switcher')).not.toContain('Year');
+  });
+});
+
+describe('a card that opens in Year', () => {
+  it('waits for a file that fails, says so, and tries again on Retry', async () => {
+    fetchFile.mockRejectedValueOnce(new Error('404'));
+    const year = await mount();
+    expect(fetchFile).toHaveBeenCalledTimes(1);
+    expect(year.text('.content-container')).toContain("Couldn't load: year-dev.js");
+    expect(forYear()).toEqual([]);
+    // Another draw doesn't try by itself.
+    year.card.requestUpdate();
+    await year.settle();
+    expect(fetchFile).toHaveBeenCalledTimes(1);
+    await year.press('.content-container .fetch-error-retry');
+    expect(fetchFile).toHaveBeenCalledTimes(2);
+    expect(names(year)).toHaveLength(12);
+  });
+
+  it('draws twelve months with their days, today and the weekends', async () => {
+    const year = await mount();
+    expect(names(year).join(' ')).toBe('Dec Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov');
+    expect(year.all('.year-name span').map((each) => each.textContent)).toEqual(['2026', '2027']);
+    expect(year.all('.year-month')[2].querySelectorAll('.year-day')).toHaveLength(28);
+    expect(year.all('.year-day')).toHaveLength(365);
+    expect(year.all('.year-day.today').map((day) => day.getAttribute('aria-label'))).toEqual([
+      'Wednesday, December 9, 2026',
+    ]);
+    expect(year.text('.year-date.today')).toBe('9');
+    const weekend = year.all('.year-month')[0].querySelectorAll('.weekend');
+    expect(weekend[0].getAttribute('aria-label')).toBe('Saturday, December 5, 2026');
+    expect(weekend).toHaveLength(8);
+    expect(year.one('.year-planner')!.getAttribute('aria-busy')).toBe('false');
+    expect(year.text('.view-switcher .selected')).toBe('Year');
+  });
+
+  it('asks each calendar once for the twelve months, beside the card’s own load', async () => {
+    await mount();
+    expect(forYear().map(({ id, from }) => [id, from])).toEqual([
+      ['calendar.anna', '2026-12-01'],
+      ['calendar.ben', '2026-12-01'],
+    ]);
+    expect(asked.length).toBeGreaterThan(2);
+  });
+
+  it('turns a year at a time, comes home, and goes to the year of a day picked', async () => {
+    const year = await mount();
+    expect(heading(year)).toBe('Dec 2026 – Nov 2027');
+    const [back, home, on] = ['previous', 'home', 'next'].map(
+      (_, at) => `.date-navigation button:nth-of-type(${at + 1})`,
+    );
+    await year.press(on);
+    expect(heading(year)).toBe('Dec 2027 – Nov 2028');
+    expect(year.one('.year-day.today')).toBeNull();
+    expect(asked[asked.length - 1].from).toBe('2027-12-01');
+    await year.press(back);
+    await year.press(back);
+    expect(heading(year)).toBe('Dec 2025 – Nov 2026');
+    await year.press(home);
+    expect(heading(year)).toBe('Dec 2026 – Nov 2027');
+
+    const picked: Array<{ date: Date; pick(day: Date): void }> = [];
+    const onDialog = (ev: Event) => picked.push((ev as CustomEvent).detail.dialogParams);
+    document.addEventListener('show-dialog', onDialog);
+    await year.press('.toolbar-month-button');
+    document.removeEventListener('show-dialog', onDialog);
+    expect(picked[0].date.toDateString()).toBe(NOW.toDateString());
+    picked[0].pick(new Date(2029, 10, 30));
+    await year.settle();
+    expect(heading(year)).toBe('Dec 2028 – Nov 2029');
+  });
+
+  it('offers the way back on the reset button, once another year is on screen', async () => {
+    const year = await mount();
+    const active = () => year.one('.reset-button')?.matches('.unavailable, [aria-hidden="true"]');
+    const before = year.one('.reset-button')?.outerHTML;
+    await year.press('.date-navigation button:nth-of-type(3)');
+    expect(year.one('.reset-button')?.outerHTML, String(active())).not.toBe(before);
+    await year.press('.reset-button');
+    expect(heading(year)).toBe('Dec 2026 – Nov 2027');
+  });
+
+  it('begins where its author says, and marks today after midnight', async () => {
+    const year = await mount({ year: { start_month: 'january' } });
+    expect(heading(year)).toBe('2026');
+    expect(names(year)[0]).toBe('Jan');
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59));
+    year.card.requestUpdate();
+    await year.settle();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await year.settle();
+    expect(heading(year)).toBe('2027');
+    expect(year.one('.year-day.today')!.getAttribute('aria-label')).toBe('Friday, January 1, 2027');
+  });
+
+  it('is headed by its years alone on a narrow card, and is a list of dates there', async () => {
+    widthPx = 390;
+    const year = await mount();
+    expect(heading(year)).toBe('2026 – 2027');
+    expect([year.one('.year-planner'), year.all('.year-item').length]).toEqual([null, 2]);
+  });
+});
+
+describe('what a year says of its calendars', () => {
+  it('is that none of them has anything of a day or longer', async () => {
+    answers = null;
+    const year = await mount();
+    const says = () => year.text('.year-says');
+    expect([says(), year.one('.year-planner')!.getAttribute('aria-busy')]).toEqual([
+      undefined,
+      'true',
+    ]);
+    const call = {
+      start: { dateTime: '2027-01-04T10:00:00' },
+      end: { dateTime: '2027-01-04T11:00:00' },
+    };
+    for (const each of forYear()) each.answer([{ summary: 'Call', ...call }]);
+    await year.settle();
+    expect(says()).toBe('No all-day or multi-day events from these calendars');
+  });
+
+  it('is which year is on its way, where no toolbar names it', async () => {
+    answers = null;
+    const year = await mount({ toolbar: { show: false } });
+    expect(year.text('.year-says [role="status"]')).toBe(
+      'December 2026 – November 2027 · Loading calendar events...',
+    );
+    for (const each of forYear()) each.answer([TRIP]);
+    await year.settle();
+    expect(year.one('.year-says')).toBeNull();
+  });
+
+  it('is nothing of a calendar that failed and this viewer may not know of', async () => {
+    answers = (id) => (id === 'calendar.ben' ? new Error('gone') : []);
+    const [anna, ben] = PROFILES;
+    const visibility = [{ condition: 'user', users: ['somebody'] }];
+    const year = await mount({ profiles: [anna, { ...ben, visibility }] });
+    expect(year.one('.fetch-error')).toBeNull();
+    expect(year.text('.year-says')).toBe('No all-day or multi-day events from these calendars');
+  });
+
+  it('is nothing about calendars Year isn’t for', async () => {
+    answers = (id) => (id === 'calendar.ben' ? [TRIP] : []);
+    const year = await mount({ year: { sources: ['anna'] } });
+    expect(year.text('.year-says')).toBe('No all-day or multi-day events from these calendars');
+  });
+
+  it('is which of them failed, with a Retry that asks them alone', async () => {
+    answers = (id) => (id === 'calendar.ben' ? new Error('gone') : []);
+    const year = await mount();
+    expect(year.text('.fetch-error-text')).toBe("Couldn't load: Ben");
+    expect(year.text('.year-says')).toBe('No events from the calendars that loaded');
+    asked.length = 0;
+    answers = () => [TRIP];
+    await year.press('.fetch-error-retry');
+    expect(asked.map(({ id }) => id)).toEqual(['calendar.ben']);
+    expect([year.one('.fetch-error'), year.one('.year-says')]).toEqual([null, null]);
+  });
+
+  it('is that the filter hides them, with a button that shows them', async () => {
+    const year = await mount({
+      profiles: PROFILES.map((profile) => ({ ...profile, hidden_by_default: true })),
+      toolbar: { show: true, legend: 'menu' },
+    });
+    expect(year.text('.calendars-hidden p')).toBe('Every calendar is hidden by the filter.');
+    await year.press('.calendars-hidden-show');
+    expect(names(year)).toHaveLength(12);
+  });
+});
+
+describe('the events of a year', () => {
+  const day = (summary: string, from: string, to: string) => ({
+    summary,
+    start: { date: from },
+    end: { date: to },
+  });
+  const weekly = Array.from({ length: 52 }, (_, at) => {
+    const on = (add: number) =>
+      new Date(Date.UTC(2026, 11, 3 + at * 7 + add)).toISOString().slice(0, 10);
+    return day('Bins', on(0), on(1));
+  });
+  const YEAR = [
+    day('Lake', '2026-12-05', '2026-12-08'),
+    day('Break', '2026-12-23', '2027-01-07'),
+    day('Mia', '2026-12-09', '2026-12-10'),
+    {
+      summary: 'Dentist',
+      start: { dateTime: '2026-12-09T14:00:00Z' },
+      end: { dateTime: '2026-12-09T15:00:00Z' },
+    },
+    ...weekly,
+  ];
+  const titles = ({ all }: Mounted, selector: string) =>
+    all(selector).map((each) => each.textContent!.trim());
+
+  it('are trips over their days, marks on theirs and small icons for what repeats', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : []);
+    const year = await mount();
+    const bars = year.all('.year-bar');
+    expect(bars.map((bar) => bar.className)).toEqual([
+      'year-bar opens over',
+      'year-bar opens after arrows',
+      'year-bar opens before arrows',
+    ]);
+    expect(titles(year, '.year-mark .year-title')).toEqual(['Mia']);
+    expect(year.all('.year-day .year-icons')).toHaveLength(52);
+    // Once a month, and nowhere twice.
+    const months = year.all('.year-month').map((month) => month.querySelectorAll('.year-repeat'));
+    expect(months.every((each) => each.length <= 1)).toBe(true);
+    expect(year.all('.year-repeat').length).toBeGreaterThan(9);
+    // A day is read with what it holds; a year draws no appointment.
+    expect(year.one('.year-day.today')!.getAttribute('aria-label')).toBe(
+      'Wednesday, December 9, 2026, Anna: Mia',
+    );
+    expect(year.text('.year-planner')).not.toContain('Dentist');
+  });
+
+  it('draw no day again for a state that has nothing to do with them', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : []);
+    const year = await mount();
+    const render = vi.spyOn(Planner, 'renderPlanner');
+    year.card.requestUpdate();
+    await year.settle();
+    expect(render).not.toHaveBeenCalled();
+    // A day later the first of its events is over, so it is.
+    vi.setSystemTime(new Date(2026, 11, 10, 10));
+    year.card.requestUpdate();
+    await year.settle();
+    expect(render).toHaveBeenCalled();
+    render.mockRestore();
+  });
+
+  it('have the color of the rule that gave it, on two calendars at once too', async () => {
+    const trips = [day('Red', '2027-01-04', '2027-01-07'), day('Blue', '2027-01-11', '2027-01-14')];
+    answers = () => trips;
+    const [anna, ben] = PROFILES;
+    const rules = ['Red', 'Blue'].map((words) => ({ words, color: words.toLowerCase() }));
+    const calendars = [{ entity: 'calendar.anna', rules }];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben], filter_duplicates: true });
+    const colors = year.all('.year-bar').map((bar) => bar.style.getPropertyValue('--year-color'));
+    expect(colors).toEqual(['red', 'blue']);
+  });
+
+  it('are kept by nothing once their year has left memory', async () => {
+    answers = () => YEAR;
+    const year = await mount({ refresh_interval: 1 });
+    const view = year.card._year._view;
+    expect(view._plan._value.plan).toHaveLength(12);
+    year.card.remove();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect([view._plan._value, view._placed._value]).toEqual([undefined, undefined]);
+  });
+
+  it('have their calendar’s own icon where they repeat, and a face everywhere else', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : []);
+    const [anna, ben] = PROFILES;
+    const entry = { entity: 'calendar.anna', label: 'mdi:trash-can', show_avatar: false };
+    const year = await mount({ profiles: [{ ...anna, calendars: [entry] }, ben] });
+    expect(year.one('.year-icons ha-icon')!.getAttribute('icon')).toBe('mdi:trash-can');
+    expect(year.text('.year-mark .ccp-avatar')).toBe('A');
+    const plain = await mount();
+    expect(plain.text('.year-icons .ccp-avatar')).toBe('A');
+  });
+});
+
+/** Has the card take another width, as its observer says it. */
+const resize = async (year: Mounted, px: number) => {
+  widthPx = px;
+  for (const observer of [...observers]) observer([{ contentRect: { width: px } }]);
+  await vi.advanceTimersByTimeAsync(500);
+  await year.settle();
+};
+
+describe('a year in a panel view', () => {
+  it('fills the screen under the dashboard’s header, unless its author wrote a height', async () => {
+    const heights = async (config: Record<string, unknown>) => {
+      const { card, one, settle: drawn } = await mount(config);
+      card.layout = 'panel';
+      await drawn();
+      const { height, maxHeight } = one('ha-card')!.style;
+      return [height, maxHeight, card._year._view._host.fills()];
+    };
+    const screen = 'calc(100svh - var(--header-height, 56px))';
+    expect(await heights({})).toEqual([screen, '', true]);
+    expect(await heights({ year: { mode: 'dates' } })).toEqual([screen, '', true]);
+    expect(await heights({ card_height: '900px' })).toEqual(['900px', '', true]);
+    expect(await heights({ height: '900px' })).toEqual(['', '', true]);
+  });
+});
+
+describe('a year that isn’t on screen', () => {
+  it('has no failures, and nothing asks for it, once the filter hides every calendar', async () => {
+    answers = (id) => (id === 'calendar.ben' ? new Error('gone') : []);
+    const year = await mount({ toolbar: { show: true, legend: 'menu' } });
+    expect(year.card._shownFailures).toEqual(['calendar.ben']);
+    const hide = async (ids: string[]) => {
+      year.card._calendarFilter._hideCalendars(new Set(ids), 'Hid for a test');
+      await year.settle();
+    };
+    await hide(year.card._calendarFilter.filterIds);
+    expect(year.one('.calendars-hidden')).not.toBeNull();
+    expect(year.card._shownFailures).toEqual([]);
+    asked.length = 0;
+    year.card._refreshNow?.();
+    year.card._year.refreshYear();
+    year.card._year.retryYear();
+    await year.settle();
+    expect(forYear()).toEqual([]);
+    // With them shown it is shown again, and the calendar that failed gets its next chance.
+    await hide([]);
+    expect(names(year)).toHaveLength(12);
+    expect(forYear().map(({ id }) => id)).toEqual(['calendar.ben']);
+  });
+
+  it('keeps the year it is asked for as a list of dates on a card too narrow for more', async () => {
+    const year = await mount();
+    asked.length = 0;
+    await resize(year, 390);
+    expect([year.one('.year-list') !== null, forYear()]).toEqual([true, []]);
+  });
+
+  it('isn’t asked for by a card that is gone before its file comes, but once it is back', async () => {
+    let arrive = (_: unknown) => {};
+    fetchFile.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    const year = await mount();
+    year.card.remove();
+    arrive({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(forYear()).toEqual([]);
+    document.body.append(year.card);
+    await year.settle();
+    expect(forYear()).toHaveLength(2);
+    expect(names(year)).toHaveLength(12);
+  });
+});
+
+describe('the first draw', () => {
+  const late = () => {
+    let arrive = () => {};
+    const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
+    fetchFile.mockReturnValueOnce(
+      new Promise((resolve) => (arrive = () => resolve(file))) as never,
+    );
+    return () => arrive();
+  };
+
+  it('waits for the file, for as long as it waits for any', async () => {
+    const arrive = late();
+    const year = await mount();
+    expect([year.card.hasUpdated, year.one('ha-card')]).toEqual([false, null]);
+    arrive();
+    await year.settle();
+    expect(names(year)).toHaveLength(12);
+  });
+
+  it('has no year to turn before the file is here', async () => {
+    const arrive = late();
+    const year = await mount();
+    await vi.advanceTimersByTimeAsync(2000);
+    await year.settle();
+    expect(year.card._navigation().inert).toBe(true);
+    arrive();
+    await year.settle();
+    expect(year.card._navigation().inert).toBe(false);
+  });
+
+  it('fetches no file for a card that starts elsewhere at its width', async () => {
+    const narrow = { below: 500, view: 'agenda' };
+    widthPx = 390;
+    const list = await mount({ narrow });
+    expect([list.card.effectiveView, fetchFile.mock.calls.length]).toEqual(['list', 0]);
+    widthPx = 1000;
+    const year = await mount({ narrow });
+    expect(names(year)).toHaveLength(12);
+  });
+});
+
+describe('leaving Year', () => {
+  it('draws the layout picked, and comes back without asking again', async () => {
+    const year = await mount();
+    const segment = (name: string) =>
+      year.all('.view-switcher-segment').find((each) => each.textContent!.includes(name))!;
+    segment('Month').click();
+    await vi.advanceTimersByTimeAsync(1000);
+    await year.settle();
+    expect(year.one('.year-planner')).toBeNull();
+    expect(year.all('.month-week').length).toBeGreaterThan(3);
+    asked.length = 0;
+    segment('Year').click();
+    await year.settle();
+    expect(names(year)).toHaveLength(12);
+    expect(forYear()).toEqual([]);
+  });
+});
+
+describe('a year as a list of dates', () => {
+  const allDay = (summary: string, from: string, to: string) => ({
+    summary,
+    uid: summary,
+    start: { date: from },
+    end: { date: to },
+  });
+  const BUSY = [
+    allDay('Over', '2026-12-02', '2026-12-03'),
+    allDay('Course', '2026-12-07', '2026-12-12'),
+    allDay('Bins', '2026-12-10', '2026-12-11'),
+    allDay('Winter break', '2026-12-23', '2027-01-07'),
+  ];
+  const rows = ({ all }: Mounted) =>
+    all('.year-item').map((row) =>
+      ['.year-item-title', '.year-item-when']
+        .map((part) => row.querySelector(part)!.textContent!)
+        .join(' | ')
+        .replace(/[\u2066-\u2069]/g, '')
+        .replace(/\s+/g, ' '),
+    );
+  const months = ({ all }: Mounted) =>
+    all('.year-dates-name').map((each) => each.textContent!.trim());
+  const dates = (more: Record<string, unknown> = {}) =>
+    mount({ year: { mode: 'dates' }, profiles: PROFILES.slice(0, 1), ...more });
+
+  beforeEach(() => {
+    answers = () => BUSY;
+  });
+
+  it('names each event with its days and its length, and what runs on under the next month', async () => {
+    const year = await dates();
+    expect(year.one('.year-planner')).toBeNull();
+    expect(months(year)).toEqual(['December 2026', 'January 2027']);
+    expect(rows(year)).toEqual([
+      'Course | Today Mon, Dec 7 – Fri, Dec 11 · lasts 5 days',
+      'Bins | Thu, Dec 10',
+      'Winter break | Wed, Dec 23 – Wed, Jan 6 · lasts 15 days',
+      'Winter break | since Wed, Dec 23, until Wed, Jan 6',
+    ]);
+  });
+
+  it('folds what is over behind a line that counts it, in the year of today alone', async () => {
+    const year = await dates();
+    expect(year.text('.year-earlier')).toBe('Earlier (1)');
+    await year.press('.year-earlier');
+    expect(year.one('.year-earlier')!.getAttribute('aria-expanded')).toBe('true');
+    expect(rows(year)[0]).toBe('Over | Wed, Dec 2');
+    expect(months(year)).toEqual(['December 2026', 'January 2027']);
+    // The year before has nothing to fold, and today's opens folded again.
+    await year.press('.date-navigation button:nth-of-type(1)');
+    expect(year.one('.year-earlier')).toBeNull();
+    await year.press('.date-navigation button:nth-of-type(2)');
+    expect(year.one('.year-earlier')!.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('counts down as the card does, or as Year alone is told to', async () => {
+    const counted = (year: Mounted) => rows(year).map((row) => row.split(' · ').pop());
+    const on = { show_countdown: true, show_countdown_allday: true };
+    expect(counted(await dates(on))).toEqual([
+      'lasts 5 days',
+      'tomorrow',
+      'in 14 days',
+      'Winter break | since Wed, Dec 23, until Wed, Jan 6',
+    ]);
+    const own = await dates({ year: { mode: 'dates', ...on } });
+    expect(counted(own)[1]).toBe('tomorrow');
+    const off = await dates({ ...on, year: { mode: 'dates', dates: { show_countdown: false } } });
+    expect(counted(off)[1]).toBe('Bins | Thu, Dec 10');
+  });
+
+  it('takes no more of the page than a month does, unless its height is written or given', async () => {
+    const most = async (more: Record<string, unknown> = {}) =>
+      (await dates(more)).one('ha-card')!.style.maxHeight;
+    expect(await most()).toBe('min(760px, 100svh - 72px)');
+    expect(await most({ toolbar: { show: false } })).toBe('min(632px, 100svh - 72px)');
+    expect(await most({ card_height: '900px' })).toBe('');
+    expect(await most({ card_max_height: '70em' })).toBe('70em');
+    expect(await most({ height: '900px' })).toBe('');
+    expect(await most({ max_height: '1200px' })).toBe('');
+    expect(await most({ year: { mode: 'planner' } })).toBe('');
+    widthPx = 380;
+    expect(await most({ year: { mode: 'planner' } })).toBe('min(760px, 100svh - 72px)');
+  });
+
+  it('says that nothing is left where the rest of the year is empty', async () => {
+    answers = () => BUSY.slice(0, 1);
+    const year = await dates();
+    expect(year.text('.year-list')).toBe('Earlier (1) No events');
+  });
+
+  it('draws a face where its calendar turns faces off, and both of an event two people share', async () => {
+    const quiet = PROFILES.map((each) => ({ ...each, avatar: 'none' }));
+    answers = () => [TRIP];
+    const year = await dates({ profiles: quiet, filter_duplicates: true });
+    const [row] = year.all('.year-item');
+    expect(row.querySelectorAll('.year-item-faces > .ccp-avatar')).toHaveLength(2);
+    expect(row.querySelector('.year-item-title')!.textContent).toContain('Anna');
+  });
+
+  it('opens a day from its button and comes back to the year, on the page it was', async () => {
+    const year = await dates();
+    const button = year.all('.year-item-day')[2];
+    expect(button.getAttribute('aria-label')).toBe('Open Day, Wednesday, December 23, 2026');
+    button.focus();
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await year.settle();
+    expect(year.one('.year-list')).toBeNull();
+    year.card._day.leaveDay(true);
+    await year.settle();
+    expect(rows(year)).toHaveLength(4);
+    expect(year.card._pages.pageRequested).toBeNull();
+  });
+
+  it('comes back to the row whose day was opened, and to the day a search opened', async () => {
+    const deep = () => year.card.shadowRoot.activeElement as HTMLElement | null;
+    const titleOf = (at: HTMLElement | null) =>
+      at?.closest('.year-item')?.querySelector('.year-item-title')?.textContent;
+    const same = ['A', 'B', 'C'].map((each) => allDay(each, '2026-12-28', '2026-12-29'));
+    answers = () => [...same, allDay('Far', '2027-02-03', '2027-02-04')];
+    const year = await dates();
+    const button = year.all('.year-item-day')[1];
+    button.focus();
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await year.settle();
+    year.card._day.leaveDay(true);
+    await year.settle();
+    expect(titleOf(deep())).toBe('B');
+    const shown = vi.spyOn(year.card._year, 'yearToDay');
+    year.card._day.openDay(new Date(2027, 1, 3), true);
+    await year.settle();
+    year.card._day.leaveDay(true);
+    await year.settle();
+    expect(titleOf(deep())).toBe('Far');
+    expect(shown).toHaveBeenCalledOnce();
+  });
+
+  it('shares no class with the Planner, whose rules would reach its rows', async () => {
+    const own = datesStyles.cssText;
+    const planner = yearStyles.cssText.replace(own, '');
+    const reached = ({ all }: Mounted, form: string, css: string) =>
+      [...new Set(all(`${form} *`).flatMap((each) => [...each.classList]))].filter(
+        (name) => name !== 'ccp-avatar' && new RegExp(`\\.${name}(?![\\w-])`).test(css),
+      );
+    answers = () => [...BUSY, ...BUSY.map((each) => ({ ...each, summary: 'Two', uid: 'two' }))];
+    const list = await dates();
+    await list.press('.year-earlier');
+    expect(list.one('.is-over')).not.toBeNull();
+    expect(reached(list, '.year-list', planner)).toEqual([]);
+    expect(reached(await mount(), '.year-planner', own)).toEqual([]);
+  });
+
+  it('writes nothing of a private event into the page but what it says', async () => {
+    const [{ calendars, ...profile }] = PROFILES;
+    answers = () => [{ ...allDay('Surprise', '2026-12-28', '2026-12-29'), uid: undefined }];
+    const year = await dates({
+      profiles: [{ ...profile, calendars: [{ entity: calendars[0], private: true }] }],
+    });
+    expect(year.all('.year-item')).toHaveLength(1);
+    expect(year.card.shadowRoot.innerHTML).not.toContain('Surprise');
+  });
+
+  it('says that a year is empty where the days of its events are left out', async () => {
+    const [{ calendars, ...profile }] = PROFILES;
+    answers = () => [allDay('Market', '2026-12-12', '2026-12-13')];
+    const on = (days: string) =>
+      dates({
+        profiles: [{ ...profile, calendars: [{ entity: calendars[0], days_of_week: days }] }],
+      });
+    expect((await on('weekends')).all('.year-item')).toHaveLength(1);
+    expect((await on('weekdays')).text('.year-dates-says')).toBe(
+      'No all-day or multi-day events from these calendars',
+    );
+  });
+
+  it('goes by its own lines wherever it is drawn, for want of width too', async () => {
+    answers = (id) => [allDay(id.slice(9), '2026-12-28', '2026-12-29')];
+    const lines = {
+      profiles: PROFILES,
+      year: {
+        mode: 'planner',
+        planner: { sources: ['calendar.anna'] },
+        dates: { sources: ['calendar.ben'], show_countdown: true, show_countdown_allday: true },
+      },
+    };
+    widthPx = 380;
+    expect(rows(await dates(lines))).toEqual(['Ben, ben | Mon, Dec 28 · in 19 days']);
+  });
+
+  it('is a mode anyone can pick, and the way a card too narrow for the Planner draws', async () => {
+    const year = await mount({ toolbar: { show: true, view_switcher: true } });
+    const menu = () => year.card._modes.modeMenu();
+    expect(menu()?.rows.map((row: { label: string }) => row.label)).toEqual(['Planner', 'Dates']);
+    menu().onPick('dates');
+    await year.settle();
+    expect([year.one('.year-planner'), menu()?.label]).toEqual([null, 'Dates']);
+    widthPx = 390;
+    for (const observer of [...observers]) observer([{ contentRect: { width: widthPx } }]);
+    await vi.advanceTimersByTimeAsync(500);
+    await year.settle();
+    // One mode left to draw is nothing to choose.
+    expect([year.one('.year-list') !== null, menu()]).toEqual([true, undefined]);
+  });
+});
+
+describe('a press in the Planner', () => {
+  answerNullForFocusElsewhere();
+  const day = (summary: string, from: string, to: string) => ({
+    summary,
+    uid: summary,
+    start: { date: from },
+    end: { date: to },
+  });
+  const YEAR = [
+    day('Break', '2026-12-23', '2027-01-07'),
+    day('Mia', '2026-12-10', '2026-12-11'),
+    day('Fair', '2026-12-15', '2026-12-16'),
+    {
+      summary: 'Dentist',
+      uid: 'dentist',
+      start: { dateTime: '2026-12-15T14:00:00Z' },
+      end: { dateTime: '2026-12-15T15:00:00Z' },
+    },
+  ];
+  type Dialog = { tag: string; params: Card };
+  let dialogs: Dialog[];
+  const onDialog = (ev: Event) => {
+    const { dialogTag, dialogParams } = (ev as CustomEvent).detail;
+    dialogs.push({ tag: dialogTag.replace('calendar-card-pro-dev-', ''), params: dialogParams });
+  };
+  beforeEach(() => {
+    dialogs = [];
+    document.addEventListener('show-dialog', onDialog);
+    // A year that has a width is measured, and what its days hold is counted.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('year-planner') ? 968 : 0;
+    });
+    answers = (id) => (id === 'calendar.anna' ? YEAR : []);
+  });
+  afterEach(() => {
+    document.removeEventListener('show-dialog', onDialog);
+    vi.restoreAllMocks();
+  });
+
+  /** What the dialog opened last lists or names. */
+  const opened = () => {
+    const last = dialogs[dialogs.length - 1];
+    dialogs = [];
+    if (!last) return undefined;
+    if (last.tag === 'event-popover') return `details: ${last.params.entry.summary}`;
+    const holder = document.createElement('div');
+    render(last.params.source.rows(), holder);
+    const rows = [...holder.querySelectorAll('.month-day-event-title, .month-day-list-empty')];
+    const words = rows.length ? rows : [holder];
+    return `${last.params.title}: ${words
+      .map((each) =>
+        each
+          .textContent!.replace(/[\u2060\u2066-\u2069]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+      .join(', ')}`;
+  };
+  const tap = async (year: Mounted, target: Element) => {
+    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+    const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+    target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    target.dispatchEvent(new PointerEvent('pointerup', pointer));
+    target.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    await vi.advanceTimersByTimeAsync(400);
+    await year.settle();
+    return opened();
+  };
+  const focused = ({ card }: Mounted) => card.shadowRoot.activeElement as HTMLElement | null;
+  const key = async (year: Mounted, name: string) => {
+    const init = { key: name, bubbles: true, composed: true, cancelable: true };
+    const target = focused(year)!;
+    target.dispatchEvent(new KeyboardEvent('keydown', init));
+    target.dispatchEvent(new KeyboardEvent('keyup', init));
+    await year.settle();
+  };
+  const cell = ({ all }: Mounted, date: string) =>
+    all('.year-day').find((each) => each.getAttribute('aria-label')!.includes(date))!;
+  const mark = ({ all }: Mounted, title: string) =>
+    all('.year-mark').find((each) => each.textContent!.includes(title))!;
+
+  it('opens the details of a trip, and of what is alone on its day', async () => {
+    const year = await mount();
+    // The mocked layout has every day at the same place but the one the press is on.
+    const under = cell(year, 'December 24');
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    box.mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(this === under ? 0 : 500, 0, 38, 60);
+    });
+    expect(await tap(year, year.one('.year-bar')!)).toBe('details: Break');
+    expect(focused(year)).toBe(under);
+    box.mockRestore();
+    expect(await tap(year, mark(year, 'Mia'))).toBe('details: Mia');
+  });
+
+  it('lists a day, appointments included, whatever a press on a day does elsewhere', async () => {
+    const year = await mount({ day_tap_action: { action: 'none' } });
+    // A mark on a day that holds more is a press on the day.
+    expect(await tap(year, mark(year, 'Fair'))).toMatch(/^Tuesday, December 15.*Fair.*Dentist/);
+    expect(focused(year)).toBe(cell(year, 'December 15'));
+    expect(await tap(year, cell(year, 'December 15'))).toMatch(/Fair.*Dentist/);
+    expect(focused(year)).toBe(cell(year, 'December 15'));
+    expect(await tap(year, cell(year, 'February 3'))).toMatch(/: No events$/);
+  });
+
+  it('lists a day whose only event has a to-do beside it', async () => {
+    const card = customElements.get('calendar-card-pro-dev')!.prototype as Card;
+    const count = card._countDays;
+    vi.spyOn(card, '_countDays').mockImplementation(function (this: Card, ...ask: unknown[]) {
+      const held = count.apply(this, ask) as Array<{ events: number; todos: number }>;
+      return held.map((each) => ({ ...each, todos: each.events, name: ', 1 to-do' }));
+    });
+    const year = await mount();
+    expect(cell(year, 'December 10').getAttribute('aria-label')).toContain(
+      '1 event, 1 to-do, Anna: Mia',
+    );
+    expect(await tap(year, mark(year, 'Mia'))).toMatch(/^Thursday, December 10/);
+  });
+
+  it('finds an event as the year holds it by now, once what it opens in has loaded', async () => {
+    const year = await mount();
+    const [bar] = year.card._year.yearEvents();
+    // The card's own load is of some weeks.
+    year.card.events = [];
+    expect(year.card._eventAsHeld(bar)?.summary).toBe('Break');
+  });
+
+  it('turns to the year of a search result', async () => {
+    const year = await mount();
+    year.card._pickSearchDay('2028-03-04');
+    await vi.advanceTimersByTimeAsync(300);
+    await year.settle();
+    expect(heading(year)).toBe('Dec 2027 – Nov 2028');
+  });
+
+  it('names a day with all its list holds', async () => {
+    const year = await mount();
+    const name = (date: string) => cell(year, date).getAttribute('aria-label');
+    expect(name('December 15')).toBe('Tuesday, December 15, 2026, 2 events, Anna: Fair');
+    expect(name('February 3')).toBe('Wednesday, February 3, 2027, No events');
+  });
+
+  it('says that a calendar failed, and that a hidden one has something, on an empty day', async () => {
+    answers = (id) => (id === 'calendar.anna' ? new Error('gone') : [TRIP]);
+    const year = await mount();
+    expect(await tap(year, cell(year, 'February 3'))).toMatch(
+      /: No events from the calendars that loaded$/,
+    );
+    answers = (id) => (id === 'calendar.anna' ? YEAR : [TRIP]);
+    EventUtils.clearPageStore();
+    const hidden = await mount();
+    const filter = hidden.card._calendarFilter;
+    filter._hideCalendars(new Set([filter.filterIds[0]]), 'Hid for a test');
+    await hidden.settle();
+    expect(await tap(hidden, cell(hidden, 'December 10'))).toMatch(/: Hidden: Anna Show all$/);
+  });
+
+  it('lists what had no room, and only what is still there', async () => {
+    const trips = ['One', 'Two', 'Three', 'Four'].map((name) =>
+      day(name, '2027-02-08', '2027-02-13'),
+    );
+    answers = (id) => (id === 'calendar.anna' ? trips : []);
+    const year = await mount({ year: { max_rows: 2 } });
+    const pill = year.one('.year-pill')!;
+    expect(pill.textContent!.trim()).toBe('+3 more');
+    pill.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await year.settle();
+    const { source, title } = dialogs[0].params;
+    expect(title.replace(/[\u2066-\u2069]/g, '').replace(/\s/g, ' ')).toBe('Feb 8 – 12, 2027');
+    const events = () => {
+      const holder = document.createElement('div');
+      render(source.rows(), holder);
+      return ['One', 'Two', 'Three', 'Four'].filter((name) => holder.textContent!.includes(name));
+    };
+    const listed = events();
+    expect([listed.length, source.openDay()]).toEqual([3, undefined]);
+    // One of them is deleted while the list is open.
+    answers = (id) => (id === 'calendar.anna' ? trips.filter((t) => t.summary !== listed[0]) : []);
+    EventUtils.clearPageStore();
+    year.card._year.refreshYear();
+    await vi.advanceTimersByTimeAsync(500);
+    await year.settle();
+    expect(events()).toEqual(listed.slice(1));
+  });
+
+  it('lists a day on Space, opens it on Enter, and has one tab stop that follows', async () => {
+    const year = await mount();
+    const stops = () => year.all('.year-day[tabindex="0"]');
+    expect(stops()).toEqual([year.one('.year-day.today')]);
+    stops()[0].focus();
+    await key(year, 'ArrowRight');
+    expect(stops()).toEqual([cell(year, 'December 10')]);
+    await key(year, ' ');
+    expect(opened()).toMatch(/^Thursday, December 10.*Mia/);
+    await key(year, 'PageDown');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(focused(year)).toBe(cell(year, 'December 10, 2027'));
+    cell(year, 'February 29, 2028').focus();
+    await key(year, 'PageUp');
+    expect(focused(year)).toBe(cell(year, 'February 28, 2027'));
+    await key(year, 'Enter');
+    expect([opened(), year.card._day.dayIsOpen]).toEqual([undefined, true]);
+  });
+
+  it('says nothing for sure until every calendar has answered, those Year isn’t for too', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : null!);
+    const year = await mount({ year: { sources: ['anna'] } });
+    const name = (date: string) => cell(year, date).getAttribute('aria-label');
+    expect([name('December 10'), name('February 3')]).toEqual([
+      'Thursday, December 10, 2026, Anna: Mia',
+      'Wednesday, February 3, 2027',
+    ]);
+    // What is on the day besides isn't known, so the mark lists it.
+    expect(await tap(year, mark(year, 'Mia'))).toMatch(/^Thursday, December 10/);
+    expect(await tap(year, cell(year, 'February 3'))).toMatch(/: Loading calendar events/);
+    for (const each of asked) if (each.id === 'calendar.ben') each.answer([]);
+    await vi.advanceTimersByTimeAsync(200);
+    await year.settle();
+    expect(name('February 3')).toBe('Wednesday, February 3, 2027, No events');
+    expect(await tap(year, mark(year, 'Mia'))).toBe('details: Mia');
+  });
+
+  it('says nothing of a day without events where a calendar failed', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : new Error('gone'));
+    const year = await mount();
+    const name = (date: string) => cell(year, date).getAttribute('aria-label');
+    expect([name('December 10'), name('February 3')]).toEqual([
+      'Thursday, December 10, 2026, 1 event, Anna: Mia',
+      'Wednesday, February 3, 2027',
+    ]);
+  });
+
+  it('keeps last year’s counts out of the year turned to', async () => {
+    const year = await mount();
+    answers = null;
+    year.card._year.turnYear(1);
+    await year.settle();
+    expect(cell(year, 'February 3, 2028').getAttribute('aria-label')).toBe(
+      'Thursday, February 3, 2028',
+    );
+  });
+
+  it('keeps each day its element as a month ends and as the year turns', async () => {
+    const year = await mount({ year: { start_month: 'current' } });
+    const february = cell(year, 'February 15, 2027');
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+    year.card.requestUpdate();
+    await year.settle();
+    expect(names(year)[0]).toBe('Jan');
+    expect(cell(year, 'February 15, 2027')).toBe(february);
+  });
+
+  it('lists what had no room from the month’s name on Space, and comes back to it', async () => {
+    const trips = ['8', '9', '10'].map((end) => ({
+      summary: 'Trip',
+      start: { date: '2027-01-05' },
+      end: { date: `2027-01-${end.padStart(2, '0')}` },
+    }));
+    const long = day('Long', '2027-01-02', '2027-01-20');
+    answers = (id) => (id === 'calendar.anna' ? [long, ...trips] : []);
+    const toolbar = { show: true, view_switcher: true };
+    for (const [views, keyPressed] of [
+      [['month', 'year'], ' '],
+      [['list', 'year'], ' '],
+    ] as const) {
+      const year = await mount({ toolbar, views, year: { max_rows: 2 } });
+      const name = year.all('.year-month-name').find((each) => each.textContent!.includes('Jan'))!;
+      expect(name.getAttribute('aria-label')).toBe('January 2027, +3 more');
+      name.focus();
+      await key(year, keyPressed);
+      // Three trips alike but for their ends, each of them once.
+      const { source } = dialogs[0].params;
+      const holder = document.createElement('div');
+      render(source.rows(), holder);
+      const ends = holder.textContent!.match(/Jan \d+/g)!;
+      expect(ends.sort()).toEqual(['Jan 7', 'Jan 8', 'Jan 9']);
+      expect([year.card.effectiveView, focused(year)]).toEqual(['year', name]);
+      dialogs = [];
+      year.card.remove();
+    }
+  });
+
+  it('reads a finger from where it is, not from the day a browser hands it to', async () => {
+    const year = await mount();
+    const [january] = year.all('.year-month').slice(1);
+    const touch = async (target: Element, under: Element) => {
+      const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+      const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+      const root = year.card.shadowRoot;
+      root.elementFromPoint = () => under;
+      target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+      target.dispatchEvent(new PointerEvent('pointerup', pointer));
+      target.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+      await vi.advanceTimersByTimeAsync(400);
+      await year.settle();
+      return opened();
+    };
+    const near = cell(year, 'December 10');
+    expect(await touch(near, january)).toBeUndefined();
+    expect(await touch(near, cell(year, 'December 15'))).toMatch(/^Tuesday, December 15/);
+    expect(await touch(near, near)).toMatch(/^Thursday, December 10/);
+  });
+
+  it('goes to a month from its name, where viewers can go to Month', async () => {
+    const toolbar = { show: true, view_switcher: true };
+    const plain = await mount({ toolbar, views: ['list', 'year'] });
+    expect([plain.one('.year-month-name'), plain.text('.year-name b')]).toEqual([null, 'Dec']);
+    const year = await mount({ toolbar, views: ['month', 'year'] });
+    const name = year.all('.year-month-name')[2];
+    expect(name.getAttribute('aria-label')).toBe('February 2027');
+    name.focus();
+    name.click();
+    await vi.advanceTimersByTimeAsync(500);
+    await year.settle();
+    expect([year.card.effectiveView, heading(year)]).toEqual(['month', 'February 2027']);
+    expect(focused(year)!.getAttribute('aria-label')).toContain('February 1, 2027');
+  });
+
+  it('is nothing of the card’s while the dashboard is edited', async () => {
+    const year = await mount();
+    year.card.editMode = true;
+    year.card.preview = true;
+    await year.settle();
+    expect(await tap(year, cell(year, 'December 15'))).toBeUndefined();
+    expect(await tap(year, year.one('.year-bar')!)).toBeUndefined();
+  });
+
+  it('says where `days_of_week` leaves nothing to draw', async () => {
+    answers = (id) => (id === 'calendar.anna' ? [day('Mia', '2026-12-10', '2026-12-11')] : []);
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', days_of_week: 'weekends' }];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben] });
+    expect(year.text('.year-says')).toBe('No all-day or multi-day events from these calendars');
+  });
+});

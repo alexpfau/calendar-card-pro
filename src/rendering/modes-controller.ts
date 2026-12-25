@@ -26,7 +26,7 @@ import {
   viewsOfModes,
 } from '../config/v8/modes';
 import { type Raw, narrowStart, nearest } from '../config/v8/resolve';
-import { openingView, toRuntime } from '../config/v8/runtime';
+import { type YearOptions, openingView, toRuntime, yearOptions } from '../config/v8/runtime';
 import {
   MOST_DAYS,
   NO_PICKS,
@@ -52,6 +52,9 @@ export interface ModesHost {
   dayIsOpen(): boolean;
   /** Whether the opened day draws lanes, or undefined where fewer than two have room. */
   dayLanes(): boolean | undefined;
+  /** Whether Year is a list of dates here, and whether for want of width. */
+  yearDrawsDates(): boolean;
+  yearNarrow(): boolean;
   config(): Types.Config;
   /** Hands the card the configuration it draws. */
   setShownConfig(config: Types.Config): void;
@@ -209,6 +212,11 @@ export class ModesController {
   /** The author's configuration as the card starts from it, narrow or not, in v8's shape. */
   private get _authored(): Raw {
     return (this._start === 'narrow' && this._narrow?.config) || this._config;
+  }
+
+  /** What Year goes by, for the start the card took: a card too narrow for its mode draws Dates. */
+  get yearOptions(): YearOptions {
+    return yearOptions(this._authored, this._host.yearNarrow() ? 'dates' : this.modeOf('year'));
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
@@ -518,8 +526,9 @@ export class ModesController {
       return 'summary';
     }
     if (mode !== undefined) return mode;
-    if (view === 'grid') return modeIn(this._authored, layout, this._activePicks);
-    return this._month.drawnMode;
+    if (view === 'month') return this._month.drawnMode;
+    if (view === 'year' && this._host.yearDrawsDates()) return 'dates';
+    return modeIn(this._authored, layout, this._activePicks);
   }
 
   /** Whether the card is too narrow for titles in Month's days, whatever mode was asked for. */
@@ -582,6 +591,7 @@ export class ModesController {
         ? mode === this._month.drawnMode
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
+    if (view === 'year') return mode === 'dates' || !this._host.yearNarrow();
     return view === 'list' || this._fitOf(mode).view === view;
   }
 

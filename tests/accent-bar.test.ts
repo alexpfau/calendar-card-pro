@@ -117,7 +117,7 @@ function render(
  * The nodes in each view that are an event with an accent, and so must draw a bar. A month's
  * bars are Grid's banners, which draw none.
  */
-const EVENT_SELECTOR: Record<Types.EffectiveView, string> = {
+const EVENT_SELECTOR: Record<Types.BlockView, string> = {
   list: 'td.event',
   column: '.column-events > .event',
   grid: '.grid-event:not(.grid-event-overflow)',

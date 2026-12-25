@@ -552,13 +552,8 @@ export const VARIANTS: ReadonlyArray<
   ['view: todos', (config) => ({ ...config, view: 'todos' })],
   [
     'switcher names todos',
-    (config) => ({
-      ...config,
-      toolbar: {
-        ...(config.toolbar as object),
-        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'todos'],
-      },
-    }),
+    // In v8's words: a list in v7's could name every layout but Year.
+    (config) => ({ ...config, views: ['agenda', 'time_grid', 'month', 'year', 'todos'] }),
   ],
   [
     'todos: policy and lock',
@@ -1142,13 +1137,7 @@ export const WITHOUT_TODOS: Readonly<Record<string, ReadonlyArray<Lay>>> = {
     (config) => ({ ...config, view: 'list' }),
   ],
   'switcher names todos': [
-    (config) => ({
-      ...config,
-      toolbar: {
-        ...(config.toolbar as object),
-        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
-      },
-    }),
+    (config) => ({ ...config, views: ['agenda', 'time_grid', 'month', 'year'] }),
   ],
 };
 

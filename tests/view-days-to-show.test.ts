@@ -125,7 +125,7 @@ describe('the views a card can show', () => {
     // The shipped toolbar is hidden with its switcher flag on, so the flag alone means nothing.
     ['the shipped toolbar, list', {}, ['list']],
     ['a hidden toolbar with the switcher', { toolbar: { view_switcher: true } }, ['list']],
-    ['the switcher shown', { toolbar: SWITCHER }, ['list', 'column', 'grid', 'month']],
+    ['the switcher shown', { toolbar: SWITCHER }, ['list', 'column', 'grid', 'month', 'year']],
     [
       'a switcher offering some layouts, and the one the card opens in',
       { view: 'column', toolbar: { show: true, view_switcher_layouts: ['month', 'grid'] } },

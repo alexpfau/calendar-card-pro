@@ -14,7 +14,7 @@ import { DEFAULT_ACCENT_COLOR } from './profile-colors';
 import * as Profiles from './profiles';
 import type * as Types from './types';
 import * as ViewConfig from './view';
-import { VIEWS } from './views';
+import { DRAWN_VIEWS, VIEWS } from './views';
 import { dayActionKind } from '../interaction/day-actions';
 import { eventActionKind } from '../interaction/event-action-kind';
 import * as Helpers from '../utils/helpers';
@@ -34,7 +34,7 @@ export const OVERLAY_DEFAULTS: Readonly<Record<string, unknown>> = {
     show: true,
     navigation: true,
     view_switcher: true,
-    view_switcher_layouts: [...VIEWS],
+    view_switcher_layouts: [...DRAWN_VIEWS],
   },
 };
 

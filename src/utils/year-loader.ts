@@ -3,23 +3,72 @@
  * once per page (`kit-file.ts`), and never before.
  */
 
-import { fullDaySpan, getLocalDateKey, reachesFullDay } from './dates';
+import { css, html, nothing } from 'lit';
+import { guard } from 'lit/directives/guard.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { styleMap } from 'lit/directives/style-map.js';
+
+import { calendarName } from './calendar-names';
+import { addDays, fullDaySpan, getCalendarDayDiff, getLocalDateKey, reachesFullDay } from './dates';
+import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
   calendarEntityIds,
+  dayPassesWeekFilter,
   entryOf,
   getCacheDuration,
+  getEntityAccentColorWithOpacity,
   groupEventsByDay,
   processEvents,
+  resolveDaysOfWeek,
+  resolveEntityLabel,
 } from './events';
+import { withoutPadding } from './events-room';
+import { deepActiveElement } from './focus';
+import { formatLasts } from './format';
 import { resolveBannerRuns } from './grid';
+import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
+import { isGlyphLabel, resolveLabelType } from './helpers';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
-import { entryHidden } from './visibility';
+import { verticalScrollerOf } from './page-scroll';
+import {
+  monthChoiceLabel,
+  monthHeading,
+  monthHeadingParts,
+  monthHeadingYear,
+  rangeLabel,
+  todayWord,
+} from './paging';
+import { focusOn } from './press-focus';
+import { isRingTarget, ringTargetOf } from './search';
+import { inLanguageDirection, languageMark } from './text-direction';
+import { configEntryHidden, entryHidden } from './visibility';
+import { getFirstDayOfWeek, getWeekendDays } from './week';
+import { WideForm } from './wide-line';
 import * as Zone from './zone';
 import { entryFiltered } from '../config/profiles';
 import { WideEvents } from '../interaction/wide-events';
+import * as Activation from '../rendering/activation';
+import { drawAvatar, profileAvatar, profileById, resolveAvatar } from '../rendering/avatar';
+import { FADE } from '../rendering/edge-fade';
+import { renderHiddenLabelNames, renderLabelRun } from '../rendering/leaves';
+import { monthCellName, monthDayTitle } from '../rendering/month';
+import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import {
+  buildEventPresentation,
+  eventCountdown,
+  lineNames,
+  repeatedCountdowns,
+} from '../rendering/presentation';
+import { renderRowLock } from '../rendering/private-lock';
+import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
+import { PINNED_GROUND } from '../rendering/styles/pinned';
+import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
+import { stopCardGesture } from '../rendering/toolbar';
+import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
+import { getTranslations } from '../translations/localize';
 import type * as YearFile from '../year/index';
 
 /**
@@ -28,29 +77,96 @@ import type * as YearFile from '../year/index';
  * than Year names (`scripts/file-kits.mjs`).
  */
 const cardKit = () => ({
+  css,
+  guard,
+  html,
+  nothing,
+  styleMap,
+  repeat,
+  COVERED: Activation.COVERED,
+  addDays,
+  buildEventPresentation,
+  calendarName,
+  daySlot: Activation.daySlot,
+  monthCellName,
+  monthCellOn: Activation.monthCellOn,
+  stopCardGesture,
+  deepActiveElement,
+  drawAvatar,
+  eventCountdown,
+  eventTapTarget: Activation.eventTapTarget,
+  formatLasts,
+  getCalendarDayDiff,
+  isAccentTextSentinel,
+  lineNames,
+  profileAvatar,
+  profileById,
+  rangeLabel,
+  renderCardContent,
+  renderHiddenLabelNames,
+  renderLabelRun,
+  renderRowLock,
+  repeatedCountdowns,
+  resolveAvatar,
+  todayWord,
+  verticalScrollerOf,
+  FADE,
+  PINNED_GROUND,
+  EVENT_WASH_HOVER,
+  WASH_GROUND,
+  PINNED_HEAD_HEIGHT_PROPERTY,
   WideEvents,
+  WideForm,
   calendarEntityIds,
   compareBars,
+  configEntryHidden,
+  dayPassesWeekFilter,
   daysInMonth,
+  entityColors,
   entryFiltered,
   entryHidden,
   entryOf,
+  focusOn,
   fullDaySpan,
   getCacheDuration,
+  getEntityAccentColorWithOpacity,
+  getFirstDayOfWeek,
   getLocalDateKey,
+  getTranslations,
+  getWeekendDays,
   groupEventsByDay,
+  inLanguageDirection,
+  intlLocales,
+  isGlyphLabel,
+  isRingTarget,
+  languageMark,
+  monthChoiceLabel,
+  monthDayTitle,
+  monthHeading,
+  monthHeadingParts,
+  monthHeadingYear,
   processEvents,
   reachesFullDay,
+  renderCalendarsHidden,
   resolveBannerRuns,
+  resolveDaysOfWeek,
+  resolveEntityLabel,
+  resolveLabelType,
+  ringTargetOf,
+  todayTileFill,
+  todayTileInk,
+  withoutPadding,
   at: Zone.at,
+  date: Zone.date,
   day: Zone.day,
+  key: Zone.key,
   month: Zone.month,
   parse: Zone.parse,
   year: Zone.year,
 });
 
 /** What the file gives back once it is handed the kit. */
-export type Year = Pick<typeof YearFile, 'YearEvents' | 'planYear' | 'yearMonths'>;
+export type Year = Pick<typeof YearFile, 'YearView'>;
 
 const file = new KitFile<ReturnType<typeof cardKit>, Year>({
   url: './year-dev.js',

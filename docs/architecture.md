@@ -156,6 +156,7 @@ src/
 │   ├── event-line.ts             # What a Summary's snippet and Now & Next share: faces, clock, words
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
+│   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
@@ -227,9 +228,25 @@ src/
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── year/                         # `year.js`: only a card that shows Year loads it
 │   ├── index.ts                  # What the file gives the card, and its stamp
+│   ├── dates.ts                  # Dates: a year as one column, and the reader's place in it
+│   ├── dates-rows.ts             # Which rows it has, under which month
+│   ├── dates-styles.ts           # Its part of Year's stylesheet
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
+│   ├── faces.ts                  # Whose an event is: a face on every one
+│   ├── grid-focus.ts             # The Planner's tab stop, and what a key does there
+│   ├── grid-keys.ts              # Where each key leads from a day or a month's name
+│   ├── heading.ts                # A year's name in the toolbar
+│   ├── heights.ts                # How high a month is, from the card's room alone
+│   ├── holds.ts                  # How much each day's list holds, counted after the paint
+│   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
-│   └── plan.ts                   # A year's runs of days, what happens once and what repeats
+│   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
+│   ├── plan.ts                   # A year's runs of days, what happens once and what repeats
+│   ├── planner.ts                # The Planner: a row per month, a column per date
+│   ├── reading.ts                # Where a reader is in the Planner, found again as it is drawn anew
+│   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
+│   ├── view.ts                   # What Year keeps: the year on screen, its size, its place
+│   └── weekdays.ts               # The longest weekday names that fit a day
 ├── translations/                 # Localization support
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
@@ -543,6 +560,29 @@ one (`interaction/wide-events.ts`). A year keeps all that its calendars send, th
 what lasts a day or longer: a pressed day lists everything on it, and which events those are changes
 with the filter, with conditions and with copies on two calendars, long after the load. What it draws
 goes through the card's own grouping (`year/plan.ts`), as Month's does.
+
+`rendering/year-controller.ts` is Year's part of the card element: it loads the file, holds the view the
+file gives it, and hands the toolbar the year's heading, ‹ and ›, the date picker and what failed. A
+view of the card holds its own days, so Year keeps a page of its own beside the card's, and leaving
+Year finds the other layouts where they were.
+
+The view measures the card once it has drawn and draws again only when the width, the text size or the
+room changed. A month's height comes from the room alone (`year/heights.ts`), never from its events, so
+nothing moves as they arrive, but for a month with trips at the same time, which gets more rows.
+
+A draw goes through three steps, each kept until what it comes from changes: what is drawn where
+(`plan.ts`, from the events), where it stands (`place.ts`, from the plan, the sizes and the words'
+widths measured on a canvas), and the template (`planner.ts`, under Lit's `guard`). So a state that
+changes elsewhere draws none of a year's days again.
+
+A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
+so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`
+says (`_dayPressOn`), in the Day Panel, which reads the year's events in place of the page's
+(`_drawnEvents`). How much each list holds is counted by that same reading, a month at a time once the
+year is on screen (`year/holds.ts`): a day is named with it, and a mark opens itself only where it is all
+its day holds. It is counted only once every
+calendar and to-do list has answered, those outside `year.sources` too; until then a mark lists its
+day, and no day is said to be empty.
 
 ### The To-do File
 

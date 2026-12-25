@@ -7210,7 +7210,11 @@ export class CalendarCardProEditor extends LitElement {
     const data = { view: lists && setup.startsOnTodos ? 'todos' : value };
     const kept = lists
       ? undefined
-      : Chips.layoutsKeptOnStart(this._config!, value, view as Types.EffectiveView);
+      : Chips.layoutsKeptOnStart(
+          this._config!,
+          Routing.switcherStart(this._config!),
+          view as Types.EffectiveView,
+        );
     const keptEntries = lists
       ? Chips.entriesKeptOnStart(
           this._config!,
@@ -8848,7 +8852,7 @@ export class CalendarCardProEditor extends LitElement {
     const target = fullSize ? FullSize.fullSizeToolbarConfig(this._config!) : this._config!;
     const starting = fullSize
       ? (target.view as Types.EffectiveView)
-      : this._viewForConfig(this._config!);
+      : Routing.switcherStart(this._config!);
     const name = fieldLabel(field, ctx.language);
     const choices = Chips.layoutChips(offered, starting).map((chip): ChipsView.QualifierChoice => ({
       value: chip.view,
@@ -9072,7 +9076,7 @@ export class CalendarCardProEditor extends LitElement {
     if (at < 0) return undefined;
     if (at + 1 < topics.length) return { page: topics[at + 1], scope };
     if (scope === 'shared') return undefined;
-    const view = ViewConfig.VIEWS[ViewConfig.VIEWS.indexOf(scope) + 1];
+    const view = ViewConfig.VIEWS[ViewConfig.VIEWS.findIndex((each) => each === scope) + 1];
     return view === undefined ? undefined : { page: topicsFor(view)[0], scope: view };
   }
 
@@ -17595,10 +17599,12 @@ export class CalendarCardProEditor extends LitElement {
     }));
     const weather = answers.weather.trim();
     // Every layout the card can show, the one it opens in first, each with its own day count:
-    // Month draws its six weeks whatever the count says.
+    // Month draws its six weeks whatever the count says, and Year its twelve months.
     const layouts = [view, ...ViewConfig.reachableViews(merged).filter((each) => each !== view)];
     const daysOf = (config: Types.Config, each: Types.EffectiveView): number | undefined =>
-      each === 'month' ? undefined : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
+      each === 'month' || each === 'year'
+        ? undefined
+        : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
     const counts = new Set(
       layouts.map((each) => daysOf(merged, each)).filter((each) => each !== undefined),
     );
@@ -18624,7 +18630,7 @@ export class CalendarCardProEditor extends LitElement {
       const label = this._string(ctx, key === 'view' ? 'view' : 'toolbar.buttons.heading');
       const value =
         key === 'view'
-          ? ViewConfig.VIEWS.includes(line.value as Types.EffectiveView)
+          ? ViewConfig.VIEWS.includes(line.value as Types.BlockView)
             ? layout(line.value as Types.EffectiveView)
             : Audit.plainValue(line.value)
           : Audit.buttonNames(line.value, this._string(ctx, 'toolbar.buttons.untitled'));
