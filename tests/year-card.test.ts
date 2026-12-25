@@ -94,7 +94,8 @@ function hass(): Types.Hass {
 const settle = async (card: Card) => {
   for (let at = 0; at < 4; at++) {
     await vi.advanceTimersByTimeAsync(20);
-    await card.updateComplete;
+    // A first draw that waits for a file is complete only once that is here.
+    if (card.hasUpdated) await card.updateComplete;
   }
 };
 
@@ -284,6 +285,26 @@ describe('what a year says of its calendars', () => {
     expect(says()).toBe('No all-day or multi-day events from these calendars');
   });
 
+  it('is which year is on its way, where no toolbar names it', async () => {
+    answers = null;
+    const year = await mount({ toolbar: { show: false } });
+    expect(year.text('.year-says [role="status"]')).toBe(
+      'December 2026 – November 2027 · Loading calendar events...',
+    );
+    for (const each of forYear()) each.answer([TRIP]);
+    await year.settle();
+    expect(year.one('.year-says')).toBeNull();
+  });
+
+  it('is nothing of a calendar that failed and this viewer may not know of', async () => {
+    answers = (id) => (id === 'calendar.ben' ? new Error('gone') : []);
+    const [anna, ben] = PROFILES;
+    const visibility = [{ condition: 'user', users: ['somebody'] }];
+    const year = await mount({ profiles: [anna, { ...ben, visibility }] });
+    expect(year.one('.fetch-error')).toBeNull();
+    expect(year.text('.year-says')).toBe('No all-day or multi-day events from these calendars');
+  });
+
   it('is nothing about calendars Year isn’t for', async () => {
     answers = (id) => (id === 'calendar.ben' ? [TRIP] : []);
     const year = await mount({ year: { sources: ['anna'] } });
@@ -384,6 +405,89 @@ describe('the events of a year', () => {
     expect(year.text('.year-mark .ccp-avatar')).toBe('A');
     const plain = await mount();
     expect(plain.text('.year-icons .ccp-avatar')).toBe('A');
+  });
+});
+
+/** Has the card take another width, as its observer says it. */
+const resize = async (year: Mounted, px: number) => {
+  widthPx = px;
+  for (const observer of [...observers]) observer([{ contentRect: { width: px } }]);
+  await vi.advanceTimersByTimeAsync(500);
+  await year.settle();
+};
+
+describe('a year that isn’t on screen', () => {
+  it('has no failures, and nothing asks for it, once the card is too narrow for it', async () => {
+    answers = (id) => (id === 'calendar.ben' ? new Error('gone') : []);
+    const year = await mount();
+    expect(year.card._shownFailures).toEqual(['calendar.ben']);
+    await resize(year, 390);
+    expect(year.card._shownFailures).toEqual([]);
+    asked.length = 0;
+    year.card._refreshNow?.();
+    year.card._year.refreshYear();
+    year.card._year.retryYear();
+    await year.settle();
+    expect(forYear()).toEqual([]);
+    // Wide again it is shown again, and the calendar that failed gets its next chance.
+    await resize(year, 1000);
+    expect(names(year)).toHaveLength(12);
+    expect(forYear().map(({ id }) => id)).toEqual(['calendar.ben']);
+  });
+
+  it('isn’t asked for by a card that is gone before its file comes, but once it is back', async () => {
+    let arrive = (_: unknown) => {};
+    fetchFile.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    const year = await mount();
+    year.card.remove();
+    arrive({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(forYear()).toEqual([]);
+    document.body.append(year.card);
+    await year.settle();
+    expect(forYear()).toHaveLength(2);
+    expect(names(year)).toHaveLength(12);
+  });
+});
+
+describe('the first draw', () => {
+  const late = () => {
+    let arrive = () => {};
+    const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
+    fetchFile.mockReturnValueOnce(
+      new Promise((resolve) => (arrive = () => resolve(file))) as never,
+    );
+    return () => arrive();
+  };
+
+  it('waits for the file, for as long as it waits for any', async () => {
+    const arrive = late();
+    const year = await mount();
+    expect([year.card.hasUpdated, year.one('ha-card')]).toEqual([false, null]);
+    arrive();
+    await year.settle();
+    expect(names(year)).toHaveLength(12);
+  });
+
+  it('has no year to turn before the file is here', async () => {
+    const arrive = late();
+    const year = await mount();
+    await vi.advanceTimersByTimeAsync(2000);
+    await year.settle();
+    expect(year.card._navigation().inert).toBe(true);
+    arrive();
+    await year.settle();
+    expect(year.card._navigation().inert).toBe(false);
+  });
+
+  it('fetches no file for a card that starts elsewhere at its width', async () => {
+    const narrow = { below: 500, view: 'agenda' };
+    widthPx = 390;
+    const list = await mount({ narrow });
+    expect([list.card.effectiveView, fetchFile.mock.calls.length]).toEqual(['list', 0]);
+    widthPx = 1000;
+    const year = await mount({ narrow });
+    expect(names(year)).toHaveLength(12);
   });
 });
 

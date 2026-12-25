@@ -46,6 +46,7 @@ import {
   updateEvent,
   writeErrorMessage,
 } from '../interaction/calendar-writes';
+import { dayHistory } from '../interaction/day-history';
 import {
   dateValue,
   moveStart,
@@ -91,6 +92,7 @@ import {
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
 } from '../rendering/styles/wash';
+import { layWindow } from '../rendering/surface';
 import { SWITCH_KNOB, SWITCH_ON, SWITCH_TRACK } from '../rendering/switch-look';
 import { CLOSE_BUTTON_CLASS } from '../rendering/toolbar';
 import { intlLocales } from '../translations/intl-locales';
@@ -159,6 +161,7 @@ const cardKit = () => ({
   invalidDurationMessage,
   updateEvent,
   writeErrorMessage,
+  dayHistory,
   dateValue,
   moveStart,
   parseDate,
@@ -179,6 +182,7 @@ const cardKit = () => ({
   renderChoice,
   renderDateField,
   FADE,
+  layWindow,
   fadeEdges,
   speakEdges,
   syncIdentityStyles,

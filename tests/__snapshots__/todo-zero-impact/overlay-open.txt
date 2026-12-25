@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 217977 b773d48452f6a339
+      #adopted 217672 94872371a14ec7df
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1909,7 +1909,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-overlay>
     #shadow-root
-      #adopted 1355 322ed1601cf207ae
+      #adopted 2098 e048b878e3da7098
       #comment ""
       #text "\n      "
       <dialog class="overlay" aria-label="Anna" open="">
@@ -1918,7 +1918,7 @@ todos: policy and lock: dom 1, activity 1
           #comment "?lit$#$"
           <calendar-card-pro-dev in-overlay="" class="">
             #shadow-root
-              #adopted 217977 b773d48452f6a339
+              #adopted 217672 94872371a14ec7df
               #adopted 17480 d818a60ac6fa884b
               #comment ""
               #text "\n    "
@@ -4980,6 +4980,7 @@ todos: policy and lock: dom 1, activity 1
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
+    "window add location-changed by CardOverlay.showDialog @ src/rendering/overlay.ts",
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
@@ -4993,6 +4994,7 @@ todos: policy and lock: dom 1, activity 1
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "window remove location-changed by CardOverlay.disconnectedCallback @ src/rendering/overlay.ts",
     "window remove wheel {\"capture\":true} by CardOverlay._guardScroll @ src/rendering/popover-shell.ts",
     "window remove touchstart {\"capture\":true} by CardOverlay._guardScroll @ src/rendering/popover-shell.ts",
     "window remove touchmove {\"capture\":true} by CardOverlay._guardScroll @ src/rendering/popover-shell.ts",

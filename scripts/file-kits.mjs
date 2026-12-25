@@ -60,6 +60,7 @@ export const YEAR = {
     'src/year/place.ts',
     'src/year/plan.ts',
     'src/year/planner.ts',
+    'src/year/reading.ts',
     'src/year/styles.ts',
     'src/year/view.ts',
     'src/year/weekdays.ts',

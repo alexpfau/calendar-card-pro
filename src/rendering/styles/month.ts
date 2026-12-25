@@ -238,43 +238,18 @@ export const monthStyles: CSSResult = css`
   /* A wide month's weekday names stay at the top of the scrolling events area while the weeks
      scroll under them, marked data-pinned while the area scrolls (headPin in utils/head-pin.ts).
      A narrow month's do not: its weeks and its day's list scroll as one. z-index 3 lifts them
-     over everything a week draws. Over its ground (Pinned rows) the row draws the header rule
-     the first week draws under it, once that week has scrolled under, from the same scroll
-     timeline. Without one it draws the rule always, on the same pixels, and the first week draws
-     none, so the rule is not laid twice while the area rests at its top. */
+     over everything a week draws. Over its ground (Pinned ground) the row draws the header rule
+     the first week draws under it, once that week has scrolled under. */
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
     position: sticky;
     top: 0;
     z-index: 3;
   }
 
-  @supports (animation-timeline: scroll()) {
-    .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
-      animation:
-        calendar-card-pinned-ground linear both,
-        calendar-card-month-weekdays-rule linear both;
-      animation-timeline: scroll(nearest block);
-      animation-range: 0px 1px;
-    }
-  }
-
-  @supports not (animation-timeline: scroll()) {
-    .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
-      box-shadow: 0 1px 0 var(--calendar-card-month-header-rule);
-    }
-
-    .month-container:not(.month-narrow) > .month-weekdays[data-pinned] + .month-week {
-      border-block-start-color: transparent;
-    }
-  }
-
-  @keyframes calendar-card-month-weekdays-rule {
-    from {
-      box-shadow: 0 1px 0 transparent;
-    }
-    to {
-      box-shadow: 0 1px 0 var(--calendar-card-month-header-rule);
-    }
+  .content-container[data-scrolled-under]
+    .month-container:not(.month-narrow)
+    > .month-weekdays[data-pinned] {
+    box-shadow: 0 1px 0 var(--calendar-card-month-header-rule);
   }
 
   /* A day that takes focus, or that a search rings, is brought into view below the pinned

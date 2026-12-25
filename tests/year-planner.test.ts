@@ -114,14 +114,24 @@ describe('a weekday', () => {
 
   it('is said in the longest form that fits, the first day marked where one letter is left', () => {
     const en = weekdayForms(Localize.getTranslations('en').daysOfWeek, 'en');
-    const fits = (room: number) => fittingForm(en, room, (text) => text.length * 6);
-    expect([fits(18), fits(17), fits(11), fits(1)].map(({ names }) => names[1])).toEqual([
+    const fits = (room: number) => fittingForm(en, room, room + 3, (text) => text.length * 6);
+    expect([fits(18), fits(17), fits(11), fits(3)].map(({ names }) => names[1])).toEqual([
       'Mon',
       'Mo',
       'M',
       'M',
     ]);
     expect([fits(12), fits(11)].map(({ marksFirst }) => marksFirst)).toEqual([false, true]);
+  });
+
+  it('is left out where two neighbors would stand over one another', () => {
+    const hu = weekdayForms(Localize.getTranslations('hu').daysOfWeek, 'hu');
+    const drawn = (day: number) => fittingForm(hu, day - 4, day - 1, (text) => text.length * 6);
+    // Its Sz and Cs, side by side, are two letters of 12 px.
+    expect([drawn(13).names[3], drawn(12)]).toEqual([
+      'Sz',
+      { names: Array.from({ length: 7 }, () => ''), marksFirst: false },
+    ]);
   });
 });
 

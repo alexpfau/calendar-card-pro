@@ -18,6 +18,7 @@
  * Pure: no storage, no DOM. `card-memory.ts` remembers, and `dashboard-around.ts` finds the cards.
  */
 
+import { reduced } from './dashboard-note';
 import { hasOwn, isConfigBlock } from './helpers';
 
 /**
@@ -120,7 +121,9 @@ function sourcesOf(config: unknown): Set<string> {
  * The outline of a configuration.
  *
  * A line is a value and the keys that lead to it, a list's members told apart by nothing but what
- * they say, so moving one changes no line and one put in front leaves the rest alone.
+ * they say, so moving one changes no line and one put in front leaves the rest alone. Taken of the
+ * configuration as v7.3 notes it (`dashboard-note.ts`), so of an action it says the kind alone
+ * and of conditions nothing.
  *
  * @param config - A configuration, as its fingerprint is taken from
  * @returns Its outline
@@ -133,7 +136,7 @@ export function outlineOf(config: unknown): Outline {
     else if (Array.isArray(value)) for (const member of value) walk(member, path);
     else for (const [key, member] of Object.entries(value)) walk(member, `${path}.${key}`);
   };
-  walk(withoutId(config), '');
+  walk(reduced(withoutId(config)), '');
   return { sources: [...sourcesOf(config)].map(digest).join(''), lines: lines.join('') };
 }
 

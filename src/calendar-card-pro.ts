@@ -47,6 +47,7 @@ import * as Back from './interaction/back';
 import * as CalendarChanges from './interaction/calendar-changes';
 import * as Writes from './interaction/calendar-writes';
 import * as DayActions from './interaction/day-actions';
+import { type HistoryDay, dayHistory } from './interaction/day-history';
 import { type DayPress, type DayPresses, dayPresses } from './interaction/day-press';
 import * as EventActions from './interaction/event-actions';
 import * as EventDetails from './interaction/event-details';
@@ -63,6 +64,7 @@ import { profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import type * as DatePicker from './rendering/date-picker';
+import { DayCardsFit, type DayCardsFitHost } from './rendering/day-cards-fit';
 import type * as DayPanel from './rendering/day-panel';
 import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
@@ -97,6 +99,7 @@ import { type LoadedWindow, PagesController, type PagesHost } from './rendering/
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
+import { ReadingPlace, type ReadingPlaceHost } from './rendering/reading-place';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import type * as SearchPanel from './rendering/search-panel';
@@ -697,6 +700,8 @@ class CalendarCardPro extends LitElement {
     loaded: LoadedWindow | null;
     /** The day and first weekday a month's rows, or a clamp against a month's load, read. */
     dayKey: string;
+    /** Whether a list stands in for Day Cards the height is too low for. */
+    standsIn: boolean;
     /** How the list draws its lanes (`_lanes.listLaneMode`), whose `list` draws it without them. */
     laneMode: ViewConfig.ListLaneMode | null;
     /** Whether a month is drawn small (`MonthController.monthNarrow`). */
@@ -2044,6 +2049,8 @@ class CalendarCardPro extends LitElement {
     ModesHost &
     OpenedDayHost &
     SummaryHost &
+    DayCardsFitHost &
+    ReadingPlaceHost &
     YearControllerHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
@@ -2072,6 +2079,7 @@ class CalendarCardPro extends LitElement {
         }),
       layoutName: () => this._modes.layoutName,
       layoutView: () => this._layoutView,
+      inFullSize: () => this.overlayFrame !== undefined,
       monthHolds: (day) => this._month.monthHolds(day),
       queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
       cardDayKey: (now) => this._dayKey(now),
@@ -2139,6 +2147,7 @@ class CalendarCardPro extends LitElement {
       calendarPx: () => this._layoutWidth(this.offsetWidth),
       hiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       holdForYear: (file) => this._holdFirstPaint('year', file),
+      startIsOpen: () => this._modes.startOpen,
       panelsDark: () => this._panelsDark(),
       showEveryCalendar: () => this._calendarFilter.setAllCalendars(true),
       // A height from a dashboard's slot or the author, or one written for the events area.
@@ -2153,6 +2162,11 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
       listColumnsChoice: () => this._modes.columnsPicked,
+      roomForThreeDays: (held) =>
+        ViewConfig.hasRoomForDays('column', this._widthConfig, this._measuredWidthPx, 3, held),
+      pageDrawn: () => this._pages.pageShown === this._pages.pageRequested && !this.isLoading,
+      ringedDay: () => this._searchRing?.day ?? null,
+      dayCardsReachable: () => this.requestedView === 'column' || this._modes.offersView('column'),
       listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
@@ -2491,6 +2505,10 @@ class CalendarCardPro extends LitElement {
     this._month,
     this._switcher,
   );
+  /** The day and the focus of a reader whose days are drawn another way. */
+  private readonly _reading = new ReadingPlace(this._viewHost);
+  /** Whether the height is enough for Day Cards. */
+  private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
 
@@ -2656,13 +2674,16 @@ class CalendarCardPro extends LitElement {
     ids: ReadonlySet<string>;
   };
 
-  /** The configuration widths are fitted against (`_fitConfig`), and what it was made from. */
-  private _fitConfigCache: {
+  /** The configuration widths are fitted against (`_widthConfig`), and what it was made from. */
+  private _widthConfigCache: {
     config: Types.Config;
     visibility: Visibility.EntryVerdicts;
     gridLanes: number | null;
     fitted: Types.Config;
   } | null = null;
+
+  /** The same marked as too low for Day Cards (`_fitConfig`), and what it was made from. */
+  private _lowConfig: { readonly config: Types.Config; readonly low: Types.Config } | null = null;
 
   /** How many of Grid's lanes its days were last fitted with (`_syncGridLanes`). */
   private _gridLanesFitted: number | null = null;
@@ -2896,6 +2917,12 @@ class CalendarCardPro extends LitElement {
     if (this.overlayFrame) {
       Logger.debug('Going back closes the overlay');
       this.overlayFrame.close();
+      return;
+    }
+
+    const stepped = dayHistory.leaving();
+    if (stepped) {
+      void stepped.then(() => this._goBack(action));
       return;
     }
 
@@ -3336,8 +3363,11 @@ class CalendarCardPro extends LitElement {
    * Grid's the calendar filter leaves (`_lanes.gridLanesFitted`). The card's own configuration
    * wherever no layout asks for lanes, or Grid does not, nothing hides an entry and the card has no
    * list, so the fit of such a card reads exactly what it always did.
+   *
+   * What docks beside the calendar is decided by this alone. What the calendar draws reads
+   * `_fitConfig`.
    */
-  private get _fitConfig(): Types.Config {
+  private get _widthConfig(): Types.Config {
     const config = this.config;
     const visibility = this._visibility;
     if (!ViewConfig.asksForLanes(config)) return config;
@@ -3351,7 +3381,7 @@ class CalendarCardPro extends LitElement {
       return config;
     }
 
-    const cache = this._fitConfigCache;
+    const cache = this._widthConfigCache;
     if (
       cache?.config === config &&
       cache.visibility === visibility &&
@@ -3369,8 +3399,58 @@ class CalendarCardPro extends LitElement {
           : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
       todo_lists: shownLaneLists(lists, visibility.lists),
     };
-    this._fitConfigCache = { config, visibility, gridLanes, fitted };
+    this._widthConfigCache = { config, visibility, gridLanes, fitted };
     return fitted;
+  }
+
+  /**
+   * The configuration a layout is fitted against: `_widthConfig`, marked where the height is too low
+   * for Day Cards (`DayCardsFit`), so all that asks what is drawn, or would be, gets one answer.
+   */
+  private get _fitConfig(): Types.Config {
+    const config = this._widthConfig;
+    if (!this._dayCards.low) return config;
+    if (this._lowConfig?.config !== config) {
+      this._lowConfig = { config, low: { ...config, _shown: { ...config._shown, low: true } } };
+    }
+    return this._lowConfig.low;
+  }
+
+  /** Has Day Cards open on the day being read, where the page they would draw leaves it out. */
+  private _keepDayRead(day: string | null): void {
+    if (day === null || this._effectiveView !== 'column') return;
+    const at = Paging.pageStart(day);
+    const { start, days } = this._pages.pageRange(this._pages.pageRequested);
+    if (at >= start && at < Zone.at(Zone.year(start), Zone.month(start), Zone.date(start) + days)) {
+      return;
+    }
+    this._pages.openOnDate(at);
+    if (this._searchRing) this._searchRing.page = this._pages.pageRequested;
+  }
+
+  /** Draws Day Cards again, or List in their place, as the height for them came or went. */
+  private _fitDayCards(): void {
+    const layout = this._previewLayout;
+    if (this._previewFit) {
+      this._previewFit = ViewConfig.resolveColumnFitIfPicked(
+        layout,
+        this._fitConfig,
+        this._measuredWidthPx,
+      );
+    }
+    const fit = ViewConfig.resolveColumnFitIfPicked(
+      this.requestedView,
+      this._fitConfig,
+      this._measuredWidthPx,
+    );
+    if (fit.view !== this._effectiveView || fit.columns !== this._columnCount) {
+      const day = this._reading.hold();
+      this._effectiveView = fit.view;
+      this._columnCount = fit.columns;
+      this._refitPage();
+      this._keepDayRead(day);
+    } else this._reading.hold(false);
+    this.requestUpdate();
   }
 
   /**
@@ -4001,10 +4081,10 @@ class CalendarCardPro extends LitElement {
       view === 'column' || view === 'grid'
         ? (calendarPx) => {
             const px = calendarPx - dockMargin;
-            const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
+            const fit = ViewConfig.resolveColumnFit(view, this._widthConfig, px, null);
             return (
               fit.view === view &&
-              !ViewConfig.columnFitCrams(view, this._fitConfig, px, { view, columns: 0 })
+              !ViewConfig.columnFitCrams(view, this._widthConfig, px, { view, columns: 0 })
             );
           }
         : undefined,
@@ -4176,15 +4256,21 @@ class CalendarCardPro extends LitElement {
     if (view === 'month') return true;
     // What `_handleWidthMeasured` fits (`_fitAt`); while the card is being edited and draws its
     // configured layout in place of a pick, that layout fitted afresh (`_shownColumnCount`).
+    // Day Cards the height is too low for are fitted as though drawn: a sidebar that went by the
+    // height could move it.
+    const low = view === 'column' && this._dayCards.low;
     const fit = (px: number): ViewConfig.ColumnFit =>
-      view === this.requestedView
-        ? this._fitAt(px)
-        : ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
+      low
+        ? ViewConfig.resolveColumnFitIfPicked(view, this._widthConfig, px)
+        : view === this.requestedView
+          ? this._fitAt(px)
+          : ViewConfig.resolveColumnFit(view, this._widthConfig, px, null);
     // Keeping its form, a layout keeps a day at least (`resolveMinDaysToShow`). Crammed is asked
     // as `_swipe.swipeAvailable` asks it of the layout once drawn there.
     const docked = fit(calendarPx);
     return (
-      docked.view === view && !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, docked)
+      docked.view === view &&
+      !ViewConfig.columnFitCrams(view, this._widthConfig, calendarPx, docked)
     );
   }
 
@@ -4209,17 +4295,17 @@ class CalendarCardPro extends LitElement {
       return this._todoSetup.kind !== 'mixed' || (this._listColumns?.keepsAt(calendarPx) ?? true);
     }
     if (view !== 'column' && view !== 'grid') return true;
-    const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, calendarPx, null);
+    const fit = ViewConfig.resolveColumnFit(view, this._widthConfig, calendarPx, null);
     const least = Math.min(
       TodoConfig.AUTO_DOCK_MIN_DAYS,
-      ViewConfig.layoutDays(this._fitConfig, view),
+      ViewConfig.layoutDays(this._widthConfig, view),
     );
     // Crammed is asked afresh too: under `cramp` a fresh fit reports its floor, and asking with
     // that as the layout on screen would grant it the band a cramp already drawn keeps.
     return (
       fit.view === view &&
       fit.columns >= least &&
-      !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, { view, columns: 0 })
+      !ViewConfig.columnFitCrams(view, this._widthConfig, calendarPx, { view, columns: 0 })
     );
   }
 
@@ -4423,6 +4509,9 @@ class CalendarCardPro extends LitElement {
     const laneMode = this._lanes.listLaneMode;
     // A month drawn small reads what `day_list:` says of it, whichever mode it was asked for.
     const small = view === 'month' && this._month.monthNarrow;
+    // A low card's list in place of Day Cards has its date at the top of a day, where it shows: in the
+    // middle of a full day it would be below the card.
+    const standsIn = view === 'list' && this.requestedView === 'column' && this._dayCards.low;
     const cache = this._effectiveConfigCache;
 
     if (
@@ -4431,6 +4520,7 @@ class CalendarCardPro extends LitElement {
       cache.view === view &&
       cache.loaded === loaded &&
       cache.dayKey === dayKey &&
+      cache.standsIn === standsIn &&
       cache.laneMode === laneMode &&
       cache.small === small
     ) {
@@ -4445,11 +4535,16 @@ class CalendarCardPro extends LitElement {
       resolved = { ...resolved, days_to_show: room };
     }
 
+    if (standsIn && resolved.date_vertical_alignment === 'middle') {
+      resolved = { ...resolved, date_vertical_alignment: 'top' };
+    }
+
     this._effectiveConfigCache = {
       config,
       view,
       loaded,
       dayKey,
+      standsIn,
       laneMode,
       small,
       resolved,
@@ -4911,7 +5006,9 @@ class CalendarCardPro extends LitElement {
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
-      return super.scheduleUpdate();
+      // Only now does a card that starts elsewhere where it is narrow know whether it shows Year.
+      this._year.syncYear();
+      return this._firstPaintHold ? this.scheduleUpdate() : super.scheduleUpdate();
     }
     // Asked again once the hold ends: a `hass` set meanwhile can name a language still to load,
     // which holds the draw for what is left of the same timeout.
@@ -4979,6 +5076,9 @@ class CalendarCardPro extends LitElement {
       // Disconnecting disposed its surfaces, and nothing else draws them afresh.
       this.requestUpdate();
     }
+
+    // Its events rest while it is off the page, and a draw asks for them.
+    if (this.hasUpdated && this._year.yearShown) this.requestUpdate();
 
     // Before the first load below, so it starts at once rather than after the hold. Asked afresh
     // here rather than when removed, so a card off the page begins no hold of its own: one put
@@ -5078,6 +5178,7 @@ class CalendarCardPro extends LitElement {
     this._grid.stopGridDisclosureObserver();
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
+    this._dayCards.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -6403,6 +6504,8 @@ class CalendarCardPro extends LitElement {
     }
 
     if (next.view === this._effectiveView && next.columns === this._columnCount) {
+      // The width picks Day Cards' line, and a list drawn as before would not ask again.
+      this._dayCards.judge();
       const lanesNow = this._lanes.listLaneMode;
       if (
         this._shownColumnCount !== shownBefore ||
@@ -6852,6 +6955,8 @@ class CalendarCardPro extends LitElement {
     if (calendarShown) {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
+      this._reading.give();
+      this._dayCards.judge();
       this._month.syncMonthCapacity();
     }
     this._month.watchMonthProbes();
@@ -9717,6 +9822,11 @@ class CalendarCardPro extends LitElement {
     // The opener's filter and its Only, shown and never stored (backlog item 823).
     this._calendarFilter.startFromFrame(frame);
     return true;
+  }
+
+  /** The card's opened day, to the browser's history, for the full-size dialog it is in. */
+  public get dayInHistory(): HistoryDay {
+    return this._day.inHistory;
   }
 
   /**
@@ -13802,6 +13912,9 @@ const element = customElements.get('calendar-card-pro-dev');
 if (element) {
   (element as CalendarCardConstructor).getStubConfig = Config.getStubConfig;
 }
+
+// Entries of days opened before a reload may lie behind this page, on any view.
+dayHistory.resume();
 
 window.customCards = window.customCards || [];
 window.customCards.push({

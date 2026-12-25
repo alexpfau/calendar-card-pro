@@ -92,8 +92,8 @@ describe('trips', () => {
     // Too little after it for a title that can be read.
     const close = titled([run('Weekend at the lake', 4, 5), run('Trip', 7, 9)]);
     expect(close[0]).toEqual(['inside', 51]);
-    // Nothing follows a trip that goes on.
-    expect(titled([run('Weekend at the lake', 30, 31, { after: true })])[0][0]).toBe('inside');
+    // Nothing follows a trip that goes on, in February either.
+    expect(titled([run('Weekend at the lake', 27, 28, { after: true })])[0][0]).toBe('inside');
     expect(titled([run('Weekend at the lake', 31, 31, { after: true })])).toEqual([[]]);
   });
 

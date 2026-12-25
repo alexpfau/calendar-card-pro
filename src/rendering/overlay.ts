@@ -24,9 +24,11 @@ import { state } from 'lit/decorators.js';
 
 import { OVERLAY_TAG } from './dialog-names';
 import * as Shell from './popover-shell';
+import { layWindow } from './surface';
 import { CLOSE_BUTTON_CLASS } from './toolbar';
 import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
+import { type HistoryDay, dayHistory } from '../interaction/day-history';
 import type * as Model from '../interaction/popover-model';
 import type { ChoosingCard } from '../utils/device-choices';
 
@@ -62,6 +64,8 @@ export interface OverlayCard extends HTMLElement {
   openOn(day: Date | null, headingDay?: Date, opened?: boolean): void;
   /** Goes back from a day opened in the card, and says whether one was open. */
   leaveOpenedDay?(): boolean;
+  /** Its opened day, to the browser's history (`day-history.ts`). */
+  readonly dayInHistory?: HistoryDay;
   /** Fits the card to its width at once, rather than once its width has settled. */
   fitToWidth(widthPx: number): void;
   readonly updateComplete: Promise<boolean>;
@@ -143,6 +147,9 @@ const EDGE_TO_EDGE = {
   `,
   frame: css`
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    --overlay-band: block;
+    position: relative;
+    isolation: isolate;
     --calendar-card-safe-area-bottom: env(safe-area-inset-bottom);
     border-radius: 0;
     box-shadow: none;
@@ -213,15 +220,21 @@ export class CardOverlay extends Shell.PopoverShell {
     this._ghostPossible = params.lifted === true;
     this._entering = true;
     this._wantOpen = true;
+    this._at = location.pathname;
+    window.addEventListener('location-changed', this._onPageChanged);
     this.requestUpdate();
   }
 
   /**
-   * Closes the overlay for Home Assistant's Back, or as it navigates.
+   * Closes the overlay for Home Assistant's Back, or as it navigates. A day opened in it is a level
+   * of its own, which Back closes alone from Home Assistant 2027.1 on.
    *
-   * @returns Always true: there is nothing to keep it open for
+   * @param state - The entry the browser arrived on, where that is one of the dialog's levels
+   * @returns Whether it closes
    */
-  public closeDialog(): boolean {
+  public closeDialog(state?: unknown): boolean {
+    const day = this._card?.dayInHistory;
+    if (day && !this._closing && dayHistory.frameKeepsOpen(day, state)) return false;
     this._close();
     return true;
   }
@@ -229,8 +242,26 @@ export class CardOverlay extends Shell.PopoverShell {
   /** Closes the overlay, once, playing its way out. */
   private _close(): void {
     if (this._closing || !this._params) return;
+    const day = this._card?.dayInHistory;
+    if (day) dayHistory.frameCloses(day);
     this._finish();
   }
+
+  public override disconnectedCallback(): void {
+    window.removeEventListener('location-changed', this._onPageChanged);
+    super.disconnectedCallback();
+  }
+
+  /** The address it was opened at. */
+  private _at = '';
+
+  /**
+   * Closes it over a page navigated to from inside it. Home Assistant does so itself but over a day
+   * opened in it, whose entry it reads as the dialog's own.
+   */
+  private readonly _onPageChanged = (): void => {
+    if (location.pathname !== this._at) this._close();
+  };
 
   //---------------------------------------------------------------------------
   // THE SHELL'S HOOKS
@@ -255,6 +286,7 @@ export class CardOverlay extends Shell.PopoverShell {
     this._entering = false;
     const frame = this._frame;
     if (!frame) return;
+    layWindow(frame);
     const card = this._card;
     if (card?.isConnected) {
       const rect = card.getBoundingClientRect();
@@ -350,7 +382,14 @@ export class CardOverlay extends Shell.PopoverShell {
    * @returns Whether the overlay draws
    */
   protected shouldUpdate(changed: PropertyValues): boolean {
-    if (changed.has('hass') && this._card) this._card.hass = this.hass;
+    if (changed.has('hass') && this._card) {
+      this._card.hass = this.hass;
+      // Another theme's colors are on the page by the next frame.
+      const was = changed.get('hass') as Types.Hass | undefined;
+      if (was && was.themes !== this.hass?.themes) {
+        requestAnimationFrame(() => this._frame && layWindow(this._frame));
+      }
+    }
     return !(changed.size === 1 && changed.has('hass'));
   }
 
@@ -468,6 +507,31 @@ export class CardOverlay extends Shell.PopoverShell {
       background: var(--ha-card-background, var(--card-background-color, #fff));
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
       outline: none;
+    }
+    /* The band beside the card where the window keeps clear of a notch. On a see-through theme the
+       card paints its background once more over the window's solid color (layWindow), so the band
+       does too, cut to itself. */
+    .frame::after {
+      content: '';
+      display: var(--overlay-band, none);
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      pointer-events: none;
+      background: var(--ha-card-background, var(--card-background-color, #fff));
+      clip-path: polygon(
+        evenodd,
+        0 0,
+        100% 0,
+        100% 100%,
+        0 100%,
+        0 0,
+        env(safe-area-inset-left) env(safe-area-inset-top),
+        calc(100% - env(safe-area-inset-right)) env(safe-area-inset-top),
+        calc(100% - env(safe-area-inset-right)) 100%,
+        env(safe-area-inset-left) 100%,
+        env(safe-area-inset-left) env(safe-area-inset-top)
+      );
     }
     /* An opener with lists keeps its sidebar: never narrower than the width it docks on, where the
        screen is as wide as that, which 92% of it is not in a band just above. One that drew the
