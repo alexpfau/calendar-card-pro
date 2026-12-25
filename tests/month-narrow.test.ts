@@ -1517,7 +1517,10 @@ describe('the list fitted to its room', () => {
     // It runs to the overlay card's foot, under the device's home indicator, and keeps the foot's
     // room inside its scroll; any other card in the overlay keeps the larger of its own padding
     // and the indicator's room at its foot.
-    expect(rule(':host([in-overlay]) ha-card')).toEqual([
+    // (The rest of the rule is the ground of what is pinned: stylesheet.test.ts.)
+    expect(
+      rule(':host([in-overlay]) ha-card').filter((d) => !d.startsWith('--calendar-card-ground')),
+    ).toEqual([
       '--calendar-card-overlay-foot: max( calc(var(--calendar-card-spacing-additional) + 16px), var(--calendar-card-safe-area-bottom, 0px) )',
       'padding-bottom: var(--calendar-card-overlay-foot)',
     ]);

@@ -1169,7 +1169,7 @@ describe('how the overlay opens and closes', () => {
   it('is solid under a theme that makes its cards see-through (backlog item 928)', () => {
     const sheet = declarations((CardOverlay.styles as CSSResult).cssText);
     const of = (selector: string, property: string) =>
-      sheet.filter((d) => d.selectors.includes(selector) && d.property === property).at(-1)?.value;
+      sheet.filter((d) => d.selectors.includes(selector) && d.property === property).pop()?.value;
     // The theme's card color over the page's over the system's, behind the card.
     expect(of('.frame::before', 'background')).toBe(
       'linear-gradient(var(--calendar-card-ground-window, transparent) 0 0), ' +
