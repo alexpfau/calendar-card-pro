@@ -87,7 +87,8 @@ describe('a new card', () => {
 
   it('is still one the picker made, as earlier versions wrote it too', () => {
     const starter = pickerStarter(['calendar.anna']);
-    const { agenda: _agenda, ...before } = starter;
+    const before = { ...starter };
+    delete before.agenda;
     for (const written of [starter, { ...before, config_version: 7 }]) {
       expect(startedWith(written)).toEqual(['calendar.anna']);
       expect(isFreshCard(written)).toBe(true);

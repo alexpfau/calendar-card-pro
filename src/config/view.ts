@@ -3324,10 +3324,7 @@ function misplacedInBlock(config: Record<string, unknown>, block: ViewBlock): Mi
   for (const key of Object.keys(values)) {
     if (ownKeys.has(key) || block.v8Keys?.includes(key)) continue;
     // Summary's, which v8's configuration names and `runtime.ts` hands on in List's block.
-    if (
-      block === VIEW_BLOCKS.list &&
-      (LIST_SUMMARY_KEYS as ReadonlyArray<string>).includes(key)
-    ) {
+    if (block === VIEW_BLOCKS.list && (LIST_SUMMARY_KEYS as ReadonlyArray<string>).includes(key)) {
       continue;
     }
     // Month's mode, which v8's configuration names and `runtime.ts` hands on here.

@@ -318,6 +318,10 @@
  *
  * List's days in columns (backlog item 768) change the card's stylesheet fingerprint in every record
  * and nothing else: a list without the option draws, reads and watches what it did.
+ *
+ * The editor then gained List's Columns Side by Side and Height in One Column, under a heading of
+ * their own on List's Size & Spacing, which every workspace's search finds. The hidden warm-up form
+ * meets List's group before the toolbar's, so its nodes come in another order.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
