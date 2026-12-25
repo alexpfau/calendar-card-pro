@@ -9710,6 +9710,7 @@ class CalendarCardPro extends LitElement {
     // Replaced, the element that captured the pointer hears nothing more of it.
     if (this._pointerCaptureTarget?.isConnected === false) this._dropPress();
     this._syncNewShown();
+    if (this._pointerDraftFrom || this._move) this._groundTaken ??= this._gridGround();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
     this._fitMonthLineLabels();
@@ -11356,7 +11357,7 @@ class CalendarCardPro extends LitElement {
     if (GridDraft.sameSpan(before, shown.times)) return;
     this._paintNew();
     // A day or longer, it is a banner, whose own row moves the hours.
-    this._groundTaken = this._gridGround();
+    if (this._groundTaken) this._groundTaken = this._gridGround();
   }
 
   /**
@@ -11626,6 +11627,8 @@ class CalendarCardPro extends LitElement {
   private _openBandForNew(open: boolean): void {
     if (open === this._bandOpenForNew) return;
     this._bandOpenForNew = open;
+    // The band's row moves the hours, so a press reads them anew once it is drawn.
+    this._groundTaken = null;
     this.requestUpdate();
   }
 

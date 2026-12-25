@@ -443,8 +443,11 @@ describe('drawing a new event in a grid', () => {
     expect(drawn(card)).toEqual([]);
   });
 
-  it('goes on past a day, though its own banner moves the hours', async () => {
-    const { card, dialogs } = await mount(ADD);
+  it.each([
+    ['in the band', EVENTS],
+    ['that opens the band', [EVENTS[0]]],
+  ])('goes on past a day, though its own banner %s moves the hours', async (_, events) => {
+    const { card, dialogs } = await mount(ADD, false, events);
     for (const [index, body] of all(card, '.grid-day-body').entries()) {
       vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => {
         const band = card.shadowRoot!.querySelector('.grid-allday-band');
@@ -455,7 +458,14 @@ describe('drawing a new event in a grid', () => {
     pointer(start, 'pointerdown', X(0), Y(10));
     hold();
     pointer(start, 'pointermove', X(1), Y(12));
+    await card.updateComplete;
     expect(bodies(card)[0].getBoundingClientRect().top).toBe(100);
+    pointer(start, 'pointermove', X(2), Y(12) + 20);
+    // Back under a day the band closes, and past one it opens again.
+    pointer(start, 'pointermove', X(0), Y(12) + 20);
+    await card.updateComplete;
+    pointer(start, 'pointermove', X(2), Y(12));
+    await card.updateComplete;
     pointer(start, 'pointermove', X(2), Y(12) + 20);
     pointer(start, 'pointerup', X(2), Y(12) + 20);
     await settle();
