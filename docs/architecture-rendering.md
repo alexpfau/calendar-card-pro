@@ -57,7 +57,10 @@ each renderer.
   every width, so `monthNarrow` asks for either. Full Month in a height a host sets is judged by the
   events area it could take (`utils/events-room.ts`), never by the height drawn. Where what the small
   weeks leave cannot hold a row of the list and "+N more", `_syncShortSlot` draws the weeks alone, as
-  many whole ones as fit, and a press on a day opens the Day Panel (`pressNarrowDay`).
+  many whole ones as fit, and a press on a day opens the Day Panel (`pressNarrowDay`). Both are judged
+  again by `syncMonthHeights` whenever the card's box changes, since a slot that only grows taller
+  updates nothing. A small month reads the Day List's lines, whichever mode it stands in for
+  (`ViewConfig.smallMonthConfig`), on the weeks that mode shows.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a
