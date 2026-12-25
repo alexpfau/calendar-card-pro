@@ -282,10 +282,15 @@ describe('the rows drawn', () => {
     expect(text(card.shadowRoot!.activeElement as HTMLElement)).toContain('Swim 23');
   });
 
+  /** A card of a calendar no other card had, whose pages are none of them held yet. */
+  const fresh = (name: string) => ({
+    profiles: [{ id: name, name, calendars: [`calendar.anna_${name}`] }],
+  });
+
   it('take a place back only where nobody has put focus since', async () => {
     const outside = document.createElement('button');
     for (const where of ['nowhere', 'in the card', 'outside']) {
-      const { card, resize, all } = await mount(800);
+      const { card, resize, all } = await mount(800, fresh(where.replace(/ /g, '_')));
       document.body.appendChild(outside);
       all('.day-add-button')[6].focus();
       const name = card.shadowRoot!.activeElement!.getAttribute('aria-label');
@@ -297,6 +302,7 @@ describe('the rows drawn', () => {
         wait.then(() => callApi(...args))) as typeof callApi;
       await resize(520);
       const chosen = where === 'outside' ? outside : all('.mode-button')[0];
+      expect(all('.content-container.page-pending'), where).toHaveLength(1);
       if (where !== 'nowhere') chosen.focus();
       answer();
       await resize(520);
@@ -305,6 +311,69 @@ describe('the rows drawn', () => {
       else expect(active, where).toBe(chosen);
       card.remove();
     }
+  });
+
+  it('take no press on the days left while another page is loading', async () => {
+    const { card, resize, all } = await mount(800, fresh('late'));
+    const opened: string[] = [];
+    card.addEventListener('show-dialog', (ev) =>
+      opened.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag),
+    );
+    const press = (target: HTMLElement, detail = 1) => {
+      for (const type of ['pointerdown', 'pointerup'])
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+            pointerId: 1,
+            isPrimary: true,
+            button: 0,
+          }),
+        );
+      target.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail }),
+      );
+    };
+    const key = (target: HTMLElement, name: string) => {
+      const ev = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    const event = () => all('.event-interactive')[0];
+    press(event());
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    document.querySelectorAll('[role="dialog"], dialog').forEach((each) => each.remove());
+
+    all('.day-add-button')[6].focus();
+    const name = card.shadowRoot!.activeElement!.getAttribute('aria-label');
+    let answer = () => {};
+    const { callApi } = card.hass;
+    const wait = new Promise<void>((resolve) => (answer = resolve));
+    card.hass.callApi = ((...args: Parameters<typeof callApi>) =>
+      wait.then(() => callApi(...args))) as typeof callApi;
+    await resize(520);
+    expect(all('.content-container.page-pending')).toHaveLength(1);
+    press(event());
+    press(event(), 0);
+    expect(key(event(), 'Enter')).toBe(true);
+    expect(key(event(), 'ArrowRight')).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(opened).toHaveLength(1);
+    // A date that goes with the days is no place to keep focus on.
+    all('.day-add-button')[1].focus();
+
+    answer();
+    await resize(520);
+    expect(card.shadowRoot!.activeElement!.getAttribute('aria-label')).toBe(name);
+    press(all('.day-add-button')[0]);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(all('.grid-container')).toHaveLength(1);
   });
 
   it('keep the first one’s elements as an event brings a second', async () => {

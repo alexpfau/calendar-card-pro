@@ -159,6 +159,7 @@ import * as MonthLineFit from './utils/month-line-fit';
 import { isOnNow, nowAndNext } from './utils/now-next';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
+import { refuseStalePresses } from './utils/press-focus';
 import * as RowFit from './utils/row-fit';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
@@ -3606,6 +3607,16 @@ class CalendarCardPro extends LitElement {
   private get _fitConfig(): Types.Config {
     const config = this._widthConfig;
     return this._dayCards.low ? lowConfig(config) : config;
+  }
+
+  /** Ends the watch that keeps presses off days waiting for another page. */
+  private _staleWatch?: () => void;
+
+  /** Keeps presses off the days drawn while they wait for another page's events. */
+  private _refuseStale(): void {
+    if (this._pages.drawsOtherPage === !!this._staleWatch) return;
+    this._staleWatch?.();
+    this._staleWatch = this._staleWatch ? undefined : refuseStalePresses(this.renderRoot);
   }
 
   /**
@@ -7229,6 +7240,7 @@ class CalendarCardPro extends LitElement {
       this._grid.syncCascadeThreshold();
       this._grid.syncOverflowStrip();
     }
+    this._refuseStale();
     if (calendarShown) {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
@@ -8402,21 +8414,26 @@ class CalendarCardPro extends LitElement {
     const press = this._pressPath(ev);
     const path = press?.path;
     const onLink = this._startsOnRowLink(ev, path);
-    const tapTarget = onLink ? undefined : this._eventTapAt(ev, path);
+    let tapTarget = onLink ? undefined : this._eventTapAt(ev, path);
     // A narrow month's day selects, and so covers whatever its day would otherwise do.
-    const monthPick = onLink || tapTarget ? undefined : this._monthPickAt(ev, path);
-    const dayHit = onLink || tapTarget || monthPick ? undefined : this._dayHitAt(ev, path);
+    let monthPick = onLink || tapTarget ? undefined : this._monthPickAt(ev, path);
+    let dayHit = onLink || tapTarget || monthPick ? undefined : this._dayHitAt(ev, path);
+    let addContext = onLink ? undefined : this._addContextAt(ev, path);
+    // On days that wait for another page, a press on an event or a day is nothing. It may swipe.
+    const stale = this._pages.drawsOtherPage && !!(tapTarget || monthPick || dayHit || addContext);
+    if (stale) tapTarget = monthPick = dayHit = addContext = undefined;
     // Among a narrow month's Day List rows, where a tap on the day runs something, a press that
     // missed every row is nothing: neither the day's tap nor the card's in its place (backlog
     // item 603).
     const amongRows =
-      !onLink &&
-      !tapTarget &&
-      !monthPick &&
-      !dayHit &&
-      !!path &&
-      this._daySpaceRuns &&
-      Activation.startsAmongRows(path, ev.currentTarget);
+      stale ||
+      (!onLink &&
+        !tapTarget &&
+        !monthPick &&
+        !dayHit &&
+        !!path &&
+        this._daySpaceRuns &&
+        Activation.startsAmongRows(path, ev.currentTarget));
     // A press on an event, a day or a link is theirs, so the card's ripple stays still for it
     // from start to end; the stylesheet reads the mark, and the next press anywhere else clears
     // it. A press among a day's rows is the card's own and does nothing, so it is still too.
@@ -8432,14 +8449,15 @@ class CalendarCardPro extends LitElement {
         : [];
     const edgeSwipe = ScrollEdge.pullsPastEdge(edges, 1) || ScrollEdge.pullsPastEdge(edges, -1);
     const draftFrom = this._edits.draftAnchorFor(dayHit);
-    const moveFrom = press?.lifts
-      ? this._edits.moveFrom(ev, tapTarget, press.path, press.handedTo)
-      : undefined;
-    const addContext = onLink ? undefined : this._addContextAt(ev, path);
+    const moveFrom =
+      press?.lifts && !stale
+        ? this._edits.moveFrom(ev, tapTarget, press.path, press.handedTo)
+        : undefined;
     // A press where a new event may be drawn has a hold of its own, which draws one, and so does
     // a press on an event a drag may move, which lifts it.
     const holds =
       !onLink &&
+      !stale &&
       (draftFrom !== undefined || moveFrom !== undefined || this._holdRunsFor(tapTarget));
     // A press arms only when it could end in something: the card's own tap or hold, the
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.

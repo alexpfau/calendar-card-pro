@@ -49,9 +49,15 @@ export class ReadingPlace {
 
   private _place: Place | null = null;
 
-  /** Somebody has put focus elsewhere in the card since, which is theirs to keep. */
+  /**
+   * Somebody has put focus elsewhere in the card since, which is theirs to keep: not on a day that
+   * is only drawn until the page is in, whose place another takes.
+   */
   private readonly _moved = (ev: Event): void => {
-    if (this._place && ev.target !== this._place.was) this._place = { ...this._place, was: null };
+    const to = ev.target as Element;
+    if (!this._place || to === this._place.was) return;
+    if (!this._host.pageDrawn() && to.closest('.content-container')) return;
+    this._place = { ...this._place, was: null };
   };
 
   /**
@@ -67,7 +73,8 @@ export class ReadingPlace {
     const first = this._keyOf(days[0] ?? null);
     // A width that moves again before the page is in: what is drawn is no longer what was read.
     const owed = this._place;
-    if (owed && (!active || active === owed.was)) {
+    const waits = !this._host.pageDrawn() && !!active?.closest('.content-container');
+    if (owed && (!active || active === owed.was || waits)) {
       this._place = { ...owed, scrolls: owed.scrolls || scrolls };
       return owed.day === first ? null : owed.day;
     }
@@ -100,10 +107,9 @@ export class ReadingPlace {
     if (!was) return;
     const now = this._host.focusedInCard() as HTMLElement | null;
     const elsewhere = document.activeElement;
-    if (now ? now !== was : elsewhere && elsewhere !== document.body) return;
+    if (now ? !!place.menu : elsewhere && elsewhere !== document.body) return;
     const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
     if (place.menu) {
-      if (now) return;
       const rows = place.menu.isConnected
         ? [...place.menu.querySelectorAll<HTMLElement>(MENU_ROW)]
         : [];
