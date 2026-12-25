@@ -80,8 +80,9 @@ place on every line for days:
 
 - **On its first day on the card,** with its end: "Ski trip until Sat, Dec 12".
 - **On a later day where that one is full,** the first with room, with both its dates: "Ski trip Dec
-  10 – 12". It takes only room that day has left.
-- **Behind "+N" on its first day** where none of its days has room.
+  10 – 12". It takes only room that day has left. A trip that begins at a time of day stays on the day
+  someone leaves.
+- **Behind "+N" on its first day** otherwise.
 
 Its other days say what a free day says where nothing else is on. Opening one still lists the trip.
 

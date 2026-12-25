@@ -544,6 +544,17 @@ describe('a Summary’s days', () => {
     const card = await mount({}, [lake, [BEN, 'Bins', '2026-12-11', '2026-12-12']]);
     await resize(card, 180);
     expect(page(card)).toEqual(['11 A 16:00 Lake until Sun, Dec 13 +1']);
+    // On a full day as well, with Saturday free, and counted where someone leaves.
+    const full = FULL.slice(0, 2).map(([calendar, title, start, end]): Entry => {
+      const friday = (at: string) => at.replace('12-09', '12-11');
+      return [calendar, title, friday(start), friday(end)];
+    });
+    const busy = await mount({}, [lake, ...full]);
+    await resize(busy, 230);
+    expect(page(busy)).toEqual(['11 B 14:00 Quarterly planning +2']);
+    // Once under way it goes where there is room, as any other does.
+    const away: Entry = [ANNA, 'Lake', '2026-12-08T16:00', '2026-12-12T17:00'];
+    expect(annas(await mount({}, [away, ...FULL]))).toEqual(['11 A Lake Dec 8 – 12']);
   });
 
   it('go only to days its calendar shows and that are not over', async () => {
@@ -1109,7 +1120,7 @@ describe('a Summary’s snippets', () => {
   });
 
   it('leave each title its own direction', async () => {
-    const card = await mount({}, DAYS, [pushed('p1', 'חידוש דרכון', { due: '2026-12-10' })]);
+    const card = await mount(EVERY, DAYS, [pushed('p1', 'חידוש דרכון', { due: '2026-12-10' })]);
     const titles = all(card, '.month-line-title');
     expect(titles.length).toBeGreaterThan(8);
     expect(titles.map((title) => title.getAttribute('dir'))).toEqual(titles.map(() => 'auto'));

@@ -59,10 +59,12 @@ export function standOnce(
         event._source?.summary,
         event.start.dateTime ?? event.start.date,
       ].join('\n');
-      // A night away from its evening would say nothing, and a day that is over is no place to go.
-      const free = FormatUtils.fullDaySpan(event.start, event.end)
-        ? once.days.filter((each) => config.show_past_events || each >= today)
-        : [];
+      // Someone who leaves at a time of day leaves on that day, a night's work begins on its evening,
+      // and a day that is over is no place to go.
+      const free =
+        event.start.dateTime && EventUtils.beginsOn(event, date)
+          ? []
+          : once.days.filter((each) => config.show_past_events || each >= today);
       const place = placeOf(key);
       const at = place !== undefined && free.includes(place) ? 'away' : 'first';
       const elsewhere = (date: string, at: Types.StandsOnce['at']): Types.CalendarEventData => ({
