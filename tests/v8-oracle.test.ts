@@ -32,13 +32,25 @@ describe('every card draws what it drew', () => {
     return result.compared;
   };
 
-  it('on the dashboard and full size', () => {
-    expect(holds(CARDS, false)).toBeGreaterThan(4000);
-  }, 120_000);
+  // In two halves, so that neither comes near its limit on CI's slower runner.
+  const halfOf = (cards: Card[], half: number) => cards.filter((_, at) => at % 2 === half - 1);
 
-  it('whatever values it holds, wherever they stand', () => {
-    expect(holds(generatedCards({ every: 60 }) as Card[], false)).toBeGreaterThan(2000);
-  }, 120_000);
+  it.each([1, 2])(
+    'on the dashboard and full size, half %i of the corpus',
+    (half) => {
+      expect(holds(halfOf(CARDS, half), false)).toBeGreaterThan(2000);
+    },
+    120_000,
+  );
+
+  it.each([1, 2])(
+    'whatever values it holds, wherever they stand, half %i',
+    (half) => {
+      const cards = halfOf(generatedCards({ every: 60 }) as Card[], half);
+      expect(holds(cards, false)).toBeGreaterThan(1000);
+    },
+    120_000,
+  );
 
   it('and every device remembers what it did', () => {
     holds(SOME, true);

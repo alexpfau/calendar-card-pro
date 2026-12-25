@@ -55,6 +55,7 @@ import {
   builtElements,
   byJson,
   drawn,
+  drawnBoth,
   drawnValues,
   elementFor,
   elements,
@@ -431,8 +432,10 @@ describe('the warm-up form', () => {
     const editor = await mountEditor(KINDS);
     for (const workspace of ['list', 'column', 'grid', 'shared']) {
       await editLayout(editor, workspace);
-      expect(warmed(editor), workspace).toEqual(await drawn(editor));
-      expect(warmValues(editor), workspace).toEqual(await drawnValues(editor));
+      const [warm, held] = [warmed(editor), warmValues(editor)];
+      const { tags, values } = await drawnBoth(editor);
+      expect(warm, workspace).toEqual(tags);
+      expect(held, workspace).toEqual(values);
     }
     expect(warmed(editor)).toEqual(
       expect.arrayContaining(['ha-selector-entity', 'ha-selector-icon', 'ha-selector-object']),
