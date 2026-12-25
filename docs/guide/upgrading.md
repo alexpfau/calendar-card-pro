@@ -18,7 +18,8 @@ and "Day 2 of 3". The card grows by a row for each of those days, and each count
 split_multiday_events: false
 ```
 
-A card that already writes that line, or a calendar that does, stays as it is. Three more things
+The same line in the list's own block, `list:` or v8's `agenda → list`, does it too. A card or a
+calendar that already writes it for the list stays as it is. Three more things
 change on a card that shows a trip on each of its days:
 
 - **`show_end_time: false` now holds for a trip.** The day it begins reads "16:00". In one row, a
@@ -59,7 +60,7 @@ the list's foot says the same. There is nothing to set, and no layout moves.
 
 ### Four Rare Lines Mean Something Else
 
-v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual
+Beyond the changes above, v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual
 editor of v7.3 writes on a card of its own, except the first.
 
 **One day at full size is the day of the layout it opens in.** This card opens full size on one day

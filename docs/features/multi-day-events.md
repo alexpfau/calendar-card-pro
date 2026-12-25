@@ -57,6 +57,8 @@ list:
   split_multiday_events: false
 ```
 
+On a card written in v8's format, `list:` stands inside `agenda:`.
+
 ::: details Options That Read Each Day on Its Own
 
 - With `show_past_events: false`, each day goes once it is over, and the first day left names the
@@ -151,6 +153,9 @@ split_multiday_events: false
 column:
   split_multiday_events: false
 ```
+
+A card written in v8's format takes the nearest line instead: at the top level or in `agenda:`, the
+option covers both, and in `agenda → list` or `agenda → day_cards` that one alone.
 
 The per-calendar form works in the column layout too, so a single calendar can keep its events
 whole while the rest of the card splits:
