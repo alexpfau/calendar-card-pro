@@ -74,6 +74,7 @@ describe.each(SERVER_ZONES)('server zone %s', (server) => {
               json(AddEvent.newEventTimesOn(day, undefined, d)),
               json(AddEvent.newEventTimesOn(day, 150, d)),
               json(AddEvent.newEventDate(Dates.startOfDay(d), 7, d)),
+              json(AddEvent.newEventDate(Dates.startOfDay(Dates.addDays(d, 3)), 7, d)),
               json(DayActions.dayFields(day, 125)),
               Zone.key() === '' ? 'native' : 'zoned',
             ]

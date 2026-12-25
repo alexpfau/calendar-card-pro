@@ -11356,7 +11356,7 @@ class CalendarCardPro extends LitElement {
    * card's own `add-event` action.
    *
    * The new event starts where the press landed (`newEventTimesOn`): on a day, at the hour it
-   * is now; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
+   * is now today and at 9:00 on any other; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
    * all-day event. With no day under the press, it starts on the date the add button uses
    * (`_newEventDate`). A timed one lasts an hour. The calendar is the first writable one the
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.

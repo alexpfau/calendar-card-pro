@@ -18,8 +18,8 @@
   ],
   "times": {
     "allDay": false,
-    "start": "[date 2026-06-18T10:00:00.000Z]",
-    "end": "[date 2026-06-18T11:00:00.000Z]"
+    "start": "[date 2026-06-18T09:00:00.000Z]",
+    "end": "[date 2026-06-18T10:00:00.000Z]"
   },
   "canEdit": true,
   "canDelete": false,
@@ -119,7 +119,7 @@
             #text " "
             <span class="time-part">
               #comment "?lit$#$"
-              #text "10:00 – 11:00"
+              #text "9:00 – 10:00"
             #comment "?"
           #text "\n        "
           #comment "?lit$#$"

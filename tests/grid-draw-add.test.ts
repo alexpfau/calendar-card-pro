@@ -232,21 +232,23 @@ afterEach(() => {
 });
 
 describe('a press on a day’s header in a grid', () => {
-  /** Presses Thursday's header beside its date, June 18, as a mouse or a finger does. */
-  const pressDate = async (card: Card) => {
-    const date = all(card, '.grid-day-header')[1].querySelector<HTMLElement>('.column-day-header')!;
-    pointer(date, 'pointerdown', X(1), 20, 'mouse');
-    pointer(date, 'pointerup', X(1), 20, 'mouse');
+  /** Presses a day's header beside its date, June 17 and on, as a mouse or a finger does. */
+  const pressDate = async (card: Card, at: number) => {
+    const date = all(card, '.grid-day-header')[at].querySelector<HTMLElement>(
+      '.column-day-header',
+    )!;
+    pointer(date, 'pointerdown', X(at), 20, 'mouse');
+    pointer(date, 'pointerup', X(at), 20, 'mouse');
     await settle();
   };
 
   it('shows the event it adds in the hours, following the popover until it closes', async () => {
     vi.setSystemTime(AT(17, 10, 20));
     const { card, dialogs } = await mount(ADD);
-    await pressDate(card);
-    expect(adds(dialogs)).toEqual([[false, AT(18, 10), AT(18, 11)]]);
+    await pressDate(card, 1);
+    expect(adds(dialogs)).toEqual([[false, AT(18, 9), AT(18, 10)]]);
     expect(drawn(card)).toEqual([bodies(card)[1]]);
-    expect(label(bodies(card)[1])).toBe('New event\n10:00 - 11:00');
+    expect(label(bodies(card)[1])).toBe('New event\n9:00 - 10:00');
 
     const { changed, closed, times } = dialogs[0].dialogParams;
     const draft = { calendarId: ANNA, summary: 'Swimming', location: '', description: '' };
@@ -256,7 +258,7 @@ describe('a press on a day’s header in a grid', () => {
     expect(bar(card)?.[1]).toBe('Swimming');
     changed!({ ...draft, times: times!, repeat: { kind: 'none' } } as never);
     await settle();
-    expect(label(bodies(card)[1])).toBe('Swimming\n10:00 - 11:00');
+    expect(label(bodies(card)[1])).toBe('Swimming\n9:00 - 10:00');
     closed!();
     await settle();
     expect(drawn(card)).toEqual([]);
@@ -265,8 +267,9 @@ describe('a press on a day’s header in a grid', () => {
   it('shows none at an hour the grid does not draw, until the event is moved to one it does', async () => {
     vi.setSystemTime(AT(17, 23, 10));
     const { card, dialogs } = await mount(ADD);
-    await pressDate(card);
-    expect(adds(dialogs)).toEqual([[false, AT(18, 23), AT(19, 0)]]);
+    // Today's, which takes the hour it is: any other day's is 9:00.
+    await pressDate(card, 0);
+    expect(adds(dialogs)).toEqual([[false, AT(17, 23), AT(18, 0)]]);
     expect(drawn(card).filter((holder) => newBlock(holder))).toEqual([]);
 
     dialogs[0].dialogParams.changed!({
