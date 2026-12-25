@@ -39,10 +39,14 @@ const RING = 4;
 const EDGE_TOLERANCE = 1;
 
 /**
- * Set on a region while something of it has scrolled past its top, for a line under what stands over
- * it, as the day's name over a narrow month's list.
+ * Set on a region while something of it has scrolled past its top, for the ground of what stays there
+ * (`styles/pinned.ts`) and for a line under what stands over it, as the day's name over a narrow
+ * month's list.
  */
 const SCROLLED = 'data-scrolled-under';
+
+/** Set on a region while something of it has scrolled past its start, under what stays there. */
+const SCROLLED_BESIDE = 'data-scrolled-beside';
 
 /** How long after its last scroll a region's description is written, in milliseconds. */
 const SETTLED = 200;
@@ -213,6 +217,8 @@ class Region {
   private _padding = '';
   /** Whether what it holds has scrolled under what is over it ({@link SCROLLED}). */
   private _under = false;
+  /** Whether it has scrolled under what stays at its start ({@link SCROLLED_BESIDE}). */
+  private _beside = false;
   /** How long a fade is at most while something focused needs the room (`_onFocus`). */
   private _roomY = Infinity;
   private _roomX = Infinity;
@@ -480,6 +486,11 @@ class Region {
     if (under !== this._under) {
       this._under = under;
       this._element.toggleAttribute(SCROLLED, under);
+    }
+    const beside = waiting.includes(m?.rtl ? 'right' : 'left');
+    if (beside !== this._beside) {
+      this._beside = beside;
+      this._element.toggleAttribute(SCROLLED_BESIDE, beside);
     }
 
     const asLine = waiting.length > 0 && drawsLines();

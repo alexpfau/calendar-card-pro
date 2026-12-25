@@ -131,7 +131,7 @@ src/
 │   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
 │   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
-│   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
+│   ├── surface.ts                # Opaque menus, switcher and pinned ground under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events

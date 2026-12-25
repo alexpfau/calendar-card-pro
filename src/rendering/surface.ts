@@ -42,9 +42,32 @@ const UNREADABLE_IMAGE =
  */
 const SURFACE_VALUE = '--calendar-card-surface-value';
 
+/** The colors the ground under what stays in place is laid from (`styles/pinned.ts`). */
+const GROUND_COLORS = ['--calendar-card-ground-card', '--calendar-card-ground-page'];
+
 //-----------------------------------------------------------------------------
 // SURFACE
 //-----------------------------------------------------------------------------
+
+/**
+ * Tells the browser that the ground's layers are colors, so a theme's background that is none, as a
+ * gradient, leaves its layer clear. Unregistered, as in a browser that cannot be told, it voids the
+ * whole ground. Once per page: a second card's file finds them registered.
+ */
+export function registerGroundColors(): void {
+  for (const name of GROUND_COLORS) {
+    try {
+      CSS.registerProperty({
+        name,
+        syntax: '<color>',
+        inherits: true,
+        initialValue: 'transparent',
+      });
+    } catch {
+      // Registered already, or not to be registered here.
+    }
+  }
+}
 
 /**
  * The color a surface is painted, where the stylesheet's would let what is under it show

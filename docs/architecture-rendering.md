@@ -214,9 +214,27 @@ place over it.
 - **Left out:** text fields of several lines, which scroll inside a tile of their own; a fade there
   would pale the line being typed and the field around it.
 
-While something of a region has scrolled past its top, the region carries `data-scrolled-under`. The
-rule under the day's name over a narrow month's list shows by it, so a list at rest has none. Give
-another line under a fixed heading the same attribute rather than a scroll listener of its own.
+While something of a region has scrolled past its top, the region carries `data-scrolled-under`, and
+while something has scrolled past its start, `data-scrolled-beside`. The rule under the day's name
+over a narrow month's list shows by the first, so a list at rest has none. Give another line under a
+fixed heading the same attribute rather than a scroll listener of its own.
+
+### The Ground Under Pinned Rows
+
+What stays while the events area scrolls has to hide what passes under it, and a theme made for a
+wallpaper makes the card's background see-through. So `styles/pinned.ts` gives everything pinned one
+opaque ground: the card's color, over the theme's `--primary-background-color`, over the system's
+`Canvas`, as `surface.ts` lays the menus. An opaque card shows the first alone and looks as it would
+without the other two.
+
+- **Only once something is under it.** The two attributes above switch it on, so a see-through card at
+  rest shows no solid strip. In the list beside a small month, `month-days.ts` marks the one day whose
+  name stays over its rows.
+- **A new pinned box** paints `PINNED_GROUND` and is added to the rule that sets
+  `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
+- **A theme's background that is no color**, a gradient above all, would void the whole ground.
+  `registerGroundColors` registers the two theme colors as colors, so such a value counts as clear and
+  the page's color shows.
 
 ## 📰 List in Columns
 

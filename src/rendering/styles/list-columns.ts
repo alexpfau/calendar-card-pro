@@ -182,7 +182,8 @@ export const listColumnsStyles: CSSResult = css`
     inset-inline: calc(var(--calendar-card-date-column-width) + 20px) 0;
     min-height: 32px;
     border: 0;
-    background: var(--calendar-card-background-color, var(--card-background-color));
+    background-color: var(--calendar-card-ground-card);
+    background-image: var(--calendar-card-ground);
     color: var(--primary-color);
     font: inherit;
     font-weight: 500;

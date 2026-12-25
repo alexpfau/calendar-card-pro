@@ -614,6 +614,29 @@ describe('the Day List beside the weeks', () => {
     list(card).dispatchEvent(new Event('scroll'));
   };
 
+  it('marks the one day whose name stays over its own rows, for the ground under it', async () => {
+    const card = await mount({ ...DAY_LIST, ...slot }, 900);
+    await setArea(card, 400, beside(400));
+    const pinned = () =>
+      [...list(card).querySelectorAll<HTMLElement>('[data-day][data-pinned]')].map(
+        (day) => day.dataset.day,
+      );
+    const days = [...list(card).querySelectorAll<HTMLElement>('[data-day]')].map(
+      (day) => day.dataset.day,
+    );
+    // Brought to a day, whose name stands in its own place, over nothing.
+    expect(pinned()).toEqual([]);
+    scroll(card, 830);
+    expect(pinned()).toEqual([days[8]]);
+    // To its end, though the next day is the one read by then.
+    scroll(card, 890);
+    expect(pinned()).toEqual([days[8]]);
+    scroll(card, 900);
+    expect(pinned()).toEqual([]);
+    scroll(card, 901);
+    expect(pinned()).toEqual([days[9]]);
+  });
+
   it('stands there from the one wide line on, and comes back past its band', async () => {
     const card = await mount(DAY_LIST, 900);
     const forms: string[] = [];

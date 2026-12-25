@@ -279,6 +279,8 @@ describe('the rewrite', () => {
       'data-scroll-labels',
       // A list something of which has scrolled under the day's name over it (edge-fade.ts).
       'data-scrolled-under',
+      // An area something of which has scrolled under what stays at its start (edge-fade.ts).
+      'data-scrolled-beside',
       'data-sheet-drag',
       'data-shown',
       'data-stacked',

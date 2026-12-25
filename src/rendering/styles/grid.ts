@@ -7,6 +7,7 @@
 
 import { type CSSResult, css } from 'lit';
 
+import { PINNED_GROUND } from './pinned';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
@@ -178,11 +179,10 @@ export const gridStyles: CSSResult = css`
   /* A crammed grid keeps each day at min_day_width and the events area scrolls them sideways,
      as it scrolls crammed Columns (backlog item 663). The grid drops the margin and padding that
      reach the card's edges, which the area would clip on one side, so its tracks start where they
-     do unscrolled. The hour axis stays at the start of the area on the card's own ground, so the
-     hours stay readable beside whichever days are in view, with a corner over it in the head's
-     rows and another in the band's, so the headers and banners scrolled past pass under it. Only
-     where the axis is drawn (axis-pinned): without labels its track holds nothing to keep. The
-     two corners meet rather than overlap, or a translucent ground would be laid twice.
+     do unscrolled. The hour axis stays at the start of the area on a ground of its own (Pinned
+     ground), so the hours stay readable beside whichever days are in view, with a corner over it in
+     the head's rows and another in the band's, so the headers and banners scrolled past pass under
+     it. Only where the axis is drawn (axis-pinned): without labels its track holds nothing to keep.
 
      The axis and both corners stand a rung above the body's ladder (the closing rule at 3), and
      the pinned rows a rung above where they otherwise stand, so the hours scroll under the pinned
@@ -199,7 +199,7 @@ export const gridStyles: CSSResult = css`
     position: sticky;
     inset-inline-start: 0;
     z-index: 4;
-    background-color: var(--calendar-card-background-color, var(--card-background-color));
+    ${PINNED_GROUND}
   }
 
   ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before,

@@ -138,6 +138,24 @@ describe('how long the fade is', () => {
     expect(under()).toBe(false);
   });
 
+  it('says that something has scrolled past the start, whichever side that is', () => {
+    const wide = { client: [300, 300], scroll: [900, 300] } as Sizes;
+    const beside = (element: HTMLElement) => element.hasAttribute('data-scrolled-beside');
+    const element = region({ axis: 'both' }, wide);
+    expect(beside(element)).toBe(false);
+    scrollTo(element, 0, 40);
+    expect([beside(element), element.hasAttribute('data-scrolled-under')]).toEqual([true, false]);
+    scrollTo(element, 0, 0);
+    expect(beside(element)).toBe(false);
+    // Right to left the start is on the right, and the area scrolls to negative offsets.
+    const rtl = region({ axis: 'both' }, wide);
+    rtl.style.direction = 'rtl';
+    measureEdges(rtl);
+    expect(beside(rtl)).toBe(false);
+    scrollTo(rtl, 0, -40);
+    expect(beside(rtl)).toBe(true);
+  });
+
   it('is 24px on a row of small controls, and never over a third of a region', () => {
     const row = { client: [300, 40], scroll: [600, 40] } as Sizes;
     expect(mask(region({ axis: 'x', small: true }, row))).toContain('calc(100% - 24px)');

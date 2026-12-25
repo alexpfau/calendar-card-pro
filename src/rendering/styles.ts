@@ -24,6 +24,7 @@ import { listColumnsStyles } from './styles/list-columns';
 import { modeMenuStyles } from './styles/mode-menu';
 import { monthOverlayStyles, monthStyles } from './styles/month';
 import { openedDayStyles } from './styles/opened-day';
+import { PINNED_GROUND, pinnedGroundStyles } from './styles/pinned';
 import { summaryStyles } from './styles/summary';
 import {
   EVENT_FOCUS_RING,
@@ -1049,62 +1050,16 @@ const frameStyles = css`
      pins the others only while the area scrolls and they leave it room (headPin in
      utils/head-pin.ts), so a card that never scrolls has no sticky box and is drawn as before.
 
-     Their ground is the card's own background, the same value ha-card paints, so nothing
-     scrolled under them shows through. It goes on only once the area has scrolled, where the
-     browser can say so: from transparent at the top of the area to the card's background one
-     pixel down. So an unscrolled card on a translucent card background is not darkened by a
-     second coat of it. A scroll timeline that cannot scroll is inactive and leaves the
-     transparent value. Without scroll timelines the ground is painted always, which an opaque
-     background cannot tell apart from none. A column view's header lays it on ::before, below
-     its own wash (see Column view); with lanes the band under the headers takes it instead,
-     below its gray (see Columns' band). */
+     Their ground goes on once the area has scrolled (Pinned ground). A column view's header lays
+     it on ::before, below its own wash (see Column view); with lanes the band under the headers
+     takes it instead, below its gray (see Columns' band). */
   .grid-head[data-pinned='alone'],
   .grid-allday-row[data-pinned],
   .column-grid[data-pinned] > .day-column .column-day-header::before,
   .column-grid.with-lanes[data-pinned] > .lane-band,
   .month-day-list-heading,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
-    background-color: var(--calendar-card-background-color, var(--card-background-color));
-  }
-
-  @supports (animation-timeline: scroll()) {
-    .grid-head[data-pinned='alone'],
-    .grid-allday-row[data-pinned],
-    .column-grid[data-pinned] > .day-column .column-day-header::before,
-    .column-grid.with-lanes[data-pinned] > .lane-band,
-    .month-day-list-heading,
-    .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
-      background-color: transparent;
-      animation: calendar-card-pinned-ground linear both;
-      animation-timeline: scroll(nearest block);
-      animation-range: 0px 1px;
-    }
-  }
-
-  @keyframes calendar-card-pinned-ground {
-    to {
-      background-color: var(--calendar-card-background-color, var(--card-background-color));
-    }
-  }
-
-  /* A grid's ground is the same color as a flat image. Chromium paints a background-color on a
-     scroll timeline anew on every frame of a scroll, over all the days a wide grid holds, and
-     builds the page's layers again for it, long after the color stopped changing; an image that
-     stays the same it leaves alone. Forced colors replace a color and not an image, so there it
-     stays the color. */
-  @media (forced-colors: none) {
-    .grid-head[data-pinned='alone'],
-    .grid-allday-row[data-pinned] {
-      animation-name: calendar-card-pinned-image;
-    }
-  }
-
-  @keyframes calendar-card-pinned-image {
-    to {
-      background-image: linear-gradient(
-        var(--calendar-card-background-color, var(--card-background-color)) 0 0
-      );
-    }
+    ${PINNED_GROUND}
   }
 
   .card-header-placeholder {
@@ -6891,6 +6846,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   monthStyles,
   summaryStyles,
   openedDayStyles,
+  pinnedGroundStyles,
 ];
 
 /** The card's one stylesheet, its pieces joined with nothing between them. */

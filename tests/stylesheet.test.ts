@@ -2112,6 +2112,92 @@ describe('card stylesheet', () => {
     });
   });
 
+  /** What a pinned box paints under its content (`styles/pinned.ts`). */
+  const ground = (selector: string) => [
+    declared(selector, 'background-color'),
+    declared(selector, 'background-image'),
+  ];
+  const GROUND = [
+    'var(--calendar-card-pinned-color, transparent)',
+    'var(--calendar-card-pinned-ground, none)',
+  ];
+
+  describe('the ground under what stays while the rest scrolls (backlog item 928)', () => {
+    const flat = (value: string) => value.replace(/\s+/g, ' ');
+
+    it('is opaque under any theme: the card’s color over the page’s over the system’s', () => {
+      expect(flat(declared('ha-card', '--calendar-card-ground'))).toBe(
+        'linear-gradient(var(--calendar-card-ground-card, transparent) 0 0), ' +
+          'linear-gradient(var(--calendar-card-ground-page, transparent) 0 0), ' +
+          'linear-gradient(Canvas 0 0)',
+      );
+      // The first is the color the card itself is painted in, so an opaque card shows no other.
+      expect(
+        flat(declared('ha-card', '--calendar-card-ground-card')).replace(/\( | \)/g, '|'),
+      ).toBe(
+        flat(declared('ha-card', 'background'))
+          .replace(/^var\(/, 'var|')
+          .replace(/\)$/, '|'),
+      );
+      expect(declared('ha-card', '--calendar-card-ground-page')).toBe(
+        'var(--primary-background-color)',
+      );
+      // Forced colors draw no gradient.
+      expect(CSS).toMatch(
+        /@media \(forced-colors: active\) \{\s*ha-card \{\s*--calendar-card-ground-card: Canvas;\s*--calendar-card-ground: none;/,
+      );
+    });
+
+    it('goes on under each pinned box only once something has scrolled under it', () => {
+      // At rest a see-through card shows no solid strip. By value: a box missing here is one what
+      // scrolls shows through.
+      const rule = RULES.find((r) => r.body.includes('--calendar-card-pinned-ground:'))!;
+      const under = '.content-container[data-scrolled-under] ';
+      const beside = '.content-container[data-scrolled-beside] ';
+      expect(rule.selectors.map(flat)).toEqual([
+        `${under}.grid-head[data-pinned='alone']`,
+        `${under}.grid-allday-row[data-pinned]`,
+        `${under}.column-grid[data-pinned] .column-day-header`,
+        `${under}.column-grid[data-pinned] > .lane-band`,
+        `${under}.column-grid[data-pinned] > .lane-corner`,
+        `${under}.lane-heads[data-pinned]`,
+        `${under}.month-container:not(.month-narrow) > .month-weekdays[data-pinned]`,
+        '.month-days-day[data-pinned] .month-day-list-heading',
+        `${beside}.grid-axis`,
+        `${beside}.axis-pinned > .grid-head::before`,
+        `${beside}.axis-pinned > .grid-allday-row::before`,
+        `${beside}.column-grid > .lane-header`,
+        `${beside}.column-grid > .lane-corner`,
+        `${beside}.lane-heads > .lane-corner`,
+        `${beside}.lane-day > .date-column`,
+      ]);
+      // And each of them paints it, or what it draws around itself does.
+      const paints = RULES.filter((r) => /--calendar-card-pinned-ground, none/.test(r.body))
+        .flatMap((r) => r.selectors)
+        .map(flat);
+      expect(paints.filter((s) => !/:hover|data-add-pressed/.test(s))).toEqual([
+        ".grid-head[data-pinned='alone']",
+        '.grid-allday-row[data-pinned]',
+        '.column-grid[data-pinned] > .day-column .column-day-header::before',
+        '.column-grid.with-lanes[data-pinned] > .lane-band',
+        '.month-day-list-heading',
+        '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]',
+        'ha-card.days-scroll .column-grid.with-lanes > .lane-header',
+        '.column-grid.with-lanes > .lane-corner',
+        '.lane-matrix-scrolls > .lane-day > .date-column',
+        '.lane-matrix-scrolls > .lane-heads > .lane-corner',
+        '.lane-matrix > .lane-heads[data-pinned]',
+        '.lane-matrix-scrolls > .lane-day > .date-column::before',
+        '.lane-matrix-scrolls > .lane-day > .date-column::after',
+        '.lane-matrix-scrolls > .lane-heads > .lane-corner::after',
+        'ha-card.days-scroll .grid-container > .grid-axis',
+        'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before',
+        'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before',
+      ]);
+      expect(CSS).not.toContain('animation-timeline: scroll(');
+    });
+  });
+
   describe('the grid view box model', () => {
     it("gives a block's detail rows its whole width, as its title and time already have", () => {
       // The 12px end gutter list and column view keep on .location and .description took 12px
@@ -2384,37 +2470,12 @@ describe('card stylesheet', () => {
       expect(bandZ).toBeGreaterThan(Math.max(...rungs));
       expect(Number(declared('.grid-head[data-pinned]', 'z-index'))).toBeGreaterThan(bandZ);
 
-      // The ground is the card's own background, so nothing scrolled under shows through: on the
-      // band's box while it is pinned, which grounds the head's rows too, and on the head only
-      // where it is pinned alone, so a translucent background is never laid twice.
-      const card = declared('ha-card', 'background');
-      expect(card).not.toBe('');
-      expect(declared('.grid-allday-row[data-pinned]', 'background-color')).toBe(card);
-      expect(declared(".grid-head[data-pinned='alone']", 'background-color')).toBe(card);
-      expect(declared('.grid-head[data-pinned]', 'background-color')).toBe('');
-
-      // Where scroll timelines exist the ground goes on only once the area has scrolled, so an
-      // unscrolled card on a translucent background is not given a second coat of it. Read
-      // from the text: the scanner skips at-rules.
-      const supports = /@supports \(animation-timeline: scroll\(\)\)\s*\{([\s\S]*?\})\s*\}/.exec(
-        CSS,
-      );
-      expect(supports, 'no scroll-timeline block').not.toBeNull();
-      const timed = supports![1].replace(/\s+/g, ' ');
-      expect(timed).toContain(".grid-head[data-pinned='alone'], .grid-allday-row[data-pinned],");
-      expect(timed).toContain('background-color: transparent;');
-      expect(timed).toContain('animation-timeline: scroll(nearest block);');
-      const ground =
-        /@keyframes calendar-card-pinned-ground\s*\{\s*to\s*\{\s*background-color:\s*([^;]+);/.exec(
-          CSS,
-        );
-      expect(ground?.[1].replace(/\s+/g, ' ')).toBe(card);
-      // A grid draws the same color as a flat image, which a scroll does not paint again.
-      const image =
-        /@keyframes calendar-card-pinned-image\s*\{\s*to\s*\{\s*background-image:\s*([^;]+);/.exec(
-          CSS,
-        );
-      expect(image?.[1].replace(/\s+/g, ' ')).toBe(`linear-gradient( ${card} 0 0 )`);
+      // On the band's box while it is pinned, which grounds the head's rows too, and on the head only
+      // where it is pinned alone.
+      for (const pinned of ['.grid-allday-row[data-pinned]', ".grid-head[data-pinned='alone']"]) {
+        expect(ground(pinned), pinned).toEqual(GROUND);
+      }
+      expect(ground('.grid-head[data-pinned]')).toEqual(['', '']);
 
       // What scrolls under the pinned rows comes into view below them, by the height the card
       // writes: the hours, and the band while the head is pinned alone. Nothing pinned takes the
@@ -2444,8 +2505,7 @@ describe('card stylesheet', () => {
       expect(declared('.column-grid[data-pinned] > .day-column', 'align-self')).toBe('stretch');
       // Ground under the header's content, and its wash laid back over the ground: the layer every
       // day-add header paints its wash on (THE DAY'S WASH), pinned or not.
-      const card = declared('ha-card', 'background');
-      expect(declared(`${header}::before`, 'background-color')).toBe(card);
+      expect(ground(`${header}::before`)).toEqual(GROUND);
       expect(declared(`${header}::before`, 'z-index')).toBe('-1');
       expect(declared(`${header}::after`, 'background-color')).toBe('');
       const layer = '.column-day-header.day-add-button::after';
@@ -2483,15 +2543,16 @@ describe('card stylesheet', () => {
       const names = '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]';
       expect(declared(names, 'position')).toBe('sticky');
       expect(declared(names, 'top')).toBe('0');
-      expect(declared(names, 'background-color')).toBe(card);
+      expect(ground(names)).toEqual(GROUND);
       // A narrow month's weeks and list scroll as one, so nothing there sticks: every pinned
-      // month rule names the wide form only.
+      // month rule names the wide form only, but for the list beside the weeks, a scroller of its own.
       const monthPins = RULES.flatMap((rule) => rule.selectors).filter(
         (selector) => selector.includes('.month-') && selector.includes('[data-pinned]'),
       );
       expect(monthPins.length).toBeGreaterThan(0);
       for (const selector of monthPins) {
         if (selector.includes('.month-weekdays[data-pinned] ~')) continue;
+        if (selector.startsWith('.month-days-day')) continue;
         expect(selector).toContain('.month-container:not(.month-narrow) > ');
       }
       expect(declared('.month-weekdays[data-pinned]', 'position')).toBe('');
@@ -2601,15 +2662,10 @@ describe('card stylesheet', () => {
       // Backlog item 729. The band, and the corner, the week numbers and the dates on it, stay
       // together on the band's gray. Before, only the dates stuck, on the card's background: the
       // band, the corner and the week numbers scrolled away and the dates turned white.
-      const card = declared('ha-card', 'background');
       const band = '.column-grid.with-lanes[data-pinned] > .lane-band';
       expect(declared(band, 'position')).toBe('sticky');
       expect(declared(band, 'top')).toBe('0');
-      expect(declared(band, 'background-color')).toBe(card);
-      const timed = /@supports \(animation-timeline: scroll\(\)\)\s*\{([\s\S]*?)\n {2}\}/.exec(
-        CSS,
-      )?.[1];
-      expect(timed?.replace(/\s+/g, ' ')).toContain(`${band},`);
+      expect(ground(band)).toEqual(GROUND);
       // The gray, with its rounded top corners, over that ground.
       expect(declared(`${band}::before`, 'background-color')).toBe(
         'var(--calendar-card-lane-band)',
@@ -2645,21 +2701,23 @@ describe('card stylesheet', () => {
       );
       expect(Number(declared(rule, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
       // The dates lay no ground of their own over the band, which was the white.
-      expect(declared(`${header}::before`, 'background-color')).toBe('transparent');
-      expect(declared(`${header}::before`, 'animation')).toBe('none');
+      expect(declared(`${header}::before`, 'background')).toBe('none');
       // The corner is the band's gray on the same ground, not the card's background alone.
-      const corner = '.column-grid.with-lanes[data-pinned] > .lane-corner';
-      expect(declared(corner, 'background-color')).toBe(card);
-      expect(declared(corner, 'background-image').replace(/\s+/g, ' ')).toBe(
-        'linear-gradient( var(--calendar-card-lane-band), var(--calendar-card-lane-band) )',
+      const corner = '.column-grid.with-lanes > .lane-corner';
+      expect(ground(corner)).toEqual(GROUND);
+      expect(declared(`${corner}::before`, 'background-color')).toBe(
+        'var(--calendar-card-lane-band)',
       );
 
-      // List's row naming the lanes is as it was: the row sticks whole on the card's background,
+      // List's row naming the lanes is as it was: the row sticks whole on the same ground,
       // and its first week's number scrolls away with the first days (backlog item 554).
       const heads = '.lane-matrix > .lane-heads[data-pinned]';
-      expect(
-        ['position', 'top', 'z-index', 'background-color'].map((prop) => declared(heads, prop)),
-      ).toEqual(['sticky', '0', '3', card]);
+      expect(['position', 'top', 'z-index'].map((prop) => declared(heads, prop))).toEqual([
+        'sticky',
+        '0',
+        '3',
+      ]);
+      expect(ground(heads)).toEqual(GROUND);
       expect(declared('.lane-matrix > .lane-week-number', 'top')).toBe('');
       expect(
         declared('.lane-matrix > .lane-heads[data-pinned] + .lane-week-number', 'z-index'),
