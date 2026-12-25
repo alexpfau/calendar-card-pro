@@ -25,7 +25,7 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 | **⋯ Editor Preferences**       | Show YAML Option Names, at the end of the search row                                                                                                                             |
 | **Profiles**                   | The card's [profiles](#profiles), a row each with its calendars and lists, then Add and All Calendars & Lists                                                                    |
 | **Whole Card**                 | The pages whose settings are the same in every layout, a row each saying in one line what the page holds                                                                         |
-| **Layouts**                    | List, Columns, Grid and Month, a row each with its picture, then Layout Defaults; see [Options for the Selected View](#options-for-the-selected-view)                            |
+| **Layouts**                    | List, Columns, Grid and Month, a row each with its picture, then Layout Defaults and **Narrow Start**; see [Options for the Selected View](#options-for-the-selected-view)       |
 | **Full Size**                  | **Full-Size Settings**, what the card opens with full size; see [Full-Size Settings](#full-size-settings)                                                                        |
 | **More**                       | [Stored Settings](#stored-settings) and Start From an Example                                                                                                                    |
 

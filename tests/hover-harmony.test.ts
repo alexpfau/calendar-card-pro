@@ -1031,6 +1031,7 @@ describe('the editor’s hover and press (backlog item 558)', () => {
       '.strip-button',
       '.layout-pick',
       '.layout-open',
+      '.mode-choice',
       '.history-button',
       '.menu-item',
       '.cal-body',
@@ -1296,6 +1297,23 @@ describe('a pressed day on the day line (backlog item 732)', () => {
         d.selectors.some((s) => s.includes('.day-add-button')),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('a date that opens its day beside a day that adds an event', () => {
+  it('looks like any other date at rest', () => {
+    const lines = [cardStyles.cssText, todoStyles(css).cssText]
+      .flatMap(declarations)
+      .filter(({ property, value }) =>
+        /^(outline|border|box-shadow)(?!.*(offset|radius))/.test(property)
+          ? value !== 'none'
+          : false,
+      )
+      .flatMap(({ selectors }) => selectors)
+      .filter((selector) => selector.includes('.day-opens-apart'));
+    // The keyboard's ring, and what stands for the wash in forced colors.
+    expect(lines).not.toEqual([]);
+    expect(lines.filter((each) => !/:(focus-visible|hover|active)/.test(each))).toEqual([]);
   });
 });
 

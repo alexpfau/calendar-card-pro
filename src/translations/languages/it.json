@@ -116,7 +116,6 @@
   "datePickerNext": "Successivo",
   "datePickerCancel": "Annulla",
   "tapDate": "Tocca una data per vedere i suoi eventi",
-  "nextDay": "Successivo: {day}",
   "backToMonth": "Torna al calendario",
   "dayList": "Giorni",
   "endedCount": "di cui terminati: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "libero fino a {time}",
   "freeToday": "libero oggi",
   "moreNow": "+{count} ora",
-  "calendarUnavailable": "non disponibile: {name}"
+  "calendarUnavailable": "non disponibile: {name}",
+  "laneUnavailable": "Non disponibile",
+  "laneUnavailableSpoken": "calendario non disponibile"
 }

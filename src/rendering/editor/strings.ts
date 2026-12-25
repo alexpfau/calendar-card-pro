@@ -45,6 +45,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'overlay, open full size, fullscreen, full screen, expand, enlarge, maximize, popup',
   'page.full_size.note':
     'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else.',
+  // The page of what a narrow card opens in, opened by a row under Layouts.
+  'page.narrow_cards': 'Narrow Start',
+  'page.narrow_cards.aliases':
+    'phone, mobile, small screen, narrow cards, starting layout on a phone, responsive',
+  'page.narrow_cards.note':
+    'What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card.',
   // Month's Event Appearance page: where its marks say a setting acts, in the four names Month's
   // pages use for what it draws (Wide Month, Narrow Month, Day List, Day Panel).
   'page.month_rows.note':
@@ -59,6 +65,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.events_weather_language.description': 'Start date, week start and time format',
   'page.taps_refresh.description': 'Tap and hold actions, editing and refresh',
   'page.full_size.description': 'Layout, days and toolbar for the full-size view',
+  'page.narrow_cards.description': 'Another start on a phone or in a narrow column',
   'page.which_events.description': 'Date range, filters and empty days',
   'panel.day_header.description': 'Dates, week numbers, today and weekends',
   'panel.events.description': 'Event details, text styles and colors',
@@ -90,6 +97,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The Full-Size Settings page: its own settings, then what else `overlay:` holds.
   'heading.full_size_opens': 'Opens With',
   'heading.full_size_more': 'Also Set for Full Size',
+  'heading.narrow_cards_open': 'Start',
   'heading.full_size_more.helper':
     'Set in YAML, under overlay. Remove one, and the card opened full size takes the card’s own again.',
   // On a line of that list the card opened full size never reads: a height, as it fills the
@@ -506,6 +514,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.no_event_actions': 'both event actions are set to Nothing',
   'gate.when.events_limit': 'Compact Mode limits the events',
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
+  'gate.when.narrow_start': 'narrow cards open in a layout of their own',
+  'gate.when.narrow_mode': 'narrow cards open in Grid or Month',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -532,6 +542,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.no_event_actions': 'both event actions set to Nothing',
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
+  'gate.needs.narrow_start': 'a layout for narrow cards',
+  'gate.needs.narrow_mode': 'Grid or Month for narrow cards',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
@@ -1139,6 +1151,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'To-dos need Home Assistant 2024.1 or later to change items; they’re shown read-only.',
   'hint.todos_hidden_version':
     'To-dos need Home Assistant 2023.12 or later; until then the card doesn’t show them.',
+  'hint.narrow_below_invalid':
+    '{setting} is written as {value}, which isn’t a number above 0, so the card uses {used}.',
   'hint.todo_list_repeated': '{name} is listed more than once; the card reads its first entry.',
   'hint.todo_list_invalid': 'Entries naming no to-do list: {count}. The card skips them.',
   'hint.todo_list_not_list':
@@ -2023,6 +2037,25 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
     'In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
+  // What a narrow card opens in. The layouts' names are Starting Layout's.
+  'narrow.view': 'Narrow Cards Open In',
+  'narrow.view.aliases': 'starting layout, phone layout',
+  'narrow.view.helper':
+    'A narrow card offers it in its layout switcher too, even where the switcher’s list leaves it out.',
+  'narrow.view.option.same.label': 'Same as Wide Cards',
+  'narrow.mode': 'Mode on Narrow Cards',
+  'narrow.mode.helper':
+    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks.',
+  'narrow.mode.option.same.label': 'Same as the Layout',
+  'narrow.mode.option.day.label': 'Day',
+  'narrow.mode.option.days.label': 'Several Days',
+  'narrow.mode.option.full_month.label': 'Full Month',
+  'narrow.mode.option.weeks.label': 'Weeks',
+  'narrow.mode.option.day_list.label': 'Day List',
+  'narrow.below': 'Narrower Than',
+  'narrow.below.aliases': 'breakpoint, width',
+  'narrow.below.helper':
+    'The card’s own width, not the screen’s. A phone in portrait is under 450 px, and a card in a wide dashboard column can be under 600 px too.',
   // How large it is drawn: a panel over the dimmed dashboard, or the whole screen edge to edge.
   'overlay.size': 'Size',
   'overlay.size.helper':

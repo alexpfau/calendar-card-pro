@@ -623,6 +623,33 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
                   #text "\n  "
                 #text "\n  "
+              #comment "?lit$#$"
+              <button type="button" class="nav-row" data-focus="nav:narrow_cards" aria-labelledby="nav-nav-narrow_cards-title" aria-describedby="nav-nav-narrow_cards-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-nav-narrow_cards-title">
+                    #comment "?lit$#$"
+                    #text "Narrow Start"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-nav-narrow_cards-summary">
+                    #comment "?lit$#$"
+                    #text "Another start on a phone or in a narrow column"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
             #comment "?"
             #text "\n      "
             #comment "?lit$#$"

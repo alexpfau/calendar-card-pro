@@ -116,7 +116,6 @@
   "datePickerNext": "Næste",
   "datePickerCancel": "Annuller",
   "tapDate": "Tryk på en dato for at se dens begivenheder",
-  "nextDay": "Næste: {day}",
   "backToMonth": "Tilbage til kalenderen",
   "dayList": "Dage",
   "endedCount": "heraf afsluttet: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "fri indtil {time}",
   "freeToday": "fri i dag",
   "moreNow": "+{count} nu",
-  "calendarUnavailable": "utilgængelig: {name}"
+  "calendarUnavailable": "utilgængelig: {name}",
+  "laneUnavailable": "Utilgængelig",
+  "laneUnavailableSpoken": "kalenderen er utilgængelig"
 }

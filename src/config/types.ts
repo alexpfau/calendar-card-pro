@@ -2980,10 +2980,7 @@ export interface Translations {
   /** Under a small month too low for its day's list: that a press on a date opens it. */
   tapDate: string;
 
-  /** At the end of the Day List beside a small month: the day it goes on with, on the next page. */
-  nextDay: string;
-
-  /** From that list back to its weeks, on a button only the keyboard sees. */
+  /** From the Day List beside a small month back to its weeks, on a button only the keyboard sees. */
   backToMonth: string;
 
   /** That list's own name, for assistive technology: "Days". */

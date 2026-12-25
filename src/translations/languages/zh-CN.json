@@ -129,7 +129,6 @@
   "datePickerNext": "下一个",
   "datePickerCancel": "取消",
   "tapDate": "点按日期即可查看活动",
-  "nextDay": "下一天：{day}",
   "backToMonth": "返回日历",
   "dayList": "日期",
   "endedCount": "其中{count}个已结束",
@@ -143,5 +142,7 @@
   "freeUntil": "空闲至 {time}",
   "freeToday": "今天空闲",
   "moreNow": "现在还有 {count} 项",
-  "calendarUnavailable": "{name} 不可用"
+  "calendarUnavailable": "{name} 不可用",
+  "laneUnavailable": "不可用",
+  "laneUnavailableSpoken": "日历不可用"
 }

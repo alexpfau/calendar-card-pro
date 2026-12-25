@@ -28,19 +28,19 @@ const heights = (room: number | null, more: Partial<HeightsAsk> = {}) => {
 
 describe('the months’ heights', () => {
   it('take the largest size twelve quiet months fit in, and share what is left', () => {
-    const sizes = [null, 935, 936, 700, 575, 576, 460].map((room) => {
+    const sizes = [null, 767, 768, 600, 491, 492, 400].map((room) => {
       const { size, total, scrolls } = heights(room);
       return [room, size, total, scrolls];
     });
     expect(sizes).toEqual([
-      [null, 76, 936, false],
-      [935, 66, 935, false],
-      [936, 76, 936, false],
-      [700, 46, 700, false],
+      [null, 62, 768, false],
+      [767, 53, 767, false],
+      [768, 62, 768, false],
+      [600, 46, 600, false],
       // Not even the smallest fits: the months keep their normal size and scroll.
-      [575, 76, 936, true],
-      [576, 46, 576, false],
-      [460, 76, 936, true],
+      [491, 62, 768, true],
+      [492, 39, 492, false],
+      [400, 62, 768, true],
     ]);
   });
 
@@ -50,13 +50,13 @@ describe('the months’ heights', () => {
   });
 
   it('leave the room where it is only the most they may take', () => {
-    expect(heights(3000, { most: true }).total).toBe(936);
-    expect(heights(700, { most: true }).total).toBe(576);
+    expect(heights(3000, { most: true }).total).toBe(768);
+    expect(heights(700, { most: true }).total).toBe(660);
   });
 
   it('settle where the room is what they themselves drew', () => {
     for (const rows of [QUIET, QUIET.map((_, at) => (at % 3 ? 1 : 4))]) {
-      for (const first of [400, 576, 640, 800, 1200]) {
+      for (const first of [400, 492, 576, 640, 800, 1200]) {
         let room = first;
         const seen = Array.from({ length: 8 }, () => (room = heights(room, { rows }).total));
         expect(new Set(seen.slice(4)).size, `${first}`).toBe(1);
@@ -66,25 +66,38 @@ describe('the months’ heights', () => {
 
   it('grow by a row for each trip on one day up to the most, and drop to two before they scroll', () => {
     const busy = QUIET.map((_, at) => (at === 7 ? 6 : 1));
-    expect(heights(null, { rows: busy }).months[7]).toBe(76 + 3 * 28);
-    expect(heights(null, { rows: busy, maxRows: 0 }).months[7]).toBe(76 + 5 * 28);
+    expect(heights(null, { rows: busy }).months[7]).toBe(62 + 3 * 22);
+    expect(heights(null, { rows: busy, maxRows: 0 }).months[7]).toBe(62 + 5 * 22);
     // One row would leave no place for what didn't fit.
-    expect(heights(null, { rows: busy, maxRows: 1 }).months[7]).toBe(76 + 28);
-    const drops = heights(600, { rows: busy });
-    expect([drops.size, drops.rows, drops.scrolls, drops.total]).toEqual([46, 2, false, 600]);
-    const all = heights(600, { rows: QUIET.map(() => 3) });
-    expect([all.size, all.rows, all.scrolls]).toEqual([46, 2, true]);
+    expect(heights(null, { rows: busy, maxRows: 1 }).months[7]).toBe(62 + 22);
+    const given = (room: number, most: number[] = busy) => {
+      const { size, rows, scrolls } = heights(room, { rows: most });
+      return [size, rows, scrolls];
+    };
+    // Its lines come closer together first, then it gives up one row after another.
+    expect(given(768)).toEqual([53, 4, false]);
+    expect(given(624)).toEqual([46, 4, false]);
+    expect(given(608)).toEqual([46, 3, false]);
+    expect(given(592)).toEqual([46, 2, false]);
+    expect(
+      given(
+        600,
+        QUIET.map(() => 3),
+      ),
+    ).toEqual([46, 2, true]);
   });
 
-  it('keep the size of the lines whatever the events are', () => {
+  it('keep the size of the text whatever the events are', () => {
     const busy = QUIET.map(() => 9);
-    for (const room of [576, 720, 820, 940]) {
-      expect(heights(room, { rows: busy }).size).toBe(heights(room).size);
+    const textOf = (room: number, rows: number[]) =>
+      plannerHeights({ room, scale: 1, rows, maxRows: 4 }).size.text;
+    for (const room of [492, 576, 720, 820, 940]) {
+      expect(textOf(room, busy)).toBe(textOf(room, QUIET));
     }
   });
 
   it('leave a line at the foot, under every bar, where a calendar shades days', () => {
-    for (const room of [936, 800, 700, 576]) {
+    for (const room of [768, 700, 600, 492]) {
       for (const iconLine of [false, true]) {
         const ask = { room, scale: 1, rows: QUIET, maxRows: 4, iconLine };
         const { size, months } = plannerHeights({ ...ask, tinted: true });
@@ -97,7 +110,7 @@ describe('the months’ heights', () => {
   });
 
   it('grow with the text', () => {
-    expect(heights(null, { scale: 1.5 })).toMatchObject({ size: 114, total: 36 + 12 * 114 });
+    expect(heights(null, { scale: 1.5 })).toMatchObject({ size: 93, total: 36 + 12 * 93 });
   });
 });
 

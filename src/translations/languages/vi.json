@@ -116,7 +116,6 @@
   "datePickerNext": "Sau",
   "datePickerCancel": "Hủy",
   "tapDate": "Chạm vào một ngày để xem sự kiện",
-  "nextDay": "Tiếp theo: {day}",
   "backToMonth": "Quay lại lịch",
   "dayList": "Ngày",
   "endedCount": "trong đó đã kết thúc: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "rảnh đến {time}",
   "freeToday": "hôm nay rảnh",
   "moreNow": "+{count} bây giờ",
-  "calendarUnavailable": "{name} không có sẵn"
+  "calendarUnavailable": "{name} không có sẵn",
+  "laneUnavailable": "Không có sẵn",
+  "laneUnavailableSpoken": "lịch không có sẵn"
 }

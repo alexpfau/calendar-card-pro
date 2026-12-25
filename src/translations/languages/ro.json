@@ -116,7 +116,6 @@
   "datePickerNext": "Înainte",
   "datePickerCancel": "Anulați",
   "tapDate": "Atinge o dată pentru a-i vedea evenimentele",
-  "nextDay": "Urmează: {day}",
   "backToMonth": "Înapoi la calendar",
   "dayList": "Zile",
   "endedCount": "dintre care încheiate: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "liber până la {time}",
   "freeToday": "liber azi",
   "moreNow": "+{count} acum",
-  "calendarUnavailable": "indisponibil: {name}"
+  "calendarUnavailable": "indisponibil: {name}",
+  "laneUnavailable": "Indisponibil",
+  "laneUnavailableSpoken": "calendar indisponibil"
 }

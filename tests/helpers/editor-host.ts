@@ -2781,6 +2781,12 @@ export function pagesOf(
   if (config === undefined) return undefined;
   const pages = { ...toWorking(config) };
   delete pages._layouts;
+  // The lines Agenda's modes share, which its page of all of them edits.
+  if (Helpers.isConfigBlock(config.agenda)) {
+    const shared: Record<string, unknown> = { ...config.agenda };
+    for (const key of ['mode', 'modes', 'list', 'summary', 'day_cards']) delete shared[key];
+    if (Object.keys(shared).length > 0) pages.agenda = shared;
+  }
   if (Helpers.isConfigBlock(pages.overlay)) {
     const overlay = { ...pages.overlay };
     delete overlay._layouts;

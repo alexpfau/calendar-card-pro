@@ -2912,7 +2912,7 @@ function renderDayHeader(
         null,
         hass,
         dayLabelId,
-        dayAdd && { ...dayAdd, timestamp: day.timestamp, marked: dayAdd.name !== undefined },
+        dayAdd && { ...dayAdd, timestamp: day.timestamp },
         note,
       )}
     </div>

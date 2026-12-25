@@ -13,6 +13,7 @@ import * as Config from '../../config/config';
 import * as DayLine from '../../config/day-line';
 import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay';
 import * as Types from '../../config/types';
+import { NARROW_BELOW } from '../../config/v8/resolve';
 import { WEEKS_SHOWN } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
@@ -546,6 +547,11 @@ export function toStoredConfig(
   const unlessHeld = (key: 'weather' | 'toolbar' | 'overlay', strip: () => unknown): unknown =>
     holdsLine(authored, key, config[key]) ? config[key] : strip();
 
+  if (!holdsLine(authored, NARROW_KEY, draft[NARROW_KEY])) {
+    draft[NARROW_KEY] = stripNarrowDefaults(draft[NARROW_KEY], authored?.[NARROW_KEY]);
+    if (draft[NARROW_KEY] === undefined) delete draft[NARROW_KEY];
+  }
+
   const weather = unlessHeld('weather', () => stripWeatherDefaults(config, authored?.weather));
   delete draft.weather;
 
@@ -1026,6 +1032,47 @@ function overlayDefault(path: ReadonlyArray<string>): unknown {
   let at: unknown = OVERLAY_DEFAULTS;
   for (const key of path) at = Helpers.isConfigBlock(at) ? at[key] : undefined;
   return at;
+}
+
+/** The block a narrow card's start is written in. */
+export const NARROW_KEY = 'narrow';
+
+/** What the Narrow Cards page shows for a line nobody wrote. */
+export const SAME_START = 'same';
+const NARROW_DEFAULTS: Readonly<Record<string, unknown>> = {
+  view: SAME_START,
+  mode: SAME_START,
+  below: NARROW_BELOW,
+};
+
+/**
+ * Builds the `narrow:` block as the form should show it: the layout and the mode a narrow card opens
+ * in, each the same as on a wide one where nothing is written, and the width a card is narrow below.
+ *
+ * @param config - Merged configuration
+ * @returns The block, every member filled in
+ */
+export function narrowFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
+  const block = (config as unknown as Record<string, unknown>)[NARROW_KEY];
+  return { ...NARROW_DEFAULTS, ...(Helpers.isConfigBlock(block) ? block : {}) };
+}
+
+/**
+ * Strips the `narrow:` block of what says nothing: the same layout, the same mode, and the width a
+ * card is narrow below anyway.
+ *
+ * @param block - `narrow` as it is about to be stored
+ * @param authored - `narrow` as the YAML holds it
+ * @returns The minimal block, or `undefined` where nothing is left
+ */
+function stripNarrowDefaults(block: unknown, authored?: unknown): unknown {
+  if (!Helpers.isConfigBlock(block)) return block;
+  const kept = Object.entries(block).filter(
+    ([key, value]) =>
+      value !== undefined &&
+      (value !== NARROW_DEFAULTS[key] || (value !== SAME_START && holdsLine(authored, key, value))),
+  );
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
 /** The Full Size page's settings inside `overlay:` that have a default of their own. */

@@ -124,7 +124,6 @@
   "datePickerNext": "Επόμενο",
   "datePickerCancel": "Ακύρωση",
   "tapDate": "Πατήστε μια ημερομηνία για να δείτε τα γεγονότα της",
-  "nextDay": "Επόμενη: {day}",
   "backToMonth": "Πίσω στο ημερολόγιο",
   "dayList": "Ημέρες",
   "endedCount": "από αυτά ολοκληρώθηκαν: {count}",
@@ -138,5 +137,7 @@
   "freeUntil": "ελεύθερα έως {time}",
   "freeToday": "ελεύθερα σήμερα",
   "moreNow": "+{count} τώρα",
-  "calendarUnavailable": "μη διαθέσιμο: {name}"
+  "calendarUnavailable": "μη διαθέσιμο: {name}",
+  "laneUnavailable": "Μη διαθέσιμο",
+  "laneUnavailableSpoken": "μη διαθέσιμο ημερολόγιο"
 }

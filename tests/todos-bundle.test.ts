@@ -282,8 +282,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   220: ['59960c387809866b'],
   // A month day's to-dos say which lines they hold, and count a tinted day without a name (item 781).
   221: ['e10beef1829dcf32'],
+  // Without the line at the end of the Day List, which has none now (backlog item 776).
+  222: ['4cf7a5de516fa6f4'],
   // Grid's to-dos hold the last row of a short band, beside its count (changed default 32).
-  223: ['8bfc40c5a3d8f0c2'],
+  223: ['191a6db08d972c3e'],
 };
 
 describe('the kit version', () => {

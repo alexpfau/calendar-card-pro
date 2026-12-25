@@ -370,7 +370,8 @@ describe('the feeds in the rendered editor', () => {
     // are two steady dropdowns; what a countdown does stays out while the calendar shows none. Year
     // Pattern is one more steady dropdown; its custom pattern and Read Year From stay out until Custom.
     // Match Words is one more steady dropdown, beside Match Against.
-    expect([live.length, steady.length]).toEqual([3, 29]);
+    // Shade Its Days is one more steady switch, which Month and Year read.
+    expect([live.length, steady.length]).toEqual([3, 30]);
 
     const next = later(hass, 'sensor.porch');
     editor.hass = next;

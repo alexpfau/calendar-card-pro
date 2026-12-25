@@ -129,7 +129,6 @@
   "datePickerNext": "Напред",
   "datePickerCancel": "Отказ",
   "tapDate": "Докоснете дата, за да видите събитията ѝ",
-  "nextDay": "Напред: {day}",
   "backToMonth": "Назад към календара",
   "dayList": "Дни",
   "endedCount": "от тях приключили: {count}",
@@ -143,5 +142,7 @@
   "freeUntil": "свободно до {time}",
   "freeToday": "днес е свободно",
   "moreNow": "+{count} сега",
-  "calendarUnavailable": "недостъпно: {name}"
+  "calendarUnavailable": "недостъпно: {name}",
+  "laneUnavailable": "Недостъпно",
+  "laneUnavailableSpoken": "календарът е недостъпен"
 }

@@ -405,6 +405,29 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [on('actions:overlay.toolbar.show'), on('actions:overlay.toolbar.view_switcher')],
     kind: 'gate',
   },
+  // A narrow card's mode and width, once it opens in a layout of its own.
+  narrow_mode: {
+    fields: ['card:narrow.mode'],
+    requires: [
+      phrased(
+        oneOf('card:narrow.view', 'month', 'grid'),
+        'gate.needs.narrow_mode',
+        'gate.when.narrow_mode',
+      ),
+    ],
+    kind: 'gate',
+  },
+  narrow_below: {
+    fields: ['card:narrow.below'],
+    requires: [
+      phrased(
+        noneOf('card:narrow.view', 'list', 'same'),
+        'gate.needs.narrow_start',
+        'gate.when.narrow_start',
+      ),
+    ],
+    kind: 'gate',
+  },
   forecast: {
     fields: [`${W}position`],
     requires: [HAS_WEATHER],

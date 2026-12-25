@@ -14,10 +14,29 @@ import { shapeOf } from '../src/config/v8/shape';
 import { otherLines, yamlLine } from '../src/rendering/editor/layout-lines';
 import { toNested, toWorking } from '../src/rendering/editor/profiles';
 
+const BASE: Raw = {
+  config_version: 8,
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+};
+const START = { view: 'agenda', agenda: { mode: 'day_cards' } };
+/** Every way to write a narrow card's start, those that do nothing or have no page among them. */
+const NARROW: Raw[] = [
+  { view: 'agenda' },
+  { view: 'agenda', mode: 'list', below: 700 },
+  { mode: 'day_cards', view: 'agenda' },
+  { view: 'agenda', mode: 'summary' },
+  { view: 'month', mode: 'weeks' },
+  { view: 'time_grid', mode: 'day' },
+  { view: 'todos' },
+  { view: 'year' },
+  { below: 500 },
+  {},
+].map((narrow) => ({ ...BASE, ...START, narrow }));
+
 const CARDS = [
   ...(readCorpus() as Card[]),
   ...(generatedCards({ every: 60 }) as Card[]),
-  ...V8_HAND.map((card) => ({ card, from: ['by hand'] })),
+  ...[...V8_HAND, ...NARROW].map((card) => ({ card, from: ['by hand'] })),
 ].filter(({ card }) => shapeOf(card as Raw) !== 'future');
 
 /** The configuration as `profiles.ts` reads and writes it, without the layouts: ids and children. */
@@ -32,6 +51,76 @@ describe('a configuration nobody changed', () => {
       const expected = { ...config, ...('profiles' in back && { profiles: profilesOf(config) }) };
       expect([card, back]).toEqual([card, expected]);
     }
+  });
+});
+
+describe('where a narrow card opens', () => {
+  const shown = (config: Raw) => toWorking({ ...BASE, ...config }).narrow;
+  /** The configuration after its page picked something for `narrow`. */
+  const picked = (config: Raw, change: Raw) => {
+    const working = toWorking({ ...BASE, ...config });
+    const { narrow } = working;
+    const next = { ...(narrow as Raw), ...change };
+    const written = toNested({
+      ...working,
+      narrow: Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined)),
+    });
+    delete written.profiles;
+    delete written.config_version;
+    return written;
+  };
+
+  it('is List or Columns by Agenda’s mode, its own or the layout’s', () => {
+    expect(shown({ ...START, narrow: { view: 'agenda', mode: 'list', below: 700 } })).toEqual({
+      view: 'list',
+      below: 700,
+    });
+    expect(shown({ ...START, narrow: { view: 'agenda' } })).toEqual({ view: 'column' });
+    expect(shown({ narrow: { view: 'agenda' } })).toEqual({ view: 'list' });
+    expect(shown({ narrow: { view: 'month', mode: 'weeks' } })).toEqual({
+      view: 'month',
+      mode: 'weeks',
+    });
+  });
+
+  it('is written as the layout and its mode, and nothing for none', () => {
+    expect(picked(START, { view: 'list' })).toEqual({
+      ...START,
+      narrow: { view: 'agenda', mode: 'list' },
+    });
+    expect(picked(START, { view: 'grid' })).toEqual({ ...START, narrow: { view: 'time_grid' } });
+    const month = { ...START, narrow: { view: 'month', mode: 'weeks', below: 700 } };
+    expect(picked(month, { mode: 'day_list' })).toEqual({
+      ...START,
+      narrow: { view: 'month', mode: 'day_list', below: 700 },
+    });
+    expect(picked(month, { view: undefined })).toEqual(START);
+  });
+
+  it('drops the mode of the layout before it', () => {
+    const month = { ...START, narrow: { view: 'month', mode: 'weeks', below: 700 } };
+    expect(picked(month, { view: 'grid' })).toEqual({
+      ...START,
+      narrow: { view: 'time_grid', below: 700 },
+    });
+    expect(picked(month, { view: 'column' })).toEqual({
+      ...START,
+      narrow: { view: 'agenda', mode: 'day_cards', below: 700 },
+    });
+  });
+
+  it('leaves every list as it is, though none names it', () => {
+    const few = {
+      view: 'time_grid',
+      views: ['time_grid', 'agenda'],
+      agenda: { modes: ['day_cards'] },
+      overlay: { views: ['month', 'agenda'] },
+    };
+    expect(picked(few, { view: 'list' })).toEqual({
+      ...few,
+      narrow: { view: 'agenda', mode: 'list' },
+    });
+    expect(picked(few, { view: 'month' })).toEqual({ ...few, narrow: { view: 'month' } });
   });
 });
 

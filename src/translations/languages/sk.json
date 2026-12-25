@@ -116,7 +116,6 @@
   "datePickerNext": "Nasledujúci",
   "datePickerCancel": "Zrušiť",
   "tapDate": "Klepnutím na dátum zobrazíte jeho udalosti",
-  "nextDay": "Ďalej: {day}",
   "backToMonth": "Späť do kalendára",
   "dayList": "Dni",
   "endedCount": "z toho skončilo: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "voľno do {time}",
   "freeToday": "dnes voľno",
   "moreNow": "+{count} teraz",
-  "calendarUnavailable": "nedostupné: {name}"
+  "calendarUnavailable": "nedostupné: {name}",
+  "laneUnavailable": "Nedostupné",
+  "laneUnavailableSpoken": "kalendár nedostupný"
 }

@@ -137,7 +137,6 @@
   "datePickerNext": "Järgmine",
   "datePickerCancel": "Loobu",
   "tapDate": "Puuduta kuupäeva, et näha selle sündmusi",
-  "nextDay": "Järgmine: {day}",
   "backToMonth": "Tagasi kalendrisse",
   "dayList": "Päevad",
   "endedCount": "neist lõppenud: {count}",
@@ -151,5 +150,7 @@
   "freeUntil": "vaba kuni {time}",
   "freeToday": "täna vaba",
   "moreNow": "+{count} nüüd",
-  "calendarUnavailable": "{name} pole saadaval"
+  "calendarUnavailable": "{name} pole saadaval",
+  "laneUnavailable": "Pole saadaval",
+  "laneUnavailableSpoken": "kalender pole saadaval"
 }

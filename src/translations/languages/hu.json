@@ -116,7 +116,6 @@
   "datePickerNext": "Következő",
   "datePickerCancel": "Mégse",
   "tapDate": "Koppints egy dátumra az eseményeihez",
-  "nextDay": "Következő: {day}",
   "backToMonth": "Vissza a naptárhoz",
   "dayList": "Napok",
   "endedCount": "ebből véget ért: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "szabad eddig: {time}",
   "freeToday": "ma szabad",
   "moreNow": "+{count} most",
-  "calendarUnavailable": "nem elérhető: {name}"
+  "calendarUnavailable": "nem elérhető: {name}",
+  "laneUnavailable": "Nem elérhető",
+  "laneUnavailableSpoken": "a naptár nem elérhető"
 }

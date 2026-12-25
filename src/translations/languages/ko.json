@@ -116,7 +116,6 @@
   "datePickerNext": "다음",
   "datePickerCancel": "취소",
   "tapDate": "날짜를 누르면 일정이 표시됩니다",
-  "nextDay": "다음: {day}",
   "backToMonth": "달력으로 돌아가기",
   "dayList": "날짜",
   "endedCount": "그중 종료 {count}개",
@@ -130,5 +129,7 @@
   "freeUntil": "{time}까지 비어 있음",
   "freeToday": "오늘 비어 있음",
   "moreNow": "지금 +{count}개",
-  "calendarUnavailable": "{name} 사용할 수 없음"
+  "calendarUnavailable": "{name} 사용할 수 없음",
+  "laneUnavailable": "사용할 수 없음",
+  "laneUnavailableSpoken": "캘린더를 사용할 수 없음"
 }

@@ -116,7 +116,6 @@
   "datePickerNext": "הבא",
   "datePickerCancel": "ביטול",
   "tapDate": "יש להקיש על תאריך כדי לראות את האירועים שלו",
-  "nextDay": "הבא: {day}",
   "backToMonth": "חזרה ללוח השנה",
   "dayList": "ימים",
   "endedCount": "מתוכם הסתיימו: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "פנוי עד {time}",
   "freeToday": "פנוי היום",
   "moreNow": "+{count} עכשיו",
-  "calendarUnavailable": "לא זמין: {name}"
+  "calendarUnavailable": "לא זמין: {name}",
+  "laneUnavailable": "לא זמין",
+  "laneUnavailableSpoken": "לוח השנה לא זמין"
 }

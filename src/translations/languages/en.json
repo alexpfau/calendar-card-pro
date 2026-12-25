@@ -116,7 +116,6 @@
   "datePickerNext": "Next",
   "datePickerCancel": "Cancel",
   "tapDate": "Tap a date to see its events",
-  "nextDay": "Next: {day}",
   "backToMonth": "Back to calendar",
   "dayList": "Days",
   "endedCount": "{count} of them ended",
@@ -130,5 +129,7 @@
   "freeUntil": "free until {time}",
   "freeToday": "free today",
   "moreNow": "+{count} now",
-  "calendarUnavailable": "{name} unavailable"
+  "calendarUnavailable": "{name} unavailable",
+  "laneUnavailable": "Unavailable",
+  "laneUnavailableSpoken": "calendar unavailable"
 }

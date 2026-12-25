@@ -116,7 +116,6 @@
   "datePickerNext": "Sledeće",
   "datePickerCancel": "Otkaži",
   "tapDate": "Dodirnite datum da vidite njegove događaje",
-  "nextDay": "Dalje: {day}",
   "backToMonth": "Nazad na kalendar",
   "dayList": "Dani",
   "endedCount": "od toga završeno: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "slobodno do {time}",
   "freeToday": "danas slobodno",
   "moreNow": "+{count} sada",
-  "calendarUnavailable": "nedostupno: {name}"
+  "calendarUnavailable": "nedostupno: {name}",
+  "laneUnavailable": "Nedostupno",
+  "laneUnavailableSpoken": "kalendar nedostupan"
 }

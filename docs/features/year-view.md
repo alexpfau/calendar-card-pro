@@ -31,8 +31,9 @@ toolbar:
 Year draws all-day events and events of a full day or longer. An appointment at 10:00 isn't drawn, or
 a year of them would bury the trips.
 
-- **A trip or a break** is a bar over its days, with its profile's avatar and its title. A short bar has
-  the title after its end, and an arrow says that it goes on in the next month.
+- **A trip or a break** is a bar over its days, with its profile's avatar and its title, cut at
+  the bar's end. In a short bar the title takes the avatar's room, and where not even its first letters
+  fit, the avatar stands alone. An arrow says that it goes on in the next month.
 - **What happens once,** such as a birthday or a public holiday, is an avatar on its day with the
   title beside it, as far as there is room up to the next one.
 - **What repeats** steps back: a title that comes more than twelve times a year, such as the bins, is a
@@ -90,8 +91,8 @@ Trips that share a day stand in rows, and the month grows with them. `max_rows` 
 | ----------------- | ------ | ------- | ---------------------------------------------------------------------------------------- |
 | `year → max_rows` | number | `4`     | The most rows of trips in a month, `2` at the least, or `0` for as many as a month needs |
 
-What finds no row is counted over its days, "+3 more". On a card with a set height a month drops to two
-rows before the year scrolls.
+What finds no row is counted over its days, "+3 more". On a card with a set height the rows come closer
+together first, then a month draws fewer of them, two at the least, before the year scrolls.
 
 ## 👆 Looking Closer
 
@@ -188,14 +189,15 @@ last September to August.
 
 ## 📏 How Tall It Is
 
-- **Where nothing sets the card's height,** a month is 76 px high and the year about 940 px.
+- **Where nothing sets the card's height,** a month is 62 px high and the year about 770 px.
 - **In a panel view,** where the card is the whole page, the year fills the screen under the dashboard's
   header.
 - **`card_height` and `card_max_height`** set another height.
 
-In a height it is given, the months grow or shrink to fill it, down to 46 px. Where twelve don't fit
+In a height it is given, the months grow or shrink to fill it, down to 39 px. Where twelve don't fit
 even then, the year scrolls, opening at this month.
 
+- **Titles are as small as the weekdays,** 11 px, since a day has little room.
 - **`event_font_size` scales it all:** with larger text every month grows, and the card needs more
   width before a year fits.
 

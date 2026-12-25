@@ -116,7 +116,6 @@
   "datePickerNext": "Naprej",
   "datePickerCancel": "Prekliči",
   "tapDate": "Tapnite datum, da vidite njegove dogodke",
-  "nextDay": "Naprej: {day}",
   "backToMonth": "Nazaj na koledar",
   "dayList": "Dnevi",
   "endedCount": "od tega končanih: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "prosto do {time}",
   "freeToday": "danes prosto",
   "moreNow": "+{count} zdaj",
-  "calendarUnavailable": "ni na voljo: {name}"
+  "calendarUnavailable": "ni na voljo: {name}",
+  "laneUnavailable": "Ni na voljo",
+  "laneUnavailableSpoken": "koledar ni na voljo"
 }

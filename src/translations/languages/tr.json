@@ -116,7 +116,6 @@
   "datePickerNext": "Sonraki",
   "datePickerCancel": "İptal",
   "tapDate": "Etkinliklerini görmek için bir tarihe dokunun",
-  "nextDay": "Sonraki: {day}",
   "backToMonth": "Takvime dön",
   "dayList": "Günler",
   "endedCount": "biten: {count}",
@@ -130,5 +129,7 @@
   "freeUntil": "{time} saatine kadar boş",
   "freeToday": "bugün boş",
   "moreNow": "+{count} şimdi",
-  "calendarUnavailable": "kullanım dışı: {name}"
+  "calendarUnavailable": "kullanım dışı: {name}",
+  "laneUnavailable": "Kullanım dışı",
+  "laneUnavailableSpoken": "takvim kullanım dışı"
 }

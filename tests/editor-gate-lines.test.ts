@@ -88,6 +88,9 @@ describe('the gate lines’ clauses', () => {
       // Layouts in Switcher waits on the bar, then on its View Switcher chip.
       'switcher_layouts card:toolbar.show': 'gate.when.on',
       'switcher_layouts card:toolbar.view_switcher': 'gate.when.pressed',
+      // A narrow card's mode and width wait on a layout of its own.
+      'narrow_mode card:narrow.view': 'gate.when.narrow_mode',
+      'narrow_below card:narrow.view': 'gate.when.narrow_start',
       // The full-size card's toolbar on Full-Size Settings, as the card's own.
       'full_size_toolbar actions:overlay.toolbar.show': 'gate.when.on',
       'full_size_switcher_layouts actions:overlay.toolbar.show': 'gate.when.on',
@@ -141,6 +144,8 @@ describe('the gate lines’ clauses', () => {
       'gate.when.label_image': 'the label is an image or has several parts',
       'gate.when.location_shown': 'this calendar shows locations',
       'gate.when.month_rule': 'a month rule is drawn',
+      'gate.when.narrow_mode': 'narrow cards open in Grid or Month',
+      'gate.when.narrow_start': 'narrow cards open in a layout of their own',
       'gate.when.no_event_actions': 'both event actions are set to Nothing',
       'gate.when.on': '{label} is on',
       'gate.when.pressed': '{part} is pressed',
@@ -148,9 +153,9 @@ describe('the gate lines’ clauses', () => {
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',
     });
-    // The eighteen clauses, the switch's template and the chip's, and the two whole lines around
+    // The twenty clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(20);
+    expect(keys).toHaveLength(22);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });

@@ -137,7 +137,6 @@
   "datePickerNext": "Seuraava",
   "datePickerCancel": "Peruuta",
   "tapDate": "Näytä päivän tapahtumat napauttamalla päivää",
-  "nextDay": "Seuraava: {day}",
   "backToMonth": "Takaisin kalenteriin",
   "dayList": "Päivät",
   "endedCount": "joista päättyneitä: {count}",
@@ -151,5 +150,7 @@
   "freeUntil": "vapaata {time} asti",
   "freeToday": "tänään vapaata",
   "moreNow": "+{count} nyt",
-  "calendarUnavailable": "ei saatavissa: {name}"
+  "calendarUnavailable": "ei saatavissa: {name}",
+  "laneUnavailable": "Ei saatavissa",
+  "laneUnavailableSpoken": "kalenteri ei saatavissa"
 }
