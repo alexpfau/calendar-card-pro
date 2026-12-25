@@ -24,6 +24,7 @@ const WORDS = {
   weekday: () => 20,
   faces: (event: CalendarEventData) => event._mergedFrom?.length ?? 1,
   more: (count: number) => `+${count} more`,
+  list: (titles: ReadonlyArray<string>) => titles.join(', '),
 };
 
 const event = (summary: string, more: Partial<CalendarEventData> = {}) =>
@@ -164,8 +165,8 @@ describe('what stands in a narrow day', () => {
 
 describe('what happens once', () => {
   it('is one mark on its day, with its title up to the next one', () => {
-    const { marks } = place(plan([], { 3: ['Mia', 'Ben'], 5: ['In-service day'], 30: ['Leo'] }));
-    expect(marks.map(({ day, event: at, title }) => [day, at.summary, title?.text])).toEqual([
+    const { marks } = place(plan([], { 3: ['Mia'], 5: ['In-service day'], 30: ['Leo'] }));
+    expect(marks.map(({ day, events, title }) => [day, events[0].summary, title?.text])).toEqual([
       [3, 'Mia', 'Mia'],
       [5, 'In-service day', 'In-service day'],
       [30, 'Leo', 'Leo'],
@@ -173,6 +174,15 @@ describe('what happens once', () => {
     expect(marks[0].x).toBe(2.5 * DAY - 8);
     // From the title's start to 5 px before the next mark.
     expect(marks[0].title!.width).toBe(2 * DAY - 16 - 2 * 5);
+    // The title's own width, or as much of it as it is left.
+    expect(marks.map(({ width }) => width)).toEqual([16 + 5 + 18, 16 + 5 + 14 * 6, 16 + 5 + 18]);
+  });
+
+  it('is one mark for all of a day, which names each of them as far as there is room', () => {
+    const { marks } = place(plan([], { 3: ['Mia', '', 'Fair'], 6: ['Leo'] }));
+    expect(marks[0].events).toHaveLength(3);
+    expect([marks[0].faces, marks[0].title!.text]).toEqual([1, 'Mia, Fair']);
+    expect(marks[0].width).toBe(16 + 5 + 9 * 6);
   });
 
   it('leaves a title out that has no room, but never a short one that has', () => {

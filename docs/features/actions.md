@@ -165,8 +165,8 @@ Wherever a day shows no event, in every layout:
   between or under the list's rows runs nothing, not even `tap_action`, so a tap that just misses a
   row never opens a new event. The day's name at the top of the
   [Day Panel](/features/month-view#the-day-panel) adds too.
-- **[Year view](/features/year-view#looking-closer):** a press on one of its small days lists the day, and
-  the day's name at the top of that list adds. The list of dates has a button for each day instead.
+- **[Year view](/features/year-view#looking-closer):** a press on one of its small days opens the day,
+  where you add as in Grid view, and Space lists it, with the day's name to add on. The list of dates has a button for each day instead.
 
 **The date itself opens the day.** With `add-event`, a tap on the date, or on a wide month's number,
 [opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
@@ -249,7 +249,7 @@ on that day; with another action it is named by its date and runs it. A month is
 keys move between days. On a wide month Enter does what a tap that opens a day does, the card's own
 `tap_action` included, and Space lists the day in the [Day Panel](/features/month-view#the-day-panel),
 where the day's name adds. On a narrow month both select the day. [A year](/features/year-view#looking-closer)
-is one stop in the same way.
+is one stop in the same way, where Enter always opens the day.
 
 ### Running Another Action From a Day
 

@@ -35,7 +35,8 @@ a year of them would bury the trips.
   the bar's end. In a short bar the title takes the avatar's room, and where not even its first letters
   fit, the avatar stands alone. An arrow says that it goes on in the next month.
 - **What happens once,** such as a birthday or a public holiday, is an avatar on its day with the
-  title beside it, as far as there is room up to the next one.
+  title beside it, as far as there is room up to the next one. A day with several of them has their
+  number in the avatar's place, and their titles beside it.
 - **What repeats** steps back: a title that comes more than twelve times a year, such as the bins, is a
   small icon beside the weekday on each of its days, and its name stands once a month where there is
   room. The icon is the calendar's own [`label`](/features/event-content), such as `mdi:recycle`,
@@ -75,7 +76,7 @@ profiles:
 ```
 
 - **A light tint of the calendar's color** lies behind the days, with a line at their foot and the name
-  in the first place with room. A press on the name opens its details, and one on the days lists them.
+  in the first place with room. A press on the name opens its details, and one on a day opens the day.
 - **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
   "+1" under the month's name counts it, and a press on that lists it.
 - **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
@@ -96,25 +97,25 @@ together first, then a month draws fewer of them, two at the least, before the y
 
 ## 👆 Looking Closer
 
-In the twelve rows a day is small, so a press shows what doesn't fit:
+What you press is what opens:
 
-- **A press on a trip** opens its [details](/features/actions#event-details), and so does one on a
-  birthday or a holiday that is alone on its day.
-- **A press on a day** lists everything on it, appointments included, and ends in **Open Day**, which
-  opens [the whole day](/features/actions#opening-a-day). A day that holds several things is
-  listed wherever you press it.
-- **A press on "+3 more"** lists those three.
+- **A trip, a birthday or a holiday,** its title too, opens its
+  [details](/features/actions#event-details), whatever else is on the day.
+- **Anywhere else on a day,** the small icons of what repeats too, opens
+  [the whole day](/features/actions#opening-a-day) inside the card, appointments included. **← Year**
+  leads back.
+- **A number** in an avatar's place lists the events it counts, and **"+3 more"** lists those three.
 - **A press on a month's name** goes to that month in [Month view](/features/month-view), on a card
   whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it.
 
-A press on a day lists it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
-says; with `add-event`, the day's name at the top of that list adds an event there.
+A press on a day opens it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
+says, or lists it with `day-panel`.
 [`event_tap_action`](/features/actions#tapping-an-event) applies as everywhere.
 
 ::: details From the Keyboard
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
-the month, and Page Up and Page Down turn a year. Space lists the day, and Enter does what a tap on a
-day does in the other layouts, so it opens the day unless you changed that. Left of the 1st is the
+the month, and Page Up and Page Down turn a year. Enter opens the day and Space lists it, each
+event a stop of its own there. Left of the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
 hears how much each day holds, and whose it is.
 :::

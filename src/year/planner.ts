@@ -20,6 +20,7 @@ import type {
   PlacedPill,
 } from './place';
 import type { MonthPlan, YearRun } from './plan';
+import { type Box, markTargets } from './targets';
 import type { WeekdayForm } from './weekdays';
 import type { CalendarEventData, Config } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
@@ -32,6 +33,9 @@ import * as Zone from '../utils/zone';
 
 /** The dates over the months, whatever a month has of them. */
 const DATES = Array.from({ length: 31 }, (_, at) => at + 1);
+
+/** The line over each month, which is none of the room its events have. */
+const MONTH_LINE = 1;
 
 /** The dots of a pill, one for each calendar it hides something of. */
 const DOTS = 4;
@@ -89,7 +93,7 @@ export interface PlannerPress {
   focus(ev: FocusEvent): void;
   /** Opens a month in Month, or undefined where that isn't offered. */
   month?(first: Date): void;
-  /** Lists what had no row. */
+  /** Lists what had no row, or what one mark stands for. */
   more(events: ReadonlyArray<CalendarEventData>, from: Date, days: number, pill: HTMLElement): void;
 }
 
@@ -305,7 +309,6 @@ function renderDays(draw: PlannerDraw, at: number, today: number | null, over: n
       class=${classes.filter(Boolean).join(' ') + washed(draw.plan[at], day)}
       role="gridcell"
       tabindex=${midnight === draw.stop ? '0' : '-1'}
-      aria-haspopup="dialog"
       .calendarCardDaySlot=${daySlot(midnight)}
       .calendarCardMonthCell=${midnight}
       aria-current=${day === today ? 'date' : nothing}
@@ -349,12 +352,35 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
   // The rows stand at the month's foot, with what a stretched month has left above them.
   const spare = months[at] - size.month - (rows - 1) * size.bars;
   const foot = Math.max(size.foot, Math.min(2, Math.max(0, spare)) + (size.bars - size.bar) / 2);
-  const bottom = (row: number) => px(foot + (rows - 1 - row) * size.bars);
+  const above = (row: number) => foot + (rows - 1 - row) * size.bars;
+  const bottom = (row: number) => px(above(row));
   const start = (x: number) => ({ 'inset-inline-start': px(x) });
+  // A press on a mark reaches past it, up to what stands beside it and in the rows under it.
+  const line = { y: size.weekday + size.icons, height: size.marks };
+  const named = tints.flatMap(({ name }) => (name ? [{ ...name, width: name.takes }] : []));
+  const inRow = (row: number) => ({
+    y: months[at] - MONTH_LINE - above(row) - size.bar,
+    height: size.bar,
+  });
+  const targets = markTargets(
+    marks.map(({ x, width }) => ({ x, width, ...line })),
+    named.filter(({ row }) => row === undefined).map(({ x, width }) => ({ x, width, ...line })),
+    [
+      ...bars.map(({ x, width, row }) => ({ x, width, ...inRow(row) })),
+      ...pills.map(({ x, width }) => ({ x, width, ...inRow(rows - 1) })),
+      ...named.flatMap(({ x, width, row }) =>
+        row === undefined ? [] : [{ x, width, ...inRow(row) }],
+      ),
+    ],
+    draw.sizes.day * DATES.length,
+    months[at] - MONTH_LINE,
+  );
   return html`<div class="year-items" aria-hidden="true">
     ${tints.map((each) => renderTint(draw, each, tints, over, bottom))}${bars.map((bar) => renderBar(draw, bar, bar.run.to <= over, bottom(bar.row)))}${pills.map(
       (pill) => renderPill(draw, at, pill, pill.to <= over, bottom(rows - 1)),
-    )}${marks.map((mark) => renderMark(draw, at, mark, mark.day <= over))}${icons.map((each) =>
+    )}${marks.map((mark, each) =>
+      renderMark(draw, at, mark, mark.day <= over, { ...line, target: targets[each] }),
+    )}${icons.map((each) =>
       each.x === undefined ? nothing : renderIcons(draw, each, each.day <= over),
     )}${names.map(
       ({ text, x, day }) =>
@@ -510,21 +536,47 @@ function renderPill(
   >`;
 }
 
-function renderMark(draw: PlannerDraw, at: number, mark: PlacedMark, over: boolean) {
-  const { looks, holds, tappable } = draw;
-  const { event, x, title, day } = mark;
-  const look = looks.of(event);
-  // Alone on its day it opens itself; a day that holds more is listed, as anywhere else on it.
-  const listed = holds?.[at]?.[day - 1];
-  const alone = listed !== undefined && listed.events + listed.todos === 1;
-  const tap = alone ? eventTapTarget(event, look.color, tappable) : undefined;
+/**
+ * What happens once on a day: the event, which a press on its face or its title opens, or how many
+ * there are, which lists them.
+ */
+function renderMark(
+  draw: PlannerDraw,
+  at: number,
+  mark: PlacedMark,
+  over: boolean,
+  { y, height, target }: { y: number; height: number; target: Box },
+) {
+  const { looks, tappable, press } = draw;
+  const { events, x, width, title, day } = mark;
+  const [event] = events;
+  const several = events.length > 1;
+  const midnight = midnightOf(draw, at, day);
+  const tap = several ? undefined : eventTapTarget(event, looks.of(event).color, tappable);
+  const side = (start: number, end: number) => `${px(start)} ${px(end)}`;
+  const classes = ['year-mark', (several || tap) && 'opens', over && 'over'];
+  const list = (ev: MouseEvent) => {
+    if (!several) return;
+    stopCardGesture(ev);
+    press.more(events, new Date(midnight), 1, ev.currentTarget as HTMLElement);
+  };
   return html`<span
-    class=${over ? 'year-mark over' : 'year-mark'}
-    style=${styleMap({ 'inset-inline-start': px(x) })}
+    class=${classes.filter(Boolean).join(' ')}
+    style=${styleMap({
+      'inset-inline-start': px(x),
+      '--year-press-across': side(target.x - x, x + width - target.x - target.width),
+      '--year-press-down': side(target.y - y, y + height - target.y - target.height),
+    })}
     .calendarCardEventTap=${tap}
-    .calendarCardDaySlot=${tap ? COVERED : daySlot(midnightOf(draw, at, day))}
+    .calendarCardDaySlot=${several || tap ? COVERED : daySlot(midnight)}
     .calendarCardYearDays=${[day, day] satisfies DaysPressed}
-    >${faces(look.faces, mark.faces)}${
+    @pointerdown=${(ev: PointerEvent) => several && stopCardGesture(ev)}
+    @click=${list}
+    >${
+      several
+        ? html`<b class="year-count">${events.length}</b>`
+        : faces(looks.of(event).faces, mark.faces)
+    }${
       title
         ? html`<span
             class="year-title"
