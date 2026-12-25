@@ -38,6 +38,7 @@ const list = (
     start = 'current' as unknown,
     turned = 0,
     once = false as Config['filter_duplicates'],
+    unfolded = [] as string[],
   } = {},
   entities: Array<string | Partial<EntityConfig>> = ['calendar.family', 'calendar.office'],
 ) => {
@@ -45,7 +46,7 @@ const list = (
   const at = local(now, hour);
   const months = yearMonths(start, at, turned);
   const plan = planYear(months, processEvents(events, config), { config, language: 'en' });
-  return listYear(plan, at, { config });
+  return listYear(plan, at, { config, unfolded: new Set(unfolded) });
 };
 /** Every row in a few words, by month. */
 const said = (...given: Parameters<typeof list>) =>
@@ -73,14 +74,38 @@ describe('a year as a list', () => {
     ]);
   });
 
-  it('has a row for every date of what repeats', () => {
-    const weekly = Array.from({ length: 40 }, (_, at) => {
-      const on = local('2026-12-28');
-      on.setDate(on.getDate() + 7 * at);
-      return day('Office day', key(on));
-    });
-    const { months } = list(weekly);
+  const weekly = Array.from({ length: 40 }, (_, at) => {
+    const on = local('2026-12-21');
+    on.setDate(on.getDate() + 7 * at);
+    return day('Office day', key(on));
+  });
+
+  it('has a row for every date of what repeats where it holds nothing else', () => {
+    const { months, earlier } = list(weekly);
     expect(months.flatMap(({ rows }) => rows)).toHaveLength(40);
+    expect([months.flatMap(({ often }) => often), earlier]).toEqual([[], 1]);
+  });
+
+  it('gathers what repeats at the end of its month, and counts what of it is over', () => {
+    const events = [...weekly, day('Trip', '2026-12-29', 2), day('Leo', '2027-02-10')];
+    const { months, earlier } = list(events);
+    const often = months.map((each) => each.often.map(({ from }) => from));
+    expect(often.slice(0, 3)).toEqual([
+      [21, 28],
+      [4, 11, 18, 25],
+      [1, 8, 15, 22],
+    ]);
+    expect([often.flat().length, earlier]).toEqual([40, 1]);
+    expect(list(events, { unfolded: ['2026-12'] }).earlier).toBe(1);
+    expect(said(events).slice(0, 3)).toEqual([
+      '2026-12: 29 Trip 2026-12-29+2',
+      '2027-01: ',
+      '2027-02: 10 Leo',
+    ]);
+    // Unfolded they follow the month's own rows.
+    expect(said(events, { unfolded: ['2027-2'] })[2]).toBe(
+      '2027-02: 10 Leo, 1 Office day, 8 Office day, 15 Office day, 22 Office day',
+    );
   });
 
   it('names what runs into a month first in it, over the turn of the year too', () => {

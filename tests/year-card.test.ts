@@ -697,6 +697,54 @@ describe('a year as a list of dates', () => {
     expect(await most({ year: { mode: 'planner' } })).toBe('min(760px, 100svh - 72px)');
   });
 
+  it('says what repeats in one line a month, which a press unfolds', async () => {
+    const weekly = Array.from({ length: 50 }, (_, at) => {
+      const on = (add: number) => {
+        const date = new Date(2026, 11, 3 + 7 * at + add);
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      };
+      return allDay('Swimming', on(0), on(1));
+    });
+    const daily = Array.from({ length: 14 }, (_, at) =>
+      allDay('Pills', `2027-01-${pad(at + 1)}`, `2027-01-${pad(at + 2)}`),
+    );
+    answers = () => [...BUSY.slice(1), ...weekly, ...daily];
+    const year = await dates();
+    const lines = () =>
+      year.all('.year-often').map((each) => each.textContent!.replace(/\s+/g, ' ').trim());
+    // The 3rd is over, and unfolds with everything else that is.
+    expect([year.text('.year-earlier'), ...lines().slice(0, 2)]).toEqual([
+      'Earlier (1)',
+      'ASwimming 10, 17, 24, 31',
+      'APills 14× ASwimming 7, 14, 21, 28',
+    ]);
+    expect(rows(year)).toHaveLength(4);
+    await year.press('.year-earlier');
+    expect(lines()[0]).toBe('ASwimming 3, 10, 17, 24, 31');
+    await year.press('.year-earlier');
+    const [line] = year.all('.year-often');
+    line.focus();
+    line.click();
+    await year.settle();
+    expect(year.all('.year-often')[0]).toBe(line);
+    expect(line.getAttribute('aria-expanded')).toBe('true');
+    expect(year.card.shadowRoot.activeElement).toBe(line);
+    const inMonth = [...line.parentElement!.querySelectorAll('.year-item, .year-often')];
+    expect(
+      inMonth.slice(inMonth.indexOf(line)).map((each) => each.className.split(' ')[0]),
+    ).toEqual(['year-often', ...Array(4).fill('year-item')]);
+    line.click();
+    await year.settle();
+    expect(rows(year)).toHaveLength(4);
+    // Another year begins folded.
+    line.click();
+    await year.settle();
+    year.card._year.turnYear(1);
+    year.card._year.turnYear(-1);
+    await year.settle();
+    expect(rows(year)).toHaveLength(4);
+  });
+
   it('says that nothing is left where the rest of the year is empty', async () => {
     answers = () => BUSY.slice(0, 1);
     const year = await dates();

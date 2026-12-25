@@ -137,7 +137,9 @@ year:
 | `year → modes` | list   | -         | The modes viewers can pick from the button beside the heading: `[planner, dates]` offers both. Unset, a wide card offers Dates only where it opens in it |
 
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
-  Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
+  Dec 23 – Wed, Jan 6 · lasts 15 days".
+- **What repeats** more than twelve times a year, such as the bins, stands in one line at the end of
+  each month with its dates: "Recycling 17, 31". A press on the line gives every date a row under it.
 - **An event that runs into another month is named there too,** first in the month: "since Wed, Dec
   23, until Wed, Jan 6".
 - **What is over is folded away** behind "Earlier" at the top, with the number of events. Another year
