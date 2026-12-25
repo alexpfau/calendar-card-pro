@@ -237,7 +237,10 @@ describe('back on the card', () => {
 
   it('is no action at all while the card is edited', async () => {
     window.history.replaceState({ from: '/lovelace/0' }, '', VIEW_PATH);
-    const card = await mount({ tap_action: { action: 'back' } }, 'editMode');
+    const card = await mount(
+      { tap_action: { action: 'back' }, day_tap_action: { action: 'none' } },
+      'editMode',
+    );
     const fired = listen(card);
 
     // No tab stop or button role promises what a press would refuse.

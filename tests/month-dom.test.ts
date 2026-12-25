@@ -1077,20 +1077,25 @@ describe('a representative month', () => {
     entities: [{ entity: 'calendar.anna', accent_color: '#3b82f6' }],
     show_week_numbers: 'iso',
   };
+  const NOTHING = { event_tap_action: { action: 'none' }, day_tap_action: { action: 'none' } };
 
   it('matches its snapshot', async () => {
-    // Events that open nothing, as the snapshot was taken; the default adds only what the next
-    // case names.
-    const card = await mount({ ...SHOWN, event_tap_action: { action: 'none' } });
+    // Events and days that open nothing, as the snapshot was taken; the default adds only what the
+    // next case names.
+    const card = await mount({ ...SHOWN, ...NOTHING });
     expect(markupOf(card)).toMatchSnapshot();
   });
 
-  it('adds only what makes each line a button where events open, as they do by default', async () => {
-    const plain = markupOf(await mount({ ...SHOWN, event_tap_action: { action: 'none' } }));
+  it('adds only what makes each line a button and each day open, as both do by default', async () => {
+    const plain = markupOf(await mount({ ...SHOWN, ...NOTHING }));
     document.body.replaceChildren();
     const card = await mount(SHOWN);
     const lines = [...month(card).querySelectorAll<HTMLElement>('.month-line')];
 
+    // A day's press opens the day rather than a dialog, which its cell no longer announces.
+    expect(month(card).hasAttribute('data-opens')).toBe(true);
+    expect(plain).toContain(' aria-haspopup="dialog"');
+    expect(markupOf(card)).not.toContain('aria-haspopup');
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) {
       expect(line.getAttribute('role')).toBe('button');
@@ -1105,6 +1110,7 @@ describe('a representative month', () => {
       markup
         .replace(/ (?:role="button"|tabindex="-1"|aria-describedby="[^"]*")/g, '')
         .replace(/ id="calendar-card-day-[^"]*"/g, '')
+        .replace(/ (?:data-opens=""|aria-haspopup="dialog")/g, '')
         .replace(/ event-interactive /g, ' ')
         .replace(/ style="([^"]*)"/g, (_all, css: string) => {
           const declarations = css

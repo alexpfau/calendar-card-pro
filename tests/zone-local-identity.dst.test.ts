@@ -199,6 +199,9 @@ async function drawn(anchor: number, config: Record<string, unknown>): Promise<s
     days_to_show: 7,
     show_empty_days: true,
     first_day_of_week: 'monday',
+    // The default when the records were taken. A day's tap opens the day since backlog item 772,
+    // which is no time zone's doing.
+    day_tap_action: { action: 'none' },
     ...config,
   });
   card.hass = hass(anchor);

@@ -366,6 +366,9 @@ async function record(entry: Case, lists: boolean): Promise<string> {
     card.setConfig({
       type: 'custom:calendar-card-pro',
       entities: [ANNA, BEN],
+      // The default when the records were taken; what a day's own button adds is
+      // `todo-zero-impact`'s and `month-dom`'s to record.
+      day_tap_action: { action: 'none' },
       ...entry.config,
       ...(lists ? LISTS : {}),
     });

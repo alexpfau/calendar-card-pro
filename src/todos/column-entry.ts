@@ -148,7 +148,7 @@ export function createColumnEntry(): ColumnEntryParts {
     const watched: Element[] = [];
     for (const entry of entries) {
       const day = entry.parentElement;
-      const header = day?.querySelector<HTMLElement>(':scope > .column-day-header');
+      const header = day?.querySelector<HTMLElement>('.column-day-header');
       const date = header?.querySelector<HTMLElement>('.column-date-content');
       if (!day || !header || !date) continue;
       // Every box below in layout pixels, whatever transform draws the card scaled.

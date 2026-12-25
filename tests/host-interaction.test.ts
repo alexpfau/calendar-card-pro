@@ -669,7 +669,15 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     const at = (hour: number) =>
       new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, hour).toISOString();
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
-    card.setConfig(buildConfig({ entities: ['calendar.anna'], view: 'list', ...overrides }));
+    card.setConfig(
+      buildConfig({
+        entities: ['calendar.anna'],
+        view: 'list',
+        // Days that are no buttons, or the area would never be without something to focus.
+        day_tap_action: { action: 'none' },
+        ...overrides,
+      }),
+    );
     card.hass = {
       states: { 'calendar.anna': { entity_id: 'calendar.anna', state: 'off', attributes: {} } },
       locale: { language: 'en' },
@@ -731,6 +739,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
         view: 'list',
         title: 'Family',
         event_tap_action: { action: 'none' },
+        day_tap_action: { action: 'none' },
       }),
     );
     await settle(card);
@@ -756,6 +765,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
         entities: ['calendar.anna'],
         view: 'list',
         event_tap_action: { action: 'none' },
+        day_tap_action: { action: 'none' },
       }),
     );
     await settle(card);
