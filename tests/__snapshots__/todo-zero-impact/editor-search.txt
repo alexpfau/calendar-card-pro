@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 341 rows, c443594e41c82c1b, difference 1
-shared · todo_lists: []: 341 rows, c443594e41c82c1b, difference 1
-shared · todo_lists: null: 341 rows, c443594e41c82c1b, difference 1
-shared · todo_lists: [calendar.family]: 341 rows, c443594e41c82c1b, difference 1
-shared · todo_lists: [{ name }]: 341 rows, c443594e41c82c1b, difference 1
-shared · todos: block: 341 rows, c443594e41c82c1b, difference 1
-shared · toolbar.todos: 341 rows, c443594e41c82c1b, difference 1
-shared · overlay.todo_lists: 341 rows, c443594e41c82c1b, difference 1
-shared · overlay.todos: 341 rows, c443594e41c82c1b, difference 1
-shared · overlay.toolbar.todos: 341 rows, c443594e41c82c1b, difference 1
-shared · view: todos: 341 rows, c443594e41c82c1b, difference 1
-shared · switcher names todos: 341 rows, 84f74326fbd116b7, difference 2
-shared · todos: policy and lock: 341 rows, c443594e41c82c1b, difference 1
-list · no key: 343 rows, cfa133b71833bbf8, difference 1
-list · todo_lists: []: 343 rows, cfa133b71833bbf8, difference 1
-list · todo_lists: null: 343 rows, cfa133b71833bbf8, difference 1
-list · todo_lists: [calendar.family]: 343 rows, cfa133b71833bbf8, difference 1
-list · todo_lists: [{ name }]: 343 rows, cfa133b71833bbf8, difference 1
-list · todos: block: 343 rows, cfa133b71833bbf8, difference 1
-list · toolbar.todos: 343 rows, cfa133b71833bbf8, difference 1
-list · overlay.todo_lists: 343 rows, cfa133b71833bbf8, difference 1
-list · overlay.todos: 343 rows, cfa133b71833bbf8, difference 1
-list · overlay.toolbar.todos: 343 rows, cfa133b71833bbf8, difference 1
-list · view: todos: 343 rows, cfa133b71833bbf8, difference 1
-list · switcher names todos: 343 rows, 0290261d395f5f67, difference 2
-list · todos: policy and lock: 343 rows, cfa133b71833bbf8, difference 1
-column · no key: 343 rows, 5c7e5734fa22593f, difference 1
-column · todo_lists: []: 343 rows, 5c7e5734fa22593f, difference 1
-column · todo_lists: null: 343 rows, 5c7e5734fa22593f, difference 1
-column · todo_lists: [calendar.family]: 343 rows, 5c7e5734fa22593f, difference 1
-column · todo_lists: [{ name }]: 343 rows, 5c7e5734fa22593f, difference 1
-column · todos: block: 343 rows, 5c7e5734fa22593f, difference 1
-column · toolbar.todos: 343 rows, 5c7e5734fa22593f, difference 1
-column · overlay.todo_lists: 343 rows, 5c7e5734fa22593f, difference 1
-column · overlay.todos: 343 rows, 5c7e5734fa22593f, difference 1
-column · overlay.toolbar.todos: 343 rows, 5c7e5734fa22593f, difference 1
-column · view: todos: 343 rows, 5c7e5734fa22593f, difference 1
-column · switcher names todos: 343 rows, d01c80fa8baa9ec1, difference 2
-column · todos: policy and lock: 343 rows, 5c7e5734fa22593f, difference 1
-grid · no key: 341 rows, ad17a5ad116ceceb, difference 1
-grid · todo_lists: []: 341 rows, ad17a5ad116ceceb, difference 1
-grid · todo_lists: null: 341 rows, ad17a5ad116ceceb, difference 1
-grid · todo_lists: [calendar.family]: 341 rows, ad17a5ad116ceceb, difference 1
-grid · todo_lists: [{ name }]: 341 rows, ad17a5ad116ceceb, difference 1
-grid · todos: block: 341 rows, ad17a5ad116ceceb, difference 1
-grid · toolbar.todos: 341 rows, ad17a5ad116ceceb, difference 1
-grid · overlay.todo_lists: 341 rows, ad17a5ad116ceceb, difference 1
-grid · overlay.todos: 341 rows, ad17a5ad116ceceb, difference 1
-grid · overlay.toolbar.todos: 341 rows, ad17a5ad116ceceb, difference 1
-grid · view: todos: 341 rows, ad17a5ad116ceceb, difference 1
-grid · switcher names todos: 341 rows, d34906aba00af594, difference 2
-grid · todos: policy and lock: 341 rows, ad17a5ad116ceceb, difference 1
-month · no key: 337 rows, 78122f70729b0e69, difference 1
-month · todo_lists: []: 337 rows, 78122f70729b0e69, difference 1
-month · todo_lists: null: 337 rows, 78122f70729b0e69, difference 1
-month · todo_lists: [calendar.family]: 337 rows, 78122f70729b0e69, difference 1
-month · todo_lists: [{ name }]: 337 rows, 78122f70729b0e69, difference 1
-month · todos: block: 337 rows, 78122f70729b0e69, difference 1
-month · toolbar.todos: 337 rows, 78122f70729b0e69, difference 1
-month · overlay.todo_lists: 337 rows, 78122f70729b0e69, difference 1
-month · overlay.todos: 337 rows, 78122f70729b0e69, difference 1
-month · overlay.toolbar.todos: 337 rows, 78122f70729b0e69, difference 1
-month · view: todos: 337 rows, 78122f70729b0e69, difference 1
-month · switcher names todos: 337 rows, e8ab1ba0595a78c9, difference 2
-month · todos: policy and lock: 337 rows, 78122f70729b0e69, difference 1
+shared · no key: 341 rows, 9553c3d2c3bee347, difference 1
+shared · todo_lists: []: 341 rows, 9553c3d2c3bee347, difference 1
+shared · todo_lists: null: 341 rows, 9553c3d2c3bee347, difference 1
+shared · todo_lists: [calendar.family]: 341 rows, 9553c3d2c3bee347, difference 1
+shared · todo_lists: [{ name }]: 341 rows, 9553c3d2c3bee347, difference 1
+shared · todos: block: 341 rows, 9553c3d2c3bee347, difference 1
+shared · toolbar.todos: 341 rows, 9553c3d2c3bee347, difference 1
+shared · overlay.todo_lists: 341 rows, 9553c3d2c3bee347, difference 1
+shared · overlay.todos: 341 rows, 9553c3d2c3bee347, difference 1
+shared · overlay.toolbar.todos: 341 rows, 9553c3d2c3bee347, difference 1
+shared · view: todos: 341 rows, 9553c3d2c3bee347, difference 1
+shared · switcher names todos: 341 rows, e70385c624d893ba, difference 2
+shared · todos: policy and lock: 341 rows, 9553c3d2c3bee347, difference 1
+list · no key: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · todo_lists: []: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · todo_lists: null: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · todo_lists: [calendar.family]: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · todo_lists: [{ name }]: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · todos: block: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · toolbar.todos: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · overlay.todo_lists: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · overlay.todos: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · overlay.toolbar.todos: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · view: todos: 343 rows, 6ccd2f0d6b949e12, difference 1
+list · switcher names todos: 343 rows, 5698037819b8bfeb, difference 2
+list · todos: policy and lock: 343 rows, 6ccd2f0d6b949e12, difference 1
+column · no key: 343 rows, bf09b4d1af4ab368, difference 1
+column · todo_lists: []: 343 rows, bf09b4d1af4ab368, difference 1
+column · todo_lists: null: 343 rows, bf09b4d1af4ab368, difference 1
+column · todo_lists: [calendar.family]: 343 rows, bf09b4d1af4ab368, difference 1
+column · todo_lists: [{ name }]: 343 rows, bf09b4d1af4ab368, difference 1
+column · todos: block: 343 rows, bf09b4d1af4ab368, difference 1
+column · toolbar.todos: 343 rows, bf09b4d1af4ab368, difference 1
+column · overlay.todo_lists: 343 rows, bf09b4d1af4ab368, difference 1
+column · overlay.todos: 343 rows, bf09b4d1af4ab368, difference 1
+column · overlay.toolbar.todos: 343 rows, bf09b4d1af4ab368, difference 1
+column · view: todos: 343 rows, bf09b4d1af4ab368, difference 1
+column · switcher names todos: 343 rows, aebece493c434f84, difference 2
+column · todos: policy and lock: 343 rows, bf09b4d1af4ab368, difference 1
+grid · no key: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · todo_lists: []: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · todo_lists: null: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · todo_lists: [calendar.family]: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · todo_lists: [{ name }]: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · todos: block: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · toolbar.todos: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · overlay.todo_lists: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · overlay.todos: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · overlay.toolbar.todos: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · view: todos: 341 rows, 3edcc8b22eb1bd67, difference 1
+grid · switcher names todos: 341 rows, ef6d5f19ff9dff50, difference 2
+grid · todos: policy and lock: 341 rows, 3edcc8b22eb1bd67, difference 1
+month · no key: 337 rows, a80a980583edf970, difference 1
+month · todo_lists: []: 337 rows, a80a980583edf970, difference 1
+month · todo_lists: null: 337 rows, a80a980583edf970, difference 1
+month · todo_lists: [calendar.family]: 337 rows, a80a980583edf970, difference 1
+month · todo_lists: [{ name }]: 337 rows, a80a980583edf970, difference 1
+month · todos: block: 337 rows, a80a980583edf970, difference 1
+month · toolbar.todos: 337 rows, a80a980583edf970, difference 1
+month · overlay.todo_lists: 337 rows, a80a980583edf970, difference 1
+month · overlay.todos: 337 rows, a80a980583edf970, difference 1
+month · overlay.toolbar.todos: 337 rows, a80a980583edf970, difference 1
+month · view: todos: 337 rows, a80a980583edf970, difference 1
+month · switcher names todos: 337 rows, 4a145c964e666bcc, difference 2
+month · todos: policy and lock: 337 rows, a80a980583edf970, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Profiles","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"47292da637b7"}
 {"target":{"kind":"overview","block":"starting_layout"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Overview"],"value":"List","text":"a01daa6c83ba"}
@@ -277,11 +277,11 @@ month · todos: policy and lock: 337 rows, 78122f70729b0e69, difference 1
 {"target":{"kind":"field","id":"weather:weather.event.color","page":"weather"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","grid","month"]},"label":"Color Beside Events","yamlPath":"agenda.list.weather.event.color","crumbs":["Weather","Beside Each Event"],"value":"Not Set","tag":"Only in List, Day Cards, Grid, and Month","text":"5b6f4dc9fcef"}
 {"target":{"kind":"field","id":"weather:weather.event.max_lines","page":"weather"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","grid"]},"label":"Weather Line Limit","yamlPath":"agenda.list.weather.event.max_lines","crumbs":["Weather","Beside Each Event"],"value":"0","tag":"Only in List, Day Cards, and Grid","text":"9c60126529dc"}
 {"target":{"kind":"page","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Taps & Refresh","yamlPath":"","crumbs":["Settings"],"text":"a8071f22f995"}
-{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"c4881f83b477"}
-{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cdcdf697a220"}
-{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"87c7c6c1c3c5"}
-{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"9d6c0f8666ea"}
-{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"acc100b73aac"}
+{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"2291f4ad8dd0"}
+{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cc0173e93c78"}
+{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"6cd5647d5c24"}
+{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"1ba9e7d9cb71"}
+{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"55c1a702b057"}
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
@@ -619,11 +619,11 @@ month · todos: policy and lock: 337 rows, 78122f70729b0e69, difference 1
 {"target":{"kind":"field","id":"weather:weather.event.color","page":"weather"},"tier":0,"essential":false,"status":{"kind":"gated","by":"weather:weather_entity"},"label":"Color Beside Events","yamlPath":"agenda.list.weather.event.color","crumbs":["Weather","Beside Each Event"],"value":"Not Set","tag":"Needs Weather Entity","needs":"Weather Entity","text":"5b6f4dc9fcef"}
 {"target":{"kind":"field","id":"weather:weather.event.max_lines","page":"weather"},"tier":0,"essential":false,"status":{"kind":"gated","by":"weather:weather_entity"},"label":"Weather Line Limit","yamlPath":"agenda.list.weather.event.max_lines","crumbs":["Weather","Beside Each Event"],"value":"0","tag":"Needs Weather Entity","needs":"Weather Entity","text":"9c60126529dc"}
 {"target":{"kind":"page","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Taps & Refresh","yamlPath":"","crumbs":["Settings"],"text":"a8071f22f995"}
-{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"c4881f83b477"}
-{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cdcdf697a220"}
-{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"87c7c6c1c3c5"}
-{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"9d6c0f8666ea"}
-{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"acc100b73aac"}
+{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"2291f4ad8dd0"}
+{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cc0173e93c78"}
+{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"6cd5647d5c24"}
+{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"1ba9e7d9cb71"}
+{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"55c1a702b057"}
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
@@ -963,11 +963,11 @@ month · todos: policy and lock: 337 rows, 78122f70729b0e69, difference 1
 {"target":{"kind":"field","id":"weather:weather.event.color","page":"weather"},"tier":0,"essential":false,"status":{"kind":"gated","by":"weather:weather_entity"},"label":"Color Beside Events","yamlPath":"agenda.day_cards.weather.event.color","crumbs":["Weather","Beside Each Event"],"value":"Not Set","tag":"Needs Weather Entity","needs":"Weather Entity","text":"0766a0c22bc1"}
 {"target":{"kind":"field","id":"weather:weather.event.max_lines","page":"weather"},"tier":0,"essential":false,"status":{"kind":"gated","by":"weather:weather_entity"},"label":"Weather Line Limit","yamlPath":"agenda.day_cards.weather.event.max_lines","crumbs":["Weather","Beside Each Event"],"value":"0","tag":"Needs Weather Entity","needs":"Weather Entity","text":"ec7ac88be4ae"}
 {"target":{"kind":"page","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Taps & Refresh","yamlPath":"","crumbs":["Settings"],"text":"a8071f22f995"}
-{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"c4881f83b477"}
-{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cdcdf697a220"}
-{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"87c7c6c1c3c5"}
-{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"9d6c0f8666ea"}
-{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"acc100b73aac"}
+{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"2291f4ad8dd0"}
+{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cc0173e93c78"}
+{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"6cd5647d5c24"}
+{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"1ba9e7d9cb71"}
+{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"55c1a702b057"}
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
@@ -1307,11 +1307,11 @@ month · todos: policy and lock: 337 rows, 78122f70729b0e69, difference 1
 {"target":{"kind":"field","id":"weather:weather.event.color","page":"weather"},"tier":0,"essential":false,"status":{"kind":"gated","by":"weather:weather_entity"},"label":"Color Beside Events","yamlPath":"time_grid.weather.event.color","crumbs":["Weather","Beside Each Event"],"value":"Not Set","tag":"Needs Weather Entity","needs":"Weather Entity","text":"f2d9721b0ea8"}
 {"target":{"kind":"field","id":"weather:weather.event.max_lines","page":"weather"},"tier":0,"essential":false,"status":{"kind":"gated","by":"weather:weather_entity"},"label":"Weather Line Limit","yamlPath":"time_grid.weather.event.max_lines","crumbs":["Weather","Beside Each Event"],"value":"0","tag":"Needs Weather Entity","needs":"Weather Entity","text":"0d312f28bac8"}
 {"target":{"kind":"page","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Taps & Refresh","yamlPath":"","crumbs":["Settings"],"text":"a8071f22f995"}
-{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"c4881f83b477"}
-{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cdcdf697a220"}
-{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"87c7c6c1c3c5"}
-{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"9d6c0f8666ea"}
-{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"acc100b73aac"}
+{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"2291f4ad8dd0"}
+{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cc0173e93c78"}
+{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"6cd5647d5c24"}
+{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"1ba9e7d9cb71"}
+{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"55c1a702b057"}
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","month"]},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Only in List, Day Cards, and Month","text":"d25c55160aea"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
@@ -1649,11 +1649,11 @@ month · todos: policy and lock: 337 rows, 78122f70729b0e69, difference 1
 {"target":{"kind":"field","id":"weather:weather.event.color","page":"weather"},"tier":0,"essential":false,"status":{"kind":"gated","by":"weather:weather_entity"},"label":"Color Beside Events","yamlPath":"month.weather.event.color","crumbs":["Weather","Day List & Day Panel"],"value":"Not Set","tag":"Needs Weather Entity","needs":"Weather Entity","text":"4eb23cc270a8"}
 {"target":{"kind":"field","id":"weather:weather.event.max_lines","page":"weather"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","grid"]},"label":"Weather Line Limit","yamlPath":"agenda.list.weather.event.max_lines","crumbs":["Weather","Beside Each Event"],"value":"0","tag":"Only in List, Day Cards, and Grid","text":"9c60126529dc"}
 {"target":{"kind":"page","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Taps & Refresh","yamlPath":"","crumbs":["Settings"],"text":"a8071f22f995"}
-{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"c4881f83b477"}
-{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cdcdf697a220"}
-{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"87c7c6c1c3c5"}
-{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"9d6c0f8666ea"}
-{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"acc100b73aac"}
+{"target":{"kind":"field","id":"actions:tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Card Tap Action","yamlPath":"tap_action","crumbs":["Taps & Refresh","Taps"],"text":"2291f4ad8dd0"}
+{"target":{"kind":"field","id":"actions:hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Card Hold Action","yamlPath":"hold_action","crumbs":["Taps & Refresh","Taps"],"text":"cc0173e93c78"}
+{"target":{"kind":"field","id":"actions:day_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Day Tap Action","yamlPath":"day_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"6cd5647d5c24"}
+{"target":{"kind":"field","id":"actions:event_tap_action","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Event Tap Action","yamlPath":"event_tap_action","crumbs":["Taps & Refresh","Taps"],"text":"1ba9e7d9cb71"}
+{"target":{"kind":"field","id":"actions:event_hold_action","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Event Hold Action","yamlPath":"event_hold_action","crumbs":["Taps & Refresh","Taps"],"text":"55c1a702b057"}
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
