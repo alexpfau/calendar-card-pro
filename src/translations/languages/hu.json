@@ -130,5 +130,7 @@
   "freeUntil": "szabad eddig: {time}",
   "freeToday": "ma szabad",
   "moreNow": "+{count} most",
-  "calendarUnavailable": "nem elérhető: {name}"
+  "calendarUnavailable": "nem elérhető: {name}",
+  "laneUnavailable": "Nem elérhető",
+  "laneUnavailableSpoken": "a naptár nem elérhető"
 }

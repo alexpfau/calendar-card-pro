@@ -84,7 +84,12 @@ import {
   syncIdentityStyles,
 } from './rendering/identity-styles';
 import * as LaneRender from './rendering/lanes';
-import { LanesController, type LanesHost, shownLaneLists } from './rendering/lanes-controller';
+import {
+  type LaneFailures,
+  LanesController,
+  type LanesHost,
+  shownLaneLists,
+} from './rendering/lanes-controller';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
@@ -2194,6 +2199,7 @@ class CalendarCardPro extends LitElement {
       calendarsFailed: (ids) => this._shownFailures.some((id) => ids.includes(id)),
       headScrollsAway: () => this._scroll.headScrollsAway,
       emptyDays: () => this._emptyDays,
+      laneFailures: () => this._laneFailures(),
       entryHidden: (entry) =>
         Profiles.entryFiltered(entry, this._calendarFilter.activeHiddenCalendars) ||
         Visibility.configEntryHidden(entry, this._visibility),
@@ -3754,6 +3760,40 @@ class CalendarCardPro extends LitElement {
     const hidden = this._visibility.calendars;
     if (hidden.size === 0) return this._failedEntities;
     return this._failedEntities.filter((id) => !hidden.has(id));
+  }
+
+  /** Whether none of the calendars this viewer sees loaded, which one row says for all. */
+  private get _everyCalendarFailed(): boolean {
+    const failed = this._shownFailures;
+    const hidden = this._visibility.calendars;
+    return (
+      failed.length > 0 &&
+      EventUtils.calendarEntityIds(this.config.entities).every(
+        (id) => hidden.has(id) || failed.includes(id),
+      )
+    );
+  }
+
+  /**
+   * What the lanes may say of the calendars that failed (`LanesController.tellFailures`). One Home
+   * Assistant does not know is left to the notice, which shows its id.
+   */
+  private _laneFailures(): LaneFailures | null {
+    const failed = this._shownFailures.filter((id) => this.hass?.states?.[id] !== undefined);
+    if (failed.length === 0 || this._everyCalendarFailed) return null;
+    return {
+      failed: new Set(failed),
+      known: (id) => this._drawnLoadedAt[id] !== undefined,
+      note: (name, ids) =>
+        Render.renderLaneFailure(
+          name,
+          ids,
+          this.effectiveLanguage,
+          this._refreshPhase !== 'idle',
+          this._failuresSaid,
+          () => this._retryFailed(),
+        ),
+    };
   }
 
   /**
@@ -11281,6 +11321,7 @@ class CalendarCardPro extends LitElement {
     const grouped = () => (groupedOnce ??= this._summaryGrouped());
     const noCalendarAnswered = this._shownFailures.length > 0 && !this._shownCalendarAnswered();
     const emptyDays = this._emptyDays;
+    this._lanes.toldInLanes = new Set();
     // A narrow month's selected day and every day's list, decided once the events are in.
     let monthNarrow: MonthRender.MonthNarrow | undefined;
     this._month.monthListDrawn = null;
@@ -11344,7 +11385,7 @@ class CalendarCardPro extends LitElement {
             this.safeHass,
             this._eventsActivatable,
             dayAdd,
-            this._lanes.laneHeadings(this._lanes.lanesDrawn),
+            this._lanes.tellFailures(this._lanes.laneHeadings(this._lanes.lanesDrawn)),
             this._scroll.daysScrollPx,
             ViewConfig.stacksDays(this._fitConfig, 'column')
               ? ViewConfig.daysAcross(this._shownFit)
@@ -11593,6 +11634,7 @@ class CalendarCardPro extends LitElement {
           ),
       });
     }
+    const lanes = this._lanes.lanesInList();
     return Render.renderGroupedEvents(
       days,
       this.effectiveConfig,
@@ -11602,7 +11644,7 @@ class CalendarCardPro extends LitElement {
       this._eventsActivatable,
       dayAdd,
       headingMonth(),
-      this._lanes.lanesInList(),
+      lanes && { ...lanes, heads: this._lanes.tellFailures(lanes.heads) },
       this._summaryDays(days),
     );
   }
@@ -11932,7 +11974,10 @@ class CalendarCardPro extends LitElement {
    * @returns The notice, the line, or `nothing`
    */
   private _renderFetchErrorNotice(): TemplateResult | typeof nothing {
-    const failed = this.isInitialLoad && !this._yearDrawn ? [] : this._shownFailures;
+    const failed =
+      this.isInitialLoad && !this._yearDrawn
+        ? []
+        : this._shownFailures.filter((id) => !this._lanes.toldInLanes.has(id));
     // `todos.js` refused where no to-do surface is drawn to say so (`_todoSurface`): its dated
     // to-dos are missing from the days, so the to-do lists are named here.
     const todosUnsaid =
@@ -11945,15 +11990,17 @@ class CalendarCardPro extends LitElement {
       const names = failed.map((entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
       );
-      const hidden = this._visibility.calendars;
-      const together = EventUtils.calendarEntityIds(this.config.entities).every(
-        (entityId) => hidden.has(entityId) || failed.includes(entityId),
-      );
+      const together = this._everyCalendarFailed;
       const retry = (): void => this._retryFailed();
       const rows: Render.FetchErrorRow[] =
         together && names.length > 0
-          ? [{ key: 'calendars', names, retry }]
-          : names.map((name, index) => ({ key: failed[index], names: [name], retry }));
+          ? [{ key: 'calendars', names, ids: failed, retry }]
+          : names.map((name, index) => ({
+              key: failed[index],
+              names: [name],
+              ids: [failed[index]],
+              retry,
+            }));
       if (todosUnsaid) {
         rows.push({ key: 'todos', names: [this._haString('panel.todo') ?? 'To-do lists'] });
       }
@@ -13298,11 +13345,11 @@ class CalendarCardPro extends LitElement {
     if (!this._shownEvents.some((event) => Search.isRingTarget(event, ring.target))) {
       const { focus, target } = ring;
       this._settleSearchRing();
-      const failed = this._shownFailures.indexOf(target.entityId);
-      if (focus && failed >= 0) {
-        // A row each, in their order, or one for all of them (`_renderFetchErrorNotice`).
-        const retries = this.renderRoot.querySelectorAll<HTMLElement>('.fetch-error-retry');
-        (retries[failed] ?? retries[0])?.focus();
+      if (focus && this._shownFailures.includes(target.entityId)) {
+        // Its lane's, its row's in the notice, or the one for all of them.
+        [...this.renderRoot.querySelectorAll<Render.RetryButton>('.fetch-error-retry')]
+          .find((retry) => retry.calendarCardFailed?.includes(target.entityId))
+          ?.focus();
       }
       return;
     }

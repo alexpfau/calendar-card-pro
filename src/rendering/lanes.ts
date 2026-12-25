@@ -70,6 +70,12 @@ export interface LaneHead {
   readonly bare?: boolean;
 
   /**
+   * Set where every calendar of the lane failed to load: what its header says after its name, and
+   * whether an earlier load still says which of its days hold nothing (`LanesController.tellFailures`).
+   */
+  readonly failed?: { readonly note: TemplateResult; readonly known: boolean };
+
+  /**
    * The letters its header draws where it has no label or avatar: its name's initials in the
    * card's language, as its chip and its filter menu's row draw them ({@link laneInitials}).
    */
@@ -446,14 +452,29 @@ export function renderLaneHeader(
   gridRow?: number,
   slot?: DaySlot,
 ): TemplateResult {
+  const style = styleMap({
+    '--calendar-card-lane-accent': head.accent,
+    gridRow: gridRow === undefined ? undefined : String(gridRow),
+  });
+  if (head.failed) {
+    return html`<div
+      class="lane-header"
+      data-lane=${head.key}
+      .calendarCardDaySlot=${slot}
+      style=${style}
+    >
+      <span class="lane-label" aria-hidden="true">${laneMark(head)}</span
+      ><span class="lane-says"
+        ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span
+        >${head.failed.note}</span
+      >
+    </div>`;
+  }
   return html`<div
     class="lane-header"
     data-lane=${head.key}
     .calendarCardDaySlot=${slot}
-    style=${styleMap({
-      '--calendar-card-lane-accent': head.accent,
-      gridRow: gridRow === undefined ? undefined : String(gridRow),
-    })}
+    style=${style}
   >
     <span class="lane-label" aria-hidden="true">${laneMark(head)}</span
     ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span>
@@ -481,6 +502,20 @@ export function renderGridLaneHeader(
     ${mark === nothing ? nothing : html`<span class="lane-label" aria-hidden="true">${mark}</span>`}
     <span class="lane-name" dir="auto">${head.name}</span>${note}
   </div>`;
+}
+
+/**
+ * The class of a lane's part of a day, which is shaded where what it would hold is not known: its
+ * calendar failed, and no earlier load says. Its to-dos are drawn above the shade.
+ *
+ * @param head - The lane
+ * @param events - Its events that day
+ * @returns The class
+ */
+export function laneCellClass(head: LaneHead, events: ReadonlyArray<unknown>): string {
+  return head.failed && !head.failed.known && events.length === 0
+    ? 'lane-cell lane-untold'
+    : 'lane-cell';
 }
 
 /** One day's events, divided among the lanes drawn. */

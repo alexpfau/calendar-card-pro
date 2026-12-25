@@ -130,5 +130,7 @@
   "freeUntil": "{time}까지 비어 있음",
   "freeToday": "오늘 비어 있음",
   "moreNow": "지금 +{count}개",
-  "calendarUnavailable": "{name} 사용할 수 없음"
+  "calendarUnavailable": "{name} 사용할 수 없음",
+  "laneUnavailable": "사용할 수 없음",
+  "laneUnavailableSpoken": "캘린더를 사용할 수 없음"
 }

@@ -322,6 +322,9 @@ layout engine.
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
   and hands each event and to-do what its lane's header shows, to leave out.
+  A lane whose every calendar failed says so in its header, through `LanesController.tellFailures`
+  and `Render.renderLaneFailure` in List and Columns alike, and the notice at the card's foot leaves
+  out what a lane told (`toldInLanes`).
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column

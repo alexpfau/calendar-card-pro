@@ -130,5 +130,7 @@
   "freeUntil": "prosto do {time}",
   "freeToday": "danes prosto",
   "moreNow": "+{count} zdaj",
-  "calendarUnavailable": "ni na voljo: {name}"
+  "calendarUnavailable": "ni na voljo: {name}",
+  "laneUnavailable": "Ni na voljo",
+  "laneUnavailableSpoken": "koledar ni na voljo"
 }

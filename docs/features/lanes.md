@@ -174,6 +174,8 @@ lane_separator_color: '#03a9f440'
   [progress bar](/features/event-content#progress-bar-display) each take a row of their own,
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
   column view.
+- A lane whose calendar [couldn't be loaded](/features/performance#when-a-calendar-fails-to-load) says
+  "Unavailable" beside its name, with a **Retry** button.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
   between its slices.
 

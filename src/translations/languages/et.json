@@ -151,5 +151,7 @@
   "freeUntil": "vaba kuni {time}",
   "freeToday": "täna vaba",
   "moreNow": "+{count} nüüd",
-  "calendarUnavailable": "{name} pole saadaval"
+  "calendarUnavailable": "{name} pole saadaval",
+  "laneUnavailable": "Pole saadaval",
+  "laneUnavailableSpoken": "kalender pole saadaval"
 }

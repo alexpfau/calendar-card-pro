@@ -143,5 +143,7 @@
   "freeUntil": "空闲至 {time}",
   "freeToday": "今天空闲",
   "moreNow": "现在还有 {count} 项",
-  "calendarUnavailable": "{name} 不可用"
+  "calendarUnavailable": "{name} 不可用",
+  "laneUnavailable": "不可用",
+  "laneUnavailableSpoken": "日历不可用"
 }

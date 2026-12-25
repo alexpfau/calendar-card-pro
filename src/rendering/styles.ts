@@ -1398,6 +1398,7 @@ const frameStyles = css`
      an event is where its row draws no face or label that says so, for assistive technology. */
   .toolbar-range-text,
   .month-days-status,
+  .lane-failed-status,
   .label-name {
     position: absolute;
     width: 1px;
@@ -1477,6 +1478,7 @@ const frameStyles = css`
   .card-toolbar,
   .calendars-hidden,
   .fetch-error,
+  .lane-failed,
   .summary-line,
   .now-next {
     ${TOOLBAR_FILLS}
@@ -1493,6 +1495,7 @@ const frameStyles = css`
     .card-toolbar,
     .calendars-hidden,
     .fetch-error,
+    .lane-failed,
     .summary-line,
     .now-next {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}

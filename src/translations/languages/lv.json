@@ -138,5 +138,7 @@
   "freeUntil": "brīvs līdz {time}",
   "freeToday": "šodien brīvs",
   "moreNow": "+{count} tagad",
-  "calendarUnavailable": "nepieejams: {name}"
+  "calendarUnavailable": "nepieejams: {name}",
+  "laneUnavailable": "Nav pieejams",
+  "laneUnavailableSpoken": "kalendārs nav pieejams"
 }

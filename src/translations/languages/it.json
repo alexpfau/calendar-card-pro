@@ -130,5 +130,7 @@
   "freeUntil": "libero fino a {time}",
   "freeToday": "libero oggi",
   "moreNow": "+{count} ora",
-  "calendarUnavailable": "non disponibile: {name}"
+  "calendarUnavailable": "non disponibile: {name}",
+  "laneUnavailable": "Non disponibile",
+  "laneUnavailableSpoken": "calendario non disponibile"
 }

@@ -138,5 +138,7 @@
   "freeUntil": "vrij tot {time}",
   "freeToday": "vandaag vrij",
   "moreNow": "+{count} nu",
-  "calendarUnavailable": "{name} niet beschikbaar"
+  "calendarUnavailable": "{name} niet beschikbaar",
+  "laneUnavailable": "Niet beschikbaar",
+  "laneUnavailableSpoken": "kalender niet beschikbaar"
 }

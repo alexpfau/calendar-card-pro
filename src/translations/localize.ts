@@ -50,6 +50,9 @@ export type CardTranslations = Types.Translations &
     freeToday: string;
     moreNow: string;
     calendarUnavailable: string;
+    /** What a lane whose calendar failed says beside its name, and spoken after it. */
+    laneUnavailable: string;
+    laneUnavailableSpoken: string;
   };
 
 /**

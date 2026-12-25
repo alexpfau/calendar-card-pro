@@ -130,5 +130,7 @@
   "freeUntil": "פנוי עד {time}",
   "freeToday": "פנוי היום",
   "moreNow": "+{count} עכשיו",
-  "calendarUnavailable": "לא זמין: {name}"
+  "calendarUnavailable": "לא זמין: {name}",
+  "laneUnavailable": "לא זמין",
+  "laneUnavailableSpoken": "לוח השנה לא זמין"
 }

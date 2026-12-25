@@ -130,5 +130,7 @@
   "freeUntil": "{time} saatine kadar boş",
   "freeToday": "bugün boş",
   "moreNow": "+{count} şimdi",
-  "calendarUnavailable": "kullanım dışı: {name}"
+  "calendarUnavailable": "kullanım dışı: {name}",
+  "laneUnavailable": "Kullanım dışı",
+  "laneUnavailableSpoken": "takvim kullanım dışı"
 }
