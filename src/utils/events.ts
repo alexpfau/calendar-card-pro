@@ -1803,12 +1803,10 @@ export function groupEventsByDay(
   // dinner on Anna's and Ben's calendars is drawn in both of their lanes, each from its own
   // calendar. What every lane shares, Grid's all-day band, merges as it always has.
   const lanesOn = Lanes.lanesOn(config, effectiveView);
-  // Agenda's Summary says what is on each day, so an event is on every day it covers there.
-  const splitsEvery = effectiveView === 'list' && ViewConfig.summaryLines(config) !== undefined;
   const splitEvents = events.flatMap((event) => {
     const split = splitsForGrid
       ? Grid.splitGridEventByDay(event, referenceStart, windowEnd)
-      : processMultiDayEvents([event], config, splitsEvery);
+      : processMultiDayEvents([event], config);
     const occurrences = gridBanners?.has(event)
       ? split.map((occurrence) => ({ ...occurrence, _gridBanner: true }))
       : split;
@@ -2196,6 +2194,7 @@ export function groupEventsByDay(
         _gridBanner: event._gridBanner,
         _privateTitle: privateText?.locked.title || undefined,
         _yearKnown: birthYear !== null || undefined,
+        _standsOnce: event._standsOnce,
         _titleWithheld: Boolean(privateText) || titleWithheld || undefined,
       } satisfies Types.EveryMember<Types.CalendarEventData, LeftOffDisplayCopy>);
     });
@@ -2799,12 +2798,11 @@ export function labelsOf(entry: string | Types.EntityConfig): string[] {
 function processMultiDayEvents(
   events: Types.CalendarEventData[],
   config: Types.Config,
-  splitsEvery: boolean,
 ): Types.CalendarEventData[] {
   const result: Types.CalendarEventData[] = [];
 
   for (const event of events) {
-    if (!splitsEvery && !shouldSplitEvent(event, config)) {
+    if (!shouldSplitEvent(event, config)) {
       result.push(event);
       continue;
     }
@@ -2852,6 +2850,62 @@ function shouldSplitEvent(event: Types.CalendarEventData, config: Types.Config):
   }
 
   return config.split_multiday_events;
+}
+
+/** The local date a row starts on. */
+function startDateKey({ start }: Types.CalendarEventData): string {
+  return start.dateTime
+    ? FormatUtils.getLocalDateKey(Zone.parse(start.dateTime))
+    : (start.date ?? '');
+}
+
+/** Whether a row's event begins on a date, whichever of its days the row is. */
+export const beginsOn = (event: Types.CalendarEventData, date: string): boolean =>
+  startDateKey({ ...event, start: event._sourceStart ?? event.start }) === date;
+
+/**
+ * Whether an event is drawn on one of its several days alone, as List draws it unless
+ * `split_multiday_events` says otherwise.
+ *
+ * @param event - A source event
+ * @param config - Card configuration, resolved for List
+ * @returns True for one that stands once
+ */
+export function standsOnce(event: Types.CalendarEventData, config: Types.Config): boolean {
+  return isMultiDayEvent(event) && !shouldSplitEvent(event, config);
+}
+
+/**
+ * An event that stands once, as a day of it: whole on the day it begins, a day of a split event on a
+ * later one, and the dates after that one it may stand on, those its calendar shows.
+ *
+ * @param event - A row that is no segment
+ * @param date - The date it is drawn on
+ * @param until - The first date past the page
+ * @param hass - Home Assistant, whose country decides the weekend
+ * @returns The row and the later dates, or undefined for an event of one day or a segment
+ */
+export function onceFrom(
+  event: Types.CalendarEventData,
+  date: string,
+  until: string,
+  hass?: FormatUtils.WeekendSource | null,
+): { row: Types.CalendarEventData; days: string[] } | undefined {
+  if (event._isMultiDaySegment || event._isEmptyDay || !isMultiDayEvent(event)) return undefined;
+  const segments = splitMultiDayEvent(event);
+  const filter = resolveDaysOfWeek(event._matchedConfig);
+  const row = segments.find((each) => startDateKey(each) === date);
+  return {
+    row: startDateKey(event) === date || !row ? event : row,
+    days: segments
+      .map(startDateKey)
+      .filter(
+        (day) =>
+          day > date &&
+          day < until &&
+          (!filter || dayPassesWeekFilter(FormatUtils.parseAllDayDate(day), filter, hass)),
+      ),
+  };
 }
 
 function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEventData[] {
