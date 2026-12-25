@@ -9,12 +9,19 @@
  * drawn in stay as they are, and a line once for each width of the card, so a pass over days nothing
  * has changed on reads the card's width and no more. Everything that has to be measured is read in
  * one layout.
+ *
+ * An event over several days stands on the first of its days in view with room for it
+ * (`summary-days.ts` › `standOnce`). Its first day holds it whether or not it is drawn there, and
+ * beside it how it reads on a later day, both hidden and measured with the rest. So every pass works
+ * out the same day from the same widths, whichever day the event is drawn on, and one more draw puts
+ * it there (`_giveDays`).
  */
 
-import { SNIPPET_CLASS, type SummaryLineElement } from './summary';
+import { type LaterElement, SNIPPET_CLASS, type SummaryLineElement } from './summary';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx, pageScale } from '../utils/content-box';
+import { getLocalDateKey } from '../utils/dates';
 import { textWidth } from '../utils/month-line-fit';
 import * as SummaryFit from '../utils/summary-fit';
 import * as Zone from '../utils/zone';
@@ -25,6 +32,7 @@ export interface SummaryHost {
   effectiveView(): Types.EffectiveView;
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
+  requestUpdate(): void;
 }
 
 /** Where the date stands above its items, since the line beside it would be too short. */
@@ -69,7 +77,14 @@ interface Day {
   readonly line: SummaryLineElement;
   readonly table: HTMLElement;
   readonly more: HTMLButtonElement;
+  /** What is laid out on its lines. */
   readonly elements: ReadonlyArray<HTMLElement>;
+  /** Its events, those that found room on another day included. */
+  readonly events: ReadonlyArray<HTMLElement>;
+  /** Everything it holds in its order, but for what came from another day. */
+  readonly own: ReadonlyArray<HTMLElement>;
+  /** How those that may go to a later day read there, each after the snippet it has here. */
+  readonly later: ReadonlyArray<LaterElement>;
 }
 
 /** What a day's lines were last laid out from, and what was written on them. */
@@ -107,6 +122,10 @@ export class SummaryController {
   private _mores = new Map<string, number>();
   private _texts = new Map<string, number>();
   private _gap = 0;
+  /** The date each event without room on its first day was given. */
+  private _places: ReadonlyMap<string, string> = new Map();
+  /** Whether a day was laid out anew since. */
+  private _unsettled = false;
 
   private _observer: ResizeObserver | null = null;
   private _observed: HTMLElement | null = null;
@@ -131,6 +150,9 @@ export class SummaryController {
     this._fit(drawn);
     this._watch(drawn[0].line);
   }
+
+  /** The date an event that stands once was given in place of its first in view, by its key. */
+  readonly placeOf = (key: string): string | undefined => this._places.get(key);
 
   /**
    * A day's "+N", where it counts anything.
@@ -160,6 +182,7 @@ export class SummaryController {
 
   /** Stops watching. */
   stop(): void {
+    this._places = new Map();
     this._observer?.disconnect();
     this._observer = null;
     this._observed = null;
@@ -174,10 +197,23 @@ export class SummaryController {
     return [...lines].flatMap((line) => {
       const more = line.querySelector<HTMLButtonElement>(':scope > .summary-more');
       const table = line.closest('table');
-      const elements = [...line.querySelectorAll<HTMLElement>(`:scope > .${SNIPPET_CLASS}`)].filter(
+      if (!more || !table) return [];
+      const snippets = [...line.querySelectorAll<HTMLElement>(`:scope > .${SNIPPET_CLASS}`)].filter(
         titleOf,
       );
-      return more && table ? [{ line, table, more, elements }] : [];
+      const but = (...stands: string[]) =>
+        snippets.filter(({ dataset }) => !stands.includes(dataset.once ?? ''));
+      return [
+        {
+          line,
+          table,
+          more,
+          elements: but('away', 'later'),
+          events: but('later').filter((element) => element.classList.contains('event')),
+          own: but('later', 'came'),
+          later: snippets.filter(({ dataset }) => dataset.once === 'later'),
+        },
+      ];
     });
   }
 
@@ -233,8 +269,8 @@ export class SummaryController {
     };
     this._place(pass);
 
-    let left = days.map((day) => ({ day, length: 0 }));
-    this._lengthsOf(pass).forEach((length, at) => (left[at].length = length));
+    const lengths = this._lengthsOf(pass);
+    let left = days.map((day, at) => ({ day, length: lengths[at] }));
     this._measureMores(pass);
     const writes: Array<() => void> = [];
     // Large text on a narrow line: what a day gives up so that a title has room.
@@ -252,6 +288,7 @@ export class SummaryController {
           writes.push(() => say(day, before.over, pass));
           return false;
         }
+        this._unsettled = true;
         const sizes = known.map((each) => each.sizes[level]!);
         const plan = SummaryFit.planDay(sizes, room);
         if (plan.tight && level !== LEVELS[LEVELS.length - 1]) return true;
@@ -264,13 +301,65 @@ export class SummaryController {
       });
     }
     writes.forEach((run) => run());
+    if (this._giveDays(pass, lengths)) this._host.requestUpdate();
+  }
+
+  /**
+   * Gives each event without room on its first day in view the next of its days with any, beside
+   * what stands there and those given it before.
+   *
+   * @returns Whether any was given another day than before
+   */
+  private _giveDays(pass: Pass, lengths: ReadonlyArray<number>): boolean {
+    const { days, focused } = pass;
+    // One with the focus stays on the day it went to.
+    if (!this._unsettled || (focused as HTMLElement | null)?.dataset.once === 'came') return false;
+    this._unsettled = false;
+    const sizeOf = (element: HTMLElement) => this._known.get(element)!.sizes['']!;
+    const shows = (at: number, sizes: ReadonlyArray<Size>, room: SummaryFit.DayRoom) => {
+      const { rows, tight } = SummaryFit.planDay(sizes, room);
+      return tight ? at === (room.keep[0] ?? 0) : rows.flat().some(({ item }) => item === at);
+    };
+    const homeless: LaterElement[] = [];
+    const taken = new Map(
+      days.map((day, at) => {
+        const roomFor = (elements: ReadonlyArray<HTMLElement>) =>
+          this._roomOf({ ...day, elements }, lengths[at], pass);
+        const without = day.later.filter(({ previousElementSibling: here }) => {
+          const place = day.own.indexOf(here as HTMLElement);
+          return !shows(place, day.own.map(sizeOf), roomFor(day.own));
+        });
+        homeless.push(...without);
+        const gone = without.map((element) => element.previousElementSibling);
+        const stays = day.own.filter((element) => !gone.includes(element));
+        return [dateOf(day), { sizes: stays.map(sizeOf), room: roomFor(stays) }] as const;
+      }),
+    );
+    // A day that isn't drawn has nothing on it.
+    const [{ room: any }] = taken.values();
+    const free = { sizes: [], room: { ...any, beyond: false, keep: [], last: [] } };
+    const places = new Map<string, string>();
+    for (const element of homeless) {
+      const { key, days: dates } = element.calendarCardOnce!;
+      for (const date of dates) {
+        const { sizes, room } = taken.get(date) ?? free;
+        const all = [...sizes, sizeOf(element)];
+        const beside = { ...room, last: [...room.last, sizes.length] };
+        if (!shows(sizes.length, all, beside)) continue;
+        taken.set(date, { sizes: all, room: beside });
+        places.set(key, date);
+        break;
+      }
+    }
+    const before = this._places;
+    this._places = places;
+    return JSON.stringify([...before]) !== JSON.stringify([...places]);
   }
 
   /** What a day's snippets have to fit into. */
-  private _roomOf({ line, elements }: Day, length: number, pass: Pass): SummaryFit.DayRoom {
+  private _roomOf({ line, elements, events }: Day, length: number, pass: Pass): SummaryFit.DayRoom {
     // What has the focus keeps its place, whoever else would come first (`placesOf`).
     const held = elements.findIndex((element) => element === pass.focused);
-    const events = elements.filter((element) => element.classList.contains('event'));
     const placed = (which: 'first' | 'last') =>
       (line.calendarCardSummary?.order[which] ?? []).map((at) => elements.indexOf(events[at]));
     return {
@@ -281,7 +370,7 @@ export class SummaryController {
       beyond: (line.calendarCardSummary?.beyond.count ?? 0) > 0,
       moreApart: this._stacked,
       keep: [...new Set([held, ...placed('first')])].filter((at) => at >= 0),
-      last: placed('last'),
+      last: placed('last').filter((at) => at >= 0),
     };
   }
 
@@ -366,7 +455,13 @@ export class SummaryController {
   /** Measures the snippets that haven't been at this level, all of them in one layout. */
   private _measure(days: ReadonlyArray<Day>, level: Level, scale: number): void {
     const due = days.flatMap((day) =>
-      day.elements.flatMap((element) => {
+      [
+        ...new Set([
+          ...day.elements,
+          // What isn't drawn is measured for `_giveDays` alone, which reads it as it is said whole.
+          ...(level === '' ? [...day.own, ...day.later] : []),
+        ]),
+      ].flatMap((element) => {
         const says = saysOf(element);
         let known = this._known.get(element);
         if (known?.says !== says) {
@@ -401,6 +496,7 @@ export class SummaryController {
         font: fontOf(title),
       };
     }
+    for (const { element } of due) element.hidden = /away|later/.test(element.dataset.once ?? '');
     lines.forEach((was, line) => {
       line.removeAttribute(MEASURED);
       bare(line, (was ?? '') as Level);
@@ -453,6 +549,10 @@ export class SummaryController {
     return width;
   }
 }
+
+/** A day's date, as the events' days are written. */
+const dateOf = ({ line }: Day): string =>
+  getLocalDateKey(new Date(line.calendarCardSummary?.day ?? 0));
 
 /** The element that holds focus in the card. */
 function focusedIn(root: HTMLElement | DocumentFragment): Element | null {

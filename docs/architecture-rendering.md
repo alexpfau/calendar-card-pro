@@ -315,8 +315,14 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 
 - **Its days are List's and those that are over.** `_summaryGrouped` counts what each day's panel
   lists (`MonthDay.monthDayLists`) and what List still has on; a day where nothing is, which List
-  leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". Every event is split
-  over its days whatever `split_multiday_events` says (`groupEventsByDay`).
+  leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". An event
+  that stands once counts on its first day in view alone, though the panel lists it on each.
+- **An event over several days stands on the first of them with room for it** (`standOnce`,
+  `SummaryController._giveDays`), as `split_multiday_events` decides for List. Its first day in view,
+  where List has it, holds its snippet whether or not it is drawn there, and beside it how it reads on a later day,
+  both hidden and measured with the rest. Every pass works the days out from those widths alone,
+  whichever day an event is drawn on. Where one is given another, the card groups once more before
+  anything is painted, and the next pass finds the same. One from another day takes only room left there.
 - **Every snippet is rendered, and the width hides some.** `SummaryController` lays the days out
   after a render and before anything is painted, once more for a new width and once fonts have
   loaded. A snippet is measured once for as long as what it says and the card's fonts stay the same,

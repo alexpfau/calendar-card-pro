@@ -19,8 +19,8 @@ profiles:
 ```
 
 [Columns](#column-grid-view) show an event on each of its days by default. Grid and Month ignore the
-option and place multi-day events themselves, and the agenda's [summary](/features/summary-view)
-always has them on every day.
+option and place multi-day events themselves, and the agenda's
+[summary](/features/summary-view#events-over-several-days) goes by it as List does.
 
 ## ✂️ How Each Day Is Shown
 

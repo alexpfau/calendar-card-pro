@@ -263,6 +263,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   211: ['ceb374976b23d448'],
   // An event says whether the card keeps its title to itself (backlog item 769).
   212: ['421c37d84d269464'],
+  // An event over several days stands once in Agenda's Summary, and says where (backlog item 769).
+  213: ['5e6f0c722f5ea4ec'],
 };
 
 describe('the kit version', () => {

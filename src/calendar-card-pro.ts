@@ -154,7 +154,7 @@ import * as PersonPictures from './utils/person-pictures';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
-import { eventCounts, withEndedDays } from './utils/summary-days';
+import { eventCounts, standOnce, withEndedDays } from './utils/summary-days';
 import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
@@ -5896,21 +5896,38 @@ class CalendarCardPro extends LitElement {
     const on = eventCounts(still);
     const { start, days: span } = this._pages.pageRange(this._pages.pageShown);
     const over: Date[] = [];
+    const once = { key: '', days: [], at: 'first' } as const;
     MonthDay.monthDayLists(
-      this._shownEvents,
+      this._shownEvents.map((event) =>
+        EventUtils.standsOnce(event, config) ? { ...event, _standsOnce: once } : event,
+      ),
       this._panelEligibility(this._pages.drawnConfig(this._pages.pageShown, 'month')),
       start,
       span,
       this.effectiveLanguage,
       this.hass,
-    ).forEach(({ length: all }, at) => {
+    ).forEach((listed, at) => {
       const date = Dates.addDays(start, at);
       const key = FormatUtils.getLocalDateKey(date);
+      // What stands once is on its first day in view alone, though the panel has it on each.
+      const all = listed.filter(
+        (event) => !event._standsOnce || at === 0 || EventUtils.beginsOn(event, key),
+      ).length;
       const ended = Math.max(0, all - (on.get(key) ?? 0));
       this._summaryCounts.set(key, { all, ended });
       if (all > 0 && ended === all) over.push(date);
     });
-    return withEndedDays(days, over, config, this.effectiveLanguage, this.hass);
+    const ended = withEndedDays(days, over, config, this.effectiveLanguage, this.hass);
+    return standOnce(
+      ended,
+      {
+        until: FormatUtils.getLocalDateKey(Dates.addDays(start, span)),
+        placeOf: this._summary.placeOf,
+      },
+      config,
+      this.effectiveLanguage,
+      this.hass,
+    );
   }
 
   /**
