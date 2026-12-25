@@ -299,7 +299,7 @@ export const yearStyles = css`
   .year-items > .year-repeat {
     top: calc(var(--year-weekday) + var(--year-icons));
     color: var(--secondary-text-color);
-    font-size: calc(12px * var(--year-scale, 1));
+    font-size: var(--year-title);
     line-height: var(--year-marks);
   }
 
@@ -313,14 +313,6 @@ export const yearStyles = css`
     overflow: hidden;
     border-radius: 4px;
     background: rgba(128, 128, 128, 0.25);
-    color: var(--primary-text-color);
-  }
-
-  .year-items > .year-bar-title {
-    display: flex;
-    align-items: center;
-    height: var(--year-bar);
-    margin-inline-start: calc(5px * var(--year-scale, 1));
     color: var(--primary-text-color);
   }
 
@@ -346,8 +338,7 @@ export const yearStyles = css`
       background-blend-mode: lighten;
     }
 
-    .year-items > .year-bar,
-    .year-items > .year-bar-title {
+    .year-items > .year-bar {
       color: color-mix(in srgb, var(--year-color) 40%, var(--primary-text-color));
     }
   }
@@ -479,7 +470,7 @@ export const yearStyles = css`
     border-radius: 4px;
     background: rgba(128, 128, 128, 0.08);
     color: var(--secondary-text-color);
-    font-size: calc(12px * var(--year-scale, 1));
+    font-size: var(--year-title);
   }
 
   .year-pill > i {
