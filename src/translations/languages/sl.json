@@ -67,7 +67,7 @@
   "noEvents": "Ni dogodkov",
   "noEventsLoaded": "Ni dogodkov iz naloženih koledarjev",
   "yearEmpty": "Ni celodnevnih ali večdnevnih dogodkov iz teh koledarjev",
-  "yearEarlier": "Prej v tem obdobju ({count})",
+  "yearEarlier": "Prej ({count})",
   "loading": "Nalagam dogodke...",
   "error": "Napaka: Entiteta ni bila najdena ali pa je nepravilno konfigurirana.",
   "setup": "V nastavitvah kartice izberite koledar ali seznam opravil.",

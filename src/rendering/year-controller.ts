@@ -12,6 +12,8 @@ import type * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
+import * as ViewConfig from '../config/view';
+import { drawnLength, roomHeight } from '../utils/events-room';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import type { EntryVerdicts } from '../utils/visibility';
@@ -166,6 +168,18 @@ export class YearController {
     return this._view?.drawsDates === true;
   }
 
+  /**
+   * The most the card takes by itself while the year is a list of dates, which scrolls in it: a year
+   * of them is many screens long. Undefined where its height is given or its author's.
+   */
+  get yearMost(): string | undefined {
+    if (!this.yearDrawsDates || this._host.yearFills()) return undefined;
+    const config = this._host.config();
+    const size = ViewConfig.resolveCardSize(config, 'year');
+    if (size.max !== 'none' || config.max_height !== 'none') return undefined;
+    return drawnLength(roomHeight(size, Config.asksForToolbar(config)));
+  }
+
   /** Whether the card is too narrow for twelve rows of days. */
   get yearNarrow(): boolean {
     return this._view?.narrow === true;
@@ -259,6 +273,25 @@ export class YearController {
   /** Has the year that holds a day shown, with the day in view, as on the way back from a day. */
   yearToDay(day: Date): void {
     this._view?.showDay(day);
+  }
+
+  /**
+   * A day opens over the year.
+   *
+   * @param from - What was pressed in it
+   */
+  yearOpensDay(from: HTMLElement): void {
+    this._view?.opensDay(from);
+  }
+
+  /**
+   * What takes focus as the card comes back to the year from a day.
+   *
+   * @param day - The day
+   * @returns The control, or undefined where the year has none of its own for it
+   */
+  yearControlFor(day: Date): HTMLElement | undefined {
+    return this._view?.controlFor(day);
   }
 
   /**

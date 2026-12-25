@@ -214,9 +214,9 @@ export class ModesController {
     return (this._start === 'narrow' && this._narrow?.config) || this._config;
   }
 
-  /** What Year goes by, for the start the card took. */
+  /** What Year goes by, for the start the card took: a card too narrow for its mode draws Dates. */
   get yearOptions(): YearOptions {
-    return yearOptions(this._authored, this.modeOf('year'));
+    return yearOptions(this._authored, this._host.yearNarrow() ? 'dates' : this.modeOf('year'));
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */

@@ -88,7 +88,7 @@
   "noEvents": "Ei tapahtumia",
   "noEventsLoaded": "Ei tapahtumia ladatuissa kalentereissa",
   "yearEmpty": "Ei koko päivän tai monipäiväisiä tapahtumia näissä kalentereissa",
-  "yearEarlier": "Aiemmin tällä jaksolla ({count})",
+  "yearEarlier": "Aiemmin ({count})",
   "loading": "Ladataan kalenteritapahtumia...",
   "error": "Virhe: Kalenteriyksikköä ei löydy tai se on väärin määritetty",
   "setup": "Valitse kalenteri tai tehtävälista kortin asetuksista.",

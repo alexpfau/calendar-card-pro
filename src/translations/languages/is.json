@@ -75,7 +75,7 @@
   "noEvents": "Engir viðburðir",
   "noEventsLoaded": "Engir viðburðir úr dagatölunum sem hlóðust inn",
   "yearEmpty": "Engir heils dags eða margra daga viðburðir úr þessum dagatölum",
-  "yearEarlier": "Fyrr á þessu tímabili ({count})",
+  "yearEarlier": "Fyrr ({count})",
   "loading": "Hleður inn dagatal...",
   "error": "Villa: Dagatalseining finnst ekki eða er vanstillt",
   "setup": "Veldu dagatal eða verkefnalista í stillingum spjaldsins.",

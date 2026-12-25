@@ -67,7 +67,7 @@
   "noEvents": "Ingen begivenheder",
   "noEventsLoaded": "Ingen begivenheder fra de indlæste kalendere",
   "yearEmpty": "Ingen heldags- eller flerdagsbegivenheder fra disse kalendere",
-  "yearEarlier": "Tidligere i denne periode ({count})",
+  "yearEarlier": "Tidligere ({count})",
   "loading": "Indlæser kalenderbegivenheder...",
   "error": "Fejl: Kalenderenheden blev ikke fundet eller er ikke konfigureret korrekt",
   "setup": "Vælg en kalender eller en opgaveliste i kortets indstillinger.",

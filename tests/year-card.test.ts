@@ -12,8 +12,10 @@ import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
+import { datesStyles } from '../src/year/dates-styles';
 import * as YearFile from '../src/year/index';
 import * as Planner from '../src/year/planner';
+import { yearStyles } from '../src/year/styles';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -587,7 +589,7 @@ describe('a year as a list of dates', () => {
 
   it('folds what is over behind a line that counts it, in the year of today alone', async () => {
     const year = await dates();
-    expect(year.text('.year-earlier')).toBe('Earlier in this window (1)');
+    expect(year.text('.year-earlier')).toBe('Earlier (1)');
     await year.press('.year-earlier');
     expect(year.one('.year-earlier')!.getAttribute('aria-expanded')).toBe('true');
     expect(rows(year)[0]).toBe('Over | Wed, Dec 2');
@@ -614,10 +616,24 @@ describe('a year as a list of dates', () => {
     expect(counted(off)[1]).toBe('Bins | Thu, Dec 10');
   });
 
+  it('takes no more of the page than a month does, unless its height is written or given', async () => {
+    const most = async (more: Record<string, unknown> = {}) =>
+      (await dates(more)).one('ha-card')!.style.maxHeight;
+    expect(await most()).toBe('min(760px, 100svh - 72px)');
+    expect(await most({ toolbar: { show: false } })).toBe('min(632px, 100svh - 72px)');
+    expect(await most({ card_height: '900px' })).toBe('');
+    expect(await most({ card_max_height: '70em' })).toBe('70em');
+    expect(await most({ height: '900px' })).toBe('');
+    expect(await most({ max_height: '1200px' })).toBe('');
+    expect(await most({ year: { mode: 'planner' } })).toBe('');
+    widthPx = 380;
+    expect(await most({ year: { mode: 'planner' } })).toBe('min(760px, 100svh - 72px)');
+  });
+
   it('says that nothing is left where the rest of the year is empty', async () => {
     answers = () => BUSY.slice(0, 1);
     const year = await dates();
-    expect(year.text('.year-list')).toBe('Earlier in this window (1) No events');
+    expect(year.text('.year-list')).toBe('Earlier (1) No events');
   });
 
   it('draws a face where its calendar turns faces off, and both of an event two people share', async () => {
@@ -643,6 +659,83 @@ describe('a year as a list of dates', () => {
     await year.settle();
     expect(rows(year)).toHaveLength(4);
     expect(year.card._pages.pageRequested).toBeNull();
+  });
+
+  it('comes back to the row whose day was opened, and to the day a search opened', async () => {
+    const deep = () => year.card.shadowRoot.activeElement as HTMLElement | null;
+    const titleOf = (at: HTMLElement | null) =>
+      at?.closest('.year-item')?.querySelector('.year-item-title')?.textContent;
+    const same = ['A', 'B', 'C'].map((each) => allDay(each, '2026-12-28', '2026-12-29'));
+    answers = () => [...same, allDay('Far', '2027-02-03', '2027-02-04')];
+    const year = await dates();
+    const button = year.all('.year-item-day')[1];
+    button.focus();
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await year.settle();
+    year.card._day.leaveDay(true);
+    await year.settle();
+    expect(titleOf(deep())).toBe('B');
+    const shown = vi.spyOn(year.card._year, 'yearToDay');
+    year.card._day.openDay(new Date(2027, 1, 3), true);
+    await year.settle();
+    year.card._day.leaveDay(true);
+    await year.settle();
+    expect(titleOf(deep())).toBe('Far');
+    expect(shown).toHaveBeenCalledOnce();
+  });
+
+  it('shares no class with the Planner, whose rules would reach its rows', async () => {
+    const own = datesStyles.cssText;
+    const planner = yearStyles.cssText.replace(own, '');
+    const reached = ({ all }: Mounted, form: string, css: string) =>
+      [...new Set(all(`${form} *`).flatMap((each) => [...each.classList]))].filter(
+        (name) => name !== 'ccp-avatar' && new RegExp(`\\.${name}(?![\\w-])`).test(css),
+      );
+    answers = () => [...BUSY, ...BUSY.map((each) => ({ ...each, summary: 'Two', uid: 'two' }))];
+    const list = await dates();
+    await list.press('.year-earlier');
+    expect(list.one('.is-over')).not.toBeNull();
+    expect(reached(list, '.year-list', planner)).toEqual([]);
+    expect(reached(await mount(), '.year-planner', own)).toEqual([]);
+  });
+
+  it('writes nothing of a private event into the page but what it says', async () => {
+    const [{ calendars, ...profile }] = PROFILES;
+    answers = () => [{ ...allDay('Surprise', '2026-12-28', '2026-12-29'), uid: undefined }];
+    const year = await dates({
+      profiles: [{ ...profile, calendars: [{ entity: calendars[0], private: true }] }],
+    });
+    expect(year.all('.year-item')).toHaveLength(1);
+    expect(year.card.shadowRoot.innerHTML).not.toContain('Surprise');
+  });
+
+  it('says that a year is empty where the days of its events are left out', async () => {
+    const [{ calendars, ...profile }] = PROFILES;
+    answers = () => [allDay('Market', '2026-12-12', '2026-12-13')];
+    const on = (days: string) =>
+      dates({
+        profiles: [{ ...profile, calendars: [{ entity: calendars[0], days_of_week: days }] }],
+      });
+    expect((await on('weekends')).all('.year-item')).toHaveLength(1);
+    expect((await on('weekdays')).text('.year-dates-says')).toBe(
+      'No all-day or multi-day events from these calendars',
+    );
+  });
+
+  it('goes by its own lines wherever it is drawn, for want of width too', async () => {
+    answers = (id) => [allDay(id.slice(9), '2026-12-28', '2026-12-29')];
+    const lines = {
+      profiles: PROFILES,
+      year: {
+        mode: 'planner',
+        planner: { sources: ['calendar.anna'] },
+        dates: { sources: ['calendar.ben'], show_countdown: true, show_countdown_allday: true },
+      },
+    };
+    widthPx = 380;
+    expect(rows(await dates(lines))).toEqual(['Ben, ben | Mon, Dec 28 · in 19 days']);
   });
 
   it('is a mode anyone can pick, and the way a card too narrow for the Planner draws', async () => {

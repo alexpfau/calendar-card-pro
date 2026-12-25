@@ -88,7 +88,7 @@
   "noEvents": "Sündmusi pole",
   "noEventsLoaded": "Laaditud kalendrites sündmusi pole",
   "yearEmpty": "Nendes kalendrites pole kogu päeva ega mitmepäevaseid sündmusi",
-  "yearEarlier": "Varem sel perioodil ({count})",
+  "yearEarlier": "Varem ({count})",
   "loading": "Kalendrisündmuste laadimine...",
   "error": "Viga: kalendri entiteeti ei leitud või see on valesti seadistatud",
   "setup": "Vali kaardi seadetes kalender või ülesannete loend.",

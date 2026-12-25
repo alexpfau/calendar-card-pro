@@ -9,14 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { calendarName } from './calendar-names';
-import {
-  addDays,
-  fullDaySpan,
-  getCalendarDayDiff,
-  getLocalDateKey,
-  reachesFullDay,
-  startOfDay,
-} from './dates';
+import { addDays, fullDaySpan, getCalendarDayDiff, getLocalDateKey, reachesFullDay } from './dates';
 import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
   calendarEntityIds,
@@ -112,7 +105,6 @@ const cardKit = () => ({
   renderRowLock,
   repeatedCountdowns,
   resolveAvatar,
-  startOfDay,
   todayWord,
   verticalScrollerOf,
   FADE,

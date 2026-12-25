@@ -67,7 +67,7 @@
   "noEvents": "Ingen hendingar",
   "noEventsLoaded": "Ingen hendingar frå kalendrane som vart lasta",
   "yearEmpty": "Ingen heildags- eller fleirdagshendingar frå desse kalendrane",
-  "yearEarlier": "Tidlegare i denne perioden ({count})",
+  "yearEarlier": "Tidlegare ({count})",
   "loading": "Lastar kalenderhendingar...",
   "error": "Feil: Kalendereininga vart ikkje funnen eller er ikkje konfigurert riktig",
   "setup": "Vel ein kalender eller ei gjeremålsliste i kortinnstillingane.",

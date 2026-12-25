@@ -90,8 +90,8 @@ year:
   Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
 - **An event that runs into another month is named there too,** first in the month: "since Wed, Dec
   23, until Wed, Jan 6".
-- **What is over is folded away** behind "Earlier in this window" at the top, with the number of
-  events. Another year than this one is listed whole.
+- **What is over is folded away** behind "Earlier" at the top, with the number of events. Another year
+  than this one is listed whole.
 - **A press on an event opens its details.** The calendar button at the end of a row opens
   [its day](/features/actions#opening-a-day).
 - **Going from one mode to the other,** or turning a tablet, keeps the year and the day you were
@@ -101,9 +101,10 @@ With [`show_countdown`](/features/event-content#countdown-display) on, a row cou
 need `show_countdown_allday` as well. Both can be set for Year alone, under `year`.
 
 ::: details How Tall the List Is
-Where nothing sets the card's height, the list is as long as its events, about 45 px each: a year with
-160 of them is about 7,400 px. With `card_height` or `card_max_height` it scrolls inside the card, and
-the month's name stays at the top.
+A year of events is many screens long, so the list scrolls inside the card, with the month's name at the
+top. Where nothing sets the card's height, the card takes up to 760 px, or 632 px without a toolbar, and
+never more than the screen. A year with less in it makes a shorter card. `card_height` and
+`card_max_height` set another height.
 :::
 
 ## 🗓️ Where the Year Begins

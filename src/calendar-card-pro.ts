@@ -1245,7 +1245,11 @@ class CalendarCardPro extends LitElement {
       if (hidden()) close();
     };
     this._openEvents.add(check);
-    return () => this._openEvents.delete(check);
+    return () => {
+      this._openEvents.delete(check);
+      // Its row may have gone meanwhile, and focus with it: a year gives it to the next one.
+      if (this._yearDrawn) this.requestUpdate();
+    };
   }
 
   /**
@@ -2228,9 +2232,10 @@ class CalendarCardPro extends LitElement {
       startIsOpen: () => this._modes.startOpen,
       panelsDark: () => this._panelsDark(),
       showEveryCalendar: () => this._calendarFilter.setAllCalendars(true),
-      // A height from a dashboard's slot or the author, or one written for the events area.
       eventsTappable: () => this._eventsActivatable,
       yearToDay: (day) => this._year.yearToDay(day),
+      yearOpensDay: (from) => this._year.yearOpensDay(from),
+      yearControlFor: (day) => this._year.yearControlFor(day),
       countDays: (events, start, days) => this._countDays(events, start, days),
       daysTodosSay: (start, days) =>
         (this._todosOn(start, days) ?? [])
@@ -2248,6 +2253,7 @@ class CalendarCardPro extends LitElement {
           : undefined,
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
+      // A height from a dashboard's slot or the author, or one written for the events area.
       yearFills: () =>
         CardSize.fillsCard(this.config, 'year', this._holdsSectionsSlot) ||
         this.config.height !== 'auto',
@@ -6299,7 +6305,7 @@ class CalendarCardPro extends LitElement {
             ? undefined
             : {
                 name: Localize.getTranslations(this.effectiveLanguage).openDay,
-                run: (keyboard) => this._day.openDay(day, keyboard),
+                run: (keyboard) => this._day.openDay(day, keyboard, anchor),
               },
         dayStacks: () => !EventActions.actionLeaves(this.config.day_tap_action),
       },
@@ -7921,6 +7927,7 @@ class CalendarCardPro extends LitElement {
   /** The declarations a view writes for the card's own height. */
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
     const panelHeight = view === 'list' ? this._listColumns?.panelHeight : undefined;
+    const most = view === 'year' ? this._year.yearMost : undefined;
     return {
       ...CardSize.cardSizeStyle(
         this.config,
@@ -7931,6 +7938,7 @@ class CalendarCardPro extends LitElement {
         view === 'month' && this._month.listsBeside,
       ),
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
+      ...(most === undefined ? {} : { 'max-height': most }),
     };
   }
 

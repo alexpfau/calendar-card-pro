@@ -67,7 +67,7 @@
   "noEvents": "Nessun evento",
   "noEventsLoaded": "Nessun evento dai calendari caricati",
   "yearEmpty": "Nessun evento di un giorno intero o di più giorni da questi calendari",
-  "yearEarlier": "Prima in questo periodo ({count})",
+  "yearEarlier": "Prima ({count})",
   "loading": "Caricamento eventi del calendario...",
   "error": "Errore: entità calendario non trovata o configurata in modo errato",
   "setup": "Scegli un calendario o una lista di attività nelle impostazioni della scheda.",

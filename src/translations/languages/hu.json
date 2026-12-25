@@ -67,7 +67,7 @@
   "noEvents": "Nincs esemény",
   "noEventsLoaded": "Nincs esemény a betöltött naptárakban",
   "yearEmpty": "Nincs egész napos vagy többnapos esemény ezekben a naptárakban",
-  "yearEarlier": "Korábban ebben az időszakban ({count})",
+  "yearEarlier": "Korábban ({count})",
   "loading": "Naptárbejegyzések betöltése...",
   "error": "Hiba: Naptár entitás nem található vagy nem megfelelően konfigutált",
   "setup": "Válassz egy naptárt vagy teendőlistát a kártya beállításaiban.",
