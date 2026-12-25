@@ -2832,7 +2832,7 @@ Columns too. Place a field by the rule above and let Month's split follow;
 registry's.
 
 **Month's pages name what Month draws with four terms, and only these:** the **Wide Month** and
-the **Narrow Month**, its two forms; the **Day List** under the narrow weeks; and the **Day Panel**
+the **Narrow Month**, its two forms; the **Day List** under or beside the narrow weeks; and the **Day Panel**
 "+N more" opens in either form. They are glossary terms in `scripts/editor-glossary.mjs`, so write a
 new Month string with them rather than "the panel", "a day's list" or "in days". A setting Month
 draws in one place only says so by a mark, Day List & Day Panel (`MONTH_DAY_LIST_OPTIONS`) or Wide

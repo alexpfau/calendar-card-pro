@@ -316,7 +316,7 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   Month's heights sit on its Size & Spacing, its shading on Days, and the text sizes of its days
   on Event Appearance, beside the sizes its rows take. Month's page names its two forms and the
   two places it lists a day's events once, and every Month page uses the same four names: the
-  **Wide Month**, the **Narrow Month**, the **Day List** under the narrow weeks, and the **Day
+  **Wide Month**, the **Narrow Month**, the **Day List** under or beside the narrow weeks, and the **Day
   Panel** "+N more" opens in either form; see [Month View](/features/month-view).
 - **A topic page names its layout** under its title. **Also for: List · Columns · Month · Layout
   Defaults** opens the same topic in another layout, and **Continue with**, at its foot, opens the

@@ -22,7 +22,7 @@ toolbar:
 
 A Month card has three modes, which [Full Month, Weeks & Day List](#full-month-weeks-day-list)
 describes. In two of them each day holds its events; the third is a small month with a dot per event
-and the chosen day's events listed under it. A card too narrow for titles draws the small one, the
+and the chosen day's events listed under it, or its days beside it on a wide card. A card too narrow for titles draws the small one, the
 [narrow month](#the-narrow-month), whatever its mode. "+N more" opens a day's events in a panel from either. The visual
 editor names these the same way on every Month page: **Wide Month**, **Narrow Month**, the
 [**Day List**](#the-day-list) and the [**Day Panel**](#the-day-panel).
