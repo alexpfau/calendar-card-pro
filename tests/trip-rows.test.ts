@@ -508,11 +508,10 @@ describe("Month's lists of a day", () => {
       3,
       'en',
     ).flat();
-    expect(found.map((row) => FormatUtils.formatEventTime(row, config, 'en'))).toEqual([
-      '16:00 until Sunday, Dec 13 at 17:00',
-      'Day 2 of 3',
-      'Until 17:00 · day 3 of 3',
-    ]);
+    // The day keeps its words together, with spaces that do not break.
+    expect(
+      found.map((row) => FormatUtils.formatEventTime(row, config, 'en').replace(/\u00a0/g, ' ')),
+    ).toEqual(['16:00 until Sunday, Dec 13 at 17:00', 'Day 2 of 3', 'Until 17:00 · day 3 of 3']);
     // None is a short row, so each keeps its event's details.
     expect(found.map((row) => row._dayOfEvent?.row)).toEqual(['column', 'column', 'column']);
   });
