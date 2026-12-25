@@ -357,6 +357,7 @@ describe('the reset button', () => {
       ['the view switcher', { ...COMMANDS_ONLY, view_switcher: true }, {}],
       ['the legend', { ...COMMANDS_ONLY, legend: 'menu' }, {}],
       ['the mode menu', COMMANDS_ONLY, { agenda: { modes: ['list', 'day_cards'] } } as never],
+      ['the lanes of an opened day', COMMANDS_ONLY, { time_grid: {} }],
       ['an expand tap', COMMANDS_ONLY, { tap_action: { action: 'expand' } }],
       ['an expand hold', COMMANDS_ONLY, { hold_action: { action: 'expand' } }],
     ];

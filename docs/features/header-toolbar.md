@@ -319,8 +319,8 @@ Below the modes, a line sets how many days or weeks are drawn:
   and the days come back by themselves on a wider card.
 
 Each device remembers its choices: a mode for each layout, a number for each mode, and Lanes for
-Grid. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and so
-does a change to the card's configuration.
+Grid. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them. For
+now, any change to the card's configuration forgets them too.
 
 ::: details More About Modes
 
@@ -336,8 +336,8 @@ does a change to the card's configuration.
   a pictogram of the mode.
 - **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's
   `min_days_to_show` where it is set.
-- **Changing the mode rarely loads anything.** Weeks loads the ones past the month, and asking for
-  more days than the card is set to loads the ones it does not have yet.
+- **Changing the mode rarely loads anything.** Weeks loads the ones past the month. Asking for more
+  days than the card is set to loads only the days it does not have yet, once you stop pressing.
 - **While the dashboard is edited** the button shows the card's own mode and opens nothing.
 
 :::

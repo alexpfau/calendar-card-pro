@@ -527,6 +527,9 @@ class CalendarCardPro extends LitElement {
    * kept from it is held to the load's own query and to each calendar's 24 hours as it is read.
    */
   private _completeDrawing: CompleteDrawing = NOTHING_DRAWN;
+
+  /** The load on screen, which one for more days goes on from (`EventUtils.HeldLoad`). */
+  private _drawnLoad?: EventUtils.HeldLoad;
   /**
    * Monotonic ticket for in-flight event requests.
    *
@@ -1900,6 +1903,7 @@ class CalendarCardPro extends LitElement {
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
       goToPage: (start) => this._pages.goToPage(start),
+      goToPickedDate: (day) => this._pages.goToPickedDate(day),
       hass: () => this.hass,
       haString: (key) => this._haString(key),
       headerToolbar: () => this._headerToolbar(),
@@ -1948,6 +1952,9 @@ class CalendarCardPro extends LitElement {
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
+      monthHeightMoved: () => {
+        if (this._todoSetup.kind !== 'none') this._reconcileDock();
+      },
       monthTapLists: () =>
         this._monthCellPress(this._pressesWhere(() => false, false).date, false) === 'panel',
       pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
@@ -3858,9 +3865,17 @@ class CalendarCardPro extends LitElement {
       this._sidebarDecided ? this._sidebarShown : true,
       (calendarPx) => this._layoutRoomy(view, calendarPx),
       baseline,
+      this._monthOpensSidebarFrom,
     );
     this._sidebarDecided = true;
     return before !== `${this._docked}${this._sidebarShown}`;
+  }
+
+  /** From which card a month opens the sidebar by itself: later where a list stands beside its weeks. */
+  private get _monthOpensSidebarFrom(): number {
+    return ViewConfig.monthMode(this.config) === 'day_list' || this._month.monthTooLow
+      ? 1200
+      : 1000;
   }
 
   /**
@@ -3933,13 +3948,13 @@ class CalendarCardPro extends LitElement {
    * @param widthPx - The width the layout would have
    * @returns The layout and its day columns
    */
-  private _fitAt(widthPx: number): ViewConfig.ColumnFit {
-    return this._measuredWidthPx === null && this._viewChoice !== null
+  private _fitAt(widthPx: number, measured = this._measuredWidthPx): ViewConfig.ColumnFit {
+    return measured === null && this._viewChoice !== null
       ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, this._fitConfig, widthPx)
       : ViewConfig.resolveColumnFitOnMeasurement(
           this.requestedView,
           this._fitConfig,
-          this._measuredWidthPx,
+          measured,
           widthPx,
           { view: this._effectiveView, columns: this._columnCount },
         );
@@ -4577,23 +4592,21 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Readies a card with lists for its first draw: its to-dos read from the store, the cache with
-   * them, whatever `hass` it has by now; and its width taken at once rather than after
-   * `WIDTH_SETTLE_DELAY`, so the dock, and with it `◧` and the sidebar, is decided in the frame
-   * that first draws the card (spec §6.2). A width that moves later is handled as it always was.
+   * Readies a card for its first draw: its to-dos read from the store, the cache with them, whatever
+   * `hass` it has by now; and its width taken at once rather than after `WIDTH_SETTLE_DELAY`
+   * (`_drawsAtFirstWidth`), so the layout, the mode the toolbar names, the dock, and with it `◧` and
+   * the sidebar, are decided in the frame that first draws the card (spec §6.2). A width that moves
+   * later is handled as it always was.
    */
   private _beforeFirstPaint(): void {
-    if (this._futureConfig || this._todoSetup.kind === 'none' || !this.isConnected) return;
-    if (this.hass) this._todos?.sync?.(this._todoHost);
+    if (this._futureConfig || !this.isConnected || !this._drawsAtFirstWidth) return;
+    if (this.hass && this._todoSetup.kind !== 'none') this._todos?.sync?.(this._todoHost);
     if (this._cardWidthPx !== null) return;
     const width = Number.parseFloat(getComputedStyle(this).width);
     if (!(width > 0)) return;
-    if (this._widthSettleTimerId !== null) {
-      clearTimeout(this._widthSettleTimerId);
-      this._widthSettleTimerId = null;
-    }
     this._syncToolbarLabels(width);
-    this._handleWidthMeasured(width);
+    this._handleWidthMeasured(width, false, false);
+    this._scheduleWidthMeasurement(width);
   }
 
   connectedCallback() {
@@ -4702,6 +4715,7 @@ class CalendarCardPro extends LitElement {
     // Put back before it drew, as a dashboard moving its cards does, it waits again for pending
     // files in `connectedCallback`, for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
+    this._pages.dropLoadSoon();
     if (!this._futureConfig) this._stopCard();
   }
 
@@ -4739,6 +4753,7 @@ class CalendarCardPro extends LitElement {
     this._month.stopMonthList();
     this._month.stopMonthProbes();
     this._month.stopMonthRoom();
+    this._month.stopMonthDays();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
     this._datePicker?.close();
@@ -4841,6 +4856,10 @@ class CalendarCardPro extends LitElement {
           this.requestUpdate();
         }
         this._calendarFilter.scheduleLegendFit();
+        // Drawn before it had a width, as in a hidden tab, and now about to be seen.
+        if (this.hasUpdated && this._cardWidthPx === null && this._drawsAtFirstWidth) {
+          this._handleWidthMeasured(width, false, false);
+        }
         this._scheduleWidthMeasurement(width);
       }
 
@@ -4927,8 +4946,25 @@ class CalendarCardPro extends LitElement {
 
     this._widthSettleTimerId = window.setTimeout(() => {
       this._widthSettleTimerId = null;
-      this._handleWidthMeasured(widthPx);
+      this._handleWidthMeasured(widthPx, false, true);
     }, Constants.TIMING.WIDTH_SETTLE_DELAY);
+  }
+
+  /** Whether the width in use was read before the dashboard settled (`_drawsAtFirstWidth`). */
+  private _widthUnsettled = false;
+
+  /**
+   * Whether the card takes the first width it can read at once, for the first frame it is seen in,
+   * and the settled one after `WIDTH_SETTLE_DELAY`: a card whose toolbar names what is drawn, one
+   * that starts elsewhere where it is narrow, and one with lists, which dock by width. Drawn at no
+   * width first, it said one layout for a moment and then another.
+   */
+  private get _drawsAtFirstWidth(): boolean {
+    return (
+      this._todoSetup.kind !== 'none' ||
+      Config.resolveToolbar(this.config).show ||
+      this._modes.startsByWidth
+    );
   }
 
   //-----------------------------------------------------------------------------
@@ -5827,13 +5863,20 @@ class CalendarCardPro extends LitElement {
    * @param cardPx - The card's measured content width in CSS pixels
    * @param switchingView - The switch will open its carried date after this fit
    */
-  private _handleWidthMeasured(cardPx: number, switchingView = false): void {
+  private _handleWidthMeasured(
+    cardPx: number,
+    switchingView = false,
+    settled = !this._widthUnsettled,
+  ): void {
+    // A width read before the dashboard settled earns no hysteresis: the next is fitted as the first.
+    const measured = this._widthUnsettled ? null : this._measuredWidthPx;
+    this._widthUnsettled = !settled;
     // Beside a docked sidebar the layout fits the calendar column's width, which the dock is
     // decided from first, by the fit this draws with (spec §6.2); the card's own width everywhere
     // else, a card without lists always.
     const before = this._cardWidthPx;
     this._cardWidthPx = cardPx;
-    if (this._modes.decideStart(cardPx)) this.requestUpdate();
+    if (this._modes.decideStart(cardPx, settled)) this.requestUpdate();
     // The to-do surfaces read the width themselves (the rail, `◧`'s room, the floor), so a card
     // with lists draws again when it moves, whether or not the layout does.
     if (before !== cardPx && this._todoSetup.kind !== 'none') {
@@ -5853,7 +5896,7 @@ class CalendarCardPro extends LitElement {
     // measurement has confirmed it, as `SwitcherController.chooseLayout` fitted it; the cold entry rule is the
     // configured view's alone. Otherwise the first measurement undoes a pick the switcher
     // granted: a reload at the width it was made at, or a press before the width settled.
-    const next = this._fitAt(widthPx);
+    const next = this._fitAt(widthPx, measured);
     // Two things on screen depend on the width without being the dashboard's layout: the day
     // columns the configured view is fitted to while it is being edited, and whether a grid
     // holding its days is crammed, which decides whether its days scroll sideways at
@@ -6333,6 +6376,7 @@ class CalendarCardPro extends LitElement {
     if (listFocusTaken && !todosPlaceListFocus) this._month.keepMonthListFocus();
     this._month.keepMonthFormFocus();
     if (calendarShown) this._month.syncMonthListFit();
+    this._month.syncMonthDays();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time; on a card with lists it goes with the anchor this update took
     // away, such as a "+N more" its day no longer needs (spec §4.7).
@@ -6613,7 +6657,12 @@ class CalendarCardPro extends LitElement {
       // The card catches a width change that reflows every title at once; each title catches
       // its own. A transform animation resizes neither, so this cannot re-arm itself.
       this._titleScrollObserver.observe(this);
+      // A list of a month's days holds hundreds of titles, each as wide as the list leaves it: its
+      // days are watched as one.
+      const days = this.renderRoot.querySelector('.month-days > .month-days-run');
+      if (days) this._titleScrollObserver.observe(days);
       titles.forEach((title) => {
+        if (days?.contains(title)) return;
         this._titleScrollObserver?.observe(title);
         const summary = title.parentElement;
         if (summary) {
@@ -6979,6 +7028,7 @@ class CalendarCardPro extends LitElement {
       this._month.monthNarrow ? 'narrow' : 'wide',
       this._holdsSectionsSlot,
       !this.isExpanded,
+      view === 'month' && this._month.listsBeside,
     );
   }
 
@@ -9088,7 +9138,7 @@ class CalendarCardPro extends LitElement {
     if (!(widthPx > 0)) return;
     this._syncToolbarLabels(widthPx);
     this._month.syncMonthForm(widthPx);
-    this._handleWidthMeasured(widthPx);
+    this._handleWidthMeasured(widthPx, false, true);
   }
 
   /**
@@ -9252,6 +9302,7 @@ class CalendarCardPro extends LitElement {
     // payload is at least never stamped as the current query's.
     const generation = ++this._eventRequestGeneration;
     const isSuperseded = (): boolean => generation !== this._eventRequestGeneration;
+    this._pages.dropLoadSoon();
     // A newer request owns the line naming what a load waits for; it names its own, or none.
     this._endWaiting();
 
@@ -9410,6 +9461,7 @@ class CalendarCardPro extends LitElement {
                 this._schedulePartialCommit(partial, instanceId, page, config, generation)
             : undefined,
           cold ? (pending) => this._waitFor(pending, generation) : undefined,
+          load === 'page' ? this._drawnLoad : undefined,
         );
       } finally {
         this._cancelPartialCommit(generation);
@@ -9508,6 +9560,7 @@ class CalendarCardPro extends LitElement {
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
     this._drawnLoadedAt = result.lastSuccess ?? {};
+    this._drawnLoad = { config: loaded, instanceId };
     this._completeDrawing = {
       instanceId,
       events: this.events,
@@ -12705,6 +12758,7 @@ class CalendarCardPro extends LitElement {
             true,
             (px) => this._layoutRoomy(this._layoutView, px),
             this._configuredSidebarWidth(width, this._layoutView),
+            this._monthOpensSidebarFrom,
           )) ||
       // A mode drawn other than the author's would draw, where the sidebar shows it. The sidebar
       // first, as the To-dos view is made before `◧` reads its rail: made again later in the render

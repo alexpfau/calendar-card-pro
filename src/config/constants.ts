@@ -278,6 +278,12 @@ export const TIMING = {
   WIDTH_SETTLE_DELAY: 100,
 
   /**
+   * How long after the last press on − or + in the mode menu the days asked for are loaded, in
+   * milliseconds, so a few quick presses ask for their last number once.
+   */
+  COUNT_LOAD_DELAY: 250,
+
+  /**
    * How often the grid view repaints its now line, in milliseconds.
    *
    * A minute, because that is the resolution the line is drawn at — anything finer
@@ -501,6 +507,13 @@ export const UI = {
    */
   MONTH_ROOM_ENTER: 420,
   MONTH_ROOM_STAY: 404,
+
+  /**
+   * The events area a Day List asked to scroll in any height (`month → scroll: on`) needs, in CSS
+   * pixels: the weekday names and two weeks beside a day's name and two rows.
+   */
+  SCROLL_ROOM_ENTER: 144,
+  SCROLL_ROOM_STAY: 128,
 
   /** A row of a day's list, in CSS pixels, until a list drawn has said how tall its last line is. */
   MONTH_LIST_ROW: 32,

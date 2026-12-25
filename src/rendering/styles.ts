@@ -918,7 +918,7 @@ const frameStyles = css`
   .day-column[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed]::before,
-  .month-day-list[data-add-pressed] > .month-day-list-header.day-add-button::before {
+  .month-day-list[data-add-pressed] .month-day-list-header.day-add-button::before {
     transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
@@ -1037,8 +1037,9 @@ const frameStyles = css`
   /* ----- Pinned rows -----
 
      The rows that stay at the top of the scrolling events area while what is under them scrolls:
-     a grid's head and all-day band, a column view's day headers and a wide month's weekday names.
-     The card pins them only while the area scrolls and they leave it room (headPin in
+     a grid's head and all-day band, a column view's day headers, a wide month's weekday names and
+     the day names of the list beside a small month, pinned in that list whatever it holds. The card
+     pins the others only while the area scrolls and they leave it room (headPin in
      utils/head-pin.ts), so a card that never scrolls has no sticky box and is drawn as before.
 
      Their ground is the card's own background, the same value ha-card paints, so nothing
@@ -1054,6 +1055,7 @@ const frameStyles = css`
   .grid-allday-row[data-pinned],
   .column-grid[data-pinned] > .day-column > .column-day-header::before,
   .column-grid.with-lanes[data-pinned] > .lane-band,
+  .month-day-list-heading,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
     background-color: var(--calendar-card-background-color, var(--card-background-color));
   }
@@ -1063,6 +1065,7 @@ const frameStyles = css`
     .grid-allday-row[data-pinned],
     .column-grid[data-pinned] > .day-column > .column-day-header::before,
     .column-grid.with-lanes[data-pinned] > .lane-band,
+    .month-day-list-heading,
     .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
       background-color: transparent;
       animation: calendar-card-pinned-ground linear both;
@@ -1409,6 +1412,7 @@ const frameStyles = css`
   /* Read out rather than shown: the dates on screen, which the month names the page for, and whose
      an event is where its row draws no face or label that says so, for assistive technology. */
   .toolbar-range-text,
+  .month-days-status,
   .label-name {
     position: absolute;
     width: 1px;

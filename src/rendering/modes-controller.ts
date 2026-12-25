@@ -42,6 +42,7 @@ import * as ViewConfig from '../config/view';
 import { countedText, intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import { isConfigBlock } from '../utils/helpers';
+import { laneUniverse } from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
 import * as ViewChoice from '../utils/view-choice';
@@ -105,6 +106,8 @@ export class ModesController {
 
   /** Whether the narrow start was decided for this configuration, and how. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
+  /** Whether that was at a width the dashboard may not keep. */
+  private _startUnsettled = false;
 
   /** The mode whose number the open menu shows, which keeps its line until the menu closes. */
   private _countHeld: PickableMode | null = null;
@@ -142,6 +145,7 @@ export class ModesController {
    */
   startFromDevice(key: string | null, cardPx: number | null): Types.EffectiveView | undefined {
     this._start = 'open';
+    this._startUnsettled = false;
     const stored = key === null ? undefined : ViewChoice.readViewChoice(key);
     const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
     this._picks = (key !== null && readPicks(ViewChoice.readStoredPicks(key))) || NO_PICKS;
@@ -167,19 +171,24 @@ export class ModesController {
 
   /**
    * Decides, at the first width, whether the card starts as `narrow` says. Once per configuration:
-   * a turned tablet keeps what it opened with.
+   * a turned tablet keeps what it opened with. A width read before the dashboard settled decides the
+   * first frame alone, and the settled one after it for good.
    *
    * @param cardPx - The card's own width
+   * @param settled - Whether the dashboard has settled at it
    * @returns Whether the card starts elsewhere than `view` says
    */
-  decideStart(cardPx: number | null): boolean {
-    if (this._start !== 'open' || cardPx === null || cardPx <= 0) return false;
+  decideStart(cardPx: number | null, settled = true): boolean {
+    if (cardPx === null || cardPx <= 0) return false;
+    if (this._start !== 'open' && !this._startUnsettled) return false;
+    const was = this._start;
     const narrow = this._narrow;
     this._start = narrow && cardPx < narrow.below ? 'narrow' : 'wide';
-    if (this._start !== 'narrow' || !narrow) return false;
-    const { view } = narrow.config;
+    this._startUnsettled = !settled;
+    if (!narrow || this._start === (was === 'open' ? 'wide' : was)) return false;
+    const { view } = this._authored;
     if (this._host.todoSetup().kind === 'mixed') this._host.startOnTodos(view === 'todos');
-    Logger.debug(`Starting as a card under ${narrow.below}px does, in ${String(view)}`);
+    Logger.debug(`Starting ${this._start} at ${Math.round(cardPx)}px, in ${String(view)}`);
     this.settleShown();
     return true;
   }
@@ -265,12 +274,20 @@ export class ModesController {
     );
   }
 
+  /** Whether the first width decides where the card starts (`narrow`). */
+  get startsByWidth(): boolean {
+    return this._start === 'open' && this._narrow !== undefined;
+  }
+
   /**
-   * Whether the menu ever has something to choose on this card, whatever fits now: a second mode, or
-   * a number of days or weeks.
+   * Whether the menu ever has something to choose on this card, whatever fits now: a second mode, a
+   * number of days or weeks, or Grid's lanes, which an opened day offers over any layout.
    */
   get offersChoice(): boolean {
     if (!this._card || !this.keepsPicks) return false;
+    if (!this._lanesFixed && laneUniverse({ ...this._card, lanes: true }, 'grid').length > 1) {
+      return true;
+    }
     const modes = reachableModes(this._card, this._authored);
     return modes.some(
       (mode) =>
@@ -294,6 +311,7 @@ export class ModesController {
     this._picks = NO_PICKS;
     this._said = null;
     this._start = 'open';
+    this._startUnsettled = false;
     this.decideStart(cardPx);
     this.settleShown();
   }
@@ -362,14 +380,11 @@ export class ModesController {
   }
 
   /** Takes picks and draws them, keeping the date in view. */
-  private _draw(picks: Picks, fade: boolean): void {
-    this._switcher.redraw(
-      () => {
-        this._keep(picks);
-        this.settleShown();
-      },
-      { fade },
-    );
+  private _draw(picks: Picks, motion: { fade: boolean; loadsSoon?: boolean }): void {
+    this._switcher.redraw(() => {
+      this._keep(picks);
+      this.settleShown();
+    }, motion);
     this._say();
   }
 
@@ -386,14 +401,14 @@ export class ModesController {
     if (LAYOUT_OF[view].mode !== undefined) {
       this._switcher.chooseLayout(view);
       this._say();
-    } else this._draw(this._withMode(layout, mode), mode !== this._drawnMode);
+    } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
   }
 
   private _askFor(mode: PickableMode, count: number | undefined): void {
     const counts = { ...this._activePicks.counts };
     if (count === undefined) delete counts[mode];
     else counts[mode] = count;
-    this._draw({ ...this._activePicks, counts }, false);
+    this._draw({ ...this._activePicks, counts }, { fade: false, loadsSoon: true });
   }
 
   private _toggleLanes(): void {
@@ -406,7 +421,7 @@ export class ModesController {
       picks: { ...rest, counts: {} },
     });
     const same = (ViewConfig.resolveViewOption(authored, 'lanes', 'grid') === true) === lanes;
-    this._draw(same ? rest : { ...rest, lanes }, true);
+    this._draw(same ? rest : { ...rest, lanes }, { fade: true });
   }
 
   //---------------------------------------------------------------------------
@@ -611,7 +626,6 @@ export class ModesController {
   private _row(mode: PickableMode, checked: boolean): ModeMenuRow {
     const words = this._words;
     const row = modeRow(mode);
-    const lanes = this._lanes();
     const oneDay = mode === 'days' && this._numberOf(mode) === 1;
     const name = this._nameOf(mode);
     return {
@@ -619,10 +633,15 @@ export class ModesController {
       label: mode === 'day' && !checked ? `${name} · ${this._dayName()}` : name,
       ...(row.counted && { spoken: this._spoken(mode) }),
       line: words[oneDay ? 'lineOneDay' : row.line] as string,
-      pictogram: (lanes?.on && row.lanes) || row.pictogram,
+      pictogram: (this._lanesDrawn && row.lanes) || row.pictogram,
       checked,
-      leadsOn: lanes !== undefined || this._count(mode) !== undefined,
+      leadsOn: this._lanes() !== undefined || this._count(mode) !== undefined,
     };
+  }
+
+  /** Whether Grid is on screen in lanes. */
+  private get _lanesDrawn(): boolean {
+    return this._host.effectiveView() === 'grid' && this._host.lanesDrawnIn('grid');
   }
 
   /** Whether the author keeps lanes from viewers. */
@@ -635,7 +654,7 @@ export class ModesController {
   private _lanes(): ModeMenu['lanes'] {
     if (this._host.effectiveView() !== 'grid') return undefined;
     if (this._lanesFixed || this._host.gridLanesToHave() < 2) return undefined;
-    return { label: this._words.lanes, on: this._host.lanesDrawnIn('grid') };
+    return { label: this._words.lanes, on: this._lanesDrawn };
   }
 
   /**
@@ -712,19 +731,21 @@ export class ModesController {
 
     const single = drawn === 'days' && this._numberOf(drawn) === 1;
     const name = single ? (words.modeDay as string) : this._nameOf(drawn);
-    const label = lanes?.on ? `${name} · ${lanes.label}` : name;
+    // Said whether or not this viewer may switch them.
+    const laned = this._lanesDrawn;
+    const label = laned ? `${name} · ${words.lanes}` : name;
     // The Day List is there in a narrow card's own Weeks, as their list: nothing to widen for.
     const missing = offered.filter((mode) => !drawable.includes(mode) && mode !== 'day_list');
     const low = this._month.modeFits('full_month') === 'height' && layout === 'month';
     const row = modeRow(drawn);
     return {
       label,
-      ...(lanes?.on && { brief: single || drawn === 'day' ? lanes.label : name }),
-      pictogram: (lanes?.on && row.lanes) || row.pictogram,
+      ...(laned && { brief: single || drawn === 'day' ? words.lanes : name }),
+      pictogram: (laned && row.lanes) || row.pictogram,
       form: 'full',
       name: words.modeNow.replace(
         '{mode}',
-        () => `${this._spoken(drawn)}${lanes?.on ? words.separator + lanes.label : ''}`,
+        () => `${this._spoken(drawn)}${laned ? words.separator + words.lanes : ''}`,
       ),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
       alone: Config.resolveToolbar(this._card).viewSwitcher,

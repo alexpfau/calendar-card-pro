@@ -247,8 +247,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A short month grid's busy days end their last to-do's line with "+N", and the card's strings say
   // how many of what it counts have ended (backlog item 775).
   205: ['483beb7c4ccdf782'],
+  // The Day List beside a small month brings words of its own (backlog item 775).
+  206: ['b9b00407af1120a7'],
   // The card's strings name the modes, and the mode menu is a kind of menu (backlog item 763).
-  206: ['96e552b16bb193fb'],
+  207: ['5e18267fd64fe081'],
 };
 
 describe('the kit version', () => {

@@ -8,7 +8,11 @@ type Card = HTMLElement & { readonly updateComplete: Promise<unknown> };
  * A card whose Agenda is List alone, which so leaves nothing to choose beside the date and draws no
  * mode button: for a case about something else in the heading row.
  */
-export const LIST_ALONE = { agenda: { modes: ['list'] } } as Partial<Types.Config>;
+export const LIST_ALONE = {
+  agenda: { modes: ['list'] },
+  // An opened day would offer its lanes.
+  time_grid: { lanes_switch: false },
+} as Partial<Types.Config>;
 
 /** The switcher's entry a view is drawn under, or To-do's. */
 export const entryOf = (view: Types.SwitcherEntry): string =>

@@ -738,12 +738,27 @@ export class PagesController {
    * is due or missing. Home after a calendar changed while the card was away is fetched.
    */
   loadPage(): void {
+    this.dropLoadSoon();
     if (this.pageRequested === null && this._host.homeStale()) {
       this._host.setHomeStale(false);
       this._host.updateEvents('network');
       return;
     }
     this._host.updateEvents('page');
+  }
+
+  private _loadSoon?: ReturnType<typeof setTimeout>;
+
+  /** Loads the page once no press has asked for another number of days for a moment. */
+  loadPageSoon(): void {
+    this.dropLoadSoon();
+    this._loadSoon = setTimeout(() => this.loadPage(), Constants.TIMING.COUNT_LOAD_DELAY);
+  }
+
+  /** Forgets that load: another reads the same configuration, or the card left the page. */
+  dropLoadSoon(): void {
+    clearTimeout(this._loadSoon);
+    this._loadSoon = undefined;
   }
 
   /**

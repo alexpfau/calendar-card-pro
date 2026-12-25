@@ -63,6 +63,7 @@ import * as ColorMix from '../utils/color-mix';
 import * as Dates from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
+import { drawnLength, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as MonthDay from '../utils/month-day';
@@ -163,6 +164,20 @@ export function monthLinesAt(scaleLines?: MonthScaleLines): (scale: number) => n
 }
 
 /** What a narrow month draws besides its weeks. */
+/** The Day List beside a small month's weeks, from the wide line on. */
+export interface MonthBeside {
+  /** Whether it runs through every day the weeks show, each with its name; else the selected one. */
+  readonly days: boolean;
+  /** Hears that a reader scrolled it. */
+  readonly scrolled: (ev: Event) => void;
+  /** What a day the calendar filter emptied says, with the way back. */
+  readonly emptied: (day: Date) => TemplateResult | undefined;
+  /** Turns the page and goes on with the day after its last; none where the card turns no pages. */
+  readonly next?: (day: Date, button: HTMLElement) => void;
+  /** Goes back from the list to the selected day among the weeks. */
+  readonly back: () => void;
+}
+
 export interface MonthNarrow {
   /** The day selected, at local midnight, whose list is drawn under the weeks. */
   readonly selected: Date;
@@ -199,6 +214,8 @@ export interface MonthNarrow {
    * Panel, and a line under them says so.
    */
   readonly short?: boolean;
+  /** The list beside the weeks, or undefined while it is under them. */
+  readonly beside?: MonthBeside;
   /** Whether a tap on a day of those weeks lists it in the Day Panel, which a line then says. */
   readonly tapLists?: boolean;
 }
@@ -283,7 +300,7 @@ const besideHeader = directive(
       if (!rows) {
         if (value === nothing) return nothing;
         rows = [...list.children].find(
-          (child) => !child.classList.contains('month-day-list-header'),
+          (child) => !child.matches('.month-day-list-header, .month-day-list-heading'),
         );
         if (!rows) return nothing;
         besideAnchors.set(list, rows);
@@ -2084,6 +2101,7 @@ function renderNarrowMonth(
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
+  const beside = narrow.beside;
   const hint = narrow.tapLists
     ? TextDirection.inLanguageDirection(
         Localize.getTranslations(language).tapDate,
@@ -2153,12 +2171,13 @@ function renderNarrowMonth(
     </div>`;
   });
 
-  return html`
+  const grid = html`
     <div
       class=${classMap({
         'month-container': true,
         'month-narrow': true,
         'month-short': narrow.short === true,
+        'month-tall': beside !== undefined,
         'with-week-numbers': weekNumbers,
       })}
       role="grid"
@@ -2169,20 +2188,155 @@ function renderNarrowMonth(
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${
-        !narrow.short
-          ? rows
-          : html`<div
-              class="month-weeks"
-              role="rowgroup"
-              ${fadeEdges({ axis: 'y', before: MONTH_WEEK_BEFORE })}
-            >
-              ${rows}
-            </div>`
+        beside !== undefined
+          ? html`<div class="month-weeks" role="rowgroup">${rows}</div>`
+          : !narrow.short
+            ? rows
+            : html`<div
+                class="month-weeks"
+                role="rowgroup"
+                ${fadeEdges({ axis: 'y', before: MONTH_WEEK_BEFORE })}
+              >
+                ${rows}
+              </div>`
       }
     </div>
-    ${!narrow.short ? list() : hint === undefined ? nothing : html`<div class="month-hint" aria-hidden="true"><span>${hint}</span></div>`}
   `;
+  if (beside) {
+    return html`<div class="month-beside">
+      ${grid}
+      <div class="month-side">
+        ${
+          beside.days
+            ? renderMonthDays(
+                rowsStart,
+                page.rows,
+                config,
+                language,
+                narrow,
+                beside,
+                hass,
+                eventsTappable,
+                emptyDays,
+              )
+            : list()
+        }
+      </div>
+      <div class="month-days-status" role="status"></div>
+    </div>`;
+  }
+  return html`${grid}${
+    !narrow.short
+      ? list()
+      : hint === undefined
+        ? nothing
+        : html`<div class="month-hint" aria-hidden="true"><span>${hint}</span></div>`
+  }`;
 }
+
+/**
+ * The Day List beside a small month: every day its weeks show, each under its name, which stays at the
+ * top until the next day's takes its place, and at the end the way on to the day after them.
+ *
+ * @param rowsStart - The first day
+ * @param weeks - The weeks it shows
+ * @param config - Card configuration, resolved for month
+ * @param language - Card language
+ * @param narrow - What the small month draws besides its weeks
+ * @param beside - The list's own part of that
+ * @param hass - Home Assistant instance
+ * @param eventsTappable - Whether an event is a target
+ * @param emptyDays - What may be said of a day without events
+ * @returns The list
+ */
+function renderMonthDays(
+  rowsStart: Date,
+  weeks: number,
+  config: Types.Config,
+  language: string,
+  narrow: MonthNarrow,
+  beside: MonthBeside,
+  hass?: Types.Hass | null,
+  eventsTappable = false,
+  emptyDays: EmptyDays = 'known',
+): TemplateResult {
+  const today = Dates.startOfDay(new Date()).getTime();
+  const count = weeks * 7;
+  const after = Dates.addDays(rowsStart, count);
+  const mark = TextDirection.languageMark(language, hass);
+  return html`<div
+    class="month-days"
+    role="region"
+    aria-label=${Localize.getTranslations(language).dayList}
+    lang=${language}
+    tabindex=${eventsTappable || narrow.dayAdd ? nothing : '0'}
+    @scroll=${beside.scrolled}
+    ${fadeEdges({ axis: 'y', pins: dayNamePin, before: 0 })}
+  >
+    <div class="month-days-run">
+      ${Array.from({ length: count }, (_day, index) => {
+        const day = Dates.addDays(rowsStart, index);
+        const events = narrow.dayLists[index] ?? [];
+        const todos = narrow.dayTodos?.[index];
+        const empty = events.length === 0 && !todoLeaves(todos)?.count(todos);
+        return html`<div class="month-days-day" data-day=${FormatUtils.getLocalDateKey(day)}>
+          ${renderMonthDayList(
+            day,
+            events,
+            config,
+            language,
+            hass,
+            eventsTappable,
+            narrow.weatherForecasts,
+            narrow.dayAdd,
+            Infinity,
+            undefined,
+            false,
+            todos,
+            narrow.todoRows,
+            emptyDays,
+            empty ? beside.emptied(day) : undefined,
+            // The overdue to-dos are today's, and today has its own place here.
+            day.getTime() === today,
+            true,
+          )}
+          <button class="month-days-back" type="button" @click=${beside.back}>
+            ${Localize.getTranslations(language).backToMonth}
+          </button>
+          ${
+            index === count - 1 && beside.next
+              ? html`<button
+                  class="month-day-list-more month-days-next"
+                  type="button"
+                  @pointerdown=${stopCardGesture}
+                  @click=${(ev: MouseEvent) => {
+                    stopCardGesture(ev);
+                    beside.next?.(after, ev.currentTarget as HTMLElement);
+                  }}
+                  .calendarCardDaySlot=${Activation.COVERED}
+                >
+                  ${TextDirection.inLanguageDirection(
+                    Localize.getTranslations(language).nextDay.replace('{day}', () =>
+                      Leaves.dayName(after, language),
+                    ),
+                    mark,
+                  )}<span aria-hidden="true">›</span>
+                </button>`
+              : nothing
+          }
+        </div>`;
+      })}
+    </div>
+  </div>`;
+}
+
+/**
+ * What stays at the top of the days' list: the name of the day being read, whose rule is the edge
+ * there. No fade under it, as a day chosen rests with its first row right under its name.
+ */
+const dayNamePin = (region: HTMLElement) => ({
+  top: region.querySelector<HTMLElement>('.month-day-list-heading')?.offsetHeight ?? 0,
+});
 
 //-----------------------------------------------------------------------------
 // THE DAY LIST
@@ -2550,6 +2704,8 @@ function renderDayTitleFit(
  * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
  * @param emptyDays - What may be said of a day without events
  * @param emptied - What is said in its place where the calendar filter emptied the day
+ * @param overdue - Whether today's overdue entry stands with it
+ * @param headed - Whether the day's name is a heading, as in a list of several days
  * @returns The list
  */
 export function renderMonthDayList(
@@ -2568,6 +2724,8 @@ export function renderMonthDayList(
   todoRows?: MonthDayRows,
   emptyDays: EmptyDays = 'known',
   emptied?: TemplateResult,
+  overdue = true,
+  headed = false,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -2634,7 +2792,7 @@ export function renderMonthDayList(
             </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);
-  const header = dayAdd
+  const named = dayAdd
     ? html`<div
         class="month-day-list-header day-add-button"
         role="button"
@@ -2646,8 +2804,18 @@ export function renderMonthDayList(
         ${dayAdd.name ? html`${alternate}${Leaves.renderOpensMark()}` : alternate}
       </div>`
     : html`<div class="month-day-list-header">${alternate}</div>`;
+  const header = headed
+    ? html`<div
+        class="month-day-list-heading"
+        role="heading"
+        aria-level="3"
+        aria-label=${titles[0]}
+      >
+        ${named}
+      </div>`
+    : named;
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
-  const beside = besideHeader(leaves ? leaves.beside(todos) : nothing);
+  const beside = besideHeader(leaves && overdue ? leaves.beside(todos) : nothing);
   const rowsClasses = dayListClasses(config, todoRows);
   // Among a day's rows a press is a row's or nothing: the gaps between them, and the room under
   // them, where a finger that just missed a row lands, never run the day's tap, nor the card's in
@@ -2799,13 +2967,20 @@ export function monthNarrowGrows(config: Types.Config): boolean {
  *
  * @param config - Card configuration
  * @param form - The form drawn
+ * @param beside - Whether its Day List stands beside its weeks
  * @returns The declarations to write on `ha-card`
  */
 export function monthCardStyle(
   config: Types.Config,
   form: ViewConfig.MonthCardForm,
+  beside = false,
 ): Record<string, string> {
   const { height, max } = ViewConfig.resolveCardSize(config, 'month', form);
+  // A list that scrolls inside the card never makes it taller than the screen, whose height it was
+  // judged by (`MonthController.syncMonthRoom`).
+  if (beside) {
+    return { height: drawnLength(roomHeight({ height, max }, asksForToolbar(config))) };
+  }
   if (form === 'narrow' && monthNarrowGrows(config)) {
     return {
       height: 'auto',

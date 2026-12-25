@@ -351,11 +351,18 @@ export class SwitcherController {
    *
    * @param change - Makes the change
    * @param motion - Which side the body arrives from, whether it fades in where it changes, and
-   *   whether the sidebar was beside it before; and the opened day it leaves, which comes along
+   *   whether the sidebar was beside it before; and the opened day it leaves, which comes along;
+   *   and whether more presses may follow, so what it needs is loaded a moment later
    */
   redraw(
     change: () => void,
-    motion: { side?: SwitchSide; dockWas?: boolean; fade: boolean; day?: Date },
+    motion: {
+      side?: SwitchSide;
+      dockWas?: boolean;
+      fade: boolean;
+      day?: Date;
+      loadsSoon?: boolean;
+    },
   ): void {
     if (this._host.isBeingEdited()) {
       change();
@@ -403,7 +410,8 @@ export class SwitcherController {
       this._pages.pageRequested === page &&
       this._pages.instanceIdForPage(page) !== load
     ) {
-      this._pages.loadPage();
+      if (motion.loadsSoon) this._pages.loadPageSoon();
+      else this._pages.loadPage();
     }
     this._host.requestUpdate();
   }

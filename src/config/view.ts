@@ -4287,6 +4287,18 @@ export function smallMonthConfig(config: Types.Config): Types.Config {
 }
 
 /**
+ * What `month → scroll` says of the Day List beside its weeks: `auto` runs through every day where
+ * the card has the height for it, `on` in a lower one too, and `off` lists one day at a time.
+ *
+ * @param config - Configuration holding the `month:` block, merged or resolved for month
+ * @returns The answer
+ */
+export function monthScroll(config: Types.Config): 'auto' | 'on' | 'off' {
+  const block = blockValues(config, 'month') as { scroll?: unknown } | undefined;
+  return block?.scroll === 'on' || block?.scroll === 'off' ? block.scroll : 'auto';
+}
+
+/**
  * The week rows a month page draws: six for a calendar month, enough for any month, or
  * `month → weeks` from the week holding the start date.
  *

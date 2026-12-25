@@ -6,7 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VIEW_CHOICE_BEFORE_V8, choiceKey, storeBeforeV8 } from './helpers/device-choice';
+import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { MODES } from '../src/config/v8/modes';
 import type { OverlayFrame, OverlayParams } from '../src/rendering/overlay';
 import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -136,6 +138,11 @@ const press = async (card: CardUnderTest, selector: string) => {
   const target = find<HTMLElement>(card, selector);
   if (!target) throw new Error(`Nothing to press at ${selector}`);
   target.click();
+  await settle(card);
+};
+/** Past the moment after which the days a press asked for are loaded. */
+const loaded = async (card: CardUnderTest) => {
+  await new Promise((resolve) => setTimeout(resolve, Constants.TIMING.COUNT_LOAD_DELAY + 20));
   await settle(card);
 };
 const open = (card: CardUnderTest) => press(card, '.mode-button[aria-haspopup]');
@@ -393,8 +400,28 @@ describe('the count', () => {
     const asked = windows.length;
     await press(card, more);
     expect([days(card), label(card)]).toEqual([8, '8 Days']);
-    expect(windows.length).toBeGreaterThan(asked);
-    expect(windows[windows.length - 1]).toContain('end=2026-11-26');
+    await loaded(card);
+    expect(windows.slice(asked)).toEqual(Array(3).fill(windows[asked]));
+    expect(windows[asked]).toBe('start=2026-11-25T00:00:00.000Z&end=2026-11-26T00:00:00.000Z');
+  });
+
+  it('loads a few quick presses once, and only the days it has not', async () => {
+    const card = await mount(
+      config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+      { width: 1400 },
+    );
+    const asked = windows.length;
+    for (let presses = 0; presses < 3; presses += 1) await press(card, more);
+    expect([days(card), label(card), windows.length]).toEqual([10, '10 Days', asked]);
+    await loaded(card);
+    expect(windows.slice(asked)).toEqual(
+      Array(3).fill('start=2026-11-25T00:00:00.000Z&end=2026-11-28T00:00:00.000Z'),
+    );
+    expect(card.shadowRoot!.querySelectorAll('.grid-event')).not.toHaveLength(0);
+    // Back within what is loaded, nothing is asked for.
+    await press(card, fewer);
+    await loaded(card);
+    expect(windows).toHaveLength(asked + 3);
   });
 
   it('stays where fewer fit, says for how many there is room, and comes back', async () => {
@@ -450,6 +477,22 @@ describe('the count', () => {
 });
 
 describe('lanes', () => {
+  it('are named where the author keeps them on, without a switch', async () => {
+    const card = await mount(
+      config({
+        config_version: 8,
+        view: 'time_grid',
+        time_grid: { mode: 'days', lanes: true, lanes_switch: false },
+      }),
+      { width: 1100 },
+    );
+    expect(label(card)).toBe(`${days(card)} Days · Lanes`);
+    expect(button(card)!.getAttribute('aria-label')).toContain(', Lanes');
+    const drawn = [...menu(card).querySelectorAll('.layout-menu-row svg.view-switcher-icon')];
+    expect(drawn[0].querySelectorAll('rect')).toHaveLength(MODES.day.lanes.length);
+    expect(find(card, '.mode-switch')).toBeNull();
+  });
+
   it('switch on and off, together with the button’s word', async () => {
     const raw = config({ view: 'grid', days_to_show: 2 });
     const card = await mount(raw);
@@ -544,7 +587,150 @@ describe('over an opened day', () => {
   });
 });
 
+describe('the first frame', () => {
+  /** Mounts a card laid out at a width, and says what it draws first, before any timer. */
+  async function first(raw: Raw, width: string): Promise<CardUnderTest> {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.localName === 'calendar-card-pro-dev'
+        ? ({ ...real(element, pseudo), width } as CSSStyleDeclaration)
+        : real(element, pseudo),
+    );
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.setConfig(raw);
+    card.hass = hass();
+    document.body.appendChild(card);
+    await card.updateComplete;
+    return card;
+  }
+  const narrow = config({
+    config_version: 8,
+    view: 'agenda',
+    narrow: { view: 'time_grid', mode: 'day', below: 800 },
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('names the layout v7 kept on the device', async () => {
+    const raw = config();
+    const live = await mount(raw);
+    await pick(live, 'day_cards');
+    document.body.replaceChildren();
+    expect(label(await first(raw, '1000px'))).toBe('Day Cards');
+  });
+
+  it('starts where the card is narrow, and where it turns out not to be', async () => {
+    const card = await first(narrow, '540px');
+    expect(label(card)).toBe('Day');
+    // The dashboard settles at another width: that one decides, once.
+    card.fitToWidth(1000);
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
+    card.fitToWidth(540);
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
+  });
+
+  it('is drawn at its width where a hidden card is shown', async () => {
+    const observed: Array<(width: number) => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly told: ResizeObserverCallback) {}
+        observe(target: Element) {
+          if (target.localName !== 'calendar-card-pro-dev') return;
+          observed.push((width) =>
+            this.told([{ target, contentRect: { width } } as ResizeObserverEntry], this as never),
+          );
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const card = await first(narrow, 'auto');
+    expect(label(card)).toBe('List');
+    observed[0](540);
+    await card.updateComplete;
+    expect(label(card)).toBe('Day');
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('what a device keeps', () => {
+  it.each([true, false])(
+    'keeps lanes where they are all there is to switch, %s before',
+    async (on) => {
+      const raw = config({
+        config_version: 8,
+        view: 'time_grid',
+        time_grid: { mode: 'day', modes: ['day'], lanes: on },
+        toolbar: { show: true, view_switcher: false, legend: false, reset: true },
+      });
+      const [was, now] = on ? ['Day · Lanes', 'Day'] : ['Day', 'Day · Lanes'];
+      const card = await mount(raw);
+      expect(label(card)).toBe(was);
+      await press(card, '.mode-switch');
+      document.body.replaceChildren();
+      const again = await mount(raw);
+      expect(label(again)).toBe(now);
+      await press(again, '.reset-button');
+      expect([label(again), stored(raw)]).toEqual([was, undefined]);
+    },
+  );
+
+  it('keeps lanes switched over an opened day, on a card with no other choice', async () => {
+    const raw = config({
+      config_version: 8,
+      view: 'agenda',
+      agenda: { modes: ['list'] },
+      toolbar: { show: true, view_switcher: false },
+    });
+    const openDay = async (card: CardUnderTest) => {
+      (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(new Date());
+      await settle(card);
+    };
+    const card = await mount(raw);
+    await openDay(card);
+    await press(card, '.mode-switch');
+    document.body.replaceChildren();
+    const again = await mount(raw);
+    await openDay(again);
+    expect(label(again)).toBe('Day · Lanes');
+  });
+
+  it('is read and written once a press, and never to draw the menu', async () => {
+    const card = await mount(config({ view: 'grid' }));
+    const calls: string[] = [];
+    const real = localStorage;
+    const told = (name: 'getItem' | 'setItem' | 'removeItem') => (key: string, value: string) => {
+      if (/choice/.test(key)) calls.push(name);
+      return (real[name] as (key: string, value: string) => unknown)(key, value);
+    };
+    vi.stubGlobal('localStorage', {
+      getItem: told('getItem'),
+      setItem: told('setItem'),
+      removeItem: told('removeItem'),
+      key: (at: number) => real.key(at),
+      get length() {
+        return real.length;
+      },
+    });
+    const during = async (act: () => Promise<unknown>) => {
+      calls.length = 0;
+      await act();
+      return calls.join(' ');
+    };
+    expect(await during(() => open(card))).toBe('');
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    expect(await during(() => settle(card))).toBe('');
+    // What is kept, then what the store holds of other cards.
+    const write = 'getItem getItem setItem';
+    expect(await during(() => press(card, fewer))).toBe(write);
+    expect(await during(() => press(card, '.mode-switch'))).toBe(write);
+    expect(await during(() => pick(card, 'day'))).toBe(write);
+    vi.unstubAllGlobals();
+  });
+
   it('reads a layout kept before the menu existed as Agenda’s mode', async () => {
     const raw = config();
     storeBeforeV8(raw, { view: 'column' });

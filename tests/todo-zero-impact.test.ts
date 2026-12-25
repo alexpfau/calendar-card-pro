@@ -290,7 +290,8 @@
  * deep in the source, which moves the whitespace beside a week number. Its weekend dates lose their
  * inline secondary ink, as only another month's days step back, and each day of a trip says which
  * one it is, there and in the Day Panel, where it read "All day". The wide month draws four
- * lines a day here, so no day ends in "+N", and its DOM is what it was. `reconfigured-from-a-list`
+ * lines a day here, so no day ends in "+N", and its DOM is what it was. The Day
+ * List beside the weeks adds two markers around the small month's own list. `reconfigured-from-a-list`
  * takes the fingerprint by hand.
  *
  * The switcher's v8 entries and the mode button (backlog item 763), on purpose, on every card with

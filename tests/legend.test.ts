@@ -1052,6 +1052,7 @@ describe('the hidden calendars a device remembers', () => {
 
   it('are not read for a card without the legend', async () => {
     const config = configFor({
+      ...LIST_ALONE,
       toolbar: { show: true, add_event: false, view_switcher: false, legend: false },
     });
     storeBeforeV8(config, { hidden: [BEN] });
