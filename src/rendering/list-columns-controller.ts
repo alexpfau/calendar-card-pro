@@ -7,10 +7,12 @@
  * any column as in another, so the days are drawn once, measured where they stand, and drawn again
  * only where that puts a day in another place. All of it happens before the browser paints.
  *
- * A card without `agenda.list.columns`, whose viewer has not switched the columns on, has none of
- * this: it makes no controller.
+ * A card without `agenda.list.columns`, whose viewer has not switched the columns on, draws none of
+ * this. Where its menu could offer the switch, all it asks is whether they would fit
+ * (`columns-fit.ts`); any other card makes no controller.
  */
 
+import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
 import type { FadePins } from './edge-fade';
 import { drawnScale, measureEdges } from './edge-fade';
 import {
@@ -20,18 +22,17 @@ import {
   dayRowCount,
   dayRowKey,
 } from './list-columns';
-import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { EventsRoom, GivenUp, hasRoom, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
 import { prefersReducedMotion } from '../utils/media';
-import { scrollBehind } from '../utils/page-scroll';
+import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
-import { WideForm, isWideAt } from '../utils/wide-line';
+import { focusOn, guardPress } from '../utils/press-focus';
+import { isWideAt } from '../utils/wide-line';
 
 /** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
 const PAD = { start: 8, end: 16 } as const;
@@ -42,9 +43,6 @@ const DATE_TOP = 4;
 /** How often a drawing may be measured and drawn again before it stays as it is. */
 const MOST_PASSES = 5;
 
-/** A panel view's height, for a card that wrote none: the screen's under the dashboard's header. */
-const PANEL_HEIGHT = 'calc(100svh - var(--header-height, 56px))';
-
 /** How many widths' rows are remembered: a layout tries three. */
 const MOST_WIDTHS = 6;
 
@@ -53,26 +51,19 @@ const FOCUSABLE = '[tabindex]:not([tabindex^="-"]), button, a[href], input';
 const NEAREST = { block: 'nearest' } as const;
 
 /** What List's columns ask of the card. */
-export interface ListColumnsHost {
+export interface ListColumnsHost extends ColumnsFitHost {
   cardRightToLeft(): boolean;
-  config(): Types.Config;
   dayIsOpen(): boolean;
   /** Whether the filter or a visibility condition keeps all of an entry's events off the card. */
   entryHidden(entry: Types.EntityConfig): boolean;
   effectiveView(): Types.EffectiveView;
   focusedInCard(): Element | null;
   goToPage(start: Date | null): void;
-  holdsSectionsSlot(): boolean;
+  /** Closes the menu beside the date, where it is open, and says whether it was. */
+  closeModeMenu(): boolean;
   isBeingEdited(): boolean;
   isConnected(): boolean;
-  isExpanded(): boolean;
-  /** What this device switched the columns to, or undefined where it follows the card. */
-  listColumnsChoice(): boolean | undefined;
   listLaneMode(): ViewConfig.ListLaneMode | null;
-  /** Whether a dashboard's panel gives the card the screen. */
-  inPanelView(): boolean;
-  /** The calendar's width, a docked sidebar already off it. */
-  calendarPx(): number;
   /** The card's own width. */
   cardPx(): number;
   /** Whether a calendar of the page shown has still to answer. */
@@ -80,9 +71,6 @@ export interface ListColumnsHost {
   pageRequested(): string | null;
   pageShown(): string | null;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
-  renderRoot(): HTMLElement | DocumentFragment;
-  requestUpdate(): void;
-  shadowRoot(): ShadowRoot | null;
   /** Turns the page as a view without columns does. */
   turnWholePage(direction: -1 | 1): void;
 }
@@ -133,13 +121,7 @@ interface PageRead {
 export class ListColumnsController {
   constructor(private readonly _host: ListColumnsHost) {}
 
-  private readonly _form = new WideForm();
-  private readonly _room = new EventsRoom(
-    () => this._host.shadowRoot(),
-    () => this.refit(),
-  );
-  /** What the columns wait for once the list gave them up for want of room. */
-  private readonly _givenUp = new GivenUp();
+  private readonly _fitting = new ColumnsFit(this._host, () => this.refit());
   private _layout: Layout | null = null;
   private _stood = false;
   /** What `draw` last handed the list. */
@@ -183,6 +165,11 @@ export class ListColumnsController {
   private _arrive: Arrival | 'start' | 'end' | null = null;
   /** The row the columns had first as they became one, and how far down the screen it stood. */
   private _left: (RowPlace & { readonly down: number }) | null = null;
+  /**
+   * What the columns had been read by as they became one: the page's opening and the way back, for
+   * as long as the page stays; and whether a viewer switched them off, rather than the size.
+   */
+  private _kept: { opening: RowPlace | null; before: PageRead[]; off: boolean } | null = null;
   /** The day the reader asked for last, as long as nothing was turned since. */
   private _picked: string | null = null;
   /** What had focus as the days were about to move, and whether it was in view. */
@@ -197,32 +184,54 @@ export class ListColumnsController {
   /** The area's width the columns were last laid out in. */
   private _wide = 0;
   private _watch: ResizeObserver | null = null;
+  /** Ends the guard against what a press on the switch still sends (`guardPress`). */
+  private _unguard?: () => void;
+  /** Whether they were on since the card was configured. */
+  private _switchedOn = false;
   private _watched = new Set<Element>();
 
   //---------------------------------------------------------------------------
   // WHETHER THERE ARE COLUMNS
   //---------------------------------------------------------------------------
 
-  /**
-   * The most columns this card draws now: what the author wrote, or no limit where a viewer
-   * switched them on; 1 where they are off.
-   */
+  /** The most columns the author lets this card draw: no limit where no line says, or for `auto`. */
   get most(): number {
-    const written = Columns.columnsLimit(this._host.config().list?.columns);
-    if (written === 1) return 1;
-    return (this._host.listColumnsChoice() ?? written !== undefined) ? (written ?? Infinity) : 1;
+    return this._written ?? Infinity;
   }
 
-  /** Whether List is drawn, without lanes, which keep one column. */
+  private get _written(): number | undefined {
+    return Columns.columnsLimit(this._host.config().list?.columns);
+  }
+
+  /** Whether they are off: the viewer's choice, else the author's line. */
+  private get _off(): boolean {
+    return !(this._host.listColumnsChoice() ?? this._written !== undefined);
+  }
+
+  /** Whether List is drawn, without lanes, which keep one column, and not as Agenda's Summary. */
   private get _isPlainList(): boolean {
     if (this._host.effectiveView() !== 'list') return false;
+    if (ViewConfig.summaryLines(this._host.config()) !== undefined) return false;
     const lanes = this._host.listLaneMode();
     return lanes === null || lanes === 'list';
   }
 
-  /** Whether the list may run in columns where it is wide enough. */
+  /**
+   * Whether the list may run in columns where it is wide enough. One a viewer switched off again
+   * stays, in one column, so that what they read stays where it is.
+   */
   get active(): boolean {
+    return this._possible && (this._written !== undefined || this._switchedOn || !this._off);
+  }
+
+  /** Whether the list drawn could have columns, by the author's word. */
+  private get _possible(): boolean {
     return this._isPlainList && this.most > 1;
+  }
+
+  /** Whether two columns have the room, on or off (`ColumnsFit`). */
+  get fits(): boolean {
+    return this._possible && this._fitting.fits;
   }
 
   /** Whether the columns stand side by side now. */
@@ -233,7 +242,7 @@ export class ListColumnsController {
   /** Whether they do, or did when another view was laid over the list (`opened-day.ts`). */
   get stands(): boolean {
     if (this.active) return this.beside;
-    return this._stood && this.most > 1 && this._host.dayIsOpen();
+    return this._stood && this.most > 1 && !this._off && this._host.dayIsOpen();
   }
 
   /** Whether what is on the page is about to be drawn again, so that nothing is placed on it yet. */
@@ -256,6 +265,7 @@ export class ListColumnsController {
   keepsAt(besidePx: number): boolean {
     return (
       this.most <= 1 ||
+      this._off ||
       ViewConfig.asksForLanes(this._host.config(), 'list') ||
       !isWideAt(this._host.cardPx(), false) ||
       isWideAt(besidePx, false)
@@ -345,15 +355,9 @@ export class ListColumnsController {
   /** The declarations for the card's height where the dashboard's panel gives it the screen. */
   get panelHeight(): string | undefined {
     if (!this.stands || this._host.holdsSectionsSlot()) return undefined;
-    return this._host.inPanelView() && this._size.height === 'auto' ? PANEL_HEIGHT : undefined;
-  }
-
-  /** The card's height and cap while it draws columns. */
-  private get _size(): ViewConfig.CardSize {
-    const config = this._host.config();
-    return this._host.isExpanded()
-      ? ViewConfig.resolveCardSize(config, 'list')
-      : ViewConfig.resolveCompactCardSize(config);
+    return this._host.inPanelView() && columnsSize(this._host).height === 'auto'
+      ? PANEL_HEIGHT
+      : undefined;
   }
 
   /** What the events area keeps clear at its edges while the columns scroll. */
@@ -369,10 +373,16 @@ export class ListColumnsController {
   sync(): void {
     this._passes = this._again ? this._passes + 1 : 0;
     this._again = false;
-    if (!this.active || !this._host.isConnected()) {
+    if (!this._possible || !this._host.isConnected()) {
       this.release();
       return;
     }
+    // Never switched on, all there is to know is whether they would fit.
+    if (!this.active) {
+      this._fitting.judge(false);
+      return;
+    }
+    this._switchedOn ||= !this._off;
     if (!this._fit()) this._settle();
     this._stood = this.beside;
     this._pressAgain();
@@ -380,14 +390,16 @@ export class ListColumnsController {
 
   /** Fits the days again after something changed size without an update: the card, a font, a row. */
   refit(): void {
-    if (!this.active || !this._drawn || !this._host.isConnected()) return;
+    if (!this._possible || !this._host.isConnected()) return;
+    if (!this.active) this._fitting.judge(false);
+    if (!this.active || !this._drawn) return;
     this._passes = 0;
     if (!this._fit()) this._settle();
   }
 
   /** Lets go of what it watches while the to-dos stand in the list's place, which it keeps. */
   rest(): void {
-    this._room.release();
+    this._fitting.release();
     this._watch?.disconnect();
     this._watch = null;
     this._watched.clear();
@@ -399,7 +411,9 @@ export class ListColumnsController {
     // What is drawn there next starts at its start.
     if (this._layout && this._area) this._area.scrollLeft = 0;
     this.rest();
-    this._left = null;
+    this._unguard?.();
+    this._unguard = undefined;
+    this._left = this._kept = null;
     this._settledOn = undefined;
     this._pressed = 0;
     this._layout = null;
@@ -429,43 +443,11 @@ export class ListColumnsController {
     else if (this._layout) this._arrive ??= this._here();
 
     const beside = list.classList.contains('beside');
-    const size = this._size;
-    const panel = this._host.inPanelView() && size.height === 'auto';
-    const given = this._host.holdsSectionsSlot();
-    let room = this._room.read(
-      card,
-      area,
-      given
-        ? null
-        : roomHeight(
-            panel ? { ...size, height: PANEL_HEIGHT } : size,
-            asksForToolbar(this._host.config()),
-          ),
-    );
-    if (room === null) return false;
-    // The area's own height and most (`height`, `max_height`), which size its content. A height of
-    // the card's sets the first aside.
-    const fixed = given || panel || size.height !== 'auto';
-    const { height: own = 'auto' } = ViewConfig.resolveEffectiveConfig(this._host.config(), 'list');
-    const drawn = getComputedStyle(area);
-    const keeps = !fixed && own !== 'auto';
-    if (keeps) room = Math.min(room, computedPx(drawn.height));
-    if (drawn.maxHeight.endsWith('px')) room = Math.min(room, computedPx(drawn.maxHeight));
-
-    const px = this._host.calendarPx();
-    const fits = this._givenUp.settle(
-      hasRoom(room, beside),
-      beside,
-      room,
-      [this._host.config(), px, this._host.isExpanded()],
-      '',
-    );
-    this._form.fit(px, undefined, fits);
-    if (this._form.narrow) {
-      this._form.seen(list);
+    if (!this._fitting.judge(beside)) return false;
+    if (!this._fitting.fits || this._off) {
       const left = this._layout && this._down(list);
       if (this._width !== null) {
-        list.style.width = list.style.height = '';
+        list.style.width = list.style.height = list.style.marginInlineEnd = '';
         this._setWidth(list, null);
       }
       if (!this._layout) return false;
@@ -476,19 +458,30 @@ export class ListColumnsController {
         this._arrive = left;
       }
       this._hold(list);
+      this._kept = { opening: this._opening, before: this._before, off: this._off };
       this._layout = this._opening = null;
       this._before = [];
       return this._redraw();
     }
 
-    if (!this._layout) this._arrive ??= this._comesBack(list, area);
+    const { roomPx: room, fixed: fills } = this._fitting.taken!;
+    if (!this._layout) {
+      const to = (this._arrive ??= this._comesBack(list, area));
+      const kept = this._kept;
+      this._kept = null;
+      // Back where they were read, on the page as it was opened there.
+      if (kept && (to === null || to === this._left)) {
+        this._before = kept.before;
+        this._opening = kept.opening;
+        if (kept.opening) return this._redraw();
+      }
+    }
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
     const worked = this._work(list, { width: wide, ...PAD }, room);
     // Rows that read a little differently in every place would have the days move for ever: they
     // stay as they are drawn.
     const stays = this._passes >= MOST_PASSES && !this._same(worked) && this._layout;
     const layout = stays && this._same(stays) ? stays : worked;
-    const fills = fixed || keeps;
     const height = fills ? room : Math.min(room, Math.ceil(layout.plan.height) + 1);
     this._write(list, layout, wide, height);
     this._wide = area.clientWidth;
@@ -592,6 +585,11 @@ export class ListColumnsController {
     const today = this._drawn!.days.findIndex((day) => dayKey(day) === todayKey());
     this._setWidth(list, width);
     put(list, 'width', `${wide + scrolled}px`);
+    // Of one width to whatever lays the card out, however many columns there are: where CSS from
+    // outside puts the header beside the days, the area would else take its width from here. A little
+    // less than the card's, so that it reaches no further than the area and adds nothing to scroll.
+    const counted = this._host.calendarPx() - 2 * (PAD.start + PAD.end);
+    put(list, 'margin-inline-end', `${counted - wide - scrolled}px`);
     put(list, 'height', `${height}px`);
     for (const foot of list.querySelectorAll<HTMLElement>(':scope > .list-foot')) {
       const at = PAD.start + Number(foot.dataset.column) * (width + Columns.COLUMN_GAP);
@@ -736,14 +734,13 @@ export class ListColumnsController {
   }
 
   /**
-   * Hears of anything drawn that changes size by itself, a font or a picture arriving late, and of
-   * the area, which a title that wraps leaves lower on a card of one height.
+   * Hears of anything drawn that changes size by itself, a font or a picture arriving late. The
+   * area's own size `ColumnsFit` hears of.
    */
   private _observe(list: HTMLElement): void {
     if (typeof ResizeObserver === 'undefined') return;
     const watch = (this._watch ??= new ResizeObserver(() => this.refit()));
     const now = new Set<Element>(list.querySelectorAll(':scope > .list-part'));
-    now.add(list.parentElement!);
     for (const each of this._watched) if (!now.has(each)) watch.unobserve(each);
     for (const each of now) if (!this._watched.has(each)) watch.observe(each);
     this._watched = now;
@@ -784,7 +781,8 @@ export class ListColumnsController {
     const left = this._left;
     const at = left && this._find(list, left)?.row.getBoundingClientRect();
     if (at && at.bottom > top && at.top < bottom) return left;
-    if (list.getBoundingClientRect().top >= top) return null;
+    // Scrolled back to the toolbar, as it takes to switch them on again.
+    if (list.getBoundingClientRect().top >= top) return this._kept?.off ? left : null;
     for (const row of list.querySelectorAll('.day-table tr:not(.event-gap-row)')) {
       if (row.getBoundingClientRect().top < top) continue;
       const place = this._placeOf(list, row);
@@ -866,7 +864,7 @@ export class ListColumnsController {
       const found = this._find(list, arrive);
       if (this._layout) this._scrollTo(found?.column ?? 0, false);
       if (found && typeof arrive.down === 'number') {
-        scrollBehind(found.row, found.row.getBoundingClientRect().top - arrive.down);
+        this._scrollPage(found.row, found.row.getBoundingClientRect().top - arrive.down);
       } else if (arrive.down === 'card') area.closest('ha-card')?.scrollIntoView?.(NEAREST);
       else if (found && !this._layout) found.row.scrollIntoView?.(NEAREST);
     }
@@ -881,6 +879,23 @@ export class ListColumnsController {
     if (focus?.seen) this._show(list, focus, false);
     this._read(area);
     measureEdges(area);
+  }
+
+  /**
+   * Scrolls what the list scrolls with to have a row where it stood. Where that is the page, a menu
+   * open on the card would go along and leave a page nobody can press, so it closes first, and focus
+   * goes to what is being read.
+   */
+  private _scrollPage(row: Element, by: number): void {
+    if (Math.abs(by) < 1) return;
+    const closed = verticalScrollerOf(row) !== this._area && this._host.closeModeMenu();
+    scrollBehind(row, by);
+    if (!closed) return;
+    // A second tap meant for the switch would land on whatever came up under it.
+    this._unguard?.();
+    this._unguard = guardPress(this._host.renderRoot());
+    // The row itself where nothing in it can be pressed.
+    focusOn((focusables(row)[0] ?? row) as HTMLElement);
   }
 
   /** Listens to the events area drawn now, or to none. */
@@ -1094,7 +1109,7 @@ export class ListColumnsController {
     this._turnedElsewhere();
     this._before = [];
     this._pressed = 0;
-    this._opening = null;
+    this._opening = this._kept = null;
     this._picked = day;
     this._arrive = { day, row: 0 };
     this._host.requestUpdate();
@@ -1126,7 +1141,7 @@ export class ListColumnsController {
     if (page === this._page && config === this._pagesOf) return;
     this._page = page;
     this._pagesOf = config;
-    this._opening = this._left = this._picked = null;
+    this._opening = this._left = this._picked = this._kept = null;
     this._before = [];
     this._pressed = 0;
     this._arrive = 'start';

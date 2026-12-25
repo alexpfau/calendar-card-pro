@@ -120,6 +120,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'event_type.aliases': { field: 'event_type', scope: 'card', queries: ['all-day events'] },
   'lanes.aliases': { field: 'lanes', scope: 'card', queries: ['column per person', 'swimlanes'] },
+  'list.columns.aliases': {
+    field: 'columns',
+    scope: 'card',
+    queries: ['two columns', 'multiple columns'],
+  },
   'minute_step.aliases': {
     field: 'minute_step',
     scope: 'card',

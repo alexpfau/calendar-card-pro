@@ -265,8 +265,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   212: ['421c37d84d269464'],
   // The card says when the page the calendar was asked for is loaded (backlog item 938).
   213: ['a5994a43ab7c30b5'],
+  // The strings name the menu's switch for List's columns (backlog item 768).
+  214: ['425408d5b925b297'],
   // An event over several days stands once in Agenda's Summary, and says where (backlog item 769).
-  214: ['117aacd75b5de3b5'],
+  215: ['aeb7eaedc85fec6b'],
 };
 
 describe('the kit version', () => {

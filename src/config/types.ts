@@ -2842,6 +2842,8 @@ export interface Translations {
   lineDayList: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
+  /** The menu's switch for List's days in columns. */
+  listColumns: string;
   /** Before the number of days in the menu, and the button that goes back to the author's. */
   days: string;
   auto: string;

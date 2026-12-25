@@ -173,6 +173,7 @@ import { isScrollPauseOnlyMutation, observeTypographyAncestors } from './utils/t
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import { isWideAt } from './utils/wide-line';
 import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
 
@@ -1998,7 +1999,8 @@ class CalendarCardPro extends LitElement {
       columnsToDay: (day) => this._listColumns?.toDay(day),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
-      listColumnsChoice: () => undefined,
+      listColumnsChoice: () => this._modes.columnsPicked,
+      listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
@@ -2013,6 +2015,11 @@ class CalendarCardPro extends LitElement {
       measureArea: () => this._scroll.measureArea(),
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
+      closeModeMenu: () => {
+        const open = Menu.hasOpenMenu(this.renderRoot, 'mode');
+        if (open) Menu.closeMenus(this.renderRoot, 'mode');
+        return open;
+      },
       modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
       noteView: (view, mode) => this._modes.noteView(view, mode),
@@ -5086,7 +5093,9 @@ class CalendarCardPro extends LitElement {
     // The guard's fold holds at the width it was recorded at, and only there.
     if (widthPx !== this._toolbarWidthPx) this._startFoldGuard = null;
     this._toolbarWidthPx = widthPx;
-    if ((crossed || replanned || outgrew) && Config.resolveToolbar(this.config).show) {
+    const unlaid = this._headerUnlaid;
+    this._headerUnlaid = false;
+    if ((crossed || replanned || outgrew || unlaid) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
     }
   }
@@ -7308,10 +7317,26 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Has List's days run in columns where the configuration drawn asks for them. */
-  private _runListColumns(): void {
-    if ((columnsLimit(this.config.list?.columns) ?? 1) <= 1) return;
+  /**
+   * Has List's days run in columns where the configuration drawn asks for them, or where this viewer
+   * may: a menu that could offer them has to hear when they would fit. What a viewer may is known
+   * once the card draws.
+   */
+  private _runListColumns(drawing = false): void {
+    const written = columnsLimit(this.config.list?.columns);
+    if ((written ?? 1) <= 1 && !(drawing && this._modes.mayPickColumns)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
+  }
+
+  /** Whether List, as it is or once picked, has room for its days in columns. */
+  private get _listColumnsFit(): boolean {
+    const lanes =
+      this.effectiveView === 'list'
+        ? (this._lanes.listLaneMode ?? 'list') !== 'list'
+        : ViewConfig.asksForLanes(this.config, 'list');
+    if (lanes) return false;
+    if (this.effectiveView !== 'list') return isWideAt(this._layoutWidth(this.offsetWidth), false);
+    return this._listColumns?.fits ?? false;
   }
 
   /** The declarations a view writes for the card's own height. */
@@ -7789,7 +7814,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     // The last gesture's click has had its chance, whatever this press lands on: an opened day may
-    // have kept that click to itself (`opened-day.ts` › `guardPress`).
+    // have kept that click to itself (`press-focus.ts` › `guardPress`).
     if (this._activePointerId === null) this._derivedClick = null;
     // A press on a link in an event's row is the link's: the browser follows it, so it is no
     // tap or hold on anything of the card's, and arms only for a swipe, which a finger may
@@ -10729,6 +10754,7 @@ class CalendarCardPro extends LitElement {
     dayAdd: Activation.DayAddButtons | undefined,
     headingMonth: () => Date | undefined,
   ): TemplateResult {
+    this._runListColumns(true);
     const draw = this._listColumns?.draw(days);
     if (draw) {
       return renderListColumns(draw, {
@@ -11649,6 +11675,15 @@ class CalendarCardPro extends LitElement {
     return this._calendarBodyWidth(this._toolbarWidthPx) < fit.fullFromPx;
   }
 
+  /**
+   * Whether the header was last drawn before it was laid out: the card had its width, and its
+   * `ha-card`, which lays out what it holds only once it has drawn itself, had not. What an update
+   * measures of the header (the date, the chips, the words) is not there then, and a card at full
+   * size whose events are at hand draws no second time. The next width delivered, the same or not,
+   * comes after that layout and draws again.
+   */
+  private _headerUnlaid = false;
+
   /** What the mode button says, which its width and so the date's room follow. */
   private _modeWord = '';
 
@@ -11723,6 +11758,7 @@ class CalendarCardPro extends LitElement {
     const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
     const headingWidth = this._calendarBodyWidth(widthOf(this));
     const full = widthOf(probe);
+    this._headerUnlaid = headingWidth > 0 && rowBox.width <= 0;
     const monthBox = month.getBoundingClientRect();
     const blockBox = (
       month.closest<HTMLElement>('.toolbar-identity') ?? month
