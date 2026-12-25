@@ -406,20 +406,37 @@ describe('the count', () => {
     );
   });
 
-  it('loads once for a few quick presses, for the last number', async () => {
-    const card = await mount(
-      config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
-      { width: 1400 },
-    );
-    const asked = windows.length;
-    for (let presses = 0; presses < 3; presses += 1) await press(card, more);
-    expect([days(card), label(card), windows.length]).toEqual([10, '10 Days', asked]);
-    await loaded(card);
-    expect(windows.slice(asked)).toEqual(
-      Array(3).fill('start=2026-11-18T00:00:00.000Z&end=2026-11-28T00:00:00.000Z'),
-    );
-    expect(card.shadowRoot!.querySelectorAll('.grid-event')).not.toHaveLength(0);
-  });
+  it.each([0, 400])(
+    'loads once for a few quick presses, for the last number, where a draw takes %s ms',
+    async (draw) => {
+      const card = await mount(
+        config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+        { width: 1400 },
+      );
+      const asked = windows.length;
+      vi.useFakeTimers({ now: NOW });
+      if (draw > 0) {
+        const slow = card as unknown as { scheduleUpdate(): unknown };
+        const real = slow.scheduleUpdate.bind(card);
+        slow.scheduleUpdate = async () => {
+          await new Promise((resolve) => setTimeout(resolve, draw));
+          return real();
+        };
+      }
+      // A press counts from when it is drawn, so a slow tablet has as long for the next as a fast one.
+      const last = Constants.TIMING.COUNT_LOAD_DELAY - 1;
+      for (let presses = 0; presses < 3; presses += 1) {
+        find(card, more)!.click();
+        await vi.advanceTimersByTimeAsync(draw + last);
+      }
+      expect([days(card), label(card), windows.length]).toEqual([10, '10 Days', asked]);
+      await vi.advanceTimersByTimeAsync(1 + draw * 2);
+      expect(windows.slice(asked)).toEqual(
+        Array(3).fill('start=2026-11-18T00:00:00.000Z&end=2026-11-28T00:00:00.000Z'),
+      );
+      expect(card.shadowRoot!.querySelectorAll('.grid-event')).not.toHaveLength(0);
+    },
+  );
 
   it.each([1, 2])('forgets an event deleted while fewer days showed, %s more later', async (by) => {
     const card = await mount(
