@@ -121,11 +121,39 @@ describe('a day on its lines', () => {
     expect(drawn(day, { keep: [2], lines: 2 })).toEqual(['0', '2=160 +']);
   });
 
-  it('gives what runs for weeks a place after everything else, and its own in the day’s order', () => {
-    const day = [snippet(200, 100), snippet(60, 40), snippet(60, 40)];
-    expect(drawn(day, { last: [0], line: 170 })).toEqual(['1 +']);
-    expect(drawn(day, { last: [0], line: 1000 })).toEqual(['0 1 2']);
-    expect(drawn([day[0]], { last: [0], line: 170 })).toHaveLength(1);
+  it.each<readonly [string, Partial<DayRoom>, string[]]>([
+    // 100 and 100 whole, and 70 of the last one's title.
+    ['cuts it alone beside the others', { line: 330 }, ['0 1 2=70']],
+    // At its least it needs 320 with them, so it is counted.
+    ['leaves it out before it cuts another', { line: 270 }, ['0 1 +']],
+    ['gives it a line of its own', { line: 270, lines: 2 }, ['0 1', '2']],
+    ['never moves another onto two lines for it', { line: 150, lines: 2 }, ['0', '1 +']],
+    [
+      'takes it for one of the day’s own once it has the focus',
+      { line: 270, keep: [2] },
+      ['0 2=80 +'],
+    ],
+  ])('with what runs for weeks: %s', (_what, over, lines) => {
+    const day = [snippet(60, 40), snippet(60, 40), snippet(200, 40)];
+    expect(drawn(day, { last: [2], ...over })).toEqual(lines);
+  });
+
+  it('takes nothing off a title for what runs for weeks, on its line or another', () => {
+    const two = [snippet(120), snippet(100)];
+    expect(drawn(two, { line: 290 })).toEqual(['0=100 1']);
+    expect(drawn(two, { line: 290, last: [1] })).toEqual(['0 1=80']);
+    // Two of a day keep a line each, though a third would have one if they shared.
+    const three = [snippet(100), snippet(100), snippet(190)];
+    expect(drawn(three, { line: 250, lines: 2, last: [2] })).toEqual(['0', '1 +']);
+    // With the focus it is one of the day's own.
+    const held = { line: 290, last: [1], keep: [1] };
+    expect(drawn([snippet(120), snippet(200)], held)).toEqual(['0=100 1=100']);
+  });
+
+  it('shares a day of nothing but what runs for weeks as any other', () => {
+    const day = [snippet(100, 20), snippet(100, 20)];
+    expect(drawn(day, { last: [0, 1], line: 210 })).toEqual(drawn(day, { line: 210 }));
+    expect(drawn(day, { last: [0, 1], line: 210 })).toEqual(['0=80 1=80']);
   });
 
   it('never draws fewer snippets on more room, nor one past its line', () => {

@@ -401,6 +401,12 @@ describe('a Summary’s days', () => {
     expect(all(without, '.summary-date .month')).toEqual([]);
   });
 
+  it('name no month where the card shows none', async () => {
+    const card = await mount({ show_month: false });
+    expect(all(card, '.names-month, .summary-date .month')).toEqual([]);
+    expect(all(card, '.summary-date')[0].dataset.months).toBe('');
+  });
+
   it('keep room before every number for what marks today', async () => {
     const kept = (card: Card) => all(card, '.summary-date.keeps-indicator').length;
     const dotted = await mount({ today_indicator: 'dot' });
@@ -702,6 +708,22 @@ describe('a Summary’s snippets', () => {
     await resize(card, 180);
     expect(drawn(card, day)[0]).toBe(first);
     expect(drawn(card, day)).toHaveLength(entries.length);
+  });
+
+  it('put school holidays behind the rest of the day, and cut nothing else for them', async () => {
+    const card = await mount(
+      {},
+      [HOLIDAYS, PIANO],
+      [pushed('p1', 'Water the plants', { due: '2026-12-10' })],
+    );
+    await resize(card, 600);
+    const day = ['AWater the plants', 'A 16:00 Piano', 'A Holidays Day 4 of 11'];
+    expect(drawn(card, 10)).toEqual(day);
+    // The two take 348px with "+N", and all three 484.
+    await resize(card, 470);
+    expect(drawn(card, 10)).toEqual([...day.slice(0, 2), '+1']);
+    const titles = [...lineOf(card, 10).querySelectorAll<HTMLElement>('.month-line-title')];
+    expect(titles.map(({ style }) => style.maxWidth)).toEqual(['', '', '']);
   });
 
   it('keep the day’s order whoever gets a place first', async () => {

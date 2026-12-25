@@ -240,7 +240,7 @@ export function summaryDates(
   const dates = days.map(({ timestamp }) => new Date(timestamp));
   const named = dates.map((date) => {
     const month = monthOf(date);
-    const opens = month !== before;
+    const opens = config.show_month && month !== before;
     before = month;
     return opens;
   });
@@ -301,7 +301,7 @@ function isBirthday(event: Types.CalendarEventData, hass?: Types.Hass | null): b
   );
 }
 
-/** Which of a day's events get a place before the rest, and which only after it. */
+/** Which of a day's events get a place before the rest, and which only what the rest leaves. */
 export interface SummaryOrder {
   /** Their places among the day's events, the one that keeps the only place there is first. */
   readonly first: ReadonlyArray<number>;
@@ -312,15 +312,26 @@ export interface SummaryOrder {
 const WEEK = 7;
 
 /**
+ * Whether a day is one of an event a full day or longer, and how many days that runs. The day it
+ * begins at a time of day is none: someone leaves then, which is an appointment like another.
+ */
+function tripDays(event: Types.CalendarEventData): number | undefined {
+  const source = event._sourceStart ?? event.start;
+  const at = ({ dateTime }: Types.CalendarEventData['start']) =>
+    dateTime && Zone.parse(dateTime).getTime();
+  const begins = event.start.dateTime !== undefined && at(event.start) === at(source);
+  return begins ? undefined : FormatUtils.fullDaySpan(source, event._sourceEnd ?? event.end)?.days;
+}
+
+/** Whether an event runs for more than a week, as school holidays do. */
+const runsLong = (event: Types.CalendarEventData) => (tripDays(event) ?? 0) > WEEK;
+
+/**
  * Who gets a place where a day's lines can't hold everything: a birthday, then the appointment that
  * is on or comes next, then the day's other events and to-dos in their order, which begins with its
- * trips and the bins, and last what runs for more than a week. So neither the bins nor the school
- * holidays hide the day's only appointment.
+ * trips and the bins. What runs for more than a week takes room those leave.
  *
- * A trip is an appointment on the day it begins at a time of day, when someone leaves, and a trip
- * from then on, the day it ends included.
- *
- * @param events - The day's events
+ * @param events - The day's events as they are drawn, those of more than a week last
  * @param hass - Home Assistant, whose registry names Google's Birthdays calendar
  * @returns The order
  */
@@ -328,25 +339,19 @@ export function placesOf(
   events: ReadonlyArray<Types.CalendarEventData>,
   hass?: Types.Hass | null,
 ): SummaryOrder {
-  const last: number[] = [];
   let next = -1;
   let starts = Infinity;
-  const timeOf = ({ dateTime }: Types.CalendarEventData['start']) =>
-    dateTime ? Zone.parse(dateTime).getTime() : undefined;
   events.forEach((event, at) => {
-    const start = timeOf(event.start);
-    const source = event._sourceStart ?? event.start;
-    const span = FormatUtils.fullDaySpan(source, event._sourceEnd ?? event.end);
-    const begins = start !== undefined && start === timeOf(source);
-    if (span && !begins) {
-      if (span.days > WEEK) last.push(at);
-      return;
-    }
-    if (start === undefined || Presentation.isEventPast(event)) return;
+    const { dateTime } = event.start;
+    if (!dateTime || tripDays(event) !== undefined || Presentation.isEventPast(event)) return;
+    const start = Zone.parse(dateTime).getTime();
     if (start < starts) [next, starts] = [at, start];
   });
   const birthday = events.findIndex((event) => isBirthday(event, hass));
-  return { first: [birthday, next].filter((at) => at >= 0), last };
+  return {
+    first: [birthday, next].filter((at) => at >= 0),
+    last: events.flatMap((event, at) => (runsLong(event) ? [at] : [])),
+  };
 }
 
 /** What a snippet's name says, in the order it shows it, each part isolated for direction. */
@@ -416,8 +421,11 @@ export function renderSummaryCell(
 ): TemplateResult {
   const beyond = summary.beyond(day);
   // A day whose events have all ended says so in place of "No events".
-  const events =
-    beyond.count > 0 ? day.events.filter((event) => !event._isEmptyDay) : [...day.events];
+  const own = beyond.count > 0 ? day.events.filter((event) => !event._isEmptyDay) : day.events;
+  // School holidays behind what is only on this day, its to-dos included.
+  const short = own.filter((event) => !runsLong(event));
+  const long = own.filter(runsLong);
+  const events = [...short, ...long];
   const leaves = todoLeaves(day.todos);
   const dayLabelId = Activation.dayLabelId(day.timestamp);
   const snippet = (index: number) =>
@@ -436,13 +444,13 @@ export function renderSummaryCell(
       ${
         leaves
           ? leaves.summary(day.todos, {
-              events,
+              events: short,
               showLabels: config.show_labels !== false,
               scaled: TextScale.scalerFor(config),
               event: snippet,
             })
-          : repeat(events, keyOf, (_event, index) => snippet(index))
-      }<button
+          : repeat(short, keyOf, (_event, index) => snippet(index))
+      }${repeat(long, keyOf, (_event, index) => snippet(short.length + index))}<button
         class="summary-more"
         type="button"
         hidden
