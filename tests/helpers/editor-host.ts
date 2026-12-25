@@ -2523,6 +2523,8 @@ function nextRender(): Promise<void> {
 
 /** What each editor `mountEditor` mounted has reported, oldest first. */
 const reports = new WeakMap<EditorElement, Array<Record<string, unknown>>>();
+/** The same, by page. */
+const pageReports = new WeakMap<EditorElement, Array<Record<string, unknown>>>();
 
 // An editor left open can still be waiting to look for its preview (`_syncPick`), and Node's timers
 // outlive the DOM globals happy-dom removes once a file ends; closing it first cancels the wait, as
@@ -2594,6 +2596,31 @@ export function reportsOf(editor: EditorElement): Array<Record<string, unknown>>
     throw new Error('reportsOf reads what an editor reported since mountEditor mounted it.');
   }
   return reported;
+}
+
+/**
+ * {@link reportsOf}, with each configuration's layouts as the pages hold them ({@link pagesOf}).
+ *
+ * @param editor - An editor `mountEditor` mounted
+ * @returns The reports, the list itself
+ */
+export function pageReportsOf(editor: EditorElement): Array<Record<string, unknown>> {
+  const reported = pageReports.get(editor);
+  if (reported === undefined) {
+    throw new Error('pageReportsOf reads what an editor reported since mountEditor mounted it.');
+  }
+  return reported;
+}
+
+/**
+ * {@link lastConfig}, with its layouts as the pages hold them ({@link pagesOf}).
+ *
+ * @param editor - An editor `mountEditor` mounted
+ * @returns The configuration, or undefined while it has reported none
+ */
+export function lastPages(editor: EditorElement): Record<string, unknown> | undefined {
+  const reported = pageReportsOf(editor);
+  return reported[reported.length - 1];
 }
 
 /**
@@ -2680,11 +2707,13 @@ export async function mountEditor(
   }
   const editor = document.createElement(HOST_TAG) as MountedEditor;
   const reported: Array<Record<string, unknown>> = [];
+  const byPage: Array<Record<string, unknown>> = [];
   reports.set(editor, reported);
+  pageReports.set(editor, byPage);
   editor.addEventListener('config-changed', (event) => {
-    reported.push(
-      structuredClone((event as CustomEvent<{ config: Record<string, unknown> }>).detail.config),
-    );
+    const { config } = (event as CustomEvent<{ config: Record<string, unknown> }>).detail;
+    reported.push(structuredClone(config));
+    byPage.push(pagesOf(structuredClone(config))!);
   });
   editor.hass = (options.hass ?? fakeHass()) as Types.Hass;
   editor.setConfig(config);
@@ -2735,6 +2764,44 @@ export function storedLists(
   options: { readonly keepAvatar?: boolean } = {},
 ): unknown[] {
   return flatItems(config, 'todo_lists', options.keepAvatar === true);
+}
+
+/**
+ * A configuration the editor reported with its layouts as the pages hold them: a block per view, the
+ * layout it opens in and the switcher's list by the views' names, on the card and in `overlay`
+ * (`rendering/editor/layout-lines.ts` › `toViews`), so a test about a page reads the page's own
+ * lines. Where the YAML holds them is `editor-layout-pages.test.ts`'s to pin.
+ *
+ * @param config - The configuration as reported
+ * @returns It, by page
+ */
+export function pagesOf(
+  config: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (config === undefined) return undefined;
+  const pages = { ...toWorking(config) };
+  delete pages._layouts;
+  if (Helpers.isConfigBlock(pages.overlay)) {
+    const overlay = { ...pages.overlay };
+    delete overlay._layouts;
+    pages.overlay = overlay;
+  }
+  for (const key of ['profiles', 'entities', 'todo_lists', 'identities']) {
+    if (config[key] === undefined) delete pages[key];
+    else pages[key] = config[key];
+  }
+  return pages;
+}
+
+/**
+ * The YAML a card holding a configuration would be saved with, for a test that builds one merged
+ * with the card's defaults, which nobody writes out.
+ *
+ * @param config - The configuration as the editor holds it
+ * @returns The YAML
+ */
+export function savedAs(config: object): Record<string, unknown> {
+  return toNested(Value.toStoredConfig(config as Types.Config));
 }
 
 function flatItems(

@@ -9,10 +9,10 @@ import {
   changeField,
   editLayout,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
-  reportsOf,
+  pageReportsOf as reportsOf,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -177,33 +177,10 @@ describe('a card written before v6', () => {
   };
   const LAYOUT = { position: 'both', event: { show_conditions: false } };
 
-  it('is converted when it opens, with a receipt that names what changed', async () => {
+  it('opens as each layout drew it, and is written per layout with the first change', async () => {
     const editor = await mountEditor(BEFORE);
-
-    expect(reportsOf(editor)).toEqual([
-      {
-        ...CARD,
-        weather_entity: 'weather.home',
-        list: { weather: LAYOUT },
-        column: { weather: LAYOUT },
-        time_grid: { weather: LAYOUT },
-      },
-    ]);
-    expect(receipt(editor)).toBe(
-      'Upgraded. Weather is now set per layout: List, Columns and Grid keep what the card ' +
-        'showed, and Month is off. Lines the card ignored are gone: month.weather. Undo',
-    );
-  });
-
-  it('comes back as written on Undo, and is converted again by the next write', async () => {
-    const editor = await mountEditor(BEFORE);
-    editor
-      .shadowRoot!.querySelector<HTMLButtonElement>(
-        '[data-upgrade-receipt] [data-focus="status-undo"]',
-      )!
-      .click();
-    await editor.updateComplete;
-    expect(lastConfig(editor)).toEqual(BEFORE);
+    expect(reportsOf(editor)).toEqual([]);
+    expect(receipt(editor)).toBeUndefined();
 
     await changeField(editor, 'card:title', 'Family');
     expect(lastConfig(editor)).toEqual({
@@ -216,54 +193,30 @@ describe('a card written before v6', () => {
     });
   });
 
-  it('is left alone on opening where it names no entity, and kept per layout by the first write', async () => {
+  it('goes with the first change where no entity is named anywhere, as it drew nothing', async () => {
     const weather = { position: 'event', event: { show_conditions: false, font_size: '20px' } };
     const editor = await mountEditor({ ...CARD, weather });
     expect(reportsOf(editor)).toEqual([]);
-    expect(receipt(editor)).toBeUndefined();
 
     await changeField(editor, 'card:title', 'Family');
-    expect(lastConfig(editor)).toEqual({
-      ...CARD,
-      title: 'Family',
-      list: { weather },
-      column: { weather },
-      time_grid: { weather },
-    });
+    expect(lastConfig(editor)).toEqual({ ...CARD, title: 'Family' });
   });
 
-  it('takes weather_entity as the entity of a block that names none, and says which layouts', async () => {
+  it('leaves a block that names no entity out beside weather_entity, as it drew nothing', async () => {
     const editor = await mountEditor({
       ...CARD,
       weather_entity: 'weather.home',
       weather: { position: 'event' },
       list: { weather: { position: 'date' } },
-    });
-    expect(lastConfig(editor)).toEqual({
-      ...CARD,
-      weather_entity: 'weather.home',
-      list: { weather: { position: 'date' } },
-      column: { weather: { position: 'event' } },
-      time_grid: { weather: { position: 'event' } },
-    });
-    // Columns and Grid show what they did not before, and Month is not mentioned.
-    expect(receipt(editor)).toBe(
-      'Upgraded. Weather is now set per layout: the top-level weather options now apply to ' +
-        'Columns and Grid. Undo',
-    );
-  });
-
-  it('says nothing of Month when it keeps its own weather beside weather_entity', async () => {
-    const editor = await mountEditor({
-      ...CARD,
-      weather_entity: 'weather.home',
-      weather: { position: 'date' },
       month: { weather: { position: 'event' } },
     });
-    expect(lastConfig(editor)).toMatchObject({ month: { weather: { position: 'event' } } });
-    expect(receipt(editor)).toBe(
-      'Upgraded. Weather is now set per layout: the top-level weather options now apply to ' +
-        'List, Columns, and Grid. Undo',
-    );
+    await changeField(editor, 'card:title', 'Family');
+    expect(lastConfig(editor)).toEqual({
+      ...CARD,
+      title: 'Family',
+      weather_entity: 'weather.home',
+      list: { weather: { position: 'date' } },
+      month: { weather: { position: 'event' } },
+    });
   });
 });

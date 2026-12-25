@@ -4,9 +4,8 @@
  * Each case resets through `reset.ts` and then stores the result as the editor does,
  * `value.ts` › `toStoredConfig` with the authored root keys and the YAML as it was, so what is
  * asserted is the line leaving the YAML, not the merged configuration losing a key it would get
- * back. The authored root keys, the Grid reset keys and the held text are asserted beside it,
- * because a reset that moves only one of them is the defect: an authored default the next edit
- * writes back, or a root value copied over Grid's default on the next switch to Grid.
+ * back. The authored root keys and the held text are asserted beside it, because a reset that moves
+ * only one of them is the defect: an authored default the next edit writes back.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -19,7 +18,7 @@ import {
   schemaCtx,
 } from '../src/rendering/editor/field-index';
 import { type ResetTarget, reset } from '../src/rendering/editor/reset';
-import { reconcileTimeGridValues, toStoredConfig } from '../src/rendering/editor/value';
+import { toStoredConfig } from '../src/rendering/editor/value';
 import type { EditorWorkspace } from '../src/rendering/editor/workspace';
 import type { WriteState } from '../src/rendering/editor/write-frames';
 
@@ -27,12 +26,12 @@ import type { WriteState } from '../src/rendering/editor/write-frames';
  * The editor's write state for a stored configuration, as `element.ts` builds it on `setConfig`.
  *
  * @param raw - The configuration as stored
- * @param extra - Held text, Grid reset keys
+ * @param extra - Held text
  * @returns The state
  */
 function stateFor(
   raw: Record<string, unknown>,
-  extra: { pending?: Record<string, string>; gridResetKeys?: ReadonlyArray<string> } = {},
+  extra: { pending?: Record<string, string> } = {},
 ): WriteState {
   const config = { ...structuredClone(DEFAULT_CONFIG), ...structuredClone(raw) } as Types.Config;
   if (!Array.isArray(config.entities)) config.entities = [];
@@ -40,7 +39,6 @@ function stateFor(
     config,
     pending: extra.pending ?? {},
     authoredRootKeys: new Set(Object.keys(raw)),
-    gridResetKeys: new Set(extra.gridResetKeys ?? []),
     entryKeys: config.entities.map((_, at) => at + 10),
     buttonKeys: [],
   };
@@ -65,7 +63,7 @@ function fieldOf(state: WriteState, workspace: EditorWorkspace, id: FieldId): In
  *
  * @param raw - The configuration as stored
  * @param target - What to reset, given the state
- * @param extra - Held text, Grid reset keys
+ * @param extra - Held text
  * @returns The new state, the stored YAML and the added-set keys retired
  */
 function run(
@@ -108,20 +106,7 @@ describe('a field', () => {
     expect(state.authoredRootKeys.has('event_font_size')).toBe(false);
   });
 
-  it('a Shared reset forgets a Grid reset it outlives, as a Shared write does', () => {
-    const { state } = run(
-      { event_font_size: '16px' },
-      (s) => ({
-        kind: 'field',
-        field: fieldOf(s, 'shared', 'events:event_font_size'),
-        workspace: 'shared',
-      }),
-      { gridResetKeys: ['event_font_size'] },
-    );
-    expect(state.gridResetKeys.has('event_font_size')).toBe(false);
-  });
-
-  it('in a layout’s block: deletes the line there, the block once empty, and remembers Grid’s', () => {
+  it('in a layout’s block: deletes the line there, and the block once empty', () => {
     const raw = {
       view: 'grid',
       event_font_size: '16px',
@@ -133,23 +118,12 @@ describe('a field', () => {
       workspace: 'grid',
     }));
     expect(stored).toEqual({ view: 'grid', event_font_size: '16px' });
-    expect(state.gridResetKeys).toEqual(new Set(['event_font_size']));
     // The root line stays authored: the reset was Grid's alone.
     expect(state.authoredRootKeys.has('event_font_size')).toBe(true);
-
-    // Both together are what keep a later switch to Grid from copying the root value over the
-    // default Reset gave back.
-    const switched = reconcileTimeGridValues(
-      { ...state.config, view: 'grid' },
-      state.gridResetKeys,
-      state.authoredRootKeys,
-    );
-    expect(switched.time_grid).toBeUndefined();
   });
 
-  it('in Grid’s block, a reset of text still being typed is a Grid reset too', () => {
-    // Nothing stored in the block yet, only held text: the switch to Grid must still not copy
-    // the root value over the default Reset asked for, as `_resetViewValues` never let it.
+  it('in Grid’s block, a reset takes text still being typed', () => {
+    // Nothing stored in the block yet, only held text.
     const { state } = run(
       { event_font_size: '16px' },
       (s) => ({
@@ -160,26 +134,15 @@ describe('a field', () => {
       { pending: { 'time_grid.event_font_size': '2r' } },
     );
     expect(state.pending).toEqual({});
-    expect(state.gridResetKeys).toEqual(new Set(['event_font_size']));
-    const switched = reconcileTimeGridValues(
-      { ...state.config, view: 'grid' },
-      state.gridResetKeys,
-      state.authoredRootKeys,
-    );
-    expect(switched.time_grid).toBeUndefined();
   });
 
-  it('in a layout’s block, a key no layout defaults differently is not a Grid reset', () => {
-    const { state, stored } = run(
-      { list: { time_font_size: '20px', event_font_size: '16px' } },
-      (s) => ({
-        kind: 'field',
-        field: fieldOf(s, 'list', 'events:time_font_size'),
-        workspace: 'list',
-      }),
-    );
+  it('in a layout’s block, another line stays', () => {
+    const { stored } = run({ list: { time_font_size: '20px', event_font_size: '16px' } }, (s) => ({
+      kind: 'field',
+      field: fieldOf(s, 'list', 'events:time_font_size'),
+      workspace: 'list',
+    }));
     expect(stored).toEqual({ list: { event_font_size: '16px' } });
-    expect(state.gridResetKeys.size).toBe(0);
   });
 
   it('nested: deletes toolbar.legend and keeps the rest of the toolbar', () => {
@@ -402,7 +365,6 @@ describe('a path and a whole block', () => {
       { pending: { 'time_grid.end_time': '2' } },
     );
     expect(stored).toEqual({ event_font_size: '16px' });
-    expect(state.gridResetKeys).toEqual(new Set(['event_font_size']));
     expect(state.pending).toEqual({});
   });
 
@@ -421,7 +383,7 @@ describe('a path and a whole block', () => {
     expect(root.state.pending).toEqual({ 'list.fixed_height': '3' });
   });
 
-  it('Reset All in Grid: the block, its held text, and every divergent key it held', () => {
+  it('Reset All in Grid: the block, its held text, and nothing else', () => {
     const { stored, state } = run(
       {
         view: 'grid',
@@ -433,7 +395,6 @@ describe('a path and a whole block', () => {
       { pending: { 'time_grid.start_time': '8', 'time_grid.end_time': '2', title: 'Fam' } },
     );
     expect(stored).toEqual({ view: 'grid', title: 'Family' });
-    expect(state.gridResetKeys).toEqual(new Set(['event_font_size', 'show_location']));
     expect(state.pending).toEqual({ title: 'Fam' });
     expect(state.authoredRootKeys.has('time_grid')).toBe(false);
   });

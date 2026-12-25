@@ -9,9 +9,13 @@
  * suite runs in is off UTC, and a weekday, so today, the week's start and the weekend all differ.
  */
 
+import { configure } from './v8-candidate';
 import type * as Types from '../../src/config/types';
+import { toRuntime } from '../../src/config/v8/runtime';
+import { toNested } from '../../src/rendering/editor/profiles';
 import { type SplitHow, splitEntry } from '../../src/rendering/editor/split';
 import { entryKeeps, reviewWindow, shownOn } from '../../src/rendering/editor/split-review';
+import { toStoredConfig } from '../../src/rendering/editor/value';
 import * as EventUtils from '../../src/utils/events';
 import { getLocalDateKey } from '../../src/utils/format';
 import { drawnIn } from '../../src/utils/search';
@@ -281,17 +285,20 @@ export type FirstDays = ReadonlyMap<string, string>;
  * @returns Each event's first day
  */
 export function cardFirstDays(each: ReviewCase, events: Types.CalendarEventData[]): FirstDays {
+  // The card reads the YAML the editor saves: a line for the whole card reaches a layout over the
+  // layout's own default there.
+  const { merged: config } = configure(toRuntime(toNested(toStoredConfig(each.config))));
   // As the layout draws them: Grid leaves out a day outside the hours it shows.
   const days = drawnIn(
     EventUtils.groupEventsByDay(
-      EventUtils.processEvents(events, each.config),
-      each.config,
+      EventUtils.processEvents(events, config),
+      config,
       false,
       'en',
       each.view,
       each.hass,
     ),
-    each.config,
+    config,
     each.view,
   );
   const first = new Map<string, string>();

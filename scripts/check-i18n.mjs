@@ -1581,6 +1581,15 @@ const IDENTICAL_TO_ENGLISH_ANY_LANGUAGE = new Set([
 const IDENTICAL_TO_ENGLISH_OK = new Set([
   // Match "Home-Assistant-Template" in the German title helper.
   'de:color.template',
+  // Agenda, the card's layout, whose name is the same word in these languages.
+  'de:layouts.agenda',
+  'es:layouts.agenda',
+  'eu:layouts.agenda',
+  'it:layouts.agenda',
+  'nb:layouts.agenda',
+  'pl:layouts.agenda',
+  'sk:layouts.agenda',
+  'sv:layouts.agenda',
   // "Layout" is the glossary's decided word in these languages, and German's plural is the same.
   'de:overview.layouts',
   'de:quick_setup.review.layouts',

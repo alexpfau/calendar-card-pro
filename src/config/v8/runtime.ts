@@ -22,7 +22,7 @@ import {
   viewOf,
 } from './layouts';
 import { type Raw, kindOf, layoutModes, nearest, readStarts } from './resolve';
-import type { Layout } from './types';
+import type { Layout, View } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
@@ -49,8 +49,15 @@ export function placeOf(config: Raw, view: Types.EffectiveView): Place {
   return viewOf(opens) === view ? opens : place;
 }
 
-/** A view's block, from the lines v8 finds for it. */
-function blockFor(
+/**
+ * A view's block, from the lines v8 finds for it.
+ *
+ * @param config - A configuration in v8's shape
+ * @param view - The view
+ * @param place - The mode it is read for, where not the one the view draws
+ * @returns The block, a new object, empty where nothing is written
+ */
+export function viewBlock(
   config: Raw,
   view: Types.EffectiveView,
   place = placeOf(config, view),
@@ -82,7 +89,7 @@ function blockFor(
     // The small month a card too narrow or too low for its mode draws is the Day List, so it reads
     // the Day List's lines and not the mode's (`ViewConfig.smallMonthConfig`).
     if (place.mode !== 'day_list') {
-      const small = blockFor(config, view, { layout: 'month', mode: 'day_list' });
+      const small = viewBlock(config, view, { layout: 'month', mode: 'day_list' });
       delete small.mode;
       // On the weeks the mode shows.
       for (const key of ['start', 'weeks']) if (key in block) small[key] = block[key];
@@ -98,21 +105,35 @@ const drawnBy = (config: Raw, layout: Layout) =>
   viewOf({ layout, mode: layoutModes(config, layout).opens });
 
 /**
- * The layouts a card offers as `toolbar.view_switcher_layouts` has always named them, or undefined
- * where that is every one: Agenda as List and Columns, as far as its modes are offered, the one it
- * opens in first, since To-dos leads back to the first the list names.
+ * Views as `toolbar.view_switcher_layouts` has always named them: Agenda as List and Columns, as far
+ * as its modes are offered, the one it opens in first, since To-dos leads back to the first the list
+ * names. One nothing draws yet is left out.
+ *
+ * @param config - A configuration in v8's shape: the card's, or full size's
+ * @param views - Members of `views`
+ * @returns The names, each once
  */
-function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
-  const { ordered } = readStarts(config, kind);
+export function namedLayouts(config: Raw, views: ReadonlyArray<View>): Types.SwitcherEntry[] {
   const { opens, offered } = layoutModes(config, 'agenda');
   const agenda = [opens, ...offered]
     .map((mode) => viewOf({ layout: 'agenda', mode }))
     .filter((view) => view !== undefined);
-  const layouts = new Set<unknown>(
-    ordered.flatMap((view) =>
-      view === 'agenda' ? agenda : view === 'todos' ? [view] : (drawnBy(config, view) ?? []),
+  return [
+    ...new Set(
+      views.flatMap((view): Types.SwitcherEntry[] =>
+        view === 'agenda'
+          ? agenda
+          : view === 'todos'
+            ? [view]
+            : [drawnBy(config, view) ?? []].flat(),
+      ),
     ),
-  );
+  ];
+}
+
+/** The layouts a card offers in those names, or undefined where that is every one. */
+function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
+  const layouts = new Set<unknown>(namedLayouts(config, readStarts(config, kind).ordered));
   const every =
     VIEWS.every((view) => layouts.has(view)) && (kind === 'none' || layouts.has('todos'));
   return every && !(config.view === 'todos' && [...layouts][0] !== 'list')
@@ -150,7 +171,7 @@ export function toRuntime(config: Raw): Record<string, unknown> {
   if (config.view === 'todos' && kind !== 'none') out.view = 'todos';
   else if (config.view !== undefined || view !== 'list') out.view = view;
   for (const each of VIEWS) {
-    const block = blockFor(config, each);
+    const block = viewBlock(config, each);
     if (Object.keys(block).length > 0) out[OLD_BLOCKS[each].key] = block;
   }
   const layouts = switcherLayouts(config, kind);

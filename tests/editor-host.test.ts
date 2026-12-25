@@ -23,7 +23,7 @@ import {
   formsOf,
   keysOf,
   labelOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
   openPanels,

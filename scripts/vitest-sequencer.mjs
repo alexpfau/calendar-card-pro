@@ -59,6 +59,9 @@ import { relative, sep } from 'node:path';
  *
  * `todo-zero-impact` raised by the half its control added (backlog item 793), measured locally.
  *
+ * `editor-layout-lines`, `editor-layout-pages` and `editor-opens-v8` measured locally (backlog item
+ * 790), where files already in this table took what it says.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -84,10 +87,8 @@ export const WEIGHTS = {
   'tests/editor-warm-up-corpus-9.test.ts': 80,
   'tests/todo-projection.test.ts': 75,
   'tests/editor-routing.test.ts': 60,
-  'tests/editor-grid-reconciliation.test.ts': 59,
   'tests/todo-grid.test.ts': 51,
   'tests/compact-payloads-emitted.dst.test.ts': 47,
-  'tests/editor-config-migration.test.ts': 43,
   'tests/todo-dock-fit.test.ts': 38,
   'tests/editor-field-index-walk-1.test.ts': 38,
   'tests/editor-field-index-walk-4.test.ts': 35,
@@ -123,7 +124,10 @@ export const WEIGHTS = {
   'tests/editor-month-day-list.test.ts': 13,
   'tests/grid-draw-add.test.ts': 13,
   'tests/editor-field-index-lift-3.test.ts': 13,
+  'tests/editor-layout-lines.test.ts': 13,
+  'tests/editor-layout-pages.test.ts': 13,
   'tests/editor-grid-badge-scope.test.ts': 12,
+  'tests/editor-opens-v8.test.ts': 12,
   'tests/editor-pick-todos.test.ts': 12,
   'tests/editor-split-review.test.ts': 12,
   'tests/editor-visibility.test.ts': 12,

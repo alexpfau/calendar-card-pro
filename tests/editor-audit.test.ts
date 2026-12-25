@@ -16,9 +16,9 @@ import {
   formOf,
   goOverview,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
-  reportsOf,
+  pageReportsOf as reportsOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import * as CardProfiles from '../src/config/profiles';
@@ -26,6 +26,7 @@ import { HA_CARD_KEYS } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as Audit from '../src/rendering/editor/audit';
 import { corpus } from '../src/rendering/editor/gates';
+import { toLayouts, toViews } from '../src/rendering/editor/layout-lines';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { EDITOR_STRINGS, interpolate } from '../src/rendering/editor/strings';
 import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations/index';
@@ -247,6 +248,12 @@ describe('lines the YAML writes as null or empty', () => {
   });
 });
 
+/** A card written in v8's shape by hand, which opens as it stands. */
+const HAND = {
+  config_version: VERSION,
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+};
+
 describe('Stored Settings, its groups', () => {
   it('groups every stored line, the calendars and the lines kept as written included', async () => {
     const editor = await mountEditor(WALL);
@@ -259,7 +266,7 @@ describe('Stored Settings, its groups', () => {
     expect(groups).toEqual({
       'audit:whole': ['view', 'title', 'refresh_interval', 'toolbar.show', 'toolbar.legend'],
       'audit:card': ['days_to_show'],
-      'audit:list': ['list.show_past_events', 'list.description_font_size'],
+      'audit:list': ['agenda.list.show_past_events', 'agenda.list.description_font_size'],
       'audit:grid': ['time_grid.start_time', 'time_grid.end_time', 'time_grid.show_location'],
       'audit:entry:0': ['profiles[0].calendars[0].label', 'profiles[0].calendars[0].color'],
       'audit:entry:2': [
@@ -513,7 +520,8 @@ describe('Stored Settings, its groups', () => {
     for (const state of corpus()) {
       const name = `${state.workspace} ${state.display} ${state.gate ?? 'fresh'}`;
       const lists = state.config.todo_lists;
-      const raw = {
+      // The layouts laid out as the editor holds them, and as the YAML writes them.
+      const yaml = toLayouts({
         ...(state.config as unknown as Record<string, unknown>),
         card_mod: { style: 'x' },
         entities: [
@@ -529,7 +537,8 @@ describe('Stored Settings, its groups', () => {
             { name: 'Nobody' },
           ],
         }),
-      };
+      });
+      const raw = toViews(yaml);
       const config = { ...Config.DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
       const keys = (raw.entities as unknown[]).map((_, at) => at);
       const lines = Audit.auditGroups({ raw, config, entryKeys: keys }).flatMap(
@@ -537,8 +546,10 @@ describe('Stored Settings, its groups', () => {
       );
       const texts = lines.map((line) => line.text);
       expect(new Set(texts).size, name).toBe(texts.length);
-      for (const leaf of storedLeaves(raw)) {
-        const under = texts.filter((each) => leaf === each || leaf.startsWith(`${each}.`));
+      for (const leaf of storedLeaves(yaml)) {
+        // Agenda's mode and modes are said by the layout the card opens in and the switcher's.
+        const line = { 'agenda.mode': 'view', 'agenda.modes': 'views' }[leaf] ?? leaf;
+        const under = texts.filter((each) => line === each || line.startsWith(`${each}.`));
         expect(under, `${name}: ${leaf}`).toHaveLength(1);
         leaves += 1;
       }
@@ -575,8 +586,8 @@ describe('Stored Settings, its groups', () => {
 
     expect(of('kept')).toEqual([]);
     expect(of('layout', 'list')).toEqual([
-      ['list.day_spacing', 'layout:day_spacing'],
-      ['list.weather.position', 'weather:weather.position'],
+      ['agenda.list.day_spacing', 'layout:day_spacing'],
+      ['agenda.list.weather.position', 'weather:weather.position'],
     ]);
     expect(of('layout', 'grid')).toEqual([
       ['time_grid.weather.position', 'weather:weather.position'],
@@ -618,7 +629,7 @@ describe('Stored Settings, its groups', () => {
     expect(all.refresh_interval.meta).toBe('Same as the Default');
     expect(all['time_grid.end_time'].meta).toBe('');
     expect(all['time_grid.start_time'].meta).toBe('Same as the Default');
-    expect(all['list.description_font_size'].meta).toBe(
+    expect(all['agenda.list.description_font_size'].meta).toBe(
       // Show Description is the Description chip, so its clause says pressed.
       'Not in Use until Description is pressed',
     );
@@ -653,8 +664,9 @@ describe('Stored Settings, its groups', () => {
   });
 
   it('words a day’s `overlay`, which v7.2’s betas took, as from YAML, and resets it', async () => {
+    // Written in v8's shape by hand: an older card's is left out as it opens, as it did nothing.
     const editor = await mountEditor({
-      ...LISTED,
+      ...HAND,
       tap_action: { action: 'overlay' },
       day_tap_action: { action: 'overlay' },
     });
@@ -678,8 +690,8 @@ describe('Stored Settings, its groups', () => {
     await openAudit(editor);
     const all = rows(editor);
     expect(all.refresh_interval.value).toBe('15 min');
-    expect(all['column.min_day_width'].value).toBe('120px');
-    expect(all['time_grid.min_day_width'].value).toBe('90px');
+    expect(all['agenda.day_cards.min_day_width'].value).toBe('120px');
+    expect(all['time_grid.days.min_day_width'].value).toBe('90px');
   });
 
   it('says under All Layouts which layouts have their own value, a line each', async () => {
@@ -765,7 +777,7 @@ describe('Stored Settings, its groups', () => {
     const names = [...editor.shadowRoot!.querySelectorAll('.audit-group button')].map(
       (button) => button.getAttribute('aria-label') ?? text(button),
     );
-    for (const path of ['time_grid.end_time', 'list.show_past_events', 'days_to_show']) {
+    for (const path of ['time_grid.end_time', 'agenda.list.show_past_events', 'days_to_show']) {
       names.push(...(await strip(editor, path)).map(({ name }) => name));
     }
     expect(names.length).toBeGreaterThan(20);
@@ -907,8 +919,8 @@ describe('Stored Settings, its actions', () => {
       list: { show_countdown: true },
     });
     await openAudit(month);
-    await act(month, 'list.show_countdown', 'change');
-    const chip = $(month, '[data-audit="list.show_countdown"] button.chip')!;
+    await act(month, 'agenda.list.show_countdown', 'change');
+    const chip = $(month, '[data-audit="agenda.list.show_countdown"] button.chip')!;
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     chip.click();
     await month.updateComplete;
@@ -1177,7 +1189,7 @@ describe('Stored Settings, its actions', () => {
   it('leaves a line saying what Reset did, with Undo, which takes focus and puts it back', async () => {
     const editor = await mountEditor(WALL);
     await openAudit(editor);
-    await act(editor, 'list.show_past_events', 'reset');
+    await act(editor, 'agenda.list.show_past_events', 'reset');
 
     expect(lastConfig(editor)!.list).toEqual({ description_font_size: '20px' });
     const bar = $(editor, '[data-heading="audit:list"] [data-status-bar]')!;
@@ -1185,10 +1197,10 @@ describe('Stored Settings, its actions', () => {
     expect(text($(editor, '.live-region'))).toBe('Reset Show Past Events in List.');
     expect(editor.shadowRoot!.activeElement).toBe(bar.querySelector('[data-focus="status-undo"]'));
     // Its row has gone, the line stands where it was.
-    expect($(editor, '[data-audit="list.show_past_events"]')).toBeNull();
+    expect($(editor, '[data-audit="agenda.list.show_past_events"]')).toBeNull();
     await click(editor, '[data-focus="status-undo"]');
     expect(lastConfig(editor)!.list).toEqual(WALL.list);
-    expect($(editor, '[data-audit="list.show_past_events"]')).not.toBeNull();
+    expect($(editor, '[data-audit="agenda.list.show_past_events"]')).not.toBeNull();
     expect($(editor, '[data-status-bar]')).toBeNull();
   });
 
@@ -1247,20 +1259,6 @@ describe('Stored Settings, its actions', () => {
     await act(editor, 'time_grid.end_time', 'open');
     await click(editor, '[data-focus="back-top"]');
     expect($(editor, '.layout-page')?.getAttribute('data-layout')).toBe('grid');
-  });
-
-  it('opens at Grid from the notice under Card Displays', async () => {
-    const editor = await mountEditor({
-      config_version: VERSION,
-      entities: ['calendar.anna'],
-      show_location: true,
-    });
-    await changeField(editor, 'display:view', 'grid');
-    await goOverview(editor);
-    await click(editor, '[data-focus="grid-keeps"]');
-
-    expect($(editor, '.page')!.dataset.page).toBe('audit');
-    expect(rows(editor)['time_grid.show_location']?.group).toBe('audit:grid');
   });
 });
 
@@ -1564,9 +1562,9 @@ describe('Stored Settings, the card opened full size (backlog item 612)', () => 
     expect($(editor, '[data-heading="audit:kept"]')).toBeNull();
     expect(groupRows(editor, 'audit:whole').map(([path]) => path)).not.toContain('overlay.view');
     expect(groupRows(editor, 'audit:full_size')).toEqual([
-      ['overlay.view', 'Layout', 'Month'],
       ['overlay.days_to_show', 'Days To Show', '14'],
       ['overlay.toolbar.search', 'Search Button', 'Off'],
+      ['overlay.view', 'Layout', 'Month'],
       ['overlay.title', 'Title', 'Big Family'],
       ['overlay.time_grid.start_time', 'First Hour in Grid', '08:00'],
     ]);
@@ -1602,7 +1600,14 @@ describe('Stored Settings, the card opened full size (backlog item 612)', () => 
     const replaced = QuickSetup.replacements(FULL, { ...FULL, overlay: { view: 'grid' } });
     expect(
       replaced.map(({ line }) => line.text).filter((path) => path.startsWith('overlay.')),
-    ).toEqual(['overlay.view', 'overlay.days_to_show', 'overlay.toolbar.search']);
+    ).toEqual([
+      'overlay.view',
+      'overlay.days_to_show',
+      'overlay.toolbar.search',
+      // Under Also Set for Full Size there, and replaced as well.
+      'overlay.title',
+      'overlay.time_grid.start_time',
+    ]);
   });
 });
 
@@ -1626,16 +1631,15 @@ describe('Stored Settings’ Full Size and Full-Size Settings agree, with lists 
     ]);
 
   for (const [name, extra] of [
-    ['with lists', { todo_lists: ['todo.chores'] }],
-    ['without lists', {}],
+    ['with lists', { calendars: ['calendar.anna'], todo_lists: ['todo.chores'] }],
+    ['without lists', { calendars: ['calendar.anna'] }],
   ] as const) {
     it(`lists each line Full-Size Settings lists, worded and tagged alike, ${name}`, async () => {
       const editor = await mountEditor({
         config_version: VERSION,
-        entities: ['calendar.anna'],
+        profiles: [{ id: 'anna', ...extra }],
         tap_action: { action: 'overlay' },
         overlay: OVERLAY,
-        ...extra,
       });
       await goPage(editor, 'full_size');
       const page = rowsOf(editor, '[data-full-size]', 'fullSize');

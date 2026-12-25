@@ -30,7 +30,7 @@ import {
   entry,
   fakeHass,
   keysOf,
-  lastConfig,
+  lastPages as lastConfig,
   lineOf,
   mountEditor,
   openPageOf,

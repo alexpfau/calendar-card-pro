@@ -9,9 +9,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
-import { fakeHass } from './helpers/editor-host';
-import { overlayConfig } from '../src/config/overlay';
+import { fakeHass, pagesOf } from './helpers/editor-host';
 import type * as Types from '../src/config/types';
+import { migrate } from '../src/config/v8/migrate';
+import { composeFullSize } from '../src/config/v8/overlay';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 
 const EDITOR_TAG = 'pick-test-editor';
@@ -371,7 +372,7 @@ describe('Pick From Preview', () => {
     $(editor, '[data-focus="nav:full_size"]')!.click();
     await settle(editor, card);
     const last = () => configure.mock.calls[configure.mock.calls.length - 1]?.[0];
-    expect(last()).toEqual({ ...overlayConfig(CONFIG), view: 'grid' });
+    expect(last()).toEqual(composeFullSize(migrate(CONFIG)));
     expect(text($(editor, '.scope-preview-text'))).toBe(
       'Preview shows the full-size view, as wide as this dialog. Full size adds Close.',
     );
@@ -497,11 +498,14 @@ describe('Pick From Preview', () => {
     vi.spyOn(preview, 'setConfig').mockImplementation(() => undefined);
     $(editor, '[data-focus="more:audit"]')!.click();
     await settle(editor, preview);
-    $(editor, `[data-focus="${CSS.escape('more:audit:column.event_font_size')}"]`)!.click();
+    $(
+      editor,
+      `[data-focus="${CSS.escape('more:audit:agenda.day_cards.event_font_size')}"]`,
+    )!.click();
     await settle(editor, preview);
     $(
       editor,
-      '[data-audit="column.event_font_size"] .strip button[data-focus$=":change"]',
+      '[data-audit="agenda.day_cards.event_font_size"] .strip button[data-focus$=":change"]',
     )!.click();
     await settle(editor, preview);
     pickButton(editor)!.click();
@@ -509,7 +513,7 @@ describe('Pick From Preview', () => {
     fire(preview.shadowRoot!.querySelector('.event-title')!, 'click');
     await settle(editor, preview);
     expect($(editor, '.page')?.getAttribute('data-page')).toBe('events');
-    expect(text($(editor, '.page-sub'))).toBe('Columns');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
   });
 
   it('switches to Grid for a part only Grid’s scope holds, and says so', async () => {
@@ -616,7 +620,7 @@ describe('the preview in Home Assistant’s dialog', () => {
     // rendering is the card's tests' business, and happy-dom trips over focus in a redraw here.
     const given: Array<Record<string, unknown>> = [];
     vi.spyOn(card, 'setConfig').mockImplementation((config) => {
-      given.push(config as Record<string, unknown>);
+      given.push(pagesOf(config as Record<string, unknown>)!);
     });
     const last = () => given[given.length - 1];
     const shown = () => last()?.view ?? 'month';
@@ -629,7 +633,7 @@ describe('the preview in Home Assistant’s dialog', () => {
     // A layout's page draws that layout: the configuration as written, `view` alone laid over it,
     // since the switcher offers Grid.
     await press('layout:grid');
-    expect(last()).toEqual({ ...month, view: 'grid' });
+    expect(last()).toEqual(pagesOf(migrate({ ...month, view: 'grid' })));
     // Its topics too.
     await press('nav:size_spacing');
     expect(shown()).toBe('grid');
@@ -643,10 +647,10 @@ describe('the preview in Home Assistant’s dialog', () => {
     await press('back-top');
     // Columns, which the switcher does not offer, is drawn without the switcher.
     await press('layout:column');
-    expect(last()).toEqual({
-      ...month,
-      view: 'column',
-      toolbar: { ...month.toolbar, view_switcher: false },
+    const columns = pagesOf(migrate({ ...month, view: 'column' }))!;
+    expect(last()).toMatchObject({
+      ...columns,
+      toolbar: { ...(columns.toolbar as object), view_switcher: false },
     });
   });
 });

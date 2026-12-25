@@ -19,9 +19,11 @@ import {
   fakeHass,
   formsOf,
   goOverview,
-  lastConfig,
+  lastPages as lastConfig,
+  lastConfig as lastYaml,
   mountEditor,
   openPanels,
+  pagesOf,
   shownConfig,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -285,7 +287,7 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
 
-    expect(shownConfig(editor)).toMatchObject({
+    expect(pagesOf(shownConfig(editor))).toMatchObject({
       title: 'Our Week',
       view: 'grid',
       weather_entity: 'weather.home',
@@ -316,16 +318,16 @@ describe('Quick Setup', () => {
     });
     // Ben keeps his own color; Anna, with none, takes the story's first, on her profile. The
     // profiles keep their order, which is their chips', whatever order the calendars are picked.
-    expect(shownConfig(editor)).toMatchObject({ title: 'Hall', profiles: STORY_PROFILES });
+    expect(pagesOf(shownConfig(editor))).toMatchObject({ title: 'Hall', profiles: STORY_PROFILES });
 
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:weather_entity', 'weather.home');
     // A story without a forecast of its own shows it in the layout it starts in.
-    expect(shownConfig(editor)).toMatchObject({
+    expect(pagesOf(shownConfig(editor))).toMatchObject({
       weather_entity: 'weather.home',
       list: { weather: { position: 'date' } },
     });
-    expect(shownConfig(editor)).not.toHaveProperty('weather');
+    expect(pagesOf(shownConfig(editor))).not.toHaveProperty('weather');
 
     await click(editor, '[data-quick-setup-next]');
     await changeFields(editor, {
@@ -333,13 +335,13 @@ describe('Quick Setup', () => {
       'quick_setup:event_details': true,
       'quick_setup:day_adds': false,
     });
-    expect(shownConfig(editor)).toMatchObject({
+    expect(pagesOf(shownConfig(editor))).toMatchObject({
       toolbar: { show: true },
       tap_action: { action: 'expand' },
     });
     // Yes to event details is the default, so Now & Next's Nothing goes and no line replaces it.
-    expect(shownConfig(editor)).not.toHaveProperty('event_tap_action');
-    expect(shownConfig(editor)).not.toHaveProperty('day_tap_action');
+    expect(pagesOf(shownConfig(editor))).not.toHaveProperty('event_tap_action');
+    expect(pagesOf(shownConfig(editor))).not.toHaveProperty('day_tap_action');
   });
 
   it('holds after Apply what it sent, before any echo comes back', async () => {
@@ -371,7 +373,7 @@ describe('Quick Setup', () => {
 
     expect(step(editor)).toBeUndefined();
     expect(lastConfig(editor)).toBeUndefined();
-    expect(shownConfig(editor)).toEqual(OPENING);
+    expect(pagesOf(shownConfig(editor))).toEqual(OPENING);
 
     // `show_empty_days: false` equals the default; it stays because the YAML holds it.
     // The panels come back closed, each mounting no form until it is opened.
@@ -417,7 +419,7 @@ describe('Quick Setup', () => {
     for (let i = 0; i < 4; i++) await press(again, '[data-quick-setup-next]');
     await press(again, '[data-quick-setup-apply]');
     expect(step(again)).toBeUndefined();
-    expect(lastConfig(again) ?? made).toEqual(made);
+    expect(lastYaml(again) ?? made).toEqual(made);
     expect(root(again).querySelector('[data-status-bar]')).toBeNull();
     expect(root(again).activeElement).toBe(opener(again));
   });
@@ -508,7 +510,7 @@ describe('Quick Setup', () => {
       'Colors From the Example: calendar.anna',
       // Every layout the switcher offers, with its own days: a week here is not a week in List.
       // Grid names its hours, on the card's clock: it draws nothing entirely outside them.
-      'Layouts: Grid · 7 days · 7:00 AM–10:00 PM; List · 3 days; Columns · 7 days; Month',
+      'Layouts: Grid · 7 days · 7:00 AM–10:00 PM; List · 3 days; Day Cards · 7 days; Month',
       'Title: Our Week',
       'Weather: weather.home',
       // Show Toolbar turns on more than the switcher.

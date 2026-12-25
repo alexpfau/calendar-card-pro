@@ -569,7 +569,6 @@ describe('Accent Text on Month’s page', () => {
         config,
         pending: {},
         authoredRootKeys: new Set(Object.keys(raw)),
-        gridResetKeys: new Set(),
         entryKeys: [0],
         buttonKeys: [],
       },
