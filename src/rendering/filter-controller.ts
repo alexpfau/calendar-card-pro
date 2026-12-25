@@ -58,7 +58,7 @@ export interface FilterHost {
   choosing(): DeviceChoices.ChoosingCard | null;
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
-  effectiveView(): Types.EffectiveView;
+  layoutView(): Types.EffectiveView;
   element(): HTMLElement;
 
   focusedInCard(): Element | null;
@@ -1163,8 +1163,9 @@ export class FilterController {
       // The month beside the chips, which keeps the room of its widest name, follows all of
       // these, as the chips' own width follows the language and the fonts.
       this._host.effectiveLanguage(),
-      // The heading row's inline padding follows the view.
-      this._host.effectiveView(),
+      // The heading row's inline padding follows the view, the one behind an opened day's too, so
+      // opening a day never folds them.
+      this._host.layoutView(),
       String(this._host.toolbarFontGeneration()),
       this._host.wantsNavigation() ? 'navigation' : '',
       String(this._host.config().title_font_size ?? ''),

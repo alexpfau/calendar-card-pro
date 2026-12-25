@@ -21,6 +21,7 @@
   "layout": "Elrendezés",
   "layoutCurrent": "Elrendezés: {view}",
   "openFullSize": "Megnyitás teljes méretben",
+  "openDay": "Nap megnyitása",
   "moreEvents": "+{count} további",
   "eventCount": "{count} esemény",
   "eventCountOne": "{count} esemény",

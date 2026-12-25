@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
+import { pressDaySpace } from './helpers/day-space';
 import { storedChoices } from './helpers/device-choice';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
 import { headingDatePicker } from './helpers/heading-date-picker';
@@ -564,9 +565,7 @@ describe('the add form shared with a to-do', () => {
       { ...LIST_CARD, day_tap_action: { action: 'add-event' }, show_empty_days: true },
       at,
     );
-    const days = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')];
-    expect(days[0].getAttribute('aria-label')).toBe('Add');
-    days[1].click();
+    pressDaySpace(card, 1);
     await settle([card]);
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
@@ -616,7 +615,7 @@ describe('the add form shared with a to-do', () => {
         { ...LIST_CARD, ...config, view: 'grid', day_tap_action: { action: 'add-event' } },
         at,
       );
-      (card as unknown as { _runDayTap(hit: object): void })._runDayTap({
+      (card as unknown as { _runDayPress(press: 'add', hit: object): void })._runDayPress('add', {
         timestamp: Date.UTC(2026, 10, 21),
         minute: 9 * 60,
       });
@@ -645,7 +644,7 @@ describe('the add form shared with a to-do', () => {
       { ...LIST_CARD, day_tap_action: { action: 'add-event' }, show_empty_days: true },
       at,
     );
-    card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')[1].click();
+    pressDaySpace(card, 1);
     await settle([card]);
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
@@ -676,7 +675,7 @@ describe('the add form shared with a to-do', () => {
       { ...LIST_CARD, view: 'grid', day_tap_action: { action: 'add-event' } },
       at,
     );
-    (card as unknown as { _runDayTap(hit: object): void })._runDayTap({
+    (card as unknown as { _runDayPress(press: 'add', hit: object): void })._runDayPress('add', {
       timestamp: Date.UTC(2026, 10, 21),
       minute: 9 * 60,
     });
@@ -737,7 +736,7 @@ describe('the add form shared with a to-do', () => {
         { ...LIST_CARD, language, view: 'grid', day_tap_action: { action: 'add-event' } },
         at,
       );
-      (card as unknown as { _runDayTap(hit: object): void })._runDayTap({
+      (card as unknown as { _runDayPress(press: 'add', hit: object): void })._runDayPress('add', {
         timestamp: Date.UTC(2026, 10, 21),
         minute: 9 * 60,
       });
@@ -782,7 +781,7 @@ describe('the add form shared with a to-do', () => {
       { ...LIST_CARD, day_tap_action: { action: 'add-event' }, show_empty_days: true },
       at,
     );
-    card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')[1].click();
+    pressDaySpace(card, 1);
     await settle([card]);
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
@@ -956,9 +955,7 @@ describe('the add form shared with a to-do', () => {
       at,
     );
     await rememberTodo(card);
-    const header = card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')[1];
-    expect(header.getAttribute('aria-label')).toBe('Add');
-    header.click();
+    pressDaySpace(card, 1);
     await settle([card]);
     expect(last().dialogParams.shared?.mode).toBe('event');
     const popover = await shown(card, at);
@@ -993,7 +990,14 @@ describe('the add form shared with a to-do', () => {
       500,
     );
     const day = async () => {
-      await press(card, '.day-add-button');
+      (card as unknown as { _runDayPress(...args: unknown[]): void })._runDayPress(
+        'add',
+        undefined,
+        undefined,
+        Date.now(),
+        card,
+      );
+      await settle([card]);
       return last().dialogParams.shared!.mode;
     };
     const switchTo = async (view: string) => {
@@ -1146,7 +1150,7 @@ describe('an add that waits for its title', () => {
   });
 
   it('waits the same in the to-do form alone, from a day and from the To-dos view’s +', async () => {
-    for (const opener of ['.day-add-button', 'view']) {
+    for (const opener of ['day', 'view']) {
       document.body.replaceChildren();
       requests = [];
       const at = home(false);
@@ -1154,7 +1158,10 @@ describe('an add that waits for its title', () => {
       if (opener === 'view') {
         await press(card, '[data-view="todos"]');
         await press(card, '.toolbar-start .add-event-button');
-      } else await press(card, opener);
+      } else {
+        pressDaySpace(card);
+        await settle([card]);
+      }
       expect(last().dialogParams.shared, opener).toBeUndefined();
       await steps(await shown(card, at), card, at);
     }
@@ -1212,13 +1219,11 @@ describe('an add that waits for its title', () => {
 });
 
 describe('a card whose calendars take no new events', () => {
-  it('names + and each day "Add to-do", opening the to-do form with no switch', async () => {
+  it('names + "Add to-do", and a day opens the to-do form with no switch', async () => {
     const at = home(false);
     const card = await mount({ ...LIST_CARD, day_tap_action: { action: 'add-event' } }, at);
     expect($(card, '.add-event-button')?.getAttribute('aria-label')).toBe('Add to-do');
-    const days = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')];
-    expect(days[0].getAttribute('aria-label')).toBe('Add to-do');
-    days[0].click();
+    pressDaySpace(card);
     await settle([card]);
     const params = last().dialogParams;
     expect(params.todo).toBeDefined();
@@ -1248,7 +1253,7 @@ describe('a card whose calendars take no new events', () => {
     const card = await mount({ ...LIST_CARD, day_tap_action: { action: 'add-event' } }, at);
     card.editMode = true;
     await settle([card]);
-    expect(card.shadowRoot!.querySelectorAll('.day-add-button')).toHaveLength(0);
+    expect(card.shadowRoot!.querySelectorAll('.day-opens-apart')).toHaveLength(0);
     $(card, '.add-event-button')?.click();
     await settle([card]);
     expect(requests).toEqual([]);

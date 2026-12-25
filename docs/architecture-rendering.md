@@ -229,6 +229,37 @@ layout engine.
   way, and the time beside the title (`title-fit.ts`) takes the padding off itself.
 - **`title-words.ts`** splits grid titles so they wrap only at spaces.
 
+## 🔎 An Opened Day
+
+`OpenedDayController` (`opened-day.ts`) lays one day of Grid over the view it was opened from. That
+view stays behind it with its page, its fit and its choice: while a day is open `effectiveView` is
+Grid and `effectiveConfig` the day's, and `_layoutView` and `_layoutConfig` are the view behind,
+which the pages, the switcher, the sidebar's room and the filter's fold go on reading. The day is
+state on the card and nowhere else.
+
+- **Its configuration** (`dayConfig`) is the card's own for Grid with one day, its ended events shown
+  and its hours stretched to its first and last event. It is remembered per configuration, day and
+  events, so a render reads one object.
+- **Loading.** A day inside the window the page behind has loaded needs no request
+  (`PagesController.loadCovers`). Past it, the page of the view behind that holds the day is asked
+  for, so the way back waits for nothing. The day drawn lags the one asked for until its events are
+  in (`settleDay`), as a page does.
+- **Height.** A card that grows with its events keeps the height it had, at least what the all-day
+  band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
+  slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead.
+- **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
+  layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
+  asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
+  the window leaves the day opened last on the page.
+
+**A view joins** by what its days carry, so the controller knows no view by name:
+
+1. A day slot (`activation.ts` › `daySlot`) on the day, and on what names it either a button
+   (`calendarCardDayAdd`) or a grid's cell (`calendarCardMonthCell`). A press then reaches
+   `pressDay`, which any other control may call itself.
+2. The same two properties are how `revealDay` finds a day on the way back, to bring it into view and
+   focus it. A view that leaves the day out gives the last day before it.
+
 ## 🎞️ Scrolling Titles
 
 `title-motion.ts` holds the pure timing and `title-motion-controller.ts` the per-card cohort, in

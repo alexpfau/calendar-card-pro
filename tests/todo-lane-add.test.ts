@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { choiceAt, choose } from './helpers/choice';
+import { pressDaySpace } from './helpers/day-space';
 import { CHOICES_KEY } from './helpers/device-choice';
 import { dueRow, dueWords } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
@@ -329,14 +330,10 @@ describe('a press in a list’s own lane', () => {
     expect(requests).toEqual([]);
   });
 
-  it('leaves a day’s add button, which no lane holds, opening the form a day opens', async () => {
+  it('leaves a day’s own space, which no lane holds, opening the form a day opens', async () => {
     const at = home();
     const card = await mount(CARD, at);
-    const day = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')].pop()!;
-    day.focus();
-    day.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    pressDaySpace(card);
     await settle([card]);
     expect(requests).toHaveLength(1);
     expect(last().dialogParams.calendarId).toBe(ANNA);
@@ -511,9 +508,6 @@ describe('a tap in a list’s own slice of Grid', () => {
   it('adds a to-do anywhere where no calendar takes a new event, the lane’s own in its lane', async () => {
     const at = home(false);
     const { card, plane } = await grid(at, { todo_lists: [GROCERIES, HOUSEHOLD[0]] });
-    expect(card.shadowRoot!.querySelector('.day-add-button')?.getAttribute('aria-label')).toBe(
-      'Add to-do',
-    );
     await tap(card, plane, X[BEN], Y(10, 20));
     expect(last().dialogParams.shared).toBeUndefined();
     const elsewhere = (await shown(card, at)).shadowRoot!;

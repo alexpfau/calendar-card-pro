@@ -45,7 +45,8 @@ export interface SwipeHost {
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   scrollsSideways(): boolean;
-  turnPage(direction: -1 | 1): void;
+  /** Turns to the next page or the one before; whether it turned. */
+  turnPage(direction: -1 | 1): boolean;
 }
 
 /**
@@ -164,9 +165,7 @@ export class SwipeController {
     if (direction === 0 || !(edge ? this.edgeSwipeAvailable : this.swipeAvailable)) return;
 
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
-    const before = this._host.pageRequested();
-    this._host.turnPage(direction);
-    if (this._host.pageRequested() === before || prefersReducedMotion()) return;
+    if (!this._host.turnPage(direction) || prefersReducedMotion()) return;
     this.swipeArrival = {
       page: this._host.pageRequested(),
       from: deltaX < 0 ? 1 : -1,

@@ -37,6 +37,7 @@
   "layout": "Asettelu",
   "layoutCurrent": "Asettelu: {view}",
   "openFullSize": "Avaa täysikokoisena",
+  "openDay": "Avaa päivä",
   "moreEvents": "+{count} lisää",
   "eventCount": "{count} tapahtumaa",
   "eventCountOne": "{count} tapahtuma",
