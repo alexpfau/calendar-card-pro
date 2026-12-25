@@ -1884,6 +1884,17 @@ describe('Grid’s lanes', () => {
     const card = await oneDay({ todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING] });
     expect(overdue(card)).toEqual(['1', '']);
     expect(text($(card, '.todo-grid-mark'))).toBe('1');
+    // Beside the date, and as far from it once the lanes scroll under both.
+    const beside = $(card, '.todo-grid-mark')!;
+    expect(parseFloat(styleOf(beside, 'margin-inline-start'))).toBeGreaterThan(0);
+    expect(styleOf(beside, '--todo-mark-inline')).toBe(styleOf(beside, 'margin-inline-start'));
+    expect(
+      declarations(todoStyles(css).cssText).find(
+        ({ selectors, property }) =>
+          property === 'inset-inline-start' &&
+          selectors.some((each) => each.endsWith('.lanes-across > .grid-head > .todo-grid-mark')),
+      )?.value,
+    ).toContain('--todo-mark-inline');
     // Without names there is one band across the day, and today's entry in it, as before.
     const unnamed = await oneDay({ time_grid: { lane_headers: 'never' } });
     expect($(unnamed, '.grid-band-lanes')).toBeNull();

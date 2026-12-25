@@ -5755,6 +5755,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-block-start: 28px;
     }
 
+    /* Beside a date that stays while the day's lanes scroll under it, it stays beside it. */
+    ha-card.days-scroll .grid-container.lanes-across > .grid-head > .todo-grid-mark {
+      inset-inline-start: calc(
+        var(--calendar-card-grid-day-start, 0px) + var(--todo-mark-inline, 0px)
+      );
+    }
+
     /* On an opened day the card's heading names the day, so the count has a line of its own over the
        names of its lanes. */
     .grid-head:has(> .todo-grid-mark) .grid-day-named > .grid-day-undated {

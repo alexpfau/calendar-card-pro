@@ -1781,7 +1781,8 @@ export function renderNewTimedEvent(
  * @param config - Card configuration
  * @param language - Language code for translations
  * @param hass - Home Assistant instance
- * @param lane - The lane it is drawn in, where the band is divided among them
+ * @param lanes - Where the band is divided among one day's lanes: how many there are, and the place
+ *   of the one that holds its calendar; every one for a calendar in none
  * @returns The banner
  */
 export function renderNewBanner(
@@ -1790,10 +1791,15 @@ export function renderNewBanner(
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
-  lane?: number,
+  lanes?: { readonly count: number; readonly index?: number },
 ): TemplateResult {
-  if (lane === undefined) return renderBanner(event, placement, undefined, config, language, hass);
-  const inLane = { ...placement, columnIndex: lane, span: 1 };
+  if (!lanes) return renderBanner(event, placement, undefined, config, language, hass);
+  const { count, index } = lanes;
+  const inLane = {
+    ...placement,
+    columnIndex: index ?? 0,
+    span: index === undefined ? count : 1,
+  };
   return renderBanner(event, inLane, undefined, config, language, hass, false, undefined, {
     firstColumn: 1,
   });
@@ -1835,10 +1841,19 @@ function bandLanes(
     : undefined;
 }
 
+/** One day's own column, whose lanes a banner is placed over instead. */
+const OWN_DAY: Grid.BannerPlacement = {
+  columnIndex: 0,
+  span: 1,
+  continuesBefore: false,
+  continuesAfter: false,
+};
+
 /**
  * A day's banner over the lanes of those who hold it: one piece where they stand side by side, and
- * one for each group of neighbors where others stand between. An event of a calendar in no lane,
- * one that holds all-day events alone (`event_type: all_day`), lies across every lane.
+ * one for each group of neighbors where others stand between. An event a calendar in no lane holds,
+ * one that keeps all-day events alone (`event_type: all_day`), lies across every lane, whoever else
+ * holds it: it is more than theirs.
  *
  * @param run - The banner on its day
  * @param lanes - The lanes drawn, in order
@@ -1849,9 +1864,11 @@ function overLanes(
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): Grid.BannerRun[] {
   const keys = lanesOf(event);
-  const held = lanes.map(({ key }) => keys.includes(key));
+  const drawn = new Set(lanes.map(({ key }) => key));
+  const everyone = keys.some((key) => !drawn.has(key));
+  const held = lanes.map(({ key }) => everyone || keys.includes(key));
   const pieces: Array<{ columnIndex: number; span: number }> = [];
-  (held.includes(true) ? held : held.fill(true)).forEach((holds, columnIndex) => {
+  held.forEach((holds, columnIndex) => {
     if (!holds) return;
     if (held[columnIndex - 1]) pieces[pieces.length - 1].span += 1;
     else pieces.push({ columnIndex, span: 1 });
@@ -2136,13 +2153,8 @@ export function ringedMoreColumn(
   const across = bandLanes(gridDays, config, lanes);
   const ringed = gridDays[column].events.find((event) => event._searchRing === true);
   if (!across || !ringed) return String(column + 2);
-  const keys = lanesOf(ringed);
-  return String(
-    Math.max(
-      0,
-      across.findIndex(({ key }) => keys.includes(key)),
-    ) + 1,
-  );
+  const [first] = overLanes({ event: ringed, placement: OWN_DAY }, across);
+  return String(first.placement.columnIndex + 1);
 }
 
 //-----------------------------------------------------------------------------
@@ -2597,7 +2609,11 @@ export function renderGridGroupedEvents(
                     gridTemplateColumns: 'subgrid',
                     gridTemplateRows: across ? 'auto' : `repeat(${bandRows}, auto)`,
                   })}
-                  .calendarCardDaySlot=${Activation.COLUMNS_IN_HEAD}
+                  .calendarCardDaySlot=${
+                    across
+                      ? Activation.lanesInHead(across.map(({ key }) => key))
+                      : Activation.COLUMNS_IN_HEAD
+                  }
                 >
                   ${
                     across
@@ -2607,9 +2623,6 @@ export function renderGridGroupedEvents(
                             gridTemplateColumns: `repeat(${across.length}, minmax(0, 1fr))`,
                             gridTemplateRows: `repeat(${bandRows}, auto)`,
                           })}
-                          .calendarCardDaySlot=${Activation.lanesInHead(
-                            across.map(({ key }) => key),
-                          )}
                         >
                           ${bandItems}
                         </div>`

@@ -443,7 +443,12 @@ export class GridEditsController {
       // One day's band is divided among its lanes, once it is open.
       const root = this._host.renderRoot();
       const laneBand = root.querySelector('.grid-band-lanes');
-      const inLane = laneBand ? this._host.newLane(shown) : undefined;
+      const lanes = laneBand
+        ? {
+            count: this._host.lanesDrawn().length,
+            index: this._host.newLane(shown)?.index,
+          }
+        : undefined;
       if (shownAs && columns.length) {
         // As the grid lays out a banner: the event's whole span, over each run of its days.
         const event = { ...shownAs, ...(shownAs._gridSource ?? {}) };
@@ -461,7 +466,7 @@ export class GridEditsController {
                 config,
                 language,
                 hass,
-                inLane?.index,
+                lanes,
               ),
             );
           }

@@ -26,8 +26,12 @@ const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
 /** How long after one a scroll is still theirs, in milliseconds. */
 const HAND_MS = 2000;
 
+/** The grid column a "+N more" stands in, which its style writes. */
+const columnOf = (more: Element): number => Number((more as HTMLElement).style.gridColumn);
+
 /** What it asks of the card. */
 export interface GridRoomHost {
+  focusedInCard(): Element | null;
   /** Whether the events area has a height its content doesn't decide. */
   heightGiven(): boolean;
   isConnected(): boolean;
@@ -60,6 +64,9 @@ export class GridRoom {
     readonly top: number;
     moved: boolean;
   } | null = null;
+
+  /** The "+N more" that has focus as the card is drawn, and the column it counts. */
+  private _more: { readonly button: Element; readonly column: number } | null = null;
 
   private _limited: { config: Types.Config; rows: number; limited: Types.Config } | null = null;
 
@@ -94,6 +101,31 @@ export class GridRoom {
    */
   drawn(days: string): void {
     this.fitBand(days);
+  }
+
+  /** Before every update: the "+N more" focus is on, which can go with what it counts. */
+  beforeDraw(): void {
+    const button = this._host.focusedInCard();
+    this._more = button?.matches('.grid-more') ? { button, column: columnOf(button) } : null;
+  }
+
+  /**
+   * Hands focus of a "+N more" that went to its column's new one, else the next one's, else the last,
+   * else the date.
+   */
+  keepMoreFocus(): void {
+    const more = this._more;
+    this._more = null;
+    if (!more || more.button.isConnected || this._host.focusedInCard()) return;
+    const root = this._host.renderRoot();
+    const left = [...(root?.querySelectorAll<HTMLElement>('.grid-more') ?? [])];
+    const next =
+      left.find((each) => columnOf(each) >= more.column) ??
+      left[left.length - 1] ??
+      root?.querySelector<HTMLElement>('.grid-head .day-add-button') ??
+      root?.querySelector<HTMLElement>('.toolbar-month-button') ??
+      root?.querySelector<HTMLElement>('ha-card');
+    next?.focus({ preventScroll: true });
   }
 
   /** Lets go of it all, where Grid is no longer what the card draws. */

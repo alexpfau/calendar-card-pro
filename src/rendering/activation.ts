@@ -512,10 +512,7 @@ export function findDayHit(
     const container =
       slot.among === 'children'
         ? element
-        : (slot.lanes
-            ? element.parentElement
-            : element
-          )?.parentElement?.parentElement?.querySelector(':scope > .grid-head');
+        : element.parentElement?.parentElement?.querySelector(':scope > .grid-head');
     if (!container) return undefined;
     const days =
       slot.among === 'children'
@@ -526,7 +523,9 @@ export function findDayHit(
           );
     const found = dayInColumnAt(days, point, slot.among === 'children');
     if (!found || !slot.allDay) return found;
-    const lane = slot.lanes && laneUnder(element, point.x, slot.lanes);
+    // The lanes are a grid inside the band, whose room around it is the nearest one's.
+    const inner = element.querySelector(':scope > .grid-band-lanes') ?? element;
+    const lane = slot.lanes && laneUnder(inner, point.x, slot.lanes);
     return { ...found, allDay: true, ...(lane !== undefined && { lane }) };
   }
   return undefined;

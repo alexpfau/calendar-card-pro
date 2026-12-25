@@ -2584,6 +2584,7 @@ class CalendarCardPro extends LitElement {
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** Grid's rows and where its hours open, in a height of its own. */
   private readonly _gridRoom: GridRoom = new GridRoom({
+    focusedInCard: () => this._focusedInCard(),
     heightGiven: () =>
       this._day.dayIsOpen ||
       CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
@@ -6904,6 +6905,7 @@ class CalendarCardPro extends LitElement {
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
     this._lines.beforeDraw();
+    this._gridRoom.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
       ? { part: listPart, day: this._month.monthListDrawn?.day ?? null }
@@ -7167,6 +7169,7 @@ class CalendarCardPro extends LitElement {
     this._scroll.syncHeadPin();
     if (this._yearDrawn) this._year.yearDrawn();
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
+    this._gridRoom.keepMoreFocus();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
     else if (!this._day.dayIsOpen) this._gridRoom.drawn(this._pages.pageShown ?? '');
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card

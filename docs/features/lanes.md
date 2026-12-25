@@ -223,8 +223,8 @@ time_grid:
 - An event several people share, drawn once with
   [`filter_duplicates`](/features/filtering#filtering-duplicate-events), is one bar across their lanes where these stand side
   by side. Where someone else's lane is between them, it is drawn once on each side.
-- An event of a calendar with `event_type: all_day`, which has no lane, crosses every lane, and
-  stays in view while the lanes scroll.
+- An event of a calendar with `event_type: all_day`, which has no lane, crosses every lane, even where
+  someone's calendar holds it too, and stays in view while the lanes scroll.
 - `allday_band_max_rows` counts the rows of each lane.
 
 :::

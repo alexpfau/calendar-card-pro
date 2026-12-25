@@ -425,7 +425,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const inline = head.inline[column] ?? 0;
     const below = head.place[column] === 'below';
     // Anchor from the row's start: a second line stretches the row, not the date slot.
-    const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${inline}px; margin-block-start: ${block}px; ${
+    const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${inline}px; margin-block-start: ${block}px; --todo-mark-inline: ${inline}px; ${
       below ? `max-inline-size: calc(100% - ${inline}px)` : ''
     }`;
     return html`<div
