@@ -73,6 +73,8 @@
   "datePickerPrevious": "Föregående",
   "datePickerNext": "Nästa",
   "datePickerCancel": "Avbryt",
+  "tapDate": "Tryck på ett datum för att se dess händelser",
+  "endedCount": "varav avslutade: {count}",
   "moreAbove": "Mer ovanför",
   "moreBelow": "Mer nedanför",
   "moreLeft": "Mer till vänster",

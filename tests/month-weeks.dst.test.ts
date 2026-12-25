@@ -285,7 +285,7 @@ describe('the zone these tests run under', () => {
 describe('the weeks Month opens on', () => {
   it('starts at today’s week and draws the weeks asked for, no more', async () => {
     const card = await mount({});
-    // The heading names the month of the first day shown, top left.
+    // The heading names the month the first row ends in.
     expect(month(card)).toEqual({
       heading: 'November 2026',
       rows: ['2026-11-16', '2026-12-13'],
@@ -335,22 +335,24 @@ describe('the weeks Month opens on', () => {
       4,
       '2026-11-23',
       '2026-11-25',
+      'November 2026',
     ],
-    // Wednesday 2 December: one week from Monday 30 November holds one November day.
+    // Wednesday 2 December: one week from Monday 30 November holds one November day, and the 1st.
     [
       'one week starting on a month’s last day',
       new Date(2026, 11, 2, 10),
       1,
       '2026-11-30',
       '2026-12-02',
+      'December 2026',
     ],
   ] as const)(
-    'names the month of the first day shown, not the one with most days: %s',
-    async (_name, now, weeks, first, today) => {
+    'names the month its first row ends in, not the one with most days: %s',
+    async (_name, now, weeks, first, today, heading) => {
       vi.setSystemTime(now);
       const card = await mount({ month: { start: 'week', weeks } });
       expect(month(card)).toMatchObject({
-        heading: 'November 2026',
+        heading,
         rows: [first, expect.any(String)],
       });
       expect(getLocalDateKey(headingDatePicker(card).date)).toBe(today);
@@ -490,11 +492,12 @@ describe('the narrow form', () => {
     expect(listed(card)).toContain('November 18');
   });
 
-  /** Each day whose number names its month: the day, the month and the number. */
+  /** Each day whose number names its month: the day, and both as drawn. */
   const named = (card: CardUnderTest) =>
     [...root(card).querySelectorAll('.month-narrow .month-day')].flatMap((cell) => {
       const month = cell.querySelector('.month-date > .day > .month-date-month');
-      return month ? [[cellDay(cell), text(month), text(month.nextElementSibling)]] : [];
+      const number = cell.querySelector('.month-first-day');
+      return month ? [[cellDay(cell), text(month), text(number)]] : [];
     });
 
   it('names the month on its 1st, inside the number’s box, and on no other day', async () => {
@@ -526,13 +529,16 @@ describe('the narrow form', () => {
       root(card).querySelector<HTMLElement>('.month-narrow .month-date-month')!.style.color,
     ).toBe('inherit');
 
-    // Controls: the same card without month names, and a calendar month's narrow form, which dims
-    // the next month's days, name none.
+    // The same card without month names names none, and a calendar month's narrow form each of its
+    // two, the next month's in its dimmed cell.
     expect(named(await mount({ show_month: false }, 360))).toEqual([]);
-    expect(named(await mount({ month: { start: 'month' } }, 360))).toEqual([]);
+    expect(named(await mount({ month: { start: 'month' } }, 360))).toEqual([
+      ['2026-11-01', 'Nov', '1'],
+      ['2026-12-01', 'Dec', '1'],
+    ]);
   });
 
-  it('sizes the month on a 1st from month_font_size, capped to fit over the number', async () => {
+  it('sizes the month that stands over a 1st from month_font_size, capped to fit', async () => {
     const size = async (month_font_size?: string) => {
       document.body.replaceChildren();
       const card = await mount(
@@ -541,10 +547,8 @@ describe('the narrow form', () => {
       );
       // Read from the attribute Lit writes: happy-dom parses no min(), so the style object
       // drops it.
-      const style = root(card)
-        .querySelector('.month-narrow .month-date-month')!
-        .getAttribute('style');
-      return /font-size:\s*([^;]+)/.exec(style ?? '')?.[1];
+      const style = root(card).querySelector('.month-narrow .month-first')!.getAttribute('style');
+      return /--calendar-card-month-first-size:\s*([^;]+)/.exec(style ?? '')?.[1];
     };
     // Month's own 16px gives 10px over the number's 14px, and the cap of three quarters of the
     // number's box size keeps a larger one from crowding it out.

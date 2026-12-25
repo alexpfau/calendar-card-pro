@@ -86,6 +86,11 @@ export interface TodoMonthDay {
   /** The line tracks under a date. */
   readonly capacity: number;
   readonly layout: MonthWeekLayout;
+  /**
+   * Whether the grid is a short one, whose busy days end their last line's item with "+N" rather
+   * than keep a line for "+N more" (`MonthLayout.isShortGrid`).
+   */
+  readonly short: boolean;
   /** The timed track yielded to the first open timed to-do, where the week promoted one. */
   readonly promotedTrack?: number;
   /** Whether wide Month shows calendar and list labels. */
