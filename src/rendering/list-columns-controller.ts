@@ -24,7 +24,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { EventsRoom, hasRoom, roomHeight } from '../utils/events-room';
+import { EventsRoom, GivenUp, hasRoom, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
@@ -138,6 +138,8 @@ export class ListColumnsController {
     () => this._host.shadowRoot(),
     () => this.refit(),
   );
+  /** What the columns wait for once the list gave them up for want of room. */
+  private readonly _givenUp = new GivenUp();
   private _layout: Layout | null = null;
   private _stood = false;
   /** What `draw` last handed the list. */
@@ -450,7 +452,15 @@ export class ListColumnsController {
     if (keeps) room = Math.min(room, computedPx(drawn.height));
     if (drawn.maxHeight.endsWith('px')) room = Math.min(room, computedPx(drawn.maxHeight));
 
-    this._form.fit(this._host.calendarPx(), undefined, hasRoom(room, beside));
+    const px = this._host.calendarPx();
+    const fits = this._givenUp.settle(
+      hasRoom(room, beside),
+      beside,
+      room,
+      [this._host.config(), px, this._host.isExpanded()],
+      '',
+    );
+    this._form.fit(px, undefined, fits);
     if (this._form.narrow) {
       this._form.seen(list);
       const left = this._layout && this._down(list);
