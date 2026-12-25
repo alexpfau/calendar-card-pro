@@ -45,6 +45,7 @@ import {
   rangeLabel,
   todayWord,
 } from './paging';
+import { isRingTarget, ringTargetOf } from './search';
 import { inLanguageDirection, languageMark } from './text-direction';
 import { configEntryHidden, entryHidden } from './visibility';
 import { getFirstDayOfWeek, getWeekendDays } from './week';
@@ -140,6 +141,7 @@ const cardKit = () => ({
   inLanguageDirection,
   intlLocales,
   isGlyphLabel,
+  isRingTarget,
   languageMark,
   monthChoiceLabel,
   monthDayTitle,
@@ -152,6 +154,7 @@ const cardKit = () => ({
   resolveBannerRuns,
   resolveEntityLabel,
   resolveLabelType,
+  ringTargetOf,
   todayTileFill,
   todayTileInk,
   withoutPadding,

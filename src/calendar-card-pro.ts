@@ -966,6 +966,16 @@ class CalendarCardPro extends LitElement {
     return wholeDay || space === 'add' || space === 'forward' ? space : 'card';
   }
 
+  /** The events of what is on screen, a year's own among them, hidden calendars left out. */
+  private get _drawnEvents(): Types.CalendarEventData[] {
+    return this._yearDrawn ? this._year.yearEvents() : this._shownEvents;
+  }
+
+  /** The same with what the calendar filter hides. */
+  private get _heldEvents(): Types.CalendarEventData[] {
+    return this._yearDrawn ? this._year.yearEvents(false) : this.events;
+  }
+
   /** Whether what is on screen is a year drawn as a grid of days. */
   private get _yearDays(): boolean {
     return this._yearDrawn && this._year.yearHasDays;
@@ -1127,7 +1137,7 @@ class CalendarCardPro extends LitElement {
    */
   private _eventAsHeld(event: Types.CalendarEventData): Types.CalendarEventData | undefined {
     const target = Search.ringTargetOf(event);
-    const now = this._shownEvents.find((each) => Search.isRingTarget(each, target));
+    const now = this._drawnEvents.find((each) => Search.isRingTarget(each, target));
     return now && { ...event, ...now, _source: now._source ?? now };
   }
 
@@ -1337,7 +1347,7 @@ class CalendarCardPro extends LitElement {
     const was = stored(drawn);
     const candidates =
       was.uid && !this._failedEntities.includes(calendarId)
-        ? this.events.filter((event) => {
+        ? this._heldEvents.filter((event) => {
             const now = stored(event);
             return (
               event._entityId === calendarId &&
@@ -1362,7 +1372,7 @@ class CalendarCardPro extends LitElement {
     const shared = key(own);
     const holding = new Set([
       ...mergedFrom.map((calendar) => calendar.entityId),
-      ...this.events.filter((event) => key(event) === shared).map((event) => event._entityId),
+      ...this._heldEvents.filter((event) => key(event) === shared).map((event) => event._entityId),
     ]);
     return this._dialogParams({
       ...params,
@@ -6146,7 +6156,7 @@ class CalendarCardPro extends LitElement {
     anchor: HTMLElement,
     focusRinged = false,
     returnToAnchor = false,
-    only?: { events: ReadonlyArray<Types.CalendarEventData>; title: string },
+    only?: { events: () => Types.CalendarEventData[]; title: string },
   ): void {
     if (this._isBeingEdited) {
       Logger.debug('Not opening a day panel while the card is being edited');
@@ -6187,7 +6197,7 @@ class CalendarCardPro extends LitElement {
         rows: () => {
           const ring = this._searchRing;
           const eligibility = this._panelEligibility(config());
-          const events = only ? [...only.events] : this._panelEvents(day, eligibility);
+          const events = only ? only.events() : this._panelEvents(day, eligibility);
           const todos = todosOf();
           // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
@@ -6323,7 +6333,7 @@ class CalendarCardPro extends LitElement {
     eligibility = this._panelEligibility(this._panelConfig),
   ): Types.CalendarEventData[] {
     return MonthDay.monthDayEvents(
-      this._yearDrawn ? this._year.yearEvents() : this._shownEvents,
+      this._drawnEvents,
       eligibility,
       day,
       this.effectiveLanguage,
@@ -12765,9 +12775,9 @@ class CalendarCardPro extends LitElement {
    */
   private _filterEmptied(day: Date, config: Types.Config): TemplateResult | undefined {
     if (this._calendarFilter.activeHiddenCalendars.size === 0) return undefined;
-    const events = this._yearDrawn
-      ? this._year.yearEvents(false)
-      : this.events.filter((event) => !Visibility.entryHidden(event, this._visibility));
+    const events = this._heldEvents.filter(
+      (event) => !Visibility.entryHidden(event, this._visibility),
+    );
     const held = MonthDay.monthDayEvents(events, config, day, this.effectiveLanguage, this.hass);
     const text = held.length > 0 ? this._calendarFilter.emptiedText() : undefined;
     return text === undefined

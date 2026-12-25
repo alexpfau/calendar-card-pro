@@ -8,8 +8,8 @@ import { guard } from 'lit/directives/guard.js';
 
 import { YearDates } from './dates';
 import { YearEvents, type YearViewer, isSource } from './events';
-import { type YearHeading, yearHeading } from './heading';
 import { GridFocus } from './grid-focus';
+import { type YearHeading, yearHeading } from './heading';
 import { type PlannerHeights, plannerHeights } from './heights';
 import { type CountDays, YearHolds } from './holds';
 import { YearLooks } from './looks';
@@ -30,6 +30,7 @@ import { getLocalDateKey } from '../utils/dates';
 import { withoutPadding } from '../utils/events-room';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import { rangeLabel } from '../utils/paging';
+import { isRingTarget, ringTargetOf } from '../utils/search';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import { configEntryHidden } from '../utils/visibility';
 import { getFirstDayOfWeek, getWeekendDays } from '../utils/week';
@@ -62,7 +63,7 @@ export interface YearHost {
   armDay(cell: HTMLElement): void;
   /** Lists events beside what stands for them. */
   listEvents(
-    events: ReadonlyArray<CalendarEventData>,
+    events: () => CalendarEventData[],
     title: string,
     from: Date,
     anchor: HTMLElement,
@@ -150,6 +151,10 @@ class Last<T> {
       this._from = from;
     }
     return this._value!;
+  }
+
+  get last(): T | undefined {
+    return this._value;
   }
 
   forget(): void {
@@ -434,17 +439,23 @@ export class YearView {
     const { loading } = this;
     const all = this._events.events(this._host.viewer());
     const events = this._events.drawn(all);
-    const empty = asked && !loading && events.length === 0;
     const name = this.heading.range;
-    const said = this._says(loading, empty, words, says);
+    const said = (empty: boolean) => this._says(loading, asked && !loading && empty, words, says);
     if (asDates) {
       const failed = this.failed.length > 0;
       const config = this._config;
       return html`<div class=${this._host.dark() ? 'year dark' : 'year'}>
-        ${this._dates.draw({ months, events, config, name, loading, failed, says: said })}
+        ${this._dates.draw({ months, events, config, name, loading, failed, says: said(events.length === 0) })}
       </div>`;
     }
     const { plan, rows, repeats } = this._planned(months, events);
+    // `days_of_week` may leave nothing of them.
+    const note = said(
+      plan.every(
+        ({ runs, days }) =>
+          !runs.length && days.every(({ once, repeats }) => !once.length && !repeats.length),
+      ),
+    );
     const look = this._look ?? this._guess(width);
     const { scale } = look;
     const day = (look.width - NAMES * scale) / 31;
@@ -523,7 +534,7 @@ export class YearView {
           firstDay,
           weekend.join(),
           loading,
-          said,
+          note,
           holds,
           stop,
           tappable,
@@ -546,7 +557,7 @@ export class YearView {
             separator: words.separator,
             more,
             loading,
-            says: said,
+            says: note,
             config,
             holds,
             stop,
@@ -557,7 +568,7 @@ export class YearView {
               ...(month && { month }),
               more: (events, from, days, pill) =>
                 this._host.listEvents(
-                  events,
+                  () => this._asPlanned(events, from),
                   says(rangeLabel({ start: from, days }, language, today)),
                   from,
                   pill,
@@ -585,6 +596,19 @@ export class YearView {
         };
       },
     );
+  }
+
+  /**
+   * Events of a month as the year holds them by now: one may be changed or gone since they were
+   * listed.
+   */
+  private _asPlanned(events: ReadonlyArray<CalendarEventData>, on: Date): CalendarEventData[] {
+    const listed = events.map(ringTargetOf);
+    const plan = this._plan.last?.plan.find(
+      ({ month }) => month.year === Zone.year(on) && month.month === Zone.month(on),
+    );
+    const now = plan?.runs.map(({ event }) => event) ?? [];
+    return listed.flatMap((target) => now.find((event) => isRingTarget(event, target)) ?? []);
   }
 
   private _place(

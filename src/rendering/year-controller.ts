@@ -35,7 +35,7 @@ export interface YearControllerHost {
   daysTodosSay(start: Date, days: number): string;
   /** Lists events that had no room in a year, beside what stands for them. */
   openEventsPanel(
-    events: ReadonlyArray<Types.CalendarEventData>,
+    events: () => Types.CalendarEventData[],
     title: string,
     from: Date,
     anchor: HTMLElement,
