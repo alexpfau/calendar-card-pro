@@ -26,7 +26,7 @@ import {
 import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
-import { VIEWS } from '../src/config/views';
+import { DRAWN_VIEWS } from '../src/config/views';
 import { editorEntityIds } from '../src/rendering/editor/hass-key';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import * as TodoList from '../src/rendering/editor/todo-list';
@@ -465,7 +465,7 @@ describe('removing the last list', () => {
     // Full size goes on offering every layout, as the card's list never narrowed it.
     expect(lastConfig(editor)).toEqual({
       ...plain,
-      overlay: { toolbar: { view_switcher_layouts: [...VIEWS] } },
+      overlay: { toolbar: { view_switcher_layouts: [...DRAWN_VIEWS] } },
     });
     (editor as unknown as { _closeStatus(): void })._closeStatus();
     await editor.updateComplete;
@@ -1160,7 +1160,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
       days_to_show: 7,
       toolbar: { show: true, view_switcher_layouts: ['month', 'list', 'todos'] },
       past_event_opacity: 'faint',
-      overlay: { toolbar: { view_switcher_layouts: [...VIEWS, 'todos'] } },
+      overlay: { toolbar: { view_switcher_layouts: [...DRAWN_VIEWS, 'todos'] } },
       ...extra,
     });
   const LISTS = ['todo.chores', { entity: 'todo.groceries', color: 'red' }];
@@ -1189,7 +1189,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
     // The switcher's line, which the hint writes To-dos onto, is kept with its other members.
     const switcher = { show: true, view_switcher_layouts: ['month', 'list'] };
     // Neither switcher offers To-do: the card's hint adds it to the card's.
-    const overlay = { toolbar: { view_switcher_layouts: [...VIEWS] } };
+    const overlay = { toolbar: { view_switcher_layouts: [...DRAWN_VIEWS] } };
     const hint = await mountEditor(yaml(LISTS, { toolbar: switcher, overlay }), { hass: hass() });
     await press(hint, 'add-todos-to-switcher:overview');
     expect(exactly(lastConfig(hint))).toBe(
@@ -1236,7 +1236,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
       const withList = (item: unknown) => {
         const yaml: Record<string, unknown> = {
           ...structuredClone(original),
-          ...(fullSize && { overlay: fullSize([...VIEWS, 'todos']) }),
+          ...(fullSize && { overlay: fullSize([...DRAWN_VIEWS, 'todos']) }),
         };
         const toolbar = yaml.toolbar as Record<string, unknown> | undefined;
         if (Array.isArray(toolbar?.view_switcher_layouts)) {
@@ -1281,7 +1281,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
       await goOverview(editor);
       await press(editor, 'profile-row:chores');
       await press(editor, 'profile-remove');
-      const back = { ...original, ...(fullSize && { overlay: fullSize([...VIEWS]) }) };
+      const back = { ...original, ...(fullSize && { overlay: fullSize([...DRAWN_VIEWS]) }) };
       if (goes !== undefined) delete back[goes];
       expect(exactly(lastConfig(editor))).toBe(exactly(back));
     },

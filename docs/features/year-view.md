@@ -69,6 +69,31 @@ Trips that share a day stand in rows, and the month grows with them. `max_rows` 
 What finds no row is counted over its days, "+3 more". On a card with a set height a month drops to two
 rows before the year scrolls.
 
+## 👆 Looking Closer
+
+In the twelve rows a day is small, so a press shows what doesn't fit:
+
+- **A press on a trip** opens its [details](/features/actions#event-details), and so does one on a
+  birthday or a holiday that is alone on its day.
+- **A press on a day** lists everything on it, appointments included, and ends in **Open Day**, which
+  opens [the whole day](/features/actions#opening-a-day). A day that holds several things is
+  listed wherever you press it.
+- **A press on "+3 more"** lists those three.
+- **A press on a month's name** goes to that month in [Month view](/features/month-view), on a card
+  whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it.
+
+A press on a day lists it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
+says; with `add-event`, the day's name at the top of that list adds an event there.
+[`event_tap_action`](/features/actions#tapping-an-event) applies as everywhere.
+
+::: details From the Keyboard
+The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
+the month, and Page Up and Page Down turn a year. Space lists the day, and Enter does what a tap on a
+day does in the other layouts, so it opens the day unless you changed that. Left of the 1st is the
+month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
+hears how much each day holds, and whose it is.
+:::
+
 ## 📃 A Year as a List of Dates
 
 A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
@@ -107,6 +132,19 @@ never more than the screen. A year with less in it makes a shorter card. `card_h
 `card_max_height` set another height.
 :::
 
+## 🔀 Year in the View Switcher
+
+The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
+other layouts by default, so a card that opens in another layout has the year one press away. Its
+file and its events load the first time someone presses it. To leave it out, uncheck **Year** under
+**View Switcher offers** on Card & Header in the visual editor, or name the other layouts:
+
+```yaml
+toolbar:
+  show: true
+  view_switcher_layouts: [list, column, grid, month]
+```
+
 ## 🗓️ Where the Year Begins
 
 A school or a business may plan from another month. `start_month` sets it:
@@ -127,8 +165,13 @@ last September to August.
 ## 📏 How Tall It Is
 
 - **Where nothing sets the card's height,** a month is 76 px high and the year about 940 px.
-- **With `card_height` or `card_max_height`,** the months grow or shrink to fill it, down to 46 px.
-  Where twelve don't fit even then, they are full size and the year scrolls, opening at this month.
+- **In a panel view,** where the card is the whole page, the year fills the screen under the dashboard's
+  header.
+- **`card_height` and `card_max_height`** set another height.
+
+In a height it is given, the months grow or shrink to fill it, down to 46 px. Where twelve don't fit
+even then, the year scrolls, opening at this month.
+
 - **`event_font_size` scales it all:** with larger text every month grows, and the card needs more
   width before a year fits.
 

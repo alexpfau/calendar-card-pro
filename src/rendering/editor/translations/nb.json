@@ -1654,5 +1654,6 @@
   "rules.fold.offer": "Disse {count} oppføringene gir hendelsene i {name} en etikett eller en farge etter ordene deres. Slå sammen til regler gjør dem til én oppføring med én regel hver: alle hendelser tegnes som nå, og overskriften og filterprikken til {name} viser da kalenderens eget utseende.",
   "rules.fold.button": "Slå sammen til regler",
   "rules.fold.done": "{name} slått sammen til regler",
-  "rules.kept": "Kortet kan ikke lese denne regelen, så den beholdes slik den står i YAML."
+  "rules.kept": "Kortet kan ikke lese denne regelen, så den beholdes slik den står i YAML.",
+  "view.option.year.label": "År"
 }

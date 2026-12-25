@@ -233,8 +233,11 @@ src/
 │   ├── dates-styles.ts           # Its part of Year's stylesheet
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
 │   ├── faces.ts                  # Whose an event is: a face on every one
+│   ├── grid-focus.ts             # The Planner's tab stop, and what a key does there
+│   ├── grid-keys.ts              # Where each key leads from a day or a month's name
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
+│   ├── holds.ts                  # How much each day's list holds, counted after the paint
 │   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
 │   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
@@ -571,6 +574,15 @@ A draw goes through three steps, each kept until what it comes from changes: wha
 (`plan.ts`, from the events), where it stands (`place.ts`, from the plan, the sizes and the words'
 widths measured on a canvas), and the template (`planner.ts`, under Lit's `guard`). So a state that
 changes elsewhere draws none of a year's days again.
+
+A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
+so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`
+says (`_dayPressOn`), in the Day Panel, which reads the year's events in place of the page's
+(`_drawnEvents`). How much each list holds is counted by that same reading, a month at a time once the
+year is on screen (`year/holds.ts`): a day is named with it, and a mark opens itself only where it is all
+its day holds. It is counted only once every
+calendar and to-do list has answered, those outside `year.sources` too; until then a mark lists its
+day, and no day is said to be empty.
 
 ### The To-do File
 

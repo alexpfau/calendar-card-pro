@@ -377,6 +377,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   least taken off them. `planDay` is pure, so a rule is tested without a card.
 - **"+N"** is what the lines have no room for and what is over (`_summaryEnded`), which List leaves out.
   What a calendar's limit or `skip_first_events` takes away is in neither, though the day's panel lists it.
+- **Today's overdue mark** is List's entry (`TodoLeaves.dated`), drawn on the line before "+N" rather
+  than on the date. Its width is one of the plan's inputs (`DayRoom.mark`), so events fold before it
+  does. It ends the day's last line, where "+N" would stand, or has "+N" after it. Its rules ship in `todos.js`, so a card without lists carries none of them.
 - **Who gets a place first** is `placesOf` (`rendering/summary.ts`): a birthday, then the
   appointment that is on or comes next, then the day's order. It decides what is drawn, never where, so a
   day's lines read in List's order, but for what runs for more than a week, which stands last and only
@@ -384,7 +387,9 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   `rrule` or Google's Birthdays calendar, never by its title. What has the focus keeps its place
   before all of them, or hands the focus to "+N" where the line has room for nothing.
 - **Under 12em beside the date** the date moves above its items (`data-stacked`). A day with
-  no room for a title gives up its trips' days, then its times (`data-bare`).
+  no room for a title gives up its trips' days, then its times (`data-bare`). Today's mark stands
+  before "+N" beside the date there, or on the items' last line where the date leaves too little
+  (`data-on-line`).
 
 ## ⏭️ Now & Next
 

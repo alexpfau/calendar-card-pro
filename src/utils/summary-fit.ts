@@ -50,6 +50,12 @@ export interface DayRoom {
   /** Whether "+N" stands outside the lines, beside the date. */
   readonly moreApart: boolean;
   /**
+   * What marks the day, its overdue to-dos' count, 0 without one or where it stands outside the
+   * lines. It ends the last line, before "+N" where that is drawn, and is never cut or left out: the
+   * snippets give way to it.
+   */
+  readonly mark: number;
+  /**
    * Snippets that get a place before the others, the first of them the only one there is: what has
    * the focus, a birthday and the next appointment.
    */
@@ -71,7 +77,7 @@ export interface PlacedSnippet {
 export interface DayPlan {
   /** What each line holds; none where not even one snippet fits. */
   readonly rows: ReadonlyArray<ReadonlyArray<PlacedSnippet>>;
-  /** Whether "+N" needs a line of its own after them. */
+  /** Whether "+N" or the day's mark needs a line of its own after them. */
   readonly moreAlone: boolean;
   /** Whether a snippet had no room for its floor, so the day is better laid with less in each. */
   readonly tight: boolean;
@@ -123,20 +129,22 @@ export function shareTitles(
   return titles.map((title, at) => Math.min(title, Math.max(low, floors[at])));
 }
 
-/** Lays some snippets on one line, or says that they don't fit it. */
+/** What the day's mark takes off the end of a line, the gap before it included. */
+const markEnd = ({ mark, gap }: DayRoom) => (mark > 0 ? gap + mark : 0);
+
+/** Lays some snippets on one line before what ends it, or says that they don't fit it. */
 function layLine(
   sizes: ReadonlyArray<SnippetSize>,
   items: ReadonlyArray<number>,
   room: DayRoom,
-  withMore: boolean,
+  end: number,
   leftover: ReadonlySet<number>,
 ): Line | null {
   const parts = items.map((item) => sizes[item]);
-  const gaps = (items.length - 1 + (withMore ? 1 : 0)) * room.gap;
   const left =
     room.line -
-    gaps -
-    (withMore ? room.more : 0) -
+    (items.length - 1) * room.gap -
+    end -
     parts.reduce((sum, { fixed }) => sum + fixed, 0);
   const floor = items.length > 1 ? TITLE_FLOOR_EM : TITLE_ALONE_EM;
   const titles = parts.map(({ title }) => title);
@@ -192,10 +200,12 @@ function layRun(
       const last = end === items.length;
       if (!last && line + 1 >= room.lines) continue;
       const stretch = items.slice(start, end);
-      let laid = layLine(sizes, stretch, room, last && counts, leftover);
-      // Where "+N" can't share the last line, it may take one of its own within the limit.
-      const moreAlone = !laid && last && counts && line + 1 < room.lines;
-      if (moreAlone) laid = layLine(sizes, stretch, room, false, leftover);
+      const ends = last ? (counts ? room.gap + room.more : 0) + markEnd(room) : 0;
+      let laid = layLine(sizes, stretch, room, ends, leftover);
+      // Where "+N" or the mark can't share the last line, they may take one of their own within the
+      // limit.
+      const moreAlone = !laid && ends > 0 && line + 1 < room.lines;
+      if (moreAlone) laid = layLine(sizes, stretch, room, 0, leftover);
       if (!laid) continue;
       const rest = last ? { rows: [], cuts: 0, lost: 0, moreAlone } : from(end, line + 1);
       if (!rest) continue;
@@ -257,7 +267,7 @@ function layAll(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPlan {
     ]);
     used = Math.min(width, room.line);
   });
-  return { rows, moreAlone: false, tight };
+  return { rows, moreAlone: used + markEnd(room) > room.line + SLACK, tight };
 }
 
 /**

@@ -36,6 +36,8 @@ Each event is one short piece of its day's line, in the day's order:
 - **An event over several days** stands [once](#events-over-several-days), with its end: "Weekend at
   the lake until Sun, Dec 13".
 - **A to-do** has its ring in front, and turns the overdue color once it is overdue.
+- **To-dos overdue from earlier days** are counted at the end of today's items, such as **⊙ 7**, just
+  before "+N", on the last line where the day takes several. A press opens them.
 
 A title too long for its line is cut, the longest one first, and ends after a whole word where that
 costs little. A calendar's label longer than a short word or two is cut as well.

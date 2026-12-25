@@ -190,6 +190,16 @@ todos: policy and lock: dom 1, activity 1
                 #comment "?lit$#$"
                 #text "\n      "
               #comment ""
+              #comment ""
+              <button type="button" class="view-switcher-segment" data-view="year" aria-pressed="false">
+                #text "\n        "
+                #comment "?lit$#$"
+                <span class="toolbar-button-label">
+                  #comment "?lit$#$"
+                  #text "Year"
+                #comment "?lit$#$"
+                #text "\n      "
+              #comment ""
               #text "\n  "
             #text "\n    "
             <div class="toolbar-end">
@@ -2137,6 +2147,7 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 created by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",

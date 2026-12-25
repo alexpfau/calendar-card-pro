@@ -1265,7 +1265,8 @@ function listDate(
     return dateGoingOn(day, day._part.date, config, language, isToday, hass, dayAdd, dayLabelId);
   }
   const indicator = summaryDate ? nothing : Leaves.renderTodayIndicator(config, isToday);
-  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
+  // A Summary has it on the day's line instead (`renderSummaryCell`).
+  const entry = (summaryDate ? undefined : todoLeaves(day.todos)?.dated(day.todos)) ?? nothing;
   const parts = renderDateColumn(
     new Date(day.timestamp),
     config,
