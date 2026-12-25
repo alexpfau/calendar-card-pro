@@ -161,6 +161,8 @@ export interface SharedAdd {
 
 /** What the card hands the popover, through Home Assistant's `show-dialog`. */
 export interface PopoverParams {
+  /** The card that opens it (`utils/open-dialogs.ts`). */
+  opener?: Element;
   /** An existing event, or a new one. */
   mode: 'event' | 'new';
   /** Reads the card's calendar conventions when an event date field opens its picker. */

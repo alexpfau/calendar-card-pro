@@ -19,6 +19,7 @@ import { KitFile } from './kit-file';
 import { linkPlainText, linkText } from './links';
 import * as Logger from './logger';
 import { dayInMonth, daysInMonth, monthGridDay, monthRows } from './month-day';
+import { noteDialog } from './open-dialogs';
 import {
   dayTime,
   monthChoiceLabel,
@@ -130,6 +131,7 @@ const cardKit = () => ({
   reserveScrollingLabelWidths,
   linkPlainText,
   linkText,
+  noteDialog,
   dayInMonth,
   daysInMonth,
   monthGridDay,

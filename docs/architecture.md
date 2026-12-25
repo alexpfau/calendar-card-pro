@@ -42,6 +42,7 @@ src/
 ├── config/                       # Configuration-related code
 │   ├── config.ts                 # DEFAULT_CONFIG and config helpers
 │   ├── constants.ts              # Application constants and defaults
+│   ├── idle-return.ts            # Reads `idle_return`; assumes nothing an author didn't write
 │   ├── todo-config.ts            # What a card knows of its lists before `todos.js`; the dock
 │   ├── types.ts                  # TypeScript interface definitions
 │   ├── v8/                       # v8's configuration: shape, upgrade, which value wins, and the modes
@@ -165,6 +166,7 @@ src/
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
 │   ├── switcher-controller.ts    # The view switcher: what it offers and what a press does
 │   ├── modes-controller.ts       # How each layout is drawn on this device: mode, days, lanes
+│   ├── idle-return-controller.ts # When a card nobody touches goes back to its start
 │   ├── mode-menu.ts              # The mode button beside the date, and its menu
 │   ├── pictogram.ts              # A layout's or a mode's picture, in the toolbar
 │   ├── switch-look.ts            # The card's switch, shared by the popover and the mode menu
@@ -300,6 +302,7 @@ src/
     ├── calendar-names.ts         # A calendar's name: `name`, HA's, or its id
     ├── label-names.ts            # Whose an event is, and what its labels say, for a screen reader
     ├── logger.ts                 # Logging system
+    ├── open-dialogs.ts           # The dialogs open on the page, by the card that opened each
     ├── templates.ts              # Jinja2 title templates over the HA websocket
     ├── title-motion.ts           # Pure per-title timing and cohort admission state
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment

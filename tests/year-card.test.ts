@@ -272,6 +272,33 @@ describe('a card that opens in Year', () => {
     expect(heading(year)).toBe('Dec 2026 – Nov 2027');
   });
 
+  it.each([
+    ['today', false],
+    ['view', true],
+  ])('comes home by itself with `to: %s`: still away is %s', async (to, away) => {
+    // An animation never ends here, where no frame is drawn, and one under way holds a return back.
+    vi.spyOn(Element.prototype, 'animate').mockReturnValue({
+      playState: 'finished',
+      finished: Promise.resolve(),
+      cancel: () => {},
+    } as unknown as Animation);
+    const mounted = await mount({ idle_return: { minutes: 5, to, devices: 'all' } });
+    const { card, one, press } = mounted;
+    await press('.date-navigation-segment[aria-label="Next"]');
+    expect(card._year.yearAway).toBe(true);
+    const brought = vi.spyOn(card._year._view, 'goHome');
+    const area = one('.content-container')!;
+    area.scrollTop = 300;
+    card.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true }));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await mounted.settle();
+    expect(card._year.yearAway).toBe(away);
+    // Where its months scroll, the year brings today's into view itself.
+    expect([brought.mock.calls.length, area.scrollTop]).toEqual([away ? 0 : 1, 300]);
+    // Nobody asked, so the page stays where it is.
+    if (!away) expect(brought).toHaveBeenCalledWith(false);
+  });
+
   it('begins where its author says, and marks today after midnight', async () => {
     const year = await mount({ year: { start_month: 'january' } });
     expect(heading(year)).toBe('2026');

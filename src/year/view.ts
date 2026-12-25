@@ -249,9 +249,17 @@ export class YearView {
     this._go(this._turned + by);
   }
 
-  /** Shows the year that holds today, with its month in view. */
-  goHome(): void {
+  /**
+   * Shows the year that holds today, with its month in view.
+   *
+   * @param asked - Whether somebody asked for it. A card that goes home by itself folds what is over
+   *   again, and leaves the page where it is
+   */
+  goHome(asked = true): void {
     this._go(0);
+    if (asked) return;
+    this._dates.fold();
+    this._dates.show(this.day, false);
   }
 
   /** Whether another year is shown than the one holding today. */

@@ -164,6 +164,8 @@ export class YearDates {
   private _open = false;
   /** The day still to be brought into view. */
   private _reveal: Date | undefined;
+  /** Whether that may scroll the page, where nothing in the card scrolls the list. */
+  private _movesPage = true;
   private _place: Place | undefined;
   private _held: Held | undefined;
   private _blur: ReturnType<typeof setTimeout> | undefined;
@@ -193,9 +195,11 @@ export class YearDates {
    * Has the next draw bring a day into view, unfolding what is over where the day's row is among it.
    *
    * @param day - Any moment of the day
+   * @param movesPage - Whether the page may be scrolled to it, where the list grows with the page
    */
-  show(day: Date): void {
+  show(day: Date, movesPage = true): void {
     this._reveal = day;
+    this._movesPage = movesPage;
   }
 
   /**
@@ -649,6 +653,7 @@ export class YearDates {
       return;
     }
     if (!area) {
+      if (!this._movesPage) return;
       const { top, bottom } = row.getBoundingClientRect();
       // Nor for a row that is in sight already.
       if (!settled || (top >= PAGE_TOP && bottom <= window.innerHeight)) return;

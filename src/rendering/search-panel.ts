@@ -81,6 +81,8 @@ export interface SearchSource {
 
 /** What the card hands the search panel, through Home Assistant's `show-dialog`. */
 export interface SearchPanelParams {
+  /** The card that opens it (`utils/open-dialogs.ts`). */
+  opener?: Element;
   source: SearchSource;
   /** The magnifier's press, which the panel hangs below. */
   anchor?: Model.PopoverAnchor;
@@ -287,6 +289,15 @@ export class SearchPanel extends Shell.PopoverShell {
   protected readonly _logName = 'Search';
 
   protected readonly _panelWidth = PANEL_WIDTH;
+
+  /** A search nobody finished is no work anybody could lose. */
+  protected override _holdsInput(): boolean {
+    return false;
+  }
+
+  protected get _opener(): Element | undefined {
+    return this._params?.opener;
+  }
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
