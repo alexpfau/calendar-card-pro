@@ -114,11 +114,14 @@ function readRecords(storage: ChoiceStorage, name: string): Records | undefined 
   }
 }
 
+/** When a record was made, which orders them; the beginning of time for one that doesn't say. */
+const timeOf = ({ at }: Choice): number => (typeof at === 'number' ? at : 0);
+
 /** The newest records, as many as a store keeps. */
 function newest(records: Records): Records {
   return Object.fromEntries(
     Object.entries(records)
-      .sort(([, a], [, b]) => Number(b.at ?? 0) - Number(a.at ?? 0))
+      .sort(([, a], [, b]) => timeOf(b) - timeOf(a))
       .slice(0, MAX_RECORDS),
   );
 }
@@ -134,22 +137,36 @@ function writeRecords(storage: ChoiceStorage, name: string, choices: Records): b
   }
 }
 
+/** What an object holds under a stored name, which may be anything, `constructor` included. */
+const heldFor = <T>(held: Readonly<Record<string, T>>, name: unknown): T | undefined =>
+  typeof name === 'string' && Object.prototype.hasOwnProperty.call(held, name)
+    ? held[name]
+    : undefined;
+
 /**
  * A record in v8's words: its layout, and the filter's keys where they are from before profiles,
- * which an upgrade into profiles gave successors.
+ * which an upgrade into profiles gave successors. A member that holds what no version wrote goes,
+ * and the others stay.
  */
 function translate(old: Choice, successors: Successors): Choice | undefined {
   const { view, ...rest } = old;
-  const next: Choice = { ...(STORED_VIEWS as Record<string, Choice>)[String(view)], ...rest };
+  const next: Choice = { ...heldFor(STORED_VIEWS, view), ...rest };
   for (const list of ['hidden', 'hiddenLists']) {
-    if (!Array.isArray(next[list])) continue;
-    next[list] = [
-      ...new Set(
-        (next[list] as unknown[]).flatMap((id) => [...(successors[String(id)] ?? []), id]),
-      ),
-    ];
+    if (next[list] === undefined) continue;
+    const ids = Array.isArray(next[list]) ? (next[list] as unknown[]) : undefined;
+    if (!ids) delete next[list];
+    else {
+      next[list] = [
+        ...new Set(
+          ids
+            .filter((id) => typeof id === 'string')
+            .flatMap((id) => [...(heldFor(successors, id) ?? []), id]),
+        ),
+      ];
+    }
   }
-  const after = typeof next.only === 'string' ? successors[next.only] : undefined;
+  if (typeof next.only !== 'string') delete next.only;
+  const after = heldFor(successors, next.only);
   // Showing one piece of what split would show less than before.
   if (after?.length === 1) next.only = after[0];
   else if (after !== undefined) delete next.only;

@@ -439,10 +439,11 @@ export function validateWeekMarkColor(value: unknown, path: string): void {
  * Reports every top-level week mark color that is not text.
  *
  * @param config - Merged configuration, as written
+ * @param prefix - What its paths start with, `overlay.` for that block
  */
-export function validateWeekMarkColors(config: Types.Config): void {
+export function validateWeekMarkColors(config: Types.Config, prefix = ''): void {
   for (const key of WEEK_MARK_COLOR_OPTIONS) {
-    validateWeekMarkColor(config[key], key);
+    validateWeekMarkColor(config[key], prefix + key);
   }
 }
 
@@ -1494,12 +1495,13 @@ export function validateFoldedLength(
  *
  * @param config - Merged configuration, before {@link normalizeLengthOptions} replaces the
  *   values it folds
+ * @param prefix - What its paths start with, `overlay.` for that block
  */
-export function validateFoldedLengths(config: Types.Config): void {
+export function validateFoldedLengths(config: Types.Config, prefix = ''): void {
   for (const key of FOLDED_OPTIONS) {
     // A view block's own option, which the top level does not hold.
     if (!Helpers.hasOwn(DEFAULT_CONFIG, key.split('.')[0])) continue;
-    validateFoldedLength(key, valueAtPath(config, key));
+    validateFoldedLength(key, valueAtPath(config, key), prefix + key);
   }
 }
 

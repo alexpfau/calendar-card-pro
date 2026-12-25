@@ -290,8 +290,13 @@ describe('the sidebar width', () => {
       history.replaceState(null, '', path);
       await widen([same], 600);
       expect(divider(same)).toBeNull();
+      const calls = recorder.storageCalls.length;
       same.shadowRoot!.querySelector<HTMLElement>('.reset-button')!.click();
       await settle([same]);
+      const writes = recorder.storageCalls
+        .slice(calls)
+        .filter((call) => /^(set|remove)Item calendar_card_pro_sidebar_width/.test(call));
+      expect(writes).toHaveLength(1);
       await widen([same], 1040);
       expect(displayedWidth(same)).toBe('310px');
       expect(readSidebarWidth(JSON.stringify([path, cardFingerprint(config)]))).toBeUndefined();

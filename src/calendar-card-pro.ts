@@ -33,9 +33,9 @@ import * as OverlayConfig from './config/overlay';
 import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
-import { VIEW_NAMES } from './config/v8/layouts';
 import * as UpgradeV8 from './config/v8/migrate';
 import * as OverlayV8 from './config/v8/overlay';
+import { reportConfig } from './config/v8/report';
 import * as ResolveV8 from './config/v8/resolve';
 import * as RuntimeV8 from './config/v8/runtime';
 import * as ShapeV8 from './config/v8/shape';
@@ -8311,33 +8311,16 @@ class CalendarCardPro extends LitElement {
         },
       });
     }
-    // Reported here, on the value as written, because normalizing is what replaces it.
-    Config.validateFoldedLengths(this.config);
-    Config.validateWeekMarkColors(this.config);
+    // Reported as written, before anything replaced it.
+    if (!this.overlayFrame) reportConfig(written, todos.kind !== 'none');
     Config.normalizeLengthOptions(this.config);
     ViewConfig.validateView(this.config);
-    ViewConfig.validateColumnOverrides(this.config);
     // Reported once per configuration, rather than by every render that leaves them out.
     for (const entry of Config.undrawableToolbarButtons(this.config)) {
       Logger.warn(
         `Toolbar button left out, as it cannot be drawn as written: ${JSON.stringify(entry)}. ` +
           'Each needs an icon; a name and an entity are text, and a tap_action is an action.',
       );
-    }
-    // As written, since the upgrade leaves them out.
-    const unknown = [
-      ['toolbar.view_switcher_layouts', Config.unknownSwitcherViews(written), ViewConfig.VIEWS],
-      ['views', ResolveV8.unknownViews(written), VIEW_NAMES],
-    ] as const;
-    for (const [list, members, names] of unknown) {
-      for (const member of members) {
-        // A card with lists offers To-dos for it; on one without, it names no layout, as before.
-        if (member === 'todos' && todos.kind !== 'none') continue;
-        Logger.warn(
-          `Layout left out of ${list}, as it names none: ${JSON.stringify(member)}. ` +
-            `Expected ${names.map((name) => `"${name}"`).join(', ')}.`,
-        );
-      }
     }
     for (const entry of this.config.entities) {
       const unjudged =
@@ -8822,13 +8805,6 @@ class CalendarCardPro extends LitElement {
     const firstId = typeof first === 'string' ? first : first?.entity;
     const upgraded = this._upgrade.config;
     const config = OverlayV8.composeFullSize(upgraded);
-    const asked = Helpers.isConfigBlock(upgraded.overlay) ? upgraded.overlay.view : undefined;
-    if (asked !== undefined && asked !== config.view) {
-      Logger.warn(
-        `Ignoring "overlay.view: ${JSON.stringify(asked)}": the full-size card opens on a layout, ` +
-          `and on To-dos where the card it opens from shows them. Opening "${config.view as string}".`,
-      );
-    }
     const page = this._pages.pageRequested;
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
     const sameLayout = hasHeadingPick && RuntimeV8.openingView(config) === this.effectiveView;
@@ -12575,7 +12551,6 @@ class CalendarCardPro extends LitElement {
       if (this._storedSidebarWidth !== undefined || this._sidebarWidthTimer !== undefined) {
         clearTimeout(this._sidebarWidthTimer);
         this._sidebarWidthTimer = this._storedSidebarWidth = undefined;
-        this._saveSidebarWidth();
       }
       const shows = this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos;
       // Reset switches the body as a press would, the height held or released with it (spec §7.9).

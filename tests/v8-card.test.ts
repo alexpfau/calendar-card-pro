@@ -236,6 +236,11 @@ describe('an older card on a dashboard', () => {
 });
 
 describe('what a device keeps for an older card', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
+  });
+
   const RAW: Raw = {
     entities: ['calendar.anna', 'calendar.ben'],
     toolbar: { show: true, view_switcher: true, legend: 'chips' },
@@ -320,6 +325,103 @@ describe('what a device keeps for an older card', () => {
     expect(card.effectiveView).toBe('grid');
     expect(records(VIEW_CHOICE_BEFORE_V8)).toEqual({});
   });
+
+  it('keeps a record’s good members where another is broken', async () => {
+    const key = v7.fingerprint(v7.migrate(RAW).config);
+    const hidden = [`profile:${v7.migrate(RAW).config.profiles[1].id as string}`];
+    const broken = { hidden, view: { toString: null }, only: ['x'], at: { valueOf: null } };
+    localStorage.setItem(
+      VIEW_CHOICE_BEFORE_V8,
+      JSON.stringify({ version: 1, choices: { [key]: broken } }),
+    );
+    const card = await mount(RAW);
+    expect(card.shadowRoot!.textContent).toMatch(/Dentist|Standup/);
+    expect(records(VIEW_CHOICE_STORAGE_KEY)[choiceKey(RAW)]).toEqual({
+      hidden,
+      at: expect.any(Number),
+    });
+  });
+
+  it(
+    'never keeps the card from drawing, whatever the storage holds',
+    { timeout: 60_000 },
+    async () => {
+      const raw = {
+        ...RAW,
+        todo_lists: ['todo.home'],
+        toolbar: { ...(RAW.toolbar as Raw), show: true },
+      };
+      const reads = new Set<string>();
+      const real = localStorage;
+      vi.stubGlobal('localStorage', {
+        getItem: (name: string) => (reads.add(name), real.getItem(name)),
+        removeItem: (name: string) => real.removeItem(name),
+        setItem: (name: string, value: string) => real.setItem(name, value),
+        key: (index: number) => real.key(index),
+        get length() {
+          return real.length;
+        },
+      });
+      document.body.replaceChildren();
+      await mount(raw);
+      expect(reads.size).toBeGreaterThanOrEqual(6);
+      const { config } = v7.migrate(raw);
+      const keys = [choiceKey(raw), v7.fingerprint(config), v7.fingerprint(raw)];
+      const path = location.pathname;
+      const places = keys.flatMap((key) => [key, JSON.stringify([path, key])]);
+      const junk: unknown[] = [
+        null,
+        'text',
+        3,
+        [],
+        { toString: null },
+        { view: { toString: null }, mode: {}, at: { valueOf: null } },
+        {
+          view: 'constructor',
+          only: 'constructor',
+          hidden: ['constructor', null, { a: 1 }],
+          at: 1,
+        },
+        { hidden: {}, hiddenLists: 'todo.home', surface: [], sidebarOpen: {}, at: 'soon' },
+        {
+          hiddenLists: [{ toString: null }],
+          listSorts: [],
+          sidebarWidth: {},
+          destination: 4,
+          at: 2,
+        },
+      ];
+      const texts = [
+        '',
+        '{',
+        'null',
+        '[]',
+        '7',
+        '{"version":1}',
+        '{"version":1,"choices":[null]}',
+        ...junk.map((entry) =>
+          JSON.stringify({
+            version: 1,
+            choices: { ...Object.fromEntries(places.map((key) => [key, entry])), other: entry },
+          }),
+        ),
+      ];
+      for (const name of reads) {
+        for (const stored of texts) {
+          document.body.replaceChildren();
+          real.clear();
+          real.setItem(name, stored);
+          const card = await mount(raw);
+          expect(card.shadowRoot!.textContent, `${name}: ${stored}`).toMatch(/Dentist|Standup/);
+          // Nor from storing the next choice.
+          card.shadowRoot!.querySelector<HTMLElement>('.legend-chips [data-calendar]')!.click();
+          await card.updateComplete;
+          card._resetToConfiguration();
+          await card.updateComplete;
+        }
+      }
+    },
+  );
 
   it('is never read or written for a card that asks for none of it', async () => {
     store();

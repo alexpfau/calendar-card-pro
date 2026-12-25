@@ -2278,7 +2278,7 @@ export const DEFAULT_OVERRIDES_BY_VIEW: Readonly<
  * `COLUMN_DEFAULTS` in its own temporal dead zone and throw at module load — a failure
  * that appears as the whole card failing to register, nowhere near its cause.
  */
-interface ViewBlock {
+export interface ViewBlock {
   /** The config key holding this view's block, e.g. `column` for `column: { … }`. */
   readonly blockKey: keyof Types.Config;
 
@@ -2960,15 +2960,18 @@ export function validateView(config: Types.Config): void {
  * it; renaming would be a large diff for no behavioral gain.
  *
  * @param config - Merged configuration to inspect
+ * @param prefix - What its paths start with, `overlay.` for that block
  */
-export function validateColumnOverrides(config: Types.Config): void {
+export function validateColumnOverrides(config: Types.Config, prefix = ''): void {
   for (const finding of findMisplacedOptions(config as unknown as Record<string, unknown>)) {
-    if (finding.kind === 'calendar' && finding.from === null) warnAboutMisplacedOption(finding);
+    if (finding.kind === 'calendar' && finding.from === null) {
+      warnAboutMisplacedOption(finding, prefix);
+    }
   }
   for (const view of Object.keys(VIEW_BLOCKS) as Types.EffectiveView[]) {
-    validateViewOverrides(config, view);
+    validateViewOverrides(config, view, prefix);
   }
-  validateWeather(config);
+  validateWeather(config, prefix);
 }
 
 /**
@@ -2977,8 +2980,9 @@ export function validateColumnOverrides(config: Types.Config): void {
  * is reported with the other misplaced options (`misplacedInBlock`).
  *
  * @param config - Merged configuration to inspect
+ * @param prefix - What its paths start with, `overlay.` for that block
  */
-export function validateWeather(config: Types.Config): void {
+export function validateWeather(config: Types.Config, prefix = ''): void {
   const raw = config as unknown as Record<string, unknown>;
 
   if (readsWeatherAsBefore(config)) {
@@ -3005,32 +3009,43 @@ export function validateWeather(config: Types.Config): void {
 
   for (const block of Object.values(VIEW_BLOCKS)) {
     const values = config[block.blockKey];
-    if (!Helpers.isConfigBlock(values)) continue;
-    const weather = (values as Record<string, unknown>).weather;
-    const where = `${block.blockKey}.weather`;
-    if (weather === undefined || weather === null) continue;
-    if (!Helpers.isConfigBlock(weather)) {
-      Logger.warn(`Ignoring "${where}": expected an object of weather options.`);
-      continue;
-    }
-    if (Helpers.hasOwn(weather, 'entity')) {
-      Logger.warn(
-        `Ignoring "${where}.entity": every layout draws from one weather entity. ` +
-          'Set it as "weather_entity" at the top level.',
+    if (Helpers.isConfigBlock(values)) {
+      validateBlockWeather(
+        (values as Record<string, unknown>).weather,
+        `${prefix}${block.blockKey}.weather`,
       );
     }
-    for (const key of FOLDED_OPTIONS) {
-      if (!key.startsWith('weather.')) continue;
-      const value = key
-        .slice('weather.'.length)
-        .split('.')
-        .reduce<unknown>(
-          (level, step) =>
-            Helpers.isConfigBlock(level) ? (level as Record<string, unknown>)[step] : undefined,
-          weather,
-        );
-      if (value !== undefined) validateFoldedLength(key, value, `${block.blockKey}.${key}`);
-    }
+  }
+}
+
+/**
+ * Reports what a layout's own `weather:` gets wrong.
+ *
+ * @param weather - The block as written
+ * @param where - Its path
+ */
+export function validateBlockWeather(weather: unknown, where: string): void {
+  if (weather === undefined || weather === null) return;
+  if (!Helpers.isConfigBlock(weather)) {
+    Logger.warn(`Ignoring "${where}": expected an object of weather options.`);
+    return;
+  }
+  if (Helpers.hasOwn(weather, 'entity')) {
+    Logger.warn(
+      `Ignoring "${where}.entity": every layout draws from one weather entity. ` +
+        'Set it as "weather_entity" at the top level.',
+    );
+  }
+  for (const key of FOLDED_OPTIONS) {
+    if (!key.startsWith('weather.')) continue;
+    const path = key.slice('weather.'.length);
+    const value = path
+      .split('.')
+      .reduce<unknown>(
+        (level, step) => (Helpers.isConfigBlock(level) ? level[step] : undefined),
+        weather,
+      );
+    if (value !== undefined) validateFoldedLength(key, value, `${where}.${path}`);
   }
 }
 
@@ -3056,8 +3071,13 @@ function deepEqualPlain(a: unknown, b: unknown): boolean {
  *
  * @param config - Merged configuration to inspect
  * @param view - View whose block to check
+ * @param prefix - What its paths start with
  */
-function validateViewOverrides(config: Types.Config, view: Types.EffectiveView): void {
+function validateViewOverrides(
+  config: Types.Config,
+  view: Types.EffectiveView,
+  prefix: string,
+): void {
   const block = VIEW_BLOCKS[view];
 
   if (!block) {
@@ -3066,7 +3086,7 @@ function validateViewOverrides(config: Types.Config, view: Types.EffectiveView):
 
   // Must run before the early return, or view-only keys written at the top level with
   // no block present at all would be skipped.
-  warnAboutTopLevelOnlyKeys(config, block);
+  warnAboutTopLevelOnlyKeys(config, block, prefix);
 
   const overrides = blockValues(config, view);
 
@@ -3074,16 +3094,35 @@ function validateViewOverrides(config: Types.Config, view: Types.EffectiveView):
     return;
   }
 
+  validateBlockValues(overrides as Record<string, unknown>, block, `${prefix}${block.blockKey}`);
+
+  for (const finding of misplacedInBlock(config as unknown as Record<string, unknown>, block)) {
+    warnAboutMisplacedOption(finding, prefix);
+  }
+}
+
+/**
+ * Reports the values a view can't use in a block of its own.
+ *
+ * @param values - The block as written
+ * @param block - Registry entry for the view that reads it
+ * @param where - Its path
+ */
+export function validateBlockValues(
+  values: Readonly<Record<string, unknown>>,
+  block: ViewBlock,
+  where: string,
+): void {
   const ownKeys = new Set<string>([...block.overrideKeys, ...block.onlyKeys]);
 
-  validatePastEventOpacity(overrides.past_event_opacity, `${block.blockKey}.past_event_opacity`);
+  validatePastEventOpacity(values.past_event_opacity, `${where}.past_event_opacity`);
 
   for (const key of FOLDED_OPTIONS) {
     if (ownKeys.has(key)) {
       validateFoldedLength(
         key,
-        (overrides as Record<string, unknown>)[key],
-        `${block.blockKey}.${key}`,
+        values[key],
+        `${where}.${key}`,
         // A block's own option folds to the block's default, which the top level does not hold.
         block.onlyKeys.includes(key) ? block.onlyDefaults[key] : undefined,
       );
@@ -3091,16 +3130,7 @@ function validateViewOverrides(config: Types.Config, view: Types.EffectiveView):
   }
 
   for (const key of WEEK_MARK_COLOR_OPTIONS) {
-    if (ownKeys.has(key)) {
-      validateWeekMarkColor(
-        (overrides as Record<string, unknown>)[key],
-        `${block.blockKey}.${key}`,
-      );
-    }
-  }
-
-  for (const finding of misplacedInBlock(config as unknown as Record<string, unknown>, block)) {
-    warnAboutMisplacedOption(finding);
+    if (ownKeys.has(key)) validateWeekMarkColor(values[key], `${where}.${key}`);
   }
 }
 
@@ -3112,16 +3142,15 @@ function validateViewOverrides(config: Types.Config, view: Types.EffectiveView):
  *
  * @param config - Merged configuration to inspect
  * @param block - Registry entry for the view whose keys to check
+ * @param prefix - What its paths start with
  */
-function warnAboutTopLevelOnlyKeys(config: Types.Config, block: ViewBlock): void {
+function warnAboutTopLevelOnlyKeys(config: Types.Config, block: ViewBlock, prefix: string): void {
   for (const key of block.onlyKeys) {
     if (Object.prototype.hasOwnProperty.call(config, key)) {
-      warnAboutMisplacedOption({
-        kind: 'view-only',
-        key,
-        from: null,
-        to: [block.blockKey],
-      });
+      warnAboutMisplacedOption(
+        { kind: 'view-only', key, from: null, to: [block.blockKey] },
+        prefix,
+      );
     }
   }
 }
@@ -3319,10 +3348,11 @@ export function findMisplacedOptions(config: Readonly<Record<string, unknown>>):
  * Logs one misplaced option the way the card always has, in development builds.
  *
  * @param finding - The option and where it belongs
+ * @param prefix - What its path starts with
  */
-function warnAboutMisplacedOption(finding: MisplacedOption): void {
+function warnAboutMisplacedOption(finding: MisplacedOption, prefix: string): void {
   const { key, from } = finding;
-  const where = `${from}.${key}`;
+  const where = `${prefix}${from}.${key}`;
 
   switch (finding.kind) {
     case 'fetch-time':
@@ -3361,14 +3391,14 @@ function warnAboutMisplacedOption(finding: MisplacedOption): void {
     case 'view-only':
       for (const block of finding.to) {
         Logger.warn(
-          `Ignoring top-level "${key}": it is a ${block}-view-only option and has no effect ` +
+          `Ignoring top-level "${prefix}${key}": it is a ${block}-view-only option and has no effect ` +
             `outside the "${block}:" block. Move it to "${block}: { ${key}: ... }".`,
         );
       }
       return;
     case 'calendar':
       Logger.warn(
-        `Ignoring "${from === null ? key : where}": it is an option of one calendar. ` +
+        `Ignoring "${from === null ? prefix + key : where}": it is an option of one calendar. ` +
           `Set it on that calendar under "entities:".`,
       );
       return;
