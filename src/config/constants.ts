@@ -158,6 +158,9 @@ export const COUNTDOWN_ONCE_PER_DAY = 'once_per_day';
 export const TIMING = {
   HOLD_THRESHOLD: 500,
 
+  /** How soon after a press another on the same spot is still its double tap, in milliseconds. */
+  DOUBLE_PRESS: 500,
+
   /**
    * How long after a pointer gesture ends the `click` it owes is still expected.
    *

@@ -74,6 +74,7 @@
   "weekend_weekday_color": "Weekend Weekday Colour",
   "weekend_day_color": "Weekend Day Number Colour",
   "weekend_month_color": "Weekend Month Colour",
+  "heading_today.month_note": "In a small month, the month’s name beside a 1st takes the ink of today’s date tile or of the selected day, not Today’s Month Colour.",
   "today_weekday_color": "Today's Weekday Colour",
   "today_weekday_color.helper": "Left empty, it falls back to the weekend colour on a weekend, then to the usual one.",
   "today_day_color": "Today's Day Number Colour",

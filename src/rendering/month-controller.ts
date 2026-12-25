@@ -13,7 +13,7 @@ import { MonthDays, READ } from './month-days';
 import * as Overlay from './overlay';
 import { todoLeaves } from './todo-seam';
 import { asksForToolbar } from '../config/config';
-import { UI } from '../config/constants';
+import { TIMING, UI } from '../config/constants';
 import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
@@ -90,9 +90,6 @@ export interface MonthHost {
   wantsNavigation(): boolean;
   weatherForecasts(): Types.WeatherForecasts;
 }
-
-/** Whether a press on the day a narrow month has selected already opens it. */
-const SECOND_PRESS_OPENS: boolean = false;
 
 /**
  * One card's month. The card makes it once and tells it when it has rendered (`updated`), when its
@@ -1474,16 +1471,30 @@ export class MonthController {
     this._host.requestUpdate();
   }
 
+  /** The narrow month's day pressed last, and when. */
+  private _pressedLast: { readonly day: number; readonly at: number } | null = null;
+
   /**
-   * A narrow month's day was pressed: selected, which its list shows. Without room for the list the
-   * press opens at once, as a wide month's does.
+   * A narrow month's day was pressed: selected, which its list shows. On the day selected already the
+   * press does what one on the date over the list does, but not as the second half of a double tap,
+   * which selects alone, nor from the keyboard. Beside a list of every day the marked day follows the
+   * reader, so a press there always goes to that day. Without room for the list the press opens at
+   * once, as a wide month's does.
    *
    * @param timestamp - The day's local midnight
    * @param cell - What was pressed
    * @param keyboard - Whether a key or assistive technology pressed it, which `none` still answers
    */
   pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
-    const again = SECOND_PRESS_OPENS && this.monthSelectedDay().getTime() === timestamp;
+    const last = this._pressedLast;
+    const at = Date.now();
+    // A key's or a reader's press is no half of a double tap.
+    if (!keyboard) this._pressedLast = { day: timestamp, at };
+    const again =
+      !keyboard &&
+      this.listsMonthDay &&
+      this.monthSelectedDay().getTime() === timestamp &&
+      !(last?.day === timestamp && at - last.at < TIMING.DOUBLE_PRESS);
     if (!this.weeksAlone && !again) this.selectMonthDay(timestamp);
     else this._host.pressMonthCell(timestamp, cell, keyboard);
   }

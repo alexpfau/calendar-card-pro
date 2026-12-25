@@ -39,7 +39,18 @@ export type Written = { readonly value: unknown; readonly from: 'mode' | 'layout
 
 /** The keys that say `on` or `off`, which YAML 1.1 reads as booleans where they stand bare. */
 const SWITCHES: ReadonlyArray<string> = ['scroll', 'narrow_scroll'];
-const spelledOut = (value: unknown) => (value === true ? 'on' : value === false ? 'off' : value);
+
+/**
+ * An option's value with a bare `on` or `off` as the word it was meant as.
+ *
+ * @param key - The option
+ * @param value - Its value, as YAML read it
+ * @returns The word for one of the keys above, any other value as it is
+ */
+export function spelledOut(key: string, value: unknown): unknown {
+  if (typeof value !== 'boolean' || !SWITCHES.includes(key)) return value;
+  return value ? 'on' : 'off';
+}
 
 /**
  * The heights that take the card's own while unset, in a narrow month and in a compact List: one
@@ -103,7 +114,7 @@ export function nearest(config: Raw, place: Place, key: string): Written | undef
   const { modes, shared, frame } = LAYOUTS[place.layout];
   const layout = config[place.layout];
   const found = (block: Raw, from: Written['from']): Written => ({
-    value: SWITCHES.includes(key) ? spelledOut(block[key]) : block[key],
+    value: spelledOut(key, block[key]),
     from,
   });
   if (frame.includes(key)) return isWritten(layout, key) ? found(layout, 'layout') : undefined;

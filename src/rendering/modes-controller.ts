@@ -102,6 +102,13 @@ export class ModesController {
     readonly result: Types.Config;
   } | null = null;
 
+  /** The card as `narrow` starts it, and from what. */
+  private _narrowStartCard: {
+    readonly card: Types.Config;
+    readonly config: Raw;
+    readonly result: Types.Config;
+  } | null = null;
+
   /** Whether the narrow start was decided for this configuration, and how. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
 
@@ -200,6 +207,17 @@ export class ModesController {
     return (this._start === 'narrow' && this._narrow?.config) || this._config;
   }
 
+  /** The same in the form the views read, which `narrow` starts in another layout or mode. */
+  private get _startCard(): Types.Config | null {
+    const card = this._card;
+    if (!card || this._start !== 'narrow') return card;
+    if (this._narrowStartCard?.card !== card || this._narrowStartCard.config !== this._config) {
+      const result = this._narrowCard(card, this._authored);
+      this._narrowStartCard = { card, config: this._config, result };
+    }
+    return this._narrowStartCard.result;
+  }
+
   /** The picks that count now: the preview's while the card is being edited. */
   private get _activePicks(): Picks {
     return this._host.isBeingEdited() ? this._previewPicks : this._picks;
@@ -233,7 +251,7 @@ export class ModesController {
         narrowMonth,
         narrowed,
         result: shownConfig({
-          card: narrowed ? this._narrowCard(card, config) : card,
+          card: this._startCard!,
           config,
           picks,
           starts: others,
@@ -433,7 +451,7 @@ export class ModesController {
     const rest = { ...this._activePicks };
     delete rest.lanes;
     const authored = shownConfig({
-      card: this._card!,
+      card: this._startCard!,
       config: this._authored,
       picks: { ...rest, counts: {} },
     });
@@ -525,7 +543,7 @@ export class ModesController {
 
   /** The author's number of days for a view. */
   private _authoredDays(view: Types.EffectiveView): number {
-    const card = this._card!;
+    const card = this._startCard!;
     const { layout } = LAYOUT_OF[view];
     if (layout !== 'time_grid') return ViewConfig.configuredDays(card, view);
     const several = shownConfig({
@@ -555,7 +573,7 @@ export class ModesController {
     const asked = this._activePicks.counts?.weeks;
     if (asked !== undefined) return asked;
     const weeks = shownConfig({
-      card: this._card!,
+      card: this._startCard!,
       config: this._authored,
       picks: { modes: { month: 'weeks' } },
     });
@@ -595,7 +613,7 @@ export class ModesController {
 
   /** The fewest days − goes down to: the author's own least, where one is written. */
   private _leastDays(view: Types.EffectiveView, least: number): number {
-    const card = this._card!;
+    const card = this._startCard!;
     const block = view === 'grid' ? card.time_grid : card.column;
     return isConfigBlock(block) && 'min_days_to_show' in block
       ? Math.max(least, ViewConfig.resolveMinDaysToShow(card, view))

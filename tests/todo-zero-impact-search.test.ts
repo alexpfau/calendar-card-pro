@@ -34,6 +34,11 @@
  * The five action settings are then found by the names and YAML values of the card's own actions they
  * offer (backlog item 772), such as Open Day Panel and `day-panel`: those five rows' text hashes and
  * the workspace hashes change, and nothing else of any row.
+ * Month's modes then took a heading of their own (backlog item 775): First Week became Opens In with
+ * Day List beside its two, Weeks Shown lost its gate, and Viewers Can Pick and Scroll Through Dates
+ * add a row each per workspace. On Month's own pages the five settings of a 1st's month lost their
+ * Wide Month mark, since the small month draws one too, and Minimum Day Width's helper says which modes
+ * it moves. Every other row is unchanged.
  *
  * Every name is invented.
  */
