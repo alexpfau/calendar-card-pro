@@ -85,7 +85,8 @@ async function run() {
   start.setHours(23, 0, 0, 0);
   const end = new Date(start.getTime() + 30 * 60_000);
   const hass = {
-    states: {},
+    // A calendar that takes new events, so the card has an Add button.
+    states: { 'calendar.anna': { attributes: { supported_features: 1 } } },
     language: 'en',
     locale: { language: 'en', time_format: '24' },
     config: { time_zone: 'UTC' },
@@ -165,6 +166,12 @@ async function run() {
   /** Each dialog: what is pressed, what it has to show, and what is done in it first. */
   const openings = [
     ['event-popover', () => row, (dialog) => says(dialog, EVENT)],
+    // The same dialog in its other form, with a field for the title and none of the event's words.
+    [
+      'event-popover',
+      inMonth('.add-event-button'),
+      (dialog) => dialog.querySelector('textarea.title') && !says(dialog, EVENT),
+    ],
     ['day', inMonth('.month-more'), (dialog) => says(dialog, EVENT, 'Lesson 9')],
     ['date-picker', inMonth('.toolbar-month-button'), (dialog) => says(dialog, '1', '15', '28')],
     [
@@ -195,11 +202,11 @@ async function run() {
       return host?.shadowRoot?.querySelector('dialog[open]');
     };
     const dialog = await until(find);
-    if (!dialog) problems.push(`a press opens no ${tag}-${name}`);
+    if (!dialog) problems.push(`a press on ${control.className} opens no ${tag}-${name}`);
     else {
       first?.(dialog);
       if (!(await until(() => shows(find()))))
-        problems.push(`${tag}-${name} opens without its content`);
+        problems.push(`${tag}-${name} opens from ${control.className} without its content`);
     }
     document.body.querySelector(`${tag}-${name}`)?.remove();
   }
