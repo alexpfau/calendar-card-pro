@@ -195,6 +195,7 @@ describe('the sizes a scale multiplies', () => {
   /** Every other size option, and why an event's scale leaves it alone. */
   const LEFT_ALONE: Readonly<Record<string, string>> = {
     title_font_size: 'the card title',
+    now_next_font_size: 'Now & Next above the days, whose lines are all one size',
     week_number_font_size: 'the week number, beside the days rather than in an event',
     month_separator_label_font_size: 'the month rule, between the days rather than in an event',
     weekday_font_size: 'the day header',

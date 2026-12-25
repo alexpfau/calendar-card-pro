@@ -282,17 +282,21 @@ export class OpenedDayController {
     return this._asked !== this._drawn;
   }
 
+  /** Whether the card's height is set from outside: by a dashboard's slot or a `card_height`. */
+  get heightIsSet(): boolean {
+    return (
+      this._host.holdsSectionsSlot() ||
+      ViewConfig.resolveCardSize(this._host.config(), this._host.layoutView()).height !== 'auto'
+    );
+  }
+
   /**
-   * Whether a day can be opened here: a card whose height is set from outside, a dashboard's slot or
-   * a `card_height`, and leaves the days less than {@link LEAST_ROOM} shows it in the Day Panel. A
+   * Whether a day can be opened here: a card whose height is set from outside and leaves the days less than {@link LEAST_ROOM} shows it in the Day Panel. A
    * card that grows with its events grows to what a day needs (`_growToLeast`).
    */
   get hasRoomForDay(): boolean {
-    const set =
-      this._host.holdsSectionsSlot() ||
-      ViewConfig.resolveCardSize(this._host.config(), this._host.layoutView()).height !== 'auto';
     const room = this._area?.clientHeight ?? 0;
-    return this.dayIsOpen || !set || room === 0 || room >= LEAST_ROOM;
+    return this.dayIsOpen || !this.heightIsSet || room === 0 || room >= LEAST_ROOM;
   }
 
   //---------------------------------------------------------------------------

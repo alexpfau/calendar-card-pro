@@ -269,7 +269,7 @@ Its actions, how it answers the pointer, its toolbar and how it opens full size:
 
 Its title, its colors and how it writes dates and times:
 
-`title` · `title_font_size` · `title_color` · `background_color` · `accent_color` · `weekday_color` · `day_color` · `month_color` · `weekend_weekday_color` · `weekend_day_color` · `weekend_month_color` · `today_weekday_color` · `today_day_color` · `today_month_color` · `time_24h` · `language` · `secondary_calendar`
+`title` · `title_font_size` · `title_color` · `now_next` · `now_next_font_size` · `background_color` · `accent_color` · `weekday_color` · `day_color` · `month_color` · `weekend_weekday_color` · `weekend_day_color` · `weekend_month_color` · `today_weekday_color` · `today_day_color` · `today_month_color` · `time_24h` · `language` · `secondary_calendar`
 
 Which class of event it keeps, and whether it hides when there is nothing to show:
 

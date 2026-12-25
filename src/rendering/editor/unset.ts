@@ -134,6 +134,9 @@ export function unsetWord(
     case 'title_font_size':
     case 'title_color':
       return t('value.theme_default');
+    // `now-next.ts` › `renderNowNext`.
+    case 'now_next_font_size':
+      return `1.5 × ${label('event_font_size')}`;
     // Left empty, an event kept from two or more calendars keeps the first one's color.
     case 'duplicate_accent_color':
       return t('value.first_calendar_color');

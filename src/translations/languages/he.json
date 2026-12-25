@@ -115,5 +115,10 @@
   "moreLeft": "עוד משמאל",
   "moreRight": "עוד מימין",
   "dayContinues": "{day}: המשך",
-  "listColumns": "רשימה בעמודות"
+  "listColumns": "רשימה בעמודות",
+  "comingNext": "הבא",
+  "freeUntil": "פנוי עד {time}",
+  "freeToday": "פנוי היום",
+  "moreNow": "+{count} עכשיו",
+  "calendarUnavailable": "לא זמין: {name}"
 }

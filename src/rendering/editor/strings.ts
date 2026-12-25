@@ -1910,6 +1910,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   title_font_size: 'Title Font Size',
   title_color: 'Title Color',
   background_color: 'Background Color',
+  'heading.now_next': 'Now & Next',
+  now_next: 'Show Now & Next',
+  'now_next.helper':
+    'Two lines above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month.',
+  'now_next.aliases':
+    'current event, happening now, in progress, upcoming, next event, at a glance',
+  now_next_font_size: 'Now & Next Font Size',
+  'now_next_font_size.helper':
+    'How large the two lines are where the card has room. On a narrow card they get smaller, but stay a little larger than its events.',
   'toolbar.show': 'Show Toolbar',
   'toolbar.navigation': 'Date Navigation',
   'toolbar.navigation.helper':

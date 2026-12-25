@@ -25,11 +25,11 @@ export const CLOSE_EASING = 'cubic-bezier(0.37, 0, 0.63, 1)';
 const LEFT = '.todo-sidebar:not([data-motion]), .todo-rail:not([data-motion])';
 /**
  * What moves over with it: each part of the toolbar's heading row on its own, so the date
- * navigation, which stays where it is, never moves; the calendar; the To-dos view's pane, its
- * heading row inside it.
+ * navigation, which stays where it is, never moves; Now & Next; the calendar; the To-dos view's
+ * pane, its heading row inside it.
  */
 const BESIDE =
-  '.header-container > .toolbar-heading > *, .todo-calendar > .toolbar-heading > *, ha-card > .content-container, .todo-calendar > .content-container, .todo-pane';
+  '.header-container > .toolbar-heading > *, .todo-calendar > .toolbar-heading > *, .now-next, ha-card > .content-container, .todo-calendar > .content-container, .todo-pane';
 
 /** What was painted before a change. */
 interface Painted {
