@@ -1234,6 +1234,9 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
       if (this.matches('.legend-only-control')) return new DOMRect(240, 64, 64, 32);
       if (this.matches('.legend-chips')) return new DOMRect(312, 64, 260, 32);
+      // Month's button and the arrows, at the row's end.
+      if (this.matches('.mode-button')) return new DOMRect(620, 64, 110, 24);
+      if (this.matches('.date-navigation')) return new DOMRect(738, 64, 92, 24);
       return rectOf(this);
     });
     const card = await mount(home(), {
