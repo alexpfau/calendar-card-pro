@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 195810 f6228e5bc5479786
+      #adopted 195871 edab0941da809eff
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -867,33 +867,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="2" id="calendar-card-day-2026-06-17">
+              <td style="position: relative;" class="date-column " rowspan="2">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Wed"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Wednesday, June 17, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "17"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-17">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Wed"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "17"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -1082,33 +1087,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="5" id="calendar-card-day-2026-06-18">
+              <td style="position: relative;" class="date-column " rowspan="5">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Thu"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Thursday, June 18, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "18"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-18">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Thu"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "18"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -1524,33 +1534,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="1" id="calendar-card-day-2026-06-19">
+              <td style="position: relative;" class="date-column " rowspan="1">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Fri"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Friday, June 19, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "19"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-19">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Fri"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "19"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -1650,8 +1665,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 29,
-    "locale": 69,
-    "locale.first_weekday": 52,
+    "locale": 67,
+    "locale.first_weekday": 50,
     "locale.language": 1,
     "locale.time_format": 14,
     "locale.time_zone": 2,

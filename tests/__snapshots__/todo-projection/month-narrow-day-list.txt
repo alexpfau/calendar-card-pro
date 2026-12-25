@@ -789,7 +789,9 @@
   <div class="month-day-list day-axis day-line day-stems" style="--calendar-card-description-max-lines: 1; --calendar-card-description-overflow: hidden; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-location-max-lines: 1; --calendar-card-location-overflow: hidden; --calendar-card-month-list-min: 72px; --calendar-card-summary-end-margin: 0.2em; --calendar-card-time-display: -webkit-box; --calendar-card-time-ink-room: 0.375em; --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-time-max-lines: 1; --calendar-card-time-overflow: hidden; --calendar-card-title-display: -webkit-box; --calendar-card-title-end-margin: 2px; --calendar-card-title-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-title-max-lines: 1; --calendar-card-title-overflow: hidden; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-event-max-lines: 1; --todo-day-event-size: 14px">
     #text "\n    "
     #comment "?lit$#$"
-    <div class="month-day-list-header">
+    <div class="month-day-list-header day-add-button" role="button" tabindex="0" aria-label="Open Day, Wednesday, June 17, 2026">
+      #text "\n        "
+      #comment "?lit$#$"
       #comment "?lit$#$"
       <span class="month-day-list-date" id="calendar-card-day-2026-06-17" lang="en">
         <span class="month-day-list-name">
@@ -837,6 +839,13 @@
           <span class="month-day-list-form">
             #comment "?lit$#$"
             #text "Wednesday, June 17, 2026"
+      #comment "?lit$#$"
+      <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n    "
+        <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+        #text "\n  "
+      #comment "?"
+      #text "\n      "
     #text "\n    "
     #comment ""
     <span class="todo-cal todo-dl-after">

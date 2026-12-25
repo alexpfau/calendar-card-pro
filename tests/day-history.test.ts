@@ -2,7 +2,7 @@
  * The browser's Back closes an opened day (backlog item 772): one entry for it, none left that a
  * Back would seem to do nothing on, and none added while a Back is answered.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { type FakeHistory, fakeHistory } from './helpers/fake-history';
 import type * as DayHistory from '../src/interaction/day-history';
@@ -21,6 +21,8 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  document.body.replaceChildren();
+  sessionStorage.clear();
 });
 
 const KEY = 'calendar-card-pro-day';
@@ -82,7 +84,7 @@ async function load(): Promise<{ day(): Day; of: DayHistory.DayHistory }> {
     }) as typeof target.addEventListener);
   }
   const { dayHistory } = await import('../src/interaction/day-history');
-  dayHistory.listen();
+  dayHistory.resume();
   await arrive();
   return { day: () => new Day(dayHistory), of: dayHistory };
 }
@@ -107,6 +109,7 @@ describe('an opened day in the browser’s history', () => {
 
   beforeEach(() => {
     history = fakeHistory({ from: '/before', root: true });
+    vi.stubGlobal('navigator', { userAgent: 'Chrome/143.0.0.0 Safari/537.36' });
   });
   afterEach(() => {
     expect(history.trapped).toBe(0);
@@ -121,7 +124,8 @@ describe('an opened day in the browser’s history', () => {
     await day.press();
     expect(history.entries).toHaveLength(3);
     expect(history.path).toBe('/home');
-    expect(history.state).toMatchObject({ from: '/before', root: true, [KEY]: { under: [] } });
+    // `from` is the page behind the entry: a subview's back arrow then closes the day.
+    expect(history.state).toMatchObject({ from: '/home', root: true, [KEY]: { under: [] } });
     await back();
     expect(day.open).toBe(false);
     expect(history.path).toBe('/home');
@@ -200,7 +204,9 @@ describe('an opened day in the browser’s history', () => {
     history.pushState({ from: '/home' }, '', '/next');
     await load();
     await back();
-    await arrive();
+    // What a frame may have added here the browser doesn't say, so the page is drawn first.
+    expect(history.index).toBe(3);
+    await vi.advanceTimersByTimeAsync(3100);
     expect(history.index).toBe(1);
     await forward();
     await arrive();
@@ -212,7 +218,7 @@ describe('an opened day in the browser’s history', () => {
     await arrive();
     history.entries.splice(4);
     await forward();
-    await vi.advanceTimersByTimeAsync(1100);
+    await vi.advanceTimersByTimeAsync(4200);
     await arrive();
     expect(history.index).toBe(1);
   });
@@ -239,7 +245,7 @@ describe('an opened day in the browser’s history', () => {
     expect([day.open, history.entries.length]).toEqual([true, 3]);
 
     // Nothing is left listening for the dialog's step, asked for every 50 ms meanwhile.
-    expect(listeners.filter(([, type]) => type === 'popstate')).toHaveLength(1);
+    expect(listeners.filter(([, type]) => type === 'popstate')).toHaveLength(2);
     history.back();
     await arrive();
     await day.leave();
@@ -249,13 +255,206 @@ describe('an opened day in the browser’s history', () => {
     expect(history.index).toBe(1);
   });
 
-  it('leaves a page a frame went on in where it is, and steps over its own entry later', async () => {
+  describe('beside a frame, whose steps are in the same history', () => {
+    /** A frame in the shadow root of a card, as Home Assistant's web page card draws one. */
+    const frame = () => {
+      const card = document.body.appendChild(document.createElement('div'));
+      card.attachShadow({ mode: 'open' }).append(document.createElement('iframe'));
+      return card;
+    };
+
+    it('takes no step of the frame back, whichever way the day ends', async () => {
+      frame();
+      const page = await load();
+      const day = page.day();
+      await day.press();
+      history.frameGoesOn();
+      await day.leave();
+      expect(history.index).toBe(3);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+
+      // The next day takes the entry that stayed, so none are added for nothing.
+      await day.press();
+      expect(history.entries).toHaveLength(4);
+      day.onPage = false;
+      page.of.detached(day);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect([history.index, day.open]).toEqual([3, false]);
+    });
+
+    it('nor one that took the place of a dialog’s, which leaves the history as long', async () => {
+      frame();
+      const day = (await load()).day();
+      await day.press();
+      history.pushState({ dialog: 'event' }, '');
+      await back();
+      history.frameGoesOn();
+      expect(history.entries).toHaveLength(4);
+      await day.leave();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+    });
+
+    it('nor one come back to from another page, or found by a reload', async () => {
+      frame();
+      const day = (await load()).day();
+      await day.press();
+      history.frameGoesOn();
+      await day.leave();
+      history.pushState({}, '', '/next');
+      await vi.advanceTimersByTimeAsync(5000);
+      await back();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+      await load();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+    });
+
+    it.each([
+      ['Chrome/143.0.0.0 Safari/537.36', 1],
+      // Whose list of entries keeps one a frame's step has replaced, so it settles nothing.
+      ['Version/26.0 Safari/605.1.15', 2],
+    ])(
+      'steps over its own after a dialog as far as the browser tells: %s',
+      async (agent, index) => {
+        vi.stubGlobal('navigator', { userAgent: agent });
+        frame();
+        const day = (await load()).day();
+        await day.press();
+        history.pushState({ dialog: 'event' }, '');
+        await back();
+        await day.leave();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(history.index).toBe(index);
+      },
+    );
+
+    it('stays in doubt where the history is full, and steps back there on a page without one', async () => {
+      const card = frame();
+      const day = (await load()).day();
+      history.keeps = 50;
+      for (let time = 0; time < 60; time += 1) history.pushState({}, '', '/home');
+      await day.press();
+      expect(history.length).toBe(50);
+      history.frameGoesOn();
+      await vi.advanceTimersByTimeAsync(5000);
+      await day.leave();
+      expect(history.index).toBe(49);
+
+      history.pushState({}, '', '/home');
+      card.remove();
+      await day.press();
+      await day.leave();
+      expect(history.index).toBe(48);
+    });
+  });
+
+  it('steps back after a dialog where the browser says little, on a page without a frame', async () => {
+    vi.unstubAllGlobals();
+    history = fakeHistory({ from: '/before' }, false);
     const day = (await load()).day();
     await day.press();
-    history.frames = 1;
+    history.pushState({ dialog: 'event' }, '');
+    await back();
     await day.leave();
-    expect(history.index).toBe(2);
+    expect(history.index).toBe(1);
+
+    // And under a dialog still open, whose own Back comes to the entry.
+    await day.press();
+    history.pushState({ dialog: 'event' }, '');
+    await day.leave();
+    await back();
+    await arrive();
+    expect(history.index).toBe(1);
+  });
+
+  it('counts no removed card’s day, whichever closes first', async () => {
+    const page = await load();
+    const [one, two] = [page.day(), page.day()];
+    await one.press();
+    await two.press();
+    one.onPage = false;
+    page.of.detached(one);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect([history.index, one.open]).toEqual([3, false]);
+    await two.leave();
+    expect(history.index).toBe(1);
+
+    // By the browser's Back too, and right after the card went.
+    one.onPage = true;
+    await one.press();
+    await two.press();
+    one.onPage = false;
+    page.of.detached(one);
+    await back();
+    await arrive();
+    expect([history.index, two.open]).toEqual([1, false]);
+  });
+
+  it('adds no more entries once many lie under a day, and leaves none of them behind', async () => {
+    const page = await load();
+    const days = [page.day(), page.day()];
+    await days[0].press();
+    for (let time = 1; time < 60; time += 1) {
+      await days[time % 2].press();
+      await days[(time + 1) % 2].leave();
+    }
+    expect(history.length).toBeLessThan(16);
+    await days[1].leave();
+    await days[0].leave();
+    if (history.index > 1) await back();
+    await arrive();
+    expect(history.index).toBe(1);
+    await back();
+    expect(history.path).toBe('/before');
+  });
+
+  it('gives a subview come to by a bookmark a page behind it', async () => {
+    vi.unstubAllGlobals();
+    history = fakeHistory(null);
+    const day = (await load()).day();
+    await day.press();
+    expect(history.state).toMatchObject({ from: '/home' });
+    await back();
+    expect(history.state).toBeNull();
+  });
+
+  it('keeps what was written into the address while the day was open', async () => {
+    const page = await load();
+    const [one, two] = [page.day(), page.day()];
+    history.replaceState(history.state, '', '/home?filter=original');
+    const heard: string[] = [];
+    const reader = () => heard.push(location.search);
+    window.addEventListener('popstate', reader);
+    onTestFinished(() => window.removeEventListener('popstate', reader));
+
+    await one.press();
+    history.replaceState(history.state, '', '/home?filter=changed');
+    await two.press();
+    history.replaceState(history.state, '', '/home?filter=again');
+    await back();
+    expect(history.search).toBe('?filter=again');
+    await one.leave();
+    expect([history.index, history.search]).toEqual([1, '?filter=again']);
+    expect(new Set(heard)).toEqual(new Set(['?filter=again']));
+
+    // Not onto another page, nor from one.
+    await back();
+    expect([history.path, history.search]).toEqual(['/before', '']);
+  });
+
+  it('hears the browser only once this tab has had an entry', async () => {
+    const heard = () => listeners.map(([, type]) => type).sort();
+    const page = await load();
+    expect(heard()).toEqual([]);
+    await page.day().press();
+    expect(heard()).toEqual(['popstate', 'popstate', 'visibilitychange']);
+    // After a reload on another page too, whose Back leads to it.
     history.pushState({}, '', '/next');
+    await load();
+    expect(heard()).toHaveLength(3);
     await back();
     await arrive();
     expect(history.index).toBe(1);
@@ -328,17 +527,17 @@ describe('an opened day in the browser’s history', () => {
     await two.press();
     const first = page.of.leaving();
     expect([one.open, two.open]).toEqual([false, false]);
-    expect(page.of.leaving()).toBe(first);
-    expect(page.of.stepping).toBe(first);
+    const second = page.of.leaving();
+    expect(page.of.stepping).toBeDefined();
     await arrive();
-    await first;
+    await Promise.all([first, second]);
     expect(history.index).toBe(1);
     expect(page.of.stepping).toBeUndefined();
   });
 
   it('leaves the days of the other build on the page alone', async () => {
     const page = await load();
-    history.pushState({ [KEY]: { id: 'calendar-card-pro:x-1', under: [] } }, '');
+    history.pushState({ [KEY]: { id: 'calendar-card-pro:x-1', at: 3, under: [] } }, '');
     const day = page.day();
     await day.press();
     await day.leave();

@@ -821,10 +821,14 @@ describe('a narrow day', () => {
   });
 
   it('matches its snapshot', async () => {
-    // Events that open nothing, as the snapshot was taken; the default's buttons are
+    // Events and days that open nothing, as the snapshot was taken; the default's buttons are
     // `month-dom`'s to check.
     const card = await mount(
-      { show_week_numbers: 'iso', event_tap_action: { action: 'none' } },
+      {
+        show_week_numbers: 'iso',
+        event_tap_action: { action: 'none' },
+        day_tap_action: { action: 'none' },
+      },
       375,
     );
     const markup = [narrowForm(card)!, root(card).querySelector('.month-day-list')!]

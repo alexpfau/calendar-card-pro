@@ -1,53 +1,84 @@
 /**
- * A page's history, as far as an opened day needs one: happy-dom's never steps. It keeps the two
- * things a browser does that matter here: a step arrives later, with a `popstate`, and an entry
- * added while one is being answered is what a browser's Back skips.
+ * A page's history, as far as an opened day needs one: happy-dom's never steps. It keeps what a
+ * browser does that matters here: a step arrives later, with a `popstate`; an entry added while one
+ * is being answered is what a browser's Back skips; and a frame on the page adds steps to the same
+ * history, which the page's own count shows and nothing else does.
  */
 import { vi } from 'vitest';
 
 interface Entry {
   state: unknown;
   path: string;
+  search: string;
 }
 
 export class FakeHistory {
-  readonly entries: Entry[] = [{ state: null, path: '/before' }];
+  /** Every step, a frame's too: that one is the page's own entry again. */
+  entries: Entry[] = [{ state: null, path: '/before', search: '' }];
   index = 0;
   /** Entries added while a `popstate` was being answered, which none may be. */
   trapped = 0;
-  /** What a frame on the page added of its own, which the page's own count shows. */
-  frames = 0;
   /** What adding an entry throws, as Safari does past a hundred of them. */
   refuses = false;
+  /** How many the browser keeps. */
+  keeps = Infinity;
   private _answering = false;
 
+  /** The page's own entries, as the Navigation API lists them. */
+  get own(): Entry[] {
+    return [...new Set(this.entries)];
+  }
   get state(): unknown {
     return this.entries[this.index].state;
   }
   get length(): number {
-    return this.entries.length + this.frames;
+    return this.entries.length;
   }
   get path(): string {
     return this.entries[this.index].path;
   }
-
-  pushState(state: unknown, _title: string, path = this.path): void {
-    if (this.refuses) throw new Error('SecurityError');
-    if (this._answering) this.trapped += 1;
-    this.entries.splice(this.index + 1);
-    this.entries.push({ state: structuredClone(state), path });
-    this.index += 1;
+  get search(): string {
+    return this.entries[this.index].search;
   }
 
-  replaceState(state: unknown, _title: string, path = this.path): void {
-    this.entries[this.index] = { state: structuredClone(state), path };
+  private _add(entry: Entry): void {
+    this.entries.splice(this.index + 1);
+    this.entries.push(entry);
+    this.index += 1;
+    if (this.entries.length <= this.keeps) return;
+    this.entries.shift();
+    this.index -= 1;
+  }
+
+  /** A frame on the page goes on, by a link in it. */
+  frameGoesOn(): void {
+    this._add(this.entries[this.index]);
+  }
+
+  private _at(url: string | undefined): Pick<Entry, 'path' | 'search'> {
+    if (url === undefined) return { path: this.path, search: this.search };
+    const [path, search] = url.split('?');
+    return { path: path || this.path, search: search ? `?${search}` : '' };
+  }
+
+  pushState(state: unknown, _title: string, url?: string): void {
+    if (this.refuses) throw new Error('SecurityError');
+    if (this._answering) this.trapped += 1;
+    this._add({ state: structuredClone(state), ...this._at(url) });
+  }
+
+  replaceState(state: unknown, _title: string, url?: string): void {
+    Object.assign(this.entries[this.index], { state: structuredClone(state), ...this._at(url) });
   }
 
   go(steps: number): void {
     setTimeout(() => {
       const to = this.index + steps;
       if (to < 0 || to >= this.entries.length) return;
+      const from = this.entries[this.index];
       this.index = to;
+      // The page hears nothing of a step that was a frame's.
+      if (this.entries[to] === from) return;
       this._answering = true;
       window.dispatchEvent(new PopStateEvent('popstate', { state: this.state }));
       this._answering = false;
@@ -77,10 +108,12 @@ export function fakeHistory(state: unknown = { from: '/before' }, says = true): 
     get pathname() {
       return fake.path;
     },
-    get href() {
-      return `http://localhost${fake.path}`;
+    get search() {
+      return fake.search;
     },
-    search: '',
+    get href() {
+      return `http://localhost${fake.path}${fake.search}`;
+    },
     hash: '',
   });
   vi.stubGlobal(
@@ -88,11 +121,10 @@ export function fakeHistory(state: unknown = { from: '/before' }, says = true): 
     says
       ? {
           get currentEntry() {
-            return { index: fake.index };
+            return { index: fake.own.indexOf(fake.entries[fake.index]) };
           },
-          get canGoForward() {
-            return fake.index < fake.entries.length - 1;
-          },
+          entries: () =>
+            fake.own.map(({ path, search }) => ({ url: `http://localhost${path}${search}` })),
         }
       : undefined,
   );

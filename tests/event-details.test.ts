@@ -201,6 +201,8 @@ afterEach(() => {
 
 /** Events that run nothing of their own, which a tap on one opens by default. */
 const NONE = { event_tap_action: { action: 'none' } } as const;
+/** Dates that are no buttons either. */
+const NO_DAY_TAP = { day_tap_action: { action: 'none' } } as const;
 
 describe('event_tap_action none', () => {
   it.each(['list', 'column', 'grid'])('leaves %s events inert', async (view) => {
@@ -756,7 +758,7 @@ describe("the list view's event button", () => {
     );
 
   it('is drawn only while events are tap targets, so a cell without one is as it was', async () => {
-    const { card } = await mount({ ...NONE, show_empty_days: true });
+    const { card } = await mount({ ...NONE, ...NO_DAY_TAP, show_empty_days: true });
 
     expect(cells(card).length).toBeGreaterThan(0);
     expect(card.shadowRoot!.querySelectorAll('.event-button, .event-tappable')).toHaveLength(0);
@@ -1490,7 +1492,7 @@ describe("a tappable event's day", () => {
   it.each(['list', 'column', 'grid'])(
     'adds no id and no description in %s view while events are not tap targets',
     async (view) => {
-      const { card } = await mount({ view, ...NONE }, { events: EVENTS });
+      const { card } = await mount({ view, ...NONE, ...NO_DAY_TAP }, { events: EVENTS });
 
       expect(eventsShowing(card, 'Yoga')).toHaveLength(2);
       expect(card.shadowRoot!.querySelectorAll('[id], [aria-describedby]')).toHaveLength(0);

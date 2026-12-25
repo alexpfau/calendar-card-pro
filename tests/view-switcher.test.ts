@@ -212,6 +212,7 @@ describe('layout trial in the paired editor preview', () => {
       toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', view] },
       event_tap_action: { action: 'none' },
       event_hold_action: { action: 'none' },
+      day_tap_action: { action: 'none' },
     };
     const dashboard = await mount(raw);
     const preview = await mount(raw, { flag: 'preview' });
