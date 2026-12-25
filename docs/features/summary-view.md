@@ -63,10 +63,11 @@ agenda:
   next, then the rest of the day in its order: trips, the bins, later events. Whatever
   stays stands in the day's order, all-day events ahead.
 - **What runs for more than a week,** such as school holidays, stands behind the rest of its days
-  and only takes room the others leave.
+  and only takes room the others leave. A trip from Saturday noon to the next Saturday noon is a week.
 - **A birthday** is an all-day event of one day that repeats every year, is on Google's Birthdays
   calendar, or has [a year the card knows](/features/event-content#birthday-ages-anniversary-counts). A
-  CalDAV calendar doesn't say what repeats, so give its birthdays their year.
+  CalDAV calendar doesn't say what repeats, so give its birthdays their year. An event whose title
+  the card hides, as a private calendar's, never counts as one.
 - **On a narrow card** the date moves above its events. With large text there, a trip's day gives way
   before a time does, and a time before a title.
 - **Between a day's lines** the room is `event_gap`, and above and below them `event_spacing`.

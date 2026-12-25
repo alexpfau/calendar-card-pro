@@ -839,6 +839,67 @@ describe('the Day List beside the weeks', () => {
     expect(await form(() => (width = 720))).toBe(true);
   });
 
+  describe('under CSS from outside that has each form read itself', () => {
+    /** Mounts a card and says what it settled on, stopping one that would draw for ever. */
+    const settled = async (month: Record<string, unknown> | undefined) => {
+      const { prototype } = customElements.get('calendar-card-pro-dev')!;
+      const updated = Reflect.get(prototype, 'updated') as (changed: unknown) => void;
+      let draws = 0;
+      const drawn = vi.spyOn(prototype as { updated: typeof updated }, 'updated');
+      drawn.mockImplementation(function (this: unknown, changed) {
+        draws += 1;
+        if (draws <= 40) updated.call(this, changed);
+      });
+      const card = await mount(month, 900, slot, 'grid');
+      // Another update for its own reasons finds nothing to change either.
+      const before = draws;
+      card.requestUpdate();
+      await settle(card);
+      return { card, draws, again: draws - before };
+    };
+    const FORMS = [
+      ['the list beside the weeks', DAY_LIST, '.month-tall'],
+      ['Full Month', undefined, '.month-container:not(.month-narrow)'],
+    ] as const;
+
+    it.each(FORMS)('settles where the card no longer fills: %s', async (_, month, form) => {
+      // As `display: block` on the card leaves it: the events area is as tall as what it holds.
+      const area = function (this: HTMLElement) {
+        if (!this.matches('.content-container')) return heightOf(this);
+        return this.querySelector(form) ? 1 : 450;
+      };
+      heights = beside(450);
+      define('offsetHeight', area);
+      define('clientHeight', area);
+      const { card, draws, again } = await settled(month);
+      expect(draws).toBeLessThan(12);
+      expect(again).toBe(1);
+      expect(find(card, form)).toBeNull();
+      expect(find(card, '.month-narrow')).not.toBeNull();
+    });
+
+    it('settles where the dates of one form alone have another font', async () => {
+      define('scrollHeight', function () {
+        return this.matches('.month-weeks') ? 500 : 0;
+      });
+      const computed = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+        element.matches('.day')
+          ? ({
+              fontSize: element.closest('.month-tall') ? '22px' : '16px',
+              lineHeight: 'normal',
+              fontFamily: 'Roboto',
+            } as CSSStyleDeclaration)
+          : computed(element, pseudo),
+      );
+      heights = beside(400);
+      const { card, draws, again } = await settled(DAY_LIST);
+      expect(draws).toBeLessThan(12);
+      expect(again).toBe(1);
+      expect(find(card, '.month-tall')).toBeNull();
+    });
+  });
+
   it('comes back at the width it had once a low height is over', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, slot, 'grid');
