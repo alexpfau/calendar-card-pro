@@ -1,7 +1,7 @@
 /**
  * Lets go of what a search picked once the user does something else before it is shown: a press, a
  * key, or focus moved out of the card. What a pick opens or focuses must never take the place of
- * what the user has since turned to.
+ * what the user has since turned to. A press that waits for the dialogs' file is let go the same way.
  *
  * Focus moving inside the card, or to nothing, is not the user's: a press or a key says so itself,
  * and what is left is Home Assistant giving focus back to the magnifier, or the card's own.
