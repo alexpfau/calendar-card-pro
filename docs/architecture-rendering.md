@@ -316,6 +316,8 @@ layout engine.
   (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date, its all-day band and the
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
+  `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
+  and hands each event and to-do what its lane's header shows, to leave out.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column

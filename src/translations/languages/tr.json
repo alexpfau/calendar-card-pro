@@ -66,6 +66,7 @@
   "timeLeft": "{duration} kaldı",
   "noEvents": "Etkinlik yok",
   "noEventsLoaded": "Yüklenen takvimlerde etkinlik yok",
+  "laneEmpty": "Planlanmış bir şey yok",
   "yearEmpty": "Bu takvimlerde tüm gün veya birden çok gün süren etkinlik yok",
   "yearEarlier": "Daha önce ({count})",
   "loading": "Takvim etkinlikleri yükleniyor...",

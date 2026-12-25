@@ -1710,6 +1710,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Where not all banners fit, the last row shows “+N more”.',
   // Not "Overlapping Events", the heading it sits under: a heading repeating its first field reads
   // as a stutter.
+  'time_grid.lane_headers': 'Lane Headers',
+  'time_grid.lane_headers.helper': 'Each lane’s avatar and name under the date.',
+  'time_grid.lane_headers.option.auto.label': 'Always show',
+  'time_grid.lane_headers.option.never.label': 'Never show',
   'time_grid.overlap_layout': 'Arrangement',
   'time_grid.overlap_layout.helper':
     'Stacked draws an event over a longer one it starts inside; Side by Side splits the column.',
@@ -1864,7 +1868,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'people, person, column per person, side by side, family, swimlanes, fixed position',
   min_lane_width: 'Minimum Lane Width',
   'min_lane_width.helper':
-    'The default is 112px in List and 40px in Grid, 64px where Grid shows one day.',
+    'The default is 112px in List and 56px in Grid, 64px where Grid shows one day.',
   lanes_fallback: 'When Lanes Don’t Fit',
   'lanes_fallback.option.scroll.label': 'Scroll them sideways',
   'lanes_fallback.option.list.label': 'Show the plain list',

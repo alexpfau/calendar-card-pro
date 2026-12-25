@@ -66,6 +66,7 @@
   "timeLeft": "{duration} tilbage",
   "noEvents": "Ingen begivenheder",
   "noEventsLoaded": "Ingen begivenheder fra de indlæste kalendere",
+  "laneEmpty": "Intet planlagt",
   "yearEmpty": "Ingen heldags- eller flerdagsbegivenheder fra disse kalendere",
   "yearEarlier": "Tidligere ({count})",
   "loading": "Indlæser kalenderbegivenheder...",

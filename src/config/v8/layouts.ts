@@ -130,7 +130,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   time_grid: {
     modes: { day: { view: 'grid', own: [] }, days: { view: 'grid', own: DAYS_FIT_KEYS } },
     opens: 'days',
-    shared: ['weather', 'lane_headers', ...without(TIME_GRID_ONLY_KEYS, DAYS_FIT_KEYS)],
+    shared: ['weather', ...without(TIME_GRID_ONLY_KEYS, DAYS_FIT_KEYS)],
     frame: [...FRAME, 'lanes_switch'],
   },
   month: {

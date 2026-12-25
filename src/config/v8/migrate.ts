@@ -436,8 +436,9 @@ function writeFor(
 }
 
 /**
- * Says v7's narrowest lane where Grid draws lanes and no line does: v8 gives one day alone wider
- * ones (`ViewConfig.dayLanesScrollPx`), which would scroll a card whose lanes all fit.
+ * Says v7's narrowest lane where Grid draws lanes and no line does. v8's are wider, on several days
+ * and more so on one alone (`ViewConfig.dayLanesScrollPx`), which would draw fewer days on such a
+ * card, or scroll lanes that all fit.
  *
  * @param at - Where to write: the card, or its `overlay`
  * @param now - The configuration v8 reads for the surface, as it stands
@@ -445,7 +446,9 @@ function writeFor(
 function keepLaneWidth(at: Block, now: Raw): void {
   const { place } = OLD_BLOCKS.grid;
   if (nearest(now, place, 'lanes')?.value !== true) return;
-  if (nearest(now, place, 'min_lane_width') !== undefined) return;
+  // A width the card can't use is none: it reads the layout's own there.
+  const line = nearest(now, place, 'min_lane_width');
+  if (toValidNumber(line?.value, Number.MIN_VALUE) !== undefined) return;
   writeFor(at, 'grid', 'min_lane_width', V7_LAYOUT_DEFAULTS.grid.min_lane_width);
 }
 

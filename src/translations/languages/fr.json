@@ -66,6 +66,7 @@
   "timeLeft": "il reste {duration}",
   "noEvents": "Aucun événement",
   "noEventsLoaded": "Aucun événement dans les calendriers chargés",
+  "laneEmpty": "Rien de prévu",
   "yearEmpty": "Aucun événement sur une journée entière ou plusieurs jours dans ces calendriers",
   "yearEarlier": "Plus tôt ({count})",
   "loading": "Chargement des événements...",

@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 218;
+export const KIT_VERSION = 219;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -597,6 +597,13 @@ export interface TodoChrome {
     readonly canAdd?: boolean;
     readonly label?: { readonly members: TodoListLabel; readonly entity: string };
   }>;
+  /**
+   * Whether a list drawn in a lane has yet to answer, or can't: the lane is then never said to hold
+   * nothing (backlog item 773).
+   *
+   * @param lane - The lane's key
+   */
+  laneWaits?(lane: string): boolean;
 }
 
 /** A press on the calendar that opens the add form (spec §10.3). */

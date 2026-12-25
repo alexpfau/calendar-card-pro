@@ -36,7 +36,7 @@ profiles:
 | Option                  | Type    | Default  | Description                                                                                                                                 |
 | ----------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lanes`                 | boolean | `false`  | Give each profile a fixed place in every day in list, column and grid view. Set it at the top level or in one layout's block                |
-| `min_lane_width`        | number  | `112`    | Narrowest a lane may be, in pixels, in list view; grid view's default is `40`. See [How Narrow a Lane May Be](#how-narrow-a-lane-may-be)    |
+| `min_lane_width`        | number  | `112`    | Narrowest a lane may be, in pixels, in list view; grid view's default is `56`. See [How Narrow a Lane May Be](#how-narrow-a-lane-may-be)    |
 | `list → lanes_fallback` | string  | `scroll` | What list view does once its lanes no longer fit: `scroll` scrolls them sideways under the dates, `list` draws the plain list without lanes |
 
 - Lanes are drawn in list, column and grid view. Month view draws none, and with `lanes` off,
@@ -171,7 +171,7 @@ lane_separator_color: '#03a9f440'
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
   column view.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
-  between its slices, whose blocks carry their labels instead.
+  between its slices.
 
 In the visual editor, Lane Rule Width and Lane Rule Color are on a layout's **Size & Spacing**
 page under **Between Lanes**, once **Calendar Lanes** is on in that layout.
@@ -200,7 +200,23 @@ lanes: true
   another.
 - All-day events stay in the [all-day band](/features/grid-view#all-day-events) every lane
   shares, above the hours.
-- Grid view draws no header over its slices; see [Telling Lanes Apart](#telling-lanes-apart).
+- Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
+  out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
+  avatar stands alone. On a card so low that the names scroll out of view with the date, as under
+  very large text, the events keep their avatars.
+- On one day alone, a lane with nothing on says **Nothing scheduled**, once its calendars and
+  to-do lists have loaded.
+- `lane_headers: never` leaves the names out, and each event shows whose it is again:
+
+```yaml
+view: grid
+lanes: true
+time_grid:
+  lane_headers: never
+```
+
+In the visual editor, **Lane Headers** is on Grid's **Event Appearance** page, once **Calendar Lanes**
+is on.
 
 ## 👥 One Lane for Several Calendars
 
@@ -252,10 +268,9 @@ profiles:
 
 ## 🖼️ Telling Lanes Apart
 
-List and column view name each lane in a header. Grid view draws none: each event in a slice shows
-its profile's [avatar](/features/people#name-color-avatar) and its calendar's
-[label](/features/core-settings#choosing-how-a-label-is-read), in its accent color, so give each
-profile an avatar and a color, and a slice is recognized by what it holds.
+Every layout names each lane in a header, in grid view under every date, and draws its events in
+their accent color. Give each profile an [avatar](/features/people#name-color-avatar) and a color, and
+a lane is recognized at a glance.
 
 - A lane's header shows its profile's avatar and name. A lane several profiles share shows the
   avatar and name of the one the others name by `id`, or, for a name several profiles write, that
@@ -263,13 +278,13 @@ profile an avatar and a color, and a slice is recognized by what it holds.
 - Under a header, an event in a lane its profile holds alone leaves its avatar to the header, and
   keeps its calendar's own label, so an icon still tells Anna's work events from her own. In a
   lane several profiles share, each event keeps its avatar and label, so Ben's events there still
-  read as Ben's. Grid view keeps every avatar and label, since it draws no header.
+  read as Ben's. So does every event in grid view with `lane_headers: never`, and in its all-day band.
 - A profile whose calendars and lists all write `show_avatar: false` heads its lane with its first
   calendar's label instead, or its initials in a circle of its color, the same letters its chip
   shows: **SB** for Shifts & Bookings.
 - In grid view, an event with no room for any of its title, such as a quarter hour in a narrow
-  slice, shows its label alone, down to 10px. A text label too wide even then is cut short with
-  "…", or left out beside a picture or an icon where not even its first letter fits. Where
+  slice, shows its label alone, down to 10px, unless the lane's header already does. A text label too
+  wide even then is cut short with "…", or left out beside a picture or an icon where not even its first letter fits. Where
   nothing fits, the block stays empty. Its title is still read out with it, and a tap opens it
   as always.
 - A screen reader hears whose each event is before its title. A lane named otherwise, such as one
@@ -300,18 +315,20 @@ time_grid:
   edge [turns the page](/features/header-toolbar#paging-through-dates). Every new page opens at
   the first lane, however you turn to it, and so does a switch from another layout. With
   `lanes_fallback: list` the card draws the plain list instead, until it is wide enough again.
-- **Grid view**, `40` by default: a day drawing lanes needs `min_lane_width` for each of them, or
+- **Grid view**, `56` by default: a day drawing lanes needs `min_lane_width` for each of them, or
   its own [`min_day_width`](/features/grid-view#fitting-narrow-cards) where that is wider. A card
   too narrow for every day shows fewer days, as grid view always does on a narrow card. At the
-  default 40px, four lanes make a day 160px, and seven days need 1,207px at the default spacing,
-  or 1,223px for a card that opens at that width.
+  default 56px, four lanes make a day 224px, and seven days need 1,655px at the default spacing,
+  or 1,671px for a card that opens at that width. A lower value fits more days, down to about 48px
+  with the names still beside their avatars. A card from before v8 whose grid draws lanes keeps v7's
+  40px, on several days and on one.
 - **One day in grid view** always shows every lane, each at least `64` wide, or the
-  `min_lane_width` you set as long as they all fit. A card from before v8 keeps v7's 40px.
+  `min_lane_width` you set as long as they all fit.
   Lanes that don't fit wait at the side under a fade: swipe over the hours, use Shift with a mouse
   wheel, or Tab to an event in one of them. The date, the all-day events and the hours stay where
   they are. A swipe over the lanes stops at the last one; to change the day, swipe on its date or
   press ‹ or ›, and the same lanes stay in view.
-- A `min_lane_width` at the top level sets list view's; grid view keeps its own 40px unless
+- A `min_lane_width` at the top level sets list view's; grid view keeps its own 56px unless
   `time_grid:` sets another.
 - In grid view, hiding someone with the calendar filter leaves fewer lanes, so more of the card's
   days fit and come back, once the filter's menu closes. In list and column view the filter never

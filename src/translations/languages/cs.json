@@ -66,6 +66,7 @@
   "timeLeft": "ještě {duration}",
   "noEvents": "Žádné události",
   "noEventsLoaded": "Žádné události z načtených kalendářů",
+  "laneEmpty": "Nic není naplánováno",
   "yearEmpty": "Žádné celodenní ani vícedenní události z těchto kalendářů",
   "yearEarlier": "Dříve ({count})",
   "loading": "Načítání událostí z kalendáře...",

@@ -66,6 +66,7 @@
   "timeLeft": "še {duration}",
   "noEvents": "Ni dogodkov",
   "noEventsLoaded": "Ni dogodkov iz naloženih koledarjev",
+  "laneEmpty": "Nič ni načrtovano",
   "yearEmpty": "Ni celodnevnih ali večdnevnih dogodkov iz teh koledarjev",
   "yearEarlier": "Prej ({count})",
   "loading": "Nalagam dogodke...",
