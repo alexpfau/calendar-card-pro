@@ -94,6 +94,9 @@ export class ScrollController {
    */
   private _daysScrollDrawn: { view: string; page: string } | null = null;
 
+  /** Whether the events area scrolled sideways as it was last drawn (`syncDaysScrollStart`). */
+  private _scrolledSideways = false;
+
   /**
    * Whether the events area scrolls up and down and holds nothing that takes focus, which gives it
    * a tab stop of its own (`syncAreaScrollStop`, backlog item 759).
@@ -268,16 +271,20 @@ export class ScrollController {
   /**
    * Says how much of the events area is left beside the hour axis while a day's lanes scroll, and
    * where it starts, which keeps the day's date and its all-day events in view over them
-   * (`.lanes-across` in the stylesheet). The axis is as wide as its labels and the area as the
-   * card, whatever scrolls.
+   * (`.lanes-across` in the stylesheet). Neither moves as the area scrolls.
    */
   private _holdDayHead(): void {
     const grid = this._host.renderRoot().querySelector<HTMLElement>('.grid-container');
     const area = grid?.closest<HTMLElement>('.content-container');
     if (!grid || !area) return;
-    const axis = grid.querySelector<HTMLElement>(':scope > .grid-axis')?.offsetWidth ?? 0;
-    grid.style.setProperty(DAY_START_PROPERTY, `${axis}px`);
-    grid.style.setProperty(DAY_ROOM_PROPERTY, `${area.clientWidth - axis}px`);
+    // Read off the day rather than the axis, whose track an author may give a width without labels.
+    const day = grid.querySelector('.grid-day-body')?.getBoundingClientRect();
+    if (!day) return;
+    const box = grid.getBoundingClientRect();
+    const rtl = getComputedStyle(grid).direction === 'rtl';
+    const start = (rtl ? box.right - day.right : day.left - box.left) / drawnScale(area);
+    grid.style.setProperty(DAY_START_PROPERTY, `${start}px`);
+    grid.style.setProperty(DAY_ROOM_PROPERTY, `${area.clientWidth - start}px`);
   }
 
   /**
@@ -395,6 +402,11 @@ export class ScrollController {
    * leave the first day or lane clear there; no child needs to be scrolled into view.
    */
   syncDaysScrollStart(): void {
+    // Once everything fits, the area no longer scrolls that way, yet keeps the few pixels its
+    // content reaches past it, which would cut off the hours.
+    const sideways = this.scrollsSideways;
+    if (this._scrolledSideways && !sideways) this._toStart();
+    this._scrolledSideways = sideways;
     if (this._host.isInitialLoad()) return;
     const view = this._host.effectiveView();
     const page = this._host.pageShown() ?? '';
@@ -402,6 +414,11 @@ export class ScrollController {
     if (last?.view === view && last.page === page) return;
     this._daysScrollDrawn = { view, page };
     if (!this.scrollsSideways || (last?.view === view && this.dayLanesScroll)) return;
+    this._toStart();
+  }
+
+  /** Puts the events area at its inline start. */
+  private _toStart(): void {
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (area && area.scrollLeft !== 0) area.scrollLeft = 0;
   }
