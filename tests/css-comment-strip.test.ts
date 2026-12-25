@@ -279,7 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(347_000);
+    expect(saved).toBeLessThan(348_000);
+    // The notes on the Day List beside the weeks, with those on a pressed day that opens by default,
+    // move it to 348,000 (backlog item 775).
     // The notes on Month's modes, its low cards' weeks alone, a short grid's last lines and the rule
     // under a day's name (backlog item 775) move it to 347,000.
     // The notes on what a day that opens shows of it, its way back and Grid's "+N" among the hours
