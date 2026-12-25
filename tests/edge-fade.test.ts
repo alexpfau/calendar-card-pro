@@ -121,6 +121,23 @@ describe('how long the fade is', () => {
     expect(mask(element)).toBe('linear-gradient(to bottom, #000 0px, #0000 0px, #000 32px)');
   });
 
+  it('says that something has scrolled past the top, for a line over it, and not at rest', () => {
+    const element = region(DOWN);
+    const under = () => element.hasAttribute('data-scrolled-under');
+    expect(under()).toBe(false);
+    scrollTo(element, 40);
+    expect(under()).toBe(true);
+    scrollTo(element, 600);
+    expect(under()).toBe(true);
+    scrollTo(element, 0);
+    expect(under()).toBe(false);
+    // Nor once what it holds fits again.
+    scrollTo(element, 40);
+    Object.defineProperty(element, 'scrollHeight', { value: 300, configurable: true });
+    measureEdges(element);
+    expect(under()).toBe(false);
+  });
+
   it('is 24px on a row of small controls, and never over a third of a region', () => {
     const row = { client: [300, 40], scroll: [600, 40] } as Sizes;
     expect(mask(region({ axis: 'x', small: true }, row))).toContain('calc(100% - 24px)');
