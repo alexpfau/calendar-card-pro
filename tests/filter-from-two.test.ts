@@ -159,8 +159,10 @@ describe('where the filter is drawn', () => {
           '.legend-menu-disclose, .legend-menu-heading, .legend-menu-only, .legend-menu-name',
         ),
       ).toBeNull();
+      // It counts calendars, and to-do lists are none.
+      const lists = names.some((name) => name.endsWith('(list)'));
       expect($(card, '.legend-button')!.getAttribute('aria-label')).toBe(
-        `Calendar filter, ${names.length} calendars`,
+        lists ? 'Calendars' : `Calendar filter, ${names.length} calendars`,
       );
       card.remove();
     }
@@ -180,7 +182,9 @@ describe('where the filter is drawn', () => {
 
   it('on a card of two plain lists as well', async () => {
     const list = (id: string, entity: string) => ({ id, name: id, todo_lists: [entity] });
-    expect(form(await mount([list('home', CHORES), list('shop', SHOPPING)]))).toEqual(BUTTON);
+    const card = await mount([list('home', CHORES), list('shop', SHOPPING)]);
+    expect(form(card)).toEqual(BUTTON);
+    expect($(card, '.legend-button')!.getAttribute('aria-label')).toBe('Calendars');
   });
 });
 
@@ -189,9 +193,7 @@ describe('one profile’s menu', () => {
     const card = await mount([both({ todo_lists: [CHORES] })]);
     await press(card, '.legend-button');
     await press(card, '.legend-menu-row[data-calendar="source:anna/calendar.school"] input');
-    expect($(card, '.legend-button')!.getAttribute('aria-label')).toBe(
-      'Calendar filter, 3 calendars. Hidden: School',
-    );
+    expect($(card, '.legend-button')!.getAttribute('aria-label')).toBe('Calendars. Hidden: School');
     const boxes = card.shadowRoot!.querySelectorAll<HTMLInputElement>('.legend-menu-check');
     expect([...boxes].map((box) => box.checked)).toEqual([true, false, true]);
   });

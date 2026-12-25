@@ -966,9 +966,16 @@ export class FilterController {
     const scrolls = !folded && this._legendStrip === signature;
     // Folded, or beside a strip, the button counts what it lists, since neither shows them all;
     // one alone keeps the plain name, which "1 calendars" would read worse than. A menu that lists
-    // one profile's calendars and lists counts those.
+    // one profile's calendars counts those.
     const counts = drawn === 1 && !offersOnly ? items.length : drawn;
-    const counted = (folded || scrolls) && counts > 1;
+    // Its words count calendars, so to-do lists among them leave it the plain name too.
+    const listsCounted =
+      loose.length > 0 ||
+      chips.some(
+        (chip) =>
+          chip.listish || (chip.parts?.length && (chip.bare || (drawn === 1 && !offersOnly))),
+      );
+    const counted = (folded || scrolls) && counts > 1 && !listsCounted;
 
     return {
       calendars: chips,
