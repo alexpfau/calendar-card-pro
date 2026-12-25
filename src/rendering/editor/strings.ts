@@ -1577,6 +1577,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_event_state: 'Event State',
   heading_toolbar: 'Toolbar',
 
+  // After the text's size, as the last of how its events look: whether they are drawn as events at
+  // all in Month, or as their days' color. For school breaks, whose words find it.
+  'entity.day_tint': 'Shade Its Days',
+  'entity.day_tint.aliases':
+    'day tint, school holidays, school breaks, public holidays, vacation, background color, highlight days',
+  'entity.day_tint.helper':
+    'In Month and Year, its all-day events shade the days they cover instead of taking a line in each. Meant for school breaks and public holidays.',
+
   // Last under Name & Look. The word is the one the card draws on the events (`private` in the
   // card's translations), so the switch and what it does read the same.
   'entity.private': 'Private',
@@ -2588,6 +2596,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'scope.column_grid_list_only.show_empty_days':
     'Applies to every layout but the month, which always draws every day of its weeks.',
   'scope.grid_month_only': 'Applies to the time grid and month layouts.',
+  'scope.month_year_only': 'Applies to the month and year layouts.',
   'scope.grid_list_only': 'Applies to the list and time grid layouts.',
   'scope.list_only': 'Applies to the list layout, which this card also uses on narrow screens.',
   'scope.list_only.today_indicator_position':

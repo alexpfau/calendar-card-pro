@@ -8,6 +8,7 @@ import { type TemplateResult, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import type { DaysPressed } from './grid-focus';
 import type { PlannerHeights } from './heights';
 import type { YearLooks } from './looks';
 import type {
@@ -18,7 +19,7 @@ import type {
   PlacedMonth,
   PlacedPill,
 } from './place';
-import type { MonthPlan } from './plan';
+import type { MonthPlan, YearRun } from './plan';
 import type { WeekdayForm } from './weekdays';
 import type { CalendarEventData, Config } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
@@ -156,8 +157,10 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
         <div class="year-name" role="rowheader">
           ${renderMonthName(draw, at, first)}${
             at === 0 || month.month === 0
-              ? html`<span>${monthHeadingYear(first, language)}</span>`
-              : nothing
+              ? html`<span
+                  >${monthHeadingYear(first, language)}${renderUnnamed(draw, at, first)}</span
+                >`
+              : renderUnnamed(draw, at, first)
           }
         </div>
         ${renderDays(draw, at, at === thisMonth ? now.day : null, over)}${renderItems(draw, at, over)}
@@ -165,6 +168,23 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
     })}
   </div>`;
 }
+
+/** What a month has no room to name: the events behind its "+N more", and shaded days without a name. */
+const hiddenIn = ({ pills, tints }: PlacedMonth): CalendarEventData[] =>
+  each([...pills.flatMap(({ events }) => events), ...unnamedIn(tints)]);
+
+/** Events that shade days here and have their name on none of them, as where weekends are left out. */
+const unnamedIn = (tints: PlacedMonth['tints']): CalendarEventData[] => {
+  const named = new Set(tints.flatMap(({ tint, name }) => (name ? [sourceOf(tint.event)] : [])));
+  return each(tints.map(({ tint }) => tint.event)).filter((event) => !named.has(sourceOf(event)));
+};
+
+/** What the pieces of one event share: an event with the same words and days is still another. */
+const sourceOf = (event: CalendarEventData): object => event._source ?? event;
+
+/** Each event once, in whatever pieces its calendar's days leave it. */
+const each = (events: ReadonlyArray<CalendarEventData>): CalendarEventData[] =>
+  [...new Map([...events].reverse().map((event) => [sourceOf(event), event])).values()].reverse();
 
 /** A month keeps its elements as the year turns or a month ends, so what has focus stays its day. */
 const monthKey = ({ month: { year, month } }: MonthPlan): number => year * 12 + month;
@@ -179,7 +199,7 @@ const spaceOn = new WeakSet<EventTarget>();
 function renderMonthName(draw: PlannerDraw, at: number, first: Date) {
   const { press, language, separator, more } = draw;
   const name = monthChoiceLabel(first, language);
-  const hidden = draw.placed[at].pills.flatMap(({ events }) => events);
+  const hidden = hiddenIn(draw.placed[at]);
   if (!press.month && !hidden.length) return html`<b>${name}</b>`;
   const list = (from: HTMLElement) => press.more(hidden, first, draw.plan[at].month.days, from);
   const space = (ev: KeyboardEvent, run: (on: HTMLElement) => void) => {
@@ -209,6 +229,23 @@ function renderMonthName(draw: PlannerDraw, at: number, first: Date) {
   </button>`;
 }
 
+/** "+1 more" under a month's name, for shaded days whose name found no room. A key lists them too. */
+function renderUnnamed(draw: PlannerDraw, at: number, first: Date) {
+  const events = unnamedIn(draw.placed[at].tints);
+  if (!events.length) return nothing;
+  return html`<span
+    class="year-unnamed"
+    aria-hidden="true"
+    @pointerdown=${stopCardGesture}
+    @click=${(ev: MouseEvent) => {
+      stopCardGesture(ev);
+      const { month } = draw.plan[at];
+      draw.press.more(events, first, month.days, ev.currentTarget as HTMLElement);
+    }}
+    >+${events.length}</span
+  >`;
+}
+
 /**
  * What a day is read with: its date, how much its list holds, and what the year draws of it, each
  * calendar's after its name.
@@ -218,10 +255,12 @@ function dayName(
   at: number,
   day: number,
 ): string {
-  const { month, runs, days } = plan[at];
+  const { month, runs, tints, days } = plan[at];
   const { once, repeats } = days[day - 1];
   const events: CalendarEventData[] = [
-    ...runs.filter(({ from, to }) => from <= day && day <= to).map(({ event }) => event),
+    ...[...tints, ...runs]
+      .filter(({ from, to }) => from <= day && day <= to)
+      .map(({ event }) => event),
     ...once,
     ...repeats,
   ];
@@ -263,7 +302,7 @@ function renderDays(draw: PlannerDraw, at: number, today: number | null, over: n
     const drawn = own && own.x === undefined ? renderIcons(draw, own, day <= over) : nothing;
     const midnight = Zone.at(month.year, month.month, day).getTime();
     return html`<div
-      class=${classes.filter(Boolean).join(' ')}
+      class=${classes.filter(Boolean).join(' ') + washed(draw.plan[at], day)}
       role="gridcell"
       tabindex=${midnight === draw.stop ? '0' : '-1'}
       aria-haspopup="dialog"
@@ -272,7 +311,10 @@ function renderDays(draw: PlannerDraw, at: number, today: number | null, over: n
       aria-current=${day === today ? 'date' : nothing}
       aria-label=${dayName(draw, at, day)}
     >
-      <div class="year-day-head">
+      <div
+        class="year-day-head"
+        style=${own?.gap === undefined ? nothing : `--year-beside:${own.gap.toFixed(1)}px`}
+      >
         ${iconsAt === 'line' && drawn !== nothing ? nothing : name}${iconsAt === 'below' ? nothing : drawn}
       </div>
       ${iconsAt === 'below' ? drawn : nothing}
@@ -297,32 +339,107 @@ function renderIcons({ looks }: PlannerDraw, icons: PlacedIcons, over: boolean) 
 /** Everything that stands across days: trips and their titles, marks and names. */
 function renderItems(draw: PlannerDraw, at: number, over: number) {
   const { size, months } = draw.heights;
-  const { bars, pills, marks, names, icons } = draw.placed[at];
+  const { bars, pills, marks, names, icons, tints } = draw.placed[at];
   const rows = Math.max(
     1,
     ...bars.map(({ row }) => row + 1),
+    ...tints.map(({ name }) => (name?.row ?? 0) + 1),
     pills.length > 0 ? draw.heights.rows : 1,
   );
   // The rows stand at the month's foot, with what a stretched month has left above them.
   const spare = months[at] - size.month - (rows - 1) * size.bars;
-  const foot = Math.min(2, Math.max(0, spare)) + (size.bars - size.bar) / 2;
+  const foot = Math.max(size.foot, Math.min(2, Math.max(0, spare)) + (size.bars - size.bar) / 2);
   const bottom = (row: number) => px(foot + (rows - 1 - row) * size.bars);
   const start = (x: number) => ({ 'inset-inline-start': px(x) });
   return html`<div class="year-items" aria-hidden="true">
-    ${bars.map((bar) => renderBar(draw, bar, bar.run.to <= over, bottom(bar.row)))}${pills.map(
+    ${tints.map((each) => renderTint(draw, each, tints, over, bottom))}${bars.map((bar) => renderBar(draw, bar, bar.run.to <= over, bottom(bar.row)))}${pills.map(
       (pill) => renderPill(draw, at, pill, pill.to <= over, bottom(rows - 1)),
     )}${marks.map((mark) => renderMark(draw, at, mark, mark.day <= over))}${icons.map((each) =>
       each.x === undefined ? nothing : renderIcons(draw, each, each.day <= over),
     )}${names.map(
       ({ text, x, day }) =>
         html`<span
-          class=${day <= over ? 'year-repeat over' : 'year-repeat'}
+          class=${`year-repeat${washed(draw.plan[at], day)}${day <= over ? ' over' : ''}`}
           .calendarCardDaySlot=${daySlot(midnightOf(draw, at, day))}
           style=${styleMap(start(x))}
           >${text}</span
         >`,
     )}
   </div>`;
+}
+
+/** How a day under one wash, or more of them, is told apart: what is gray elsewhere is darker on it. */
+const washed = ({ tints }: MonthPlan, day: number): string => {
+  const count = tints.filter(({ from, to }) => from <= day && day <= to).length;
+  return ['', ' washed', ' washed twice'][Math.min(2, count)];
+};
+
+/** The most lines at a day's foot, and how strong each wash on a day is: the more of them, the less. */
+const LINES = 2;
+const WASHES = [13, 9, 6];
+
+/** How much of its wash is left to a range that is over. */
+const PAST_WASH = 0.5;
+
+/** The days a thing drawn over a month's days is on, for focus: its title may run on past them. */
+const onDays = ({ from, to }: YearRun): DaysPressed => [from, to];
+
+/**
+ * Days a calendar shades: a wash behind them, a line at their foot, which forced colors keep, and their
+ * name. The wash is the days' own ground, so a press on it is a press on the day.
+ */
+function renderTint(
+  { looks, tappable, heights: { size }, sizes }: PlannerDraw,
+  { tint, name }: PlacedMonth['tints'][number],
+  all: PlacedMonth['tints'],
+  over: number,
+  bottom: (row: number) => string,
+) {
+  const look = looks.of(tint.event);
+  const color = { '--year-color': look.color };
+  const line = size.foot / (all.some((each) => each.tint.shared) ? LINES : 1);
+  const tap = eventTapTarget(tint.event, look.color, tappable);
+  const past = tint.to <= over;
+  const more = `${tint.shared ? ' shared' : ''}${past ? ' over' : ''}`;
+  // A cut between two stretches is no end of the range, so it leaves no gap.
+  const start = (day: number) => (day - 1) * sizes.day + (day > tint.from || tint.before ? 0 : 1);
+  const end = (day: number) => day * sizes.day - (day < tint.to || tint.after ? 0 : 1);
+  return html`${tint.stretches
+    .filter(({ place }) => place < WASHES.length)
+    .map(
+      ({ from, to, place, count }) =>
+        html`<i
+          class=${`year-wash${more}`}
+          style=${styleMap({
+            ...color,
+            '--year-wash': `${WASHES[Math.min(count, WASHES.length) - 1] * (past ? PAST_WASH : 1)}%`,
+            'inset-inline-start': px(start(from)),
+            width: px(end(to) - start(from)),
+            ...(place < LINES && { '--year-line': px(line) }),
+            'inset-block-end': px(Math.min(place, LINES - 1) * line),
+          })}
+        ></i>`,
+    )}${
+    name
+      ? html`<span
+          class=${`year-wash-name${name.row === undefined ? ' beside' : ''}${more}`}
+          .calendarCardEventTap=${tap}
+          .calendarCardDaySlot=${COVERED}
+          .calendarCardYearDays=${onDays(tint)}
+          style=${styleMap({
+            ...color,
+            'inset-inline-start': px(name.x),
+            ...(name.row !== undefined && { bottom: bottom(name.row) }),
+          })}
+          >${faces(look.faces, name.faces)}<span
+            class="year-title"
+            dir="auto"
+            style=${styleMap({ 'max-width': px(name.width) })}
+            >${name.text}</span
+          ></span
+        >`
+      : nothing
+  }`;
 }
 
 /** A day's first moment, which it is known by. */
@@ -357,6 +474,7 @@ function renderBar(
       })}
       .calendarCardEventTap=${tap}
       .calendarCardDaySlot=${COVERED}
+      .calendarCardYearDays=${onDays(run)}
       >${faces(look.faces, bar.faces)}${
         inside ? html`<span class="year-title" dir="auto">${inside.text}</span>` : nothing
       }</span
@@ -366,6 +484,7 @@ function renderBar(
             class=${`year-bar-title${tap ? ' opens' : ''}${over ? ' over' : ''}`}
             .calendarCardEventTap=${tap}
             .calendarCardDaySlot=${COVERED}
+            .calendarCardYearDays=${onDays(run)}
             style=${styleMap({
               ...color,
               'inset-inline-start': px(x + width),
@@ -387,15 +506,16 @@ function renderPill(
 ) {
   const { looks, more, press } = draw;
   const from = new Date(midnightOf(draw, at, pill.from));
-  const colors = [...new Set(pill.events.map((event) => looks.of(event).color))].slice(0, DOTS);
-  const count = pill.events.length;
+  const events = each(pill.events);
+  const colors = [...new Set(events.map((event) => looks.of(event).color))].slice(0, DOTS);
+  const count = events.length;
   return html`<span
     class=${over ? 'year-pill over' : 'year-pill'}
     style=${styleMap({ bottom, 'inset-inline-start': px(pill.x), width: px(pill.width) })}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
-      press.more(pill.events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement);
+      press.more(events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement);
     }}
     ><span>${pill.words ? more(count) : `+${count}`}</span>${
       pill.dots
@@ -418,6 +538,7 @@ function renderMark(draw: PlannerDraw, at: number, mark: PlacedMark, over: boole
     style=${styleMap({ 'inset-inline-start': px(x) })}
     .calendarCardEventTap=${tap}
     .calendarCardDaySlot=${tap ? COVERED : daySlot(midnightOf(draw, at, day))}
+    .calendarCardYearDays=${[day, day] satisfies DaysPressed}
     >${faces(look.faces, mark.faces)}${
       title
         ? html`<span

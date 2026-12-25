@@ -31,6 +31,7 @@ import { isGlyphLabel, resolveLabelType } from './helpers';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
+import { isTint, weekTints } from './month-tints';
 import { verticalScrollerOf } from './page-scroll';
 import {
   monthChoiceLabel,
@@ -139,6 +140,7 @@ const cardKit = () => ({
   intlLocales,
   isGlyphLabel,
   isRingTarget,
+  isTint,
   languageMark,
   monthChoiceLabel,
   monthDayTitle,
@@ -155,6 +157,7 @@ const cardKit = () => ({
   ringTargetOf,
   todayTileFill,
   todayTileInk,
+  weekTints,
   withoutPadding,
   at: Zone.at,
   date: Zone.date,

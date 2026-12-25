@@ -665,6 +665,23 @@ describe('Search Settings in a page header', () => {
     ).toBe('Reset (Always show)');
   });
 
+  it('opens an option only Month applies on a card that never shows it, by what it is for', async () => {
+    const editor = await mountEditor(
+      { config_version: Config.CURRENT_CONFIG_VERSION, view: 'grid', entities: ['calendar.anna'] },
+      { hass: fakeHass({ states: STATES }) },
+    );
+    $(editor, '[data-focus="layout:grid"]')!.click();
+    await editor.updateComplete;
+    await searchFromHeader(editor);
+    await searchFor(editor, 'school holidays');
+    const hit = resultRows(editor).find((each) => each.id === 'calendar:day_tint');
+    expect(hit?.tag).toBe('Only in Month');
+    await chooseResult(editor, hit!.key);
+    await editor.updateComplete;
+    expect($(editor, '.entry-page')).not.toBeNull();
+    expect($(editor, '[data-field="calendar:day_tint"]')).not.toBeNull();
+  });
+
   it('opens what a calendar’s option waits on in the calendar page’s layout, not the search’s', async () => {
     // A List card that hides locations; Grid, which it never shows, shows them.
     const editor = await mountEditor(

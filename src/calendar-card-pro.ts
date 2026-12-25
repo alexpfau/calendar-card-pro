@@ -11357,6 +11357,7 @@ class CalendarCardPro extends LitElement {
             focusDay: this._month.monthTabStop(rowsStart),
             selectedDay: this._month.headingDayOnPage(this._pages.pageShown, new Date()),
             scaleLines: this._month.monthScaleLines,
+            dateLines: this._month.monthDateLines,
             emptyDays,
             press: this._monthDayPress,
           },
@@ -11496,6 +11497,8 @@ class CalendarCardPro extends LitElement {
           MonthRender.monthLinesOf(this.effectiveConfig, this._month.monthScaleLines),
           ViewConfig.monthWeekRows(this.config),
           MonthRender.monthLinesAt(this._month.monthScaleLines),
+          this.effectiveConfig,
+          this._month.monthDateLines,
         );
         if (!this._searchRingDrawn) this._searchRingBehindMore = Paging.pageStart(ring.day);
       }

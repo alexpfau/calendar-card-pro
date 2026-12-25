@@ -62,6 +62,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'profile',
     queries: ['conditions', 'specific users'],
   },
+  // School breaks and holidays are what it is for, and its label names neither.
+  'entity.day_tint.aliases': {
+    field: 'day_tint',
+    scope: 'calendar',
+    queries: ['school holidays', 'day tint', 'highlight days'],
+  },
   // The words for what the switch does, which its label, one adjective, leaves out.
   'entity.private.aliases': {
     field: 'private',

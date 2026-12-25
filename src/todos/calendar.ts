@@ -1243,10 +1243,11 @@ export function createCalendar(
     );
   };
 
-  const monthLeaf = (todos: unknown, cell: TodoMonthDay): TodoMonthCell => {
-    const day = todos as CalendarDay;
-    const { session } = day;
-    const language = session.host.language();
+  /** Where a wide month day's to-dos go, and the order they go in. */
+  const monthPlan = (
+    day: CalendarDay,
+    cell: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt' | 'promotedTrack'>,
+  ) => {
     const promoted = cell.promotedTrack === undefined ? undefined : firstOpenTimed(day);
     // The yielded track is the only free one. Keep skipped to-dos in the overflow count.
     const ordered = promoted
@@ -1260,6 +1261,14 @@ export function createCalendar(
       day.entryPlace,
       linesOf(cell),
     );
+    return { ordered, plan };
+  };
+
+  const monthLeaf = (todos: unknown, cell: TodoMonthDay): TodoMonthCell => {
+    const day = todos as CalendarDay;
+    const { session } = day;
+    const language = session.host.language();
+    const { ordered, plan } = monthPlan(day, cell);
     const column = String(cell.column + 1);
     const at = (track: number) => `grid-column: ${column}; grid-row: ${track + 2}`;
     const owns: string[] = [];
@@ -1328,7 +1337,9 @@ export function createCalendar(
       // A short grid's day ends in its next to-do and "+N", as its events do (`monthLastLines`).
       const next = cell.short ? ordered[plan.lines.length] : undefined;
       const last = next && linesOf(cell)(next) === 1 ? next : undefined;
-      const count = plan.moreTrack.count - (last ? 1 : 0);
+      const unnamed = cell.unnamed ?? 0;
+      const left = plan.moreTrack.count - (last ? 1 : 0);
+      const count = left + unnamed;
       let line: TemplateResult | undefined;
       if (last) drawLine({ todo: last, track, lines: 1 }, (_key, part) => void (line = part));
       const text = moreText(session, count);
@@ -1344,7 +1355,7 @@ export function createCalendar(
           data-todo-day=${day.key}
           tabindex="-1"
           style=${last ? nothing : at(track)}
-          aria-label=${`${text.includes(drawn) ? '' : `${drawn} `}${text}${moreParts(session, 0, count)}${separator(session)}${dayName(day.date, language)}`}
+          aria-label=${`${text.includes(drawn) ? '' : `${drawn} `}${text}${moreParts(session, unnamed, left)}${separator(session)}${dayName(day.date, language)}`}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
             cell.more?.(cell.date, ev.currentTarget as HTMLElement);
@@ -1475,6 +1486,16 @@ export function createCalendar(
         day.entryPlace,
         linesOf(cell),
       ).keep;
+    },
+    monthHolds: (todos, cell) => {
+      const { plan } = monthPlan(todos as CalendarDay, cell);
+      const tracks = new Set<number>();
+      if (plan.entryTrack !== undefined) tracks.add(plan.entryTrack);
+      if (plan.moreTrack) tracks.add(plan.moreTrack.track);
+      for (const { track, lines } of plan.lines) {
+        for (let at = track; at < track + lines; at += 1) tracks.add(at);
+      }
+      return { tracks, more: plan.moreTrack !== undefined, mark: plan.markOverdue };
     },
     monthPromotes: (todos, cell, firstStart) => {
       const day = todos as CalendarDay;

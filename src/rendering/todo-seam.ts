@@ -126,6 +126,21 @@ export interface TodoMonthDay {
    * (`monthLinesAt`): a line set larger holds as many tracks as it is tall (backlog item 680).
    */
   readonly linesAt: (scale: number) => number;
+  /**
+   * Events of the day drawn without a name, which its own "+N more" counts beside its to-dos: a
+   * range its calendar tints, whose name found no room (`day_tint`, backlog item 781).
+   */
+  readonly unnamed?: number;
+}
+
+/** What a wide month day's to-dos hold of its room. */
+export interface TodoMonthHold {
+  /** The line tracks they and their "+N more" take. */
+  readonly tracks: ReadonlySet<number>;
+  /** Whether they draw a "+N more" of their own, no event of the day being hidden. */
+  readonly more: boolean;
+  /** Whether the overdue mark stands beside the date. */
+  readonly mark: boolean;
 }
 
 /** What the leaves add to a wide month day. */
@@ -253,6 +268,11 @@ export interface TodoLeaves {
     todos: unknown,
     day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
   ): boolean;
+  /** What a wide month day's to-dos hold once its events are placed, for what takes the rest. */
+  monthHolds(
+    todos: unknown,
+    day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt' | 'promotedTrack'>,
+  ): TodoMonthHold;
   /** Whether the first open timed to-do fits on one line and is earlier than the first timed line. */
   monthPromotes(
     todos: unknown,

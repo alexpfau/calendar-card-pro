@@ -12,6 +12,7 @@ import { GridFocus } from './grid-focus';
 import { type YearHeading, yearHeading } from './heading';
 import { type PlannerHeights, plannerHeights } from './heights';
 import { type CountDays, YearHolds } from './holds';
+import { showIcons } from './icons';
 import { YearLooks } from './looks';
 import { type YearMonth, yearMonths } from './months';
 import { type IconsAt, type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from './place';
@@ -507,8 +508,10 @@ export class YearView {
     // `days_of_week` may leave nothing of them.
     const note = said(
       plan.every(
-        ({ runs, days }) =>
-          !runs.length && days.every(({ once, repeats }) => !once.length && !repeats.length),
+        ({ runs, tints, days }) =>
+          !runs.length &&
+          !tints.length &&
+          days.every(({ once, repeats }) => !once.length && !repeats.length),
       ),
     );
     const look = this._look ?? this._guess(width);
@@ -520,6 +523,7 @@ export class YearView {
       rows,
       maxRows: this._host.options().maxRows,
       iconLine: repeats && !beside,
+      tinted: plan.some(({ tints }) => tints.length > 0),
     }));
     const { size } = heights;
     const under = size.icons > 0;
@@ -647,7 +651,7 @@ export class YearView {
     return this._plan.of(
       [Zone.key(), year, month, config, language, hass?.config, hass?.locale, ...events],
       () => {
-        const plan = planYear(months, events, { config, language, hass });
+        const plan = planYear(months, events, { config, language, hass, shades: true });
         return {
           plan,
           rows: plan.map(({ runs }) => rowsOf(runs)),
@@ -665,7 +669,7 @@ export class YearView {
     const plan = this._plan.last?.plan.find(
       ({ month }) => month.year === Zone.year(on) && month.month === Zone.month(on),
     );
-    const now = plan?.runs.map(({ event }) => event) ?? [];
+    const now = plan ? [...plan.runs, ...plan.tints].map(({ event }) => event) : [];
     if (events.every((event) => now.includes(event))) return [...events];
     // Each is found once: without ids of their own, two may differ in their end alone.
     return events.flatMap((event) => {
@@ -787,6 +791,7 @@ export class YearView {
     this._dates.keepFocus();
     const planner = area?.querySelector<HTMLElement>('.year-planner');
     if (!area || !planner || planner.offsetWidth <= 0) return;
+    showIcons(planner);
     const look = this._measure(area, planner);
     const was = this._look;
     if (!was || (Object.keys(look) as Array<keyof Look>).some((key) => look[key] !== was[key])) {

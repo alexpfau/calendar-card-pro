@@ -184,6 +184,9 @@ const MONTH_ONLY = [
   'layout:month.weeks',
 ];
 
+/** Offered in Month and Year alone, so where a card draws several layouts, but in no other one. */
+const MONTH_AND_YEAR = ['calendar:day_tint'];
+
 /**
  * Offered everywhere but Grid and Month. Month's day list puts every time beside its title, so
  * the time's placement is List's and Columns' alone, as is the day line through a day's rows.
@@ -334,9 +337,30 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...MONTH_ONLY,
     ...LAYOUT_WEATHER,
   ],
-  list: [...COLUMN_ONLY, ...GRID_ONLY, ...COLUMN_AND_GRID, ...GRID_AND_MONTH, ...MONTH_ONLY],
-  column: [...LIST_ONLY, ...GRID_ONLY, ...GRID_AND_MONTH, ...MONTH_ONLY, ...LIST_AND_GRID],
-  grid: [...LIST_ONLY, ...COLUMN_ONLY, ...MONTH_ONLY, ...NOT_IN_GRID, ...LIST_AND_COLUMN_LANES],
+  list: [
+    ...COLUMN_ONLY,
+    ...GRID_ONLY,
+    ...COLUMN_AND_GRID,
+    ...GRID_AND_MONTH,
+    ...MONTH_ONLY,
+    ...MONTH_AND_YEAR,
+  ],
+  column: [
+    ...LIST_ONLY,
+    ...GRID_ONLY,
+    ...GRID_AND_MONTH,
+    ...MONTH_ONLY,
+    ...MONTH_AND_YEAR,
+    ...LIST_AND_GRID,
+  ],
+  grid: [
+    ...LIST_ONLY,
+    ...COLUMN_ONLY,
+    ...MONTH_ONLY,
+    ...MONTH_AND_YEAR,
+    ...NOT_IN_GRID,
+    ...LIST_AND_COLUMN_LANES,
+  ],
   month: [
     ...LIST_ONLY,
     ...COLUMN_ONLY,
@@ -1050,12 +1074,13 @@ describe('the universe', () => {
     // List gained its days in columns and the height a card too narrow for them takes (item 768).
     // Month gained the modes viewers can pick (backlog item 775).
     // Then Now & Next and its font size on the card's page (backlog item 785).
+    // Then a calendar gained Shade Its Days, in Month (backlog item 781).
     expect(sizes).toEqual({
-      shared: { card: 188, calendar: 39 },
+      shared: { card: 188, calendar: 40 },
       list: { card: 221, calendar: 40 },
       column: { card: 211, calendar: 39 },
       grid: { card: 208, calendar: 38 },
-      month: { card: 154, calendar: 33 },
+      month: { card: 154, calendar: 34 },
     });
   });
 
