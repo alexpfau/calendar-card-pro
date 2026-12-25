@@ -437,6 +437,64 @@ describe('a Reset or a Remove', () => {
     );
   });
 
+  it.each<[string, Raw, string, string, string, boolean]>([
+    [
+      'which_events',
+      { mode: 'day_cards', modes: ['day_cards'], show_empty_days: false },
+      'show_empty_days',
+      'content:show_empty_days',
+      'Reset (On)',
+      false,
+    ],
+    [
+      'which_events',
+      { mode: 'list', modes: ['list', 'summary'], show_empty_days: false },
+      'show_empty_days',
+      'content:show_empty_days',
+      'Reset (Off)',
+      true,
+    ],
+    [
+      'which_events',
+      { show_empty_days: false },
+      'show_empty_days',
+      'content:show_empty_days',
+      'Reset',
+      false,
+    ],
+    [
+      'which_events',
+      { show_empty_days: false, day_cards: { show_empty_days: true } },
+      'show_empty_days',
+      'content:show_empty_days',
+      'Reset (Off)',
+      true,
+    ],
+    [
+      'day_header',
+      { mode: 'summary', modes: ['summary'], day_font_size: '22px' },
+      'day_font_size',
+      'day_header:day_font_size',
+      'Reset (20px)',
+      false,
+    ],
+  ])(
+    'on all of Agenda’s %s, for %j, says what the modes it offers go back to',
+    async (topic, agenda, key, id, label, isDefault) => {
+      const editor = await mountEditor(card({ agenda }));
+      await press(editor, 'layout:agenda');
+      await press(editor, `nav:${topic}`);
+      if ($(editor, '[data-focus="mode:all"]')!.getAttribute('aria-pressed') === 'false') {
+        await press(editor, 'mode:all');
+      }
+      expect(text($(editor, `[data-focus="reset:${id}"]`))).toBe(label);
+      const stored = await mountEditor(card({ agenda }));
+      await press(stored, 'more:audit');
+      const row = text($(stored, `[data-audit="agenda.${key}"]`));
+      expect(row.includes('Same as the Default')).toBe(isDefault);
+    },
+  );
+
   it('of Offered On, and the choice itself, offer To-dos in a list that left them out', async () => {
     const mixed = {
       profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.anna'] }],
