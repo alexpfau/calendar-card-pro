@@ -168,9 +168,8 @@ Wherever a day shows no event, in every layout:
 - **[Year view](/features/year-view#looking-closer):** a press on one of its small days lists the day, and
   the day's name at the top of that list adds. The list of dates has a button for each day instead.
 
-**The date itself opens the day.** With `add-event`, the date, or a wide month's number, stands in a
-thin outline: a tap on it [opens the day](#opening-a-day) inside the card, and a tap anywhere around
-it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
+**The date itself opens the day.** With `add-event`, a tap on the date, or on a wide month's number,
+[opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
 day.
 
 A tap on an event is never the day's: the tap is the event's unless its `event_tap_action` is

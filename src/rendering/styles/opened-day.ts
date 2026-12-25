@@ -198,12 +198,11 @@ export const openedDayStyles: CSSResult = css`
     min-width: 0;
   }
 
-  /* Where the rest of the day adds an event, the date's own box is what opens it, and a hairline
-     says where the two meet: one look in every view. It washes as an image, so today's tile stays
-     under it. */
+  /* Where the rest of the day adds an event, the date's own box is what opens it. At rest it looks
+     like any date; under a pointer or a press it washes as an image, so today's tile stays under it,
+     and only the keyboard's focus draws a line around it. */
   .day-opens-apart {
     border-radius: 6px;
-    outline: 1px solid var(--divider-color);
     outline-offset: 2px;
     cursor: pointer;
   }
@@ -232,30 +231,26 @@ export const openedDayStyles: CSSResult = css`
     max-width: 100%;
   }
 
-  /* The chevron hangs past the month, inside the hairline. */
+  /* The chevron hangs past the month, inside the date's box. */
   .grid-head:not(:has(.column-date-content .weather))
     .column-date-content.day-opens-apart:has(> .day-opens-mark) {
     padding-inline-end: 16px;
   }
 
-  /* A header stands at the top edge of the area it scrolls in, which would cut a hairline over it
-     off: it runs along the header's own top, a layer that takes no room, so nothing moves for it. */
-  .column-date-content.day-opens-apart,
+  /* A header stands at the top edge of the area it scrolls in, which would cut the focus ring over
+     it off: it runs along the header's own top, a layer that takes no room, so nothing moves for
+     it. */
   .column-date-content.day-opens-apart:focus-visible {
     outline: none;
   }
 
-  .day-opens-apart > .day-date-words::before {
+  .day-opens-apart:focus-visible > .day-date-words::before {
     content: '';
     position: absolute;
     inset: 0 -3px -3px;
-    border: 1px solid var(--divider-color);
+    border: 2px solid var(--calendar-card-focus-ring-color);
     border-radius: 8px;
     pointer-events: none;
-  }
-
-  .day-opens-apart:focus-visible > .day-date-words::before {
-    border: 2px solid var(--calendar-card-focus-ring-color);
   }
 
   /* So does a list's first day, a pixel under the top edge that would cut it. */
@@ -263,22 +258,17 @@ export const openedDayStyles: CSSResult = css`
     position: relative;
   }
 
-  .day-table:first-child .day-opens-apart,
   .day-table:first-child .day-opens-apart:focus-visible {
     outline: none;
   }
 
-  .day-table:first-child .day-opens-apart::after {
+  .day-table:first-child .day-opens-apart:focus-visible::after {
     content: '';
     position: absolute;
     inset: -1px -3px -3px;
-    border: 1px solid var(--divider-color);
+    border: 2px solid var(--calendar-card-focus-ring-color);
     border-radius: 8px;
     pointer-events: none;
-  }
-
-  .day-table:first-child .day-opens-apart:focus-visible::after {
-    border: 2px solid var(--calendar-card-focus-ring-color);
   }
 
   /* The 1st names its month, and its button holds both: a date row in the date's row, so the rules
