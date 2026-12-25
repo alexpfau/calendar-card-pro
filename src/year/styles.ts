@@ -230,6 +230,7 @@ export const yearStyles = css`
     pointer-events: none;
   }
 
+  .year-items > i,
   .year-items > span {
     position: absolute;
     box-sizing: border-box;
@@ -339,6 +340,72 @@ export const yearStyles = css`
     .year-items > .year-bar-title {
       color: color-mix(in srgb, var(--year-color) 40%, var(--primary-text-color));
     }
+  }
+
+  /* Days a calendar shades: behind them, so a weekend, today, a press and the focus ring paint over
+     it, and over the card. Its line is a border, which forced colors keep. */
+  .year-month {
+    isolation: isolate;
+  }
+
+  .year-items > .year-wash {
+    inset-block-start: 0;
+    z-index: -1;
+    border-block-end: var(--year-line, 0) solid var(--primary-text-color);
+  }
+
+  .year-items > .year-wash-name {
+    --ccp-avatar-size: var(--year-bar-face);
+    display: flex;
+    align-items: center;
+    gap: calc(5px * var(--year-scale, 1));
+    height: var(--year-bar);
+    color: var(--primary-text-color);
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .year-items > .year-wash {
+      background-color: color-mix(in srgb, var(--year-color) 13%, transparent);
+      border-color: color-mix(in srgb, var(--year-color) 45%, var(--primary-text-color));
+    }
+
+    /* A third over the same days, so what is read on them keeps its contrast. */
+    .year-items > .year-wash.faint {
+      background-color: color-mix(in srgb, var(--year-color) 6%, transparent);
+    }
+
+    /* Gray words on a wash take more of the text's color, and all of it over two. */
+    .year-day.washed .year-weekday,
+    .year-items > .year-repeat.washed {
+      color: color-mix(in srgb, var(--secondary-text-color), var(--primary-text-color));
+    }
+
+    .year-day.washed.twice .year-weekday,
+    .year-items > .year-repeat.washed.twice {
+      color: var(--primary-text-color);
+    }
+
+    .year-items > .year-wash.shared {
+      border-color: color-mix(in srgb, var(--year-color) 30%, var(--primary-text-color));
+    }
+
+    .year-items > .year-wash-name:not(.shared) {
+      color: color-mix(in srgb, var(--year-color) 35%, var(--primary-text-color));
+    }
+  }
+
+  .year-items > .year-wash-name.beside {
+    top: calc(var(--year-weekday) + var(--year-icons));
+    height: var(--year-marks);
+  }
+
+  /* Shaded days without room for their name are counted under the month's. */
+  .year-name > .year-unnamed {
+    align-self: start;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.16);
+    cursor: pointer;
   }
 
   /* Its end is square, with an arrow, where it goes on in another month. */

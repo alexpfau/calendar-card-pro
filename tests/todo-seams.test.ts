@@ -2242,6 +2242,7 @@ describe('the renderers’ and the popover’s seams', () => {
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
     monthKeeps: () => false,
+    monthHolds: () => ({ tracks: new Set(), more: false, mark: false }),
     monthPromotes: () => false,
     // The day's events, then one segment standing for its to-dos.
     narrow: (_todos, events) => ({

@@ -750,6 +750,7 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:label_image_size A',
       'calendar:color A',
       'calendar:text_scale A',
+      'calendar:day_tint A M',
       'calendar:private A',
     ],
   ],
@@ -875,8 +876,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then the modes of Month viewers can pick (backlog item 775).
     // Then List's columns with the height it takes in one (item 768).
     // Then Now & Next and its font size (backlog item 785).
-    expect(BUILT.size).toBe(318);
-    expect(PLACED).toHaveLength(318);
+    // Then a calendar's Shade Its Days, in Month (backlog item 781).
+    expect(BUILT.size).toBe(319);
+    expect(PLACED).toHaveLength(319);
   });
 
   it('has no field built but unplaced', () => {

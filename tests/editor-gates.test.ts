@@ -167,7 +167,7 @@ const COLUMN_AND_GRID = ['layout:narrow_fit'];
 
 const GRID_AND_MONTH = ['content:multiday_banners', 'calendar:multiday_banners'];
 
-/** Offered only in Month: its own block's options. */
+/** Offered only in Month: its own block's options, and a calendar's Shade Its Days. */
 const MONTH_ONLY = [
   'layout:month.narrow_card_height',
   'layout:month.narrow_card_max_height',
@@ -180,6 +180,7 @@ const MONTH_ONLY = [
   'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
+  'calendar:day_tint',
 ];
 
 /**
@@ -1047,12 +1048,13 @@ describe('the universe', () => {
     // List gained its days in columns and the height a card too narrow for them takes (item 768).
     // Month gained the modes viewers can pick (backlog item 775).
     // Then Now & Next and its font size on the card's page (backlog item 785).
+    // Then a calendar gained Shade Its Days, in Month (backlog item 781).
     expect(sizes).toEqual({
       shared: { card: 188, calendar: 39 },
       list: { card: 221, calendar: 40 },
       column: { card: 210, calendar: 39 },
       grid: { card: 207, calendar: 38 },
-      month: { card: 154, calendar: 33 },
+      month: { card: 154, calendar: 34 },
     });
   });
 

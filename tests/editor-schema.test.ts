@@ -1062,6 +1062,8 @@ describe('editor: applicability', () => {
     ).toEqual({
       // A calendar's lane has no card-level namesake: only a layout drawing lanes reads it.
       lane: ['column', 'grid', 'list'],
+      // Only Month shades a day.
+      day_tint: ['month'],
     });
 
     // The table wins outright where it has an entry, and with none a per-calendar option must
@@ -3918,6 +3920,7 @@ describe('editor: per-calendar settings', () => {
         'compact_events_to_show',
         'countdown_exact_days',
         'countdown_max_days',
+        'day_tint',
         'days_of_week',
         'filter_field',
         'filter_match',

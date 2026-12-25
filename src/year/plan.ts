@@ -12,6 +12,7 @@ import { fullDaySpan, getLocalDateKey } from '../utils/dates';
 import { entryOf, groupEventsByDay } from '../utils/events';
 import { resolveBannerRuns } from '../utils/grid';
 import { compareBars } from '../utils/month-layout';
+import { isTint, weekTints } from '../utils/month-tints';
 import * as Zone from '../utils/zone';
 
 /** An event over several days, as far as one month shows it without a break. */
@@ -32,11 +33,21 @@ export interface YearDay {
   readonly repeats: ReadonlyArray<CalendarEventData>;
 }
 
+/** Days that a calendar shades (`day_tint`), as far as one month shows them without a break. */
+export interface YearTint extends YearRun {
+  /** Which of the lines at the month's foot is its own, from 0; past the second it has none. */
+  readonly lane: number;
+  /** Whether another one shades some of its days too. */
+  readonly shared: boolean;
+}
+
 /** One month of the year. */
 export interface MonthPlan {
   readonly month: YearMonth;
   /** By first day, the longer first. */
   readonly runs: ReadonlyArray<YearRun>;
+  /** What shades days in place of taking a row, by first day. */
+  readonly tints: ReadonlyArray<YearTint>;
   /** One for each day, the 1st first. */
   readonly days: ReadonlyArray<YearDay>;
 }
@@ -101,10 +112,11 @@ export function planYear(
       day.events.filter((event) => !event._isEmptyDay),
     ]),
   );
-  const drawn = starts.map((days) =>
+  const held = starts.map((days) => days.map((day) => byDay.get(getLocalDateKey(day)) ?? []));
+  const drawn = held.map((days, at) =>
     resolveBannerRuns(
-      days.map((day) => byDay.get(getLocalDateKey(day)) ?? []),
-      days,
+      days.map((each) => each.filter((event) => !isTint(event))),
+      starts[at],
     ),
   );
   const isRun = ({ start, end }: CalendarEventData) => fullDaySpan(start, end) !== null;
@@ -125,6 +137,14 @@ export function planYear(
   const repeats = (event: CalendarEventData) =>
     titlesOf(event).get(event.summary ?? '')! > months.length;
 
+  const runOf = ({ event, placement }: ReturnType<typeof resolveBannerRuns>[number]): YearRun => ({
+    event,
+    from: placement.columnIndex + 1,
+    to: placement.columnIndex + placement.span,
+    before: placement.continuesBefore,
+    after: placement.continuesAfter,
+  });
+
   return months.map((month, at) => {
     const days = starts[at].map(() => ({
       once: [] as CalendarEventData[],
@@ -139,13 +159,12 @@ export function planYear(
       runs: drawn[at]
         .filter(({ event }) => isRun(event))
         .sort(compareBars)
-        .map(({ event, placement }) => ({
-          event,
-          from: placement.columnIndex + 1,
-          to: placement.columnIndex + placement.span,
-          before: placement.continuesBefore,
-          after: placement.continuesAfter,
-        })),
+        .map(runOf),
+      tints: weekTints(held[at], starts[at], compareBars).map(({ lane, shared, ...run }) => ({
+        ...runOf(run),
+        lane,
+        shared,
+      })),
     };
   });
 }

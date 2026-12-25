@@ -275,6 +275,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   217: ['8f49da7c76313f7c'],
   // The card's words for a year as a list of dates (backlog item 780).
   218: ['759ea26bfac0dace'],
+  // A month day's to-dos say which lines they hold, and count a tinted day without a name (item 781).
+  220: ['e1967e0c991e81ca'],
 };
 
 describe('the kit version', () => {

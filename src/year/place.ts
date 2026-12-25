@@ -6,7 +6,7 @@
  * Positions are pixels from the start of the 1st, in reading direction.
  */
 
-import type { MonthPlan, YearRun } from './plan';
+import type { MonthPlan, YearRun, YearTint } from './plan';
 import type { CalendarEventData, EntityConfig } from '../config/types';
 import { entryOf } from '../utils/events';
 
@@ -108,8 +108,24 @@ export interface PlacedName {
   readonly x: number;
 }
 
+/** The name of days that a calendar shades. */
+export interface PlacedTintName extends PlacedTitle {
+  /** The row of bars it stands in, or undefined on the marks' line. */
+  readonly row?: number;
+  readonly x: number;
+}
+
+/** Days that a calendar shades, with their name where that has room. */
+export interface PlacedTint {
+  readonly tint: YearTint;
+  readonly x: number;
+  readonly width: number;
+  readonly name?: PlacedTintName;
+}
+
 /** A month, placed. */
 export interface PlacedMonth {
+  readonly tints: ReadonlyArray<PlacedTint>;
   readonly bars: ReadonlyArray<PlacedBar>;
   readonly pills: ReadonlyArray<PlacedPill>;
   readonly marks: ReadonlyArray<PlacedMark>;
@@ -120,6 +136,9 @@ export interface PlacedMonth {
 /** Around a bar's face and its title, and between a title and what is before it. */
 const BAR_PAD = 4;
 const GAP = 5;
+
+/** What the name of shaded days keeps from what is before it, so it is no bar's title. */
+const TINT_GAP = 8;
 
 /** What a bar that goes on takes for its arrow, with the room beside it. */
 const ARROW = 11;
@@ -198,7 +217,73 @@ export function placeMonth(
   sizes: PlaceSizes,
   words: PlaceWords,
 ): PlacedMonth {
-  return { ...placeRuns(plan, most, sizes, words), ...placeDays(plan, sizes, words) };
+  const { rows, ...runs } = placeRuns(plan, most, sizes, words);
+  const { taken, ...days } = placeMarks(plan, sizes, words);
+  const tints = placeTints(plan, rows, taken, sizes, words);
+  return { ...runs, ...days, tints, names: placeNames(plan, taken, sizes, words) };
+}
+
+/**
+ * Where the names of shaded days stand: whole and inside their days, on the lowest row of bars with
+ * room, so that they are near the line at the foot, else on the marks' line. A name longer than its
+ * days begins in them and runs on, as a mark's does, where nothing is in its way; else it is cut. The
+ * shortest range chooses first, since it has the fewest places.
+ */
+function placeTints(
+  { tints }: MonthPlan,
+  rows: Taken[][],
+  marks: Taken[],
+  { day, scale, barFace }: PlaceSizes,
+  words: PlaceWords,
+): PlacedTint[] {
+  const end = day * 31;
+  const gap = TINT_GAP * scale;
+  const lines = [
+    ...rows.map((taken, row) => ({ taken, row })).reverse(),
+    { taken: marks },
+  ] as const;
+  /** The free stretches of a line that begin between two points. */
+  const stretches = (taken: ReadonlyArray<Taken>, from: number, to: number, until: number) => {
+    const out: Taken[] = [];
+    let at = from;
+    for (const [a, b] of [...taken].sort((one, other) => one[0] - other[0])) {
+      if (b + gap <= at) continue;
+      if (a - gap > at && at < to) out.push([at, Math.min(until, a - gap)]);
+      at = Math.max(at, b + gap);
+    }
+    if (at < Math.min(to, until)) out.push([at, until]);
+    return out;
+  };
+
+  const placed = new Map<YearTint, PlacedTint>();
+  for (const tint of [...tints].sort((a, b) => a.to - a.from - (b.to - b.from))) {
+    const x = (tint.from - 1) * day;
+    const width = tint.to * day - x;
+    const text = tint.event.summary ?? '';
+    const from = x + BAR_PAD * scale;
+    const face = barFace + GAP * scale;
+    const whole = face + words.title(text);
+    const least = face + Math.min(words.title(text), LEAST_AFTER * scale);
+    const find = (needs: number, until: number): PlacedTintName | undefined => {
+      for (const line of lines) {
+        const room = stretches(line.taken, from, x + width, until).find(([a, b]) => b - a >= needs);
+        if (!room) continue;
+        const takes = Math.min(whole, room[1] - room[0]);
+        line.taken.push([room[0], room[0] + takes]);
+        return {
+          ...('row' in line && { row: line.row }),
+          x: room[0],
+          width: room[1] - room[0] - face,
+          text,
+        };
+      }
+      return undefined;
+    };
+    const name =
+      text === '' ? undefined : (find(whole, x + width) ?? find(whole, end) ?? find(least, end));
+    placed.set(tint, { tint, x, width, ...(name && { name }) });
+  }
+  return tints.map((tint) => placed.get(tint)!);
 }
 
 function placeRuns(
@@ -206,7 +291,7 @@ function placeRuns(
   most: number,
   { day, scale, barFace }: PlaceSizes,
   words: PlaceWords,
-): Pick<PlacedMonth, 'bars' | 'pills'> {
+): Pick<PlacedMonth, 'bars' | 'pills'> & { rows: Taken[][] } {
   const end = day * 31;
   const cap = most > 0 ? Math.max(2, most) : Infinity;
   const rows = stack(runs, cap);
@@ -262,7 +347,17 @@ function placeRuns(
         : drawn;
     });
   });
-  return { bars, pills };
+  // What each row holds, a title after its bar included.
+  const taken = Array.from({ length: Math.max(1, rows.length) }, (_, row): Taken[] => [
+    ...bars
+      .filter((bar) => bar.row === row)
+      .map(({ x, width, after }): Taken => {
+        const title = after ? GAP * scale + Math.min(after.width, words.title(after.text)) : 0;
+        return [x, x + width + title];
+      }),
+    ...(row === cap - 1 ? pills.map(({ x, width }): Taken => [x, x + width]) : []),
+  ]);
+  return { bars, pills, rows: taken };
 }
 
 /** What a pill has room for: its words, and dots of four calendars at the most. */
@@ -275,17 +370,15 @@ function pillSays(count: number, room: number, scale: number, words: PlaceWords)
 /** A stretch of the marks' line that is taken. */
 type Taken = [from: number, to: number];
 
-function placeDays(
+function placeMarks(
   { days, month }: MonthPlan,
   { day, scale, face, icon, icons: at }: PlaceSizes,
   words: PlaceWords,
-): Pick<PlacedMonth, 'marks' | 'icons' | 'names'> {
+): Pick<PlacedMonth, 'marks' | 'icons'> & { taken: Taken[] } {
   const end = day * 31;
   const middle = (date: number) => (date - 0.5) * day;
   const gap = GAP * scale;
   const taken: Taken[] = [];
-  const free = (from: number, to: number) =>
-    from >= 0 && to <= end && !taken.some(([a, b]) => from < b && to > a);
 
   // The icon of what repeats comes first, and a title ends before it.
   const lined = new Set<number>();
@@ -335,7 +428,21 @@ function placeDays(
     return [{ day: index + 1, ...fitIcons(repeats, room, icon) }];
   });
 
-  // Each name once a month, where nothing else wants the room.
+  return { marks, icons, taken };
+}
+
+/** The names of what repeats, each once a month, where nothing else wants the room. */
+function placeNames(
+  { days }: MonthPlan,
+  taken: Taken[],
+  { day, scale, icon, icons: at }: PlaceSizes,
+  words: PlaceWords,
+): PlacedName[] {
+  const end = day * 31;
+  const middle = (date: number) => (date - 0.5) * day;
+  const gap = GAP * scale;
+  const free = (from: number, to: number) =>
+    from >= 0 && to <= end && !taken.some(([a, b]) => from < b && to > a);
   const names: PlacedName[] = [];
   const named = new Map<EntityConfig | string, Set<string>>();
   days.forEach(({ repeats }, index) => {
@@ -355,7 +462,7 @@ function placeDays(
       names.push({ day: index + 1, text, x });
     }
   });
-  return { marks, icons, names };
+  return names;
 }
 
 /** As many icons as a day has room for, side by side, else over one another, one at least. */

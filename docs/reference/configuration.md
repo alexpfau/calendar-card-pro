@@ -291,7 +291,7 @@ profile, `color` is the calendar's own accent and `event_color` its title color:
 `compact_events_to_show` · `blocklist` · `allowlist` · `filter_field` · `filter_match` ·
 `replace_field` · `replace_pattern` · `replace_with` ·
 `year_field` · `year_pattern` ·
-`split_multiday_events` · `multiday_banners` · `event_type` · `starts_after` · `starts_before` · `allday_expires_at` · `days_of_week` ·
+`split_multiday_events` · `multiday_banners` · `day_tint` · `event_type` · `starts_after` · `starts_before` · `allday_expires_at` · `days_of_week` ·
 `private`
 
 On an older card's `entities` only, where a profile holds them otherwise (see
@@ -311,6 +311,7 @@ On an older card's `entities` only, where a profile holds them otherwise (see
 **→ [Profiles](/features/people)** — the profile a calendar sits under, whose chip, lane, color and avatar it takes.
 **→ [Showing a calendar under conditions](/features/core-settings#showing-a-calendar-under-conditions)** — `visibility`, Home Assistant's conditions for one profile: by person, place, state, screen, time or template.
 **→ [Showing events that start at certain hours](/features/filtering#showing-events-that-start-at-certain-hours)** — `starts_after` and `starts_before`, for one calendar's events from some hours of the day.
+**→ [Shading the days of a school break](/features/month-view#shading-the-days-of-a-school-break)** — `day_tint`, a calendar whose all-day events color the days of Month and Year instead of taking a line in them.
 **→ [Keeping a calendar private](/features/core-settings#keeping-a-calendar-private)** — `private`, what a private calendar's events still show, and how `replace_with` words them.
 **→ [Rewriting what an event says](/features/filtering#text-replacement)** — `replace_pattern` and `replace_with`, and what each does when the other is left out.
 **→ [Reading birth years from a read-only calendar](/features/event-content#reading-birth-years-from-a-read-only-calendar)** — `year_pattern` and `year_field`, for birthday calendars that write a year in their own format.
@@ -350,19 +351,20 @@ A calendar under a profile takes every [Per-Entity Option](#per-entity-options) 
 profile holds (`lane`, `visibility`, `show_in_legend` and `hidden_by_default`), with its colors
 named for the profile model:
 
-| Option                    | Type           | Default              | Description                                                                                                                                                                                      |
-| ------------------------- | -------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `calendars → color`       | string         | the profile's color  | The calendar's own accent color, as `accent_color` is on an entry of `entities`; unset, its profile's, else the card's accent                                                                    |
-| `calendars → event_color` | string         | `event_color`        | The title color of its events, as `color` is on an entry of `entities`; unset, the card's `event_color`, whose `accent` reads each event's own calendar color                                    |
-| `calendars → show_avatar` | boolean        | `true`               | Whether the profile's avatar, [where the card draws one](/features/people#avatars-before-a-title), leads its events' titles, before its own `label`                                              |
-| `calendars → private`     | boolean        | `false`              | Its events read Private; see [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)                                                                                    |
-| `calendars → text_scale`  | number         | `1`                  | Its events' text at this multiple of the card's sizes; see [Scaling One Calendar's Text](/features/core-settings#scaling-one-calendars-text)                                                     |
-| `calendars → label_type`  | string         | derived from `label` | `none`, `text`, `icon`, `image`, or `tag` for a gray tag drawn from text; see [Choosing How a Label Is Read](/features/core-settings#choosing-how-a-label-is-read)                               |
-| `calendars → rules`       | list           | -                    | A label and a color by the words in a title; the first rule a title matches gives the event its look. See [Labels & Colors by Words](/features/filtering#labels-colors-by-words)                 |
-| `rules → words`           | string         | -                    | Required. What the title has to contain, read as `allowlist` reads it                                                                                                                            |
-| `rules → match`           | string         | `anywhere`           | `anywhere`, `whole_words` or `start`, as `filter_match` reads them                                                                                                                               |
-| `rules → label`           | string or list | the calendar's       | The label the event takes in place of the calendar's, read by its shape as a calendar's is: text, an emoji, an `mdi:` icon, a picture, a `person.*` entity, `home-assistant`, or a list of parts |
-| `rules → color`           | string         | the calendar's       | The event's accent, over the calendar's and the profile's; any CSS color, a template, or `home-assistant`                                                                                        |
+| Option                    | Type           | Default              | Description                                                                                                                                                                                       |
+| ------------------------- | -------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calendars → color`       | string         | the profile's color  | The calendar's own accent color, as `accent_color` is on an entry of `entities`; unset, its profile's, else the card's accent                                                                     |
+| `calendars → event_color` | string         | `event_color`        | The title color of its events, as `color` is on an entry of `entities`; unset, the card's `event_color`, whose `accent` reads each event's own calendar color                                     |
+| `calendars → show_avatar` | boolean        | `true`               | Whether the profile's avatar, [where the card draws one](/features/people#avatars-before-a-title), leads its events' titles, before its own `label`                                               |
+| `calendars → private`     | boolean        | `false`              | Its events read Private; see [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)                                                                                     |
+| `calendars → text_scale`  | number         | `1`                  | Its events' text at this multiple of the card's sizes; see [Scaling One Calendar's Text](/features/core-settings#scaling-one-calendars-text)                                                      |
+| `calendars → day_tint`    | boolean        | `false`              | In Month and Year, its all-day events shade the days they cover instead of taking a line there; see [Shading the Days of a School Break](/features/month-view#shading-the-days-of-a-school-break) |
+| `calendars → label_type`  | string         | derived from `label` | `none`, `text`, `icon`, `image`, or `tag` for a gray tag drawn from text; see [Choosing How a Label Is Read](/features/core-settings#choosing-how-a-label-is-read)                                |
+| `calendars → rules`       | list           | -                    | A label and a color by the words in a title; the first rule a title matches gives the event its look. See [Labels & Colors by Words](/features/filtering#labels-colors-by-words)                  |
+| `rules → words`           | string         | -                    | Required. What the title has to contain, read as `allowlist` reads it                                                                                                                             |
+| `rules → match`           | string         | `anywhere`           | `anywhere`, `whole_words` or `start`, as `filter_match` reads them                                                                                                                                |
+| `rules → label`           | string or list | the calendar's       | The label the event takes in place of the calendar's, read by its shape as a calendar's is: text, an emoji, an `mdi:` icon, a picture, a `person.*` entity, `home-assistant`, or a list of parts  |
+| `rules → color`           | string         | the calendar's       | The event's accent, over the calendar's and the profile's; any CSS color, a template, or `home-assistant`                                                                                         |
 
 ### A Profile's Lists
 

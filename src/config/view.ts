@@ -818,6 +818,7 @@ export const ENTITY_VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.Effect
   // A calendar's own, with no card-level namesake: the lane its events are drawn in, which only
   // a layout drawing lanes has (`Lanes.LANE_VIEWS`).
   lane: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  day_tint: new Set<Types.EffectiveView>(['month']),
 };
 
 /**

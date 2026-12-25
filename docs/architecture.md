@@ -270,6 +270,7 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
+    ├── month-tints.ts            # Days a calendar tints, and where a tint's name stands
     ├── heading-fit.ts            # How the date and the mode button share the heading row
     ├── now-next.ts               # What is on now, and what comes next
     ├── summary-days.ts           # The days of a Summary that List leaves out: those that are over
@@ -574,6 +575,10 @@ A draw goes through three steps, each kept until what it comes from changes: wha
 (`plan.ts`, from the events), where it stands (`place.ts`, from the plan, the sizes and the words'
 widths measured on a canvas), and the template (`planner.ts`, under Lit's `guard`). So a state that
 changes elsewhere draws none of a year's days again.
+
+Days a calendar shades (`day_tint`) leave the plan's trips and marks before those get their rows
+(`utils/month-tints.ts`, as in Month). Their name takes a place once bars and marks have theirs, and
+before the names of what repeats. Every size keeps a line's room at the foot then, which no bar covers.
 
 A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
 so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`

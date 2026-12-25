@@ -176,3 +176,46 @@ it('shows a year whatever the card’s lists leave out', () => {
     '2027-11: 30 Mia',
   ]);
 });
+
+describe('days a calendar shades', () => {
+  const entities = [{ entity: 'calendar.family', day_tint: true }, 'calendar.office'];
+  const tints = (events: CalendarEventData[]) =>
+    plan(events, {}, entities).flatMap(({ month, tints: each }) =>
+      each.map(
+        ({ event, from, to, before, after, lane, shared }) =>
+          `${month.month + 1}: ${before ? '<' : ''}${from}-${to}${after ? '>' : ''} ${event.summary} ${lane}${shared ? ' shared' : ''}`,
+      ),
+    );
+
+  it('are those of its all-day events, which are neither trips nor marks then', () => {
+    const events = [
+      day('Break', '2026-12-23', 15),
+      day('First day', '2027-01-11'),
+      // The clocks change inside it, in every zone here.
+      day('Spring', '2027-03-08', 28),
+      day('Offsite', '2027-01-11', 2, 'calendar.office'),
+    ];
+    expect(tints(events)).toEqual([
+      '12: 23-31> Break 0',
+      '1: <1-6 Break 0',
+      '1: 11-11 First day 0',
+      '3: 8-31> Spring 0',
+      '4: <1-4 Spring 0',
+    ]);
+    expect(drawn(events, {}, entities)).toEqual(['2027-01: 11-12 Offsite']);
+  });
+
+  it('stand on lines of their own where they meet, and never come from a timed event', () => {
+    expect(
+      tints([
+        day('Break', '2027-01-04', 10),
+        day('Holiday', '2027-01-06'),
+        timed('Long', '2027-01-05T00:00:00', '2027-01-08T12:00:00'),
+      ]),
+    ).toEqual(['1: 4-13 Break 0 shared', '1: 6-6 Holiday 1 shared']);
+  });
+
+  it('don’t step back, however often they come', () => {
+    expect(tints(every('Shift', '2026-12-07', 7, 30))).toHaveLength(30);
+  });
+});

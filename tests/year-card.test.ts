@@ -1100,6 +1100,50 @@ describe('a press in the Planner', () => {
     expect(await tap(year, year.one('.year-bar')!)).toBeUndefined();
   });
 
+  it('is the day’s on days a calendar shades, and their name’s own on that', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true }];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben] });
+    const names = year.all('.year-wash-name');
+    expect(names.map((each) => each.querySelector('.year-title')!.textContent)).toEqual([
+      'Mia',
+      'Fair',
+      'Break',
+      'Break',
+    ]);
+    expect([year.all('.year-wash').length, year.all('.year-bar, .year-mark').length]).toEqual([
+      4, 0,
+    ]);
+    expect(year.one('.year-says')).toBeNull();
+    expect(await tap(year, names[2])).toBe('details: Break');
+    expect(await tap(year, cell(year, 'December 24'))).toMatch(/^Thursday, December 24.*Break/);
+    expect(cell(year, 'December 24').getAttribute('aria-label')).toBe(
+      'Thursday, December 24, 2026, 1 event, Anna: Break',
+    );
+  });
+
+  it('lists shaded days without room for a name, from under the month’s and by its key', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true }];
+    const busy = [day('Trip', '2027-01-01', '2027-02-01')];
+    const days = [day('Fair', '2027-01-15', '2027-01-16')];
+    const marks = Array.from({ length: 31 }, (_, at) => {
+      const date = (add: number) =>
+        `2027-0${at + add > 31 ? 2 : 1}-${String(((at + add - 1) % 31) + 1).padStart(2, '0')}`;
+      return day(`Day ${at}`, date(1), date(2));
+    });
+    answers = (id) => (id === 'calendar.anna' ? days : [...busy, ...marks]);
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben], year: { max_rows: 2 } });
+    const pill = year.one('.year-unnamed')!;
+    expect(pill.textContent).toBe('+1');
+    expect(pill.closest('.year-name')!.querySelector('button')!.getAttribute('aria-label')).toBe(
+      'January 2027, +1 more',
+    );
+    pill.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await year.settle();
+    expect(opened()).toMatch(/^Jan 1.*2027: .*Fair/);
+  });
+
   it('says where `days_of_week` leaves nothing to draw', async () => {
     answers = (id) => (id === 'calendar.anna' ? [day('Mia', '2026-12-10', '2026-12-11')] : []);
     const [anna, ben] = PROFILES;
