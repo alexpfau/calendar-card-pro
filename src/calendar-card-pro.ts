@@ -3127,12 +3127,16 @@ class CalendarCardPro extends LitElement {
   /** Whether they stand in two rows (`ViewConfig.stacksDays`). */
   private _twoRows = false;
 
+  /** Whether Columns' lanes are named over their days (`ViewConfig.ColumnFit`). */
+  private _namesOver = false;
+
   /** The layout drawn, as the next fit holds against it. */
   private get _fitDrawn(): ViewConfig.ColumnFit {
     return {
       view: this._effectiveView,
       columns: this._columnCount,
       ...(this._twoRows && { rows: 2 }),
+      ...(this._namesOver && { namesOver: true }),
     };
   }
 
@@ -3143,17 +3147,11 @@ class CalendarCardPro extends LitElement {
    * @returns Whether it is another than was drawn
    */
   private _takeFit(fit: ViewConfig.ColumnFit): boolean {
-    const twoRows = fit.rows === 2;
-    if (
-      fit.view === this._effectiveView &&
-      fit.columns === this._columnCount &&
-      twoRows === this._twoRows
-    ) {
-      return false;
-    }
+    if (ViewConfig.sameFit(fit, this._fitDrawn)) return false;
     this._effectiveView = fit.view;
     this._columnCount = fit.columns;
-    this._twoRows = twoRows;
+    this._twoRows = fit.rows === 2;
+    this._namesOver = fit.namesOver === true;
     return true;
   }
 
@@ -6776,18 +6774,13 @@ class CalendarCardPro extends LitElement {
               widthPx,
               this._previewFit,
             );
-      const { view, columns, rows } = this._previewFit;
-      if (fit.view !== view || fit.columns !== columns || fit.rows !== rows) {
+      if (!ViewConfig.sameFit(fit, this._previewFit)) {
         this._previewFit = fit;
         this.requestUpdate();
       }
     }
 
-    if (
-      next.view === this._effectiveView &&
-      next.columns === this._columnCount &&
-      (next.rows === 2) === this._twoRows
-    ) {
+    if (ViewConfig.sameFit(next, this._fitDrawn)) {
       // The width picks Day Cards' line, and a list drawn as before would not ask again.
       this._dayCards.judge();
       const lanesNow = this._lanes.listLaneMode;
@@ -11210,6 +11203,7 @@ class CalendarCardPro extends LitElement {
             ViewConfig.stacksDays(this._fitConfig, 'column')
               ? ViewConfig.daysAcross(this._shownFit)
               : 0,
+            this._shownFit.namesOver,
           )
         : this._renderList(days, dayAdd, () => this._headingMonth(toolbarNow()));
     };

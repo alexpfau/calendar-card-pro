@@ -508,7 +508,7 @@ export class ScrollController {
     if (dates !== null) return { top, clearTop: 0, start: dates, cut: LANE_START };
     const strip = this.daysScroll
       ? area.querySelector<HTMLElement>(
-          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
+          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes:not(.names-over) > .lane-header',
         )
       : null;
     // Layout pixels, as the fade is, whatever transform draws the card scaled.

@@ -336,9 +336,7 @@ export const dayPressStyles: CSSResult = css`
 
      Column view: the header, a tile in the events' radius that stops halfway down the room above
      the first event. Grid: the header from line to line, its top corners rounded, standing on
-     the line under the headers. Column view's lanes: the day's part of the band, from its top to
-     its rule and from the line before the day to the line after it, the last day to the band's
-     end in the band's corner. The rule under a header, where day_header_separator_width draws
+     the line under the headers. The rule under a header, where day_header_separator_width draws
      one, stands over the wash (.column-header-separator). */
   .column-day-header.day-add-button::after {
     inset: 0 0 calc(var(--calendar-card-column-header-gap, 8px) / 2);
@@ -396,34 +394,6 @@ export const dayPressStyles: CSSResult = css`
       .grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button) {
         --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
       }
-    }
-  }
-
-  /* The lanes' bounds take the band's lines, which the last day and a band with week numbers
-     only find with :has(): without it the header keeps the tile above, inside its own box, rather
-     than a wash that would run past the band or over the week's numbers. */
-  @supports selector(:has(a)) {
-    .column-grid.with-lanes > .day-column .column-day-header.day-add-button::after {
-      inset-block: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0;
-      inset-inline: calc(-0.5 * (var(--calendar-card-column-gap) - 1px));
-      border-radius: 0;
-    }
-
-    .column-grid.with-lanes
-      > .day-column:not(:has(~ .day-column))
-      .column-day-header.day-add-button::after {
-      inset-inline-end: 0;
-      border-start-end-radius: var(--calendar-card-lane-band-radius);
-    }
-
-    /* Week numbers take a row of the band above the headers, which is the week's rather than a
-       day's: the wash starts under it, at the 2px its badges keep below them, and the last day,
-       no longer at the band's top, keeps square corners. */
-    .column-grid.with-lanes:has(> .column-week-number)
-      > .day-column
-      .column-day-header.day-add-button::after {
-      inset-block-start: -2px;
-      border-start-end-radius: 0;
     }
   }
 `;

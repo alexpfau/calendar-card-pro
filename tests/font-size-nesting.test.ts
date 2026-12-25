@@ -777,6 +777,13 @@ const RUNTIME_STATES: Array<{
     },
   },
   {
+    name: 'a Summary’s dates above their items',
+    applies: (_view, variant) => variant === "Agenda's Summary",
+    apply: (root) => {
+      for (const day of root.querySelectorAll('.summary-day')) day.setAttribute('data-stacked', '');
+    },
+  },
+  {
     name: 'titles scrolling',
     applies: (_view, variant) => variant === 'scrolling titles',
     apply: (root) => {

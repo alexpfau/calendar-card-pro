@@ -3697,7 +3697,7 @@ export function computeColumnThresholdPxFor(
   const count = Math.max(1, Math.floor(days));
   const gutter = dayColumnGutterPx(config, view);
   const minDayWidth = resolveMinDayWidth(config, view);
-  const viewOverhead = dayColumnViewOverheadPx(config, view, gutter);
+  const viewOverhead = dayColumnViewOverheadPx(config, view, gutter, count);
 
   return minDayWidth * count + COLUMN_CARD_PADDING_PX + (count - 1) * gutter + viewOverhead;
 }
@@ -3706,7 +3706,8 @@ export function computeColumnThresholdPxFor(
  * Width occupied before the repeating day tracks begin.
  *
  * Column view has no leading track unless it draws lanes, which add the track naming each lane's
- * row (`UI.LANE_TRACK`) and a gap. Grid view has a time axis followed by a gap, and omitting
+ * row (`UI.LANE_TRACK`) and a gap; one or two days do without it, the names standing over them
+ * ({@link namesOverDays}). Grid view has a time axis followed by a gap, and omitting
  * either lets the fitted day tracks fall below `min_day_width`.
  *
  * The axis value arrives through {@link normalizeAxisWidth}, so it is either a pixel
@@ -3719,10 +3720,11 @@ function dayColumnViewOverheadPx(
   config: Types.Config,
   view: Types.EffectiveView,
   gutter: number,
+  days = NAMES_OVER_DAYS + 1,
 ): number {
   if (view === 'column') {
     // The track at the start of Columns' rows that names each lane, and the gutter after it.
-    return laneFit(config, view) ? UI.LANE_TRACK + gutter : 0;
+    return days > NAMES_OVER_DAYS && laneFit(config, view) ? UI.LANE_TRACK + gutter : 0;
   }
 
   if (view !== 'grid') {
@@ -4741,6 +4743,49 @@ export interface ColumnFit {
   view: Types.EffectiveView;
   columns: number;
   rows?: 2;
+  /** Whether Columns' lanes are named over their days rather than beside them. */
+  namesOver?: true;
+}
+
+/**
+ * Whether two fits draw the same layout.
+ *
+ * @param a - One
+ * @param b - The other
+ * @returns True where they do
+ */
+export function sameFit(a: ColumnFit, b: ColumnFit): boolean {
+  return (
+    a.view === b.view && a.columns === b.columns && a.rows === b.rows && a.namesOver === b.namesOver
+  );
+}
+
+/** The most days side by side that Columns' lanes are named over rather than beside. */
+const NAMES_OVER_DAYS = 2;
+
+/**
+ * Whether Columns names each lane in a row over its days, because beside the track that names them
+ * the width has no room for two. Said by the width alone, so fewer or more days asked for never
+ * change the form.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - The view fitted
+ * @param widthPx - Card width, measured
+ * @param previous - Layout currently rendered, whose form is kept within the band; `null` if none
+ * @returns True where it does
+ */
+function namesOverDays(
+  config: Types.Config,
+  view: Types.EffectiveView,
+  widthPx: number,
+  previous: ColumnFit | null,
+): boolean {
+  if (view !== 'column' || !laneFit(config, view)) return false;
+  const gutter = dayColumnGutterPx(config, view);
+  const line = computeColumnThresholdPxFor(config, NAMES_OVER_DAYS, view) + UI.LANE_TRACK + gutter;
+  const halfBand = columnHysteresisHalfBandPx(config, view);
+  const beside = previous?.view === view && !previous.namesOver;
+  return widthPx < line + (beside ? -halfBand : halfBand);
 }
 
 /**
@@ -4791,15 +4836,22 @@ export function stacksDays(config: Types.Config, view: Types.EffectiveView): boo
 function fitColumns(config: Types.Config, widthPx: number, view: Types.EffectiveView): number {
   const gutter = dayColumnGutterPx(config, view);
   const unit = resolveMinDayWidth(config, view) + gutter;
-  const viewOverhead = dayColumnViewOverheadPx(config, view, gutter);
 
   if (unit <= 0) {
     return 0;
   }
 
-  const fitted = Math.floor(
-    (widthPx - COLUMN_CARD_PADDING_PX + gutter - viewOverhead) / unit + 1e-9,
-  );
+  const beside = (days?: number): number =>
+    Math.floor(
+      (widthPx -
+        COLUMN_CARD_PADDING_PX +
+        gutter -
+        dayColumnViewOverheadPx(config, view, gutter, days)) /
+        unit +
+        1e-9,
+    );
+  // One or two of Columns' days stand without the track naming its lanes; more of them need it.
+  const fitted = Math.max(beside(), Math.min(NAMES_OVER_DAYS, beside(NAMES_OVER_DAYS)));
 
   return Math.max(0, Math.min(layoutDays(config, view), fitted));
 }
@@ -4831,6 +4883,7 @@ function columnHysteresisHalfBandPx(
  * @param config - Merged configuration, defaults already applied
  * @param measuredWidthPx - Card width, `null` before the first measurement
  * @param previous - Layout currently rendered, `null` if none is confirmed
+ * @param formOf - The layout whose place for the lanes' names is kept, `previous` unless given
  * @returns The layout to render
  */
 export function resolveColumnFit(
@@ -4838,6 +4891,7 @@ export function resolveColumnFit(
   config: Types.Config,
   measuredWidthPx: number | null,
   previous: ColumnFit | null,
+  formOf = previous,
 ): ColumnFit {
   const days = layoutDays(config, requestedView);
 
@@ -4855,13 +4909,16 @@ export function resolveColumnFit(
   const floor = Math.min(resolveMinDaysToShow(config, requestedView), days);
   const across = fittedColumns(requestedView, config, measuredWidthPx, previous);
   const drawn = daysDrawn(requestedView, config, across);
+  const names = namesOverDays(config, requestedView, measuredWidthPx, formOf) && {
+    namesOver: true as const,
+  };
 
   if (drawn >= floor) {
-    return { view: requestedView, columns: drawn, ...(drawn > across && { rows: 2 }) };
+    return { view: requestedView, columns: drawn, ...(drawn > across && { rows: 2 }), ...names };
   }
 
   if (resolveMinDaysFallback(config, requestedView) === 'cramp') {
-    return { view: requestedView, columns: floor };
+    return { view: requestedView, columns: floor, ...names };
   }
   return lanesMayScroll(config, requestedView) &&
     plainGridDayFits(config, measuredWidthPx, previous?.view === requestedView)
@@ -4987,20 +5044,26 @@ export function hasRoomForDays(
  * @param view - The view picked
  * @param config - Merged configuration, defaults already applied
  * @param measuredWidthPx - Card width, `null` before the first measurement
+ * @param drawn - Layout currently rendered, where the pick may be of the same view: the names of
+ *   its lanes then stay where they are
  * @returns The layout to render
  */
 export function resolveColumnFitIfPicked(
   view: Types.EffectiveView,
   config: Types.Config,
   measuredWidthPx: number | null,
+  drawn: ColumnFit | null = null,
 ): ColumnFit {
-  const fresh = resolveColumnFit(view, config, measuredWidthPx, null);
+  const fresh = resolveColumnFit(view, config, measuredWidthPx, null, drawn);
   if (fresh.view === view) return fresh;
 
-  return resolveColumnFit(view, config, measuredWidthPx, {
+  return resolveColumnFit(
     view,
-    columns: layoutDays(config, view),
-  });
+    config,
+    measuredWidthPx,
+    { view, columns: layoutDays(config, view) },
+    drawn,
+  );
 }
 
 /**

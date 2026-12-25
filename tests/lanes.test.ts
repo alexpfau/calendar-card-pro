@@ -579,11 +579,17 @@ describe('fitting columns that draw lanes', () => {
     const plain = buildConfig({ view: 'column', days_to_show: 7, entities: people });
     const lanes = buildConfig({ view: 'column', days_to_show: 7, entities: people, lanes: true });
     expect(ViewConfig.laneFit(lanes, 'column')).toEqual({ count: 3, width: 112 });
-    for (const days of [2, 5, 7]) {
+    // One or two days do without the track, the names standing over them.
+    for (const [days, track] of [
+      [1, 0],
+      [2, 0],
+      [3, 72 + 10],
+      [7, 72 + 10],
+    ]) {
       expect(
         ViewConfig.computeColumnThresholdPxFor(lanes, days, 'column') -
           ViewConfig.computeColumnThresholdPxFor(plain, days, 'column'),
-      ).toBe(72 + 10);
+      ).toBe(track);
     }
     // Three columns at the default 140px: 554px with the track, 472px without.
     expect(ViewConfig.computeColumnThresholdPxFor(plain, 3, 'column')).toBe(472);

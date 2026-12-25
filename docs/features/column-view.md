@@ -64,7 +64,7 @@ do not fit.
 ::: warning Changed in v7
 v6 dropped columns down to two, then drew a list, so a card with
 [lanes](#a-row-per-profile) turned into a list on a phone. v7 drops them down to one, so that
-card shows today with a row per calendar. To keep v6's two, set `column.min_days_to_show: 2`; to
+card keeps its rows, and since v8 it shows two days there. To keep v6's two, set `column.min_days_to_show: 2`; to
 keep every day or draw a list, as before v6, set it to your `days_to_show`. A card without date
 navigation behaves as before. See
 [Columns Stay Columns on a Phone](/guide/upgrading#columns-stay-columns-on-a-phone).
@@ -167,7 +167,7 @@ Use `cramp` when the column layout matters more to you than seeing every day at 
 phone-width card, for example, where a week of readable columns to scroll through beats a long
 list. With `cramp` and no `min_days_to_show`, the card keeps every day and scrolls through them.
 
-- With [lanes](#a-row-per-profile), each row's name stays at the start while the days scroll.
+- With [lanes](#a-row-per-profile), each row's name stays in view while the days scroll.
 - The day headers stay at the top while the events scroll up, as they do on any column card.
 - On a touch screen a sideways swipe scrolls the days, and a fresh swipe past a settled scroll edge
   [turns the page](/features/header-toolbar#paging-through-dates). The arrows still page.
@@ -238,7 +238,8 @@ lanes: true
 ```
 
 The row's names take a narrow track before the first day, so a narrow card shows one column fewer
-a little sooner. See [Calendar Lanes](/features/lanes) for sharing a row between profiles, and
+a little sooner. On a phone, where that would leave one day, each name stands over its row instead and
+two days fit. See [Calendar Lanes](/features/lanes) for sharing a row between profiles, and
 for turning lanes on in some layouts only.
 
 ## 🎛️ Overriding Options in Column View

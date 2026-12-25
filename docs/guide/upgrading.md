@@ -147,6 +147,21 @@ five rows for its columns, and a wider one four. The same holds at full size and
 its events doesn't change. To see Day Cards again, give the card another row; see
 [Cards Too Low for Day Cards](/features/column-view#cards-too-low-for-day-cards).
 
+### Lanes in Columns Show Two Days on a Phone
+
+A Columns card with [lanes](/features/lanes#a-row-per-lane-in-column-view) had room for one day on a phone,
+beside the names. Each name now stands over its row, so two days fit from about 340 pixels. That holds
+below about 420 pixels; a wider card keeps the names at the start. There is nothing to
+set. A card with `min_days_to_show: 2` in `column:` drew a list there and draws its lanes now. For one
+day at a time as before, press **−** in the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu on that device.
+
+### Lanes in Columns Have Plain Dates
+
+The dates over a Columns card's [lanes](/features/lanes#lines-between-lanes) no longer sit on a gray band.
+They look as they do without lanes, with the line under them, and the card is 9 pixels shorter. The band
+over a list's lanes stays.
+
 ### A Shortened Month Has No Dot
 
 Where a heading shortens its month, on a narrow card or in the
