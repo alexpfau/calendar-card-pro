@@ -319,9 +319,10 @@ time_grid:
 
 ::: details Edge Cases
 
-- A card already drawing its lanes side by side keeps them until it is 16px narrower than they
+- A list already drawing its lanes side by side keeps them until it is 16px narrower than they
   need, and one that scrolls them draws them side by side again only once it is 16px wider, so a
-  card resting at the threshold settles.
+  card resting at the threshold settles. A grid keeps its days the same way; the lanes of one day
+  start to scroll at the very width they no longer fit.
 - Under `min_days_fallback: cramp`, a grid that holds more days than fit keeps each lane its
   `min_lane_width` and scrolls sideways, and Columns keeps each day `min_day_width` and scrolls,
   each row's name staying at the start.

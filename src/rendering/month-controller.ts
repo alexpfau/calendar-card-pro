@@ -10,7 +10,7 @@ import * as Activation from './activation';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
 import { MonthDays, READ } from './month-days';
-import * as Overlay from './overlay';
+import type * as Overlay from './overlay';
 import { todoLeaves } from './todo-seam';
 import { asksForToolbar } from '../config/config';
 import { TIMING, UI } from '../config/constants';

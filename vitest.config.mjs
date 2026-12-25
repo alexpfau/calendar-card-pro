@@ -31,11 +31,12 @@ export default defineConfig({
     environment: 'happy-dom',
 
     // Every editor and card language held from the start, as the built editor and card hold one
-    // once its file has loaded; and whatever the resolver remembers frozen, so no code may change
+    // once its file has loaded, and the dialogs, as a page has them soon after a card drew; and whatever the resolver remembers frozen, so no code may change
     // it. See the modules.
     setupFiles: [
       'tests/setup/editor-languages.ts',
       'tests/setup/card-languages.ts',
+      'tests/setup/dialogs.ts',
       'tests/setup/freeze-remembered.ts',
       'tests/setup/no-frames.ts',
     ],

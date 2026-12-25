@@ -22,12 +22,15 @@
 import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { OVERLAY_TAG } from './dialog-names';
 import * as Shell from './popover-shell';
 import { CLOSE_BUTTON_CLASS } from './toolbar';
 import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
 import type { ChoosingCard } from '../utils/device-choices';
+
+export { IN_OVERLAY_ATTRIBUTE, OVERLAY_TAG } from './dialog-names';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -123,16 +126,6 @@ export interface OverlayParams {
 //-----------------------------------------------------------------------------
 // CONSTANTS
 //-----------------------------------------------------------------------------
-
-/** The overlay's element name; the production build drops `-dev`, as it does for the card. */
-export const OVERLAY_TAG = 'calendar-card-pro-dev-overlay';
-
-/**
- * The attribute the overlay's card carries on itself, for its stylesheet: its foot keeps clear of
- * the device's home indicator rather than the overlay padding it away, and a narrow month's list
- * that scrolls runs under it.
- */
-export const IN_OVERLAY_ATTRIBUTE = 'in-overlay';
 
 /** The widest the overlay grows on a large screen, in CSS pixels. */
 export const MAX_WIDTH = 1600;

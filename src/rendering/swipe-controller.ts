@@ -112,6 +112,17 @@ export class SwipeController {
   }
 
   /**
+   * Whether a swipe turns the page as the card stands, wherever it started: asked as the finger
+   * lifts and again as the page it turned to arrives.
+   *
+   * @param edge - Whether it took over at a horizontal scroll edge
+   * @returns True where it does
+   */
+  private _mayTurn(edge = false): boolean {
+    return edge ? this.edgeSwipeAvailable : this.swipeAvailable || this.headSwipeAvailable;
+  }
+
+  /**
    * Whether a swipe that starts on a path of elements may turn the page: anywhere on a card that
    * swipes, and over scrolling lanes anywhere but on them.
    *
@@ -191,12 +202,7 @@ export class SwipeController {
     const direction = this._swipeDirection(deltaX, deltaY);
     // Asked again rather than trusted from pointer-down: the configuration or the layout may
     // have taken swiping away while the finger was down.
-    if (
-      direction === 0 ||
-      !(edge ? this.edgeSwipeAvailable : this.swipeAvailable || this.headSwipeAvailable)
-    ) {
-      return;
-    }
+    if (direction === 0 || !this._mayTurn(edge)) return;
 
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
     if (!this._host.turnPage(direction) || prefersReducedMotion()) return;
@@ -284,11 +290,7 @@ export class SwipeController {
     const arrival = this.swipeArrival;
     if (!arrival) return;
     // A page the arrows asked for slides in wherever they do, a crammed grid's included.
-    if (
-      arrival.step
-        ? this._host.isBeingEdited()
-        : !(arrival.edge ? this.edgeSwipeAvailable : this.swipeAvailable)
-    ) {
+    if (arrival.step ? this._host.isBeingEdited() : !this._mayTurn(arrival.edge)) {
       this.swipeArrival = null;
       return;
     }

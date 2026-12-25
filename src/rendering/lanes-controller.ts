@@ -10,7 +10,7 @@ import * as Activation from './activation';
 import { FADE, drawnScale } from './edge-fade';
 import type { NamedLanes } from './grid';
 import * as LaneRender from './lanes';
-import * as Overlay from './overlay';
+import type * as Overlay from './overlay';
 import * as Render from './render';
 import * as Profiles from '../config/profiles';
 import * as TodoConfig from '../config/todo-config';

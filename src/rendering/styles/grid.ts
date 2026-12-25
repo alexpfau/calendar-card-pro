@@ -233,13 +233,9 @@ export const gridStyles: CSSResult = css`
   ha-card.days-scroll .grid-container.lanes-across > .grid-head .grid-day-header,
   ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > * {
     position: sticky;
-    inset-inline-start: calc(
-      var(--calendar-card-grid-day-start, 0px) + var(--calendar-card-grid-gap, 0px)
-    );
+    inset-inline-start: var(--calendar-card-grid-day-start, 0px);
     justify-self: start;
-    max-inline-size: calc(
-      var(--calendar-card-grid-day-room, 100%) - var(--calendar-card-grid-gap, 0px)
-    );
+    max-inline-size: var(--calendar-card-grid-day-room, 100%);
   }
 
   ha-card.days-scroll .grid-container.lanes-across > .grid-head > .grid-day-header,
