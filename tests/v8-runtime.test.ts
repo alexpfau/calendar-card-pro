@@ -290,7 +290,7 @@ describe('what opens, and what is offered', () => {
     [
       'a mode outside the modes',
       { ...ANNA, agenda: { mode: 'list', modes: ['day_cards', 'summary'] } },
-      ['column', 'column', 'column grid month'],
+      ['column', 'column', 'list column grid month'],
     ],
     ['an empty list', { ...ANNA, view: 'month', views: [] }, ['month', 'month', '']],
     ['Year, which nothing draws yet', { ...ANNA, view: 'year' }, ['list', 'list', ALL]],
@@ -384,6 +384,11 @@ describe('the modes a view draws', () => {
     expect(placeOf({ month: { mode: 'day_list' } }, 'month').mode).toBe('day_list');
     expect(placeOf({ agenda: { mode: 'day_cards' } }, 'list').mode).toBe('list');
     expect(placeOf({ agenda: { mode: 'summary' } }, 'column').mode).toBe('day_cards');
+    // List's view draws the Summary, the one of its two modes a card opens in or offers.
+    const { mode, modes } = { mode: 'day_cards', modes: ['day_cards', 'summary'] };
+    expect(placeOf({ agenda: { mode: 'summary' } }, 'list').mode).toBe('summary');
+    expect(placeOf({ agenda: { mode, modes } }, 'list').mode).toBe('summary');
+    expect(placeOf({ agenda: { mode, modes: [...modes, 'list'] } }, 'list').mode).toBe('list');
   });
 
   it('Month in weeks, by its count', () => {

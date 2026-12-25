@@ -28,6 +28,8 @@
   "moreEvents": "+{count} í viðbót",
   "eventCount": "{count} viðburðir",
   "eventCountOne": "{count} viðburður",
+  "endedCount": "Lokið: {count}",
+  "itemCount": "{count} atriði",
   "endsToday": "lýkur í dag",
   "endsTomorrow": "lýkur á morgun",
   "dayOfEvent": "Dagur {day} af {days}",

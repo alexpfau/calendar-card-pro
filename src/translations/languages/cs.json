@@ -20,6 +20,8 @@
   "moreEvents": "+{count} navíc",
   "eventCount": "Události: {count}",
   "eventCountOne": "{count} událost",
+  "endedCount": "Skončilo: {count}",
+  "itemCount": "Položky: {count}",
   "endsToday": "končí dnes",
   "endsTomorrow": "končí zítra",
   "dayOfEvent": "Den {day} z {days}",

@@ -28,6 +28,8 @@
   "moreEvents": "Vēl +{count}",
   "eventCount": "Notikumu skaits: {count}",
   "eventCountOne": "{count} notikums",
+  "endedCount": "Beigušies: {count}",
+  "itemCount": "Ierakstu skaits: {count}",
   "endsToday": "beidzas šodien",
   "endsTomorrow": "beidzas rīt",
   "dayOfEvent": "Diena {day} no {days}",

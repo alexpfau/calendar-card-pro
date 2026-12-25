@@ -222,6 +222,8 @@ describe('the rewrite', () => {
       // The sidebar's line naming a list with something overdue further down (backlog item 912).
       'data-ahead',
       'data-at',
+      // A Summary's line that gives up its trips' days or its times for a title (backlog item 769).
+      'data-bare',
       'data-block-key',
       'data-can-add',
       // How many avatars overlap in a list avatar's place, for a wrapped title's indent (849).
@@ -248,6 +250,8 @@ describe('the rewrite', () => {
       'data-info-held',
       // A row the keyboard's focus left, which takes its (i) away without motion (DESIGN A35).
       'data-info-still',
+      // A Summary's count that stands in its snippets' place.
+      'data-instead',
       'data-label-failed',
       'data-lanes-before',
       // An event a drag carries in Grid, drawn over the now line.
@@ -282,6 +286,8 @@ describe('the rewrite', () => {
       'data-week',
       'dir',
       'disabled',
+      // What a Summary's lines have no room for.
+      'hidden',
       'in-overlay',
       'open',
       'role',

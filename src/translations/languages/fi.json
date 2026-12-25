@@ -41,6 +41,8 @@
   "moreEvents": "+{count} lisää",
   "eventCount": "{count} tapahtumaa",
   "eventCountOne": "{count} tapahtuma",
+  "endedCount": "Päättynyt: {count}",
+  "itemCount": "{count} kohdetta",
   "endsToday": "päättyy tänään",
   "endsTomorrow": "päättyy huomenna",
   "dayOfEvent": "Päivä {day}/{days}",

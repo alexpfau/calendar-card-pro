@@ -33,6 +33,8 @@
   "moreEvents": "อีก {count} รายการ",
   "eventCount": "{count} เหตุการณ์",
   "eventCountOne": "{count} เหตุการณ์",
+  "endedCount": "จบแล้ว {count} รายการ",
+  "itemCount": "{count} รายการ",
   "endsToday": "สิ้นสุดวันนี้",
   "endsTomorrow": "สิ้นสุดพรุ่งนี้",
   "dayOfEvent": "วันที่ {day} จาก {days}",

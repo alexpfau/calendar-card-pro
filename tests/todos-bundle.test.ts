@@ -244,6 +244,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   203: ['0707f57d85143e54'],
   // The card's strings, which the kit hands over, name what opens a day (backlog item 772).
   204: ['dc65be8f2e8df79d'],
+  // A to-do is a snippet of a Summary's day, and the strings count what has ended (backlog item
+  // 769).
+  206: ['b40687c20c197b18'],
 };
 
 describe('the kit version', () => {

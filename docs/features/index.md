@@ -38,6 +38,7 @@ The editor's **Layouts** rows and their topics: **Which Events**, **Days**, **Ev
 | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
 | [Choose a Layout](/features/layouts)                 | The four layouts and how each one's block shares options with the others       |
 | [List View](/features/list-view)                     | The default layout, compact mode, event limits and event order                 |
+| [Summary View](/features/summary-view)               | Each day in a line or a few, and "+N" for the rest                             |
 | [Column View](/features/column-view)                 | Days side by side, and how a narrow card sheds columns                         |
 | [Grid View](/features/grid-view)                     | Days on a time axis: hours, all-day events, overlaps and dragging              |
 | [Month View](/features/month-view)                   | Six weeks at a glance, and the narrow month on a phone                         |

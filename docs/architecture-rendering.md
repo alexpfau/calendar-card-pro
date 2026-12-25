@@ -229,6 +229,26 @@ layout engine.
   way, and the time beside the title (`title-fit.ts`) takes the padding off itself.
 - **`title-words.ts`** splits grid titles so they wrap only at spaces.
 
+## 📝 Agenda's Summary
+
+A Summary is List with one cell a day in place of its event rows (`rendering/summary.ts`), so its
+days, order, separators, paging and to-dos are List's. The mode is a flag in List's block,
+`mode: summary`, which `config/v8/runtime.ts` writes with what the mode leaves out, and
+`ViewConfig.summaryLines` reads: undefined for a List, else the most lines a day takes.
+
+- **Every snippet is rendered, and the width hides some.** `SummaryController` reads each day's
+  snippets after a render and before anything is painted, once more for a new width and once fonts
+  have loaded. It writes `hidden`, a cut title's `max-width`, the margin that ends a line and "+N"'s
+  words straight to the DOM, never through the template, so a resize renders nothing.
+- **`utils/summary-fit.ts` decides**, from measured widths alone: as many of the day's items as the
+  lines hold, in the day's order; among the ways to hold that many, the fewest cut titles, then the
+  least taken off them. `planDay` is pure, so a rule is tested without a card.
+- **"+N"** is what the day's panel lists less what the lines draw (`_summaryDays`), so ended events
+  the list leaves out are counted and said. What is on now takes a place before it, and what has the
+  focus keeps its own.
+- **Under 12em beside the date** the date moves above its items (`data-stacked`). A day that would
+  still show nothing gives up its trips' days, then its times (`data-bare`).
+
 ## 🔎 An Opened Day
 
 `OpenedDayController` (`opened-day.ts`) lays one day of Grid over the view it was opened from. That

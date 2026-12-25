@@ -20,6 +20,8 @@
   "moreEvents": "+{count} daha",
   "eventCount": "{count} etkinlik",
   "eventCountOne": "{count} etkinlik",
+  "endedCount": "{count} sona erdi",
+  "itemCount": "{count} öğe",
   "endsToday": "bitiş: bugün",
   "endsTomorrow": "bitiş: yarın",
   "dayOfEvent": "{days} günün {day}. günü",

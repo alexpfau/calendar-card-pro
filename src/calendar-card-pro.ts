@@ -97,6 +97,8 @@ import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
+import type { SummaryDays } from './rendering/summary';
+import { SummaryController, type SummaryHost } from './rendering/summary-controller';
 import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
@@ -1835,7 +1837,8 @@ class CalendarCardPro extends LitElement {
     GridEditsHost &
     PagesHost &
     FilterHost &
-    OpenedDayHost {
+    OpenedDayHost &
+    SummaryHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       activePointerId: () => this._activePointerId,
@@ -2143,6 +2146,9 @@ class CalendarCardPro extends LitElement {
   private readonly _month = new MonthController(this._viewHost);
   /** Grid's fitting passes and its now line. */
   private readonly _grid = new GridController(this._viewHost);
+
+  /** Agenda's Summary: which snippets a day's lines hold. */
+  private readonly _summary = new SummaryController(this._viewHost);
   /** What the calendar filter hides, remembers and draws. */
   private readonly _calendarFilter = new FilterController(this._viewHost);
   /** Which lanes a day draws, and how List draws them. */
@@ -4660,6 +4666,7 @@ class CalendarCardPro extends LitElement {
     this._stopTitleFits();
     this._month.stopMonthList();
     this._month.stopMonthProbes();
+    this._summary.stop();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
     this._datePicker?.close();
@@ -5472,17 +5479,7 @@ class CalendarCardPro extends LitElement {
         scrollRowsWithKeys: () => !this._eventsActivatable,
         rows: () => {
           const ring = this._searchRing;
-          const grid = this._dayPanelOrigin?.view === 'grid' ? this.effectiveConfig : null;
-          // Keep Month's row presentation, but let Grid decide which banners are still ongoing.
-          // The whole date either way, its ended events included, whatever the view leaves out.
-          const eligibility = {
-            ...config(),
-            ...(grid && {
-              multiday_banners: grid.multiday_banners,
-              filter_duplicates: grid.filter_duplicates,
-            }),
-            show_past_events: true,
-          };
+          const eligibility = this._panelEligibility(config());
           const events = MonthDay.monthDayEvents(
             this._shownEvents,
             eligibility,
@@ -5602,6 +5599,57 @@ class CalendarCardPro extends LitElement {
     };
     this._showDialog(DayPanel.DAY_PANEL_TAG, params);
     Logger.debug(`Opened the day panel for ${FormatUtils.getLocalDateKey(day)}`);
+  }
+
+  /**
+   * What decides which events a day's panel lists: Month's rules, whose rows it draws, and for the
+   * day's banners and duplicates those of the Grid or the Summary it opens from, so its list and
+   * what they counted agree. The whole date either way, its ended events included, whatever the view
+   * leaves out.
+   *
+   * @param month - The configuration resolved for Month
+   * @returns The configuration to list a day with
+   */
+  private _panelEligibility(month: Types.Config): Types.Config {
+    const whole = { ...month, show_past_events: true };
+    const grid = this.effectiveView === 'grid';
+    if (!grid && ViewConfig.summaryLines(this.config) === undefined) return whole;
+    const { multiday_banners, filter_duplicates } = this.effectiveConfig;
+    return { ...whole, filter_duplicates, ...(grid && { multiday_banners }) };
+  }
+
+  /**
+   * What the days of Agenda's Summary leave to their panels, and what opens one.
+   *
+   * @param days - The days drawn
+   * @returns The Summary's days, or undefined where a List is drawn
+   */
+  private _summaryDays(days: Types.EventsByDay[]): SummaryDays | undefined {
+    if (days.length === 0 || ViewConfig.summaryLines(this.config) === undefined) {
+      return undefined;
+    }
+    const stamps = days.map((day) => day.timestamp);
+    const first = new Date(Math.min(...stamps));
+    const after = (stamp: number) => FormatUtils.getCalendarDayDiff(first, new Date(stamp));
+    const listed = MonthDay.monthDayLists(
+      this._shownEvents,
+      this._panelEligibility(this._pages.drawnConfig(this._pages.pageShown, 'month')),
+      first,
+      after(Math.max(...stamps)) + 1,
+      this.effectiveLanguage,
+      this.hass,
+    );
+    const ended = (events: ReadonlyArray<Types.CalendarEventData>) =>
+      events.filter((event) => Presentation.isEventPast(event)).length;
+    return {
+      beyond: (day) => {
+        const all = listed[after(day.timestamp)] ?? [];
+        const drawn = day.events.filter((event) => !event._isEmptyDay);
+        const count = Math.max(0, all.length - drawn.length);
+        return { count, ended: Math.min(count, Math.max(0, ended(all) - ended(drawn))) };
+      },
+      more: (date, button) => this._openDayPanel(date, button, false, true),
+    };
   }
 
   /**
@@ -6231,6 +6279,7 @@ class CalendarCardPro extends LitElement {
     if (listFocusTaken && !todosPlaceListFocus) this._month.keepMonthListFocus();
     this._month.keepMonthFormFocus();
     if (calendarShown) this._month.syncMonthListFit();
+    this._summary.sync();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time; on a card with lists it goes with the anchor this update took
     // away, such as a "+N more" its day no longer needs (spec §4.7).
@@ -9935,6 +9984,7 @@ class CalendarCardPro extends LitElement {
             dayAdd,
             this._headingMonth(toolbarNow()),
             this._lanes.lanesInList(),
+            this._summaryDays(days),
           );
     };
 
@@ -11511,8 +11561,9 @@ class CalendarCardPro extends LitElement {
   /**
    * Opens the Day Panel of a day on the page for a to-do a search picked that the page draws only
    * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event: a narrow
-   * month's from its Day List's "+N more", a wide month's from the day's cell, and Grid's from the
-   * "+N more" or collapsed marker that holds it, focus starting on the row the panel rings.
+   * month's from its Day List's "+N more", a wide month's from the day's cell, a Summary's from the
+   * day's "+N", and Grid's from the "+N more" or collapsed marker that holds it, focus starting on
+   * the row the panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
    * @param anchor - Grid's: what holds the to-do on the day
@@ -11529,6 +11580,13 @@ class CalendarCardPro extends LitElement {
       this._scroll.measureArea();
       anchor.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       this._openDayPanel(day, anchor, true, true);
+      return true;
+    }
+    if (this.effectiveView === 'list') {
+      const more = this._summary.moreOn(day);
+      if (!more) return false;
+      more.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      this._openDayPanel(day, more, true, true);
       return true;
     }
     if (this.effectiveView !== 'month') return false;
@@ -11644,7 +11702,9 @@ class CalendarCardPro extends LitElement {
       // A narrow month's list not fitted yet may list the pick or leave it behind "+N more";
       // the render the fit makes says which.
       if (this._searchRingPending) return;
-      const gridMore = this._searchRingDrawn ? this._gridRingMore() : null;
+      const gridMore = this._searchRingDrawn
+        ? (this._summary.ringMore() ?? this._gridRingMore())
+        : null;
       if (gridMore) {
         if (!this._searchPanelGone) return;
         const focus = ring.focus;
@@ -11655,9 +11715,7 @@ class CalendarCardPro extends LitElement {
         // at its first day (`_scroll.syncDaysScrollStart`), which may leave this day out of view.
         gridMore.button.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         this._openDayPanel(gridMore.day, gridMore.button, focus, true);
-        Logger.debug(
-          'Search: the pick is behind Grid\'s "+N more"; ringing it in its day\'s panel',
-        );
+        Logger.debug('Search: the pick is behind the day\'s "+N"; ringing it in its panel');
         return;
       }
       if (this._searchRingDrawn) {

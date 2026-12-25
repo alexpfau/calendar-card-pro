@@ -76,12 +76,17 @@ const Segmenter = (
     Segmenter?: new (
       locale?: string,
       options?: { granularity: 'word' },
-    ) => { segment(value: string): Iterable<{ segment: string }> };
+    ) => {
+      segment(value: string): Iterable<{ segment: string; index: number; isWordLike?: boolean }>;
+    };
   }
 ).Segmenter;
 
-/** Word boundaries, as the browser's own line breaker finds them in those scripts. */
-const WORDS = Segmenter ? new Segmenter(undefined, { granularity: 'word' }) : null;
+/**
+ * Word boundaries, as the browser's own line breaker finds them in those scripts; null where the
+ * browser has no word segmenter.
+ */
+export const WORDS = Segmenter ? new Segmenter(undefined, { granularity: 'word' }) : null;
 
 /**
  * A run in a dictionary script, its first word split off as a word of its own and the rest

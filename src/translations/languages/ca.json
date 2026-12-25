@@ -28,6 +28,8 @@
   "moreEvents": "+{count} més",
   "eventCount": "{count} esdeveniments",
   "eventCountOne": "{count} esdeveniment",
+  "endedCount": "Acabats: {count}",
+  "itemCount": "{count} elements",
   "endsToday": "acaba avui",
   "endsTomorrow": "acaba demà",
   "dayOfEvent": "Dia {day} de {days}",

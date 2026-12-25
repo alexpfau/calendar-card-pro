@@ -79,6 +79,18 @@ export interface TodoRows {
   readonly laneLabel?: { readonly value: string; readonly type: LabelType };
 }
 
+/** What Agenda's Summary hands the leaves to draw a day's snippets, its events among them. */
+export interface TodoSnippets {
+  /** The events the day draws, whose times place its to-dos among them. */
+  readonly events: ReadonlyArray<CalendarEventData>;
+  /** Whether the Summary shows calendar and list labels. */
+  readonly showLabels: boolean;
+  /** What a list's to-do here writes on its element at its scale, as in {@link TodoRows}. */
+  readonly scaled: (scale: number) => Readonly<Record<string, string>>;
+  /** An event's snippet, by its index among the day's events. */
+  event(index: number): TemplateResult;
+}
+
 /** What a wide month's week tells the leaves about a day holding to-dos. */
 export interface TodoMonthDay {
   readonly column: number;
@@ -196,6 +208,8 @@ export interface TodoLeaves {
   grid(input: TodoGridInput): TodoGridParts;
   /** A day's rows, its events among them, in the day's order (spec §4.1). */
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
+  /** A Summary day's snippets, its events among them, in the day's order (backlog item 769). */
+  summary(todos: unknown, snippets: TodoSnippets): unknown;
   /** Whether a day drawn in lanes draws any of its to-dos in a lane, by its key (spec §5). */
   inLane(todos: unknown, lane: string, lanes: ReadonlyArray<string>): boolean;
   /** How many rows a day's to-dos take in a Day List. */

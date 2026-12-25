@@ -383,7 +383,7 @@ export interface Config {
   refresh_on_navigate: boolean;
 
   // List view
-  list?: ListOverrides;
+  list?: ListOverrides & SummaryBlock;
 
   // Column view
   column?: ColumnOverrides;
@@ -712,6 +712,18 @@ export interface ListOverrides extends SharedViewOverrides {
   // Lanes side by side: how narrow one may be, and what the list does once they no longer fit.
   min_lane_width?: number;
   lanes_fallback?: LanesFallback;
+}
+
+/** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
+export type SummaryLines = 0 | 1 | 2 | 3;
+
+/**
+ * What `config/v8/runtime.ts` hands List in its block beside that, where Agenda is drawn as its
+ * Summary: that it is, and `agenda.summary.lines`. No card in an older shape writes them.
+ */
+export interface SummaryBlock {
+  mode?: 'summary';
+  lines?: SummaryLines;
 }
 
 /**
@@ -2733,6 +2745,17 @@ export interface Translations {
    */
   eventCount: string;
   eventCountOne: string;
+  /**
+   * How many of a day's items have ended, on its line in Agenda's Summary and in the name of its
+   * "+N", with `{count}` where the number goes. It reads for every number, as Polish does with
+   * "Zakończone: {count}".
+   */
+  endedCount: string;
+  /**
+   * How many events and to-dos a day of the Summary holds, two at least, on a line too narrow for
+   * any of them, in a form that reads for each of those numbers.
+   */
+  itemCount: string;
   /**
    * The calendar filter's button while its chips scroll, with `{count}` where the number of
    * calendars and lists it lists goes ("Calendar filter, 10 calendars"). Never fewer than four,

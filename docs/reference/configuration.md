@@ -162,6 +162,18 @@ into `list:` automatically.
 **→ [Naming the Month on Its Rule](/features/layout-appearance#naming-the-month-on-its-rule)** — `month_separator_label`, its color and its font size.
 **→ [How Narrow a Lane May Be](/features/lanes#how-narrow-a-lane-may-be)** — `lanes_fallback`.
 
+### Summary Options
+
+[Summary](/features/summary-view) is the agenda's short form, one of the modes of `agenda:` in v8's
+format.
+
+| Option                     | Type   | Default | Description                                                                                       |
+| -------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------- |
+| `agenda → mode`            | string | `list`  | How the agenda draws its days: `list`, `summary` or `day_cards`                                   |
+| `agenda → summary → lines` | number | `1`     | The most lines a day takes in a summary: `1`, `2`, `3`, or `0` for as many as all its events need |
+
+**→ [Summary View](/features/summary-view)** — what a day's line says, and the options it leaves out.
+
 ### Options With No Effect in Column View
 
 `date_vertical_alignment` · `today_indicator_position` · `compact_events_to_show` ·

@@ -20,6 +20,8 @@
   "moreEvents": "+{count} in più",
   "eventCount": "{count} eventi",
   "eventCountOne": "{count} evento",
+  "endedCount": "Terminati: {count}",
+  "itemCount": "{count} elementi",
   "endsToday": "termina oggi",
   "endsTomorrow": "termina domani",
   "dayOfEvent": "Giorno {day} di {days}",
