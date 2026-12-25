@@ -652,13 +652,15 @@ export function ringTargetOf(event: Types.CalendarEventData): RingTarget {
  * Whether one of the card's events is the one a pick names: the same calendar and start, and
  * the same uid and recurrence id where the pick has a uid, else the same title. The start counts
  * with a uid too, since an integration may return every occurrence of a series under one uid and
- * no recurrence id. Every day of a multi-day event the card splits is the event.
+ * no recurrence id. Every day of a multi-day event the card splits is the event, and so is a row
+ * that merges it with another calendar's copy, as one layout may and another not.
  *
  * @param event - One of the card's display copies
  * @param target - The pick
  * @returns True for the event picked
  */
 export function isRingTarget(event: Types.CalendarEventData, target: RingTarget): boolean {
+  if (event._mergedFrom?.some(({ copy }) => copy && isRingTarget(copy, target))) return true;
   if (event._isEmptyDay || event._entityId !== target.entityId) return false;
   if (startKey(event) !== target.start) return false;
   const source = event._source;

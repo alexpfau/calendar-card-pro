@@ -43,10 +43,13 @@ import {
   searchFor,
   valueOf,
 } from './helpers/editor-host';
+import { announce, consumer, provider } from './helpers/ha-context';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import {
   HA_ACTION_LABEL_PREFIX,
+  LOCALIZER_CONTEXT,
+  LocalizerRelay,
   withCardActionLabels,
 } from '../src/rendering/editor/hass-localize';
 import { walkSchema } from '../src/rendering/editor/panels';
@@ -319,6 +322,186 @@ describe('editor wiring', () => {
     }
 
     expect(asked).not.toContain(`${HA_ACTION_LABEL_PREFIX}expand`);
+  });
+});
+
+type Localize = (key: string) => string;
+
+/** The name a component was last handed for an action. */
+const labelOf = (asking: { got: unknown[] }, action: string) =>
+  (asking.got[asking.got.length - 1] as { localize: Localize }).localize(
+    `${HA_ACTION_LABEL_PREFIX}${action}`,
+  );
+
+/**
+ * The same names where Home Assistant's action editor takes its localizer from a Lit context, as
+ * it does from 2027.1, rather than off the `hass` a form is handed.
+ */
+describe('the localizer Home Assistant’s components ask for themselves', () => {
+  const i18n = (word = 'HA') => ({
+    language: 'en',
+    localize: (key: string) => `${word}:${key}`,
+  });
+
+  async function mounted(config: Partial<Types.Config> = {}) {
+    document.body.innerHTML = '';
+    const home = document.body.appendChild(document.createElement('div'));
+    const element = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+      ...config,
+    });
+    home.append(element);
+    await openPageOf(element, 'actions:tap_action');
+    const form = formOf(element, 'actions:tap_action') as unknown as Element;
+    return { home, element, form };
+  }
+
+  it('names the card’s actions, and leaves the rest of the answer as it came', async () => {
+    const { home, form } = await mounted();
+    const value = i18n();
+    provider(home, LOCALIZER_CONTEXT, value);
+
+    for (const subscribe of [true, false]) {
+      const asking = consumer(form, LOCALIZER_CONTEXT, subscribe);
+      expect(labelOf(asking, 'overlay')).toBe('Open Full Size');
+      expect(labelOf(asking, 'details')).toBe('Show Event Details');
+      expect(labelOf(asking, 'navigate')).toBe(`HA:${HA_ACTION_LABEL_PREFIX}navigate`);
+      expect(asking.got).toEqual([{ ...value, localize: expect.any(Function) }]);
+    }
+  });
+
+  it('stays subscribed: a new localizer is named too, and a component that leaves is let go', async () => {
+    const { home, form } = await mounted();
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    home18n.set(i18n('HA2'));
+    expect(asking.got).toHaveLength(2);
+    expect(labelOf(asking, 'overlay')).toBe('Open Full Size');
+    expect(labelOf(asking, 'navigate')).toBe(`HA2:${HA_ACTION_LABEL_PREFIX}navigate`);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // Home Assistant asks again with the callback it holds when an element between gains a
+    // provider, and the component asks again when it is put back: still one subscription.
+    const [held] = home18n.subscriptions.keys();
+    for (const callback of [held, undefined]) {
+      asking.ask(callback);
+      expect([...home18n.subscriptions.keys()]).toEqual([held]);
+    }
+
+    asking.leave();
+    expect(home18n.subscriptions.size).toBe(0);
+  });
+
+  it('follows the editor into another language', async () => {
+    const { home, element, form } = await mounted();
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    expect(labelOf(asking, 'back')).toBe('Go Back');
+
+    element.setConfig({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+      language: 'de',
+    } as unknown as Types.Config);
+    await element.updateComplete;
+    expect(labelOf(asking, 'back')).toBe('Zurück');
+    expect(asking.got).toHaveLength(2);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // An editor that draws again in the same language hands on nothing new.
+    element.requestUpdate();
+    await element.updateComplete;
+    expect(asking.got).toHaveLength(2);
+  });
+
+  it('hands on an answer it does not know, and any other context, exactly as they came', async () => {
+    const { home, form } = await mounted();
+    const unknown = { translate: () => '' };
+    const home18n = provider(home, LOCALIZER_CONTEXT, unknown);
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    for (const value of [undefined, null, 'en', { localize: 'en' }]) home18n.set(value);
+    expect(asking.got[0]).toBe(unknown);
+    expect(asking.got.slice(1)).toEqual([undefined, null, 'en', { localize: 'en' }]);
+
+    const other = i18n();
+    provider(home, 'something-else', other);
+    expect(consumer(form, 'something-else').got[0]).toBe(other);
+  });
+
+  it('wraps an answer once below two editors, so a replayed request is not taken for a new one', () => {
+    document.body.innerHTML = '<div><section><p><b></b></p></section></div>';
+    const [home, outer, inner, form] = [
+      ...document.body.querySelectorAll<HTMLElement>('div, section, p, b'),
+    ];
+    const outerRelay = new LocalizerRelay(() => 'de');
+    const innerRelay = new LocalizerRelay(() => 'en');
+    outer.addEventListener('context-request', (event) => outerRelay.relay(event));
+    inner.addEventListener('context-request', (event) => innerRelay.relay(event));
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    // The nearest editor names them.
+    expect(labelOf(asking, 'back')).toBe('Go Back');
+    const [held] = home18n.subscriptions.keys();
+
+    announce(inner, LOCALIZER_CONTEXT);
+    expect([...home18n.subscriptions.keys()]).toEqual([held]);
+    home18n.set(i18n('HA2'));
+    expect(labelOf(asking, 'back')).toBe('Go Back');
+    expect(labelOf(asking, 'navigate')).toBe(`HA2:${HA_ACTION_LABEL_PREFIX}navigate`);
+    asking.leave();
+    expect(home18n.subscriptions.size).toBe(0);
+  });
+
+  it('hands nothing on to a component that left while the language was handed on', () => {
+    document.body.innerHTML = '<div><section><p></p><b></b></section></div>';
+    const [home, editor, first, second] = [
+      ...document.body.querySelectorAll<HTMLElement>('div, section, p, b'),
+    ];
+    let language = 'en';
+    const relay = new LocalizerRelay(() => language);
+    editor.addEventListener('context-request', (event) => relay.relay(event));
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    let leaving: (() => void) | undefined;
+    const staying = consumer(first, LOCALIZER_CONTEXT, true, () => leaving?.());
+    const gone = consumer(second, LOCALIZER_CONTEXT);
+
+    leaving = () => gone.leave();
+    language = 'de';
+    relay.refresh();
+    expect(labelOf(staying, 'back')).toBe('Zurück');
+    expect(gone.got).toHaveLength(1);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // Nor is it held on to: the next language finds the one that stayed.
+    leaving = undefined;
+    language = 'en';
+    relay.refresh();
+    expect(staying.got).toHaveLength(3);
+    expect(gone.got).toHaveLength(1);
+  });
+
+  it('lets a request through whose callback cannot be replaced', async () => {
+    const { home, form } = await mounted();
+    const value = i18n();
+    provider(home, LOCALIZER_CONTEXT, value);
+    const errors: unknown[] = [];
+    const heard = (event: Event) => errors.push(event);
+    window.addEventListener('error', heard);
+
+    const got: unknown[] = [];
+    const request = new Event('context-request', { bubbles: true, composed: true });
+    Object.defineProperties(request, {
+      context: { value: LOCALIZER_CONTEXT },
+      callback: { value: (answer: unknown) => got.push(answer) },
+    });
+    form.dispatchEvent(request);
+    window.removeEventListener('error', heard);
+
+    expect(got).toEqual([value]);
+    expect(errors).toEqual([]);
   });
 });
 
