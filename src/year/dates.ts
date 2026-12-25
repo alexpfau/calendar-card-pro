@@ -530,7 +530,11 @@ export class YearDates {
       // A page is left where it is for a list that begins with what was asked for.
       return;
     }
-    if (!settled && !area) return;
+    if (!area) {
+      const { top, bottom } = row.getBoundingClientRect();
+      // Nor for a row that is in sight already.
+      if (!settled || (top >= PAGE_TOP && bottom <= window.innerHeight)) return;
+    }
     const top = (first && name ? name : row).getBoundingClientRect().top;
     const clear = first || !name ? 0 : name.offsetHeight;
     this._scrollBy(top - this._portTop() - clear);
