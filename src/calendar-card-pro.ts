@@ -162,6 +162,12 @@ import * as ZoneLoader from './utils/zone-loader';
 /** How long after it draws a card notes the dashboard it stands on (`dashboard-note.ts`), in ms. */
 const NOTE_DELAY = 2000;
 
+/** How long a card is given to come to rest before its action row is read again, in ms. */
+const ROW_REST_MS = 1000;
+
+/** Entries of full-size cards whose conditions nothing can judge, reported once on a page. */
+const UNJUDGED_AT_FULL_SIZE = new Set<string>();
+
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
 
@@ -2866,6 +2872,13 @@ class CalendarCardPro extends LitElement {
     signature: string;
     request: ToolbarFold.FoldRequest;
   } | null = null;
+
+  /**
+   * What the action row was asked about a second time at this width, each once, and the timer that
+   * asks (`_askRowAgain`).
+   */
+  private _rowAskedAgain = new Set<string>();
+  private _rowAskTimerId: number | null = null;
 
   /**
    * The start group's control that held focus as the coming render began, which the menu button
@@ -6653,7 +6666,10 @@ class CalendarCardPro extends LitElement {
       (this._toolbarWidthPx ?? 0) <= overflowed.widthPx;
 
     // The guard's fold holds at the width it was recorded at, and only there.
-    if (widthPx !== this._toolbarWidthPx) this._startFoldGuard = null;
+    if (widthPx !== this._toolbarWidthPx) {
+      this._startFoldGuard = null;
+      this._rowAskedAgain.clear();
+    }
     this._toolbarWidthPx = widthPx;
     if ((crossed || replanned || outgrew) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
@@ -7290,6 +7306,12 @@ class CalendarCardPro extends LitElement {
   private _stopWidthObserver(): void {
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
+
+    if (this._rowAskTimerId !== null) {
+      clearTimeout(this._rowAskTimerId);
+      this._rowAskTimerId = null;
+    }
+    this._rowAskedAgain.clear();
 
     if (this._widthSettleTimerId !== null) {
       clearTimeout(this._widthSettleTimerId);
@@ -13348,7 +13370,10 @@ class CalendarCardPro extends LitElement {
           ? []
           : Visibility.unjudgedConditions(entry.visibility);
       if (typeof entry === 'string' || unjudged.length === 0) continue;
-      Logger.warn(
+      const reported = this.overlayFrame ? UNJUDGED_AT_FULL_SIZE : this._unjudgedReported;
+      if (reported.has(entry.entity)) continue;
+      reported.add(entry.entity);
+      Logger.deprecation(
         `${entry.entity}: some of its visibility conditions cannot be judged ` +
           `(${unjudged.join(', ')}) and hide it wherever they would decide. A state or ` +
           'numeric_state condition that waits (for) or templates (value_template) needs ' +
@@ -13489,6 +13514,9 @@ class CalendarCardPro extends LitElement {
     }
     return startDate;
   }
+
+  /** The calendars whose conditions nothing can judge that this card has reported, each once. */
+  private readonly _unjudgedReported = new Set<string>();
 
   /**
    * Starts or stops listening for the page URL to change: Home Assistant's own navigation
@@ -15181,7 +15209,29 @@ class CalendarCardPro extends LitElement {
       widthPx: this._toolbarWidthPx ?? 0,
       signature: this._toolbarLabelSignature(this._headerToolbar()),
     };
+    this._askRowAgain(this._toolbarLabelsOverflowed.signature);
     this.requestUpdate();
+  }
+
+  /**
+   * Asks once more, with the card at rest, whether the action row fits: what a reading folds is kept
+   * for as long as the width stays, and one taken while the card still opens, its fonts or its icons
+   * on their way, can be wrong. The row is drawn as the arithmetic says and read again before it is
+   * painted, so a row that really doesn't fit shows nothing of it. Once for what the row holds at
+   * one width, and never under an open menu.
+   *
+   * @param key - What the row held
+   */
+  private _askRowAgain(key: string): void {
+    if (this._rowAskedAgain.has(key)) return;
+    this._rowAskedAgain.add(key);
+    this._rowAskTimerId ??= window.setTimeout(() => {
+      this._rowAskTimerId = null;
+      if (this.renderRoot.querySelector('.toolbar-actions dialog[open]')) return;
+      this._startFoldGuard = null;
+      this._toolbarLabelsOverflowed = null;
+      this.requestUpdate();
+    }, ROW_REST_MS);
   }
 
   /**
@@ -17868,7 +17918,8 @@ class CalendarCardPro extends LitElement {
    * more than the row drew there, and never fewer. So at one width the folds only grow, up to
    * every control that can fold and the switcher collapsed, and the passes at a width end. Nothing
    * but the width brings a control back, through the arithmetic alone, since a new width clears the
-   * record (`_syncToolbarLabels`). So it cannot oscillate, and needs no hysteresis. Neither can it
+   * record (`_syncToolbarLabels`), and one second look once the card is at rest (`_askRowAgain`).
+   * So it cannot oscillate, and needs no hysteresis. Neither can it
    * move the width it was recorded at: every fold it adds leaves the row one line tall, never
    * taller, and is drawn before the browser looks at the card's size again, so the row it
    * corrected never reaches the resize observer, and every one-line row is as tall as every other.
@@ -17905,6 +17956,7 @@ class CalendarCardPro extends LitElement {
 
     Logger.debug(`Toolbar row does not fit on one line at ${widthPx}px; folding one more step`);
     this._startFoldGuard = { widthPx, signature: JSON.stringify(row), request };
+    this._askRowAgain(this._startFoldGuard.signature);
     this.requestUpdate();
   }
 

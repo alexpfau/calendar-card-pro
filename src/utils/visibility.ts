@@ -1359,7 +1359,7 @@ export function nextVisibilityChange(
 }
 
 /**
- * The kinds of condition in a list that neither the card nor core judges, to warn about once:
+ * The kinds of condition in a list that neither the card nor core judges, to report once:
  * one that is not a condition at all, and a dashboard-shaped one that waits (`for`) or templates
  * (`value_template`), which stays unknown (`needsCore`). Anything else the card judges or asks
  * core about; core reports what it cannot parse, and the card warns then.

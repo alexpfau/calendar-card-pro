@@ -753,6 +753,18 @@ describe("what the buttons cost the switcher's words", () => {
     }
   });
 
+  it('retries words that did not fit once more, with the card at rest', async () => {
+    stubLayout();
+    const card = await mount(withButtons([], ROW), { width: null });
+    layout.switcherWords = 2000;
+    await measure(card, 700);
+    expect(words(card)).toBe(false);
+    layout.switcherWords = null;
+    vi.advanceTimersByTime(1000);
+    await settle(card);
+    expect(words(card)).toBe(true);
+  });
+
   it('retries words that did not fit once the row holds another number of buttons', async () => {
     const card = await mount(withButtons([BACK], ROW));
     type Signed = {
@@ -1167,6 +1179,44 @@ describe('a row that wraps where the arithmetic says it fits', () => {
     expect(card.shadowRoot!.querySelector('.view-switcher-pill')).not.toBeNull();
     expect(card.shadowRoot!.querySelector('.view-switcher')).toBeNull();
     expect(debugged()).toBe(4);
+  });
+
+  describe('and reads it again once the card is at rest', () => {
+    const rest = async (card: CardUnderTest) => {
+      vi.advanceTimersByTime(1000);
+      await settle(card);
+    };
+    const pill = (card: CardUnderTest) => root(card).querySelector('.view-switcher-pill') !== null;
+
+    it('gives back what a first reading, taken as it opened, folded for nothing', async () => {
+      const card = await mount(withButtons(THREE, FOLD_ROW), { width: null });
+      layout.startCapacity = 0;
+      await measure(card, 784);
+      expect([startShape(card), pill(card)]).toEqual([[0, false, 4], true]);
+
+      layout.startCapacity = null;
+      await rest(card);
+      expect([startShape(card), pill(card)]).toEqual([[3, true, 0], false]);
+    });
+
+    it('keeps a row folded that really does not fit, and asks no third time', async () => {
+      const card = await mount(withButtons(THREE, FOLD_ROW));
+      layout.startCapacity = 3;
+      await measure(card, 440);
+      expect(debugged()).toBe(2);
+      await rest(card);
+      expect([startShape(card), debugged()]).toEqual([[0, true, 3], 4]);
+
+      layout.startCapacity = null;
+      await rest(card);
+      expect([startShape(card), debugged()]).toEqual([[0, true, 3], 4]);
+      // Another width is another question.
+      layout.startCapacity = 3;
+      await measure(card, 441);
+      layout.startCapacity = null;
+      await rest(card);
+      expect(startShape(card)).toEqual([3, true, 0]);
+    });
   });
 
   it('brings controls back through a new width alone', async () => {

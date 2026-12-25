@@ -27,6 +27,7 @@ import '../src/calendar-card-pro';
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
+  deprecation: vi.fn(),
   info: vi.fn(),
   debug: vi.fn(),
   setLogLevel: vi.fn(),
@@ -556,6 +557,24 @@ describe('judging again', () => {
     expect(
       vi.mocked(Logger.warn).mock.calls.filter((call) => String(call[0]).includes('visibility')),
     ).toEqual([]);
+  });
+});
+
+describe('conditions nothing can judge', () => {
+  it('are reported at every log level, once each on a card', () => {
+    const waits = [{ condition: 'state', entity: VACATION, state: 'off', for: 60 }];
+    const reported = () =>
+      vi
+        .mocked(Logger.deprecation)
+        .mock.calls.map((call) => String(call[0]))
+        .filter((message) => message.includes('cannot be judged'));
+    vi.mocked(Logger.deprecation).mockClear();
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    const entities = [{ entity: ANNA, visibility: waits } as never, BEN];
+    card.setConfig(configFor({ entities }));
+    card.setConfig(configFor({ entities, title: 'Family' }));
+    expect(reported()).toHaveLength(1);
+    expect(reported()[0]).toMatch(/^calendar\.anna: .*state with for/);
   });
 });
 
