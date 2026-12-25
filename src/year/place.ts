@@ -200,19 +200,27 @@ function groups(runs: ReadonlyArray<YearRun>): { from: number; to: number; runs:
   return out;
 }
 
-/** How many signs of a title say what it is about, and how many are still better than none. */
+/** How many letters of a title say what it is about, and how many are still better than none. */
 const SAYS = 7;
 const HINTS = 4;
 
-/** A word, where an emoji before one is none. */
-const WORD = /[\p{L}\p{N}]/u;
+/** What a title's first word begins with: an emoji before it is no word, however many signs it has. */
+const LETTER = /[\p{L}\p{N}]/u;
 
-/** The start of a title, as it is drawn cut: its first word, or so many signs of a longer one. */
-function start(title: string, signsOf: number): string {
-  const words = title.split(' ');
-  const first = words.findIndex((word) => WORD.test(word));
-  const signs = [...words.slice(0, first + 1).join(' ')].slice(0, signsOf).join('');
-  return signs === '' || signs === title ? title : `${signs}…`;
+/**
+ * The start of a title, as it is drawn cut: its first word, or so many letters of a longer one, with
+ * what stands before it.
+ *
+ * @param title - The title
+ * @param letters - How many letters
+ * @returns The start; all of a title without a letter
+ */
+export function start(title: string, letters: number): string {
+  const at = title.search(LETTER);
+  if (at < 0) return title;
+  const [word] = title.slice(at).split(' ', 1);
+  const cut = title.slice(0, at) + [...word].slice(0, letters).join('');
+  return cut === title ? title : `${cut}…`;
 }
 
 /**

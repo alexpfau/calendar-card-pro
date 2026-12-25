@@ -194,10 +194,10 @@ last September to August.
   header.
 - **`card_height` and `card_max_height`** set another height.
 
-In a height it is given, the months grow or shrink to fill it, down to 39 px. Where twelve don't fit
+In a height it is given, the months grow or shrink to fill it, down to 40 px. Where twelve don't fit
 even then, the year scrolls, opening at this month.
 
-- **Titles are as small as the weekdays,** 11 px, since a day has little room.
+- **Titles are as small as the weekdays,** 10 or 11 px, since a day has little room.
 - **`event_font_size` scales it all:** with larger text every month grows, and the card needs more
   width before a year fits.
 
