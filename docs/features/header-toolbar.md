@@ -399,8 +399,8 @@ profiles:
 | `narrow → mode`  | string | the layout's own | One of that layout's modes, such as `day_cards`, `day` or `weeks`                                |
 | `narrow → below` | number | `600`            | The card is narrow below this many pixels of its own width                                       |
 
-In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then the
-mode, for Grid and Month, and **Narrower Than**.
+In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then its
+mode, for all but Year, and **Narrower Than**.
 
 - **It is the card's own width that counts**, not the screen's. A phone held upright is narrow, and so
   is a card in a dashboard column under 600 px.

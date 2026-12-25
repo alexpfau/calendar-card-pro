@@ -485,9 +485,7 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
           : Chips.cardSwitcher(config, setup);
       return Chips.entryChips(state)
         .filter((chip) => chip.pressed)
-        .map(({ entry }) =>
-          ctx.t(entry === 'agenda' ? 'layouts.agenda' : `view.option.${entry}.label`),
-        )
+        .map(({ entry }) => ctx.t(`view.option.${entry}.label`))
         .join(SUMMARY_SEPARATOR);
     }
   }

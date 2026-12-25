@@ -141,7 +141,9 @@ function listWords(
   const wordOf = (option: SelectOption | string): string => {
     const { value: each, label } =
       typeof option === 'string' ? { value: option, label: option } : option;
-    return switcher && isAgendaView(each) ? (lookup(language, 'layouts.agenda') ?? label) : label;
+    return switcher && isAgendaView(each)
+      ? (lookup(language, 'view.option.agenda.label') ?? label)
+      : label;
   };
   const chosen = options.filter((option) =>
     value.includes(typeof option === 'string' ? option : option.value),

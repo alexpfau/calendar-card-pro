@@ -28,7 +28,6 @@ import type * as Types from '../src/config/types';
 import { DRAWN_VIEWS } from '../src/config/views';
 import {
   FULL_SIZE_LAYOUTS_FIELD,
-  SWITCHER_LAYOUTS,
   SWITCHER_LAYOUTS_FIELD,
   type SwitcherChoice,
   type SwitcherState,
@@ -45,7 +44,7 @@ import { startingView } from '../src/rendering/editor/routing';
 import { addTodoList, removeTodoList, withSwitcher } from '../src/rendering/editor/todo-yaml';
 import { todoSetupOf } from '../src/rendering/editor/todos';
 import * as Value from '../src/rendering/editor/value';
-import { AGENDA_VIEWS } from '../src/rendering/editor/workspace';
+import { AGENDA_VIEWS, SWITCHER_LAYOUTS } from '../src/rendering/editor/workspace';
 
 it.each([
   ['card includes To-dos', ['month', 'todos'], {}, SWITCHER_LAYOUTS_FIELD, true],

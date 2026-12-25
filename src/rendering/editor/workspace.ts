@@ -6,6 +6,7 @@ import { isSet as holdsValue } from './synthetic';
 import { DEFAULT_CONFIG } from '../../config/config';
 import type * as Types from '../../config/types';
 import { OVERRIDE_BLOCK_BY_VIEW, VIEWS, resolveViewOption } from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
 /**
@@ -38,6 +39,23 @@ export const AGENDA_VIEWS = ['list', 'column'] as const satisfies ReadonlyArray<
  */
 export const isAgendaView = (view: unknown): view is (typeof AGENDA_VIEWS)[number] =>
   AGENDA_VIEWS.some((each) => each === view);
+
+/** A layout as the switcher's checkboxes name it: Agenda for the views that draw its modes. */
+export type SwitcherLayout = 'agenda' | Exclude<Types.EffectiveView, 'list' | 'column'>;
+
+/**
+ * The layout a view draws, as the switcher's checkboxes name it.
+ *
+ * @param view - The view
+ * @returns Agenda for List's and Day Cards', the view itself for any other
+ */
+export const switcherLayout = (view: Types.EffectiveView): SwitcherLayout =>
+  isAgendaView(view) ? 'agenda' : (view as SwitcherLayout);
+
+/** The checkboxes, in the switcher's order. */
+export const SWITCHER_LAYOUTS: ReadonlyArray<SwitcherLayout> = [
+  ...new Set(DRAWN_VIEWS.map(switcherLayout)),
+];
 
 /** The layouts with pages, in the switcher's order. */
 export const LAYOUT_SCOPES = ['agenda', 'grid', 'month'] as const satisfies ReadonlyArray<Scope>;

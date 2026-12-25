@@ -454,7 +454,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'overlay.toolbar.view_switcher': [true, false],
   'overlay.toolbar.mode_button': ['auto', true, false],
   // In the pages' words, and a layout no page has yet.
-  'narrow.view': [undefined, 'list', 'column', 'grid', 'month', 'year'],
+  'narrow.view': [undefined, 'agenda', 'grid', 'month', 'year'],
   weather_entity: [undefined, '', 'weather.home'],
   'weather.position': [undefined, 'none', 'date', 'event', 'both'],
   'weather.date.show_uv_index': [undefined, true, false],
@@ -1424,7 +1424,9 @@ describe('the gate table', () => {
       narrow_mode: {
         kind: 'gate',
         fields: ['card:narrow.mode'],
-        requires: [p('card:narrow.view', 'month', ['grid', 'month'], 'gate.needs.narrow_mode')],
+        requires: [
+          p('card:narrow.view', 'agenda', ['agenda', 'grid', 'month'], 'gate.needs.narrow_mode'),
+        ],
       },
       narrow_below: {
         kind: 'gate',
@@ -1432,8 +1434,8 @@ describe('the gate table', () => {
         requires: [
           p(
             'card:narrow.view',
-            'list',
-            ['list', 'column', 'grid', 'month', 'year'],
+            'agenda',
+            ['agenda', 'grid', 'month', 'year'],
             'gate.needs.narrow_start',
           ),
         ],

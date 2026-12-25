@@ -378,7 +378,6 @@ export function unopenedStart(surface: Raw, layout: ModePage): unknown {
  * @returns The mode, or undefined where a narrow card opens in no mode of the layout
  */
 export function narrowMode(raw: Raw, layout: ModePage): string | undefined {
-  // As the YAML has it: its page names one of Agenda's by the view that draws it ({@link narrowOf}).
   const narrow = block(block(raw[HELD])[NARROW_START]);
   const mode = modesOf(layout).find((each) => each === narrow.mode);
   return narrow.view === layout && mode !== undefined ? wordOf(mode) : undefined;
@@ -550,24 +549,17 @@ function narrowAside(narrow: Raw): ReadonlyArray<string> {
 }
 
 /**
- * What a narrow card opens in as its page shows it: the layout by the page it has, so Agenda's mode
- * is List or Columns itself, the Summary with List, whose page it is on, and any other layout's mode
- * as the YAML names it, without what no choice there stands for ({@link narrowAside}).
+ * What a narrow card opens in as its page shows it: the layout by the name its page has, and its mode as
+ * the YAML names it, without what no choice there stands for ({@link narrowAside}).
  *
- * @param config - A configuration in v8's shape
+ * @param narrow - The block as the YAML has it
  * @returns The block, or undefined where the card writes none
  */
-function narrowOf(config: Raw): unknown {
-  const { narrow } = config;
+function narrowOf(narrow: unknown): unknown {
   if (!isConfigBlock(narrow)) return narrow;
   const shown = without(narrow, narrowAside(narrow));
-  if (narrow.view !== 'agenda') {
-    const page = VIEWS.find((view) => NEW_VIEW[view] === shown.view);
-    return page === undefined ? shown : { ...shown, view: page };
-  }
-  const { opens } = layoutModes(narrowStart(config).config, 'agenda');
-  const page = VIEWS.find((view) => MODE_OF[view as keyof typeof MODE_OF] === opens) ?? 'list';
-  return { ...without(shown, ['mode']), view: page };
+  const page = VIEWS.find((view) => NEW_VIEW[view] === shown.view && !isAgendaView(view));
+  return page === undefined ? shown : { ...shown, view: page };
 }
 
 /**
@@ -581,9 +573,7 @@ function narrowOf(config: Raw): unknown {
  */
 function narrowLines(working: Raw): unknown {
   const held = block(working[HELD])[NARROW_START];
-  const before = block(
-    narrowOf({ ...only(block(working[HELD]), LAYOUT_KEYS), narrow: held ?? undefined }),
-  );
+  const before = block(narrowOf(held ?? undefined));
   const { narrow } = working;
   const now = block(narrow);
   if (same(now, before)) return held === undefined ? narrow : held;
@@ -592,9 +582,8 @@ function narrowLines(working: Raw): unknown {
   const moved = (key: string) => !same(now[key] ?? null, before[key] ?? null);
   let next: Block = { ...block(held) };
   if (moved('view')) {
-    const named = MODE_OF[now.view as keyof typeof MODE_OF];
     const view = NEW_VIEW[now.view as string] ?? now.view;
-    next = { view, ...(named && { mode: named }), ...without(next, ['view', 'mode']) };
+    next = { view, ...without(next, ['view', 'mode']) };
   }
   if (moved('mode')) {
     const layout = LAYOUT_NAMES.find((each) => each === next.view);
@@ -613,12 +602,11 @@ function narrowLines(working: Raw): unknown {
  * Several Days.
  *
  * @param config - The working form, as stored or merged with the defaults
- * @param view - The layout, by its page
  * @param mode - The mode
  * @returns `true` where it does
  */
-export function narrowDraws(config: Raw, view: Types.BlockView, mode: Mode): boolean {
-  const { layout } = OLD_BLOCKS[view].place;
+export function narrowDraws(config: Raw, mode: Mode): boolean {
+  const layout = LAYOUT_NAMES.find((each) => modesOf(each).includes(mode))!;
   const start = narrowStart({
     ...only(block(config[HELD]), LAYOUT_KEYS),
     days_to_show: config.days_to_show,
@@ -693,7 +681,7 @@ export function toViews(config: Raw): Block {
     (key) => hasOwn(Config.DEFAULT_CONFIG, key) && !LIST_ONLY.includes(key),
   );
   const { narrow } = config;
-  if (narrow !== undefined) out[NARROW_START] = narrowOf(config);
+  if (narrow !== undefined) out[NARROW_START] = narrowOf(narrow);
   const empty = LINE_DEFAULT_KEYS.filter((key) => config[key] === null);
   out[HELD] = {
     ...block(out[HELD]),
@@ -1336,7 +1324,6 @@ export function seenOut<T extends object>(config: T): T {
   const surface: Surface = { own, drawn: own, full: false };
   const now = page ? withModes(own, surface, drawnBy, layout, page) : own;
   const read = toViews(now);
-  const narrow = block(from[HELD])[NARROW_START];
   const out: Block = {
     ...without(from, [...VIEW_BLOCK_KEYS, ...LIST_ONLY]),
     ...(layout === 'agenda' && offeringAs(from, own, now)),
@@ -1344,8 +1331,6 @@ export function seenOut<T extends object>(config: T): T {
     ...(layout === 'agenda' && isAgendaView(from.view) && { view: read.view ?? 'list' }),
     ...block(block(from[HELD])[UNDER]),
     ...only(read, VIEW_BLOCK_KEYS),
-    // A narrow card's start that names Agenda alone goes by the mode it opens in now.
-    ...(narrow !== undefined && { [NARROW_START]: narrowOf({ ...now, [NARROW_START]: narrow }) }),
     [HELD]: {
       ...without(block(read[HELD]), [EMPTY]),
       ...only(block(from[HELD]), [EMPTY, NARROW_START, WAS]),

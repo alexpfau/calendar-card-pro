@@ -57,7 +57,7 @@ const VIEWS_OF_AGENDA: ReadonlyArray<Types.SwitcherEntry> = ViewConfig.VIEWS.fil
 export function layoutName(language: string, view: Types.SwitcherEntry): string {
   const name = lookup(language, `view.option.${view}.label`) ?? humanize(view);
   return VIEWS_OF_AGENDA.includes(view)
-    ? `${lookup(language, 'layouts.agenda') ?? 'Agenda'}${SUMMARY_SEPARATOR}${name}`
+    ? `${lookup(language, 'view.option.agenda.label') ?? 'Agenda'}${SUMMARY_SEPARATOR}${name}`
     : name;
 }
 

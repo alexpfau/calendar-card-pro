@@ -24,7 +24,13 @@ import { agendaViews, namesUnknownLayout, startsInYear } from './layout-lines';
 import { LEGEND_OFF } from './normalize';
 import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
-import { type EditorWorkspace, isAgendaView, viewForWorkspace } from './workspace';
+import {
+  type EditorWorkspace,
+  SWITCHER_LAYOUTS,
+  type SwitcherLayout,
+  switcherLayout,
+  viewForWorkspace,
+} from './workspace';
 import { resolveToolbar, switcherOffers } from '../../config/config';
 import { NO_TODOS, type TodoSetup, fullSizeReachable } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -221,25 +227,8 @@ export const KEPT_KEYS: Readonly<Record<LayoutKept, string>> = {
   second: 'chip.kept_second',
 };
 
-/** A layout as the switcher's checkboxes name it: Agenda for the views that draw its modes. */
-export type SwitcherLayout = 'agenda' | Exclude<Types.EffectiveView, 'list' | 'column'>;
-
 /** A checkbox on a card with lists: a layout's, or To-dos'. */
 export type SwitcherChoice = SwitcherLayout | 'todos';
-
-/**
- * The layout a view draws, as the switcher's checkboxes name it.
- *
- * @param view - The view
- * @returns Agenda for List's and Day Cards', the view itself for any other
- */
-export const switcherLayout = (view: Types.EffectiveView): SwitcherLayout =>
-  isAgendaView(view) ? 'agenda' : (view as SwitcherLayout);
-
-/** The checkboxes, in the switcher's order. */
-export const SWITCHER_LAYOUTS: ReadonlyArray<SwitcherLayout> = [
-  ...new Set(DRAWN_VIEWS.map(switcherLayout)),
-];
 
 /**
  * How many layouts a list of views offers, Agenda's modes counting once: the switcher needs two.

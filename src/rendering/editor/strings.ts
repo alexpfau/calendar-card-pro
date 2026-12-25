@@ -519,7 +519,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.events_limit': 'Compact Mode limits the events',
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
-  'gate.when.narrow_mode': 'narrow cards open in Grid or Month',
+  'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -547,7 +547,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
-  'gate.needs.narrow_mode': 'Grid or Month for narrow cards',
+  'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
@@ -557,8 +557,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Its name before v6.
   'view.aliases': 'card displays, columns',
   // Agenda holds two of the layouts below, List and Day Cards, which its rows are named with.
-  'layouts.agenda': 'Agenda',
-  'layouts.agenda.description': 'Your days in order: a list, a summary or side by side',
+  'view.option.agenda.label': 'Agenda',
+  'view.option.agenda.description': 'Your days in order: a list, a summary or side by side',
   'view.option.list.label': 'List',
   'view.option.list.description': 'Days stacked, one per row',
   'view.option.column.label': 'Day Cards',
@@ -2071,6 +2071,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.mode.helper':
     'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks.',
   'narrow.mode.option.same.label': 'Same as the Layout',
+  'narrow.mode.option.list.label': 'List',
+  'narrow.mode.option.summary.label': 'Summary',
+  'narrow.mode.option.day_cards.label': 'Day Cards',
   'narrow.mode.option.day.label': 'Day',
   'narrow.mode.option.days.label': 'Several Days',
   'narrow.mode.option.full_month.label': 'Full Month',

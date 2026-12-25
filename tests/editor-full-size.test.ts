@@ -31,10 +31,10 @@ import type * as Types from '../src/config/types';
 import { migrate } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { DRAWN_VIEWS } from '../src/config/views';
-import { SWITCHER_LAYOUTS } from '../src/rendering/editor/chips';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
 import { toNested } from '../src/rendering/editor/profiles';
 import { overlayFormBlock, stripOverlayDefaults } from '../src/rendering/editor/value';
+import { SWITCHER_LAYOUTS } from '../src/rendering/editor/workspace';
 
 const VIEW = 'actions:overlay.view';
 const DAYS = 'actions:overlay.days_to_show';

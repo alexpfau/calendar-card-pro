@@ -7505,9 +7505,9 @@ export class CalendarCardProEditor extends LitElement {
         choice.value === agendaRow
           ? {
               ...choice,
-              label: this._string(ctx, 'layouts.agenda'),
+              label: this._string(ctx, 'view.option.agenda.label'),
               focus: 'layout:agenda',
-              description: this._string(ctx, 'layouts.agenda.description'),
+              description: this._string(ctx, 'view.option.agenda.description'),
             }
           : choice,
       );
@@ -7737,7 +7737,7 @@ export class CalendarCardProEditor extends LitElement {
                 ? this._modeName(by.place, ctx)
                 : by.mode !== undefined
                   ? this._monthModeName(by.mode, ctx)
-                  : t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
+                  : t(`view.option.${by.view}.label`),
           });
     const value =
       field === undefined
@@ -7853,7 +7853,7 @@ export class CalendarCardProEditor extends LitElement {
     // what the switcher offers: a line says which layouts it offers now.
     const now = Config.switcherOffers(this._config!);
     const layoutsOf = (views: ReadonlyArray<Types.EffectiveView>) => [
-      ...new Set(views.map(Chips.switcherLayout)),
+      ...new Set(views.map(Workspace.switcherLayout)),
     ];
     const before = layoutsOf(offered);
     const after = layoutsOf(now);
@@ -7869,10 +7869,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /** A layout as View Switcher's line names it: Agenda, any other by its option's name, To-dos too. */
   private _switcherName(layout: Chips.SwitcherChoice, ctx: SchemaCtx): string {
-    return this._string(
-      ctx,
-      layout === 'agenda' ? 'layouts.agenda' : `view.option.${layout}.label`,
-    );
+    return this._string(ctx, `view.option.${layout}.label`);
   }
 
   /** The line saying which layouts the switcher offers after a pick added one, until a change. */
@@ -8126,7 +8123,6 @@ export class CalendarCardProEditor extends LitElement {
     workspace: Workspace.EditorWorkspace | Workspace.Scope,
     ctx: SchemaCtx,
   ): string {
-    if (workspace === 'agenda') return this._string(ctx, 'layouts.agenda');
     return workspace === 'shared'
       ? this._string(ctx, 'layouts.defaults')
       : this._string(ctx, `view.option.${workspace}.label`);
@@ -9870,7 +9866,7 @@ export class CalendarCardProEditor extends LitElement {
         const next = Chips.pressLayout(
           offered,
           starting,
-          view as Chips.SwitcherLayout,
+          view as Workspace.SwitcherLayout,
           LayoutLines.agendaViews(this._config!, fullSize),
         );
         if (next === undefined) return;
@@ -18984,7 +18980,7 @@ export class CalendarCardProEditor extends LitElement {
       field === undefined
         ? undefined
         : group.kind === 'agenda'
-          ? t('layouts.agenda')
+          ? t('view.option.agenda.label')
           : line.forMode !== undefined
             ? this._monthModeName(line.forMode, ctx)
             : group.kind === 'layout'
@@ -19482,7 +19478,7 @@ export class CalendarCardProEditor extends LitElement {
             : group.kind === 'kept'
               ? t('audit.kept')
               : group.kind === 'agenda'
-                ? t('layouts.agenda')
+                ? t('view.option.agenda.label')
                 : where,
         note:
           group.kind === 'whole'

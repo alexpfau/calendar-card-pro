@@ -64,7 +64,7 @@ describe('Narrow Start', () => {
   it('asks for the layout alone until one is picked, and says when the rest appears', async () => {
     const editor = await page(card());
     expect([valueOf(editor, VIEW), stateWordOf(editor, VIEW)]).toEqual(['same', 'Default']);
-    expect(choices(editor, VIEW)).toEqual(['same', 'list', 'column', 'grid', 'month', 'year']);
+    expect(choices(editor, VIEW)).toEqual(['same', 'agenda', 'grid', 'month', 'year']);
     expect(formOf(editor, MODE)).toBeUndefined();
     expect(formOf(editor, BELOW)).toBeUndefined();
     expect(text(editor, '.page')).toContain('Appears once narrow cards open in');
@@ -72,10 +72,11 @@ describe('Narrow Start', () => {
 
   it('writes the layout and mode picked, each pick one Undo', async () => {
     const editor = await page(card());
-    await changeField(editor, VIEW, 'list');
-    expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'list' });
-    // Agenda's modes are layouts of their own here, so none is asked for again.
-    expect(formOf(editor, MODE)).toBeUndefined();
+    await changeField(editor, VIEW, 'agenda');
+    expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda' });
+    expect(choices(editor, MODE)).toEqual(['same', 'list', 'summary', 'day_cards']);
+    await changeField(editor, MODE, 'summary');
+    expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'summary' });
 
     await changeField(editor, VIEW, 'month');
     expect(choices(editor, MODE)).toEqual(['same', 'full_month', 'weeks', 'day_list']);
@@ -94,8 +95,8 @@ describe('Narrow Start', () => {
   it.each([
     [{ view: 'time_grid', mode: 'day' }, 'grid', 'day'],
     [{ view: 'month', mode: 'day_list' }, 'month', 'day_list'],
-    [{ view: 'agenda', mode: 'day_cards' }, 'column', undefined],
-    [{ view: 'agenda', mode: 'summary' }, 'list', undefined],
+    [{ view: 'agenda', mode: 'day_cards' }, 'agenda', 'day_cards'],
+    [{ view: 'agenda' }, 'agenda', 'same'],
     [{ view: 'year' }, 'year', undefined],
   ])('reads %j as its page names it', async (narrow, view, mode) => {
     const editor = await page(card({ narrow }));
@@ -103,11 +104,11 @@ describe('Narrow Start', () => {
     expect(formOf(editor, MODE) && valueOf(editor, MODE)).toBe(mode);
   });
 
-  it('keeps a mode no choice stands for while something else of the start changes', async () => {
+  it('keeps the mode while something else of the start changes', async () => {
     const editor = await page(card({ narrow: { view: 'agenda', mode: 'summary' } }));
     await changeField(editor, BELOW, 700);
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'summary', below: 700 });
-    await changeField(editor, VIEW, 'column');
+    await changeField(editor, MODE, 'day_cards');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'day_cards', below: 700 });
   });
 
@@ -139,8 +140,7 @@ describe('Narrow Start', () => {
     };
     const editor = await page(card(lists));
     for (const [view, mode] of [
-      ['list', undefined],
-      ['column', undefined],
+      ['agenda', 'list'],
       ['month', 'full_month'],
       ['grid', 'days'],
       ['year', undefined],

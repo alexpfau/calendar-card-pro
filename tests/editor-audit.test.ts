@@ -552,13 +552,7 @@ describe('Stored Settings, its groups', () => {
         expect(new Set(texts).size, name).toBe(texts.length);
         for (const leaf of storedLeaves(yaml)) {
           // Agenda's mode and modes are said by the layout the card opens in and the switcher's.
-          const line =
-            { 'agenda.mode': 'view', 'agenda.modes': 'views' }[leaf] ??
-            // So is the mode a narrow card opens Agenda in, by its layout.
-            (leaf === 'narrow.mode' &&
-            (yaml as { narrow?: { view?: unknown } }).narrow?.view === 'agenda'
-              ? 'narrow.view'
-              : leaf);
+          const line = { 'agenda.mode': 'view', 'agenda.modes': 'views' }[leaf] ?? leaf;
           const under = texts.filter((each) => line === each || line.startsWith(`${each}.`));
           expect(under, `${name}: ${leaf}`).toHaveLength(1);
           leaves += 1;

@@ -25,16 +25,11 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
-import {
-  SWITCHER_LAYOUTS_FIELD,
-  type SwitcherLayout,
-  layoutChips,
-  pressLayout,
-} from '../src/rendering/editor/chips';
+import { SWITCHER_LAYOUTS_FIELD, layoutChips, pressLayout } from '../src/rendering/editor/chips';
 import { buildFieldIndex, schemaCtx } from '../src/rendering/editor/field-index';
 import * as Routing from '../src/rendering/editor/routing';
 import { wordValue } from '../src/rendering/editor/summary';
-import { AGENDA_VIEWS, WORKSPACES } from '../src/rendering/editor/workspace';
+import { AGENDA_VIEWS, type SwitcherLayout, WORKSPACES } from '../src/rendering/editor/workspace';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
