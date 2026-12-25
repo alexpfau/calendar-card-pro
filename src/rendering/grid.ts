@@ -1319,6 +1319,36 @@ function renderOverflow(
   `;
 }
 
+/**
+ * What a press beside a "+N" too small for a finger takes for it: the strip's own place and what is
+ * free around it, to 24 px (`.grid-event-overflow-reach`). Drawn before the blocks, so each of them
+ * lies over it and keeps its own press.
+ *
+ * @param placement - Where the strip sits in the band
+ * @param edges - What lies against its upper and lower edges
+ * @param horizontal - Where it sits across the column
+ * @returns The reach, which hands a click on to the strip
+ */
+function renderOverflowReach(
+  placement: Grid.EventPlacement,
+  edges: Grid.BlockEdges,
+  horizontal: BlockHorizontal,
+): TemplateResult {
+  return html`<div
+    class="grid-event-overflow-reach"
+    style=${styleMap({ ...verticalGeometry(placement, edges), ...horizontal.style })}
+    .calendarCardDaySlot=${Activation.COVERED}
+    @pointerdown=${stopCardGesture}
+    @click=${(ev: MouseEvent) => {
+      stopCardGesture(ev);
+      const reach = ev.currentTarget as HTMLElement;
+      const plane = reach.parentElement!;
+      const at = [...plane.querySelectorAll('.grid-event-overflow-reach')].indexOf(reach);
+      plane.querySelectorAll<HTMLElement>('button.grid-event-overflow-label')[at]?.click();
+    }}
+  ></div>`;
+}
+
 //-----------------------------------------------------------------------------
 // ALL-DAY BAND
 //-----------------------------------------------------------------------------
@@ -1929,6 +1959,7 @@ function renderBandMore(
  * @param gridDays - The days grid view renders, after any width-driven reduction
  * @param config - Card configuration, resolved for grid view
  * @param cascadeThresholdMin - As `renderGridGroupedEvents` takes it
+ * @param overflowStripPct - As `renderGridGroupedEvents` takes it
  * @param lanes - As `renderGridGroupedEvents` takes them
  * @returns True when at least one day draws one
  */
@@ -1937,6 +1968,7 @@ export function gridDrawsMore(
   config: Types.Config,
   cascadeThresholdMin:
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
+  overflowStripPct = Infinity,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): boolean {
   if (gridDays.length === 0) return false;
@@ -1949,7 +1981,7 @@ export function gridDrawsMore(
   const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
   return gridDays.some(
     (day) =>
-      layoutDayBlocks(day, band, config, maxLanes, cascadeThresholdMin, Infinity, lanes)
+      layoutDayBlocks(day, band, config, maxLanes, cascadeThresholdMin, overflowStripPct, lanes)
         .overflowBlocks.length > 0,
   );
 }
@@ -2395,7 +2427,7 @@ export function renderGridGroupedEvents(
         ${withTodoPart(
           gridDays.map((day, index) =>
             dayNote?.headed
-              ? renderUndated(day, dayNote.note)
+              ? renderUndated(day, dayNote.note, dayLabelIds[index], language)
               : renderDayHeader(
                   day,
                   config,
@@ -2555,19 +2587,33 @@ function renderWeekNumbers(
 
 /**
  * Render the place of an opened day's header, whose date the card's heading names: empty, or the
- * card's word for a day that holds nothing.
+ * card's word for a day that holds nothing. Its events are still described by their date to a screen
+ * reader, which finds it here.
  *
  * @param day - The day
  * @param note - What stands there
+ * @param dayLabelId - The day's id, given only while its events are tap targets
+ * @param language - The card's language
  * @returns The cell
  */
-function renderUndated(day: Types.EventsByDay, note: TemplateResult | typeof nothing) {
+function renderUndated(
+  day: Types.EventsByDay,
+  note: TemplateResult | typeof nothing,
+  dayLabelId: string | undefined,
+  language: string,
+) {
   return html`<div
     class="grid-day-header grid-day-undated"
     style=${styleMap({ gridColumn: '2', gridRow: '2' })}
     .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
   >
-    ${note}
+    ${
+      dayLabelId
+        ? html`<span class="day-label" id=${dayLabelId} hidden
+            >${Leaves.dayName(new Date(day.timestamp), language)}</span
+          >`
+        : nothing
+    }${note}
   </div>`;
 }
 
@@ -2664,9 +2710,16 @@ interface DayBlocks {
   }>;
 }
 
+/** What each day was last laid out into, and by what (`layoutDayBlocks`). */
+const laidOut = new WeakMap<
+  Types.EventsByDay,
+  { readonly config: Types.Config; readonly by: string; readonly blocks: DayBlocks }
+>();
+
 /**
  * Lay one day's timed events out into the blocks the column draws and the `+N` strips for the
- * ones that do not fit. What `renderDayBody` draws and `gridDrawsRing` asks about, so a search
+ * ones that do not fit. Once per day as grouped, whoever asks: the column that draws them, and what
+ * the card asks of them before and after (`gridDrawsMore`, `gridDrawsRing`). What `renderDayBody` draws and `gridDrawsRing` asks about, so a search
  * pick is judged against the blocks that are drawn rather than against the events a day holds.
  *
  * @param day - Day whose events to place
@@ -2688,6 +2741,16 @@ function layoutDayBlocks(
   overflowStripPct: number,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): DayBlocks {
+  const by = [
+    band.startMin,
+    band.endMin,
+    maxLanes,
+    overflowStripPct,
+    typeof cascadeThresholdMin === 'number' ? cascadeThresholdMin : [...cascadeThresholdMin].join(),
+    ...lanes.map((lane) => `${lane.key}\n${lane.name}`),
+  ].join('\n');
+  const known = laidOut.get(day);
+  if (known?.config === config && known.by === by) return known.blocks;
   const { timed } = sortDayEvents(day);
   // Lanes are shared out among events that overlap, so the set they are computed over
   // decides how wide each drawn block is. Handing `layoutLanes` the whole day let an event
@@ -2788,7 +2851,9 @@ function layoutDayBlocks(
     }
   });
 
-  return { blocks, overflowBlocks };
+  const result = { blocks, overflowBlocks };
+  laidOut.set(day, { config, by, blocks: result });
+  return result;
 }
 
 /**
@@ -2904,6 +2969,20 @@ function renderDayBody(
             ></div>`
       }
       <div class="grid-day-plane">
+        ${
+          openDay
+            ? overflowBlocks.map(({ overflow, horizontal }, index) => {
+                const placement = Grid.computeEventPlacement(
+                  overflow.startMin,
+                  overflow.endMin,
+                  band,
+                );
+                return placement
+                  ? renderOverflowReach(placement, edges[blocks.length + index], horizontal)
+                  : nothing;
+              })
+            : nothing
+        }
         ${repeat(
           blocks,
           ({ event }, index) => `${event._entityId}-${event.summary}-${index}`,

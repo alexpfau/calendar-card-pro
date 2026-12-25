@@ -1887,6 +1887,11 @@ class CalendarCardPro extends LitElement {
       isBeingEdited: () => this._isBeingEdited,
       isConnected: () => this.isConnected,
       isExpanded: () => this.isExpanded,
+      laneChoice: () => {
+        const place = { layout: 'time_grid', mode: 'day' } as const;
+        const line = ResolveV8.nearest(this._upgrade.config, place, 'lanes');
+        return line && line.from !== 'card' ? line.value === true : undefined;
+      },
       isInitialLoad: () => this.isInitialLoad,
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       listLaneMode: () => this._lanes.listLaneMode,
@@ -7918,7 +7923,8 @@ class CalendarCardPro extends LitElement {
         this._releasePressFocus();
         this._runEventAction(tapTarget.target, 'tap', origin);
       } else if (this._pointerMonthPick) {
-        this._month.selectMonthDay(this._pointerMonthPick.timestamp);
+        const { element, timestamp } = this._pointerMonthPick;
+        this._month.pressNarrowDay(timestamp, element as HTMLElement);
         ranOffEvents = true;
       } else if (this._pointerAmongRows) {
         // Among a day's rows, a tap that missed every row runs nothing.
@@ -7950,7 +7956,11 @@ class CalendarCardPro extends LitElement {
     // browser aiming the click at the pointer-down's target names. See `_derivedClick`.
     const owedBy =
       this._pointerHandedTo ??
-      (tapTarget ? tapTarget.element : (this._pointerDayAdd ?? (ranOffEvents ? null : undefined)));
+      (tapTarget
+        ? tapTarget.element
+        : (this._pointerDayAdd ??
+          this._pointerMonthPick?.element ??
+          (ranOffEvents ? null : undefined)));
     this._derivedClick =
       owedBy === undefined
         ? null
@@ -8166,12 +8176,15 @@ class CalendarCardPro extends LitElement {
    */
   private _pressMonthCell(day: number, cell: HTMLElement): void {
     if (this._isBeingEdited) return;
-    const press = this._dayPresses.date;
+    const { date } = this._dayPresses;
+    // A narrow month too low for its day's list is too low for the day.
+    const low = this._month.drawsNarrowMonth && !this._month.listHasRoom;
+    const press = date === 'open' && low ? 'panel' : date;
     if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell);
     else if (this._hasTapAction) {
       const actions = this._cardActions(null, originOf(cell), day);
       Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
-    } else this._openDayPanel(new Date(day), cell);
+    } else this._runDayPress('panel', undefined, originOf(cell), day, cell);
   }
 
   /**
@@ -8202,8 +8215,9 @@ class CalendarCardPro extends LitElement {
       const day = hit?.timestamp ?? dayTimestamp;
       const anchor = hit?.element ?? button;
       if (day === undefined || !(anchor instanceof HTMLElement)) return;
-      // The day opens under the finger, which would act on it as it lifts.
-      this._edits.refuseLiftingTouch();
+      // The panel opens under the finger, which would act on it as it lifts. An opened day keeps that
+      // off itself, since the finger's end never reaches a card that has drawn over what it touched.
+      if (press === 'panel' || !this._day.hasRoomForDay) this._edits.refuseLiftingTouch();
       this._day.pressDay(new Date(day), anchor, press === 'panel', hit === undefined);
       return;
     }
@@ -8346,7 +8360,7 @@ class CalendarCardPro extends LitElement {
     } else if (dayHit) {
       this._activate({ day: dayHit.timestamp }, originOf(dayHit.element), dayHit.element);
     } else if (pickHit) {
-      this._month.selectMonthDay(pickHit.timestamp);
+      this._month.pressNarrowDay(pickHit.timestamp, pickHit.element as HTMLElement);
     } else if (cellHit) {
       this._month.activateMonthCell(cellHit.timestamp, cellHit.element);
     }
@@ -8896,10 +8910,13 @@ class CalendarCardPro extends LitElement {
    *
    * @param day - The day, at local midnight, or null
    * @param headingDay - A heading pick to keep, independently of the page's starting day
+   * @param opened - Whether that day was open on the card this one opens from, so it is here too,
+   *   its way back leading to this card's own view
    */
-  public openOn(day: Date | null, headingDay?: Date): void {
+  public openOn(day: Date | null, headingDay?: Date, opened = false): void {
     this._pages.openOnDate(day);
     if (headingDay !== undefined) this._pages.keepHeadingDay(headingDay);
+    if (day && opened && this._drawnGridDays !== 1) this._day.continueDay(day);
   }
 
   /**
@@ -8977,7 +8994,8 @@ class CalendarCardPro extends LitElement {
     const upgraded = this._upgrade.config;
     const config = OverlayV8.composeFullSize(upgraded);
     const page = this._pages.pageRequested;
-    dayTimestamp ??= this._day.dayAsked?.getTime();
+    const opened = dayTimestamp === undefined && this._day.dayIsOpen;
+    dayTimestamp ??= this._day.dayDrawn?.getTime();
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
     const sameLayout = hasHeadingPick && RuntimeV8.openingView(config) === this.effectiveView;
     const keepPick = sameLayout ? this.effectiveView === 'month' : this._pages.canCarryHeadingDay();
@@ -8995,6 +9013,7 @@ class CalendarCardPro extends LitElement {
       config,
       day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
       ...(headingDay && { headingDay }),
+      ...(opened && { opened: true }),
       hidden: [...this._calendarFilter.activeChipChoices],
       ...(this._calendarFilter.onlyActive !== null && { only: this._calendarFilter.onlyActive }),
       ...(todos && { todos }),
@@ -10016,6 +10035,7 @@ class CalendarCardPro extends LitElement {
           days,
           this.effectiveConfig,
           this._grid.cascadeThresholds,
+          this._grid.overflowStripPct,
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
         ) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
@@ -10822,8 +10842,9 @@ class CalendarCardPro extends LitElement {
    */
   private _monthHeading(chipsShown: boolean): Toolbar.MonthHeading | undefined {
     if (!Config.resolveToolbar(this.config).show) return undefined;
-    // Beside the chips the short form: they are drawn where a month's name leaves them room.
-    const day = this._day.dayHeading(chipsShown || this._monthFormShort());
+    // Beside the chips the short form until the room they leave is measured (`_syncMonthFit`).
+    const measured = this._monthFit?.signature === this._monthFitSignature();
+    const day = this._day.dayHeading(chipsShown && !measured ? true : this._monthFormShort());
     if (day) return day;
 
     const now = new Date();
@@ -10937,9 +10958,14 @@ class CalendarCardPro extends LitElement {
     if (!row || !month || !probe) return;
     this._watchToolbarFonts();
 
-    const headingWidth = this._calendarBodyWidth(this.getBoundingClientRect().width);
-    const full = probe.getBoundingClientRect().width;
     const rowBox = row.getBoundingClientRect();
+    // In the card's own pixels: the overlay's card is first measured while the overlay still grows,
+    // as in `_syncHeadingMiddle`.
+    const scale =
+      Math.abs(rowBox.width - row.offsetWidth) < 1 ? 1 : rowBox.width / row.offsetWidth || 1;
+    const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
+    const headingWidth = this._calendarBodyWidth(widthOf(this));
+    const full = widthOf(probe);
     const monthBox = month.getBoundingClientRect();
     const blockBox = (
       month.closest<HTMLElement>('.toolbar-identity') ?? month
@@ -10952,13 +10978,22 @@ class CalendarCardPro extends LitElement {
     // Its own width grows while the chips show, so the arrows' group is what is read.
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
     const navigationRoom = row.querySelector('.toolbar-heading-end')
-      ? (navigation?.getBoundingClientRect().width ?? 0) + gap
+      ? (navigation ? widthOf(navigation) : 0) + gap
       : 0;
     const content =
-      rowBox.width - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      rowBox.width / scale -
+      (parseFloat(style.paddingLeft) || 0) -
+      (parseFloat(style.paddingRight) || 0);
     const inset =
-      style.direction === 'rtl' ? blockBox.right - monthBox.right : monthBox.left - blockBox.left;
-    const room = content - inset;
+      (style.direction === 'rtl'
+        ? blockBox.right - monthBox.right
+        : monthBox.left - blockBox.left) / scale;
+    // Beside an opened day's name the chips cost theirs, and as much again as keeps the two apart.
+    const chips = this._day.dayIsOpen
+      ? row.querySelector<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chips')
+      : null;
+    const chipsRoom = chips ? widthOf(chips) + 3 * gap : 0;
+    const room = content - inset - chipsRoom;
     // Half a pixel of give: layout widths are fractional, and a month that fits exactly must
     // not be judged short by the rounding.
     const fullFromPx = headingWidth + full - (room - navigationRoom) - 0.5;

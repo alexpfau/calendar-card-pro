@@ -68,8 +68,14 @@ const LEAD_MINUTES = { now: 60, event: 15 } as const;
 /** What stays free under a card fitted to the screen, in pixels. */
 const SCREEN_FOOT = 8;
 
-/** How long after a press opened the day another is still the same one: a double tap's second. */
+/** How long after a press opened or left the day another is still the same one: a double tap's. */
 const DOUBLE_TAP = 300;
+
+/** The share of the events area the all-day band may take, as Grid's own band will (773). */
+const BAND_SHARE = 1 / 3;
+
+/** What a press may still send at what it brought up (`guardPress`). */
+const GUARDED = ['pointerdown', 'mousedown', 'click'];
 
 /** Keeps the card's top clear of Home Assistant's own header, which stays over the page. */
 const SCREEN_HEAD =
@@ -98,6 +104,8 @@ export interface OpenedDayHost {
   isBeingEdited(): boolean;
   isConnected(): boolean;
   isInitialLoad(): boolean;
+  /** Whether the author wants a day in lanes, or undefined where nothing written for Grid says. */
+  laneChoice(): boolean | undefined;
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
@@ -114,7 +122,8 @@ export interface OpenedDayHost {
   ): void;
   /** Has the card's body fade in as it is next drawn, as a switch of views does. */
   queueArrival(): void;
-  renderRoot(): HTMLElement | DocumentFragment;
+  /** The card's shadow root, from its first time on the page on. */
+  renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
   setSwipeArrival(value: { page: string | null; from: -1 | 1; step?: true } | null): void;
   shownEvents(): Types.CalendarEventData[];
@@ -183,8 +192,11 @@ export class OpenedDayController {
     readonly at: number;
   } | null = null;
 
-  /** Ends the guard against what the opening press still sends (`guardOpening`). */
+  /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
   private _unguard?: () => void;
+
+  /** The rows the all-day band has room for, once drawn, or 0 before (`_fitBand`). */
+  private _bandRows = 0;
 
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
@@ -207,7 +219,10 @@ export class OpenedDayController {
     readonly day: string;
     readonly events: Types.CalendarEventData[];
     readonly lanes: boolean;
+    readonly rows: number;
     readonly resolved: Types.Config;
+    /** The minute the day's first timed event starts at, the day's first where it has none. */
+    readonly first: number;
   } | null = null;
 
   //---------------------------------------------------------------------------
@@ -299,10 +314,22 @@ export class OpenedDayController {
     this._focus = { day: null, ring: keyboard };
     if (OPENED.push(this) === 1) window.addEventListener('keydown', onPageKey);
     this._load(day);
-    if (!keyboard) this._unguard = guardOpening(this._host.renderRoot());
+    this._unguard?.();
+    if (!keyboard) this._unguard = guardPress(this._host.renderRoot());
     this._host.queueArrival();
     this._host.requestUpdate();
     Logger.debug(`Opened ${key} over ${this._host.layoutView()}`);
+  }
+
+  /**
+   * Opens the day the card this one was opened from had open: before this one is drawn, with no press
+   * to it here and no focus of its own, which is the dialog's to place.
+   *
+   * @param day - Any moment of the day
+   */
+  continueDay(day: Date): void {
+    this.openDay(day, true);
+    this._focus = null;
   }
 
   /**
@@ -316,16 +343,18 @@ export class OpenedDayController {
     this._host.queueArrival();
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
+    // The view's own controls are under the finger now, the month's name first.
+    if (!keyboard) this._unguard = guardPress(this._host.renderRoot());
   }
 
   /**
    * Ends the opened day without going anywhere: another view, the start of editing, another
    * configuration or a reset says where the card goes.
    *
-   * @returns The day last asked for, or null where none was open
+   * @returns The day on screen, whatever day still loads, or null where none was open
    */
   dropDay(): Date | null {
-    const day = this.dayAsked;
+    const day = this.dayDrawn;
     if (!day) return null;
     this._asked = this._drawn = this._held = this._placed = this._focus = this._config = null;
     this._release();
@@ -483,14 +512,15 @@ export class OpenedDayController {
       memo.config === config &&
       memo.day === day &&
       memo.events === events &&
-      memo.lanes === lanes
+      memo.lanes === lanes &&
+      memo.rows === this._bandRows
     ) {
       return memo.resolved;
     }
     const base = this._resolve(config, day, lanes, {});
-    const hours = this._hoursOf(base, events);
+    const { hours, first } = this._hoursOf(base, events);
     const resolved = hours ? this._resolve(config, day, lanes, hours) : base;
-    this._config = { config, day, events, lanes, resolved };
+    this._config = { config, day, events, lanes, rows: this._bandRows, resolved, first };
     return resolved;
   }
 
@@ -517,6 +547,13 @@ export class OpenedDayController {
       height: 'auto',
       max_height: 'none',
       lanes,
+      allday_band_max_rows: Math.max(
+        this._bandRows,
+        ViewConfig.resolveTimeGridOption(
+          ViewConfig.resolveEffectiveConfig(config, 'grid'),
+          'allday_band_max_rows',
+        ),
+      ),
     };
     return ViewConfig.resolveEffectiveConfig(
       {
@@ -530,16 +567,17 @@ export class OpenedDayController {
   }
 
   /**
-   * The hours that hold the day's every timed event, where one lies outside the configured ones.
+   * The hours that hold the day's every timed event, where one lies outside the configured ones, and
+   * the minute the first of them starts at.
    *
    * @param config - The day's configuration, with the configured hours
    * @param events - The events shown
-   * @returns The hours, whole ones, or null where the configured ones do
+   * @returns The hours, whole ones, or null where the configured ones do, and the minute
    */
   private _hoursOf(
     config: Types.Config,
     events: Types.CalendarEventData[],
-  ): { start_time: string; end_time: string } | null {
+  ): { hours: { start_time: string; end_time: string } | null; first: number } {
     const [day] = EventUtils.groupEventsByDay(
       events,
       config,
@@ -549,32 +587,34 @@ export class OpenedDayController {
       this._host.hass(),
     );
     const timed = day ? GridRender.timedOn(day) : [];
-    if (timed.length === 0) return null;
+    if (timed.length === 0) return { hours: null, first: 0 };
     const band = Grid.resolveBand(
       ViewConfig.resolveTimeGridOption(config, 'start_time'),
       ViewConfig.resolveTimeGridOption(config, 'end_time'),
     );
-    const first = Math.floor(Math.min(...timed.map((event) => event.startMin)) / 60);
+    const first = Math.min(...timed.map((event) => event.startMin));
     const last = Math.ceil(Math.max(...timed.map((event) => event.endMin)) / 60);
-    const from = Math.max(0, Math.min(band.startMin, first * 60));
+    const from = Math.max(0, Math.min(band.startMin, Math.floor(first / 60) * 60));
     const until = Math.min(24 * 60, Math.max(band.endMin, last * 60));
-    if (from === band.startMin && until === band.endMin) return null;
-    return { start_time: clock(from), end_time: clock(until) };
+    if (from === band.startMin && until === band.endMin) return { hours: null, first };
+    return { hours: { start_time: clock(from), end_time: clock(until) }, first };
   }
 
   /**
-   * Whether the day draws lanes: where the card names any, with `lane:` on a profile or `lanes` on
-   * in a view, and every one of them has room, so nobody is missing from the day.
+   * Whether the day draws lanes: as the author wrote for Grid's day, else where the card names any,
+   * with `lane:` on a profile or `lanes` on in a view. Either way only where every one of them has
+   * room, so nobody is missing from the day.
    *
    * @param config - The card's configuration
    * @returns True for lanes
    */
   private _drawsLanes(config: Types.Config): boolean {
     const named =
-      config._profiles?.profiles.some((profile) => typeof profile.lane === 'string') ||
-      ViewConfig.VIEWS.some((view) =>
-        Lanes.lanesOn(ViewConfig.resolveEffectiveConfig(config, view), view),
-      );
+      this._host.laneChoice() ??
+      (config._profiles?.profiles.some((profile) => typeof profile.lane === 'string') ||
+        ViewConfig.VIEWS.some((view) =>
+          Lanes.lanesOn(ViewConfig.resolveEffectiveConfig(config, view), view),
+        ));
     if (!named) return false;
     const own = { lanes: true, days_to_show: 1, min_lane_width: LEAST_LANE };
     const fit = this._host.fitConfig();
@@ -790,12 +830,12 @@ export class OpenedDayController {
 
   /** The card's own box, once drawn. */
   private get _card(): HTMLElement | null {
-    return this._host.renderRoot().querySelector<HTMLElement>('ha-card');
+    return this._host.renderRoot()?.querySelector<HTMLElement>('ha-card') ?? null;
   }
 
   /** The events area, which scrolls the hours. */
   private get _area(): HTMLElement | null {
-    return this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    return this._host.renderRoot()?.querySelector<HTMLElement>('.content-container') ?? null;
   }
 
   /** After every update: the place and the height the day needs, its hours and the focus owed. */
@@ -805,6 +845,7 @@ export class OpenedDayController {
     if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
+      this._fitBand();
       this._growToLeast();
       this._placeHours();
     }
@@ -832,6 +873,27 @@ export class OpenedDayController {
       this._held = room;
       this._host.requestUpdate();
     }
+  }
+
+  /**
+   * Gives the all-day band as many rows as a third of the events area holds, whatever the row limit
+   * says, so what a day has besides its hours is hidden only where there is no room for it.
+   */
+  private _fitBand(): void {
+    const area = this._area;
+    const band = area?.querySelector<HTMLElement>('.grid-allday-band');
+    if (!area || !band || area.clientHeight <= 0) return;
+    const style = getComputedStyle(band);
+    const tracks = style.gridTemplateRows.split(' ').map(computedPx);
+    const row = Math.max(...tracks.filter((track) => track > 0));
+    if (!Number.isFinite(row)) return;
+    const gap = computedPx(style.rowGap);
+    const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
+    const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
+    const rows = Math.max(0, fit);
+    if (rows === this._bandRows) return;
+    this._bandRows = rows;
+    this._host.requestUpdate();
   }
 
   /**
@@ -874,7 +936,7 @@ export class OpenedDayController {
     const now = new Date();
     const minute = Zone.sameDay(day, now)
       ? Grid.minutesFromMidnight(now) - LEAD_MINUTES.now
-      : this._firstMinute(config) - LEAD_MINUTES.event;
+      : this._config!.first - LEAD_MINUTES.event;
     const share = (minute - band.startMin) / (band.endMin - band.startMin);
     // The rows over the hours stay at the area's top as it scrolls, so the hours move under them.
     // They are pinned only once measured, and WebKit's scroll anchoring then follows what they
@@ -883,31 +945,13 @@ export class OpenedDayController {
     area.scrollTop = Math.max(0, share * body.offsetHeight - LEAD_ROOM);
   }
 
-  /**
-   * The minute the day's first timed event starts at.
-   *
-   * @param config - The day's configuration
-   * @returns Minutes from midnight; the day's first where it has none
-   */
-  private _firstMinute(config: Types.Config): number {
-    const [day] = EventUtils.groupEventsByDay(
-      this._host.shownEvents(),
-      config,
-      false,
-      this._host.effectiveLanguage(),
-      'grid',
-      this._host.hass(),
-    );
-    const starts = (day ? GridRender.timedOn(day) : []).map((event) => event.startMin);
-    return starts.length > 0 ? Math.min(...starts) : 0;
-  }
-
   /** Puts focus where the day, or the view it came back to, starts, once that is drawn. */
   private _settleFocus(): void {
     const focus = this._focus;
     if (!focus || this._pages.pageRequested !== this._pages.pageShown) return;
-    this._focus = null;
     const root = this._host.renderRoot();
+    if (!root) return;
+    this._focus = null;
     if (focus.day === null) {
       focusOn(
         root.querySelector<HTMLElement>('.toolbar-month-button') ??
@@ -933,16 +977,16 @@ export class OpenedDayController {
       if (behind?.day === focus.day) scrollPage(card, card.getBoundingClientRect().top - behind.at);
       if (!onScreen(target)) target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
-    focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button'), focus.ring);
+    focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
   }
 
   /**
-   * The date a view draws for a day, where it is a control: its button or its cell, and of both, as
-   * in a narrow month, the date over the list. Else the last one before it, for a view that leaves
-   * the day out, else the view's first.
+   * The date a view draws for a day: its button or its cell where a press on it does something, else
+   * where it names the day. Of several, as in a narrow month, the last, the date over the list. Where
+   * the view leaves the day out, the last day before it, else the view's first.
    *
    * @param day - The day
-   * @returns The control, or null where the view draws none
+   * @returns The date, or null where the view draws none
    */
   private _dateOn(day: Date): HTMLElement | null {
     const area = this._area;
@@ -950,14 +994,14 @@ export class OpenedDayController {
     let own: HTMLElement | null = null;
     let before: { element: HTMLElement; at: number } | null = null;
     let first: { element: HTMLElement; at: number } | null = null;
-    for (const element of area.querySelectorAll<HTMLElement>('[tabindex]')) {
-      const drawn = Activation.dayControlOn(element);
+    for (const element of area.querySelectorAll<HTMLElement>(Activation.DAYS_NAMED)) {
+      const drawn = Activation.dayControlOn(element) ?? Activation.dayNamedBy(element);
       if (drawn === undefined) continue;
       // Any moment of the day: a day as grouped is stamped with its first event's.
       const at = Dates.startOfDay(new Date(drawn)).getTime();
       if (at === day.getTime()) own = element;
-      if (at < day.getTime() && (!before || at > before.at)) before = { element, at };
-      if (!first || at < first.at) first = { element, at };
+      if (at < day.getTime() && (!before || at >= before.at)) before = { element, at };
+      if (!first || at <= first.at) first = { element, at };
     }
     return own ?? (before ?? first)?.element ?? null;
   }
@@ -1014,13 +1058,19 @@ function clock(minutes: number): string {
 
 /**
  * Moves focus, with its ring only where a key asked for it. A browser that does not take the option
- * decides by the press itself, as it does everywhere else.
+ * decides by the press itself, as it does everywhere else. What takes no focus of its own, as a date
+ * nothing happens on, takes it this once, and is no stop of the Tab key's.
  *
  * @param element - Where focus goes
  * @param ring - Whether it shows
  */
 function focusOn(element: HTMLElement | null, ring: boolean): void {
-  element?.focus({ preventScroll: true, focusVisible: ring } as FocusOptions);
+  if (!element) return;
+  if (element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
+    element.setAttribute('tabindex', '-1');
+    element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
+  }
+  element.focus({ preventScroll: true, focusVisible: ring } as FocusOptions);
 }
 
 /** Whether an element's middle is on the screen. */
@@ -1058,18 +1108,20 @@ function scrollPage(card: HTMLElement, by: number): void {
 }
 
 /**
- * Keeps what the press that opened a day still sends off the day under it: the click a browser
- * derives from a finger or a mouse, aimed where it lifted, and the second press of a double tap. A
- * later press is a new one. A click of no count is assistive technology's, which owes nothing.
+ * Keeps what the press that opened or left a day still sends off what it brought up: the mouse press and the
+ * click a browser derives from a finger, aimed where it lifted, and the second press of a double tap.
+ * A later press is a new one, and ends it. A click of no count is assistive technology's, which owes
+ * nothing.
  *
  * @param root - The card's shadow root, which hears both before anything in it
  * @returns Ends it
  */
-function guardOpening(root: HTMLElement | DocumentFragment): () => void {
-  const opened = performance.now();
+function guardPress(root: HTMLElement | DocumentFragment | undefined): (() => void) | undefined {
+  if (!root) return undefined;
+  const pressed = performance.now();
   const refuse = (ev: Event): void => {
     if (ev.type === 'click' && (ev as MouseEvent).detail === 0) return;
-    if (ev.type === 'pointerdown' && performance.now() - opened > DOUBLE_TAP) {
+    if (ev.type === 'pointerdown' && performance.now() - pressed > DOUBLE_TAP) {
       end();
       return;
     }
@@ -1079,11 +1131,9 @@ function guardOpening(root: HTMLElement | DocumentFragment): () => void {
   const timer = setTimeout(() => end(), Constants.TIMING.DERIVED_CLICK_WINDOW);
   const end = (): void => {
     clearTimeout(timer);
-    root.removeEventListener('pointerdown', refuse, true);
-    root.removeEventListener('click', refuse, true);
+    for (const type of GUARDED) root.removeEventListener(type, refuse, true);
   };
-  root.addEventListener('pointerdown', refuse, true);
-  root.addEventListener('click', refuse, true);
+  for (const type of GUARDED) root.addEventListener(type, refuse, true);
   return end;
 }
 

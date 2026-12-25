@@ -662,6 +662,24 @@ export function dayAddOn(node: EventTarget | null | undefined): number | undefin
 /** Where each view names a day, its padding included: what a finger takes for the day's date. */
 const DAY_DATES = '.date-column, .column-day-header, .grid-day-header, .month-day-list-header';
 
+/** Everything a view may name a day by, whether or not a press on it does anything. */
+export const DAYS_NAMED = `[tabindex], ${DAY_DATES}`;
+
+/**
+ * The day a date names, read from the day around it, for one that is no control (`dayControlOn`).
+ *
+ * @param element - Where a view names a day
+ * @returns A moment of the day, or undefined for anything else
+ */
+export function dayNamedBy(element: Element): number | undefined {
+  if (!element.matches(DAY_DATES)) return undefined;
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const slot = daySlotOn(node);
+    if (slot) return slot.kind === 'day' ? slot.timestamp : undefined;
+  }
+  return undefined;
+}
+
 /**
  * Whether an input event started on a day's date: on its button, or, where the date's surroundings
  * are the date's too, anywhere the view names the day.

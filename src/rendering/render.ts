@@ -68,6 +68,7 @@ export function drawsEvent(
  * @param days - The days it renders, after any width-driven reduction
  * @param config - Card configuration, resolved for that view
  * @param cascadeThresholdMin - As Grid lays its hours out with them (`renderGridGroupedEvents`)
+ * @param overflowStripPct - The width it gives a strip
  * @param lanes - The lanes it divides them among
  * @returns True when at least one is drawn
  */
@@ -76,9 +77,12 @@ export function drawsMore(
   days: Types.EventsByDay[],
   config: Types.Config,
   cascadeThresholdMin?: Parameters<typeof gridDrawsMore>[2],
-  lanes?: Parameters<typeof gridDrawsMore>[3],
+  overflowStripPct?: number,
+  lanes?: Parameters<typeof gridDrawsMore>[4],
 ): boolean {
-  return view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, lanes);
+  return (
+    view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, overflowStripPct, lanes)
+  );
 }
 
 /**

@@ -26,6 +26,7 @@ export const openedDayStyles: CSSResult = css`
      and past the words, so what a press answers is what the pointer washes; its hover, press and
      ring are the month button's (HOVER MOTION, styles.ts). */
   .day-way-back {
+    position: relative;
     display: flex;
     flex: none;
     align-items: center;
@@ -52,6 +53,14 @@ export const openedDayStyles: CSSResult = css`
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* The month's name begins where the line ends and is drawn over the button's foot, so a press
+     there is the name's: the button makes up for it over itself. */
+  .day-way-back::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0 0;
+  }
+
   .day-way-back > svg {
     flex: none;
     width: 16px;
@@ -73,7 +82,7 @@ export const openedDayStyles: CSSResult = css`
      day's date. */
   .header-container > .day-way-back {
     clear: both;
-    margin-block-end: calc((1.2em - 32px) / 2 + 12px);
+    margin-block: calc((1.2em - 32px) / 2 - 6px) calc((1.2em - 32px) / 2 + 6px);
   }
 
   /* ----- The day in the heading ----- */
@@ -215,8 +224,19 @@ export const openedDayStyles: CSSResult = css`
   }
 
   .month-date > .day.day-opens-apart {
+    position: relative;
     outline-offset: 1px;
     pointer-events: auto;
+  }
+
+  /* 24px for a finger, where the number is as small as 9px by 16px: over the empty space around it
+     alone, toward the day's own middle, so neither the day beside it nor a line under it, which is
+     drawn over it, loses any of its own. */
+  .month-date > .day.day-opens-apart::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - 24px) / 2));
+    inset-inline: -3px min(0px, calc(100% - 21px));
   }
 
   @media (forced-colors: active) {

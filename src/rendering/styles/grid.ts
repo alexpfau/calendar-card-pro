@@ -2490,6 +2490,20 @@ export const gridStyles: CSSResult = css`
     white-space: nowrap;
   }
 
+  /* What a press beside a strip under 24px takes for it. It lies before the blocks, which paint
+     over it, so it reaches only over empty hours. */
+  .grid-event-overflow-reach {
+    position: absolute;
+    cursor: pointer;
+  }
+
+  .grid-event-overflow-reach::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - 24px) / 2));
+    inset-inline: min(0px, calc((100% - 24px) / 2));
+  }
+
   /* It opens the day's panel, and the whole strip is what a press answers. */
   button.grid-event-overflow-label {
     position: absolute;

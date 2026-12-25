@@ -75,6 +75,12 @@ export interface MonthHost {
   weatherForecasts(): Types.WeatherForecasts;
 }
 
+/** Whether a press on the day a narrow month has selected already opens it. */
+const SECOND_PRESS_OPENS: boolean = false;
+
+/** The least of a narrow month's day list worth selecting a day for: its date and one row, in px. */
+const LEAST_LIST = 64;
+
 /**
  * One card's month. The card makes it once and tells it when it has rendered (`updated`), when its
  * width was measured and when it leaves the page, in the order it always did; it asks for a render of
@@ -949,6 +955,32 @@ export class MonthController {
   }
 
   /**
+   * Whether a narrow month's day list shows under its weeks: not in a slot or a height so low that
+   * selecting a day would seem to do nothing.
+   */
+  get listHasRoom(): boolean {
+    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    const list = area?.querySelector<HTMLElement>('.month-day-list');
+    if (!area || !list || area.clientHeight <= 0) return true;
+    const above =
+      list.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop;
+    return area.clientHeight - above >= LEAST_LIST;
+  }
+
+  /**
+   * A narrow month's day was pressed: selected, which its list shows. Without room for the list the
+   * press opens at once, as a wide month's does.
+   *
+   * @param timestamp - The day's local midnight
+   * @param cell - What was pressed
+   */
+  pressNarrowDay(timestamp: number, cell: HTMLElement): void {
+    const again = SECOND_PRESS_OPENS && this.monthSelectedDay().getTime() === timestamp;
+    if (this.listHasRoom && !again) this.selectMonthDay(timestamp);
+    else this._host.pressMonthCell(timestamp, cell);
+  }
+
+  /**
    * What Enter and Space, or assistive technology's click, do on a month day's cell. A narrow
    * month's is selected. A wide month's does what a press that opens it does, and Space lists it in
    * the Day Panel, whatever a press is set to (backlog item 772).
@@ -959,7 +991,7 @@ export class MonthController {
    */
   activateMonthCell(timestamp: number, cell: HTMLElement, lists = false): void {
     if (this.drawsNarrowMonth) {
-      this.selectMonthDay(timestamp);
+      this.pressNarrowDay(timestamp, cell);
     } else if (lists) {
       this._host.openDayPanel(new Date(timestamp), cell);
     } else {

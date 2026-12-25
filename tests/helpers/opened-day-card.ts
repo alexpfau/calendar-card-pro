@@ -16,7 +16,7 @@ const ANNA = 'calendar.anna';
 /** Monday, March 16, 2026, 10:00. */
 const NOW = new Date(2026, 2, 16, 10);
 
-/** `[day of March, from hour, to hour, title]`; days past 31 fall in April. */
+/** `[day of March, from hour, to hour, title]`; days past 31 fall in April, and to 0 is all day. */
 const EVENTS: ReadonlyArray<readonly [number, number, number, string]> = [
   [16, 6, 7, 'Early run'],
   [16, 11, 12, 'Call'],
@@ -27,6 +27,7 @@ const EVENTS: ReadonlyArray<readonly [number, number, number, string]> = [
   [20, 9, 10, 'Standup'],
   [21, 10, 11, 'Market'],
   [21, 10, 11, 'Florist'],
+  [22, 0, 0, 'Fair'],
   [29, 1, 4, 'Night train'],
   [31, 9, 10, 'Standup'],
   [39, 9, 10, 'Standup'],
@@ -90,8 +91,12 @@ function hass(): Types.Hass {
       return EVENTS.map(([day, from, to, summary], index) => ({
         uid: `e${index}`,
         summary,
-        start: { dateTime: new Date(2026, 2, day, from).toISOString() },
-        end: { dateTime: new Date(2026, 2, day, to).toISOString() },
+        ...(to === 0
+          ? { start: { date: `2026-03-${day}` }, end: { date: `2026-03-${day + 1}` } }
+          : {
+              start: { dateTime: new Date(2026, 2, day, from).toISOString() },
+              end: { dateTime: new Date(2026, 2, day, to).toISOString() },
+            }),
       }));
     }),
     callService: vi.fn(),
