@@ -321,7 +321,15 @@ const layoutSchema = Helpers.memoizeLast(
     // does not accept. `VIEWS_WITH_WIDTH_FALLBACK` is the same concept the width table below
     // is gated on.
     if (blockKey !== undefined && ViewConfig.VIEWS_WITH_WIDTH_FALLBACK.has(view)) {
-      schema.push(...densityFields(blockKey, fit, daysToShow, language, view === 'column'));
+      schema.push(
+        ...densityFields(
+          blockKey,
+          fit,
+          daysToShow,
+          language,
+          ViewConfig.isBlockOnly('arrange', view),
+        ),
+      );
     }
 
     if (ownColumns && blockKey !== undefined) {

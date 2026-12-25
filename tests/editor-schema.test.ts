@@ -649,6 +649,7 @@ describe('editor: the column block as the form shows it', () => {
       min_day_width: 140,
       min_days_fallback: 'list',
       min_days_to_show: 1,
+      arrange: 'strip',
     });
   });
 
@@ -5262,6 +5263,7 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
    * in the editor because the union spells it a way a dropdown cannot.
    */
   const EDITOR_FIELD: Record<string, { field: string; editorOnly?: readonly string[] }> = {
+    arrange: { field: 'arrange' },
     view: { field: 'view' },
     first_day_of_week: { field: 'first_day_of_week' },
     // The union's third member is `null`, which is not a string literal and which the
