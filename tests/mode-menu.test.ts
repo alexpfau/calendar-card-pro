@@ -192,7 +192,8 @@ describe('what there is to choose', () => {
   });
 
   it('draws no button on a card with nothing to choose', async () => {
-    const month = await mount(config({ view: 'month' }));
+    // A narrow month is the small one with its day's list, whatever mode was asked for.
+    const month = await mount(config({ view: 'month' }), { width: 366 });
     expect(button(month)).toBeNull();
     const list = await mount(
       config({ config_version: 8, view: 'agenda', agenda: { modes: ['list'] } }),
@@ -222,7 +223,7 @@ describe('what there is to choose', () => {
   it('leaves out a mode the width cannot draw, and says why', async () => {
     const weeks = config({ view: 'month', month: { start: 'week', weeks: 2 } });
     const wide = await mount(weeks);
-    expect(rows(wide).map((row) => row.name)).toEqual(['Full Month', '2 Weeks']);
+    expect(rows(wide).map((row) => row.name)).toEqual(['Full Month', '2 Weeks', 'Day List']);
     const narrow = await mount(weeks, { width: 366 });
     expect(rows(narrow)).toEqual([]);
     expect(label(narrow)).toBe('2 Weeks');
@@ -230,6 +231,25 @@ describe('what there is to choose', () => {
     expect(find(narrow, '.mode-menu [role=menu]')!.getAttribute('aria-describedby')).toBe(
       'mode-menu-missing',
     );
+  });
+
+  it('leaves out Full Month where the card is too low for it, and names the Day List drawn', async () => {
+    const card = await mount(config({ view: 'month' }));
+    expect(find(card, '#mode-menu-missing')).toBeNull();
+    const { _month: month } = card as unknown as {
+      _month: { _fullMonthFits: boolean; syncMonthRoom(): void };
+    };
+    // As a slot of a few rows leaves it, which only a browser measures.
+    month.syncMonthRoom = () => undefined;
+    month._fullMonthFits = false;
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card);
+    expect(label(card)).toBe('Day List');
+    expect(rows(card).map((row) => [row.name, row.on])).toEqual([
+      ['4 Weeks', false],
+      ['Day List', true],
+    ]);
+    expect(find(card, '#mode-menu-missing')!.textContent).toBe('Needs a taller card: Full Month');
   });
 
   it('draws the switch for lanes only where two or more can be drawn', async () => {
@@ -306,6 +326,38 @@ describe('a press on a mode', () => {
     await pick(card, 'weeks');
     expect(cells()).toBe(two);
     expect(windows).toHaveLength(asked);
+  });
+});
+
+describe('Month', () => {
+  it('goes to Weeks and the Day List, loading the weeks once', async () => {
+    const raw = config({ view: 'month' });
+    const card = await mount(raw);
+    const small = () =>
+      (card as unknown as { _month: { monthNarrow: boolean } })._month.monthNarrow;
+    const asked = windows.length;
+    await pick(card, 'weeks');
+    expect([label(card), small()]).toEqual(['4 Weeks', false]);
+    // Four weeks from November 16 end past the month's last row.
+    const loaded = windows.length;
+    expect(loaded).toBeGreaterThan(asked);
+    await pick(card, 'day_list');
+    expect([label(card), small()]).toEqual(['Day List', true]);
+    expect(stored(raw)!.picks).toEqual({ modes: { month: 'day_list' } });
+    await pick(card, 'full_month');
+    expect([label(card), small()]).toEqual(['Full Month', false]);
+    expect(stored(raw)).toBeUndefined();
+  });
+
+  it('keeps a pick through a narrow width, which draws the small month', async () => {
+    const card = await mount(config({ view: 'month' }));
+    await pick(card, 'weeks');
+    card.fitToWidth(366);
+    await settle(card);
+    expect(button(card)).toBeNull();
+    card.fitToWidth(1000);
+    await settle(card);
+    expect(label(card)).toBe('4 Weeks');
   });
 });
 
@@ -441,7 +493,7 @@ describe('over an opened day', () => {
   it('holds Grid’s switch for lanes alone, which is kept for all of Grid', async () => {
     const raw = config({ view: 'month' });
     const card = await mount(raw);
-    expect(button(card)).toBeNull();
+    expect(label(card)).toBe('Full Month');
     await openDay(card);
     expect([label(card), rows(card), back(card)]).toEqual(['Day', [], 'Month']);
     expect(find(card, '.mode-count')).toBeNull();
@@ -451,7 +503,7 @@ describe('over an opened day', () => {
     expect(button(card)!.getAttribute('aria-label')).toBe('Mode: Day, Lanes');
     expect(stored(raw)!.picks).toEqual({ lanes: true });
     await press(card, '.day-way-back');
-    expect(button(card)).toBeNull();
+    expect(label(card)).toBe('Full Month');
     await press(card, '.view-switcher-segment[data-view="time_grid"]');
     expect(label(card)).toBe('7 Days · Lanes');
   });

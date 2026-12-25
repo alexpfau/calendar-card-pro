@@ -20,9 +20,10 @@ toolbar:
   show: true # the month's heading, and paging by month
 ```
 
-A Month card draws one of two forms, chosen by its width: the wide month, with each day's events
-in the day, and the [narrow month](#the-narrow-month), with a dot per event and the chosen day's
-events listed under the weeks. "+N more" opens a day's events in a panel from either. The visual
+A Month card has three modes, which [Full Month, Weeks & Day List](#full-month-weeks-day-list)
+describes. In two of them each day holds its events; the third is a small month with a dot per event
+and the chosen day's events listed under it. A card too narrow for titles draws the small one, the
+[narrow month](#the-narrow-month), whatever its mode. "+N more" opens a day's events in a panel from either. The visual
 editor names these the same way on every Month page: **Wide Month**, **Narrow Month**, the
 [**Day List**](#the-day-list) and the [**Day Panel**](#the-day-panel).
 
@@ -30,6 +31,38 @@ The month's heading and paging by month, with the arrows, a swipe or Page Up and
 come with the [toolbar](/features/header-toolbar); without it the card shows the six weeks of
 the month it opens on. To show the coming weeks rather than a calendar month, see
 [The Coming Weeks](#the-coming-weeks).
+
+## 🗂️ Full Month, Weeks & Day List
+
+`month → mode` says how the month is drawn:
+
+```yaml
+view: month
+month:
+  mode: day_list
+```
+
+| Option         | Type   | Default      | Description                                                                                                   |
+| -------------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `month → mode` | string | `full_month` | `full_month`: six weeks with their events in the days. `weeks`: the coming weeks. `day_list`: the small month |
+
+- **Full Month** is the whole month in six rows, each day with its events.
+- **Weeks** draws the [coming weeks](#the-coming-weeks) the same way, four unless
+  `month → weeks → count` says otherwise.
+- **Day List** is a small month with a dot per event, and the events of the day you choose under it,
+  at every width. It is what a [narrow month](#the-narrow-month) draws.
+
+Viewers go from one to another with the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date, which each
+device remembers.
+
+Full Month and Weeks need a [wide card](#the-narrow-month). On a narrower one, Full Month draws as
+the Day List, and Weeks as its weeks over the chosen day's list.
+
+A Sections slot, a panel view and full size give the card a height. Where that leaves the weeks less
+than about 420 pixels, room for two events a day, Full Month draws as the Day List too. Where not even
+the small month and a line of its list fit, the weeks stand alone and scroll, and a tap on a date
+opens its events in the [Day Panel](#the-day-panel).
 
 In the [visual editor](/features/editor#options-for-the-selected-view), the circle on a layout's
 row under **Layouts** chooses the layout the card opens with. Select the **Month** row itself to
@@ -53,9 +86,11 @@ today, and `start_date: 2027-01-15` opens January 2027.
 - **The toolbar's heading names one month:** the one with the most days on screen. Its tooltip
   gives the exact dates the six weeks span.
 - **Days of the months around it** are dimmed and keep their events, and the 1st of each month
-  carries its month's name, such as "1 Dec". The order follows the card's language, even when
-  the dashboard reads in the opposite direction.
-- **Today** sits on the [date tile](/features/layout-appearance#the-date-tile), filled with
+  carries its month's name, such as "1 Dec", on a narrow month too. The order follows the card's
+  language, even when the dashboard reads in the opposite direction. `show_month: false` leaves the
+  name out.
+- **Today** sits on the [date tile](/features/layout-appearance#the-date-tile), a little larger than
+  in the other layouts and filled with
   `today_indicator_color`, a deeper shade of it where the color is too light, and its number in
   white, so it stands out among the events,
   as a [narrow month](#the-narrow-month) draws it while today is the selected day.
@@ -131,23 +166,25 @@ for what the second card does with the address, and [Lanes](/features/lanes) for
 
 ## ⏩ The Coming Weeks
 
-`month → start: week` shows the coming weeks instead of a calendar month: the first row is the
-week holding `start_date`, or today's week, and `month → weeks` sets how many weeks follow it, so
-a wall tablet can keep the next four weeks in view all month long.
+`month → mode: weeks` shows the coming weeks instead of a calendar month: the first row is the
+week holding `start_date`, or today's week, and `month → weeks → count` sets how many weeks there
+are, so a wall tablet can keep the next four weeks in view all month long.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_month_coming_weeks.png" alt="A wide month card showing four weeks from Monday, October 19 to Sunday, November 15 rather than the calendar month: its heading reads October 2026, Wednesday the 21st is today, no day is dimmed, and November 1 carries its month's name where the new month begins" width="1100"><br>
 
 ```yaml
 view: month
 month:
-  start: week
-  weeks: 4
+  mode: weeks
+  weeks:
+    count: 4
 ```
 
-| Option          | Type   | Default | Description                                                                                  |
-| --------------- | ------ | ------- | -------------------------------------------------------------------------------------------- |
-| `month → start` | string | `month` | `month`: the first row is the week of the 1st. `week`: it is the week holding the start date |
-| `month → weeks` | number | `6`     | How many weeks `start: week` shows, `1` to `6`; a calendar month always shows six            |
+| Option                  | Type   | Default | Description                                                                               |
+| ----------------------- | ------ | ------- | ----------------------------------------------------------------------------------------- |
+| `month → weeks → count` | number | `4`     | How many weeks `mode: weeks` shows, `1` to `6`; a calendar month always shows six         |
+| `month → start`         | string | `month` | The older way to choose Weeks, which still works: `week` is `mode: weeks`                 |
+| `month → weeks`         | number | `6`     | How many weeks `start: week` shows, `1` to `6`. As a number it is read with `start` alone |
 
 In the visual editor they are **First Week** and **Weeks Shown**, under **Date Range** on Month's
 Which Events.
@@ -163,11 +200,10 @@ Which Events.
   lined up with home, that holds the day. The picker also marks that day. A layout switch opens
   the weeks from the day it carries.
 - **No day is dimmed:** the weeks are not one month, so each 1st keeps its month's name, such as
-  "1 Dec", to show where a month begins. On a [narrow month](#the-narrow-month) the short month sits
-  over the 1st's number, inside its box, so the week keeps its height; both are set smaller to fit
-  (see [Text Sizes](#text-sizes)). `show_month: false` leaves both out.
-- **The heading names the month of the first day shown**, the one at the top left, so four
-  weeks from November 23 read "November 2026", and its tooltip gives the exact dates. The date
+  "1 Dec", to show where a month begins.
+- **The heading names the month of the first week's last day**, so weeks from Monday, November 30
+  read "December 2026", since that week holds December 1, and weeks from November 23 still read
+  "November 2026". Its tooltip gives the exact dates. The date
   picker opens on that day unless you already chose a date. The home button is called
   "Today" while home holds today, and
   otherwise by its first day, such as "Mon, Jan 11".
@@ -201,6 +237,10 @@ across them, as Grid's all-day band draws it.
   it fits on one line and is due before the first timed event. Date-only and completed to-dos are
   skipped, but a later to-do never jumps ahead of one that needs more room. The last visible timed
   event joins the day's **+N more**, and the bars stay put.
+- **A busy day ends in its count.** Where the days hold four lines or more, the last one reads
+  "+2 more". Where they hold three or fewer, as on a low wall tablet, a line of its own would cost too
+  much, so the last line holds one more event and ends in "+2". Either opens the
+  [Day Panel](#the-day-panel).
 
 Bars are filled, as Grid's banners are, so they start from two values of their own:
 
@@ -325,8 +365,8 @@ month:
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_month_day_panel.png" alt="The wide month with Monday, October 19 open in the Day Panel over it: Anna's invoice to send, the boarding pass already checked off and the oven to clean, then the office, baby gym and book club with their times, each with its calendar's color and faces" width="1100"><br>
 
-Where a day has more events than its week holds, its last line reads "+2 more", and a press
-opens the day in the Day Panel: every event that day, those that are over included, drawn as in [the Day List](#the-day-list) of a
+Where a day has more events than its week holds, its last line reads "+2 more" or ends in "+2", and a press on
+it opens the day in the Day Panel: every event that day, those that are over included, drawn as in [the Day List](#the-day-list) of a
 narrow month, with their times, locations and the other details the card shows. A press on an
 event there does what a press on it in the month would, and a hold runs `event_hold_action`, else
 the card's `hold_action`. The panel stays: an event's details open above it, beside the event, and
@@ -452,9 +492,12 @@ limit.
   editor marks those options **Day List & Day Panel** on Month's pages and lists them after
   the ones the weeks read, under each heading. The few only the wide month's days draw, the month's
   name beside a 1st and the banners of long timed events, it marks **Wide Month**.
-- **On a card too short** to show the weeks, the day's name and "+N more", the weeks and the
-  list scroll as one inside the card; nothing inside the list scrolls, except when the card is
-  opened full size.
+- **On a card too short** for the weeks, the day's name, one event and "+N more", in a height a
+  Sections slot, full size or `card_height` gives it, the list goes: the weeks scroll under their
+  names, and a tap on a date opens its events in the [Day Panel](#the-day-panel), unless your
+  `day_tap_action` or `tap_action` does something else.
+- **A day the [calendar filter](/features/header-toolbar#showing-hiding-calendars) emptied** says so,
+  with a button that shows every calendar again.
 - **What fits.** The list keeps the day's order, so a later, shorter event never jumps ahead of
   an earlier one that does not fit. It fits again when the room or the events change size, as
   when the card is resized. Where not even one event fits beside "+N more", the list shows
@@ -544,9 +587,10 @@ In the visual editor they are **Weekend Shading** and **Today Shading** on Month
 titles and 10px times, so a day a seventh of the card wide keeps more of each title and more of
 its events. A day's number takes `day_font_size` and the month named on a 1st `month_font_size`,
 as a list's dates do, and the month's own defaults for them, the weekday names and the week
-numbers are sized with its titles. Where a narrow month's coming weeks name a month over its 1st,
-both are set smaller to fit the number's box: the number at seven eighths of `day_font_size`, and
-the month at five eighths of `month_font_size`, never more than three quarters of `day_font_size`.
+numbers are sized with its titles. A narrow month writes a 1st's month as large as its number. Where
+the two are wider than the day, as on a small phone, the short month stands over the number, and both
+are set smaller to fit: the number at seven eighths of `day_font_size`, and the month at five eighths
+of `month_font_size`, never more than three quarters of `day_font_size`.
 
 ```yaml
 view: month

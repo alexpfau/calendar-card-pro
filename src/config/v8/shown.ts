@@ -13,7 +13,7 @@
 
 import { LAYOUTS, viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
-import { type Raw, kindOf, layoutModes, readStarts } from './resolve';
+import { type Raw, kindOf, readStarts } from './resolve';
 import { toRuntime } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
@@ -172,7 +172,7 @@ export interface ShownFrom {
   readonly picks: Picks;
   /** Other starts the card may take, whose days are loaded along (`narrow`). */
   readonly starts?: ReadonlyArray<Raw>;
-  /** Whether Month is drawn in its narrow form, where a card set to Weeks keeps them. */
+  /** Whether the card is too narrow for titles in Month's days: it draws the mode it opens in, small. */
   readonly narrowMonth?: boolean;
 }
 
@@ -194,8 +194,8 @@ export function shownConfig({
   // A card nobody can pick anything on is drawn as it is written.
   if (!resolveToolbar(card).show && starts.length === 0 && !opensOnADay) return card;
   const grid = modeIn(config, 'time_grid', picks);
-  const weeksKept = narrowMonth && layoutModes(config, 'month').opens === 'weeks';
-  const month = weeksKept ? 'weeks' : modeIn(config, 'month', picks);
+  // A pick waits there for a wider card. A card set to Weeks keeps its weeks, over the day's list.
+  const month = narrowMonth ? openingMode(config, 'month') : modeIn(config, 'month', picks);
 
   let drawn = withLanes(config, picks.lanes);
   if (grid !== undefined && grid !== openingMode(config, 'time_grid')) {
@@ -233,6 +233,13 @@ export function shownConfig({
 
   // What is loaded, for the author's start, the others the card may take and every pick.
   const modes = new Set([config, ...starts].flatMap((each) => reachableModes(card, each)));
+  // Weeks run past the month they start in, so a card that opens on the month loads them once picked.
+  if (
+    month !== 'weeks' &&
+    ![config, ...starts].some((each) => openingMode(each, 'month') === 'weeks')
+  ) {
+    modes.delete('weeks');
+  }
   const reach = [...modes].map((mode) => viewOf({ layout: modeRow(mode).layout, mode })!);
   const authored = [config, ...starts].map((each) => {
     const card_ = each === config ? card : withBlocks(card, each);

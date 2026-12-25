@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 197917 d280616c49356422
+      #adopted 200554 c6cc39f621fceba1
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -810,17 +810,29 @@ todos: policy and lock: dom 1, activity 1
             #comment "?lit$#$"
             #comment ""
             <div class="month-week" role="row">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               #comment ""
               <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 1, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day">
+                  <span class="day month-first" style="--calendar-card-month-first-size:min(10px, 0.75em);">
                     #comment "?lit$#$"
-                    #text "1"
+                    <span class="month-first-over" data-month="Jun">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="month-date-month">
+                      #comment "?lit$#$"
+                      #text "Jun "
+                    #comment ""
+                    #comment ""
+                    <span class="month-first-day">
+                      #comment "?lit$#$"
+                      #text "1"
+                    #comment ""
+                    #comment "?"
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="month-narrow-marks" aria-hidden="true">
@@ -883,7 +895,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, June 6, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "6"
                 #text "\n    "
@@ -896,7 +908,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, June 7, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "7"
                 #text "\n    "
@@ -905,13 +917,13 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                 #text "\n  "
               #comment ""
-              #text "\n        "
+              #text "\n    "
             #comment ""
             #comment ""
             <div class="month-week" role="row">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               #comment ""
               <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 8, 2026, No events" aria-selected="false">
@@ -982,7 +994,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Saturday, June 13, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "13"
                 #text "\n    "
@@ -995,7 +1007,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, June 14, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "14"
                 #text "\n    "
@@ -1004,13 +1016,13 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                 #text "\n  "
               #comment ""
-              #text "\n        "
+              #text "\n    "
             #comment ""
             #comment ""
             <div class="month-week" role="row">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               #comment ""
               <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 15, 2026, No events" aria-selected="false">
@@ -1108,7 +1120,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "20"
                 #text "\n    "
@@ -1124,7 +1136,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "21"
                 #text "\n    "
@@ -1136,13 +1148,13 @@ todos: policy and lock: dom 1, activity 1
                   #comment ""
                 #text "\n  "
               #comment ""
-              #text "\n        "
+              #text "\n    "
             #comment ""
             #comment ""
             <div class="month-week" role="row">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               #comment ""
               <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, June 22, 2026, No events" aria-selected="false">
@@ -1216,7 +1228,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 27, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "27"
                 #text "\n    "
@@ -1229,7 +1241,7 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 28, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day" style="color:var(--secondary-text-color);">
+                  <span class="day">
                     #comment "?lit$#$"
                     #text "28"
                 #text "\n    "
@@ -1238,13 +1250,13 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                 #text "\n  "
               #comment ""
-              #text "\n        "
+              #text "\n    "
             #comment ""
             #comment ""
             <div class="month-week" role="row">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               #comment ""
               <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, June 29, 2026, No events" aria-selected="false">
@@ -1276,9 +1288,21 @@ todos: policy and lock: dom 1, activity 1
               <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Wednesday, July 1, 2026, No events" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
-                  <span class="day">
+                  <span class="day month-first" style="--calendar-card-month-first-size:min(10px, 0.75em);">
                     #comment "?lit$#$"
-                    #text "1"
+                    <span class="month-first-over" data-month="Jul">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span class="month-date-month">
+                      #comment "?lit$#$"
+                      #text "Jul "
+                    #comment ""
+                    #comment ""
+                    <span class="month-first-day">
+                      #comment "?lit$#$"
+                      #text "1"
+                    #comment ""
+                    #comment "?"
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="month-narrow-marks" aria-hidden="true">
@@ -1337,13 +1361,13 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                 #text "\n  "
               #comment ""
-              #text "\n        "
+              #text "\n    "
             #comment ""
             #comment ""
             <div class="month-week" role="row">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               #comment ""
               <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Monday, July 6, 2026, No events" aria-selected="false">
@@ -1436,10 +1460,11 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                 #text "\n  "
               #comment ""
-              #text "\n        "
+              #text "\n    "
             #comment ""
             #text "\n    "
           #text "\n    "
+          #comment "?lit$#$"
           #comment "?lit$#$"
           <div class="month-day-list" style="--calendar-card-description-max-lines:1;--calendar-card-title-max-lines:1;--calendar-card-grid-title-lines-compact:1;--calendar-card-grid-title-lines-medium:1;--calendar-card-grid-title-lines-expanded:1;--calendar-card-time-max-lines:1;--calendar-card-location-max-lines:1;--calendar-card-title-display:-webkit-box;--calendar-card-time-display:-webkit-box;--calendar-card-title-overflow:hidden;--calendar-card-time-overflow:hidden;--calendar-card-location-overflow:hidden;--calendar-card-description-overflow:hidden;--calendar-card-title-ink-room:0.375em;--calendar-card-time-ink-room:0.375em;--calendar-card-title-inline-room:var(--calendar-card-inline-room);--calendar-card-time-inline-room:var(--calendar-card-inline-room);--calendar-card-summary-end-margin:0.2em;--calendar-card-title-end-margin:2px;--calendar-card-weather-event-max-lines:1;--calendar-card-weather-event-condition-display:-webkit-inline-box;--calendar-card-weather-condition-inline-room:var(--calendar-card-inline-room);">
             #text "\n    "
@@ -1724,6 +1749,7 @@ todos: policy and lock: dom 1, activity 1
               #text "+3 more"
               #text "\n    "
             #text "\n  "
+          #comment "?"
           #text "\n  "
         #text "\n      "
         #comment "?lit$#$"
@@ -1734,7 +1760,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 197917 d280616c49356422
+      #adopted 200554 c6cc39f621fceba1
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -3707,9 +3733,9 @@ todos: policy and lock: dom 1, activity 1
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
-    "language": 66,
-    "locale": 97,
-    "locale.first_weekday": 77,
+    "language": 68,
+    "locale": 101,
+    "locale.first_weekday": 81,
     "locale.language": 1,
     "locale.time_format": 17,
     "locale.time_zone": 2,
@@ -3725,7 +3751,7 @@ todos: policy and lock: dom 1, activity 1
     "states.calendar.ben.attributes.supported_features": 3,
     "themes": 6,
     "themes.darkMode": 6,
-    "translationMetadata": 66
+    "translationMetadata": 68
   },
   "messages": [
     "connection.addEventListener \"ready\"",

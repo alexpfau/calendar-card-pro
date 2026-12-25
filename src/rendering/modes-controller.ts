@@ -205,7 +205,7 @@ export class ModesController {
     if (!card) return false;
     const picks = this._activePicks;
     const narrowed = this._start === 'narrow';
-    const narrowMonth = this._month.monthNarrow;
+    const narrowMonth = this._monthTooNarrow;
     const last = this._shown;
     const same =
       last?.card === card &&
@@ -447,8 +447,12 @@ export class ModesController {
     const { layout, mode } = LAYOUT_OF[view];
     if (mode !== undefined) return mode;
     if (view === 'grid') return modeIn(this._authored, layout, this._activePicks);
-    if (this._month.monthStartsAtWeek) return 'weeks';
-    return this._month.monthNarrow ? undefined : 'full_month';
+    return this._month.drawnMode;
+  }
+
+  /** Whether the card is too narrow for titles in Month's days, whatever mode was asked for. */
+  private get _monthTooNarrow(): boolean {
+    return this._month.modeFits('full_month') === 'width';
   }
 
   /**
@@ -497,10 +501,15 @@ export class ModesController {
     return ViewConfig.configuredDays(several, view);
   }
 
-  /** Whether a mode draws at this width, and not something in its place. */
+  /** Whether a mode draws at this size, and not something in its place. */
   private _draws(mode: PickableMode): boolean {
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
-    if (view === 'month') return mode === 'weeks' || !this._month.monthNarrow;
+    // A narrow month draws one mode: the Day List, or a card's own Weeks over it.
+    if (view === 'month') {
+      return this._monthTooNarrow
+        ? mode === this._month.drawnMode
+        : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
+    }
     return view === 'list' || this._fitOf(mode).view === view;
   }
 
@@ -704,7 +713,9 @@ export class ModesController {
     const single = drawn === 'days' && this._numberOf(drawn) === 1;
     const name = single ? (words.modeDay as string) : this._nameOf(drawn);
     const label = lanes?.on ? `${name} · ${lanes.label}` : name;
-    const missing = offered.filter((mode) => !drawable.includes(mode));
+    // The Day List is there in a narrow card's own Weeks, as their list: nothing to widen for.
+    const missing = offered.filter((mode) => !drawable.includes(mode) && mode !== 'day_list');
+    const low = this._month.modeFits('full_month') === 'height' && layout === 'month';
     const row = modeRow(drawn);
     return {
       label,
@@ -721,7 +732,7 @@ export class ModesController {
       ...(count && { count }),
       ...(lanes && { lanes }),
       ...(missing.length > 0 && {
-        missing: words.widerCard.replace('{modes}', () =>
+        missing: words[low ? 'tallerCard' : 'widerCard'].replace('{modes}', () =>
           missing.map((mode) => words[modeRow(mode).name]).join(words.separator),
         ),
       }),

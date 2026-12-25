@@ -195,8 +195,7 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
 (backlog item 763).
 
 - **One table.** `config/v8/modes.ts` › `MODES` has a row per mode: its layout, its name and line,
-  how it is counted and within what limits, its pictogram, with lanes too, and whether only a card
-  opening in it offers it. **A new mode joins by a row there**, its strings, and its view in
+  how it is counted and within what limits, and its pictogram, with lanes too. **A new mode joins by a row there**, its strings, and its view in
   `layouts.ts`; the menu, the button, the count, what is kept and what is loaded follow. A mode
   without a row is read and kept, and offered to nobody.
 - **Picks are configuration.** `config/v8/shown.ts` lays what a device picked over the author's
@@ -204,8 +203,11 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   downstream reads a card as if its author had written the pick. The card's `config` is that result
   (`ModesController.settleShown`); the author's stays with the controller. A card nobody can pick
   anything on gets its own object back.
+- **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
+  lacks, width or height, which the menu's last line names.
 - **What a configuration can't say** goes along as `_shown`: the views a pick can reach and the days
-  and weeks to load for them, so a pick fetches nothing, and the most days a view draws at once.
+  and weeks to load for them, so a pick fetches nothing, Weeks from a
+  whole month aside, and the most days a view draws at once.
   Fewer days than the author's are the author's days with fewer in view, as on a narrow card, and
   Day is one of them; more days are a longer `days_to_show`.
 - **Kept** in the switcher's record (`utils/view-choice.ts` › `picks`): a mode per layout, the number

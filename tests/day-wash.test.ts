@@ -278,7 +278,7 @@ describe("the day's wash (backlog items 842 and 854)", () => {
 
   it('stops Month’s Day List wash short of the first row, behind the name', () => {
     expect(block('.month-day-list-header.day-add-button::before')).toMatchObject({
-      inset: '0 0 4px',
+      inset: '0 0 3px',
       'z-index': '-1',
       'background-color': `var(${WASH}, transparent)`,
     });

@@ -281,55 +281,6 @@ describe('a finger’s press', () => {
   });
 });
 
-describe('a narrow month too low for its day’s list', () => {
-  /** The card with its events area and its list laid out as a slot of a height would. */
-  const low = async (height: number, over: Record<string, unknown> = {}) => {
-    const card = await cardWithDays({ view: 'month', card_height: '300px', ...over }, 380);
-    const area = card.root.querySelector<HTMLElement>('.content-container')!;
-    Object.defineProperty(area, 'clientHeight', { value: height, configurable: true });
-    vi.spyOn(
-      card.root.querySelector<HTMLElement>('.month-day-list')!,
-      'getBoundingClientRect',
-    ).mockReturnValue(new DOMRect(0, 230, 360, 200));
-    return card;
-  };
-
-  it.each([
-    ['open-day', OPENS],
-    ['nothing written', {}],
-  ])('shows the day in the panel, by a press and by a key: %s', async (_name, over) => {
-    const card = await low(240, over);
-    await card.pressDate(19);
-    expect(card.day()).toBeNull();
-    expect(card.dialogs()).toHaveLength(1);
-    card.date(20).focus();
-    await card.key('Enter');
-    expect(card.dialogs()).toHaveLength(2);
-  });
-
-  it('does nothing by a press where the author says so, and lists the day by a key', async () => {
-    const card = await low(240, { day_tap_action: { action: 'none' } });
-    await card.pressDate(19);
-    expect(card.dialogs()).toEqual([]);
-    card.date(19).focus();
-    await card.key('Enter');
-    expect(card.dialogs()).toHaveLength(1);
-  });
-
-  it('runs the author’s own tap first, and selects where the list has room', async () => {
-    const own = await low(240, { tap_action: { action: 'navigate', navigation_path: '/there' } });
-    await own.pressDate(19);
-    expect(own.dialogs()).toEqual([]);
-    expect(own.actions()).toHaveLength(1);
-
-    const room = await low(400, OPENS);
-    await room.pressDate(19);
-    expect(room.dialogs()).toEqual([]);
-    expect(room.day()).toBeNull();
-    expect(room.root.querySelector('.month-day-list')!.textContent).toContain('Mar 19');
-  });
-});
-
 describe('a card in a column of its own that scrolls', () => {
   it('takes the column’s height, and scrolls the column rather than the page', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });

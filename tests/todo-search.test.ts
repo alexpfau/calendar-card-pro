@@ -814,6 +814,32 @@ describe('to-dos in a calendar layout’s search', () => {
     }
   });
 
+  it('rings a to-do in the day’s panel where a narrow month is too low for a Day List', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['month', 'list'] },
+        todos: { sidebar: 'closed' },
+      },
+      at,
+      375,
+    );
+    // As a slot of a few rows makes it, which nothing here is laid out to measure.
+    (card as unknown as { _month: { _short: boolean } })._month._short = true;
+    card.requestUpdate();
+    await settle([card]);
+    expect($(card, '.month-day-list')).toBeNull();
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+
+    const panel = await showPanel(card, at);
+    const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
+    expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
+  });
+
   it('writes a to-do’s time as the layout searched writes it, after a switch in the same minute (backlog item 594)', async () => {
     const at = home();
     const card = await mount(

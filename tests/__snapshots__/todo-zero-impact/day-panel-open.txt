@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 197917 d280616c49356422
+      #adopted 200554 c6cc39f621fceba1
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -548,6 +548,266 @@ todos: policy and lock: dom 1, activity 1
                       #comment ""
                     #comment ""
                   #comment "?lit$#$"
+                  #comment ""
+                  <span class="toolbar-month-probe">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jan"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Feb"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Mar"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Apr"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "May"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jun"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jul"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Aug"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Sep"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Oct"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Nov"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Dec"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                  #comment ""
+                  #comment ""
+                  <span class="toolbar-month-probe">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jan"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Feb"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Mar"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Apr"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "May"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jun"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jul"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Aug"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Sep"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Oct"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Nov"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Dec"
+                      #comment ""
+                    #comment ""
+                  #comment ""
                 #comment "?lit$#$"
                 <span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite">
                   #comment "?lit$#$"
@@ -559,6 +819,467 @@ todos: policy and lock: dom 1, activity 1
             #text "\n        "
             <div class="toolbar-heading-end">
               #text "\n          "
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              <div class="mode-menu-slot">
+                #text "\n    "
+                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: Full Month">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "Full Month"
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                    #text "\n    "
+                    <path d="M7,10L12,15L17,10H7Z">
+                    #text "\n  "
+                  #comment "?"
+                  #text "\n    "
+                #text "\n    "
+                <dialog class="layout-menu mode-menu" tabindex="-1" aria-label="Mode: Full Month">
+                  #text "\n      "
+                  <div class="layout-menu-list" role="menu" aria-label="Mode: Full Month">
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row selected" data-mode="full_month" aria-checked="true" autofocus="">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="6" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="3" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="6" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="3" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="6" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="3" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="6" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="3" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="6" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="10.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="10.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="10.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="10.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="18" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="21" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="18" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="21" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="18" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="21" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="18" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="21" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="18" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="21" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="25.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="25.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="11.25" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="25.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="20.5" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="25.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="29.75" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="25.5" width="7" height="2" rx="1">
+                          #comment ""
+                          #comment ""
+                          <rect x="39" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "Full Month"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "The whole month"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="layout-menu-check">
+                        #text "\n    "
+                        <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                        #text "\n  "
+                      #text "\n            "
+                    #comment ""
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="weeks" aria-checked="false" aria-label="Weeks, 4 Weeks. The coming weeks">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="44" height="12" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="17" width="44" height="12" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="5" y="7.25" width="23" height="3.5" rx="1.5">
+                          #comment ""
+                          #comment ""
+                          <rect x="19" y="21.25" width="24" height="3.5" rx="1.5">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "4 Weeks"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "The coming weeks"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      #text "\n            "
+                    #comment ""
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="day_list" aria-checked="false">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="8.5" y="3" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="15" y="3" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.5" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="8.5" y="10.5" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="15" y="10.5" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="18" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="8.5" y="18" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="15" y="18" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="25.5" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="8.5" y="25.5" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="15" y="25.5" width="4" height="3.5" rx="1" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="23" y="3" width="23" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="23" y="10.25" width="16" height="4.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="23" y="17.5" width="20" height="4.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="23" y="24.75" width="12" height="4.5" rx="2" opacity=".4">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "Day List"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "A small month and its days"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      #text "\n            "
+                    #comment ""
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  <span class="toolbar-range-text" role="status">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  <span class="layout-menu-surface" aria-hidden="true">
+                  #text "\n      "
+                  <span class="layout-menu-page" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                <span class="mode-measure" aria-hidden="true">
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="mode-control mode-button" data-form="full">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Full Month"
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                      #text "\n    "
+                      <path d="M7,10L12,15L17,10H7Z">
+                      #text "\n  "
+                    #comment "?"
+                  #comment ""
+                  #comment ""
+                  <span class="mode-control mode-button" data-form="brief">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Full Month"
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                      #text "\n    "
+                      <path d="M7,10L12,15L17,10H7Z">
+                      #text "\n  "
+                    #comment "?"
+                  #comment ""
+                  #comment ""
+                  <span class="mode-control mode-button" data-form="icon">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                      #text "\n    "
+                      <g fill="currentColor">
+                        #text "\n      "
+                        #comment "?lit$#$"
+                        #comment ""
+                        <rect x="2" y="3" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="6" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="3" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="6" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="3" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="6" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="3" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="6" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="3" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="6" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="10.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="10.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="10.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="10.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="10.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="13.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="18" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="21" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="18" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="21" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="18" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="21" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="18" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="21" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="18" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="21" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="25.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="25.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="11.25" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="25.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="20.5" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="25.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="29.75" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="25.5" width="7" height="2" rx="1">
+                        #comment ""
+                        #comment ""
+                        <rect x="39" y="28.5" width="7" height="2" rx="1" opacity=".4">
+                        #comment ""
+                        #text "\n    "
+                      #text "\n  "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                      #text "\n    "
+                      <path d="M7,10L12,15L17,10H7Z">
+                      #text "\n  "
+                    #comment "?"
+                  #comment ""
+                #text "\n  "
               #comment "?lit$#$"
               <div class="date-navigation" role="group" aria-labelledby="toolbar-range-text">
                 #text "\n    "
@@ -589,6 +1310,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n      "
                   #text "\n    "
                 #text "\n  "
+              #comment "?"
               #text "\n          "
               #comment "?lit$#$"
               #text "\n        "
@@ -1695,7 +2417,7 @@ todos: policy and lock: dom 1, activity 1
     #shadow-root
       #adopted 6807 71678ef25d0bc473
       #adopted 1617 1289ff5a29fb5f1c
-      #adopted 197917 d280616c49356422
+      #adopted 200554 c6cc39f621fceba1
       #adopted 4014 e7254b92a0ac6805
       #adopted 17480 d818a60ac6fa884b
       #comment ""
@@ -2124,7 +2846,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 197917 d280616c49356422
+      #adopted 200554 c6cc39f621fceba1
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "

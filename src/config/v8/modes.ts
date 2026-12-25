@@ -38,8 +38,6 @@ export interface ModeRow {
   readonly pictogram: ReadonlyArray<PictogramRect>;
   /** The same with a lane for each person. */
   readonly lanes?: ReadonlyArray<PictogramRect>;
-  /** Whether only a card that opens in it offers it. */
-  readonly whereOpened?: true;
 }
 
 const DAYS = { name: 'days', fewer: 'fewerDays', more: 'moreDays' } as const;
@@ -139,13 +137,27 @@ export const MODES = {
     line: 'lineWeeks',
     counted: 'modeWeekCount',
     count: { words: WEEKS, least: 1, most: 6 },
-    whereOpened: true,
     // Two tall weeks, their titles running across the days.
     pictogram: [
       ['2', '3', '44', '12', '2', '.4'],
       ['2', '17', '44', '12', '2', '.4'],
       ['5', '7.25', '23', '3.5', '1.5'],
       ['19', '21.25', '24', '3.5', '1.5'],
+    ],
+  },
+  day_list: {
+    layout: 'month',
+    name: 'modeDayList',
+    line: 'lineDayList',
+    // A small month's days, beside the rows of one of them.
+    pictogram: [
+      ...[3, 10.5, 18, 25.5].flatMap((y) =>
+        [2, 8.5, 15].map((x): PictogramRect => [`${x}`, `${y}`, '4', '3.5', '1', '.4']),
+      ),
+      ['23', '3', '23', '4.5', '2'],
+      ['23', '10.25', '16', '4.5', '2', '.4'],
+      ['23', '17.5', '20', '4.5', '2', '.4'],
+      ['23', '24.75', '12', '4.5', '2', '.4'],
     ],
   },
 } as const satisfies Partial<Record<Mode, ModeRow>>;
@@ -171,28 +183,24 @@ export const LAYOUT_OF: Readonly<
 
 /**
  * The modes a card offers viewers in a layout: those its `modes` leaves, less what nothing draws
- * yet and what only a card opening in it offers.
+ * yet.
  *
  * @param config - A configuration in v8's shape
  * @param layout - The layout
  * @returns The modes, in the menu's order
  */
 export function offeredModes(config: Raw, layout: Layout): ReadonlyArray<PickableMode> {
-  const { opens, offered } = layoutModes(config, layout);
+  const { offered } = layoutModes(config, layout);
   return PICKABLE.filter((mode) => {
     const row = modeRow(mode);
     return (
-      row.layout === layout &&
-      offered.includes(mode) &&
-      viewOf({ layout, mode }) !== undefined &&
-      (!row.whereOpened || opens === mode)
+      row.layout === layout && offered.includes(mode) && viewOf({ layout, mode }) !== undefined
     );
   });
 }
 
 /**
- * The mode a layout opens in, as far as something draws it: a Summary opens as the List, and a Day
- * List as the month it is drawn in.
+ * The mode a layout opens in, as far as something draws it: a Summary opens as the List.
  *
  * @param config - A configuration in v8's shape
  * @param layout - The layout

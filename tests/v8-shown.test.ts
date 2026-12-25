@@ -46,15 +46,15 @@ describe('the table of modes', () => {
       en[row.name as keyof typeof en],
       en[row.line as keyof typeof en],
       row.count && [row.count.least, row.count.most],
-      row.whereOpened ?? false,
     ]);
     expect(table).toEqual([
-      ['list', 'agenda', 'List', 'Events in order', undefined, false],
-      ['day_cards', 'agenda', 'Day Cards', 'A column per day', [1, undefined], false],
-      ['day', 'time_grid', 'Day', 'One day, hour by hour', undefined, false],
-      ['days', 'time_grid', 'Several Days', 'Days side by side', [2, undefined], false],
-      ['full_month', 'month', 'Full Month', 'The whole month', undefined, false],
-      ['weeks', 'month', 'Weeks', 'The coming weeks', [1, 6], true],
+      ['list', 'agenda', 'List', 'Events in order', undefined],
+      ['day_cards', 'agenda', 'Day Cards', 'A column per day', [1, undefined]],
+      ['day', 'time_grid', 'Day', 'One day, hour by hour', undefined],
+      ['days', 'time_grid', 'Several Days', 'Days side by side', [2, undefined]],
+      ['full_month', 'month', 'Full Month', 'The whole month', undefined],
+      ['weeks', 'month', 'Weeks', 'The coming weeks', [1, 6]],
+      ['day_list', 'month', 'Day List', 'A small month and its days', undefined],
     ]);
   });
 
@@ -65,9 +65,11 @@ describe('the table of modes', () => {
     expect(new Set(drawn).size).toBe(drawn.length);
   });
 
-  it('offers weeks only on a card set to them, and nothing nobody draws yet', () => {
-    expect(offeredModes({}, 'month')).toEqual(['full_month']);
-    expect(offeredModes({ month: { mode: 'weeks' } }, 'month')).toEqual(['full_month', 'weeks']);
+  it('offers what the author leaves, and nothing nobody draws yet', () => {
+    expect(offeredModes({}, 'month')).toEqual(['full_month', 'weeks', 'day_list']);
+    expect(offeredModes({ month: { mode: 'weeks', modes: ['weeks'] } }, 'month')).toEqual([
+      'weeks',
+    ]);
     expect(offeredModes({}, 'agenda')).toEqual(['list', 'day_cards']);
     expect(offeredModes({ year: { mode: 'planner' } }, 'year')).toEqual([]);
     expect(offeredModes({ time_grid: { modes: ['day'] } }, 'time_grid')).toContain('day');
@@ -75,7 +77,7 @@ describe('the table of modes', () => {
 
   it('opens a layout in a mode something draws', () => {
     expect(openingMode({ agenda: { mode: 'summary' } }, 'agenda')).toBe('list');
-    expect(openingMode({ month: { mode: 'day_list' } }, 'month')).toBe('full_month');
+    expect(openingMode({ month: { mode: 'day_list' } }, 'month')).toBe('day_list');
     expect(openingMode({}, 'year')).toBeUndefined();
     expect(LAYOUT_OF.column).toEqual({ layout: 'agenda', mode: 'day_cards' });
   });

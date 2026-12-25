@@ -309,7 +309,7 @@ toolbar:
 | ---------- | ------------------------------------------------------------------------------------------- |
 | **Agenda** | **List**, events in order, or **Day Cards**, a column per day                               |
 | **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile |
-| **Month**  | On a card that starts Month at a week: **Full Month** or **Weeks**                          |
+| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days    |
 
 Below the modes, a line sets how many days or weeks are drawn:
 
@@ -324,9 +324,10 @@ does a change to the card's configuration.
 
 ::: details More About Modes
 
-- **The button is there only where there is something to choose.** Month has none unless the card
-  starts it at a week, and neither has a card too narrow for a second mode. A mode that needs a
-  wider card is left out of the menu, whose last line names it; a pick waits until there is room.
+- **The button is there only where there is something to choose.** A card too narrow for a second
+  mode has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
+  is set to Weeks, whose number it then holds. A mode that needs a wider or a taller card is left out
+  of the menu, whose last line names it; a pick waits until there is room.
 - **Your place comes along.** Day opens the day in view, today where the card is at home, and the
   menu names it before you press.
 - **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes have room.
@@ -335,8 +336,8 @@ does a change to the card's configuration.
   a pictogram of the mode.
 - **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's
   `min_days_to_show` where it is set.
-- **Changing the mode loads nothing.** Asking for more days than the card is set to loads the ones
-  it does not have yet.
+- **Changing the mode rarely loads anything.** Weeks loads the ones past the month, and asking for
+  more days than the card is set to loads the ones it does not have yet.
 - **While the dashboard is edited** the button shows the card's own mode and opens nothing.
 
 :::
