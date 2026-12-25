@@ -741,7 +741,7 @@ Three things make the split work, and each constrains new tests:
   or more on every run, measured the way the table is: from a file's start to its end.
 - **A job cannot end before its longest file, and a file's tests run one after another.** So
   a corpus walk too long for one job's share runs in files of its own:
-  `editor-warm-up-corpus-<n>.test.ts` (nine), `editor-reachability-<n>.test.ts` (three),
+  `editor-warm-up-corpus-<n>.test.ts` (twelve), `editor-reachability-<n>.test.ts` (three),
   `editor-field-index-walk-<n>.test.ts` and `editor-field-index-lift-<n>.test.ts` (five each,
   one per workspace, since a check of each needs a workspace whole), identical files that read
   their shard from their own name (`tests/helpers/file-shards.ts`). A width sweep splits the

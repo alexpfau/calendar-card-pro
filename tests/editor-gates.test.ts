@@ -857,11 +857,23 @@ const offeredSweep = once(() => {
   return { ...into, notOffered };
 });
 
-/** From every opened state, each legal value of the options behind each condition. */
-const legalSweep = once(() => {
+/** Something worked out once for each workspace, so that a test holds one workspace's share. */
+function inWorkspace<T>(
+  work: (workspace: EditorWorkspace) => T,
+): (workspace: EditorWorkspace) => T {
+  const known = new Map<EditorWorkspace, T>();
+  return (workspace) => {
+    if (!known.has(workspace)) known.set(workspace, work(workspace));
+    return known.get(workspace)!;
+  };
+}
+
+/** From every opened state of a workspace, each legal value of the options behind each condition. */
+const legalSweep = inWorkspace((workspace) => {
   const into = { failures: [] as string[], absent: new Set<FieldId>(), holding: 0, closing: 0 };
   let combinations = 0;
   for (const opening of replays()) {
+    if (opening.workspace !== workspace) continue;
     if (opening.config === undefined || opening.here.length === 0) continue;
     for (const prereq of conditionsOf(opening.gate, opening.branch)) {
       for (const combo of legalCombinations(prereq.field)) {
@@ -892,28 +904,25 @@ const beyondFresh = once(() => {
 });
 
 /**
- * Sets every control on a fresh card to every other value it offers, one at a time, and records
- * each field the change withholds.
+ * Sets every control on a fresh card to every other value it offers in a workspace, one at a time,
+ * and records each field the change withholds.
  */
-const freshChanges = once(() => {
+const freshChanges = inWorkspace((workspace) => {
   const withheld: Array<{ at: string; control: FieldId; value: unknown; id: FieldId }> = [];
   let changes = 0;
-  for (const workspace of WORKSPACES) {
-    for (const display of VIEWS) {
-      const fresh = freshConfig(display);
-      const shown = presentFields(fresh, workspace);
-      const data = formData(fresh, workspace);
-      for (const [control, field] of shown) {
-        for (const value of domainOf(field.node) ?? []) {
-          if (deepEqual(value, fieldValue(data, control))) continue;
-          const edited = applyFieldEdit(fresh, workspace, control, value);
-          if (edited === undefined) continue;
-          changes += 1;
-          const after = presentFields(edited, workspace);
-          for (const id of shown.keys()) {
-            if (!after.has(id))
-              withheld.push({ at: `${workspace}/${display}`, control, value, id });
-          }
+  for (const display of VIEWS) {
+    const fresh = freshConfig(display);
+    const shown = presentFields(fresh, workspace);
+    const data = formData(fresh, workspace);
+    for (const [control, field] of shown) {
+      for (const value of domainOf(field.node) ?? []) {
+        if (deepEqual(value, fieldValue(data, control))) continue;
+        const edited = applyFieldEdit(fresh, workspace, control, value);
+        if (edited === undefined) continue;
+        changes += 1;
+        const after = presentFields(edited, workspace);
+        for (const id of shown.keys()) {
+          if (!after.has(id)) withheld.push({ at: `${workspace}/${display}`, control, value, id });
         }
       }
     }
@@ -1151,7 +1160,7 @@ describe('the gate table against the builders', () => {
     // Under a second alone; the limit is set for a loaded machine rather than for a hang.
   }, 30_000);
 
-  it('reads every legal value of the options behind each condition as the builders do', () => {
+  it('knows the legal values of every option behind a condition', () => {
     // A control offers fewer values than its option holds: Show Countdown is a switch, and
     // `show_countdown: once_per_day` reaches its form as that word.
     const unread = ALL_GATES.flatMap(([, gate]) =>
@@ -1160,17 +1169,23 @@ describe('the gate table against the builders', () => {
       ),
     );
     expect(unread).toEqual([]);
+  });
 
-    const { failures, holding, closing, combinations } = legalSweep();
-    console.info(
-      `Legal values: ${combinations} written as YAML would hold them; ${closing} closed and ` +
-        `${holding} kept open, field by field.`,
-    );
-    expect(failures).toEqual([]);
-    expect(closing).toBeGreaterThan(0);
-    expect(holding).toBeGreaterThan(0);
-    // Under a second alone; the limit is set for a loaded machine rather than for a hang.
-  }, 30_000);
+  it.each(WORKSPACES)(
+    'reads each of them as the builders do, in %s',
+    (workspace) => {
+      const { failures, holding, closing, combinations } = legalSweep(workspace);
+      console.info(
+        `Legal values in ${workspace}: ${combinations} written as YAML would hold them; ${closing} closed and ` +
+          `${holding} kept open, field by field.`,
+      );
+      expect(failures).toEqual([]);
+      expect(closing).toBeGreaterThan(0);
+      expect(holding).toBeGreaterThan(0);
+      // Under a second alone; the limit is set for a loaded machine rather than for a hang.
+    },
+    30_000,
+  );
 
   it('needs routed edits: a raw top-level value cannot open Grid’s location fields', () => {
     // Grid defaults Show Location off in its own block, and a layout's default outranks the top
@@ -1789,39 +1804,43 @@ describe('the universe against the gate table', () => {
     }
   });
 
-  it('explains every field a single change on a fresh card withholds', () => {
-    // Walks the builders' own controls, not the table, so a gate deleted from the table is
-    // noticed even where its fields are present on every fresh card.
-    const { changes, withheld } = freshChanges();
-    console.info(
-      `Fresh-card changes: ${changes} single edits, ${withheld.length} fields withheld.`,
-    );
-    const unexplained = withheld.filter(
-      ({ control, id }) =>
-        !ALL_GATES.some(
-          ([, gate]) =>
-            gate.fields.includes(id) &&
-            [...gate.requires, ...(gate.anyOf ?? []).flat()].some(
-              (prereq) => prereq.field === control,
-            ),
+  it.each(WORKSPACES)(
+    'explains every field a change on a fresh card withholds, in %s',
+    (workspace) => {
+      // Walks the builders' own controls, not the table, so a gate deleted from the table is
+      // noticed even where its fields are present on every fresh card.
+      const { changes, withheld } = freshChanges(workspace);
+      console.info(
+        `Fresh-card changes in ${workspace}: ${changes} single edits, ${withheld.length} fields withheld.`,
+      );
+      const unexplained = withheld.filter(
+        ({ control, id }) =>
+          !ALL_GATES.some(
+            ([, gate]) =>
+              gate.fields.includes(id) &&
+              [...gate.requires, ...(gate.anyOf ?? []).flat()].some(
+                (prereq) => prereq.field === control,
+              ),
+          ),
+      );
+      expect(
+        unexplained.map(
+          ({ at, control, value, id }) =>
+            `${at}: ${control} = ${JSON.stringify(value)} withholds ${id}`,
         ),
-    );
-    expect(
-      unexplained.map(
-        ({ at, control, value, id }) =>
-          `${at}: ${control} = ${JSON.stringify(value)} withholds ${id}`,
-      ),
-    ).toEqual([]);
-    expect(withheld.length).toBeGreaterThan(0);
-    // Under a second alone; the limit is set for a loaded machine rather than for a hang.
-  }, 30_000);
+      ).toEqual([]);
+      expect(withheld.length).toBeGreaterThan(0);
+      // Under a second alone; the limit is set for a loaded machine rather than for a hang.
+    },
+    30_000,
+  );
 
   it('withholds every gated field somewhere, and offers it somewhere', () => {
     const absent = new Set([
       ...offeredSweep().absent,
-      ...legalSweep().absent,
+      ...WORKSPACES.flatMap((workspace) => [...legalSweep(workspace).absent]),
       ...beyondFresh().map(({ id }) => id),
-      ...freshChanges().withheld.map(({ id }) => id),
+      ...WORKSPACES.flatMap((workspace) => freshChanges(workspace).withheld.map(({ id }) => id)),
     ]);
     const fields = ALL_GATES.flatMap(([, gate]) => gate.fields);
     expect(fields.filter((id) => !PLACED.includes(id))).toEqual([]);

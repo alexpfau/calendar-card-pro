@@ -175,6 +175,9 @@ function candidateValues(node: SelectorSchema, current: unknown): unknown[] {
   );
 }
 
+/** How many tests a workspace's states are split across. */
+const LIFT_PARTS = 3;
+
 /**
  * The lift in the workspace a file's name gives (`liftWorkspace`).
  *
@@ -184,142 +187,156 @@ export function liftShard(url: string): void {
   const workspace = liftWorkspace(shardOf(url, LIFT_PREFIX, LIFT_SHARDS));
 
   describe(`a lifted field routes as it does from its panel, in ${workspace}`, () => {
-    it('writes the same from its one-field form in every corpus state', () => {
-      let writes = 0;
-      let heldEdits = 0;
-      let controlCompared = 0;
-      let controlDiffer = 0;
-      let unwritten = 0;
-      let serialized = 0;
-      let turn = 0;
-      const differ: string[] = [];
-      /** Edits that changed the configuration, by workspace and field. */
-      const written = new Map<string, number>();
-      /** Fields shown to change what is stored, by workspace. */
-      const stores = new Set<string>();
-      /** Edits held as pending text and written nowhere, by workspace and field. */
-      const held = new Map<string, number>();
-      /** Nested fields whose control has run, by workspace. */
-      const controlled = new Set<string>();
-      const same = (
-        config: Types.Config,
-        a: ReturnType<typeof Routing.applyWorkspaceChange>,
-        b: ReturnType<typeof Routing.applyWorkspaceChange>,
-      ): boolean => {
-        const authored = config as unknown as Record<string, unknown>;
-        return (
-          deepEqual(a.pending, b.pending) &&
-          (deepEqual(a.config, b.config) ||
-            deepEqual(
-              toStoredConfig(a.config, new Set(), authored),
-              toStoredConfig(b.config, new Set(), authored),
-            ))
-        );
-      };
+    // Tallied over every part, and read once the last has run.
+    let writes = 0;
+    let heldEdits = 0;
+    let controlCompared = 0;
+    let controlDiffer = 0;
+    let unwritten = 0;
+    let serialized = 0;
+    let turn = 0;
+    const differ: string[] = [];
+    /** Edits that changed the configuration, by workspace and field. */
+    const written = new Map<string, number>();
+    /** Fields shown to change what is stored, by workspace. */
+    const stores = new Set<string>();
+    /** Edits held as pending text and written nowhere, by workspace and field. */
+    const held = new Map<string, number>();
+    /** Nested fields whose control has run, by workspace. */
+    const controlled = new Set<string>();
+    const same = (
+      config: Types.Config,
+      a: ReturnType<typeof Routing.applyWorkspaceChange>,
+      b: ReturnType<typeof Routing.applyWorkspaceChange>,
+    ): boolean => {
+      const authored = config as unknown as Record<string, unknown>;
+      return (
+        deepEqual(a.pending, b.pending) &&
+        (deepEqual(a.config, b.config) ||
+          deepEqual(
+            toStoredConfig(a.config, new Set(), authored),
+            toStoredConfig(b.config, new Set(), authored),
+          ))
+      );
+    };
 
-      const states = distinctStates(workspace);
-      for (const state of states) {
-        const { config } = state;
-        const ctx = schemaCtx(config, workspace, 'en');
-        const index = buildFieldIndex(ctx).fields;
-        const data = Routing.workspaceFormData(config, workspace, {});
-        const authored = config as unknown as Record<string, unknown>;
-        let before: Record<string, unknown> | undefined;
-        for (const panel of PANELS) {
-          const built = Filter.withholdInertFields(panel.build(ctx), workspace);
-          for (const { node, dataPath } of walkSchema(built)) {
-            if (!('selector' in node)) continue;
-            const id = fieldId(panel.id, dataPath, node.name);
-            const key = `${workspace} ${id}`;
-            const ruled = 'text' in node.selector && node.name in RULED_TEXT;
-            written.set(key, written.get(key) ?? 0);
-            if (ruled) held.set(key, held.get(key) ?? 0);
-            let current: unknown = data;
-            for (const part of [...dataPath, node.name]) {
-              current = (current as Record<string, unknown> | undefined)?.[part];
-            }
-
-            // An edit normalized back to the value it replaced writes nothing from either form, so
-            // two no-ops would compare equal however the lift had gone, and text held while it is
-            // typed writes nothing either. Each state starts one candidate further on; the first
-            // edit that changes the configuration is compared, and for a field with a rule of its
-            // own the first that is only held as well, each counted apart. Both results start from
-            // the same configuration and share every part an edit did not reach, so comparing
-            // them stops at each shared part.
-            const candidates = candidateValues(node, current);
-            const start = candidates.length > 0 ? turn++ % candidates.length : 0;
-            let wrote = false;
-            let kept = false;
-            for (
-              let step = 0;
-              step < candidates.length && !(wrote && (kept || !ruled));
-              step += 1
-            ) {
-              const value = candidates[(start + step) % candidates.length];
-              const incoming = withValue(data, dataPath, node.name, value);
-              const wide = Routing.applyWorkspaceChange(
-                config,
-                { workspace, schema: built, data },
-                incoming,
-                {},
-              );
-              const outcome = !deepEqual(wide.config, config)
-                ? 'written'
-                : deepEqual(wide.pending, {})
-                  ? 'nothing'
-                  : 'held';
-              if (outcome === 'nothing' || (outcome === 'written' ? wrote : kept)) continue;
-              if (outcome === 'written') {
-                wrote = true;
-                writes += 1;
-                written.set(key, written.get(key)! + 1);
-                // That some write of the field changes what is stored, as YAML would hold it, is
-                // checked exactly, by serializing both, until one does in this workspace.
-                if (!stores.has(key)) {
-                  before ??= toStoredConfig(config, new Set(), authored);
-                  serialized += 1;
-                  const after = toStoredConfig(wide.config, new Set(), authored);
-                  if (!deepEqual(after, before)) stores.add(key);
-                }
-              } else {
-                kept = true;
-                heldEdits += 1;
-                held.set(key, (held.get(key) ?? 0) + 1);
+    const states = distinctStates(workspace);
+    // In parts, one after another, so that no test comes near its limit on CI's slower runner.
+    const part = Math.ceil(states.length / LIFT_PARTS);
+    it.each(Array.from({ length: LIFT_PARTS }, (_, at) => at + 1))(
+      `writes the same from its one-field form in every corpus state, part %i of ${LIFT_PARTS}`,
+      (nth) => {
+        const taken = states.slice((nth - 1) * part, nth * part);
+        expect(taken.length, 'a part that takes no state proves nothing').toBeGreaterThan(0);
+        const before = differ.length;
+        for (const state of taken) {
+          const { config } = state;
+          const ctx = schemaCtx(config, workspace, 'en');
+          const index = buildFieldIndex(ctx).fields;
+          const data = Routing.workspaceFormData(config, workspace, {});
+          const authored = config as unknown as Record<string, unknown>;
+          let stored: Record<string, unknown> | undefined;
+          for (const panel of PANELS) {
+            const built = Filter.withholdInertFields(panel.build(ctx), workspace);
+            for (const { node, dataPath } of walkSchema(built)) {
+              if (!('selector' in node)) continue;
+              const id = fieldId(panel.id, dataPath, node.name);
+              const key = `${workspace} ${id}`;
+              const ruled = 'text' in node.selector && node.name in RULED_TEXT;
+              written.set(key, written.get(key) ?? 0);
+              if (ruled) held.set(key, held.get(key) ?? 0);
+              let current: unknown = data;
+              for (const part of [...dataPath, node.name]) {
+                current = (current as Record<string, unknown> | undefined)?.[part];
               }
 
-              const field = index.get(id)!;
-              expect(field.dataPath).toEqual(dataPath);
-              const one = Routing.applyWorkspaceChange(
-                config,
-                { workspace, schema: field.lifted, data },
-                incoming,
-                {},
-              );
-              if (!same(config, wide, one)) {
-                differ.push(
-                  `${workspace} ${state.gate ?? 'fresh'} ${id} = ${JSON.stringify(value)}`,
-                );
-              }
-
-              // The control, once per nested field and workspace: the node alone, without the grids
-              // that carry its data path, which must write somewhere else.
-              if (dataPath.length > 0 && !controlled.has(key)) {
-                controlled.add(key);
-                const bare = Routing.applyWorkspaceChange(
+              // An edit normalized back to the value it replaced writes nothing from either form, so
+              // two no-ops would compare equal however the lift had gone, and text held while it is
+              // typed writes nothing either. Each state starts one candidate further on; the first
+              // edit that changes the configuration is compared, and for a field with a rule of its
+              // own the first that is only held as well, each counted apart. Both results start from
+              // the same configuration and share every part an edit did not reach, so comparing
+              // them stops at each shared part.
+              const candidates = candidateValues(node, current);
+              const start = candidates.length > 0 ? turn++ % candidates.length : 0;
+              let wrote = false;
+              let kept = false;
+              for (
+                let step = 0;
+                step < candidates.length && !(wrote && (kept || !ruled));
+                step += 1
+              ) {
+                const value = candidates[(start + step) % candidates.length];
+                const incoming = withValue(data, dataPath, node.name, value);
+                const wide = Routing.applyWorkspaceChange(
                   config,
-                  { workspace, schema: [node], data },
+                  { workspace, schema: built, data },
                   incoming,
                   {},
                 );
-                controlCompared += 1;
-                if (!same(config, wide, bare)) controlDiffer += 1;
+                const outcome = !deepEqual(wide.config, config)
+                  ? 'written'
+                  : deepEqual(wide.pending, {})
+                    ? 'nothing'
+                    : 'held';
+                if (outcome === 'nothing' || (outcome === 'written' ? wrote : kept)) continue;
+                if (outcome === 'written') {
+                  wrote = true;
+                  writes += 1;
+                  written.set(key, written.get(key)! + 1);
+                  // That some write of the field changes what is stored, as YAML would hold it, is
+                  // checked exactly, by serializing both, until one does in this workspace.
+                  if (!stores.has(key)) {
+                    stored ??= toStoredConfig(config, new Set(), authored);
+                    serialized += 1;
+                    const after = toStoredConfig(wide.config, new Set(), authored);
+                    if (!deepEqual(after, stored)) stores.add(key);
+                  }
+                } else {
+                  kept = true;
+                  heldEdits += 1;
+                  held.set(key, (held.get(key) ?? 0) + 1);
+                }
+
+                const field = index.get(id)!;
+                expect(field.dataPath).toEqual(dataPath);
+                const one = Routing.applyWorkspaceChange(
+                  config,
+                  { workspace, schema: field.lifted, data },
+                  incoming,
+                  {},
+                );
+                if (!same(config, wide, one)) {
+                  differ.push(
+                    `${workspace} ${state.gate ?? 'fresh'} ${id} = ${JSON.stringify(value)}`,
+                  );
+                }
+
+                // The control, once per nested field and workspace: the node alone, without the grids
+                // that carry its data path, which must write somewhere else.
+                if (dataPath.length > 0 && !controlled.has(key)) {
+                  controlled.add(key);
+                  const bare = Routing.applyWorkspaceChange(
+                    config,
+                    { workspace, schema: [node], data },
+                    incoming,
+                    {},
+                  );
+                  controlCompared += 1;
+                  if (!same(config, wide, bare)) controlDiffer += 1;
+                }
               }
+              if (!wrote) unwritten += 1;
             }
-            if (!wrote) unwritten += 1;
           }
         }
-      }
 
+        expect(differ.slice(before)).toEqual([]);
+      },
+      60_000,
+    );
+
+    it('tried every field there, and compared writes that say something', () => {
       // Every card field of the workspace's universe, and nothing else, was tried there.
       const universe = [...universeIndex('en', workspace).fields.keys()]
         .filter((id) => parseFieldId(id).scope !== 'calendar')
@@ -345,8 +362,6 @@ export function liftShard(url: string): void {
       expect(differ).toEqual([]);
       expect(writes).toBeGreaterThan(MIN_WRITES);
       expect(controlDiffer).toBeGreaterThan(0);
-      // Tens of thousands of routed writes, a few seconds alone; the limit is set for a loaded
-      // machine rather than for a hang.
-    }, 60_000);
+    });
   });
 }
