@@ -357,7 +357,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events" aria-owns="month-item-2026-06-16-0 month-item-2026-06-16-more">
+      <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events" aria-owns="month-item-2026-06-16-0 month-item-2026-06-16-1 month-item-2026-06-16-more">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-16" style="grid-column: 2;">
         #text "\n      "
@@ -372,7 +372,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" aria-haspopup="dialog" class=" month-day today " style="grid-column: 3;" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-more" aria-current="date">
+      <div role="gridcell" aria-haspopup="dialog" class=" month-day today " style="grid-column: 3;" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-more" aria-current="date">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-17" style="grid-column: 3;">
         #text "\n      "
@@ -387,7 +387,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" aria-haspopup="dialog" class=" month-day tomorrow " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-more">
+      <div role="gridcell" aria-haspopup="dialog" class=" month-day tomorrow " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-more">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-18" style="grid-column: 4;">
         #text "\n      "
@@ -566,25 +566,118 @@
       #comment ""
       #comment ""
       #comment ""
-      <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-16-more" style="grid-column:2;grid-row:3;" aria-label="+3 more, Tuesday, June 16">
-        #text "\n    "
+      <div class="month-last" style="grid-column:2 / span 1;grid-row:3;">
+        #text "\n                  "
         #comment "?lit$#$"
-        #text "+3 more"
-        #text "\n  "
-      #comment ""
-      #comment ""
-      <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-17-more" style="grid-column:3;grid-row:3;" aria-label="+2 more, Wednesday, June 17">
         #text "\n    "
-        #comment "?lit$#$"
-        #text "+2 more"
+        <div class=" event month-line past-event event-interactive " style="grid-column:2;grid-row:3;--calendar-card-event-accent-bar-color:var(--red-color);" id="month-item-2026-06-16-1" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-16">
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="event-accent-bar">
+          #text "\n      "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Ben⁩, "
+          #comment "?lit$#$"
+          #comment "?"
+          #text "\n      "
+          <span class="month-line-title">
+            #comment "?lit$#$"
+            #text "School run"
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="month-line-time">
+            #comment "?lit$#$"
+            #text "8:00"
+          #text "\n    "
         #text "\n  "
+        #comment "?lit$#$"
+        <button class="month-more" type="button" tabindex="-1" data-ends="" id="month-item-2026-06-16-more" aria-label="+2 more, Tuesday, June 16, 2 of them ended">
+          #text "\n    "
+          #comment "?lit$#$"
+          <bdi dir="ltr">
+            #comment "?lit$#$"
+            #text "+2"
+          #text "\n  "
+        #text "\n                "
       #comment ""
       #comment ""
-      <button class="month-more" type="button" tabindex="-1" id="month-item-2026-06-18-more" style="grid-column: 4; grid-row: 3;" aria-label="+4 more, Thursday, June 18">
+      <div class="month-last" style="grid-column:3 / span 1;grid-row:3;">
+        #text "\n                  "
+        #comment "?lit$#$"
         #text "\n    "
-        #comment "?lit$#$"
-        #text "+4 more"
+        <div class=" event month-line event-interactive " style="grid-column:3;grid-row:3;--calendar-card-event-accent-bar-color:var(--primary-color, #03a9f4);" id="month-item-2026-06-17-1" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="event-accent-bar">
+          #text "\n      "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Anna⁩, "
+          #comment "?lit$#$"
+          #comment "?"
+          #text "\n      "
+          <span class="month-line-title">
+            #comment "?lit$#$"
+            #text "Dentist"
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="month-line-time">
+            #comment "?lit$#$"
+            #text "15:00"
+          #text "\n    "
         #text "\n  "
+        #comment "?lit$#$"
+        <button class="month-more" type="button" tabindex="-1" data-ends="" id="month-item-2026-06-17-more" aria-label="+1 more, Wednesday, June 17">
+          #text "\n    "
+          #comment "?lit$#$"
+          <bdi dir="ltr">
+            #comment "?lit$#$"
+            #text "+1"
+          #text "\n  "
+        #text "\n                "
+      #comment ""
+      #comment ""
+      <div class="month-last" style="grid-column:4 / span 1;grid-row:3;">
+        #text "\n                  "
+        #comment "?lit$#$"
+        #text "\n    "
+        <div class=" event month-line event-interactive " style="grid-column:4;grid-row:3;--calendar-card-event-accent-bar-color:var(--primary-color, #03a9f4);" id="month-item-2026-06-18-1" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="event-accent-bar">
+          #text "\n      "
+          #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Anna⁩, "
+          #comment "?lit$#$"
+          #comment "?"
+          #text "\n      "
+          <span class="month-line-title">
+            #comment "?lit$#$"
+            #text "Lunch with David"
+          #text "\n      "
+          #comment "?lit$#$"
+          <span class="month-line-time">
+            #comment "?lit$#$"
+            #text "12:00"
+          #text "\n    "
+        #text "\n  "
+        #comment "?lit$#$"
+        <button class="month-more" type="button" tabindex="-1" data-ends="" id="month-item-2026-06-18-more" aria-label="+3 more, Thursday, June 18">
+          #text "\n    "
+          #comment "?lit$#$"
+          <bdi dir="ltr">
+            #comment "?lit$#$"
+            #text "+3"
+          #text "\n  "
+        #text "\n                "
       #comment ""
       #comment ""
       #comment ""

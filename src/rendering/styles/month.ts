@@ -405,10 +405,12 @@ export const monthStyles: CSSResult = css`
      on every tile. Set on the tile alone, so what reads the wash and the ink from ha-card, the
      week-number pill and the week separators, keeps the list's tile.
 
-     Its corners are the narrow tile's too, short of a pill. With a squircle they are that tile's
-     own 0.6em, 9.6px at the month's 16px dates, half this tile's height. A plain corner of 0.6em
-     would round its ends into a pill, so without one it takes 0.41em, the narrow tile's 34% of
-     its side, of this tile's height. The list's tile keeps 0.27em and 0.456em. */
+     It, and the mark of a day picked in the heading, is a square of 1.5em, 24px at the month's
+     16px dates: taller than the date line's 1.2em strut, and hanging over it by as much above as
+     below, so the date line, the lines under it and the probe that stands for them stay where they
+     are. Between a day's rule and its first line there are 28px, which leave 2px on either side. Its
+     corners are the narrow tile's, 0.6em with a squircle and 34% of its side without one. The list's
+     tile keeps 0.27em and 0.456em. */
   .month-container:not(.month-narrow) .month-date > .day.today-tile {
     background: var(--calendar-card-today-indicator-color);
     font-weight: 600;
@@ -417,7 +419,11 @@ export const monthStyles: CSSResult = css`
 
   .month-container:not(.month-narrow) .month-date > .day.today-tile,
   .month-date > .day.month-picked {
-    border-radius: 0.41em;
+    flex: none;
+    width: 1.5em;
+    height: 1.5em;
+    margin-block: -0.15em;
+    border-radius: 0.51em;
   }
 
   @supports (corner-shape: squircle) {
@@ -429,8 +435,8 @@ export const monthStyles: CSSResult = css`
 
   /* Days of the months either side of the one the header names. Their events stay as they are;
      only the date steps back, once: to 60%, as a past event does, where the default date ink still
-     reads 4.5:1 on Home Assistant's default light and dark cards (at 45% it read 3.0:1 and 3.7:1),
-     and stays below a weekend's secondary ink. A color or a past fade the card sets for the date
+     reads 4.5:1 on Home Assistant's default light and dark cards (at 45% it read 3.0:1 and 3.7:1).
+     A color or a past fade the card sets for the date
      still applies, under this one. */
   .month-day.other-month + .month-date {
     opacity: 0.6;
@@ -456,6 +462,20 @@ export const monthStyles: CSSResult = css`
     color: var(--calendar-card-week-number-color);
     opacity: 0.55;
     pointer-events: none;
+  }
+
+  /* A second calendar's date starts in the same corner, so it makes room for a week number there and
+     for today's overdue mark, and draws the widest of its forms that fits what is left. */
+  .month-week:has(> .month-week-number) > .month-date:nth-child(2) > .secondary-date,
+  .month-week:has(> .todo-month-mark) > .month-day.today + .month-date > .secondary-date {
+    margin-inline-start: 1.8em;
+  }
+
+  .month-week:has(> .month-week-number):has(> .todo-month-mark)
+    > .month-day.today:first-child
+    + .month-date
+    > .secondary-date {
+    margin-inline-start: 3.6em;
   }
 
   /* A bar is Grid's banner, set on a line: a line's padding and margin, so it is as tall as a line
@@ -688,6 +708,49 @@ export const monthStyles: CSSResult = css`
     cursor: pointer;
   }
 
+  /* A busy day's last line in a short grid (monthLastLines): its next item, and "+N" at the line's
+     inline end, which takes its room first, whatever its digits. Presses between the two are the
+     day's, as they are between lines. */
+  .month-last {
+    display: flex;
+    min-width: 0;
+    pointer-events: none;
+  }
+
+  .month-last > * {
+    pointer-events: auto;
+  }
+
+  .month-last > :is(.month-line, .month-bar) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .month-last > :is(.month-line, .month-bar):not(:last-child) {
+    margin-inline-end: 0;
+  }
+
+  /* "+N" ends where a line's time does. Its press reaches down through the room under the day's
+     last line, which the week clips, and never up over the line above. */
+  .month-more[data-ends] {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    min-width: 24px;
+    margin-inline: 0 3px;
+    padding-block: 0;
+    padding-inline: 3px 5px;
+    overflow: visible;
+    font-weight: 500;
+    text-align: end;
+  }
+
+  .month-more[data-ends]::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -8px;
+  }
+
   @media (hover: hover) {
     .month-more:hover {
       background-color: ${EVENT_WASH_HOVER};
@@ -802,12 +865,68 @@ export const monthStyles: CSSResult = css`
   }
 
   .month-narrow.with-week-numbers > .month-weekdays,
-  .month-narrow.with-week-numbers > .month-week {
+  .month-narrow.with-week-numbers .month-week {
     grid-template-columns: var(--calendar-card-month-week-gutter) repeat(7, minmax(0, 1fr));
   }
 
   .month-narrow > .month-weekdays {
     padding-block-end: 4px;
+  }
+
+  /* A card too low for the day's list under its weeks (MonthNarrow.short): the weeks scroll under
+     their names, as many whole ones as fit, which the card writes as the box's cap, and come to
+     rest on one, clear of the fade. Where a line is left under them it says what a press does. */
+  .month-container.month-short {
+    grid-template-rows: auto auto;
+    border-block-end: none;
+  }
+
+  .month-short > .month-weekdays {
+    border-block-end: 1px solid var(--calendar-card-month-header-rule);
+  }
+
+  .month-weeks {
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    /* A bar beside the days would push them out of line with their names. */
+    scrollbar-width: none;
+    /* What the week before keeps (MONTH_WEEK_BEFORE), before the fade writes the whole room. */
+    scroll-padding-block-start: 16px;
+    scroll-snap-type: y proximity;
+  }
+
+  .month-weeks > .month-week {
+    scroll-snap-align: start;
+  }
+
+  .month-weeks > .month-week:first-child {
+    border-block-start-color: transparent;
+  }
+
+  /* In the room the weeks leave, or, where that is less than a line, nowhere: a line that does not
+     fit under the gap before it wraps into a second column, past the cut. */
+  .month-hint {
+    display: flex;
+    flex: 1 1 0;
+    flex-flow: column wrap;
+    align-content: flex-start;
+    min-height: 0;
+    overflow: hidden;
+    font-size: var(--calendar-card-font-size-time);
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+  }
+
+  .month-hint::before {
+    content: '';
+    height: 3px;
+  }
+
+  .month-hint::before,
+  .month-hint > span {
+    flex: none;
+    width: 100%;
   }
 
   .month-narrow .month-weekday {
@@ -821,7 +940,7 @@ export const monthStyles: CSSResult = css`
     color: var(--secondary-text-color);
   }
 
-  .month-narrow > .month-week {
+  .month-narrow .month-week {
     overflow: visible;
   }
 
@@ -875,31 +994,52 @@ export const monthStyles: CSSResult = css`
     justify-content: center;
   }
 
-  /* A month's 1st under start: week names its month (renderNarrowDay): the short month over the
-     number, both in the number's box, so the row keeps its height. Both are set smaller to fit:
-     the number here, from day_font_size, and the month inline, from month_font_size and capped
-     so it still fits beside the number (NARROW_FIRST_MONTH_CAP in month.ts). The month is at a
-     label's weight so it still reads at that size, and a long name widens the box, with the mark
-     or tile around it, rather than running past them. Each is a line of its own, on today's tile
-     too, which is a block where the browser trims its text. */
+  /* A month's 1st names its month (renderNarrowDay), as every 1st does on the wide form: "Jan 1",
+     in the language's order, on the number's line and in its size, in a box as wide as both. */
   .month-narrow .month-date > .day.month-first {
-    flex-direction: column;
+    flex: none;
     width: auto;
     min-width: 1.75em;
     padding-inline: 0.2em;
     line-height: 1;
+    white-space: pre;
   }
 
-  .month-narrow .month-date > .day.month-first > * {
+  .month-narrow .month-date-month {
+    font-size: inherit;
+  }
+
+  /* Where that is wider than its day, on a small phone or in a language whose months are longer,
+     the card stacks the two (fitNarrowFirsts): the short month alone over the number, both in the
+     number's box, so the row keeps its height. Both are set smaller to fit: the number here, from
+     day_font_size, and the month from month_font_size, capped so it still fits over the number
+     (NARROW_FIRST_MONTH_CAP in month.ts). The month is at a label's weight so it still reads at that
+     size. Each is a line of its own, on today's tile too, which is a block where the browser trims
+     its text. */
+  .month-narrow .month-date > .day.month-first > .month-first-over {
+    display: none;
+    font-size: var(--calendar-card-month-first-size);
+    font-weight: 600;
+  }
+
+  /* What of the name fits, which the card writes there. */
+  .month-first-over::before {
+    content: attr(data-drawn);
+  }
+
+  .month-narrow .month-date > .day.month-first[data-stacked] {
+    flex-direction: column;
+  }
+
+  .month-narrow .month-date > .day.month-first[data-stacked] > * {
     display: block;
   }
 
-  .month-narrow .month-date > .day.month-first > .month-date-month {
-    font-weight: 600;
-    white-space: nowrap;
+  .month-narrow .month-date > .day.month-first[data-stacked] > .month-date-month {
+    display: none;
   }
 
-  .month-narrow .month-date > .day.month-first > :last-child {
+  .month-narrow .month-date > .day.month-first[data-stacked] > .month-first-day {
     font-size: 0.875em;
   }
 
@@ -1094,8 +1234,18 @@ export const monthStyles: CSSResult = css`
 
   .month-day-list-header {
     flex: none;
-    padding-block: 2px 8px;
+    padding-block: 2px 7px;
     border-radius: 6px;
+  }
+
+  /* The rule under the day's name, across the list whatever stands beside the name, and the list's
+     own rather than its rows' box's, whose fade would take it along where the box scrolls. A
+     border, so forced colors keep it. */
+  .month-day-list::before {
+    content: '';
+    order: 1;
+    flex: none;
+    border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
   }
 
   /* An add button's ring, drawn 2px inside its box, and its hover wash keep 4px off the day's
@@ -1118,7 +1268,7 @@ export const monthStyles: CSSResult = css`
     content: '';
     position: absolute;
     z-index: -1;
-    inset: 0 0 4px;
+    inset: 0 0 3px;
     border-radius: inherit;
     background-color: var(--calendar-card-day-add-wash, transparent);
     pointer-events: none;
@@ -1195,7 +1345,7 @@ export const monthStyles: CSSResult = css`
   }
 
   .month-day-list-empty {
-    padding-block: 4px 8px;
+    padding-block: 8px;
     font-size: var(--calendar-card-font-size-event);
     line-height: 1.2;
     color: var(--secondary-text-color);
@@ -1208,6 +1358,7 @@ export const monthStyles: CSSResult = css`
      shows; see "Marks above and below the line". Each part of a row keeps to one line
      (MonthDay.monthRowsConfig), so a row is as tall here as staged. */
   .month-day-list-rows {
+    order: 2;
     flex: var(--calendar-card-month-list-flex, 1 1 0);
     min-height: 0;
     clip-path: inset(-1em -1em 0 -1em);

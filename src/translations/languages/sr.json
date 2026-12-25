@@ -73,6 +73,8 @@
   "datePickerPrevious": "Претходно",
   "datePickerNext": "Следеће",
   "datePickerCancel": "Откажи",
+  "tapDate": "Додирните датум да видите његове догађаје",
+  "endedCount": "од тога завршено: {count}",
   "moreAbove": "Још изнад",
   "moreBelow": "Још испод",
   "moreLeft": "Још лево",

@@ -35,6 +35,7 @@ import {
   VIEW_BLOCKS,
   appliesToView,
   isPinned,
+  monthPageDays,
   narrowFit,
   resolveCardSize,
   resolveColumnOption,
@@ -44,6 +45,7 @@ import {
   resolveMinDaysToShow,
   resolveMonthOption,
   resolveTimeGridOption,
+  smallMonthConfig,
 } from '../src/config/view';
 import { VIEWS } from '../src/config/views';
 
@@ -392,7 +394,8 @@ describe('the modes a view draws', () => {
       return [resolveMonthOption(merged, 'start'), resolveMonthOption(merged, 'weeks')];
     };
     expect(month({ mode: 'weeks', weeks: { count: 4 } })).toEqual(['week', 4]);
-    expect(month({ mode: 'weeks' })).toEqual(['week', 6]);
+    // Four where nobody wrote a count; an upgraded card carries the six it showed.
+    expect(month({ mode: 'weeks' })).toEqual(['week', 4]);
     // A count that waits is no start.
     expect(month({ weeks: { count: 4 } })[0]).toBe('month');
   });
@@ -465,6 +468,59 @@ describe('an option whose default is that nobody wrote it', () => {
     expect(sensitive.filter((key) => !emptyMeansNothing(key))).toEqual([]);
     // Most options say the same either way, and an empty line resets them.
     expect(emptyMeansNothing('event_font_size')).toBe(false);
+  });
+});
+
+describe('the small month a card draws where its mode doesn’t fit', () => {
+  const month = (block: Raw) =>
+    configure(toRuntime({ ...ANNA, config_version: 8, view: 'month', month: block })).merged;
+  const drawn = (block: Raw) =>
+    resolveEffectiveConfig(smallMonthConfig(month(block)), 'month') as unknown as Raw;
+  /** Options a small month reads, each with two values that are not its default. */
+  const LINES: Raw = {
+    show_month: false,
+    show_location: true,
+    event_font_size: '19px',
+    show_week_numbers: 'iso',
+    time_format: 12,
+    weather: { position: 'none' },
+    weekend_background_color: 'red',
+    today_background_color: 'blue',
+    narrow_card_height: '321px',
+  };
+
+  it('reads the Day List’s lines and not the mode’s, as a card set to the Day List', () => {
+    const elsewhere = { show_month: true, event_font_size: '30px', weather: { position: 'event' } };
+    for (const mode of ['full_month', 'weeks'] as const) {
+      const card = { mode, [mode]: elsewhere, day_list: LINES };
+      const own = drawn({ mode: 'day_list', day_list: LINES });
+      const { month: block, ...rest } = drawn(card);
+      const { month: asked, ...expected } = own;
+      expect(rest).toEqual(expected);
+      for (const key of Object.keys(LINES)) {
+        expect((block as Raw)[key], `${mode} ${key}`).toEqual((asked as Raw)[key]);
+      }
+      // Drawn in its mode, it reads the mode's.
+      expect(resolveEffectiveConfig(month(card), 'month').event_font_size).toBe('30px');
+      // A line of the mode's alone doesn't reach the small month, and one for Month does.
+      expect(drawn({ mode, [mode]: { event_font_size: '30px' } }).event_font_size).toBe(
+        DEFAULT_CONFIG.event_font_size,
+      );
+      expect(drawn({ mode, event_font_size: '22px' }).event_font_size).toBe('22px');
+    }
+  });
+
+  it('keeps the weeks of a card set to Weeks', () => {
+    const card = { mode: 'weeks', weeks: { count: 3 }, day_list: { show_month: false } };
+    expect(monthPageDays(smallMonthConfig(month(card)))).toBe(21);
+    expect(monthPageDays(smallMonthConfig(month({ ...card, mode: 'full_month' })))).toBe(42);
+  });
+
+  it('is the card’s own configuration where the two say the same', () => {
+    const plain = month({ show_month: false });
+    expect(smallMonthConfig(plain)).toBe(plain);
+    const small = month({ day_list: { show_month: false } });
+    expect(smallMonthConfig(small)).toBe(smallMonthConfig(small));
   });
 });
 

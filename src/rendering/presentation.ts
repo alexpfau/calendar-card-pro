@@ -756,8 +756,7 @@ export function buildEventPresentation(
   // between them or be caught by both. A day of a split event is asked about its event: its row
   // names the event's end or which of its days it is, which nothing else on the row says, so
   // `show_multiday_allday_time` governs every day of an all-day one, and neither key the days of
-  // a timed one, its all-day middle days included. Month's day lists name no day
-  // (`_dayOfEvent.row`); a day there reads "All day" alone, and `show_single_allday_time` has it.
+  // a timed one, its all-day middle days included.
   const dayRow = event._dayOfEvent?.row;
   const hiddenAllDay =
     dayRow !== undefined
