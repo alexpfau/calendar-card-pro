@@ -856,7 +856,6 @@ function nowNext(config: Types.Config) {
       next: at(2, 3),
       now: FROZEN_NOW,
       failed: [],
-      waits: false,
     },
     { config, language: 'en', eventsTappable: false, namesOne: false, more: () => undefined },
   );

@@ -49,6 +49,9 @@ type Level = (typeof LEVELS)[number];
 /** On a line while its snippets are measured, each as wide as what it says. */
 export const MEASURED = 'data-measured';
 
+/** How much closer than the line's gap "+N" follows today's mark: the to-do file's rule beside it. */
+const MARK_CLOSER = 4;
+
 /** On today's mark where the date above its items leaves it no room beside "+N". */
 export const ON_LINE = 'data-on-line';
 
@@ -517,7 +520,7 @@ export class SummaryController {
       // "3 ended" is longer than "+3", and leaves the items' line to the mark.
       const alone = elements.every((element) => element.hidden);
       const beside = this._besideDate(table, mark, line, lengths[at], alone ? width : undefined);
-      const end = beside && width > 0 ? `${width + this._gap}px` : '';
+      const end = beside && width > 0 ? `${width + this._gap - MARK_CLOSER}px` : '';
       if (mark.style.insetInlineEnd !== end) mark.style.insetInlineEnd = end;
       const onLine = this._stacked && !beside;
       if (mark.hasAttribute(ON_LINE) !== onLine) mark.toggleAttribute(ON_LINE, onLine);
