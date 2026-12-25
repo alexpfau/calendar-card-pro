@@ -81,6 +81,7 @@
   "datePickerNext": "Вперёд",
   "datePickerCancel": "Отмена",
   "tapDate": "Нажмите на дату, чтобы увидеть её события",
+  "endedCount": "из них завершено: {count}",
   "moreAbove": "Ещё выше",
   "moreBelow": "Ещё ниже",
   "moreLeft": "Ещё слева",

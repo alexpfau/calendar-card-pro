@@ -469,7 +469,7 @@ export class MonthController {
 
   /**
    * Brings the selected day's week into view on a low card: once per day selected, and again where
-   * the weeks' box has another height since and nobody has scrolled it.
+   * the weeks’ box is another one or has another height since.
    *
    * @param box - What scrolls them
    * @param weeks - Its weeks
@@ -478,15 +478,18 @@ export class MonthController {
     const selected = this.monthSelectedDay();
     const key = `${this._host.pageShown()} ${FormatUtils.getLocalDateKey(selected)}`;
     const height = box.clientHeight;
-    const shown = this._weekShown?.key === key ? this._weekShown : null;
-    if (shown && (shown.height === height || Math.abs(box.scrollTop - shown.top) > 1)) return;
+    const shown =
+      this._weekShown?.key === key && this._weekShown.box === box ? this._weekShown : null;
+    if (shown?.height === height) return;
     const start = this.monthRowsStart(this._host.pageShown());
     const row = weeks[Math.floor(FormatUtils.getCalendarDayDiff(start, selected) / 7)];
     if (!row) return;
     const top = row.offsetTop - weeks[0].offsetTop;
-    // From where the reader is on a press on the same page; else from the top, as WebKit can leave a
-    // box that has just begun to scroll at its end.
-    const from = !shown && this._weekShown?.box === box ? box.scrollTop : 0;
+    // From where the box is on a press on the same page; else from the top, as WebKit can leave a box
+    // that has just begun to scroll at its end. Once its height changed, from the top where nobody
+    // has scrolled it, since snapping moves it then.
+    const kept = shown ? Math.abs(box.scrollTop - shown.top) > 1 : this._weekShown?.box === box;
+    const from = kept ? box.scrollTop : 0;
     const inView = top >= from && top + row.offsetHeight <= from + height;
     // Else under what the week before keeps, as the weeks come to rest.
     const target = inView ? from : Math.max(0, top - MonthRender.MONTH_WEEK_BEFORE);
@@ -775,6 +778,16 @@ export class MonthController {
     this._holdMonthFocus();
     this._fullMonthFits = fits;
     this._host.requestUpdate();
+  }
+
+  /**
+   * Judges what depends on the card's height again as its box changes, which no update of the card
+   * tells: a tablet turned, a keyboard closed, a slot or a dialog made taller. Heard from the card's
+   * own resize observer, whatever form is drawn.
+   */
+  syncMonthHeights(): void {
+    this.syncMonthRoom();
+    this._syncShortSlot();
   }
 
   /** Lets go of what the height is read with, as the card leaves the page. */

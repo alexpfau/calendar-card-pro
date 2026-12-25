@@ -1318,11 +1318,10 @@ describe('every piece of text is sized by its own option', () => {
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
       // The month named on a month's first day, beside its number, in the month's size.
       'month-date-month in month-date': ['month_font_size'],
-      // The same in a small month, in the number's size on one line with it, or over it in a size of
-      // its own that `month_font_size` sets up to what fits (`fitNarrowFirsts`).
+      // The same in a small month, in the number's size on one line with it. Over it, the card
+      // writes what fits as generated text (`fitNarrowFirsts`), whose size `month-weeks.dst.test.ts` has.
       'month-date-month in day': ['day_font_size'],
       'month-first-day in day': ['day_font_size'],
-      'month-first-over in day': ['--calendar-card-month-first-size', 'day_font_size'],
       // Under a small month too low for a day's list, what a press on a date does.
       'span in month-hint': ['time_font_size'],
       // A month day's list: the day named as the weekday names are, in the form shown and in

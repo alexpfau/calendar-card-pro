@@ -73,6 +73,7 @@
   "datePickerNext": "次へ",
   "datePickerCancel": "キャンセル",
   "tapDate": "日付をタップすると予定が表示されます",
+  "endedCount": "うち終了{count}件",
   "moreAbove": "上に続きがあります",
   "moreBelow": "下に続きがあります",
   "moreLeft": "左に続きがあります",

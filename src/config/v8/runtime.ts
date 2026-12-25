@@ -50,8 +50,11 @@ export function placeOf(config: Raw, view: Types.EffectiveView): Place {
 }
 
 /** A view's block, from the lines v8 finds for it. */
-function blockFor(config: Raw, view: Types.EffectiveView): Record<string, unknown> {
-  const place = placeOf(config, view);
+function blockFor(
+  config: Raw,
+  view: Types.EffectiveView,
+  place = placeOf(config, view),
+): Record<string, unknown> {
   const block: Record<string, unknown> = {};
   const take = (key: string, at: Place = place) => {
     const line = nearest(config, at, key);
@@ -76,6 +79,16 @@ function blockFor(config: Raw, view: Types.EffectiveView): Record<string, unknow
     // Read only while the month starts at a week, as it always was.
     const count = nearest(config, { layout: 'month', mode: 'weeks' }, 'count');
     if (count || place.mode === 'weeks') block.weeks = count?.value ?? WEEKS_SHOWN;
+    // The small month a card too narrow or too low for its mode draws is the Day List, so it reads
+    // the Day List's lines and not the mode's (`ViewConfig.smallMonthConfig`).
+    if (place.mode !== 'day_list') {
+      const small = blockFor(config, view, { layout: 'month', mode: 'day_list' });
+      delete small.mode;
+      // On the weeks the mode shows.
+      for (const key of ['start', 'weeks']) if (key in block) small[key] = block[key];
+      const keys = [...Object.keys(small), ...Object.keys(block)];
+      if (keys.some((key) => small[key] !== block[key])) block.small = small;
+    }
   }
   return block;
 }

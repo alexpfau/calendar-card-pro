@@ -73,6 +73,7 @@
   "datePickerNext": "Naprej",
   "datePickerCancel": "Prekliči",
   "tapDate": "Tapnite datum, da vidite njegove dogodke",
+  "endedCount": "od tega končanih: {count}",
   "moreAbove": "Več zgoraj",
   "moreBelow": "Več spodaj",
   "moreLeft": "Več na levi",

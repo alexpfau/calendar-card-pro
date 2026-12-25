@@ -73,6 +73,7 @@
   "datePickerNext": "Neste",
   "datePickerCancel": "Avbryt",
   "tapDate": "Trykk på en dato for å se hendelsene",
+  "endedCount": "hvorav avsluttet: {count}",
   "moreAbove": "Mer ovenfor",
   "moreBelow": "Mer nedenfor",
   "moreLeft": "Mer til venstre",

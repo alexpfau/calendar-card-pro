@@ -786,8 +786,8 @@ describe('a narrow day', () => {
       '29',
       '30',
       '31',
-      // A 1st names its month, and holds the form that stands over its number where that is wider.
-      'DecDec 1',
+      // A 1st names its month.
+      'Dec 1',
       '2',
       '3',
       '4',

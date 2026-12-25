@@ -243,7 +243,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A row says which day of its trip it is (backlog item 771).
   203: ['0707f57d85143e54'],
   // A short month grid's busy days end their last to-do's line with "+N" (backlog item 775).
-  204: ['9e486a88764094b4'],
+  204: ['0f13e96ea7545956'],
 };
 
 describe('the kit version', () => {

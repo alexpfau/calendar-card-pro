@@ -2070,7 +2070,9 @@ describe('a wide month', () => {
     // the event it took and its to-do. No count of to-dos in its date row.
     const tuesday = $(card, '#month-item-2026-06-16-more')!;
     expect(text(tuesday)).toBe('+2 more');
-    expect(tuesday.getAttribute('aria-label')).toBe('+2 more, 1 event, 1 to-do, Tuesday, June 16');
+    expect(tuesday.getAttribute('aria-label')).toBe(
+      '+2 more, 1 event, 1 to-do, Tuesday, June 16, 1 of them ended',
+    );
     expect($$(card, '.todo-month-mark[data-todo-day="2026-06-16"]')).toEqual([]);
     // Today's one free track reads "+N more" for its three; the entry is the mark's part.
     const today = $(card, '#month-todo-2026-06-17-more')!;
@@ -2271,7 +2273,7 @@ describe('a wide month', () => {
       ).toEqual(TAKEN[capacity] ?? []);
       if (capacity === 4) {
         expect(kept).toContain(
-          'month-item-2026-06-16-more +2 more, 1 event, 1 to-do, Tuesday, June 16',
+          'month-item-2026-06-16-more +2 more, 1 event, 1 to-do, Tuesday, June 16, 1 of them ended',
         );
       }
       if (capacity === 1) {

@@ -73,6 +73,7 @@
   "datePickerNext": "Successivo",
   "datePickerCancel": "Annulla",
   "tapDate": "Tocca una data per vedere i suoi eventi",
+  "endedCount": "di cui terminati: {count}",
   "moreAbove": "Altro sopra",
   "moreBelow": "Altro sotto",
   "moreLeft": "Altro a sinistra",

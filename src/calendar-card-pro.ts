@@ -663,6 +663,8 @@ class CalendarCardPro extends LitElement {
     dayKey: string;
     /** How the list draws its lanes (`_lanes.listLaneMode`), whose `list` draws it without them. */
     laneMode: ViewConfig.ListLaneMode | null;
+    /** Whether a month is drawn small (`MonthController.monthNarrow`). */
+    small: boolean;
     resolved: Types.Config;
     /** The view's own `days_to_show`, before the days drawn wait for a wider load. */
     configuredDays: number;
@@ -3941,6 +3943,8 @@ class CalendarCardPro extends LitElement {
     const dayKey = view === 'month' || loaded?.spansMonth ? this._dayKey(now) : '';
     // A list too narrow for its lanes under `lanes_fallback: list` draws as one without them.
     const laneMode = this._lanes.listLaneMode;
+    // A month drawn small reads what `day_list:` says of it, whichever mode it was asked for.
+    const small = view === 'month' && this._month.monthNarrow;
     const cache = this._effectiveConfigCache;
 
     if (
@@ -3949,7 +3953,8 @@ class CalendarCardPro extends LitElement {
       cache.view === view &&
       cache.loaded === loaded &&
       cache.dayKey === dayKey &&
-      cache.laneMode === laneMode
+      cache.laneMode === laneMode &&
+      cache.small === small
     ) {
       return cache.resolved;
     }
@@ -3968,6 +3973,7 @@ class CalendarCardPro extends LitElement {
       loaded,
       dayKey,
       laneMode,
+      small,
       resolved,
       configuredDays,
     };
@@ -4668,6 +4674,7 @@ class CalendarCardPro extends LitElement {
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
       if (this._month.monthListGrows) this._month.syncMonthListFit();
+      this._month.syncMonthHeights();
     });
 
     this._resizeObserver.observe(this);

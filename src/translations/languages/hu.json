@@ -73,6 +73,7 @@
   "datePickerNext": "Következő",
   "datePickerCancel": "Mégse",
   "tapDate": "Koppints egy dátumra az eseményeihez",
+  "endedCount": "ebből véget ért: {count}",
   "moreAbove": "Továbbiak fent",
   "moreBelow": "Továbbiak lent",
   "moreLeft": "Továbbiak balra",

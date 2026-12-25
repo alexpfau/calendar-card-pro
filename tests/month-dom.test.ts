@@ -534,7 +534,9 @@ describe('events in the cells', () => {
     expect([...more].map((button) => text(button))).toEqual(['+2 more']);
     expect(more[0].style.gridColumn).toBe('2');
     expect(more[0].style.gridRow).toBe('5');
-    expect(more[0].getAttribute('aria-label')).toBe('+2 more, Tuesday, November 10');
+    expect(more[0].getAttribute('aria-label')).toBe(
+      '+2 more, Tuesday, November 10, 2 of them ended',
+    );
     expect(more[0].type).toBe('button');
 
     // A short grid's day ends in its next item, and "+N" at that line's end.
@@ -542,7 +544,9 @@ describe('events in the cells', () => {
     expect(titles()).toEqual(['Standup', 'Review']);
     more = week().querySelectorAll<HTMLButtonElement>('.month-more');
     expect([...more].map((button) => text(button))).toEqual(['+3']);
-    expect(more[0].getAttribute('aria-label')).toBe('+3 more, Tuesday, November 10');
+    expect(more[0].getAttribute('aria-label')).toBe(
+      '+3 more, Tuesday, November 10, 3 of them ended',
+    );
     const last = more[0].parentElement!;
     expect([last.className, last.style.gridColumn, last.style.gridRow]).toEqual([
       'month-last',
@@ -798,6 +802,16 @@ describe('an event set larger by text_scale', () => {
     // Four lines: Standup takes two, Review's two would leave none for "+N more".
     expect(tuesday(card)).toEqual(['Standup 2 / span 2']);
     expect(moreOnTuesday(card)).toEqual(['+4 more']);
+  });
+
+  it('leaves "+N" by itself in a line of its own where a short grid has room for none', async () => {
+    const card = await mount({ entities: [{ entity: 'calendar.anna', text_scale: 2 }] });
+    await withCapacity(card, 1);
+    expect(tuesday(card)).toEqual([]);
+    expect(moreOnTuesday(card)[0]).toBe('+5');
+    const more = month(card).querySelectorAll('.month-week')[2].querySelector('.month-more')!;
+    expect(more.getAttribute('style')).toMatch(/grid-column: ?2; ?grid-row: ?2/);
+    expect(more.getAttribute('aria-label')).toBe('+5 more, Tuesday, November 10, 5 of them ended');
   });
 
   it('takes the lines its scale measures, from probes set in that scale’s sizes', async () => {

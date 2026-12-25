@@ -86,6 +86,7 @@
   "datePickerNext": "Напред",
   "datePickerCancel": "Отказ",
   "tapDate": "Докоснете дата, за да видите събитията ѝ",
+  "endedCount": "от тях приключили: {count}",
   "moreAbove": "Още нагоре",
   "moreBelow": "Още надолу",
   "moreLeft": "Още наляво",

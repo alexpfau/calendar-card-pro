@@ -81,6 +81,7 @@
   "datePickerNext": "Volgende",
   "datePickerCancel": "Annuleren",
   "tapDate": "Tik op een datum om de afspraken te zien",
+  "endedCount": "waarvan afgelopen: {count}",
   "moreAbove": "Meer hierboven",
   "moreBelow": "Meer hieronder",
   "moreLeft": "Meer links",

@@ -270,6 +270,8 @@ export interface MonthLastLine {
   readonly column: number;
   /** What the day still hides, its to-dos included; 0 where this line drew the last of it. */
   readonly count: number;
+  /** The events among those. */
+  readonly hidden: readonly MonthItem[];
 }
 
 /**
@@ -319,7 +321,8 @@ export function monthLastLines(
       },
     };
     if (joins) found.pop();
-    found.push({ ...line, item: line.item ?? null });
+    const hidden = day.hidden.filter((item) => item !== source);
+    found.push({ ...line, item: line.item ?? null, hidden });
   });
-  return found.map(({ item, column, count }) => ({ item, column, count }));
+  return found.map(({ item, column, count, hidden }) => ({ item, column, count, hidden }));
 }

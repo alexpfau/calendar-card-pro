@@ -73,6 +73,7 @@
   "datePickerNext": "Næste",
   "datePickerCancel": "Annuller",
   "tapDate": "Tryk på en dato for at se dens begivenheder",
+  "endedCount": "heraf afsluttet: {count}",
   "moreAbove": "Mere ovenfor",
   "moreBelow": "Mere nedenfor",
   "moreLeft": "Mere til venstre",

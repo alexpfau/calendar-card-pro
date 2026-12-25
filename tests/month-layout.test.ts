@@ -419,6 +419,17 @@ describe('a busy day’s last line in a short grid', () => {
     expect(last(layoutMonthWeek(row(events), STARTS, 4))).toEqual([]);
   });
 
+  it('names the events it counts, so what has ended among them can be told', () => {
+    const events = [
+      timed('Gym', 1, '07:00', '08:00'),
+      timed('Standup', 1, '09:00', '09:30'),
+      timed('Lunch', 1, '12:00', '13:00'),
+    ];
+    const [line] = monthLastLines(layoutMonthWeek(row(events), STARTS, 1), () => 2);
+    expect(line.count).toBe(4);
+    expect(line.hidden.map(({ event }) => event.summary)).toEqual(['Standup', 'Lunch']);
+  });
+
   it('counts the to-dos a day could not draw with its events', () => {
     const layout = layoutMonthWeek(
       row([timed('Gym', 1, '07:00', '08:00'), timed('Call', 1, '15:00', '16:00')]),

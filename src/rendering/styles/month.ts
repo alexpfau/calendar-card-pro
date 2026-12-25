@@ -985,6 +985,13 @@ export const monthStyles: CSSResult = css`
      its text. */
   .month-narrow .month-date > .day.month-first > .month-first-over {
     display: none;
+    font-size: var(--calendar-card-month-first-size);
+    font-weight: 600;
+  }
+
+  /* What of the name fits, which the card writes there. */
+  .month-first-over::before {
+    content: attr(data-drawn);
   }
 
   .month-narrow .month-date > .day.month-first[data-stacked] {
@@ -997,11 +1004,6 @@ export const monthStyles: CSSResult = css`
 
   .month-narrow .month-date > .day.month-first[data-stacked] > .month-date-month {
     display: none;
-  }
-
-  .month-narrow .month-date > .day.month-first[data-stacked] > .month-first-over {
-    font-size: var(--calendar-card-month-first-size);
-    font-weight: 600;
   }
 
   .month-narrow .month-date > .day.month-first[data-stacked] > .month-first-day {

@@ -1230,21 +1230,28 @@ function renderMore(
   hass?: Types.Hass | null,
   more?: MonthOptions['more'],
   parts = '',
-  short = false,
+  short: 'ends' | 'alone' | undefined = undefined,
+  ended = 0,
 ): TemplateResult {
   const text = TextDirection.inLanguageDirection(
     Localize.getTranslations(language).moreEvents.replace('{count}', () => String(count)),
     TextDirection.languageMark(language, hass),
   );
   const drawn = `+${count}`;
+  const over =
+    ended > 0
+      ? `${Localize.getTranslations(language).separator}${Localize.getTranslations(
+          language,
+        ).endedCount.replace('{count}', () => String(ended))}`
+      : '';
   return html`<button
     class="month-more"
-    ?data-ends=${short}
+    ?data-ends=${short === 'ends'}
     type="button"
     id=${monthItemId(date, 'more')}
     tabindex="-1"
-    style=${short ? nothing : styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
-    aria-label=${`${short && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${Leaves.dayName(date, language)}`}
+    style=${short === 'ends' ? nothing : styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
+    aria-label=${`${short && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${Leaves.dayName(date, language)}${over}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -1393,7 +1400,12 @@ function renderWeek(
           tinted[columnIndex],
         );
   };
-  const renderDayMore = (column: number, count: number, ends = false) => {
+  const renderDayMore = (
+    column: number,
+    count: number,
+    hidden: readonly MonthLayout.MonthItem[],
+    ends?: 'ends' | 'alone',
+  ) => {
     const todo = week.days[column]?.todos;
     const onMore = todos[column]?.onMore ?? 0;
     return renderMore(
@@ -1406,6 +1418,7 @@ function renderWeek(
       more,
       todoLeaves(todo)?.more(todo, count - onMore, onMore),
       ends,
+      hidden.filter(({ event }) => Presentation.isEventPast(event)).length,
     );
   };
 
@@ -1453,7 +1466,9 @@ function renderWeek(
             const last = lastLines.find((each) => each.column === column);
             if (!last) return nothing;
             const more =
-              last.count > 0 ? renderDayMore(column, last.count, last.item !== null) : nothing;
+              last.count > 0
+                ? renderDayMore(column, last.count, last.hidden, last.item ? 'ends' : 'alone')
+                : nothing;
             const from = last.item?.placement;
             // The line gives the count its room, whatever its digits, so the two share a box.
             return last.item === null
@@ -1471,7 +1486,7 @@ function renderWeek(
           const day = week.layout.days[column];
           // Where an event is hidden, its "+N more" counts the to-dos the day could not draw too.
           return day.more
-            ? renderDayMore(column, day.hidden.length + (todos[column]?.onMore ?? 0))
+            ? renderDayMore(column, day.hidden.length + (todos[column]?.onMore ?? 0), day.hidden)
             : nothing;
         }),
         // A week's to-do lines, one place per day after the disclosures, each placed on its own
@@ -1959,11 +1974,11 @@ function renderNarrowDay(
   const tileClass = todayTile ? 'day today-tile' : 'day';
   const dayClass = first ? `${tileClass} month-first` : tileClass;
   const number = first
-    ? html`<span class="month-first-over" style=${Leaves.datePartStyle({ color: monthInk })}
-          >${TextDirection.inLanguageDirection(
-            translations.months[Zone.month(date)],
-            TextDirection.languageMark(language, hass),
-          )}</span
+    ? html`<span
+          class="month-first-over"
+          data-month=${translations.months[Zone.month(date)]}
+          style=${Leaves.datePartStyle({ color: monthInk })}
+        ></span
         >${firstOfMonthParts(date, language, translations).map((part) =>
           part.day
             ? html`<span class="month-first-day">${part.text}</span>`
