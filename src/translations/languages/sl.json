@@ -127,8 +127,7 @@
   "dayContinues": "{day} se nadaljuje",
   "listColumns": "Seznam v stolpcih",
   "comingNext": "Sledi",
-  "freeUntil": "prosto do {time}",
-  "freeToday": "danes prosto",
+  "upNext": "Sledi",
   "moreNow": "+{count} zdaj",
   "calendarUnavailable": "ni na voljo: {name}"
 }

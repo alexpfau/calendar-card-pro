@@ -135,8 +135,7 @@
   "dayContinues": "{day} tęsiasi",
   "listColumns": "Sąrašas stulpeliais",
   "comingNext": "Toliau",
-  "freeUntil": "laisva iki {time}",
-  "freeToday": "šiandien laisva",
+  "upNext": "Toliau",
   "moreNow": "+{count} dabar",
   "calendarUnavailable": "nepasiekiama: {name}"
 }

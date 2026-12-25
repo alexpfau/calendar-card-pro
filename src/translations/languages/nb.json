@@ -127,8 +127,7 @@
   "dayContinues": "{day} fortsetter",
   "listColumns": "Liste i kolonner",
   "comingNext": "Neste",
-  "freeUntil": "ledig til {time}",
-  "freeToday": "ledig i dag",
+  "upNext": "Neste",
   "moreNow": "+{count} nå",
   "calendarUnavailable": "utilgjengelig: {name}"
 }

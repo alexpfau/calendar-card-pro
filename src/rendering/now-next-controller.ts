@@ -90,8 +90,11 @@ export class NowNextController {
     const low = !!content && content.running.length > 1 && this._isLow(content.running.length);
     if (lines) {
       lines.toggleAttribute(ONE_LINE, this._oneLine);
-      const [first, second] = lines.querySelectorAll<HTMLElement>('.now-next-item');
-      lines.toggleAttribute('data-beside', !!second && first.offsetTop === second.offsetTop);
+      lines.toggleAttribute('data-beside', this._standsBeside(lines) === true);
+      for (const line of lines.querySelectorAll('.now-next-line')) {
+        const [word, said] = line.children as HTMLCollectionOf<HTMLElement>;
+        line.toggleAttribute('data-above', said.offsetTop > word.offsetTop);
+      }
       // WebKit lays a size container out before it restyles what is in it, so the height is let go
       // only once that has been laid out.
       void lines.offsetHeight;
@@ -123,6 +126,14 @@ export class NowNextController {
     return fits;
   }
 
+  /** Whether what a line holds second stands beside the first: undefined where each holds one thing. */
+  private _standsBeside(lines: HTMLElement): boolean | undefined {
+    const second = lines.querySelector<HTMLElement>('dd > * + *');
+    return second
+      ? second.offsetTop === (second.previousElementSibling as HTMLElement).offsetTop
+      : undefined;
+  }
+
   private _isLow(running: number): boolean {
     if (!this._host.heightIsSet()) return false;
     const root = this._host.renderRoot();
@@ -131,12 +142,13 @@ export class NowNextController {
     const area = root.querySelector<HTMLElement>('.content-container');
     if (!lines || !word || !area || area.clientHeight === 0) return this._low;
     // Two on one line leave the days no less than one. As drawn, or by their width where one is.
-    const [first, second] = lines.querySelectorAll<HTMLElement>('.now-next-item');
+    const stands = this._standsBeside(lines);
     const em = computedPx(getComputedStyle(word).fontSize);
-    const beside = second
-      ? this._oneLine || first.offsetTop === second.offsetTop
-      : word.parentElement!.clientWidth - word.offsetWidth >=
-        em * SIDE_BY_SIDE[running > 2 ? 1 : 0];
+    const beside =
+      stands !== undefined
+        ? this._oneLine || stands
+        : word.parentElement!.clientWidth - word.offsetWidth >=
+          em * SIDE_BY_SIDE[running > 2 ? 1 : 0];
     if (beside) return false;
     // Three lines, two of them for what is on.
     const roomPx = area.clientHeight + lines.offsetHeight - 3 * word.offsetHeight;

@@ -135,8 +135,7 @@
   "dayContinues": "{day}: συνεχίζεται",
   "listColumns": "Λίστα σε στήλες",
   "comingNext": "Μετά",
-  "freeUntil": "ελεύθερα έως {time}",
-  "freeToday": "ελεύθερα σήμερα",
+  "upNext": "Επόμενο",
   "moreNow": "+{count} τώρα",
   "calendarUnavailable": "μη διαθέσιμο: {name}"
 }

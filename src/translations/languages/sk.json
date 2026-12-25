@@ -127,8 +127,7 @@
   "dayContinues": "{day} pokračuje",
   "listColumns": "Zoznam v stĺpcoch",
   "comingNext": "Potom",
-  "freeUntil": "voľno do {time}",
-  "freeToday": "dnes voľno",
+  "upNext": "Nasleduje",
   "moreNow": "+{count} teraz",
   "calendarUnavailable": "nedostupné: {name}"
 }

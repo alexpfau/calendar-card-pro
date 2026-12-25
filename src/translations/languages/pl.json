@@ -135,8 +135,7 @@
   "dayContinues": "{day}: ciąg dalszy",
   "listColumns": "Lista w kolumnach",
   "comingNext": "Potem",
-  "freeUntil": "wolne do {time}",
-  "freeToday": "dziś wolne",
+  "upNext": "Następne",
   "moreNow": "+{count} teraz",
   "calendarUnavailable": "niedostępne: {name}"
 }

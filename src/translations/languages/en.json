@@ -127,8 +127,7 @@
   "dayContinues": "{day} continues",
   "listColumns": "List in Columns",
   "comingNext": "Next",
-  "freeUntil": "free until {time}",
-  "freeToday": "free today",
+  "upNext": "Next",
   "moreNow": "+{count} now",
   "calendarUnavailable": "{name} unavailable"
 }

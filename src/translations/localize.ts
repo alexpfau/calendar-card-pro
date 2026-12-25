@@ -39,15 +39,14 @@ export type CardTranslations = Types.Translations &
     dayContinues: string;
     listColumns: string;
     /**
-     * Now & Next (backlog item 785). `comingNext` leads what comes next, before its time and title;
-     * `freeUntil` and `freeToday` follow "Now ·" while nothing is on, worded as `untilTime` is, and
-     * `moreNow` counts the events in progress no name is given of. `calendarUnavailable` names a calendar
-     * that didn't load, or several: a language whose word would agree with them writes it as a label
-     * before the name.
+     * Now & Next (backlog item 785). `comingNext` leads what comes next, before its time and title,
+     * where "Now" stands before it, and `upNext` where nothing is on and it stands alone: a language
+     * whose word says "after that" needs another there. `moreNow` counts the events in progress no
+     * name is given of. `calendarUnavailable` names a calendar that didn't load, or several: a
+     * language whose word would agree with them writes it as a label before the name.
      */
     comingNext: string;
-    freeUntil: string;
-    freeToday: string;
+    upNext: string;
     moreNow: string;
     calendarUnavailable: string;
   };

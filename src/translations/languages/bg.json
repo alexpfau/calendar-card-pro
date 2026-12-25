@@ -140,8 +140,7 @@
   "dayContinues": "{day} продължава",
   "listColumns": "Списък в колони",
   "comingNext": "Следва",
-  "freeUntil": "свободно до {time}",
-  "freeToday": "днес е свободно",
+  "upNext": "Следва",
   "moreNow": "+{count} сега",
   "calendarUnavailable": "недостъпно: {name}"
 }

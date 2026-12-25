@@ -135,8 +135,7 @@
   "dayContinues": "{day} turpinās",
   "listColumns": "Saraksts kolonnās",
   "comingNext": "Pēc tam",
-  "freeUntil": "brīvs līdz {time}",
-  "freeToday": "šodien brīvs",
+  "upNext": "Nākamais",
   "moreNow": "+{count} tagad",
   "calendarUnavailable": "nepieejams: {name}"
 }

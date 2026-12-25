@@ -148,8 +148,7 @@
   "dayContinues": "{day} jatkuu",
   "listColumns": "Lista sarakkeissa",
   "comingNext": "Seuraavaksi",
-  "freeUntil": "vapaata {time} asti",
-  "freeToday": "tänään vapaata",
+  "upNext": "Seuraavaksi",
   "moreNow": "+{count} nyt",
   "calendarUnavailable": "ei saatavissa: {name}"
 }

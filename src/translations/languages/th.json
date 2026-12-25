@@ -140,8 +140,7 @@
   "dayContinues": "{day} ยังมีต่อ",
   "listColumns": "รายการแบบคอลัมน์",
   "comingNext": "ถัดไป",
-  "freeUntil": "ว่างถึง {time}",
-  "freeToday": "วันนี้ว่าง",
+  "upNext": "ถัดไป",
   "moreNow": "+{count} ขณะนี้",
   "calendarUnavailable": "{name} ไม่พร้อมใช้งาน"
 }

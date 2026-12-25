@@ -127,8 +127,7 @@
   "dayContinues": "{day} se nastavlja",
   "listColumns": "Lista u kolonama",
   "comingNext": "Sledi",
-  "freeUntil": "slobodno do {time}",
-  "freeToday": "danas slobodno",
+  "upNext": "Sledi",
   "moreNow": "+{count} sada",
   "calendarUnavailable": "nedostupno: {name}"
 }

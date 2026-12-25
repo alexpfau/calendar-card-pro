@@ -90,12 +90,12 @@ export const nowNextStyles: CSSResult = css`
 
   /* What stands beside another is set apart by a hairline in the middle of the gap between them. */
   .now-next[data-one-line] .now-next-line + .now-next-line,
-  .now-next[data-beside] .now-next-item + .now-next-item {
+  .now-next[data-beside] dd > * + * {
     position: relative;
   }
 
   .now-next[data-one-line] .now-next-line + .now-next-line::before,
-  .now-next[data-beside] .now-next-item + .now-next-item::before {
+  .now-next[data-beside] dd > * + *::before {
     content: '';
     position: absolute;
     inset-block: calc(50% - 0.55em);
@@ -143,6 +143,17 @@ export const nowNextStyles: CSSResult = css`
     margin: 0;
   }
 
+  /* Alone, Next stands above its event wherever they wouldn't both fit whole beside each other. */
+  .now-next:not(.now-next-missing) .now-next-line:only-child > dt:not(.now-next-now) + dd {
+    flex-basis: auto;
+  }
+
+  /* A word above what it says has nothing beside it to be set apart from. The dot keeps its room, so
+     hiding it never brings both back onto one line. */
+  .now-next-line[data-above] > dt > .now-next-dot {
+    visibility: hidden;
+  }
+
   .now-next-event,
   .now-next-item,
   .now-next-what,
@@ -169,6 +180,18 @@ export const nowNextStyles: CSSResult = css`
 
   .now-next-last > .now-next-event {
     flex-basis: 8em;
+  }
+
+  /* Which calendar is missing stands beside the event where both fit whole, else under it. As tall
+     as an event, so the controller sees both on one line. */
+  .now-next-failed {
+    box-sizing: border-box;
+    min-height: 24px;
+    padding-block: 3px;
+  }
+
+  .now-next-missing dd > * {
+    flex: 0 1 auto;
   }
 
   /* A line gives up its title's end first. Only where that would leave a few letters, under large

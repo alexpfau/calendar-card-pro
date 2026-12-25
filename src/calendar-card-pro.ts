@@ -6759,7 +6759,6 @@ class CalendarCardPro extends LitElement {
       failed: this._shownFailures
         .filter((id) => !filtered.has(id))
         .map((id) => CalendarNames.failedCalendarName(id, this.config, this.hass)),
-      waits: this._pagePartial,
     };
   }
 
