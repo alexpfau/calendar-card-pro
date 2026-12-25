@@ -91,6 +91,8 @@ const UNLOCALIZED_BACK = 'Back';
 /** What the opened day asks of the card. */
 export interface OpenedDayHost {
   cardRightToLeft(): boolean;
+  /** The declarations the view behind writes for the card's own height, none where it has none. */
+  cardSize(): Record<string, string>;
   config(): Types.Config;
   effectiveLanguage(): string;
   emptyDays(): MonthRender.EmptyDays;
@@ -177,7 +179,10 @@ export class OpenedDayController {
   /** The day drawn, which lags the one asked for while its events load. */
   private _drawn: string | null = null;
 
-  /** The card's height in pixels while the day is open, or null where the dashboard sets it. */
+  /**
+   * The card's height in pixels while the day is open, or null where a dashboard's slot or the card's
+   * own configuration sets it, which it goes on following.
+   */
   private _held: number | null = null;
 
   /**
@@ -195,8 +200,11 @@ export class OpenedDayController {
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
   private _unguard?: () => void;
 
-  /** The rows the all-day band has room for, once drawn, or 0 before (`_fitBand`). */
-  private _bandRows = 0;
+  /** The rows the all-day band has room for, or null before it was drawn (`_fitBand`). */
+  private _bandRows: number | null = null;
+
+  /** The events area watched for its height while the day is open, which the band is a share of. */
+  private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
@@ -219,7 +227,7 @@ export class OpenedDayController {
     readonly day: string;
     readonly events: Types.CalendarEventData[];
     readonly lanes: boolean;
-    readonly rows: number;
+    readonly rows: number | null;
     readonly resolved: Types.Config;
     /** The minute the day's first timed event starts at, the day's first where it has none. */
     readonly first: number;
@@ -298,8 +306,8 @@ export class OpenedDayController {
     }
     const key = FormatUtils.getLocalDateKey(day);
     const card = this._card;
-    this._held =
-      this._host.holdsSectionsSlot() || !card || card.offsetHeight <= 0 ? null : card.offsetHeight;
+    const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
+    this._held = set || !card || card.offsetHeight <= 0 ? null : card.offsetHeight;
     this._behind = {
       page: this._pages.pageRequested,
       day: key,
@@ -547,13 +555,7 @@ export class OpenedDayController {
       height: 'auto',
       max_height: 'none',
       lanes,
-      allday_band_max_rows: Math.max(
-        this._bandRows,
-        ViewConfig.resolveTimeGridOption(
-          ViewConfig.resolveEffectiveConfig(config, 'grid'),
-          'allday_band_max_rows',
-        ),
-      ),
+      ...(this._bandRows !== null && { allday_band_max_rows: this._bandRows }),
     };
     return ViewConfig.resolveEffectiveConfig(
       {
@@ -634,7 +636,8 @@ export class OpenedDayController {
    * The card's own height while the day is open, so a press never moves the dashboard: the height
    * it had, in which the hours scroll. One taller than the screen, as a long list is, takes the
    * screen's, so the whole day and its way back are in view; what is under it was out of sight.
-   * No height of its own where the dashboard sets it, which the day fills.
+   * A height the configuration writes stays as written, and a slot's is the dashboard's: the day
+   * fills either.
    *
    * @returns The declarations for `ha-card`, or undefined while no day is open
    */
@@ -643,7 +646,7 @@ export class OpenedDayController {
     return {
       ...FILL_CARD,
       'scroll-margin-top': SCREEN_HEAD,
-      ...(this._held !== null && { height: `${this._held}px` }),
+      ...(this._held === null ? this._host.cardSize() : { height: `${this._held}px` }),
     };
   }
 
@@ -845,6 +848,7 @@ export class OpenedDayController {
     if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
+      this._watchArea();
       this._fitBand();
       this._growToLeast();
       this._placeHours();
@@ -869,15 +873,31 @@ export class OpenedDayController {
     if (top < head - SCREEN_FOOT) scrollPage(card, top - head);
     const height = column ? column.clientHeight : window.innerHeight;
     const room = Math.floor(height - head - SCREEN_FOOT);
-    if (this._held !== null && this._held > room && room > 0) {
+    const taller = !this._host.holdsSectionsSlot() && (this._held ?? card.offsetHeight) > room;
+    if (taller && room > 0) {
       this._held = room;
       this._host.requestUpdate();
     }
   }
 
+  /** Hears the events area's height change on its own, as a card's slot or the window does. */
+  private _watchArea(): void {
+    const area = this._area;
+    if (this._watched?.area === area) return;
+    this._watched?.observer.disconnect();
+    this._watched = null;
+    if (!area) return;
+    const observer = new ResizeObserver(() => {
+      if (this.dayIsOpen && !this.dayPending) this._fitBand();
+    });
+    observer.observe(area);
+    this._watched = { area, observer };
+  }
+
   /**
-   * Gives the all-day band as many rows as a third of the events area holds, whatever the row limit
-   * says, so what a day has besides its hours is hidden only where there is no room for it.
+   * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
+   * one, whatever the row limit says: what a day has besides its hours is hidden only where there is
+   * no room for it, and never leaves the hours without theirs.
    */
   private _fitBand(): void {
     const area = this._area;
@@ -890,7 +910,7 @@ export class OpenedDayController {
     const gap = computedPx(style.rowGap);
     const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
     const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
-    const rows = Math.max(0, fit);
+    const rows = Math.max(1, fit);
     if (rows === this._bandRows) return;
     this._bandRows = rows;
     this._host.requestUpdate();
@@ -1017,6 +1037,8 @@ export class OpenedDayController {
 
   /** Takes this card's day off those the page's Escape leaves. */
   private _release(): void {
+    this._watched?.observer.disconnect();
+    this._watched = null;
     const at = OPENED.indexOf(this);
     if (at < 0) return;
     OPENED.splice(at, 1);

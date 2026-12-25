@@ -207,6 +207,12 @@ export async function cardWithDays(over: Record<string, unknown>, width = 900) {
       target.dispatchEvent(new KeyboardEvent('keyup', init));
       await settle();
     },
+    /** Tells what watches an element that its size changed. */
+    resized: (target: Element) => {
+      for (const { watched, callback } of ReportingResizeObserver.instances) {
+        if (watched.includes(target)) callback([{ target, contentRect: { width, height: 0 } }]);
+      }
+    },
     day: (): string | null => element._day._drawn,
     heading: () => root.querySelector('.toolbar-month-text')?.textContent?.trim(),
     focused: () => active()?.className ?? '',

@@ -134,11 +134,6 @@ describe('a press on a day', () => {
     const card = await cardWithDays({ ...grid, ...OPENS });
     const more = card.root.querySelector('button.grid-event-overflow-label')!;
     expect(more.getAttribute('aria-label')).toBe('+1 more, Saturday, March 21');
-    // What a finger takes for a strip too small for one lies under every block.
-    const reach = card.root.querySelector<HTMLElement>('.grid-event-overflow-reach')!;
-    expect(reach.parentElement!.firstElementChild).toBe(reach);
-    reach.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    expect(card.dialogs()).toHaveLength(1);
     await card.click('button.grid-event-overflow-label');
     expect(card.day()).toBeNull();
     expect(card.dialogs().slice(-1)[0].source.openDay).toBeTypeOf('function');
@@ -312,6 +307,15 @@ describe('a narrow month too low for its day’s list', () => {
     expect(card.dialogs()).toHaveLength(2);
   });
 
+  it('does nothing by a press where the author says so, and lists the day by a key', async () => {
+    const card = await low(240, { day_tap_action: { action: 'none' } });
+    await card.pressDate(19);
+    expect(card.dialogs()).toEqual([]);
+    card.date(19).focus();
+    await card.key('Enter');
+    expect(card.dialogs()).toHaveLength(1);
+  });
+
   it('runs the author’s own tap first, and selects where the list has room', async () => {
     const own = await low(240, { tap_action: { action: 'navigate', navigation_path: '/there' } });
     await own.pressDate(19);
@@ -469,12 +473,13 @@ describe('what an opened day shows', () => {
   });
 
   it('gives the all-day band what a third of the area holds', async () => {
-    const card = await cardWithDays({ view: 'month', ...OPENS });
+    const written = { time_grid: { allday_band_max_rows: 15 } };
+    const card = await cardWithDays({ view: 'month', ...OPENS, ...written });
     await card.pressDate(22);
     const day = card.element._day;
-    expect(day.dayConfig.allday_band_max_rows).toBe(3);
     const area = card.root.querySelector<HTMLElement>('.content-container')!;
-    Object.defineProperty(area, 'clientHeight', { value: 600 });
+    let height = 600;
+    Object.defineProperty(area, 'clientHeight', { get: () => height });
     const styles = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
       (element as HTMLElement).classList.contains('grid-allday-band')
@@ -484,10 +489,22 @@ describe('what an opened day shows', () => {
     card.element.requestUpdate();
     await card.settle();
     expect(day.dayConfig.allday_band_max_rows).toBe(9);
+
+    // The height alone changes, which nothing but the area itself tells.
+    height = 222;
+    card.resized(area);
+    await card.settle();
+    expect(day.dayConfig.allday_band_max_rows).toBe(3);
     vi.restoreAllMocks();
   });
 
-  it('is open at full size too, over full size’s own view', async () => {
+  it.each([
+    ['grid', 7],
+    ['list', 7],
+    ['list', 1],
+    ['column', 7],
+    ['month', 7],
+  ])('is open at full size too, over full size’s own %s of %i days', async (view, days_to_show) => {
     const card = await cardWithDays({
       view: 'month',
       toolbar: { show: true, overlay: true },
@@ -505,7 +522,7 @@ describe('what an opened day shows', () => {
       _day: { _drawn: string | null };
     };
     full.overlayFrame = { close: () => {}, hidden: [] };
-    full.setConfig({ ...card.config, view: 'grid' });
+    full.setConfig({ ...card.config, view, days_to_show });
     full.openOn(params.day, undefined, params.opened);
     expect(full._day._drawn).toBe('2026-03-19');
   });

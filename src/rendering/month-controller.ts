@@ -48,7 +48,7 @@ export interface MonthHost {
   ): void;
   overlayFrame(): Overlay.OverlayFrame | undefined;
   /** Runs what a press that opens a wide month's day does, the author's own action included. */
-  pressMonthCell(timestamp: number, cell: HTMLElement): void;
+  pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -973,11 +973,12 @@ export class MonthController {
    *
    * @param timestamp - The day's local midnight
    * @param cell - What was pressed
+   * @param keyboard - Whether a key or assistive technology pressed it, which `none` still answers
    */
-  pressNarrowDay(timestamp: number, cell: HTMLElement): void {
+  pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
     const again = SECOND_PRESS_OPENS && this.monthSelectedDay().getTime() === timestamp;
     if (this.listHasRoom && !again) this.selectMonthDay(timestamp);
-    else this._host.pressMonthCell(timestamp, cell);
+    else this._host.pressMonthCell(timestamp, cell, keyboard);
   }
 
   /**
@@ -991,11 +992,11 @@ export class MonthController {
    */
   activateMonthCell(timestamp: number, cell: HTMLElement, lists = false): void {
     if (this.drawsNarrowMonth) {
-      this.pressNarrowDay(timestamp, cell);
+      this.pressNarrowDay(timestamp, cell, true);
     } else if (lists) {
       this._host.openDayPanel(new Date(timestamp), cell);
     } else {
-      this._host.pressMonthCell(timestamp, cell);
+      this._host.pressMonthCell(timestamp, cell, true);
     }
   }
 }

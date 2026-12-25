@@ -108,7 +108,7 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 - Written in the card's YAML, `open-day` and `day-panel` win over `tap_action` on a day. A tap anywhere else on the card still runs it.
 - On a day, a tap on an hour does nothing by itself; with `add-event` it adds there. The [add button](#add-event-button) starts a new event on the day shown.
 - The day opens an hour before now for today, and just before the first timed event for any other day.
-- All-day events and to-dos take up to a third of the day's height, whatever `allday_band_max_rows` says; a "+N more" counts the rest.
+- All-day events and to-dos take up to a third of the day's height, more or fewer rows than `allday_band_max_rows` says; a "+N more" counts the rest.
 - Lanes follow `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
 - On a card without a toolbar, the way back stands over the day's date.
 - In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay, and Escape closes the day first. Opened from an open day, the overlay shows that day.

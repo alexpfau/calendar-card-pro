@@ -1887,6 +1887,7 @@ class CalendarCardPro extends LitElement {
       isBeingEdited: () => this._isBeingEdited,
       isConnected: () => this.isConnected,
       isExpanded: () => this.isExpanded,
+      cardSize: () => this._cardSize(this._layoutView),
       laneChoice: () => {
         const place = { layout: 'time_grid', mode: 'day' } as const;
         const line = ResolveV8.nearest(this._upgrade.config, place, 'lanes');
@@ -1905,7 +1906,7 @@ class CalendarCardPro extends LitElement {
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
-      pressMonthCell: (day, cell) => this._pressMonthCell(day, cell),
+      pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
       openEventPopover: (params) => this._openPopover(params),
       overlayFrame: () => this.overlayFrame,
       pageRange: (page, now) => this._pages.pageRange(page, now),
@@ -6864,15 +6865,19 @@ class CalendarCardPro extends LitElement {
     }
     return {
       ...this._customProperties(),
-      ...(this._day.daySize ??
-        CardSize.cardSizeStyle(
-          this.config,
-          this.effectiveView,
-          this._month.monthNarrow ? 'narrow' : 'wide',
-          this._holdsSectionsSlot,
-          !this.isExpanded,
-        )),
+      ...(this._day.daySize ?? this._cardSize(this.effectiveView)),
     };
+  }
+
+  /** The declarations a view writes for the card's own height. */
+  private _cardSize(view: Types.EffectiveView): Record<string, string> {
+    return CardSize.cardSizeStyle(
+      this.config,
+      view,
+      this._month.monthNarrow ? 'narrow' : 'wide',
+      this._holdsSectionsSlot,
+      !this.isExpanded,
+    );
   }
 
   /**
@@ -7924,7 +7929,7 @@ class CalendarCardPro extends LitElement {
         this._runEventAction(tapTarget.target, 'tap', origin);
       } else if (this._pointerMonthPick) {
         const { element, timestamp } = this._pointerMonthPick;
-        this._month.pressNarrowDay(timestamp, element as HTMLElement);
+        this._month.pressNarrowDay(timestamp, element as HTMLElement, false);
         ranOffEvents = true;
       } else if (this._pointerAmongRows) {
         // Among a day's rows, a tap that missed every row runs nothing.
@@ -8167,14 +8172,16 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * A press that opens a day in a wide month, from the keyboard or assistive technology (backlog
-   * item 772): what a pointer's press on the day's number does, the card's own tap included, and
-   * the Day Panel where a press does nothing.
+   * A press on a month's cell that opens its day (backlog item 772), in a wide month from the
+   * keyboard or assistive technology, in a narrow one too low for its list from a pointer as well:
+   * what a press on the day's number does, the card's own tap included. Where that is nothing, the
+   * Day Panel, but for a pointer where the author wrote that a press does nothing.
    *
    * @param day - The day's local midnight
    * @param cell - Its cell
+   * @param keyboard - Whether a key or assistive technology pressed it
    */
-  private _pressMonthCell(day: number, cell: HTMLElement): void {
+  private _pressMonthCell(day: number, cell: HTMLElement, keyboard: boolean): void {
     if (this._isBeingEdited) return;
     const { date } = this._dayPresses;
     // A narrow month too low for its day's list is too low for the day.
@@ -8184,7 +8191,9 @@ class CalendarCardPro extends LitElement {
     else if (this._hasTapAction) {
       const actions = this._cardActions(null, originOf(cell), day);
       Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
-    } else this._runDayPress('panel', undefined, originOf(cell), day, cell);
+    } else if (keyboard || !('day_tap_action' in this._rawConfig)) {
+      this._runDayPress('panel', undefined, originOf(cell), day, cell);
+    }
   }
 
   /**
@@ -8360,7 +8369,11 @@ class CalendarCardPro extends LitElement {
     } else if (dayHit) {
       this._activate({ day: dayHit.timestamp }, originOf(dayHit.element), dayHit.element);
     } else if (pickHit) {
-      this._month.pressNarrowDay(pickHit.timestamp, pickHit.element as HTMLElement);
+      this._month.pressNarrowDay(
+        pickHit.timestamp,
+        pickHit.element as HTMLElement,
+        ev.detail === 0,
+      );
     } else if (cellHit) {
       this._month.activateMonthCell(cellHit.timestamp, cellHit.element);
     }
@@ -8916,7 +8929,9 @@ class CalendarCardPro extends LitElement {
   public openOn(day: Date | null, headingDay?: Date, opened = false): void {
     this._pages.openOnDate(day);
     if (headingDay !== undefined) this._pages.keepHeadingDay(headingDay);
-    if (day && opened && this._drawnGridDays !== 1) this._day.continueDay(day);
+    // A Grid of one day shows it already.
+    const alone = this.effectiveView === 'grid' && this._drawnGridDays === 1;
+    if (day && opened && !alone) this._day.continueDay(day);
   }
 
   /**
