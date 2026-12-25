@@ -548,6 +548,8 @@ class CalendarCardPro extends LitElement {
   } | null = null;
 
   private _partialTimer: number | null = null;
+  /** Whether the page shown lacks a calendar still to answer. */
+  private _pagePartial = false;
 
   /**
    * The calendars a cold load is still waiting for, and the request it belongs to; null while no
@@ -944,8 +946,8 @@ class CalendarCardPro extends LitElement {
     if (date === 'open' || date === 'panel') {
       const { openDay } = Localize.getTranslations(this.effectiveLanguage);
       return {
-        name: (day) =>
-          `${openDay}, ${MonthRender.monthDayTitle(new Date(day), this.effectiveLanguage)}`,
+        name: (day, said) =>
+          `${openDay}, ${said ?? MonthRender.monthDayTitle(new Date(day), this.effectiveLanguage)}`,
         apart: space === 'add',
       };
     }
@@ -1866,6 +1868,9 @@ class CalendarCardPro extends LitElement {
       dayIsOpen: () => this._day.dayIsOpen,
       hoursAdd: () => this._pressesWhere(() => true).hours === 'add',
       emptyDays: () => this._emptyDays,
+      entryHidden: (entry) =>
+        Profiles.entryFiltered(entry, this._calendarFilter.activeHiddenCalendars) ||
+        Visibility.configEntryHidden(entry, this._visibility),
       filterEmptied: (day) =>
         this._filterEmptied(day, {
           ...this._pages.drawnConfig(this._pages.pageShown, 'month'),
@@ -1914,6 +1919,7 @@ class CalendarCardPro extends LitElement {
       cardPx: () => this.offsetWidth,
       columnsDay: () => this._listColumns?.scrolledDay() ?? null,
       columnsToDay: (day) => this._listColumns?.toDay(day),
+      columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
       listColumnsChoice: () => undefined,
       listColumnsPins: () => this._listColumns?.pins,
@@ -1937,6 +1943,7 @@ class CalendarCardPro extends LitElement {
       pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
       openEventPopover: (params) => this._openPopover(params),
       overlayFrame: () => this.overlayFrame,
+      pagePartial: () => this._pagePartial,
       pageRange: (page, now) => this._pages.pageRange(page, now),
       pageRequested: () => this._pages.pageRequested,
       pageShown: () => this._pages.pageShown,
@@ -9408,6 +9415,7 @@ class CalendarCardPro extends LitElement {
       Logger.error('Failed to update events:', error);
       this._failureCountHint += 1;
       this._setFailures(EventUtils.calendarEntityIds(config.entities));
+      this._pagePartial = false;
       this.isLoading = false;
       this.isInitialLoad = false;
       this._scheduleRefresh(
@@ -9441,6 +9449,7 @@ class CalendarCardPro extends LitElement {
     const failedEntities = result.failedEntities ?? [];
 
     this.events = [...(result.events ?? [])];
+    this._pagePartial = false;
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
     this._recordLoadedWindow(loaded);
@@ -9591,6 +9600,7 @@ class CalendarCardPro extends LitElement {
       }
       if (!this._partialDrawsAnEvent(pending.partial.events, pending.page)) return;
       this.events = [...pending.partial.events];
+      this._pagePartial = true;
       this._drawnRaw = pending.partial.raw ?? [];
       this._drawnLoadedAt = pending.partial.lastSuccess ?? {};
       this._eventsInstanceId = pending.instanceId;
@@ -10182,8 +10192,17 @@ class CalendarCardPro extends LitElement {
       Localize.getTranslations(language)[Toolbar.VIEW_LABEL_KEYS[this.effectiveView]];
     if (!this._listColumns?.scrolls) return name;
     const now = new Date();
-    const days = this._pages.pageRange(this._pages.pageShown, now);
-    return `${name}, ${Paging.rangeLabel(days, language, now)}`;
+    const page = this._pages.pageRange(this._pages.pageShown, now);
+    const from = this._listColumns.readFrom;
+    if (from === null) return `${name}, ${Paging.rangeLabel(page, language, now)}`;
+    // What was read of the page is left out: its earlier days, or its later ones where those come
+    // first.
+    const start = Paging.pageStart(from);
+    const read = Dates.getCalendarDayDiff(page.start, start);
+    const rest = this._pages.listsNewestFirst
+      ? { start: page.start, days: read + 1 }
+      : { start, days: page.days - read };
+    return `${name}, ${Paging.rangeLabel(rest, language, now)}`;
   }
 
   /**

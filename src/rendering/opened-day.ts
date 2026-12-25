@@ -94,6 +94,8 @@ export interface OpenedDayHost {
   cardRightToLeft(): boolean;
   /** The declarations the view behind writes for the card's own height, none where it has none. */
   cardSize(): Record<string, string>;
+  /** Has List's columns draw a day they left out as read. */
+  columnsShow(day: string): void;
   config(): Types.Config;
   effectiveLanguage(): string;
   emptyDays(): MonthRender.EmptyDays;
@@ -402,7 +404,7 @@ export class OpenedDayController {
       !this._host.monthHolds(day);
     if (elsewhere || !Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
       this._pages.goToPickedDate(key);
-    }
+    } else this._host.columnsShow(key);
     if (this._host.layoutView() === 'month') {
       this._month.headingSelection = null;
       this._month.monthSelection = MonthDay.monthSelectionOf(

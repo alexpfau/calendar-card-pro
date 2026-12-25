@@ -57,6 +57,8 @@ export interface ListColumnsHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   dayIsOpen(): boolean;
+  /** Whether the filter or a visibility condition keeps all of an entry's events off the card. */
+  entryHidden(entry: Types.EntityConfig): boolean;
   effectiveView(): Types.EffectiveView;
   focusedInCard(): Element | null;
   goToPage(start: Date | null): void;
@@ -73,6 +75,8 @@ export interface ListColumnsHost {
   calendarPx(): number;
   /** The card's own width. */
   cardPx(): number;
+  /** Whether a calendar of the page shown has still to answer. */
+  pagePartial(): boolean;
   pageRequested(): string | null;
   pageShown(): string | null;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
@@ -117,7 +121,7 @@ interface Layout {
 /** Where a page was read, to come back to. */
 interface PageRead {
   readonly page: string | null;
-  /** The row it opens at, inside a day too tall for the page before. */
+  /** The row it opened at, where it left out what was read before it. */
   readonly opening: RowPlace | null;
   readonly at: RowPlace | null;
 }
@@ -157,14 +161,20 @@ export class ListColumnsController {
   private _again = false;
   private _passes = 0;
 
-  /** The page the reader is on, the row it opens at, and the pages turned forward from. */
+  /**
+   * The page the reader is on, the row it is read from, whatever comes before it left out, and the
+   * pages turned forward from.
+   */
   private _page: string | null = null;
   private _opening: RowPlace | null = null;
   private _before: PageRead[] = [];
+  /** The days of the page left out before the row it is read from. */
+  private _leftOut: readonly string[] = [];
   private _pagesOf: Types.Config | null = null;
-  /** The page whose days stand where they go, undefined for none; and what was pressed till then. */
+  /** The page whose days stand where they go, all of them loaded; undefined for none. */
   private _settledOn: string | null | undefined;
-  private _pressed = 0;
+  /** What was pressed while it was on its way: one press, whatever came after it. */
+  private _pressed: -1 | 0 | 1 = 0;
   /** What to bring to the first column once the days stand where they go. */
   private _arrive: Arrival | 'start' | 'end' | null = null;
   /** The row the columns had first as they became one, and how far down the screen it stood. */
@@ -178,6 +188,8 @@ export class ListColumnsController {
   /** How far that scroll had to go when last heard of. */
   private _toGo = Infinity;
   private _area: HTMLElement | null = null;
+  /** The area's width the columns were last laid out in. */
+  private _wide = 0;
   private _watch: ResizeObserver | null = null;
   private _watched = new Set<Element>();
 
@@ -261,10 +273,15 @@ export class ListColumnsController {
     }
     this._turnedElsewhere();
     // A day whose every event a limit left out draws nothing in one column either.
-    const days = every.filter((day) => dayRowCount(day) > 0);
-    // Only of the day it was turned to: at midnight, home is another one.
-    const opening = days[0] && dayKey(days[0]) === this._opening?.day ? this._opening : null;
-    return (this._drawn = this._arrange(days, opening ? rowOf(days[0], opening) : 0));
+    const held = every.filter((day) => dayRowCount(day) > 0);
+    const from = this._opening;
+    // From the row the page is read from on, cut from the days as limited, so that no limit counts
+    // twice; or from the day read next, where that one is gone, as at midnight.
+    const at = from ? Math.max(0, nextDay(held, from.day)) : 0;
+    this._leftOut = held.slice(0, at).map(dayKey);
+    const days = held.slice(at);
+    const opens = from && days[0] && dayKey(days[0]) === from.day;
+    return (this._drawn = this._arrange(days, opens ? rowOf(days[0], from) : 0));
   }
 
   /** The last layout, on these days: as it is where they are the same, else each day whole. */
@@ -288,6 +305,9 @@ export class ListColumnsController {
           key === dayKey(days[at]) && rows === dayRowCount(days[at]) - (at === 0 ? opensAt : 0),
       );
     if (same) {
+      // As many rows, but other ones: what has focus may go to another run.
+      const list = this._host.renderRoot().querySelector<HTMLElement>('.list-columns');
+      if (list && this._drawn?.days.some((day, at) => drawsOthers(day, days[at]))) this._hold(list);
       const columns = plan.columns.map((parts) =>
         parts.map(({ day, from, to }): DrawnPart => {
           const shift = day === 0 ? opensAt : 0;
@@ -396,9 +416,10 @@ export class ListColumnsController {
     if (!list || !area || !card || !this._drawn) return false;
     this._observe(list);
     // Where the reader is, before anything below changes a size. An area drawn anew, as beside a
-    // sidebar, stands at its start and says nothing of it.
-    if (this._area === area) this._read(area);
-    else this._arrive ??= this._here();
+    // sidebar, stands at its start and says nothing of it, nor does one just made wider or narrower,
+    // which WebKit has scrolled to a column of its choosing.
+    if (this._area === area && area.clientWidth === this._wide) this._read(area);
+    else if (this._layout) this._arrive ??= this._here();
 
     const beside = list.classList.contains('beside');
     const size = this._size;
@@ -434,7 +455,11 @@ export class ListColumnsController {
       }
       if (!this._layout) return false;
       this._left = left;
-      if (left) this._arrive ??= left;
+      const { _arrive: to } = this;
+      // Unless the reader is on the way elsewhere, the row they had first goes where it stood.
+      if (left && (to === null || (typeof to === 'object' && to.day === left.day))) {
+        this._arrive = left;
+      }
       this._hold(list);
       this._layout = this._opening = null;
       this._before = [];
@@ -443,10 +468,15 @@ export class ListColumnsController {
 
     if (!this._layout) this._arrive ??= this._comesBack(list, area);
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
-    const layout = this._work(list, { width: wide, ...PAD }, room);
+    const worked = this._work(list, { width: wide, ...PAD }, room);
+    // Rows that read a little differently in every place would have the days move for ever: they
+    // stay as they are drawn.
+    const stays = this._passes >= MOST_PASSES && !this._same(worked) && this._layout;
+    const layout = stays && this._same(stays) ? stays : worked;
     const fills = fixed || keeps;
     const height = fills ? room : Math.min(room, Math.ceil(layout.plan.height) + 1);
     this._write(list, layout, wide, height);
+    this._wide = area.clientWidth;
     if (this._same(layout)) {
       this._layout = layout;
       return false;
@@ -784,9 +814,7 @@ export class ListColumnsController {
   private _find(list: HTMLElement, place: RowPlace): { row: Element; column: number } | null {
     const draw = this._drawn!;
     const { days } = draw;
-    const keys = days.map(dayKey);
-    const onward = keys[0] <= keys[keys.length - 1];
-    const next = keys.findIndex((key) => (onward ? key >= place.day : key <= place.day));
+    const next = nextDay(days, place.day);
     const of = days[next < 0 ? days.length - 1 : next];
     if (!of) return null;
     const at = dayKey(of) === place.day ? rowOf(of, place) : 0;
@@ -812,11 +840,11 @@ export class ListColumnsController {
     if (!list || !area || !this._drawn) return;
     this._bind(area);
     const here = this._host.pageShown() === this._host.pageRequested();
+    const whole = here && !this._host.pagePartial();
     const arrive = here ? this._arrive : null;
-    if (here) {
-      this._arrive = null;
-      this._settledOn = this._host.pageShown();
-    }
+    // A calendar still to answer may move the place looked for, never the page's start.
+    if (whole || arrive === 'start') this._arrive = null;
+    if (whole) this._settledOn = this._host.pageShown();
     if (arrive === 'end') this._scrollTo(this._mostScrolled, false);
     else if (arrive === 'start') this._scrollTo(0, false);
     else if (arrive) {
@@ -861,7 +889,7 @@ export class ListColumnsController {
   }
 
   private readonly _onScroll = (ev: Event): void => {
-    if (ev.target === this._area) this._read(this._area!);
+    if (ev.target === this._area && this._area!.clientWidth === this._wide) this._read(this._area!);
   };
 
   /** Reads which column is first in view, and shows the line at the last one's foot. */
@@ -910,14 +938,21 @@ export class ListColumnsController {
   /** Brings a focused item's column wholly into view. */
   private readonly _onFocus = (ev: FocusEvent): void => {
     const area = this._area;
-    const row = (ev.target as Element | null)?.closest('tr');
     const list = area?.querySelector<HTMLElement>('.list-columns');
-    const place = row && list && this._layout && this._placeOf(list, row);
-    if (!place) return;
+    const column = list && this._layout && this._columnOf(list, ev.target as Element);
+    if (typeof column !== 'number') return;
     // Focus may come right after a scroll nothing has told of yet.
     this._read(area!);
-    this._show(list!, place, true);
+    this._showColumn(column, true);
   };
+
+  /** The column something drawn stands in, or null for none. */
+  private _columnOf(list: HTMLElement, element: Element): number | null {
+    const box = element.closest('.list-part');
+    const at = box ? [...list.querySelectorAll(':scope > .list-part')].indexOf(box) : -1;
+    const columns = this._drawn?.columns.flatMap((parts, column) => parts.map(() => column));
+    return columns?.[at] ?? null;
+  }
 
   /** Scrolls no further than it takes to have a row in view. */
   private _show(list: HTMLElement, place: RowPlace, animated: boolean): void {
@@ -927,8 +962,11 @@ export class ListColumnsController {
       found.row.scrollIntoView?.({ block: 'nearest' });
       return;
     }
-    const { column } = found;
-    const { inView } = this._layout;
+    this._showColumn(found.column, animated);
+  }
+
+  private _showColumn(column: number, animated: boolean): void {
+    const { inView } = this._layout!;
     if (column < this._reading) this._scrollTo(column, animated);
     else if (column >= this._reading + inView) this._scrollTo(column - inView + 1, animated);
   }
@@ -989,9 +1027,7 @@ export class ListColumnsController {
     if (to === null) return false;
     ev.preventDefault();
     this._scrollTo(to);
-    const row = target.closest('tr');
-    const place = row && this._placeOf(list, row);
-    const column = place ? this._find(list, place)!.column : this._reading;
+    const column = this._columnOf(list, target) ?? this._reading;
     if (column < this._reading || column >= this._reading + this._layout!.inView) {
       (this._itemFrom(list, this._reading) ?? area).focus({ preventScroll: true });
     }
@@ -1013,10 +1049,10 @@ export class ListColumnsController {
   /**
    * The day the reader has scrolled to, which a switch to another view carries.
    *
-   * @returns The first day in view, or null on the page's first column
+   * @returns The first day in view, or null on the page's first
    */
   scrolledDay(): Date | null {
-    if (!this.scrolls || this._first === 0) return null;
+    if (!this.beside || (this._first === 0 && this._leftOut.length === 0)) return null;
     const place = this._firstRow();
     return place ? Paging.pageStart(place.day) : null;
   }
@@ -1035,6 +1071,21 @@ export class ListColumnsController {
     this._opening = null;
     this._arrive = { day, row: 0 };
     this._host.requestUpdate();
+  }
+
+  /**
+   * Has a day drawn that the page may have left out as read, as one the reader comes back to.
+   *
+   * @param day - The day, `YYYY-MM-DD`
+   */
+  bringBack(day: string): void {
+    if (this._leftOut.includes(day)) this.toDay(day);
+  }
+
+  /** The day the page is read from, `YYYY-MM-DD`, where that is not its first; else null. */
+  get readFrom(): string | null {
+    const first = this._leftOut.length > 0 ? this._drawn?.days[0] : undefined;
+    return first ? dayKey(first) : null;
   }
 
   //---------------------------------------------------------------------------
@@ -1057,7 +1108,8 @@ export class ListColumnsController {
   /**
    * Whether what a page draws depends on the day it starts with, so that one started inside the
    * window would leave out other events than one column does: a limit and a skip count from its
-   * first day, and one that lists the latest day first reads back in time while › goes on in it.
+   * first day, and one that lists the latest day first reads back in time while › goes on in it. A
+   * calendar the card shows nothing of limits nothing.
    */
   private get _readsWholeWindows(): boolean {
     const config = ViewConfig.resolveEffectiveConfig(this._host.config(), 'list');
@@ -1069,18 +1121,22 @@ export class ListColumnsController {
         (limits(config.compact_events_to_show) ||
           (config.compact_days_to_show ?? Infinity) < config.days_to_show ||
           config.entities.some(
-            (entry) => typeof entry !== 'string' && limits(entry.compact_events_to_show),
+            (entry) =>
+              typeof entry !== 'string' &&
+              limits(entry.compact_events_to_show) &&
+              !this._host.entryHidden(entry),
           )))
     );
   }
 
   /**
-   * Turns the page where the days run in columns. › starts the next one with the first day not
-   * wholly in view, whole, so nothing is skipped and nothing is cut at its start; only a day too
-   * tall for a page goes on where it was left. ‹ goes back to the page › came from, as it was read,
-   * and where there is none through this one's columns, then to the days just before it. Where a page
-   * can't start anywhere (`_readsWholeWindows`), both go through the columns first and then turn
-   * the whole window. What is pressed before a page's days stand where they go waits for them.
+   * Turns the page where the days run in columns. › goes on with the first day not wholly in view,
+   * whole, so nothing is skipped and nothing is cut at its start; only a day too tall for a page
+   * goes on where it was left. That day starts the next page, whose days are its own, or where they
+   * can't be (`_readsWholeWindows`) the same page is drawn from there on, down to its last column,
+   * and then the next one. ‹ goes back to what › came from, as it was read, and where there is none
+   * through the columns, then to the days just before. While a page is on its way one press waits
+   * for it, which the opposite one takes back.
    *
    * @param direction - `-1` for back, `1` for forward
    * @returns Whether it turned it; false for a view without columns
@@ -1089,46 +1145,42 @@ export class ListColumnsController {
     const layout = this._layout;
     if (!this.beside || !layout || !this._drawn || this._host.isBeingEdited()) return false;
     this._turnedElsewhere();
-    const whole = this._readsWholeWindows;
-    const pending = this._settledOn !== this._host.pageRequested();
-    const back = direction < 0 && this._pressed <= 0 ? this._before.pop() : undefined;
+    if (this._pressed) {
+      if (this._pressed !== direction) this._pressed = 0;
+      return true;
+    }
+    const back = direction < 0 ? this._before.pop() : undefined;
     if (back) {
       this._open(back.page === null ? null : Paging.pageStart(back.page), back.opening, back.at);
       this._page = this._host.pageRequested();
       return true;
     }
-    if (pending) {
-      this._pressed += direction;
+    if (this._pending) {
+      this._pressed = direction;
       return true;
     }
     const first = this._reading;
-    if ((direction < 0 && first > 0) || (whole && direction > 0 && first < this._mostScrolled)) {
-      this._scrollTo(first + direction * layout.inView);
-      return true;
-    }
     if (direction < 0) {
+      if (first > 0) {
+        this._scrollTo(first - layout.inView);
+        return true;
+      }
       this._host.turnWholePage(-1);
       this._page = this._host.pageRequested();
       this._opening = null;
       this._arrive = 'end';
       return true;
     }
-    const next = whole ? null : Columns.nextPageStart(layout.plan, first, layout.inView);
-    const before = whole
-      ? []
-      : [
-          ...this._before,
-          {
-            page: this._page,
-            opening: this._opening,
-            at: first > 0 ? this._firstRow(first) : null,
-          },
-        ];
+    const at = first > 0 ? this._firstRow(first) : null;
+    const before = [...this._before, { page: this._page, opening: this._opening, at }];
+    const next = Columns.nextPageStart(layout.plan, first, layout.inView);
     if (next) {
-      const day = dayKey(this._drawn.days[next.day]);
-      // The plan counts the page's first day from the row it opened at.
+      // The plan counts the first day from the row the page is read from.
       const row = next.row + (next.day === 0 ? this._drawn.columns[0][0].from : 0);
-      this._open(Paging.pageStart(day), next.row > 0 ? this._place(next.day, row) : null, null);
+      const start = this._place(next.day, next.row > 0 ? row : 0);
+      if (this._readsWholeWindows) {
+        this._open(this._page === null ? null : Paging.pageStart(this._page), start, null);
+      } else this._open(Paging.pageStart(start.day), next.row > 0 ? start : null, null);
     } else {
       this._host.turnWholePage(1);
       this._opening = null;
@@ -1139,16 +1191,20 @@ export class ListColumnsController {
     return true;
   }
 
-  /** Turns on as often as was pressed while the page was on its way. */
-  private _pressAgain(): void {
-    if (!this._pressed || this._again || this._settledOn !== this._host.pageRequested()) return;
-    const direction = this._pressed > 0 ? 1 : -1;
-    const left = this._pressed - direction;
-    this._pressed = 0;
-    if (this.turnColumns(direction)) this._pressed = left;
+  /** Whether the page asked for is not drawn yet with all its days where they go. */
+  private get _pending(): boolean {
+    return this._settledOn !== this._host.pageRequested() || this._host.pagePartial();
   }
 
-  /** Opens a page at a row of its first day, scrolled to a place on it. */
+  /** Turns on once where that was pressed while the page was on its way, whatever draws it now. */
+  private _pressAgain(): void {
+    const direction = this._pressed;
+    if (direction === 0 || this._again || this._pending) return;
+    this._pressed = 0;
+    if (!this.turnColumns(direction)) this._host.turnWholePage(direction);
+  }
+
+  /** Opens a page, read from a row on, scrolled to a place on it. */
   private _open(day: Date | null, opening: RowPlace | null, at: RowPlace | null): void {
     this._host.goToPage(day);
     this._opening = opening;
@@ -1168,6 +1224,22 @@ function put(element: HTMLElement, property: string, value: string): void {
   if (element.style.getPropertyValue(property) === value) return;
   if (value) element.style.setProperty(property, value);
   else element.style.removeProperty(property);
+}
+
+/** The day itself, or the one read next where it is not among them; -1 for none. */
+function nextDay(days: readonly Types.EventsByDay[], day: string): number {
+  const keys = days.map(dayKey);
+  const onward = keys[0] <= keys[keys.length - 1];
+  return keys.findIndex((key) => (onward ? key >= day : key <= day));
+}
+
+/** Whether two days of as many rows draw anything else, or in another order. */
+function drawsOthers(before: Types.EventsByDay, now: Types.EventsByDay): boolean {
+  if (before.events === now.events && before.todos === now.todos) return false;
+  for (let row = 0; row < dayRowCount(now); row += 1) {
+    if (dayRowKey(before, row) !== dayRowKey(now, row)) return true;
+  }
+  return false;
 }
 
 /** The row of a day that a place names: the one drawing what it did, else the one at its place. */

@@ -1330,6 +1330,18 @@ function dateGoingOn(
       after: nothing,
     };
   }
+  const said = goesOnName(day, language);
+  // A button that names its day is the heading, so the date is said once.
+  if (dayAdd && !dayAdd.label) {
+    const button = { ...dayAdd, name: () => dayAdd.name?.(day.timestamp, said) ?? said };
+    return {
+      id: nothing,
+      date: html`<div role="heading" aria-level="2">
+        ${renderDayAddButton(date, day.timestamp, button, dayLabelId)}
+      </div>`,
+      after: nothing,
+    };
+  }
   return {
     id: nothing,
     date: html`<div
@@ -1339,7 +1351,7 @@ function dateGoingOn(
         lang=${language}
         id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
       >
-        ${goesOnName(day, language)}
+        ${said}
       </div>
       ${renderDayAddButton(date, day.timestamp, dayAdd, dayLabelId)}`,
     after: nothing,

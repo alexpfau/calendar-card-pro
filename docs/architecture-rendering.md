@@ -239,10 +239,12 @@ without the option makes no controller and draws what it always has.
   day taller than a page, and keeps the way back (`turnColumns`). Where a page opens inside a day is
   held by the day, never as an offset alone, since home is another day after midnight. What
   counts from a window's first day, a limit or `skip_first_events`, would count anew from a page
-  started inside it, and a list that puts the latest day first reads back in time, so there
-  (`_readsWholeWindows`) the arrows go through the columns and then turn the whole window. A press
-  while a page is on its way waits until its days stand (`_pressAgain`). `tests/list-columns-card.test.ts`
-  › "reading on" compares what random cards show by ‹ › with what one column shows. A layout switch carries the first day in view
+  started inside it, and a list that puts the latest day first reads back in time. There
+  (`_readsWholeWindows`) › draws the same page again from the first day not wholly read: the days as
+  grouped and limited, cut before that row (`draw`), and turns the window once its end is in view. A
+  day too tall for a page goes on in the same way everywhere, so ‹ has one way back. A page counts as
+  arrived only once every calendar has answered; one press waits for that. `tests/list-columns-card.test.ts`
+  › "reading on" compares what random cards show stop by stop with what one column shows. A layout switch carries the first day in view
   (`scrolledDay`).
 - **A day opened over it** (`opened-day.ts`) takes the list off the page, so the columns let go of the
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way

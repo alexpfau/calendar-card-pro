@@ -108,9 +108,8 @@ agenda:
   [`date_vertical_alignment`](/features/layout-appearance#spacing-alignment) says.
 - **With [compact limits](#compact-mode-event-limits),
   [`skip_first_events`](#continuing-a-list-on-a-second-card) or
-  [`event_order: latest_first`](#event-order)**, which work on the page as a whole, the arrows
-  scroll through all of its columns first and then turn it. You see the same events as in one
-  column.
+  [`event_order: latest_first`](#event-order)**, which work on the page as a whole, › shows the rest
+  of the page before it turns to the next one. You see the same events as in one column.
 - **The [to-do sidebar](/features/todos)** opens by itself only where the list keeps its columns
   beside it. Its button opens it at any time.
 
