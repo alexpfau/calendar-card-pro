@@ -17,6 +17,7 @@ import {
   CARD,
   type Owner,
   button,
+  drawnInMode,
   editLayout,
   entry,
   fakeHass,
@@ -56,6 +57,7 @@ import {
   type EditorWorkspace,
   WORKSPACES,
   baseViewForWorkspace,
+  scopeOf,
 } from '../../src/rendering/editor/workspace';
 
 /** The files the walk is split into, `<FIELD_WALK_PREFIX>-<n>.test.ts`: one per workspace. */
@@ -182,7 +184,7 @@ export function walkShard(url: string): void {
 
       await editLayout(host, workspace);
       // A card with lists alone has no layout to choose (`offeredOn`).
-      if (!todoOnly(config)) expect(layoutOf(host)).toBe(workspace);
+      if (!todoOnly(config)) expect(scopeOf(layoutOf(host))).toBe(scopeOf(workspace));
       // A closed panel mounts no form, so every panel is opened before the forms are read.
       await openPanels(host);
     };
@@ -302,7 +304,10 @@ export function walkShard(url: string): void {
         // All the builders build, but a kept setting the card does not hold (`leavesKeptOut`).
         const card = new Map(
           [...inScope(buildFieldIndex(ctx).fields, buildFieldIndex(sharedCtx).fields)].filter(
-            ([id]) => !leavesKeptOut(id, held, workspace) && offeredOn(config, id),
+            ([id, field]) =>
+              !leavesKeptOut(id, held, workspace) &&
+              offeredOn(config, id) &&
+              drawnInMode(field, workspace),
           ),
         );
         // A calendar's page is built for the card's layouts and the one being edited.
@@ -493,11 +498,10 @@ export function walkShard(url: string): void {
       const expected = [scope].flatMap((workspace) =>
         [
           ...[
-            ...inScope(
-              universeIndex('en', workspace).fields,
-              universeIndex('en', 'shared').fields,
-            ).keys(),
+            ...inScope(universeIndex('en', workspace).fields, universeIndex('en', 'shared').fields),
           ]
+            .filter(([, field]) => drawnInMode(field, workspace))
+            .map(([id]) => id)
             .filter((id) => appearanceOf(id) !== 'kept')
             // A profile's page holds these, which the walk draws no calendar page for.
             .filter(

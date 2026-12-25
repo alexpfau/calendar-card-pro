@@ -945,7 +945,7 @@
   "background_color": "Fona krāsa",
   "heading.now_next": "Tagad un pēc tam",
   "now_next": "Rādīt „Tagad un pēc tam“",
-  "now_next.helper": "Divas rindas virs dienām vienmēr, kad redzama šodiena: kas notiek tagad un līdz cikiem, un kas būs pēc tam. Ne izkārtojumā „Mēnesis“.",
+  "now_next.helper": "Virs dienām vienmēr, kad redzama šodiena: kas notiek tagad un līdz cikiem, un kas būs pēc tam. Ne izkārtojumā „Mēnesis“.",
   "now_next_font_size": "„Tagad un pēc tam“ fonta izmērs",
   "now_next_font_size.helper": "Cik lielas ir abas rindas, ja kartītē ir vieta. Šaurā kartītē tās ir mazākas, taču vienmēr nedaudz lielākas par notikumiem.",
   "toolbar.show": "Rādīt rīkjoslu",

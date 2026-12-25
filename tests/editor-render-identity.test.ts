@@ -267,7 +267,7 @@ describe('a kept helper', () => {
 
     await changeField(editor, 'events:event_font_size', '18px');
 
-    expect(stateWordOf(editor, 'events:event_font_size')).toBe(EDITOR_STRINGS['state.set']);
+    expect(stateWordOf(editor, 'events:event_font_size')).toBe('Set for List');
   });
 
   it('answers for the fields drawn now, where the notes line up with the fields drawn before', async () => {
@@ -277,7 +277,7 @@ describe('a kept helper', () => {
     const editor = await mountEditor({ ...CONFIG, list: { card_height: '300px' } });
     await editLayout(editor, 'list');
     await openPageOf(editor, 'layout:fixed_height');
-    const own = EDITOR_STRINGS['state.set'];
+    const own = 'Set for List';
     expect(stateWordOf(editor, 'layout:fixed_height')).toBe(own);
 
     await changeField(editor, 'layout:height_mode', 'maximum');

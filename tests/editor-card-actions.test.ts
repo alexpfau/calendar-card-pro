@@ -706,7 +706,7 @@ describe('the event tap action in the editor', () => {
       overlay: false,
       legend: 'menu',
       // View Switcher is on, so its qualifier line is drawn, offering every layout.
-      view_switcher_layouts: ['list', 'column', 'grid', 'month', 'year'],
+      view_switcher_layouts: ['agenda', 'grid', 'month', 'year'],
     });
 
     // The one control off by default reads back on once it is switched on: one flip.
@@ -802,7 +802,7 @@ describe('the event tap action in the editor', () => {
     const { element, reported } = await mount({ view: 'month', toolbar });
 
     expect(valueOf(element, 'card:toolbar.view_switcher')).toBe(true);
-    expect(valueOf(element, 'card:toolbar.view_switcher_layouts')).toEqual(['list', 'month']);
+    expect(valueOf(element, 'card:toolbar.view_switcher_layouts')).toEqual(['agenda', 'month']);
     await changeField(element, 'card:toolbar.refresh', false);
     await changeField(element, 'card:title', 'Family');
     expect(last(reported)).toEqual({

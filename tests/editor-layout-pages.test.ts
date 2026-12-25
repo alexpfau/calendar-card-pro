@@ -603,7 +603,7 @@ describe('the start and the switcher’s list', LONG, () => {
     expect(card.agenda).toEqual({ ...agenda, list: { event_gap: '13px' } });
     const { list } = drawn(toWorking(card) as unknown as Types.Config);
     // Nor what the Summary leaves out as List's own choice.
-    expect(list).toEqual({ event_gap: '13px', lanes: true });
+    expect(list).toEqual({ event_gap: '13px', lanes: true, start: 'summary' });
   });
 
   it('leaves full size opening in and offering what it did', () => {

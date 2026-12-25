@@ -9,6 +9,7 @@ import type { SelectOption } from './ha-form';
 import { lookup } from './localize';
 import { isColorNode } from './schemas/common';
 import { SYNTHETIC_FIELDS, isSet, refinementHolds } from './synthetic';
+import { isAgendaView } from './workspace';
 
 /** Joins the parts of a summary. */
 export const SUMMARY_SEPARATOR = ' · ';
@@ -135,15 +136,21 @@ function listWords(
   options: Options,
   language: string,
 ): string | undefined {
+  // The switcher's list names Agenda by the views that draw its modes, its checkboxes as one layout.
+  const switcher = field.node.name === 'view_switcher_layouts';
+  const wordOf = (option: SelectOption | string): string => {
+    const { value: each, label } =
+      typeof option === 'string' ? { value: option, label: option } : option;
+    return switcher && isAgendaView(each) ? (lookup(language, 'layouts.agenda') ?? label) : label;
+  };
   const chosen = options.filter((option) =>
     value.includes(typeof option === 'string' ? option : option.value),
   );
   if (chosen.length === 0) return undefined;
-  if (chosen.length === options.length) {
-    if (field.node.name === 'view_switcher_layouts') return lookup(language, 'summary.all_layouts');
+  const words = [...new Set(chosen.map(wordOf))];
+  if (words.length === new Set(options.map(wordOf)).size) {
+    if (switcher) return lookup(language, 'summary.all_layouts');
     if (field.node.name === 'modes') return lookup(language, 'summary.all_modes');
   }
-  return chosen
-    .map((option) => (typeof option === 'string' ? option : option.label))
-    .join(SUMMARY_SEPARATOR);
+  return words.join(SUMMARY_SEPARATOR);
 }

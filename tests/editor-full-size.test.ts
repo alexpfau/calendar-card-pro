@@ -31,6 +31,7 @@ import type * as Types from '../src/config/types';
 import { migrate } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { DRAWN_VIEWS } from '../src/config/views';
+import { SWITCHER_LAYOUTS } from '../src/rendering/editor/chips';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
 import { toNested } from '../src/rendering/editor/profiles';
 import { overlayFormBlock, stripOverlayDefaults } from '../src/rendering/editor/value';
@@ -389,18 +390,17 @@ describe('the full-size toolbar', () => {
       ),
     ];
     expect(boxes.map((box) => box.getAttribute('aria-label') ?? box.value)).toEqual([
-      'list',
-      'column',
+      'agenda',
       'grid',
       'Month, Starting Layout',
       'year',
     ]);
-    expect(valueOf(editor, LAYOUTS)).toEqual([...DRAWN_VIEWS]);
+    expect(valueOf(editor, LAYOUTS)).toEqual([...SWITCHER_LAYOUTS]);
 
-    await changeField(editor, LAYOUTS, ['list', 'grid', 'month']);
+    await changeField(editor, LAYOUTS, ['agenda', 'grid', 'month']);
     expect(lastOverlay(editor)).toEqual({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['list', 'grid', 'month'] },
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
     });
     expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('toolbar');
     // Every layout again is what full size offers anyway.

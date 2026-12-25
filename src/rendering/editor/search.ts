@@ -72,11 +72,12 @@ import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { CARD_TAP_ACTION } from './value';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
-import { type EditorWorkspace, storedPath } from './workspace';
+import { type EditorWorkspace, type Scope, scopeOf, storedPath } from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import type { Place } from '../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
+import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { configuredCalendarName, homeAssistantName } from '../../utils/calendar-names';
 import * as Helpers from '../../utils/helpers';
@@ -484,7 +485,9 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
           : Chips.cardSwitcher(config, setup);
       return Chips.entryChips(state)
         .filter((chip) => chip.pressed)
-        .map((chip) => ctx.t(`view.option.${chip.entry}.label`))
+        .map(({ entry }) =>
+          ctx.t(entry === 'agenda' ? 'layouts.agenda' : `view.option.${entry}.label`),
+        )
         .join(SUMMARY_SEPARATOR);
     }
   }
@@ -1721,15 +1724,23 @@ function listFieldRows(
  * there. The blocks of version 7 name theirs too. Anything else names no layout.
  *
  * @param query - The query as typed
- * @returns The layout, or `undefined`
+ * @returns The layout, with the mode where it names one of Agenda's, or `undefined`
  */
-export function qualifiedLayout(query: string): Types.EffectiveView | undefined {
-  const path = query.trim();
-  if (/^agenda\.list\.[a-z_]/.test(path)) return 'list';
-  if (/^agenda\.day_cards\.[a-z_]/.test(path)) return 'column';
-  const block = /^([a-z_]+)\.[a-z_]/.exec(path)?.[1];
-  if (block === undefined) return undefined;
-  return ViewConfig.VIEWS.find((view) => ViewConfig.viewBlockFor(view)?.blockKey === block);
+export function qualifiedLayout(
+  query: string,
+): { readonly scope: Scope; readonly mode?: Mode } | undefined {
+  const [first, second, third] = query.trim().split('.');
+  if (second === undefined || !/^[a-z_]/.test(second)) return undefined;
+  const inAgenda = (mode: Mode) => ({ scope: 'agenda', mode }) as const;
+  if (first === 'agenda') {
+    const mode = modesOf('agenda').find((each) => each === second);
+    // A mode's name alone, `agenda.list`, may still be the start of an option's.
+    return mode && third ? inAgenda(mode) : { scope: 'agenda' };
+  }
+  const view = ViewConfig.VIEWS.find((each) => ViewConfig.viewBlockFor(each)?.blockKey === first);
+  if (view === undefined) return undefined;
+  const { layout, mode } = OLD_BLOCKS[view].place;
+  return layout === 'agenda' ? inAgenda(mode) : { scope: scopeOf(view) };
 }
 
 /** How a match ranks within its tier, highest first (the prototype's `search`). */

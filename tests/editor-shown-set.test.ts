@@ -294,7 +294,7 @@ describe('every setting on a fresh card', () => {
     const id = 'events:time_font_size';
     await click(editor, `[data-setting="${id}"] .setting-toggle`);
     await changeField(editor, id, '20px');
-    expect(lastConfig(editor)).toEqual({ ...card, list: { time_font_size: '20px' } });
+    expect(lastConfig(editor)).toEqual({ ...card, agenda: { time_font_size: '20px' } });
     expect(stateWordOf(editor, id)).toBe('Set');
 
     // Reset is a button in plain view after Set, named for what it leaves.
@@ -552,7 +552,7 @@ describe('what the card sets stays on its page', () => {
     });
     await goPage(editor, 'weather');
     // One line for List and Day Cards, as the upgrade writes it.
-    expect(stateWordOf(editor, 'weather:weather.date.color')).toBe('From Agenda');
+    expect(stateWordOf(editor, 'weather:weather.date.color')).toBe('Set');
     expect($(editor, '[data-setting="weather:weather.date.color"] .field')).not.toBeNull();
     // Its neighbor at its default is folded to its head.
     expect(
@@ -563,16 +563,20 @@ describe('what the card sets stays on its page', () => {
   });
 
   it.each([
-    [{ view: 'column', column: { event_font_size: 14 } }, 'events:event_font_size'],
-    [{ view: 'grid', time_grid: { time_font_size: 12 } }, 'events:time_font_size'],
+    [
+      { view: 'column', column: { event_font_size: 14 } },
+      'events:event_font_size',
+      'Set for Day Cards · same as Agenda',
+    ],
+    [{ view: 'grid', time_grid: { time_font_size: 12 } }, 'events:time_font_size', 'Set'],
   ] as const)(
     'draws a line the layout’s block holds, unitless at its default: %j',
-    async (config, id) => {
+    async (config, id, word) => {
       const editor = await mount(config);
       await openPageOf(editor, id);
       expect(live(editor)).toContain(id);
-      // The page's title names the layout, so the fact says only that it is set.
-      expect(stateWordOf(editor, id)).toBe('Set');
+      // The page's title names the layout, so the fact says only that it is set, or for which mode.
+      expect(stateWordOf(editor, id)).toBe(word);
     },
   );
 
@@ -1095,10 +1099,8 @@ describe('the preferences in the overview header’s ⋯ menu', () => {
     const editor = await mount({ event_font_size: '30px' });
     await togglePref(editor, 'yaml');
     await openPageOf(editor, 'events:event_font_size');
-    expect(helperOf(editor, 'events:event_font_size')).toMatch(
-      /^YAML: agenda\.list\.event_font_size\b/,
-    );
-    expect(helperOf(editor, 'events:show_time')).toMatch(/^YAML: agenda\.list\.show_time/);
+    expect(helperOf(editor, 'events:event_font_size')).toMatch(/^YAML: agenda\.event_font_size\b/);
+    expect(helperOf(editor, 'events:show_time')).toMatch(/^YAML: agenda\.show_time/);
   });
 });
 

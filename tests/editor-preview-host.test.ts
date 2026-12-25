@@ -1178,7 +1178,7 @@ describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
 
     const certain = await openStack(stackOf(ours(), ours('Sibling')));
     await openLayout(certain, 'grid');
-    expect(said(certain)).toBe('Preview shows Grid · The card opens in List');
+    expect(said(certain)).toBe('Preview shows Grid · The card opens in Agenda');
     await goPage(certain.editor, 'full_size');
     expect(said(certain)).toMatch(/^Preview shows the full-size view/);
   });

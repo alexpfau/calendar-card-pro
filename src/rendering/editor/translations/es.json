@@ -998,7 +998,7 @@
   "background_color": "Color de fondo",
   "heading.now_next": "Ahora y después",
   "now_next": "Mostrar “Ahora y después”",
-  "now_next.helper": "Dos líneas encima de los días siempre que se ve hoy: qué hay ahora y hasta cuándo, y qué viene después. No en Mes.",
+  "now_next.helper": "Encima de los días siempre que se ve hoy: qué hay ahora y hasta cuándo, y qué viene después. No en Mes.",
   "now_next_font_size": "Tamaño de fuente de “Ahora y después”",
   "now_next_font_size.helper": "El tamaño de las dos líneas cuando la tarjeta tiene espacio. En una tarjeta estrecha se reducen, pero siguen siendo algo más grandes que los eventos.",
   "toolbar.show": "Mostrar barra de herramientas",

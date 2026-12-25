@@ -14,6 +14,7 @@ import * as Config from '../../config/config';
 import * as DayLine from '../../config/day-line';
 import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay';
 import * as Types from '../../config/types';
+import { LAYOUTS, modesOf } from '../../config/v8/layouts';
 import { NARROW_BELOW } from '../../config/v8/resolve';
 import { WEEKS_SHOWN } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
@@ -264,6 +265,9 @@ export const stripMonthDefaults = (
  * The cost is that a `list:` block can hold a line that changes nothing today. That is the
  * point — it changes something the moment the shared root value beside it moves.
  *
+ * On Agenda's own pages, all of it or one mode, a line that says nothing goes as every other layout's
+ * does (`LayoutLines.seenIn`): there `list:` holds Agenda's lines, whose default is no choice of List's.
+ *
  * A key the block may not carry is kept too, exactly as `column:` and `time_grid:` keep theirs:
  * the card ignores it, and the editor's misplaced-option notice reports it and offers to move
  * it. Dropping it here instead deleted a line the user wrote on their next unrelated edit, so
@@ -298,7 +302,13 @@ export function stripListDefaults(
       continue;
     }
 
-    if (key !== 'columns') result[key] = value;
+    // Agenda's modes are all of Agenda's, whose default is no choice of List's either.
+    const ofAgenda = LayoutLines.isSeen(config) || key === 'start' || key === 'modes';
+    if (ofAgenda && !LayoutLines.saysSomething(config, 'list', [key])) continue;
+    if (key === 'lines') {
+      // A day of one line is what no line says.
+      if (linesWritten(value) !== 1) result[key] = linesWritten(value);
+    } else if (key !== 'columns') result[key] = value;
     else {
       // Home Assistant's dropdown answers in text, and names what holds without a line.
       const written = typeof value === 'string' ? columnsWritten(value) : value;
@@ -382,6 +392,13 @@ function columnsWritten(value: string): unknown {
   const most = columnsLimit(value);
   return most === undefined || most === Infinity ? value : most;
 }
+
+/** What the form calls Summary's `lines: 0`, a day as long as its events need. */
+const ALL_LINES = 'all';
+
+/** Summary's `lines` as it is written: a number. */
+const linesWritten = (value: unknown): unknown =>
+  value === ALL_LINES ? 0 : typeof value === 'string' ? Number(value) : value;
 
 /**
  * How each layout's own block is minimized on write, by layout.
@@ -857,15 +874,23 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
 /**
  * Builds the `list:` block as the form should show it.
  *
- * List has no divergent defaults to fill in, and of its own keys only `columns` has a value where no
- * line says one: one column. The workspace projection resolves inherited field values separately.
+ * List has no divergent defaults to fill in, and of its own keys only `columns` and Summary's `lines`
+ * have a value where no line says one: one column, and one line. Agenda's two are every mode, and List. The workspace projection resolves
+ * inherited field values separately.
  *
  * @param config - Merged configuration, defaults already applied
- * @returns The stored block, unprojected, with the columns it draws, as the dropdown names them
+ * @returns The stored block, unprojected, with the columns and lines it draws, as the dropdowns name them
  */
 export function listFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
   const block = (config.list ?? {}) as Record<string, unknown>;
-  return { ...block, columns: String(block.columns ?? NO_COLUMNS) };
+  // What Agenda opens in, and what viewers can pick there, stand in its first view's block.
+  return {
+    start: LAYOUTS.agenda.opens,
+    modes: modesOf('agenda'),
+    ...block,
+    lines: String(ViewConfig.linesOf(block.lines) || ALL_LINES),
+    columns: String(block.columns ?? NO_COLUMNS),
+  };
 }
 
 /**

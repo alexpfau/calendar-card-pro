@@ -946,7 +946,7 @@
   "background_color": "Farba pozadia",
   "heading.now_next": "Teraz a potom",
   "now_next": "Zobraziť „Teraz a potom“",
-  "now_next.helper": "Dva riadky nad dňami vždy, keď vidno dnešok: čo práve prebieha a dokedy a čo príde potom. Nie v rozložení Mesiac.",
+  "now_next.helper": "Nad dňami vždy, keď vidno dnešok: čo práve prebieha a dokedy a čo príde potom. Nie v rozložení Mesiac.",
   "now_next_font_size": "Veľkosť písma „Teraz a potom“",
   "now_next_font_size.helper": "Aké veľké sú oba riadky, keď má karta miesto. Na úzkej karte sú menšie, ale vždy o niečo väčšie než udalosti.",
   "toolbar.show": "Zobraziť panel nástrojov",

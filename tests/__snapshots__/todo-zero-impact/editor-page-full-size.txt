@@ -623,26 +623,13 @@ dom 2: overlay.toolbar.todos
                   #comment ""
                   <label class="qualifier-choice">
                     #text "\n            "
-                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="list" data-value="list" data-focus="qualifier:actions:overlay.toolbar.view_switcher:list">
+                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="agenda" data-value="agenda" data-focus="qualifier:actions:overlay.toolbar.view_switcher:agenda">
                       @checked true
-                      @value "list"
+                      @value "agenda"
                       @indeterminate false
                     <span>
                       #comment "?lit$#$"
-                      #text "List"
-                    #comment "?lit$#$"
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  <label class="qualifier-choice">
-                    #text "\n            "
-                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="column" data-value="column" data-focus="qualifier:actions:overlay.toolbar.view_switcher:column">
-                      @checked true
-                      @value "column"
-                      @indeterminate false
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Day Cards"
+                      #text "Agenda"
                     #comment "?lit$#$"
                     #text "\n          "
                   #comment ""
@@ -1502,26 +1489,13 @@ dom 2: overlay.toolbar.todos
                   #comment ""
                   <label class="qualifier-choice">
                     #text "\n            "
-                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="list" data-value="list" data-focus="qualifier:actions:overlay.toolbar.view_switcher:list">
+                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="agenda" data-value="agenda" data-focus="qualifier:actions:overlay.toolbar.view_switcher:agenda">
                       @checked true
-                      @value "list"
+                      @value "agenda"
                       @indeterminate false
                     <span>
                       #comment "?lit$#$"
-                      #text "List"
-                    #comment "?lit$#$"
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  <label class="qualifier-choice">
-                    #text "\n            "
-                    <input type="checkbox" name="qualifier-actions-overlay-toolbar-view_switcher" value="column" data-value="column" data-focus="qualifier:actions:overlay.toolbar.view_switcher:column">
-                      @checked true
-                      @value "column"
-                      @indeterminate false
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Day Cards"
+                      #text "Agenda"
                     #comment "?lit$#$"
                     #text "\n          "
                   #comment ""

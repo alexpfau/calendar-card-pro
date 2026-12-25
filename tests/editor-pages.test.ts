@@ -158,7 +158,7 @@ describe('the search field', () => {
 });
 
 describe('a search by a page’s title', () => {
-  it.each(['shared', 'list', 'column', 'grid'])(
+  it.each(['shared', 'agenda', 'grid'])(
     'lists every field of every page the overview lists, by the title it shows, in %s',
     async (scope) => {
       const editor = await mountEditor(CARD);

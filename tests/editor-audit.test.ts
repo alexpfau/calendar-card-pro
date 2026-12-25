@@ -287,7 +287,7 @@ describe('Stored Settings, its groups', () => {
     // Group titles in that order, and no counts anywhere: the scope chips have none to match.
     expect(
       [...editor.shadowRoot!.querySelectorAll('.audit h3')].map((title) => text(title)),
-    ).toEqual(['Whole Card', 'Layout Defaults', 'List', 'Grid', 'Profiles', 'Kept as Written']);
+    ).toEqual(['Whole Card', 'Layout Defaults', 'Agenda', 'Grid', 'Profiles', 'Kept as Written']);
     expect(editor.shadowRoot!.querySelector('.audit-count')).toBeNull();
     expect(text($(editor, '.audit'))).not.toMatch(/Set: \d/);
   });
@@ -936,7 +936,8 @@ describe('Stored Settings, its actions', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     chip.click();
     await month.updateComplete;
-    expect(lastConfig(month)!.list).toEqual({ show_countdown: false });
+    // Off is what List shows without a line, so the line goes.
+    expect(lastConfig(month)).not.toHaveProperty('list');
     expect(lastConfig(month)).not.toHaveProperty('show_countdown');
 
     // A color drawn only in Grid, from a card starting in List: Change Here opens its control.

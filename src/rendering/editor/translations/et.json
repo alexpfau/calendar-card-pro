@@ -945,7 +945,7 @@
   "background_color": "Taustavärv",
   "heading.now_next": "Nüüd ja järgmine",
   "now_next": "Näita ridu „Nüüd ja järgmine“",
-  "now_next.helper": "Kaks rida päevade kohal alati, kui näha on tänane päev: mis praegu toimub ja mis ajani ning mis tuleb järgmisena. Mitte paigutuses „Kuu“.",
+  "now_next.helper": "Päevade kohal alati, kui näha on tänane päev: mis praegu toimub ja mis ajani ning mis tuleb järgmisena. Mitte paigutuses „Kuu“.",
   "now_next_font_size": "Ridade „Nüüd ja järgmine“ fondi suurus",
   "now_next_font_size.helper": "Kui suured on need kaks rida, kui kaardil on ruumi. Kitsal kaardil on need väiksemad, kuid jäävad sündmustest veidi suuremaks.",
   "toolbar.show": "Näita tööriistariba",

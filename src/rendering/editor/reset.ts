@@ -24,7 +24,7 @@
 
 import * as Entities from './entities';
 import { type FieldId, type IndexedField, parseFieldId } from './field-index';
-import { HELD, withoutOther } from './layout-lines';
+import { type Edited, HELD, withoutOther } from './layout-lines';
 import { ENTRY_GROUPS, type FamilyId, type HeadingDef, PAGES } from './pages';
 import * as Routing from './routing';
 import { entityConfigKeys } from './schemas/entity';
@@ -44,7 +44,12 @@ export type ResetTarget =
   /** Every member of a card family, in one step. */
   | { readonly kind: 'family'; readonly family: FamilyId; readonly workspace: EditorWorkspace }
   /** One line by its path in the configuration: an audit line, a misplaced line. */
-  | { readonly kind: 'path'; readonly path: ReadonlyArray<string> }
+  | {
+      readonly kind: 'path';
+      readonly path: ReadonlyArray<string>;
+      /** The mode, or the layout, whose page has that path (`one-mode.ts`); the caller runs it there. */
+      readonly edited?: Edited;
+    }
   /**
    * Options of one calendar entry, by its key; with `alone`, from that entry only, even an option
    * the calendar has once.

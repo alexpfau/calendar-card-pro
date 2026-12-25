@@ -555,6 +555,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'view.aliases': 'card displays, columns',
   // Agenda holds two of the layouts below, List and Day Cards, which its rows are named with.
   'layouts.agenda': 'Agenda',
+  'layouts.agenda.description': 'Your days in order: a list, a summary or side by side',
   'view.option.list.label': 'List',
   'view.option.list.description': 'Days stacked, one per row',
   'view.option.column.label': 'Day Cards',
@@ -1793,6 +1794,25 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.min_day_width': 'Minimum Day Width',
   'month.min_day_width.helper':
     'For Full Month and Weeks. Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
+  // The mode Agenda opens in, named as the card's own menu names each.
+  'list.start': 'Opens In',
+  'list.start.aliases': 'list, columns, day cards, summary, snippet, agenda view, side by side',
+  'list.start.helper':
+    'List shows days one under another, Day Cards side by side, Summary in a line or two each.',
+  'list.start.option.list.label': 'List',
+  'list.start.option.summary.label': 'Summary',
+  'list.start.option.day_cards.label': 'Day Cards',
+  'list.modes': 'Viewers Can Pick',
+  'list.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'list.modes.helper':
+    'What the button beside the date offers. With only one picked, viewers stay in that mode.',
+  'list.lines': 'Lines per Day',
+  'list.lines.aliases': 'summary lines, snippet, row per day, +N',
+  'list.lines.helper': 'How much of each day Summary shows. The rest is behind “+N”.',
+  'list.lines.option.1.label': 'One line',
+  'list.lines.option.2.label': 'Up to 2',
+  'list.lines.option.3.label': 'Up to 3',
+  'list.lines.option.all.label': 'As many as needed',
   // The mode Month opens in, named as the card's own menu names each.
   'month.start': 'Opens In',
   // The words of the request that asked for it: the next weeks rather than a month.
@@ -1983,7 +2003,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.now_next': 'Now & Next',
   now_next: 'Show Now & Next',
   'now_next.helper':
-    'Two lines above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month.',
+    'Above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month.',
   'now_next.aliases':
     'current event, happening now, in progress, upcoming, next event, at a glance',
   now_next_font_size: 'Now & Next Font Size',

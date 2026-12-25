@@ -259,6 +259,7 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   starts the card there.
 - **In the visual editor** the View Switcher chip on Card & Header turns it on and off, and while
   it is pressed, **View Switcher offers**, under the controls, has a checkbox per layout.
+  Agenda is one: which of its modes viewers get is **Viewers Can Pick**, on Agenda's Which Events.
 
 ::: details More About Switching
 

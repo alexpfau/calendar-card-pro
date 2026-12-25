@@ -28,7 +28,9 @@ import type * as Types from '../src/config/types';
 import { DRAWN_VIEWS } from '../src/config/views';
 import {
   FULL_SIZE_LAYOUTS_FIELD,
+  SWITCHER_LAYOUTS,
   SWITCHER_LAYOUTS_FIELD,
+  type SwitcherChoice,
   type SwitcherState,
   cardSwitcher,
   entriesKeptOnStart,
@@ -43,6 +45,7 @@ import { startingView } from '../src/rendering/editor/routing';
 import { addTodoList, removeTodoList, withSwitcher } from '../src/rendering/editor/todo-yaml';
 import { todoSetupOf } from '../src/rendering/editor/todos';
 import * as Value from '../src/rendering/editor/value';
+import { AGENDA_VIEWS } from '../src/rendering/editor/workspace';
 
 it.each([
   ['card includes To-dos', ['month', 'todos'], {}, SWITCHER_LAYOUTS_FIELD, true],
@@ -145,11 +148,13 @@ function characterize(): string {
           `strip ${show(Value.stripToolbarDefaults(config, raw.toolbar))}`,
           `strip, nothing authored ${show(Value.stripToolbarDefaults(config))}`,
           `chips ${show(layoutChips(offered, starting))}`,
-          ...DRAWN_VIEWS.map(
-            (pressed) => `press ${pressed} ${show(pressLayout(offered, starting, pressed))}`,
+          ...SWITCHER_LAYOUTS.map(
+            (pressed) =>
+              `press ${pressed} ${show(pressLayout(offered, starting, pressed, AGENDA_VIEWS))}`,
           ),
           ...DRAWN_VIEWS.map(
-            (to) => `start ${to} keeps ${show(layoutsKeptOnStart(config, starting, to))}`,
+            (to) =>
+              `start ${to} keeps ${show(layoutsKeptOnStart(config, starting, to, AGENDA_VIEWS))}`,
           ),
         );
       }
@@ -193,7 +198,7 @@ function boxes(state: SwitcherState): string[] {
 }
 
 /** The YAML after a press, through the write the editor makes of it. */
-function press(raw: Record<string, unknown>, entry: Types.SwitcherEntry): Record<string, unknown> {
+function press(raw: Record<string, unknown>, entry: SwitcherChoice): Record<string, unknown> {
   const write = pressEntry(switcher(raw), entry);
   if (write === undefined) throw new Error(`${entry} is kept`);
   return withSwitcher(raw, write);
@@ -226,8 +231,7 @@ describe('the switcher line on a card with a to-do list', () => {
 
   it('shows To-dos checked while the YAML writes no view_switcher_layouts (8.1 rule 3)', () => {
     expect(boxes(switcher(mixed()))).toEqual([
-      'list:on:starting',
-      'column:on',
+      'agenda:on:starting',
       'grid:on',
       'month:on',
       'year:on',
@@ -245,25 +249,17 @@ describe('the switcher line on a card with a to-do list', () => {
   it('shows To-dos checked while the written list names todos (8.1 rule 4)', () => {
     expect(
       boxes(switcher(mixed({ toolbar: { view_switcher_layouts: ['list', 'todos'] } }))),
-    ).toEqual(['list:on:starting', 'column:off', 'grid:off', 'month:off', 'year:off', 'todos:on']);
+    ).toEqual(['agenda:on:starting', 'grid:off', 'month:off', 'year:off', 'todos:on']);
     expect(
       boxes(switcher(mixed({ toolbar: { view_switcher_layouts: ['list', 'month'] } }))),
-    ).toEqual([
-      'list:on:starting',
-      'column:off',
-      'grid:off',
-      'month:on:second',
-      'year:off',
-      'todos:off',
-    ]);
+    ).toEqual(['agenda:on:starting', 'grid:off', 'month:on:second', 'year:off', 'todos:off']);
   });
 
   it('shows To-dos checked and kept while view: todos holds (8.1 rule 2)', () => {
     const raw = mixed({ view: 'todos', toolbar: { view_switcher_layouts: ['month', 'list'] } });
     // The layouts start from the first one written, which a calendar choice returns to.
     expect(boxes(switcher(raw))).toEqual([
-      'list:on',
-      'column:off',
+      'agenda:on',
       'grid:off',
       'month:on',
       'year:off',
@@ -273,8 +269,7 @@ describe('the switcher line on a card with a to-do list', () => {
     // With one layout beside it, that layout is kept, as the second of two.
     const one = mixed({ view: 'todos', toolbar: { view_switcher_layouts: ['month'] } });
     expect(boxes(switcher(one))).toEqual([
-      'list:off',
-      'column:off',
+      'agenda:off',
       'grid:off',
       'month:on:second',
       'year:off',
@@ -287,7 +282,7 @@ describe('the switcher line on a card with a to-do list', () => {
       view: 'month',
       toolbar: { view_switcher_layouts: ['month', 'list', 'todos'] },
     });
-    const unchecked = press(raw, 'list');
+    const unchecked = press(raw, 'agenda');
     expect((unchecked.toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual([
       'month',
       'todos',
@@ -307,9 +302,9 @@ describe('the switcher line on a card with a to-do list', () => {
       show: true,
       view_switcher_layouts: ['list', 'column', 'grid', 'year', 'todos'],
     });
-    expect(press(mixed({ view: 'grid' }), 'column').toolbar).toEqual({
+    expect(press(mixed({ view: 'grid' }), 'agenda').toolbar).toEqual({
       show: true,
-      view_switcher_layouts: ['list', 'grid', 'month', 'year', 'todos'],
+      view_switcher_layouts: ['grid', 'month', 'year', 'todos'],
     });
   });
 
@@ -325,7 +320,7 @@ describe('the switcher line on a card with a to-do list', () => {
       'todos',
     ]);
     let all = removed;
-    for (const entry of ['month', 'column', 'grid', 'year'] as const) all = press(all, entry);
+    for (const entry of ['month', 'grid', 'year'] as const) all = press(all, entry);
     // Every entry checked, the members the card cannot draw kept, so the line stays as written.
     expect((all.toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual([
       'agenda',
@@ -333,7 +328,6 @@ describe('the switcher line on a card with a to-do list', () => {
       7,
       'todos',
       'month',
-      'column',
       'grid',
       'year',
     ]);
@@ -407,8 +401,7 @@ describe('the switcher line on a card with a to-do list', () => {
       view: 'todos',
       toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] },
     });
-    const rest = (raw: Record<string, unknown>) =>
-      press(press(press(raw, 'column'), 'grid'), 'year');
+    const rest = (raw: Record<string, unknown>) => press(press(raw, 'grid'), 'year');
     expect(rest(fromList).toolbar).toEqual({ show: true });
     const fromMonth = mixed({
       view: 'todos',
@@ -416,7 +409,7 @@ describe('the switcher line on a card with a to-do list', () => {
     });
     expect(rest(fromMonth).toolbar).toEqual({
       show: true,
-      view_switcher_layouts: ['month', 'list', 'todos', 'column', 'grid', 'year'],
+      view_switcher_layouts: ['month', 'list', 'todos', 'grid', 'year'],
     });
     // A list that would leave the toolbar block empty takes the block with it.
     const bare = {
@@ -530,7 +523,7 @@ describe('the switcher line on a card with a to-do list', () => {
     // switcher would otherwise offer one, appended to it as written.
     const calendarOnly = mixed({ view: 'list', toolbar: { view_switcher_layouts: ['month'] } });
     expect(entriesKeptOnStart(held(calendarOnly), switcher(calendarOnly), 'month')).toEqual({
-      list: ['month', 'list'],
+      list: ['month', 'list', 'column'],
     });
     // While To-dos is offered beside the layout, the switcher offers two whatever the start.
     const offered = mixed({ view: 'list', toolbar: { view_switcher_layouts: ['month', 'todos'] } });
@@ -665,8 +658,7 @@ describe('the switcher line on a card with a to-do list', () => {
     const overlay = { ...mixed(), overlay: { view: 'month' } };
     const state = fullSizeSwitcher(held(overlay), todoSetupOf(held(overlay), overlay));
     expect(entryChips(state).map(({ entry, pressed }) => `${entry}:${pressed}`)).toEqual([
-      'list:true',
-      'column:true',
+      'agenda:true',
       'grid:true',
       'month:true',
       'year:true',
@@ -714,7 +706,7 @@ describe('the switcher line with the To-do view kept full size (backlog item 464
     const setup = todoSetupOf(config, raw);
     // The card's own line leaves To-do unchecked, whatever its list writes (backlog item 608).
     const card = entryChips(cardSwitcher(config, setup));
-    expect(card.map(({ entry }) => entry)).toEqual([...DRAWN_VIEWS, 'todos']);
+    expect(card.map(({ entry }) => entry)).toEqual([...SWITCHER_LAYOUTS, 'todos']);
     expect(card.find(({ entry }) => entry === 'todos')).toEqual({
       entry: 'todos',
       pressed: false,
@@ -766,7 +758,7 @@ describe('the switcher line with the To-do view kept full size (backlog item 464
     expect(
       layoutChips(state.layouts, startingView(config))
         .filter(({ pressed }) => pressed)
-        .map(({ view, kept }) => `${view}:${kept}`),
+        .map(({ layout, kept }) => `${layout}:${kept}`),
     ).toEqual(['month:starting']);
     // Search's Starting Layout names it too.
     const row = searchIndex(config, { raw }).find(

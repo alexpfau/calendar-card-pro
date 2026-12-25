@@ -312,7 +312,7 @@ describe('what a result says it is', () => {
     await searchFor(editor, '');
     await togglePref(editor, 'yaml');
     await searchFor(editor, 'show time');
-    expect(row(editor, 'events:show_time').meta).toBe('On · YAML: agenda.list.show_time');
+    expect(row(editor, 'events:show_time').meta).toBe('On · YAML: agenda.show_time');
     localStorage.removeItem(PREFS_KEY);
   });
 

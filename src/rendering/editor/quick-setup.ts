@@ -21,14 +21,7 @@
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
 import * as Days from './calendar-days';
-import {
-  HELD,
-  holdsLayoutLines,
-  monthModeOf,
-  monthOpensIn,
-  otherLines,
-  settled,
-} from './layout-lines';
+import { HELD, holdsLayoutLines, monthModeOf, opensIn, otherLines, settled } from './layout-lines';
 import * as Profiles from './profiles';
 import * as Routing from './routing';
 import { gridBand } from './split-review';
@@ -613,8 +606,8 @@ function withUnshown(
   const ofOpened = (path: ReadonlyArray<string>) => {
     const [line, opens] =
       path[0] === 'overlay'
-        ? [path.slice(1), monthOpensIn(full, read)]
-        : [path, monthOpensIn(read)];
+        ? [path.slice(1), opensIn('month', full, read)]
+        : [path, opensIn('month', read)];
     return monthModeOf(line) === opens && !saysScroll(line);
   };
   // A block among them, a mode's forecast, stands there whole, and its lines are kept one by one.

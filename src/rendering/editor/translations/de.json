@@ -947,7 +947,7 @@
   "background_color": "Hintergrundfarbe",
   "heading.now_next": "Jetzt & Danach",
   "now_next": "„Jetzt & Danach“ anzeigen",
-  "now_next.helper": "Zwei Zeilen über den Tagen, wo immer heute zu sehen ist: was gerade läuft und bis wann, und was danach kommt. Nicht im Monat.",
+  "now_next.helper": "Über den Tagen, wo immer heute zu sehen ist: was gerade läuft und bis wann, und was danach kommt. Nicht im Monat.",
   "now_next_font_size": "Schriftgröße von „Jetzt & Danach“",
   "now_next_font_size.helper": "Wie groß die beiden Zeilen sind, wenn die Karte Platz hat. Auf einer schmalen Karte werden sie kleiner, bleiben aber etwas größer als die Termine.",
   "toolbar.show": "Symbolleiste anzeigen",

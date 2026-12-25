@@ -238,7 +238,7 @@ horizontal month rule, a grid's all-day band, or how narrow a lane's column or s
 which the column layout does not have: its lanes are rows. The first twelve and `lanes_fallback`
 keep working in list view, including when a `view: column` card falls back to it on a
 narrow dashboard, `multiday_banners` in grid and month view, and `min_lane_width` in list and grid
-view. The editor hides their controls on Columns' pages, without
+view. The editor hides their controls while you edit Day Cards alone, without
 deleting stored values; see [Options for the Selected View](/features/editor#options-for-the-selected-view).
 
 **→ [Options That Do Nothing in Column View](/features/column-view#options-that-do-nothing-in-column-view)** — why each one, and what to use instead.

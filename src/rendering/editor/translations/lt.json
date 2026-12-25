@@ -945,7 +945,7 @@
   "background_color": "Fono spalva",
   "heading.now_next": "Dabar ir toliau",
   "now_next": "Rodyti „Dabar ir toliau“",
-  "now_next.helper": "Dvi eilutės virš dienų visada, kai matoma šiandiena: kas vyksta dabar ir iki kada, ir kas bus toliau. Ne išdėstyme „Mėnuo“.",
+  "now_next.helper": "Virš dienų visada, kai matoma šiandiena: kas vyksta dabar ir iki kada, ir kas bus toliau. Ne išdėstyme „Mėnuo“.",
   "now_next_font_size": "„Dabar ir toliau“ šrifto dydis",
   "now_next_font_size.helper": "Kokio dydžio yra abi eilutės, kai kortelėje yra vietos. Siauroje kortelėje jos mažesnės, bet visada šiek tiek didesnės už įvykius.",
   "toolbar.show": "Rodyti įrankių juostą",
