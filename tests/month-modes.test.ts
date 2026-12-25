@@ -810,6 +810,35 @@ describe('the Day List beside the weeks', () => {
     expect(rules.find(({ property }) => property === 'overflow')?.value).toBe('hidden');
   });
 
+  it('forgets how much its weeks lacked once their width or font is another', async () => {
+    // Weeks that need 500 px in a large font, or at 700 px, and 200 px otherwise.
+    let size = '16px';
+    let width = 900;
+    define('scrollHeight', function () {
+      const least = size === '44px' || width === 700 ? 500 : 200;
+      return this.matches('.month-weeks') ? Math.max(least, heightOf(this)) : 0;
+    });
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.matches('.day')
+        ? ({ fontSize: size, lineHeight: 'normal', fontFamily: 'Roboto' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, slot, 'grid');
+    const form = async (change: () => void) => {
+      change();
+      await setWidth(card, width);
+      await setArea(card, 400, beside(400));
+      return find(card, '.month-beside') !== null;
+    };
+    expect(await form(() => {})).toBe(true);
+    expect(await form(() => (size = '44px'))).toBe(false);
+    expect(await form(() => (size = '16px'))).toBe(true);
+    expect(await form(() => (width = 700))).toBe(false);
+    expect(await form(() => (width = 720))).toBe(true);
+  });
+
   it('comes back at the width it had once a low height is over', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, slot, 'grid');
@@ -903,7 +932,10 @@ describe('the Day List beside the weeks', () => {
   it('hands focus on where its form or its page goes', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, NAVIGATION);
-    find(card, '[data-day="2026-11-20"] .month-days-back')!.focus();
+    // On a day the reader has scrolled away from: the day read is what the next form lists.
+    find(card, '[data-day="2026-11-18"] .month-days-back')!.focus();
+    scroll(card, 2570);
+    expect(selected(card)).toEqual(['November 20']);
     await setWidth(card, 500);
     expect(find(card, '.month-beside')).toBeNull();
     expect([focused(card), ...selected(card)]).toEqual(['November 20', 'November 20']);
