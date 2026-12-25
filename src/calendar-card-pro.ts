@@ -1637,6 +1637,7 @@ class CalendarCardPro extends LitElement {
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
       watch: (close) => this._watchOpenEvent(event, close),
+      focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     };
   }
 
@@ -1861,7 +1862,6 @@ class CalendarCardPro extends LitElement {
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
       datePickerCalendar: () => this._datePickerCalendar(),
-      focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
       ...this._panelFeedback,
     };
   }
