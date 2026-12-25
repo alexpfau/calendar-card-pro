@@ -4968,6 +4968,7 @@ describe('the time beside the title', () => {
     expect(endSpacing(onPath)).toEqual([
       // Between "Now" and the time after it.
       '.time .now-indicator { margin-inline-end: calc(var(--calendar-card-now-gap) - 0.0675em) }',
+      '.summary-snippet .now-indicator { margin-inline-end: calc(var(--calendar-card-now-gap) - 0.0675em) }',
       // Every time's 12px, which the wrapping row keeps in its place, below.
       '.time { margin-inline-end: 12px }',
       // Room at a field's inline edges, given back by an equal negative margin.

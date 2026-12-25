@@ -232,6 +232,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .month-day-list-more:hover | wash',
       'card | .month-day-list-more:active | wash',
       'card | .month-day-list-header.day-add-button:hover | wash',
+      // A Summary day's "+N" is a filled chip, a step up its gray (backlog item 769).
+      'card | .summary-more:hover | fill',
+      'card | .summary-more:active | fill',
       // A date that opens its day on a day that adds (backlog item 772).
       'card | .day-opens-apart:hover | wash as an image',
       'card | .day-opens-apart:active | wash as an image',

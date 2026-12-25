@@ -28,6 +28,8 @@
   "moreEvents": "Dar +{count}",
   "eventCount": "Įvykių: {count}",
   "eventCountOne": "{count} įvykis",
+  "dayEnded": "Baigėsi: {count}",
+  "itemCount": "Įrašų: {count}",
   "endsToday": "baigiasi šiandien",
   "endsTomorrow": "baigiasi rytoj",
   "dayOfEvent": "Diena {day} iš {days}",

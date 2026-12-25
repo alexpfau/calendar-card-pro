@@ -279,7 +279,8 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(347_000);
+    expect(saved).toBeLessThan(349_000);
+    // The notes on Agenda's Summary, its date, its lines and "+N" (backlog item 769) move it to 349,000.
     // The notes on Month's modes, its low cards' weeks alone, a short grid's last lines and the rule
     // under a day's name (backlog item 775) move it to 347,000.
     // The notes on what a day that opens shows of it, its way back and Grid's "+N" among the hours
