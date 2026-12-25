@@ -950,11 +950,11 @@ calendar answers, the search finds the events the card already holds.
 - **Where the page leaves a picked event out,** its day opens over it: past a compact card's limit,
   in a column the card is too narrow for, on a Saturday a working week leaves out, and for an event
   that has ended on the days the card opens with while `show_past_events` is off. The way back leads
-  to the layout, on that day's page. An event that waits behind a "+N more", and any event on a card
-  too low for a day, is shown in the [Day Panel](/features/month-view#the-day-panel) instead. A pick
-  closes the panel and lines the card up with its pages as the date picker does.
-- Page elsewhere before the result's day has loaded, and nothing is ringed when you come back
-  to it.
+  to the layout, on that day's page. The [Day Panel](/features/month-view#the-day-panel) shows it
+  instead where it waits behind a "+N more", and where the page leaves it out on a card too low for a
+  day. A pick closes the panel and lines the card up with its pages as the date picker does.
+- Press a key, click or page elsewhere before the result's day has loaded, and nothing opens or is
+  ringed. Where its calendar fails to load, the line that names it has a **Retry**, with focus on it.
 
 :::
 

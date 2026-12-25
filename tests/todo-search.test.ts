@@ -22,6 +22,7 @@ import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/searc
 import { TODO_STRINGS } from '../src/todos/strings';
 import { todoStyles } from '../src/todos/styles';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
+import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -504,6 +505,113 @@ describe('to-dos in a calendar layout’s search', () => {
     expect($(card, '.day-way-back')).not.toBeNull();
     const ring = $(card, '.todo-cal.todo-search-ring[data-todo-day="2026-11-24"]');
     expect(ring?.textContent).toContain('Buy a watering can');
+  });
+
+  describe('on a day its layout leaves out', () => {
+    // A page another test loaded is still held for its calendars.
+    beforeEach(() => EventUtils.clearPageStore());
+
+    /** A calendar of its own, whose loads a test holds, and a card on it without a list surface. */
+    async function cardWithout(over: Record<string, unknown>, title: string, due: string) {
+      const at = home();
+      const ben = 'calendar.ben';
+      at.hass.states[ben] = { ...at.hass.states[ANNA], entity_id: ben } as never;
+      let held: Promise<void> | undefined;
+      at.hass.callApi = (async () => {
+        await held;
+        return [
+          {
+            uid: `f-${due}`,
+            summary: 'Festival',
+            start: { date: due },
+            end: { date: new Date(Date.parse(due) + 86400000).toISOString().slice(0, 10) },
+          },
+        ];
+      }) as unknown as Types.Hass['callApi'];
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          entities: [ben],
+          toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['list', 'month'] },
+          todos: { sidebar: 'closed' },
+          ...over,
+        },
+        at,
+      );
+      at.fake.push(CHORES, [pushed('w1', title, { due })]);
+      await settle([card]);
+      const pick = async () => {
+        const opened = await openSearch(card);
+        opened.params.source.pick(opened.params.source.find(title).groups[0].hits[0].row.id);
+        opened.gone();
+        await afterClose(card);
+        await settle([card]);
+      };
+      return { at, card, pick, hold: (until: Promise<void>) => (held = until) };
+    }
+
+    it('opens a Saturday a working week leaves out', async () => {
+      const { card, pick } = await cardWithout(
+        { view: 'grid', days_to_show: 5, start_date: 'start_of_week', first_day_of_week: 'monday' },
+        'Paint the fence',
+        '2026-11-21',
+      );
+      await pick();
+      expect($(card, '.day-way-back')).not.toBeNull();
+      const ring = $(card, '.todo-grid-pill.todo-search-ring');
+      expect(ring?.textContent).toContain('Paint the fence');
+      expect(card.shadowRoot?.activeElement).toBe(ring);
+    });
+
+    it('lists it in the Day Panel on a card too low for its day', async () => {
+      const { at, card, pick } = await cardWithout(
+        { view: 'list', days_to_show: 2, compact_events_to_show: 1, card_height: '140px' },
+        'Water the plants',
+        '2026-12-08',
+      );
+      Object.defineProperty($(card, '.content-container')!, 'clientHeight', { value: 90 });
+      await pick();
+      expect($(card, '.day-way-back')).toBeNull();
+      const panel = await showPanel(card, at);
+      const ring = panel.shadowRoot?.querySelector('.todo-search-ring');
+      expect(ring?.textContent).toContain('Water the plants');
+      expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    });
+
+    it('opens the details of one no lane its layout draws takes', async () => {
+      const { card, pick } = await cardWithout(
+        { view: 'list', days_to_show: 4, lanes: true },
+        'Paint the fence',
+        '2026-11-21',
+      );
+      expect($(card, '.lane-day')).not.toBeNull();
+      await pick();
+      expect(requests.map((request) => request.dialogTag)).toEqual([
+        SEARCH_PANEL_TAG,
+        'calendar-card-pro-dev-event-popover',
+      ]);
+      expect($(card, '.day-way-back')).toBeNull();
+    });
+
+    it('waits as long as its page takes to load', async () => {
+      const { card, pick, hold } = await cardWithout(
+        { view: 'list', days_to_show: 2, compact_events_to_show: 1 },
+        'Water the plants',
+        '2026-12-08',
+      );
+      let answer = () => {};
+      hold(new Promise((resolve) => (answer = resolve)));
+      await pick();
+      vi.advanceTimersByTime(5500);
+      card.requestUpdate();
+      await settle([card]);
+      expect($(card, '.day-way-back')).toBeNull();
+      answer();
+      await settle([card]);
+      await settle([card]);
+      expect($(card, '.day-way-back')).not.toBeNull();
+      expect($(card, '.todo-search-ring')?.textContent).toContain('Water the plants');
+    });
   });
 
   it('rings and focuses a Grid pill when neither list surface is available', async () => {

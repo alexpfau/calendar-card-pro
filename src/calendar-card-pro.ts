@@ -53,6 +53,7 @@ import * as EventDetails from './interaction/event-details';
 import type * as Times from './interaction/event-times';
 import * as Feedback from './interaction/feedback';
 import * as GridDraft from './interaction/grid-draft';
+import { watchPick } from './interaction/pick-watch';
 import type * as PopoverModel from './interaction/popover-model';
 import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
@@ -1831,6 +1832,7 @@ class CalendarCardPro extends LitElement {
         return this._drawsSidebar;
       },
       openSearchDay: (day) => this._pickSearchDay(day),
+      settled: () => !this.isLoading && !this._pages.pageLoads,
       openSearchPanel: (day, anchor) => this._openSearchPanel(day, anchor),
       showLists: () => this._calendarFilter.showEveryList(),
       calendar: () => this._todoCalendar(),
@@ -2537,8 +2539,7 @@ class CalendarCardPro extends LitElement {
    * one the ring is drawn on; `day` the result's own day; `until` is set once it is drawn; `focus`
    * until focus has moved to it. `listFitted` is set once a narrow month's list has been fitted
    * in a render that holds the pick, which is the only fit it routes against; `inPanel` once it
-   * has been routed to a day's panel, behind "+N more" (`_syncSearchRing`), and `inDay` once its
-   * day was opened for it, where the page leaves it out (`_showLeftOut`).
+   * has been routed to a day's panel, behind "+N more" (`_syncSearchRing`).
    */
   private _searchRing: {
     target: Search.RingTarget;
@@ -2548,7 +2549,6 @@ class CalendarCardPro extends LitElement {
     focus: boolean;
     listFitted: boolean;
     inPanel: boolean;
-    inDay?: boolean;
   } | null = null;
 
   private _searchRingTimer?: ReturnType<typeof setTimeout>;
@@ -2589,6 +2589,9 @@ class CalendarCardPro extends LitElement {
 
   /** The to-do a search picked, revealed once the panel has gone (`_searchGone`). */
   private _searchTodoPick: Search.SearchRow | null = null;
+
+  /** Stops watching for what lets a pick go before it is shown (`watchPick`). */
+  private _pickWatch?: () => void;
 
   /**
    * How `handleAction` runs the actions only the card knows, for one press.
@@ -5596,10 +5599,7 @@ class CalendarCardPro extends LitElement {
     // pressed in it, open beside its words, as they do beside a wide day's.
     const at = origin && returnToAnchor ? { ...origin, rect: Feedback.wordsBox(anchor) } : origin;
     // Month's presentation, whichever layout it opened from.
-    const config = () =>
-      this.effectiveView === 'month'
-        ? this.effectiveConfig
-        : this._pages.drawnConfig(this._pages.pageShown, 'month');
+    const config = () => this._panelConfig;
     // Once available, keep the live region for in-flight check-offs even if the last row leaves.
     let showTodoStatus = false;
     const params: DayPanel.DayPanelParams = {
@@ -5609,13 +5609,7 @@ class CalendarCardPro extends LitElement {
         rows: () => {
           const ring = this._searchRing;
           const eligibility = this._panelEligibility(config());
-          const events = MonthDay.monthDayEvents(
-            this._shownEvents,
-            eligibility,
-            day,
-            this.effectiveLanguage,
-            this.hass,
-          );
+          const events = this._panelEvents(day, eligibility);
           const todos = this._todosOn(day, 1)?.[0];
           // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
@@ -5728,6 +5722,33 @@ class CalendarCardPro extends LitElement {
     };
     this._showDialog(DayPanel.DAY_PANEL_TAG, params);
     Logger.debug(`Opened the day panel for ${FormatUtils.getLocalDateKey(day)}`);
+  }
+
+  /** Month's configuration, which a day's panel draws with whichever layout it opens from. */
+  private get _panelConfig(): Types.Config {
+    return this.effectiveView === 'month'
+      ? this.effectiveConfig
+      : this._pages.drawnConfig(this._pages.pageShown, 'month');
+  }
+
+  /**
+   * The events a day's panel lists.
+   *
+   * @param day - The day, at local midnight
+   * @param eligibility - What decides which (`_panelEligibility`)
+   * @returns Its events, in order
+   */
+  private _panelEvents(
+    day: Date,
+    eligibility = this._panelEligibility(this._panelConfig),
+  ): Types.CalendarEventData[] {
+    return MonthDay.monthDayEvents(
+      this._shownEvents,
+      eligibility,
+      day,
+      this.effectiveLanguage,
+      this.hass,
+    );
   }
 
   /**
@@ -10384,7 +10405,7 @@ class CalendarCardPro extends LitElement {
       this._renderFetchErrorNotice(),
       drawnToolbar,
       this._hostsControls(toolbar, drawsEventTarget),
-      this._pages.pageRequested !== this._pages.pageShown && !this.isInitialLoad,
+      this._pages.pageLoads && !this.isInitialLoad,
       this._refreshPhase,
       this._swipe.swipeAvailable,
       this._tapControl(),
@@ -11783,7 +11804,7 @@ class CalendarCardPro extends LitElement {
       gone: () => this._searchGone(),
     }));
     if (session.isOpen) return;
-    this._searchTodoPick = null;
+    this._letPickGo();
     this._todos?.cancelSearchReveal?.(this._todoHost);
     session.prepare();
 
@@ -11892,19 +11913,20 @@ class CalendarCardPro extends LitElement {
    * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event, or opens
    * the day itself where a layout without one leaves the to-do out (backlog item 938): a narrow
    * month's from its Day List's "+N more", a wide month's or one too low for that list from the
-   * day's cell, a Summary's from the day's "+N", and Grid's from the "+N more" or collapsed marker
-   * that holds it, focus starting on the row the panel rings.
+   * day's cell, a Summary's from the day's "+N", Grid's from the "+N more" or collapsed marker that
+   * holds it, and a card's too low for a day from the magnifier, focus starting on the row the
+   * panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
-   * @param anchor - Grid's: what holds the to-do on the day
+   * @param anchor - Grid's: what holds the to-do on the day, or none where no day drawn has it
    * @returns Whether the panel opened
    */
   private _openSearchPanel(key: string, anchor?: HTMLElement): boolean {
-    if (this._isBeingEdited || this.isLoading) return false;
+    if (this._isBeingEdited || this.isLoading || this._pages.pageLoads) return false;
     const [year, month, date] = key.split('-').map(Number);
     const day = Zone.at(year, month - 1, date);
-    if (this.effectiveView === 'grid') {
-      if (!anchor?.isConnected) return false;
+    if (anchor) {
+      if (!anchor.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
       // out of view, or under its hour axis, which the area's scroll padding keeps it clear of.
       this._scroll.measureArea();
@@ -11919,12 +11941,16 @@ class CalendarCardPro extends LitElement {
       return true;
     }
     if (this.effectiveView !== 'month') {
-      // Past a card's limit, or in a column its width leaves out: its day draws it, and the pick
-      // goes on there.
-      if (this._pages.pageShown === this._pages.pageRequested && this._day.hasRoomForDay) {
+      // Past a card's limit, in a column its width leaves out or on a day the layout does: its day
+      // draws it, and the pick goes on there. On a card too low for a day the panel does.
+      if (!this._day.dayIsOpen && this._day.hasRoomForDay) {
         this._day.openDayFor(day);
+        return false;
       }
-      return false;
+      const button = this.renderRoot.querySelector<HTMLElement>('.search-button');
+      if (!button) return false;
+      this._openDayPanel(day, button, true, true);
+      return true;
     }
     if (this._month.listsMonthDay) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
@@ -11977,42 +12003,37 @@ class CalendarCardPro extends LitElement {
    */
   private _searchGone(): void {
     const afterRender = (then: () => void) => requestAnimationFrame(() => setTimeout(then));
-    const watching = this._searchTodoPick ? this._watchTodoPickDismissal() : undefined;
+    this._pickWatch?.();
+    if (this._searchTodoPick || this._searchRing?.focus) {
+      this._pickWatch = watchPick(this, () => this._letPickGo());
+    }
     afterRender(() =>
       afterRender(() => {
-        watching?.();
         this._searchPanelGone = true;
         const todo = this._searchTodoPick;
         this._searchTodoPick = null;
-        if (todo) this._todos?.revealSearchTodo?.(this._todoHost, todo);
+        if (todo) {
+          // `todos.js` watches the same way from here on.
+          this._pickWatch?.();
+          this._todos?.revealSearchTodo?.(this._todoHost, todo);
+        }
         this.requestUpdate();
       }),
     );
   }
 
   /**
-   * Lets a to-do a search picked go if the user presses, types or moves focus while the panel's
-   * dismissal plays out, before the pick is handed over to be revealed, which watches the same way
-   * from then on (`todos.js` › `watchPick`). Home Assistant giving focus back to the magnifier is
-   * the dismissal's own, not the user's.
-   *
-   * @returns Stops watching
+   * Lets go of what a search picked, as the user turned to something else before it was shown
+   * (`watchPick`): nothing opens for it any more, and a ring already drawn keeps its time without
+   * taking focus.
    */
-  private _watchTodoPickDismissal(): () => void {
-    const events = ['pointerdown', 'keydown', 'focusin'] as const;
-    const stop = () => {
-      for (const type of events) window.removeEventListener(type, letGo, true);
-    };
-    const letGo = (ev: Event) => {
-      const target = ev.composedPath()[0];
-      if (ev.type === 'focusin' && target instanceof Element && target.closest('.search-button')) {
-        return;
-      }
-      this._searchTodoPick = null;
-      stop();
-    };
-    for (const type of events) window.addEventListener(type, letGo, true);
-    return stop;
+  private _letPickGo(): void {
+    this._pickWatch?.();
+    this._searchTodoPick = null;
+    const ring = this._searchRing;
+    if (!ring) return;
+    ring.focus = false;
+    if (ring.until === undefined) this._settleSearchRing();
   }
 
   /**
@@ -12022,20 +12043,31 @@ class CalendarCardPro extends LitElement {
    * of Grid's "+N", where the opened day itself hides it behind one, and on a card too low for a
    * day (backlog item 938). No filter changes.
    *
+   * The day's events are loaded first where the page's load ends before it. Nothing opens for an
+   * event the card doesn't hold: focus goes to the Retry of the line naming the calendar that
+   * failed, or stays where it is for an event that has gone since the search loaded.
+   *
    * @param ring - The ring
    */
   private _showLeftOut(ring: NonNullable<CalendarCardPro['_searchRing']>): void {
     const day = Paging.pageStart(ring.day);
-    if (!this._searchRingOnPage && !ring.inDay && !this._day.dayIsOpen && this._day.hasRoomForDay) {
-      ring.inDay = true;
+    if (!this._pages.loadCovers(day) && this._pages.loadThrough(day)) return;
+    if (!this._shownEvents.some((event) => Search.isRingTarget(event, ring.target))) {
+      const { focus, target } = ring;
+      this._settleSearchRing();
+      if (focus && this._shownFailures.includes(target.entityId)) {
+        this.renderRoot.querySelector<HTMLElement>('.fetch-error-retry')?.focus();
+      }
+      return;
+    }
+    if (!this._searchRingOnPage && !this._day.dayIsOpen && this._day.hasRoomForDay) {
       this._day.openDay(day, true);
-      ring.page = this._pages.pageRequested;
       Logger.debug('Search: the page leaves the result picked out; opening its day');
       return;
     }
     const anchor = this.renderRoot.querySelector<HTMLElement>('.search-button');
-    if (!anchor) {
-      this._searchRing = null;
+    if (!anchor || !Search.ringRows(this._panelEvents(day), ring.target).found) {
+      this._settleSearchRing();
       return;
     }
     const focus = ring.focus;
@@ -12093,7 +12125,7 @@ class CalendarCardPro extends LitElement {
         this._ringBehindMore(ring, behindMore, focus);
         return;
       } else if (this._pages.pageShown === ring.page && !this.isLoading && !this.isInitialLoad) {
-        if (this._searchPanelGone && !this._day.dayPending) this._showLeftOut(ring);
+        if (this._searchPanelGone && !this._pages.pageLoads) this._showLeftOut(ring);
         return;
       }
     } else if (
@@ -12200,6 +12232,7 @@ class CalendarCardPro extends LitElement {
   private _settleSearchRing(): void {
     clearTimeout(this._searchRingTimer);
     this._searchRingTimer = undefined;
+    this._pickWatch?.();
     if (this._searchRing === null) return;
     this._searchRing = null;
     this.requestUpdate();

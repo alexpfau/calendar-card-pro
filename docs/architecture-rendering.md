@@ -287,7 +287,9 @@ state on the card and nowhere else.
   events, so a render reads one object.
 - **Loading.** A day inside the window the page behind has loaded needs no request
   (`PagesController.loadCovers`). Past it, the page of the view behind that holds the day is asked
-  for, so the way back waits for nothing. The day drawn lags the one asked for until its events are
+  for, so the way back waits for nothing. A day that page leaves out, as a working week does a
+  Saturday, has the page loaded further rather than turned to (`loadThrough`), so the view behind is
+  found as it was. The day drawn lags the one asked for until its events are
   in (`settleDay`), as a page does.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a

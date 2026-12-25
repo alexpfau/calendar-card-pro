@@ -137,6 +137,8 @@ export interface CalendarParts {
   /** Grid painted, moved or took away a new or dragged event's block outside an update. */
   previewed(host: TodoHost): void;
   panelClosed(host: TodoHost, lost?: Date): void;
+  /** Whether a to-do is on the calendar day it is due, in the lanes the layout draws. */
+  holds(host: TodoHost, row: RowModel): boolean;
   /** Where Grid holds a to-do a search picked that it draws no pill or marker for (`GridParts`). */
   gridHolder(host: TodoHost, key: string): { readonly anchor: HTMLElement } | 'wait' | null;
 }
@@ -1782,6 +1784,12 @@ export function createCalendar(
     previewed(host) {
       const session = sessionOf(host);
       if (session) grid.measure(session);
+    },
+    holds(host, row) {
+      const session = sessionOf(host);
+      const on = session && row.due.dayKey && project(session).days.get(row.due.dayKey);
+      if (!on) return false;
+      return drawnOn(session, host.calendar())(on).some((todo) => todo.row.key === row.key);
     },
     gridHolder(host, key) {
       const session = sessionOf(host);

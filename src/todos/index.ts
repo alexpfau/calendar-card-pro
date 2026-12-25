@@ -346,7 +346,8 @@ export function install(kit: TodoKit): TodoRuntime {
         } else if (
           row.due.dayKey &&
           (!row.done || session.todos().show_completed) &&
-          session.lists().some((each) => each.entity === list.id && each.show_in_calendar)
+          session.lists().some((each) => each.entity === list.id && each.show_in_calendar) &&
+          calendar.holds(host, row)
         ) {
           searchPicks.set(host, { row, surface: 'calendar', until });
           host.openSearchDay(row.due.dayKey);
@@ -363,6 +364,8 @@ export function install(kit: TodoKit): TodoRuntime {
     searchUpdated(host) {
       const pick = searchPicks.get(host);
       if (!pick) return;
+      // A day's page may take its time to load, which is no time spent looking for the row.
+      if (pick.surface === 'calendar' && !host.settled()) pick.until = Date.now() + 5000;
       if (host.inert() || Date.now() >= pick.until) {
         cancelSearchReveal(host);
         return;

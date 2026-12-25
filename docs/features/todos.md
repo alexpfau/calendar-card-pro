@@ -1717,7 +1717,8 @@ toolbar:
   appears lets the pick go, so focus stays where you put it.
   The sidebar returns to its usual rows when the highlight ends or you open search again.
   One on a day the layout leaves out, past a compact card's limit for example, has its
-  [day opened](/features/actions#opening-a-day) for it. One that can't appear in any of these places,
+  [day opened](/features/actions#opening-a-day) for it, or its
+  [Day Panel](/features/month-view#the-day-panel) on a card too low for a day. One that can't appear in any of these places,
   such as one without a due date on a card whose lists have no place of their own, opens its
   [details](#checking-off-editing), where it can be checked off, edited or moved. One deleted
   elsewhere in the meantime is announced as no longer available.

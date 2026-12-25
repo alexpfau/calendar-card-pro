@@ -254,6 +254,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   207: ['05202fd20e4c5017'],
   // The card's strings name the modes, and the mode menu is a kind of menu (backlog item 763).
   208: ['a28968f43260cf66'],
+  // The card says when the page the calendar was asked for is loaded (backlog item 938).
+  210: ['a55142f97d2967cf'],
 };
 
 describe('the kit version', () => {

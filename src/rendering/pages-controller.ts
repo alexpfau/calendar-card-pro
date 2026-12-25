@@ -300,12 +300,20 @@ export class PagesController {
     const cached = this._loadConfigs.pages.get(page ?? '');
     if (cached) return cached;
 
-    const load = ViewConfig.loadConfig(
+    let load = ViewConfig.loadConfig(
       this.configForPage(page),
       this._host.cardFirstWeekday(),
       page === null,
       now,
     );
+    const through = this._through;
+    if (
+      through?.config === this._host.config() &&
+      through.page === page &&
+      through.days > load.days_to_show
+    ) {
+      load = { ...load, days_to_show: through.days };
+    }
     this._loadConfigs.pages.set(page ?? '', load);
     return load;
   }
@@ -318,6 +326,46 @@ export class PagesController {
    * @returns Whether it does
    */
   loadCovers(day: Date): boolean {
+    return Paging.rangeContains(this._loadWindow(), day);
+  }
+
+  /**
+   * Has the page asked for loaded further, in whole weeks, for a day after its load that its layout
+   * leaves out, as a working week does a Saturday. The page stays the one it is, so the layout is
+   * found as it was.
+   *
+   * @param day - The day
+   * @returns Whether it is being loaded; not for a day before the page
+   */
+  loadThrough(day: Date): boolean {
+    const past = FormatUtils.getCalendarDayDiff(this._loadWindow().start, day);
+    if (past < 0) return false;
+    this._through = {
+      config: this._host.config(),
+      page: this.pageRequested,
+      days: (Math.floor(past / 7) + 1) * 7,
+    };
+    this._loadConfigs?.pages.delete(this.pageRequested ?? '');
+    this.loadPage();
+    return true;
+  }
+
+  /** The page `loadThrough` last loaded further, and how many days it asked for. */
+  private _through: { config: Types.Config; page: string | null; days: number } | null = null;
+
+  /** Whether the events held are still those of another page than the one asked for, or of less. */
+  get pageLoads(): boolean {
+    if (this.pageRequested !== this.pageShown) return true;
+    const through = this._through;
+    return (
+      through?.config === this._host.config() &&
+      through.page === this.pageShown &&
+      (this.loadedWindowShown?.days ?? Infinity) < through.days
+    );
+  }
+
+  /** The days the page asked for is loaded with. */
+  private _loadWindow(): Paging.PageRange {
     const load = this.loadConfigForPage(this.pageRequested);
     let window = this._loadWindows.get(load);
     if (!window) {
@@ -329,7 +377,7 @@ export class PagesController {
       window = { start, days: FormatUtils.getCalendarDayDiff(start, end) };
       this._loadWindows.set(load, window);
     }
-    return Paging.rangeContains(window, day);
+    return window;
   }
 
   /** The days each load spans, by the configuration it is asked with, which names its own day. */
