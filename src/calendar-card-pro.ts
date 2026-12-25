@@ -61,12 +61,11 @@ import * as Activation from './rendering/activation';
 import { profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
-import { openDateFieldPicker } from './rendering/date-field';
-import * as DatePicker from './rendering/date-picker';
-import * as DayPanel from './rendering/day-panel';
+import type * as DatePicker from './rendering/date-picker';
+import type * as DayPanel from './rendering/day-panel';
+import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
-import * as EventPopover from './rendering/event-popover';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
 import * as GridRender from './rendering/grid';
 import { GridController, type GridHost } from './rendering/grid-controller';
@@ -92,14 +91,14 @@ import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
-import * as Overlay from './rendering/overlay';
+import type * as Overlay from './rendering/overlay';
 import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
-import * as SearchPanel from './rendering/search-panel';
+import type * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import type { SummaryDays } from './rendering/summary';
 import { SummaryController, type SummaryHost } from './rendering/summary-controller';
@@ -133,6 +132,7 @@ import { CoreConditions } from './utils/core-conditions';
 import { dashboardAround } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
 import * as DeviceChoices from './utils/device-choices';
+import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
@@ -1302,7 +1302,11 @@ class CalendarCardPro extends LitElement {
       ...(above && { attach: (close: () => void) => above.opened(close) }),
     });
     this._edits.refuseLiftingTouch();
-    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    this._showDialog(DialogNames.EVENT_POPOVER_TAG, dialogParams, () => {
+      params.todo?.dispose();
+      params.shared?.todo.dispose();
+      params.closed?.();
+    });
     Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
@@ -1331,20 +1335,91 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does:
-   * the dialog's element, defined by the time the card runs, and what it opens with.
+   * Runs what a press opens with the dialogs, which come in a file of their own
+   * (`utils/dialogs-loader.ts`): at once where the page has it, as it has soon after the card first
+   * drew. Until then the press waits, on what was pressed, and opens once the file is in. A later
+   * press takes its place, and it opens nothing where the card has left the page or is being edited
+   * by then.
+   *
+   * @param open - Opens it
+   * @param dropped - Lets go of what the press holds, where it never opens
+   * @param pressed - What was pressed, or a point on it
+   * @returns Whether the press waits
+   */
+  private _withDialogs(
+    open: (dialogs: DialogsLoader.Dialogs) => void,
+    dropped: () => void,
+    pressed: Element | { readonly x: number; readonly y: number } | undefined,
+  ): boolean {
+    let mark: Element | null | undefined;
+    let wash: Animation | undefined;
+    const settled = () => {
+      mark?.removeAttribute('aria-busy');
+      wash?.cancel();
+    };
+    const waits = DialogsLoader.withDialogs(import.meta.url, {
+      open: (dialogs) => {
+        settled();
+        if (this.isConnected && !this._isBeingEdited) open(dialogs);
+        else dropped();
+      },
+      dropped: () => {
+        settled();
+        dropped();
+      },
+      failed: () => {
+        settled();
+        dropped();
+        const { loadFailed } = Localize.getTranslations(this.effectiveLanguage);
+        this._notify(`${loadFailed} ${DialogsLoader.DIALOGS_FILE}`);
+      },
+    });
+    if (!waits) return false;
+    mark =
+      pressed instanceof Element
+        ? pressed
+        : pressed &&
+          this.shadowRoot
+            ?.elementFromPoint?.(pressed.x, pressed.y)
+            ?.closest('button, [role="button"], [role="gridcell"]');
+    mark?.setAttribute('aria-busy', 'true');
+    // Still pressed, as far as anybody can see.
+    if (this._panelFeedback.feedback?.press !== false) {
+      const pressedIn = { boxShadow: 'inset 0 0 0 100vmax rgba(128, 128, 128, 0.2)' };
+      wash = mark?.animate?.(pressedIn, { duration: 1, fill: 'both' });
+    }
+    return true;
+  }
+
+  /**
+   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does,
+   * once the dialogs are there ({@link _withDialogs}).
    *
    * @param tag - The dialog's element name
    * @param params - What its `showDialog` receives
+   * @param dropped - Lets go of what the parameters hold, where it never opens
    */
-  private _showDialog(tag: string, params: unknown): void {
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: tag,
-      dialogImport: () => customElements.whenDefined(tag),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+  private _showDialog(
+    tag: string,
+    params: {
+      readonly anchor?: Feedback.PressOrigin;
+      readonly from?: Overlay.OverlayParams['from'];
+    },
+    dropped: () => void = () => undefined,
+  ): void {
+    this._withDialogs(
+      () => {
+        const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
+        (showDialog as Event & { detail?: unknown }).detail = {
+          dialogTag: tag,
+          dialogImport: () => customElements.whenDefined(tag),
+          dialogParams: params,
+        };
+        this.dispatchEvent(showDialog);
+      },
+      dropped,
+      params.anchor ?? params.from,
+    );
   }
 
   /**
@@ -1806,16 +1881,30 @@ class CalendarCardPro extends LitElement {
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
       openDatePicker: (field, value, pick, didClose, openerRect) => {
-        const picker = openDateFieldPicker(field, value, {
-          dark: this._panelsDark(),
-          language: this.effectiveLanguage,
-          calendar: this._datePickerCalendar(),
-          openerRect,
-          ...this._panelFeedback,
-          pick,
+        let discarded = false;
+        let picker: DatePicker.DatePicker | undefined;
+        const waits = this._withDialogs(
+          ({ openDateFieldPicker }) => {
+            if (discarded) return;
+            picker = openDateFieldPicker(field, value, {
+              dark: this._panelsDark(),
+              language: this.effectiveLanguage,
+              calendar: this._datePickerCalendar(),
+              openerRect,
+              ...this._panelFeedback,
+              pick,
+              didClose,
+            });
+            if (!picker) didClose();
+          },
           didClose,
-        });
-        return picker && (() => picker.remove());
+          field,
+        );
+        if (!waits && !picker) return undefined;
+        return () => {
+          discarded = true;
+          picker?.remove();
+        };
       },
       addsEvents: () => this._canAddEvents,
       openShared: (add, day, anchor) =>
@@ -2212,7 +2301,7 @@ class CalendarCardPro extends LitElement {
     this._openPopover({
       mode: 'event',
       todo: session,
-      todoAboveDay: root instanceof ShadowRoot && root.host instanceof DayPanel.DayPanel,
+      todoAboveDay: root instanceof ShadowRoot && root.host.localName === DialogNames.DAY_PANEL_TAG,
       calendarId: '',
       calendars: [],
       canEdit: false,
@@ -4759,7 +4848,7 @@ class CalendarCardPro extends LitElement {
     this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
-    this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
+    this.toggleAttribute(DialogNames.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
     if (this._todoSetup.kind !== 'none') {
       // Refused before, as on a dropped connection, it is asked for again (the loader forgets it).
       if (this._todos === null) this._loadTodos();
@@ -5838,7 +5927,7 @@ class CalendarCardPro extends LitElement {
       language,
       focusRinged,
     };
-    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
+    this._showDialog(DialogNames.DAY_PANEL_TAG, params, () => (this._dayPanelOrigin = null));
     Logger.debug(`Opened the day panel for ${FormatUtils.getLocalDateKey(day)}`);
   }
 
@@ -5993,7 +6082,10 @@ class CalendarCardPro extends LitElement {
       ...this._panelFeedback,
       language: this.effectiveLanguage,
     };
-    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
+    this._showDialog(DialogNames.DAY_PANEL_TAG, params, () => {
+      this._dayPanelOrigin = null;
+      peek.closed();
+    });
   }
 
   /**
@@ -6445,6 +6537,10 @@ class CalendarCardPro extends LitElement {
     this._drawPointerFeedback();
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
+    // What a press opens comes in a file of its own, fetched once the card has drawn its events.
+    if (!this.isLoading && !this.isInitialLoad && !this._isBeingEdited) {
+      DialogsLoader.fetchWhenIdle(import.meta.url);
+    }
     this._keepTapFocus();
     this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
@@ -9566,7 +9662,7 @@ class CalendarCardPro extends LitElement {
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
     };
     this._edits.refuseLiftingTouch();
-    this._showDialog(Overlay.OVERLAY_TAG, params);
+    this._showDialog(DialogNames.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
 
@@ -11864,7 +11960,7 @@ class CalendarCardPro extends LitElement {
         };
       },
     };
-    this._showDialog(DatePicker.DATE_PICKER_TAG, params);
+    this._showDialog(DialogNames.DATE_PICKER_TAG, params);
   }
 
   //-----------------------------------------------------------------------------
@@ -12119,7 +12215,7 @@ class CalendarCardPro extends LitElement {
       language: this.effectiveLanguage,
       pastOpacity: this.effectiveConfig.past_event_opacity / 100,
     };
-    this._showDialog(SearchPanel.SEARCH_PANEL_TAG, params);
+    this._showDialog(DialogNames.SEARCH_PANEL_TAG, params);
     Logger.debug('Opened the search panel');
   }
 

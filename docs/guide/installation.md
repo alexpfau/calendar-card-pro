@@ -40,8 +40,9 @@ repositories, so there is no custom repository to add.
 
 ### Steps
 
-1. **Download** both files from the latest release:  
-   👉 [calendar-card-pro.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/calendar-card-pro.js) and
+1. **Download** these three files from the latest release:  
+   👉 [calendar-card-pro.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/calendar-card-pro.js),
+   [dialogs.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/dialogs.js) and
    [editor.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/editor.js)
 
    If your card or Home Assistant is in any language but English, also download the card's file
@@ -77,11 +78,14 @@ repositories, so there is no custom repository to add.
 
 4. **Refresh** your browser. After a later update, clear its cache as well, or the old version can stay loaded.
 
-::: warning Both Files, In Their Own Folder
-Keep `calendar-card-pro.js` and `editor.js` together, in a folder of their own, and add only
-`calendar-card-pro.js` as a resource. Without `editor.js` beside it, the card renders normally
-but cannot be configured: opening the visual editor reports that a file is missing. Use a
-subfolder rather than `/config/www/` itself, where another file called `editor.js` can take
+::: warning Three Files, In Their Own Folder
+Keep `calendar-card-pro.js`, `dialogs.js` and `editor.js` together, in a folder of their own, and
+add only `calendar-card-pro.js` as a resource. All three have to come from the same release.
+
+Without `dialogs.js` beside it, the card draws normally, but nothing opens from it: a press on an
+event, on "+N more", on search, on the date or on full size only shows "Couldn't load: dialogs.js".
+Without `editor.js`, the card cannot be configured: opening the visual editor reports that a file
+is missing. Use a subfolder rather than `/config/www/` itself, where another file called `editor.js` can take
 its place and stop the editor from opening.
 
 A language file goes beside them too: the card's, without which the card draws in English, and
@@ -96,9 +100,9 @@ usually Home Assistant's. Without it, that card shows the device's time zone.
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-size of about 1251 KB, its language file at up to 13 KB, the editor at 874 KB, an editor language
-file at up to 87 KB and the to-do file at 508 KB, once per version before the browser caches
-them.
+size of about 1137 KB, its language file at up to 13 KB, the editor at 874 KB, an editor language
+file at up to 87 KB, the to-do file at 508 KB and the dialogs at 140 KB, once per version before
+the browser caches them.
 
 For a smaller transfer, create the `.gz` files beside the originals:
 
@@ -106,9 +110,9 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to about 367 KB, its language file to at most 3 KB, the editor to 257 KB, an
-editor language file to at most 21 KB and the to-do file to 143 KB. Delete or regenerate the `.gz`
-files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
+That brings the card to about 335 KB, its language file to at most 3 KB, the editor to 257 KB, an
+editor language file to at most 21 KB, the to-do file to 143 KB and the dialogs to 42 KB. Delete
+or regenerate the `.gz` files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
 
 </details>

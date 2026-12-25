@@ -281,6 +281,8 @@ src/
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card
     ├── todos-loader.ts           # Loads `todos.js` beside the card, with the card's kit
+    ├── dialogs-loader.ts         # Fetches `dialogs.js` once the card has drawn, or for a press
+    ├── focus.ts                  # Where focus is, through every shadow root
     ├── links.ts                  # Web addresses in an event's text, as link pieces
     ├── weather.ts                # Weather data fetching and processing
     └── weather-i18n.ts           # Condition text in the card's language
@@ -405,19 +407,21 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 
 The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, one
 file per card language, `calendar-card-pro-de.js` and so on, the editor, `editor.js`, one file per
-editor language, `editor-de.js` and so on, the to-do file, `todos.js`, and the time-zone file,
-`zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
+editor language, `editor-de.js` and so on, the to-do file, `todos.js`, the dialogs' file,
+`dialogs.js`, and the time-zone file, `zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
 someone opens it, which keeps the editor off every dashboard load; the editor fetches only the
 language it is drawn in, only a card with to-do lists fetches `todos.js`, and only a card that
-shows a time zone other than the browser's fetches `zone.js`.
+shows a time zone other than the browser's fetches `zone.js`. Every card fetches `dialogs.js`, but
+only once it has drawn.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
 carrying its own cache-busting query onto it, where neither module graph sees it. A plain dynamic
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given, and the card finds its language file, `todos.js` and `zone.js` the same way
-(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/zone-loader.ts`).
+was given, and the card finds its language file, `todos.js`, `dialogs.js` and `zone.js` the same way
+(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/dialogs-loader.ts`,
+`utils/zone-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
 
 One thing crosses between them at runtime: the holder of avatar pictures and picture labels
@@ -478,8 +482,33 @@ changed later, in the configuration or in Home Assistant's profile, keeps the ol
 the new file is in, then draws once (`_adoptLanguage`). `translations/registry.ts` imports every
 language, for the tests and the gates; the card does not import it.
 
-The event popover and the search panel ship inside the card's file: every HACS user downloads every
-release asset, so a file of their own would spare nobody its bytes.
+### The Dialogs' File
+
+What the card opens over the page is `dialogs.js`, built from `src/dialogs/index.ts`: the event
+popover, the Day Panel, search, the date picker and full size, with the shell they share. None of it
+draws before a press, and it was a tenth of the card's file.
+
+- **Fetched once the card has drawn.** The first card on a page to have drawn its events asks for it
+  once the browser is idle (`utils/dialogs-loader.ts` › `fetchWhenIdle`), once per page, so hardly
+  any press waits. A preview asks for nothing.
+- **A press before that waits** (`CalendarCardPro._withDialogs`), with `aria-busy` on what was
+  pressed, and opens once the file is in. The next press takes its place, and it opens nothing where
+  the card has left the page or is being edited by then; either way it lets go of what it held, such
+  as a to-do's session or Grid's block for a new event. A card opens a dialog through
+  `_showDialog` or `_withDialogs` alone.
+- **A file that can't be loaded** is said in Home Assistant's own notice, and the next press tries
+  again under a URL of its own, since WebKit refuses a module's URL once it failed. After ten seconds
+  a press is given up.
+- **Nothing of the card in it.** The dialogs' modules import the card's as any module does, and a
+  test runs them so. The build leaves those imports out and hands them over as a kit
+  (`scripts/dialogs-kit.mjs`, `cardKit` in the loader), Lit first of all. It fails on a name the kit
+  lacks or no dialog asks for, on a module of the card's inside `dialogs.js`, and on one of the
+  dialogs' inside the card.
+- **Both files of one build.** Each carries a stamp of the dialogs' sources, and the card refuses a
+  file with another, such as one a manual update left behind.
+- **Shortened names.** The dialogs extend Lit's element across two files, so the build keeps their
+  shortened members off Lit's own short names, and `check:bundle` runs the built card and opens an
+  event's details, since nothing but the built files shows such a clash.
 
 ### The To-do File
 

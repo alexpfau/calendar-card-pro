@@ -12,6 +12,7 @@
  * Usage: `npm run check:bundle` — after `npm run build` or `npx rollup -c`.
  */
 
+import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'fs';
 import { createRequire } from 'module';
 import { basename, join } from 'path';
@@ -45,6 +46,7 @@ const VARIANTS = {
     cardLanguages: 'calendar-card-pro-',
     todos: 'todos.js',
     zone: 'zone.js',
+    dialogs: 'dialogs.js',
     label: 'production',
   },
   'calendar-card-pro-dev.js': {
@@ -53,6 +55,7 @@ const VARIANTS = {
     cardLanguages: 'calendar-card-pro-dev-',
     todos: 'todos-dev.js',
     zone: 'zone-dev.js',
+    dialogs: 'dialogs-dev.js',
     label: 'dev',
   },
 };
@@ -847,11 +850,12 @@ function findVariant(jsFiles) {
     cardLanguages: cardPrefix,
     todos,
     zone,
+    dialogs,
     label,
   } = VARIANTS[card];
   const languages = languageCodes().map((code) => `${prefix}${code}.js`);
   const cardLanguages = cardLanguageCodes().map((code) => `${cardPrefix}${code.toLowerCase()}.js`);
-  const expected = [card, ...cardLanguages, editor, ...languages, todos, zone];
+  const expected = [card, ...cardLanguages, editor, ...languages, todos, zone, dialogs];
   const unexpected = jsFiles.filter((f) => !expected.includes(f));
 
   // Exactly the card, the matching editor and one file per shipped editor language.
@@ -859,6 +863,7 @@ function findVariant(jsFiles) {
     error(
       `dist/${file}`,
       `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos}, ${zone}, ` +
+        `${dialogs}, ` +
         `${cardLanguages.length} card language files named ${cardPrefix}<code>.js and ` +
         `${languages.length} editor language files named ${prefix}<code>.js. Either a build ` +
         'code-split (which is what reintroduces the ?hacstag= double-evaluation trap) or this ' +
@@ -907,7 +912,26 @@ function findVariant(jsFiles) {
     );
   }
 
-  return { card, editor, prefix, languages, cardPrefix, cardLanguages, todos, zone, label };
+  if (!jsFiles.includes(dialogs)) {
+    error(
+      'dist/',
+      `holds ${card} but not ${dialogs}. The card fetches it once it has drawn, so nothing fails ` +
+        'until somebody presses an event — and then no details open',
+    );
+  }
+
+  return {
+    card,
+    editor,
+    prefix,
+    languages,
+    cardPrefix,
+    cardLanguages,
+    todos,
+    zone,
+    dialogs,
+    label,
+  };
 }
 
 /**
@@ -1186,19 +1210,20 @@ const DOC_SIZES = {
     'editor.js',
     'the largest editor language file',
     'todos.js',
+    'dialogs.js',
   ],
   claims: [
     {
       what: 'uncompressed',
       pattern:
-        /the card transfers at its full\s+size of about\s+(\d+)\s*KB, its\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB,\s+the\s+editor\s+at\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB/,
+        /the card transfers at its full\s+size of about\s+(\d+)\s*KB, its\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB,\s+the\s+editor\s+at\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB,\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB\s+and\s+the\s+dialogs\s+at\s+(\d+)\s*KB/,
       floor: 0,
       measure: (file) => statSync(join(DIST, file)).size,
     },
     {
       what: 'gzipped',
       pattern:
-        /brings the card to\s+about\s+(\d+)\s*KB, its\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB,\s+the\s+editor\s+to\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB/,
+        /brings the card to\s+about\s+(\d+)\s*KB, its\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB,\s+the\s+editor\s+to\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB,\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB\s+and\s+the\s+dialogs\s+to\s+(\d+)\s*KB/,
       floor: 1,
       measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
     },
@@ -1233,7 +1258,14 @@ function checkDocumentedSizes() {
   const cardLanguages = cardLanguageCodes().map(
     (code) => `calendar-card-pro-${code.toLowerCase()}.js`,
   );
-  const sets = [['calendar-card-pro.js'], cardLanguages, ['editor.js'], languages, ['todos.js']];
+  const sets = [
+    ['calendar-card-pro.js'],
+    cardLanguages,
+    ['editor.js'],
+    languages,
+    ['todos.js'],
+    ['dialogs.js'],
+  ];
   if (!sets.flat().every((file) => existsSync(join(DIST, file)))) return;
 
   let page;
@@ -1250,7 +1282,7 @@ function checkDocumentedSizes() {
     if (!found) {
       error(
         label,
-        `no longer states the ${what} sizes of the card, its language file, the editor, an editor language file and the to-do file in a form this check can read. The ` +
+        `no longer states the ${what} sizes of the card, its language file, the editor, an editor language file, the to-do file and the dialogs in a form this check can read. The ` +
           'sentence moved or was reworded — update the matching pattern in ' +
           'scripts/check-bundle.mjs, because a check that cannot find its subject reports ' +
           'success forever',
@@ -1628,11 +1660,11 @@ function checkTodosImport(file, ast, variant) {
         'would never be fetched afresh — see todosModuleUrl() in src/utils/todos-loader.ts',
     );
   }
-  if (imports < 2) {
+  if (imports < 3) {
     error(
       `dist/${file}`,
-      `holds ${imports} dynamic import of a computed URL, where it imports the editor and ` +
-        `${variant.todos} by one each`,
+      `holds ${imports} dynamic import of a computed URL, where it imports the editor, ` +
+        `${variant.todos} and ${variant.dialogs} by one each`,
     );
   }
 }
@@ -1660,6 +1692,81 @@ function checkZoneName(file, ast, variant) {
         "Home Assistant's server time zone, and nothing else",
     );
   }
+}
+
+/**
+ * The card's naming of `dialogs.js`: this build's file and not the other build's, as `checkZoneName`
+ * reads `zone.js`'s, and the stamp by which the card knows the file built with it.
+ *
+ * @param file - The card file
+ * @param ast - Its AST
+ * @param variant - The build variant
+ * @param dialogsAst - The AST of `dialogs.js`
+ */
+function checkDialogsName(file, ast, variant, dialogsAst) {
+  const other = Object.values(VARIANTS).find((each) => each.dialogs !== variant.dialogs).dialogs;
+  const literals = [];
+  walk(ast.body, (node) => {
+    if (node.type === 'Literal' && typeof node.value === 'string') literals.push(node.value);
+  });
+  if (!literals.includes(`./${variant.dialogs}`) || literals.includes(`./${other}`)) {
+    error(
+      `dist/${file}`,
+      `does not name './${variant.dialogs}' alone. The replace() entry for './dialogs-dev.js' in ` +
+        "rollup.config.mjs names this build's file; a mismatch is a card whose events open no " +
+        'details, and nothing else',
+    );
+  }
+  const stamp = dialogsAst && exportedConstants(dialogsAst).get('STAMP');
+  if (!/^[0-9a-f]{12}$/.test(stamp ?? '') || !literals.includes(stamp)) {
+    error(
+      `dist/${file}`,
+      `does not carry the stamp of ${variant.dialogs} (${JSON.stringify(stamp)}), and would refuse ` +
+        'it. The replace() entry for DIALOGS_STAMP in rollup.config.mjs writes it into both',
+    );
+  }
+}
+
+/**
+ * What `dialogs.js` must and must not hold: no import of any kind and no Lit, both of which the
+ * card hands it, and no Day.js locale.
+ *
+ * @param file - The dialogs' file
+ * @param code - Its text
+ * @param ast - Its AST
+ */
+function checkDialogsFile(file, code, ast) {
+  let imports = 0;
+  walk(ast.body, (node) => {
+    if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration') imports += 1;
+  });
+  if (imports > 0 || code.includes('litHtmlVersions')) {
+    error(
+      `dist/${file}`,
+      'imports a module or carries a Lit of its own. It takes what it shares with the card from ' +
+        'the kit (scripts/dialogs-kit.mjs); a second Lit draws with another build',
+    );
+  }
+  if (dayjsLocalesIn(ast).length > 0) error(`dist/${file}`, 'holds Day.js locale data');
+}
+
+/**
+ * Runs the built card and its dialogs once (`run-built-card.mjs`), which shows what no reading of
+ * either file does.
+ *
+ * @param variant - The build variant
+ * @param card - The card file
+ */
+function runBuiltCard(variant, card) {
+  const runner = fileURLToPath(new URL('./run-built-card.mjs', import.meta.url));
+  const { stdout, stderr, status } = spawnSync(process.execPath, [runner, DIST, card], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  });
+  const problems = stdout.split('\n').filter(Boolean);
+  if (status !== 0 && problems.length === 0)
+    problems.push(`could not be run: ${stderr.slice(0, 600)}`);
+  for (const problem of problems) error(`dist/${card} with ${variant.dialogs}`, problem);
 }
 
 /**
@@ -2096,6 +2203,12 @@ function main() {
       continue;
     }
 
+    if (variant && file === variant.dialogs) {
+      checkDialogsFile(file, code, ast);
+      if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast));
+      continue;
+    }
+
     if (variant && file === variant.todos) {
       checkTodosFile(file, code, ast);
       if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast, true));
@@ -2146,6 +2259,11 @@ function main() {
           'in src/utils/editor-url.ts',
       );
     }
+  }
+
+  if (variant && asts.has(variant.card)) {
+    checkDialogsName(variant.card, asts.get(variant.card), variant, asts.get(variant.dialogs));
+    runBuiltCard(variant, variant.card);
   }
 
   // Translations bundled back into the editor, which every editor open would pay for.

@@ -7,7 +7,7 @@ agent-facing summary plus the things that are easy to get wrong.
 ## Project
 
 Calendar Card Pro is a custom Lovelace card for Home Assistant, written in TypeScript
-with Lit 3 and bundled with Rollup into four ES modules — the card, its editor, the to-do
+with Lit 3 and bundled with Rollup into five ES modules — the card, its dialogs, its editor, the to-do
 lists' file and the time-zone engine. It is distributed via HACS.
 
 There is **no runtime framework beyond Lit** — no React, no state library. Keep it that
@@ -60,9 +60,10 @@ Three further scripts build the documentation site (see _Documenting a change_):
 `docs:dev` (dev server), `docs:build` (static build into `docs/.vitepress/dist/`, the
 command Cloudflare runs), and `docs:preview` (serve the built output).
 
-**The card ships as three bundles, a time-zone engine and a file per language.**
-`rollup.config.mjs` exports an **array of four configs**, so each build emits the files named in
-the table above and `zone.js` (`zone-dev.js` in a dev build). The editor is fetched only when
+**The card ships as four bundles, a time-zone engine and a file per language.**
+`rollup.config.mjs` exports an **array of five configs**, so each build emits the files named in
+the table above, `dialogs.js` and `zone.js` (`dialogs-dev.js` and `zone-dev.js` in a dev build).
+The dialogs are fetched by every card once it has drawn (see _The dialogs' file_ below). The editor is fetched only when
 someone opens it — which keeps it off every dashboard load — `todos.js` only by a card with to-do
 lists (see _The to-do file_ below), and `zone.js` only by a card drawing in a time zone other than
 the browser's (see _Time zones_ below). The editor build also writes each editor translation but British English into a file
@@ -84,6 +85,19 @@ translation is left inside `editor.js`, the card or `todos.js`, and no Day.js lo
 editor or a language file:
 any editor import that leads to `utils/format.ts` brings Day.js and every locale with it,
 about 29 KB, which is why `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand.
+
+**The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
+Panel, search, the date picker, full size and their shell. It is about 40 KB gzip -9 that no first
+paint waits for. The card imports the types of those modules and never a value, and opens one through
+`_showDialog` or `_withDialogs`, which hold a press until the file is there. A dialog may import
+anything of the card's: the build turns such an import into the kit, so **add the name to `cardKit`
+in `src/utils/dialogs-loader.ts`**, or it fails and says which. A new module of the dialogs' own goes
+in `DIALOG_MODULES` (`scripts/dialogs-kit.mjs`). Both files carry a stamp of the dialogs' sources and
+the card refuses any other file, so there is no kit version to raise. Tests have the dialogs from the
+start (`tests/setup/dialogs.ts`); `tests/dialogs-file.test.ts` takes them away. 🚨 **The dialogs
+extend Lit's element from another file than Lit's**, so a member terser shortened there can land on
+one of Lit's own short names and break every dialog, in production alone. The build reserves those
+names, and `check:bundle` runs the built card and opens an event (`scripts/run-built-card.mjs`).
 
 **The to-do file.** Everything a card with to-do lists needs beyond the eager seams lives in
 `todos.js`: its stylesheet, its English strings, the store and the write
@@ -755,7 +769,7 @@ list to name. `npm test` with neither set, as anywhere but CI, runs and reports 
 
 ### `scripts/`
 
-Sixteen files and a folder, and only three are reachable through `package.json`, so the rest are
+Eighteen files and a folder, and only three are reachable through `package.json`, so the rest are
 easy to mistake for leftovers. They are not. What each one is:
 
 | Script                      | Kind           | How it runs                          |
@@ -767,6 +781,8 @@ easy to mistake for leftovers. They are not. What each one is:
 | `compact-payloads.mjs`      | build library  | imported by `rollup.config.mjs`      |
 | `extract-release-notes.mjs` | release        | `release.yml`, stdout → release body |
 | `generate-en-gb.mjs`        | generator      | by hand — see below                  |
+| `dialogs-kit.mjs`           | build library  | imported by `rollup.config.mjs`      |
+| `run-built-card.mjs`        | gate           | run by `check-bundle.mjs`            |
 | `kit-shape.mjs`             | proof          | by hand — see below                  |
 | `editor-glossary.mjs`       | data           | imported by the i18n gate            |
 | `en-gb.mjs`                 | data           | imported by gate + generator         |
@@ -1466,7 +1482,8 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    publishable draft release built from code that never went through the release PR.
 7. `.github/workflows/release.yml` builds and creates a **draft** GitHub release. It
    attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, every
-   `calendar-card-pro-<code>.js`, `editor.js`, every `editor-<code>.js` and `todos.js`, a set
+   `calendar-card-pro-<code>.js`, `dialogs.js`, `editor.js`, every `editor-<code>.js`, `todos.js` and
+   `zone.js`, a set
    `check:bundle` has already asserted. Publish it manually.
 8. **Answer the issues the release resolved.** The merge to `main` closes whichever ones a
    commit message named with a closing keyword, and leaves every other one open — see
@@ -1582,12 +1599,12 @@ about it; `filename` only selects which asset becomes the Lovelace resource.
 before adding it.** This is the constraint that shapes the whole release, and it is
 asymmetric: an asset that helps a minority is paid for by everyone.
 
-**Manual installers must copy both files, and nothing in the tooling enforces that** —
+**Manual installers must copy three files, and nothing in the tooling enforces that** —
 only the documentation does. Copying only `calendar-card-pro.js` into `www/` yields a card
-that renders perfectly and then reports a missing file the first time someone opens the
-visual editor, a failure that appears nowhere near the omission that caused it. So
-`README.md` and `docs/guide/installation.md` both say "both files, in a folder of their
-own" in as many words. If the file layout ever changes again, those two pages are the fix;
+that renders perfectly and then reports a missing file the first time someone presses an event
+(`dialogs.js`) or opens the visual editor (`editor.js`), a failure that appears nowhere near the
+omission that caused it. So `README.md` and `docs/guide/installation.md` both name the three files
+and the folder of their own in as many words. If the file layout ever changes again, those two pages are the fix;
 there is no packaging step to lean on. A language file is optional by design: without it the
 editor opens in English, and logs which file it could not load. Both pages say so, and that a
 manual installer needs only the language they use. `todos.js` is optional the same way: only a
@@ -1626,7 +1643,8 @@ between them.**
 - **One bundled file.** A single asset, so there is nothing to choose. Splitting the editor
   out is what took this card off this shape.
 - **Attach every chunk and absorb the cost.** This card's shape: the card, one file per card
-  language, its editor, one file per editor language, and the to-do file. Every HACS user downloads all of them, used or not, and nothing in
+  language, its editor, one file per editor language, the to-do file, the dialogs and the time-zone
+  engine. Every HACS user downloads all of them, used or not, and nothing in
   `hacs.json` narrows that (see below), so the cost is simply paid. Splitting the languages
   out cost HACS nothing to speak of, because it stores the same bytes as before in more files;
   what it bought is the browser fetching one language rather than all of them.
@@ -1648,9 +1666,9 @@ rather than as a comment in the file, JSON having nowhere to put one. Today HACS
 `gather_files_to_download()` with releases in play, appends _every_ asset and returns, so
 every `.js` file arrives. Setting `content_in_root: true` makes `update_filenames()` skip
 the release-asset branch entirely and resolve `filename` against the repository tree, and
-the download narrows to that one file. `editor.js` and `todos.js` would stop being delivered. The card
-would still render for every HACS user; it would 404 only when someone opens the visual
-editor, so the break would look like an editor bug and not a packaging change.
+the download narrows to that one file. `editor.js`, `dialogs.js` and `todos.js` would stop being delivered. The card
+would still render for every HACS user; it would 404 only when someone presses an event or opens
+the visual editor, so the break would look like an editor bug and not a packaging change.
 
 **No manifest option can narrow what HACS downloads.** The full schema is
 `content_in_root`, `country`, `filename`, `hacs`, `hide_default_branch`, `homeassistant`,
