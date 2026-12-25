@@ -91,8 +91,15 @@ export class GridRoom {
   /** The band watched, whose rows can grow by themselves, and the area it takes a share of. */
   private _watched: { readonly band: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
-  /** The one day whose hours scroll, and the minute someone scrolled to the top, null until they do. */
-  private _place: { readonly key: string; minute: number | null } | null = null;
+  /**
+   * The one day whose hours scroll, and the minute someone scrolled to the top, null until they do.
+   * Until then, `from` is the minute they came to read (`bringTo`).
+   */
+  private _place: { readonly key: string; minute: number | null; readonly from?: number } | null =
+    null;
+
+  /** Whether one day's hours scroll, whose place is kept here. */
+  placesHours = false;
 
   private _seen: HoursSeen | null = null;
 
@@ -180,19 +187,34 @@ export class GridRoom {
     this.keepMoreFocus();
   }
 
-  /** Lets go of it all, where Grid is no longer what the card draws. */
-  rest(): void {
-    this.release();
-  }
-
-  /** Lets go of the page, and keeps the hour someone scrolled to: the card may come back to it. */
+  /**
+   * Lets go of the page, where Grid is no longer drawn or the card is gone, and keeps the hour someone
+   * scrolled to: it may come back.
+   */
   release(): void {
     this._watch(null);
     this._hear(null);
     this._seen = null;
+    this.placesHours = false;
     this._handledAt = -Infinity;
     this.rows = this._row = null;
     this._follow(false);
+  }
+
+  /** Whether someone scrolled the hours to where they are, or came to read something there. */
+  get hourRead(): boolean {
+    return this._place !== null && (this._place.minute !== null || this._place.from !== undefined);
+  }
+
+  /**
+   * Has a day's hours open at what someone was reading elsewhere, from its next draw on.
+   *
+   * @param day - The day, as `YYYY-MM-DD`
+   * @param minute - The minute of the day it starts at
+   */
+  bringTo(day: string, minute: number): void {
+    this._place = { key: day, minute: null, from: minute };
+    this._seen = null;
   }
 
   /** Has the hours open anew at the next update, whatever someone scrolled them to. */
@@ -344,8 +366,9 @@ export class GridRoom {
   /**
    * Puts one day's hours where it is worth reading from, where they scroll: today an hour before now,
    * and on with it, any other day at its first timed event. An hour someone scrolled to is kept for as
-   * long as that day stays, whatever comes and goes over the hours or takes the area's place. Nothing
-   * moves under a hand that may move an event. Several days open at their first hour.
+   * long as no other day is shown alone, whatever comes and goes over the hours, takes the area's place
+   * or is shown in between. Nothing moves under a hand that may move an event. Several days open at
+   * their first hour.
    *
    * After every update, and once the rows over the hours are pinned or their size changed.
    */
@@ -356,7 +379,7 @@ export class GridRoom {
     if (!area || bodies.length !== 1 || slot?.kind !== 'time') {
       this._hear(null);
       this._seen = null;
-      this.placeAgain();
+      this.placesHours = false;
       this._follow(false);
       return;
     }
@@ -373,7 +396,8 @@ export class GridRoom {
     if (same && this._seen?.area === area) this._scrolled();
     if (!same) this._place = { key, minute: null };
     const most = area.scrollHeight - clientHeight;
-    this._hear(most > 0 ? area : null);
+    this.placesHours = most > 0;
+    this._hear(this.placesHours ? area : null);
     const [body] = bodies;
     const scale = drawnScale(area);
     const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
@@ -403,7 +427,7 @@ export class GridRoom {
     this._seen = seen;
     if (same) this._keepFocusInView();
     if (this._focusOut()?.out === 0) this._inView = this._host.focusedInCard();
-    this._follow(this._place!.minute === null && most > 0 && Zone.sameDay(day, new Date()));
+    this._follow(!this.hourRead && this.placesHours && Zone.sameDay(day, new Date()));
   }
 
   /** How far down the area the hours open, in pixels. */
@@ -416,16 +440,17 @@ export class GridRoom {
   ): number {
     const now = new Date();
     const today = Zone.sameDay(day, now);
+    const from = this._place?.from;
     const first = Math.min(
       ...[...body.querySelectorAll<HTMLElement>('.grid-event:not(.grid-new-event *)')].map(
         (event) => Grid.blockSpanPct(event).top,
       ),
     );
-    const at = today
-      ? (Grid.minutesFromMidnight(now) - seen.startMin) * seen.perMinute
-      : (first / 100) * body.offsetHeight;
+    const until = from ?? (today ? Grid.minutesFromMidnight(now) : null);
+    const at =
+      until === null ? (first / 100) * body.offsetHeight : (until - seen.startMin) * seen.perMinute;
     const lead = Math.min(
-      (today ? LEAD_MINUTES.now : LEAD_MINUTES.event) * seen.perMinute,
+      (today && from === undefined ? LEAD_MINUTES.now : LEAD_MINUTES.event) * seen.perMinute,
       (height - pinned) * LEAD_SHARE,
     );
     // From the first hour on, what stands over the hours is in view as well, where it leaves room.

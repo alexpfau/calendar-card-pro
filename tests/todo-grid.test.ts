@@ -723,6 +723,35 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mores(card)).toEqual(['0/3 +4 more', '1/2 +1 more']);
   });
 
+  it('keeps the counts of events and of to-dos in the order of the days, whichever comes or goes', async () => {
+    const fairs = (day: number, count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        calendar: ANNA,
+        summary: `Fair ${index}`,
+        start: { date: `2026-06-${day}` },
+        end: { date: `2026-06-${day + 1}` },
+      }));
+    const chores = (day: number, count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        pushed(`c${day}-${index}`, `Chore ${index}`, { due: `2026-06-${day}` }),
+      );
+    // To-dos alone today and on Tuesday, events alone on Thursday.
+    moreEvents = fairs(18, 3);
+    lists = { [CHORES]: [...chores(17, 3), ...chores(23, 3)] };
+    const card = await mount({ time_grid: { allday_band_max_rows: 1 } });
+    const days = () => mores(card).map((more) => more.split('/')[0]);
+    expect(days()).toEqual(['0', '1', '6']);
+    const buttons = $$(card, '.grid-more');
+    // Events join Tuesday's to-dos, and go again.
+    for (const events of [[...fairs(18, 3), ...fairs(23, 3)], fairs(18, 3)]) {
+      moreEvents = events;
+      await (card as Card & { updateEvents(mode: string): Promise<void> }).updateEvents('reload');
+      await play(card);
+      expect(days()).toEqual(['0', '1', '6']);
+      expect($$(card, '.grid-more')).toEqual(buttons);
+    }
+  });
+
   it('draws a timed one where no event is, collapses those that meet, counts the rest', async () => {
     unlayOut = layOutGrid();
     const card = await mount();

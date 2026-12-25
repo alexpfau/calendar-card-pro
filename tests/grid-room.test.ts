@@ -316,6 +316,45 @@ describe('where one day’s hours open', () => {
     expect(top()).toBe(30);
   });
 
+  it('comes back to the hour after another layout, and after several days', async () => {
+    const { card, area, scroll, top } = await opened();
+    await scroll(30);
+    const layout = (view: string) => card.click(`.view-switcher-segment[data-view="${view}"]`);
+    await layout('agenda');
+    area().scrollTop = 0;
+    expect(card.element._gridRoom.placesHours).toBe(false);
+    await layout('time_grid');
+    expect(top()).toBe(30);
+    for (const days_to_show of [3, 1]) {
+      card.element.setConfig({ entities: ['calendar.anna'], ...day({ days_to_show }) });
+      await card.settle();
+      if (days_to_show > 1) area().scrollTop = 0;
+    }
+    expect(top()).toBe(30);
+  });
+
+  it('opens at what someone read elsewhere, until they scroll or turn to another day', async () => {
+    const { card, scroll, top } = await opened();
+    const room = card.element._gridRoom;
+    expect([room.placesHours, room.hourRead]).toEqual([true, false]);
+    room.bringTo('2026-03-16', 13 * 60);
+    expect(room.hourRead).toBe(true);
+    await redraw(card);
+    expect(top()).toBeCloseTo(at(12, 45), 1);
+    // It doesn't go on with the time.
+    vi.setSystemTime(new Date(2026, 2, 16, 15));
+    await redraw(card);
+    expect(top()).toBeCloseTo(at(12, 45), 1);
+    await scroll(30);
+    expect(room.hourRead).toBe(true);
+    await redraw(card);
+    expect(top()).toBe(30);
+    // For another day than the one that comes, it is nothing.
+    room.bringTo('2026-03-20', 9 * 60);
+    await redraw(card);
+    expect([top(), room.hourRead]).toEqual([at(14), false]);
+  });
+
   it('comes back where the area ran out of scroll for a moment', async () => {
     vi.setSystemTime(new Date(2026, 2, 16, 21));
     const { card, area, size, top } = await opened();

@@ -5310,6 +5310,7 @@ class CalendarCardPro extends LitElement {
     this._edits.endMove();
     if (this._edits.heldDraft) this._edits.endDraft();
     this._edits.pointerDraftFrom = null;
+    this._gridRoom.placeAgain();
     this._search?.close();
     // Its day is a midnight of the old zone, and its title, rows and Add all read it.
     this._dayPanel?.close();
@@ -7485,7 +7486,7 @@ class CalendarCardPro extends LitElement {
     if (this._yearDrawn) this._year.yearDrawn();
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     this._gridRoom.keepMoreFocus();
-    if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
+    if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.release();
     else if (!this._day.dayIsOpen) {
       this._gridRoom.fitBand();
       this._gridRoom.placeHours();
