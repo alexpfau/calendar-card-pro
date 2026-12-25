@@ -1461,7 +1461,7 @@ todos:
   each has to do it.
 - **Assigned to** shows on a list that keeps notes, on a card with two or more profiles, and offers
   every profile, one that is a single list included. A card of two plain lists, each its own
-  profile, therefore offers **Assigned to** with both, though it draws no filter and so no Only.
+  profile, therefore offers **Assigned to** with both.
   **Priority** shows on every list that keeps notes while it is on. In the add form's **Which
   list?**, both appear once a list is picked.
 - Outside the details, a to-do nobody is assigned is **Not assigned**: in the filter's
@@ -1834,10 +1834,11 @@ Without a toolbar, each list adds from **Add to-do** on its card under All and o
 card draws no row above the lists unless it has a title. With a toolbar, **+** adds an item and its
 magnifier [searches the lists](#searching-to-dos).
 
-Where each profile holds one list and links no Home Assistant person, the card draws no calendar
-filter. With a profile that holds two lists, links a person or holds none, someone to assign
-to-dos to, a toolbar draws the filter and
-[Only](/features/header-toolbar#showing-one-profile-with-only) with it.
+With two or more lists, a toolbar draws the
+[calendar filter](/features/header-toolbar#showing-hiding-calendars) too, which hides a list on this
+device, and with two or more profiles
+[Only](/features/header-toolbar#showing-one-profile-with-only) with it. To turn it off, write
+`legend: false` under `toolbar:`, or press **Calendar Filter** off under Card & Header › Toolbar.
 
 To start one from a list, pick it under **By entity** in Home Assistant's **Add Card** and choose
 **To-dos** (Home Assistant 2026.6 and later). See

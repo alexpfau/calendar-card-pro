@@ -233,7 +233,7 @@ describe('the refresh button', () => {
 
   it('sits at the end of the action row, after reset and before search', async () => {
     const card = await mount({
-      entities: [{ entity: 'calendar.anna' }],
+      entities: [{ entity: 'calendar.anna' }, { entity: 'calendar.ben' }],
       toolbar: { show: true, reset: true, refresh: true },
     });
     // Two views must fit for a switcher, and a writable calendar for add.

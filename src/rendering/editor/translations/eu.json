@@ -1005,7 +1005,7 @@
   "toolbar.add_event.helper": "Txarteleko egutegi batek gertaera berriak onartzen dituenean soilik erakusten da.",
   "toolbar.add_event.todos": "Gehitu botoia",
   "toolbar.legend": "Egutegi-iragazkia",
-  "toolbar.legend.helper": "Egutegiak ezkutatzen ditu gailu honetan. Txipak sartzen ez direnean, menua erabiltzen da.",
+  "toolbar.legend.helper": "Egutegiak ezkutatzen ditu gailu honetan. Txipak sartzen ez direnean, menua erabiltzen da. Ezkutatzeko bi egutegi edo zerrenda edo gehiago daudenean agertzen da, eta txip gisa bi profiletatik aurrera.",
   "toolbar.legend.helper_todos": "Egitekoen zerrendak ere ezkutatzen ditu, Egitekoak ikuspegian ere bai, non iragazkia beti menu bat den.",
   "toolbar.todos": "Alboko barraren botoia",
   "toolbar.todos.helper": "Egitekoen alboko barra eta Egitekoak ikuspegiko zerrenda-zutabea batera erakusten edo ezkutatzen ditu, txartela behar bezain zabala denean.",
