@@ -947,7 +947,7 @@ export interface TimeGridOverrides extends SharedViewOverrides {
    */
   multiday_banners?: boolean;
 
-  /** Grid's `min_lane_width`: Grid has a default of its own, 40px, and ignores the card's. */
+  /** Grid's `min_lane_width`: Grid has a default of its own, 56px, and ignores the card's. */
   min_lane_width?: number;
 
   /**

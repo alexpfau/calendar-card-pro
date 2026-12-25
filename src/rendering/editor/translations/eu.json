@@ -954,7 +954,7 @@
   "lanes.helper": "Egutegi bakoitzak bere lekua mantentzen du egun bakoitzean; errei bera duten egutegiek bakarra partekatzen dute.",
   "lanes.aliases": "pertsonak, pertsona, zutabe bat pertsonako, elkarren ondoan, familia, erreiak, posizio finkoa",
   "min_lane_width": "Errearen gutxieneko zabalera",
-  "min_lane_width.helper": "Balio lehenetsia 112px da Zerrendan eta 40px Saretan, edo 64px egun bakarra erakusten duenean.",
+  "min_lane_width.helper": "Balio lehenetsia 112px da Zerrendan eta 56px Saretan, edo 64px egun bakarra erakusten duenean.",
   "lanes_fallback": "Erreiak sartzen ez direnean",
   "lanes_fallback.option.scroll.label": "Korritu alboetara",
   "lanes_fallback.option.list.label": "Erakutsi zerrenda soila",

@@ -112,7 +112,7 @@ const CROSS_VIEW_ACKNOWLEDGEMENTS: Readonly<
     },
     min_lane_width: {
       verdict: 'ignores',
-      why: 'Column gives each lane a row across its days, as tall as its events, so no width decides a lane there and VIEW_SCOPE keeps the option out. Grid diverges to 40px because its slices hold positioned blocks rather than a list lane of text rows.',
+      why: 'Column gives each lane a row across its days, as tall as its events, so no width decides a lane there and VIEW_SCOPE keeps the option out. Grid diverges to 56px because its slices hold positioned blocks rather than a list lane of text rows.',
     },
     show_location: {
       verdict: 'inherits',
@@ -223,7 +223,7 @@ const CROSS_VIEW_ACKNOWLEDGEMENTS: Readonly<
     },
     min_lane_width: {
       verdict: 'ignores',
-      why: 'A month draws no lanes: a day a few lines tall has no room to divide, so VIEW_SCOPE keeps the option out. Grid diverges to 40px because its slices hold positioned blocks rather than a list lane of text rows.',
+      why: 'A month draws no lanes: a day a few lines tall has no room to divide, so VIEW_SCOPE keeps the option out. Grid diverges to 56px because its slices hold positioned blocks rather than a list lane of text rows.',
     },
     show_empty_days: {
       verdict: 'ignores',
