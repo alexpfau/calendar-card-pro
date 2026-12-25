@@ -5,6 +5,7 @@
  * (`expand`, `refresh`, `add-event`, `reset`, `overlay`, `back`) are handled locally.
  */
 
+import { dayHistory } from './day-history';
 import { ADD_EVENT_ACTION, BACK_ACTION, OVERLAY_ACTION, RESET_ACTION } from '../config/constants';
 import * as Types from '../config/types';
 import * as Logger from '../utils/logger';
@@ -29,6 +30,9 @@ function getPrimaryEntityId(entities: Array<string | Types.EntityConfig>): strin
 /**
  * Hand an action to Home Assistant, which runs it as it runs one of its own cards' actions.
  *
+ * One that swaps this page for another waits for a day open on it to close and its entry to be
+ * stepped back over, or the browser's Back would lead to that entry instead of the page before.
+ *
  * @param node - Element to dispatch from; must be inside Home Assistant's DOM
  * @param config - What Home Assistant reads: the actions by kind (`tap_action` and so on)
  *   and the `entity` they apply to
@@ -44,7 +48,13 @@ export function fireHassAction(
     composed: true,
   });
   (event as unknown as Record<string, unknown>).detail = { config, action };
-  node.dispatchEvent(event);
+  const chosen = config[`${action}_action`] as
+    { action?: unknown; navigation_replace?: unknown } | undefined;
+  const swaps = chosen?.action === 'navigate' && chosen.navigation_replace === true;
+  const goes = chosen?.action === 'navigate';
+  const stepped = swaps ? dayHistory.leaving() : goes ? dayHistory.stepping : undefined;
+  if (stepped) void stepped.then(() => node.dispatchEvent(event));
+  else node.dispatchEvent(event);
 }
 
 /** How the card runs the actions only it knows; each is optional. */

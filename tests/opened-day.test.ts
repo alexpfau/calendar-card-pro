@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import * as GridModel from '../src/utils/grid';
 
 vi.mock('../src/utils/logger', () => ({
@@ -232,6 +233,40 @@ describe('a press on a day', () => {
     expect(card.day()).toBe('2026-03-19');
     // A day that is open leads no further.
     expect(params.source.openDay!()!).toBeUndefined();
+  });
+
+  it('keeps the second tap of a double tap off the panel that came up under it', async () => {
+    const card = await cardWithDays({ view: 'list', day_tap_action: { action: 'day-panel' } });
+    await card.pressDate(19);
+    const panel = document.createElement(DAY_PANEL_TAG) as HTMLElement & {
+      hass: unknown;
+      showDialog(params: unknown): void;
+    };
+    panel.hass = card.element.hass;
+    panel.showDialog(card.dialogs()[0]);
+    document.body.append(panel);
+    await card.settle();
+    const rows = panel.shadowRoot!.querySelector('.day-panel-rows')!;
+    let heard = 0;
+    rows.addEventListener('click', () => (heard += 1));
+    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+    const press = () =>
+      rows.dispatchEvent(
+        new PointerEvent('pointerdown', { ...at, pointerId: 1, isPrimary: true, button: 0 }),
+      );
+    const click = (detail = 1) => rows.dispatchEvent(new MouseEvent('click', { ...at, detail }));
+    press();
+    click(0);
+    expect(heard).toBe(1);
+    click();
+    expect(heard).toBe(1);
+    // One that scrolled instead sends no click, and leaves the next tap alone.
+    press();
+    await vi.advanceTimersByTimeAsync(400);
+    press();
+    click();
+    expect(heard).toBe(2);
+    panel.remove();
   });
 
   it('takes one tap, and the click and the second tap it still sends reach nothing', async () => {
