@@ -57,7 +57,9 @@ import { relative, sep } from 'node:path';
  * shards from 49290206150, 49285956354 and 49154858003, normalized by their corpus files and
  * adjusted by the locally measured fixture savings.
  *
- * `todo-zero-impact` raised by the half its control added (backlog item 793), measured locally.
+ * `todo-zero-impact`, its shards and the editor's file: the 226 s they took as one file in run
+ * 51811837647, by the speed of that job's other files, split by each part's
+ * tests there and locally.
  *
  * `editor-layout-lines`, `editor-layout-pages` and `editor-opens-v8` measured locally (backlog item
  * 790), where files already in this table took what it says.
@@ -74,7 +76,6 @@ export const WEIGHTS = {
   'tests/editor-reachability-2.test.ts': 99,
   'tests/editor-reachability-3.test.ts': 97,
   'tests/editor-reachability-1.test.ts': 92,
-  'tests/todo-zero-impact.test.ts': 92,
   'tests/v8-oracle.test.ts': 88,
   'tests/editor-warm-up-corpus-1.test.ts': 80,
   'tests/editor-warm-up-corpus-2.test.ts': 80,
@@ -89,8 +90,10 @@ export const WEIGHTS = {
   'tests/editor-routing.test.ts': 60,
   'tests/todo-grid.test.ts': 51,
   'tests/compact-payloads-emitted.dst.test.ts': 47,
+  'tests/todo-zero-impact-cards-1.test.ts': 43,
   'tests/todo-dock-fit.test.ts': 38,
   'tests/editor-field-index-walk-1.test.ts': 38,
+  'tests/todo-zero-impact-cards-2.test.ts': 37,
   'tests/editor-field-index-walk-4.test.ts': 35,
   'tests/editor-form-wiring.test.ts': 35,
   'tests/editor-field-index-walk-2.test.ts': 34,
@@ -99,9 +102,11 @@ export const WEIGHTS = {
   'tests/todo-dock-month-press-2.test.ts': 33,
   'tests/todo-dock-month-press-3.test.ts': 33,
   'tests/todo-dock-month-press-4.test.ts': 33,
+  'tests/todo-zero-impact-cards-3.test.ts': 33,
   'tests/editor-view-withholding.test.ts': 32,
   'tests/editor-search-aliases.test.ts': 30,
   'tests/editor-hass-read-set.test.ts': 28,
+  'tests/todo-zero-impact.test.ts': 28,
   'tests/editor-schema.test.ts': 27,
   'tests/compact-payloads-emitted.test.ts': 25,
   'tests/editor-serialization-state.test.ts': 25,
@@ -109,6 +114,8 @@ export const WEIGHTS = {
   'tests/editor-field-index-walk-5.test.ts': 23,
   'tests/editor-search-config-keys.test.ts': 23,
   'tests/todo-view.test.ts': 23,
+  'tests/todo-zero-impact-editor.test.ts': 23,
+  'tests/todo-zero-impact-cards-4.test.ts': 22,
   'tests/month-narrow.test.ts': 21,
   'tests/editor-warm-up.test.ts': 21,
   'tests/font-size-nesting.test.ts': 19,
