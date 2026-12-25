@@ -5739,20 +5739,25 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* Keep the date's weather in its own track without reserving space for the overdue entry. */
     .day-column:has(> .todo-entry-date) .column-date-content > .weather,
-    .grid-head:has(> .todo-grid-mark) > .grid-day-header.today .column-date-content > .weather {
+    .grid-head:has(> .todo-grid-mark) .grid-day-header.today .column-date-content > .weather {
       max-inline-size: 100%;
     }
 
     /* Where the date is a button of its own, drawn as wide as its number beside the entry, the
        weather's track is no wider, so its room is written (date-line.ts). */
     .day-column:has(> .todo-entry-date) .day-date-words > .weather,
-    .grid-head:has(> .todo-grid-mark) > .grid-day-header.today .day-date-words > .weather {
+    .grid-head:has(> .todo-grid-mark) .grid-day-header.today .day-date-words > .weather {
       max-inline-size: var(--calendar-card-date-weather-room, 100%);
+    }
+
+    /* On a second line under the date the count stands over the names of the day's lanes. */
+    .grid-head:has(> .todo-grid-mark.below) .grid-day-named > .grid-lane-heads {
+      margin-block-start: 28px;
     }
 
     /* Where the arrow stands on the weekday's line, today's count takes its place. */
     .grid-head:has(> .todo-grid-mark):has(.column-date-content .weather)
-      > .grid-day-header.today
+      .grid-day-header.today
       .day-opens-mark {
       display: none;
     }

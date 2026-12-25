@@ -3,7 +3,7 @@
  * (`scripts/v7-oracle/README.md`): the migration into v8's shape, and what the card then draws from
  * it, read through the modules the card uses.
  *
- *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,14,35,E2,E4,S7 --gate
+ *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,10,14,35,E2,E4,S7 --gate
  */
 import { omit } from './v8-cards';
 import type { Answer, Candidate, Raw, Surface } from '../../scripts/v7-oracle/comparison.mjs';
@@ -94,7 +94,9 @@ const ELSEWHERE = new Set<string>([
 const optionsOf = (view: Types.EffectiveView) => {
   const { overrideKeys, onlyKeys, pinned } = View.VIEW_BLOCKS[view]!;
   const keys = new Set([...overrideKeys, ...onlyKeys, ...Object.keys(pinned ?? {})]);
-  return [...keys].filter((key) => !['weather', 'start', 'modes', 'weeks', 'scroll'].includes(key));
+  // `scroll` and `lane_headers` are v8's alone: v7 has no answer to hold them to.
+  const own = ['weather', 'start', 'modes', 'weeks', 'scroll', 'lane_headers'];
+  return [...keys].filter((key) => !own.includes(key));
 };
 /** What a day under Month's narrow weeks reads: Month's, without what only its weeks have. */
 const DAY_LIST_OPTIONS = optionsOf('month').filter(

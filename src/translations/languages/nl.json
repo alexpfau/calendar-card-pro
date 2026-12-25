@@ -74,6 +74,7 @@
   "timeLeft": "nog {duration}",
   "noEvents": "Geen afspraken",
   "noEventsLoaded": "Geen afspraken uit de geladen kalenders",
+  "laneEmpty": "Niets gepland",
   "yearEmpty": "Geen afspraken van een hele dag of meerdere dagen uit deze kalenders",
   "yearEarlier": "Eerder ({count})",
   "loading": "Kalender afspraken laden...",

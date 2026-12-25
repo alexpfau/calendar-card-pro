@@ -410,9 +410,27 @@ function laneInitial(letters: string): TemplateResult {
 }
 
 /**
- * One lane's header: its label, or its initial in a circle of its color where it has none, then
- * its name. The label is for the eye; the name is what assistive technology reads, and each event
- * in the lane is described by it.
+ * What a lane's header leads with, for the eye: its profile's avatar, its label, or its initials in a
+ * circle of its color where it has neither. A lane several profiles share by a name has none.
+ *
+ * @param head - The lane
+ * @returns The mark, or nothing
+ */
+function laneMark(head: LaneHead): unknown {
+  if (head.avatar !== undefined) {
+    return drawAvatar(head.avatar.data, { className: 'lane-avatar' });
+  }
+  const labels = head.labels.flatMap((label) => {
+    const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '', label.person);
+    return drawn === nothing ? [] : [drawn];
+  });
+  if (labels.length > 0) return labels;
+  return head.bare ? nothing : laneInitial(head.initials ?? laneInitials(head.name));
+}
+
+/**
+ * One lane's header in List and Columns: its mark, then its name. The mark is for the eye; the name
+ * is what assistive technology reads, and each event in the lane is described by it.
  *
  * @param head - The lane
  * @param index - Its place among the lanes drawn, from 0
@@ -426,11 +444,6 @@ export function renderLaneHeader(
   gridRow?: number,
   slot?: DaySlot,
 ): TemplateResult {
-  const labels = (head.avatar === undefined ? head.labels : []).flatMap((label) => {
-    const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '', label.person);
-    return drawn === nothing ? [] : [drawn];
-  });
-
   return html`<div
     class="lane-header"
     data-lane=${head.key}
@@ -440,17 +453,31 @@ export function renderLaneHeader(
       gridRow: gridRow === undefined ? undefined : String(gridRow),
     })}
   >
-    <span class="lane-label" aria-hidden="true"
-      >${
-        head.avatar !== undefined
-          ? drawAvatar(head.avatar.data, { className: 'lane-avatar' })
-          : labels.length > 0
-            ? labels
-            : head.bare
-              ? nothing
-              : laneInitial(head.initials ?? laneInitials(head.name))
-      }</span
+    <span class="lane-label" aria-hidden="true">${laneMark(head)}</span
     ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span>
+  </div>`;
+}
+
+/**
+ * One lane's header under a date in Grid, drawn on every day, so it carries no id: Grid's events name
+ * their lane themselves.
+ *
+ * @param head - The lane
+ * @param note - What stands under its name: that it holds nothing, or nothing
+ * @returns The header
+ */
+export function renderGridLaneHeader(
+  head: LaneHead,
+  note: TemplateResult | typeof nothing,
+): TemplateResult {
+  const mark = laneMark(head);
+  return html`<div
+    class=${mark === nothing ? 'lane-header lane-unmarked' : 'lane-header'}
+    data-lane=${head.key}
+    style=${styleMap({ '--calendar-card-lane-accent': head.accent })}
+  >
+    ${mark === nothing ? nothing : html`<span class="lane-label" aria-hidden="true">${mark}</span>`}
+    <span class="lane-name" dir="auto">${head.name}</span>${note}
   </div>`;
 }
 

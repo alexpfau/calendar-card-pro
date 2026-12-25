@@ -118,6 +118,28 @@ time_grid:
   min_days_to_show: 2
 ```
 
+### Grid Names Its Lanes
+
+A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
+name, and the events in it leave the avatar out. On one day, a lane with nothing on says **Nothing
+scheduled**. To draw it as before:
+
+```yaml
+time_grid:
+  lanes: true
+  lane_headers: never
+```
+
+Each lane is also at least 56px wide over several days, so that a short name fits, where it was 40px.
+Your card keeps the 40px, and the days it shows, as long as its Grid draws lanes already. Where you
+turn lanes on later, or in a new card, fewer days may fit. To fit more:
+
+```yaml
+time_grid:
+  lanes: true
+  min_lane_width: 40
+```
+
 ### A Low Card Keeps Its To-do Sidebar Inside
 
 Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and

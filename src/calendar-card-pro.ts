@@ -2132,6 +2132,8 @@ class CalendarCardPro extends LitElement {
       dayAddButtons: () => this._dayAddButtons,
       dayIsOpen: () => this._day.dayIsOpen,
       hoursAdd: () => this._pressesWhere(() => true).hours === 'add',
+      calendarsFailed: (ids) => this._shownFailures.some((id) => ids.includes(id)),
+      headScrollsAway: () => this._scroll.headScrollsAway,
       emptyDays: () => this._emptyDays,
       entryHidden: (entry) =>
         Profiles.entryFiltered(entry, this._calendarFilter.activeHiddenCalendars) ||
@@ -11066,6 +11068,7 @@ class CalendarCardPro extends LitElement {
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
+        const lanes = this._lanes.laneHeadings(this._lanes.lanesDrawn);
         return Render.renderGridGroupedEvents(
           days,
           this.effectiveConfig,
@@ -11079,11 +11082,12 @@ class CalendarCardPro extends LitElement {
           dayAdd,
           this._edits.bandOpenForNew,
           this._day.dayIsOpen || CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
-          this._lanes.laneHeadings(this._lanes.lanesDrawn),
+          lanes,
           (day, button) => this._openDayPanel(day, button, false, true),
           this._scroll.daysScrollPx,
           this._day.dayNote(days, Toolbar.drawsToolbar(toolbarNow())),
           this._dayPresses.hours !== 'card',
+          this._lanes.namedLanes(lanes),
         );
       }
 

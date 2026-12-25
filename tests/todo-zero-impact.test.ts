@@ -335,6 +335,9 @@
  *
  * An opened full size hears the page change under it (backlog item 772), one listener more in
  * `overlay-open`, taken away as it leaves the page. No card without a day open adds one.
+ *
+ * The names under Grid's dates then change that fingerprint again, `reconfigured-from-a-list` by
+ * hand, and Lane Headers is found by every workspace's search.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
