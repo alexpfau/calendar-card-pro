@@ -590,7 +590,6 @@
   "row.starts_before": "Starter før {time}",
   "row.starts_between": "Starter {from}–{until}",
   "row.expires": "Utløper klokken {time}",
-  "row.conditions": "Vises med betingelser",
   "row.name": "{name}, oppføring {position}, {part}",
   "row.invalid": "Ugyldig kalender, oppføring {position}",
   "row.invalid_calendar": "Ugyldig kalender",

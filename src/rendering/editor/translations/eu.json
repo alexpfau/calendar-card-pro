@@ -654,7 +654,6 @@
   "row.starts_before": "Hasiera: {time} baino lehen",
   "row.starts_between": "Hasiera: {from}–{until}",
   "row.expires": "Iraungitzea: {time}",
-  "row.conditions": "Baldintzekin erakusten da",
   "row.name": "{name}, {position}. sarrera, {part}",
   "row.invalid": "Egutegi baliogabea, {position}. sarrera",
   "row.invalid_calendar": "Egutegi baliogabea",

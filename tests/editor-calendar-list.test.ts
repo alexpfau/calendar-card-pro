@@ -355,7 +355,7 @@ describe('rowParts', () => {
         entity: 'x',
         visibility: [{ condition: 'user', users: ['a'] }],
       } as Types.EntityConfig),
-    ).toEqual(['Shown under conditions']);
+    ).toEqual(['All events']);
   });
 
   it('says the hours an entry’s timed events start in, as the card reads them', () => {

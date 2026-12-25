@@ -1356,7 +1356,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'row.starts_before': 'Starts before {time}',
   'row.starts_between': 'Starts {from}–{until}',
   'row.expires': 'Expires at {time}',
-  'row.conditions': 'Shown under conditions',
   // An entry's name inside a calendar with several, as its controls are named: "Remove Family,
   // entry 2, All-day events". A template, so a language can order the three its own way.
   'row.name': '{name}, entry {position}, {part}',

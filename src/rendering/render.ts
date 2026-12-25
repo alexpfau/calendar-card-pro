@@ -255,6 +255,15 @@ function releaseOnBlur(this: HTMLElement): void {
 }
 
 /**
+ * Focuses the card itself where nothing in it is left to focus, on any card (`focusCardItself`).
+ *
+ * @param card - The card's `ha-card`
+ */
+export function focusCard(card: HTMLElement | null): void {
+  if (card) focusCardItself.call(card, { preventScroll: true });
+}
+
+/**
  * Gives up the tab stop `focusCardItself` gave a card, if it still holds one.
  *
  * @param card - The card's `ha-card`

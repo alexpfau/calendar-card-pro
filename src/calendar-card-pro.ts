@@ -136,6 +136,7 @@ import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import * as PrivateEvents from './utils/private-events';
+import * as RowFit from './utils/row-fit';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
@@ -1642,7 +1643,60 @@ class CalendarCardPro extends LitElement {
       ...permissions,
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
+      watch: (close) => this._watchOpenEvent(event, close),
+      focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     };
+  }
+
+  /** Closes the popover of each event open now, where a visibility condition hides that event. */
+  private readonly _openEvents = new Set<() => void>();
+
+  /**
+   * Closes an event's popover once a visibility condition hides it from this viewer, or a calendar
+   * it was merged from.
+   *
+   * @param event - The event
+   * @param close - Closes its popover
+   * @returns Stops watching, once the popover has closed
+   */
+  private _watchOpenEvent(
+    event: Types.CalendarEventData,
+    close: () => void,
+  ): (() => void) | undefined {
+    const held: ReadonlyArray<{ entityId?: string; config?: Types.EntityConfig }> =
+      event._mergedFrom ?? [{ entityId: event._entityId, config: event._matchedConfig }];
+    const hidden = () =>
+      held.some(({ entityId, config }) => !!entityId && this._entryHiddenNow(entityId, config));
+    if (hidden()) return undefined;
+    const check = () => {
+      if (hidden()) close();
+    };
+    this._openEvents.add(check);
+    return () => this._openEvents.delete(check);
+  }
+
+  /**
+   * Whether the conditions the card has now hide what an entry admitted: the card may have been
+   * edited since. Read from its entry with the same conditions, else from every one its profile has
+   * for that calendar.
+   *
+   * @param entityId - The calendar
+   * @param admitted - The entry, as it was when it admitted an event
+   * @returns True where it is hidden now
+   */
+  private _entryHiddenNow(entityId: string, admitted?: Types.EntityConfig): boolean {
+    const key = (entry?: Types.EntityConfig) => JSON.stringify(entry?.visibility ?? null);
+    const entries = this.config.entities.filter(
+      (entry): entry is Types.EntityConfig =>
+        typeof entry !== 'string' &&
+        entry.entity === entityId &&
+        entry._ownerId === admitted?._ownerId,
+    );
+    const same = entries.filter((entry) => key(entry) === key(admitted));
+    const now = same.length > 0 ? same : entries;
+    return (
+      now.length > 0 && now.every((entry) => Visibility.configEntryHidden(entry, this._visibility))
+    );
   }
 
   /**
@@ -9642,7 +9696,10 @@ class CalendarCardPro extends LitElement {
     // While the To-dos view shows, nothing of the calendar body is laid out to measure: its fits
     // wait, and the card fits its width once on the way back (spec §8.2, §8.5).
     const calendarShown = !this._showsTodos;
-    if (this._visibilityChanged) this._search?.visibilityChanged();
+    if (this._visibilityChanged) {
+      this._search?.visibilityChanged();
+      for (const check of [...this._openEvents]) check();
+    }
     // A lane a condition now hides or shows changes how wide a day must be, without the card
     // changing width: the same measurement is fitted again, inside its hysteresis band. The
     // card's own, which beside a docked sidebar is wider than the layout's.
@@ -13364,6 +13421,17 @@ class CalendarCardPro extends LitElement {
           `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
       );
     }
+    // The full-size card reads its opener's profiles, which has reported them.
+    if (!this.overlayFrame) {
+      for (const entity of Profiles.childrenWithConditions(this.config.profiles)) {
+        if (this._ignoredConditions.has(entity)) continue;
+        this._ignoredConditions.add(entity);
+        Logger.deprecation(
+          `${entity}: ignoring its "visibility", which does nothing on a calendar or list inside a ` +
+            'profile, so it is shown whenever its profile is. Set the conditions on the profile.',
+        );
+      }
+    }
     for (const entry of this.config.entities) {
       const unjudged =
         typeof entry === 'string' || !entry.visibility
@@ -13496,6 +13564,9 @@ class CalendarCardPro extends LitElement {
 
   /** Every unreadable `?date=` reported, so each is reported once. */
   private _urlDatesReported: Set<string> | null = null;
+
+  /** The calendars and lists whose ignored conditions this card has reported, each once. */
+  private readonly _ignoredConditions = new Set<string>();
 
   /**
    * What a `url` start date stands for at the page URL now, reporting a `?date=` it cannot read.
@@ -15190,19 +15261,8 @@ class CalendarCardPro extends LitElement {
     const row = this.renderRoot.querySelector<HTMLElement>('.toolbar-actions');
     if (!row || !row.querySelector('.toolbar-button-label')) return;
 
-    const rowRect = row.getBoundingClientRect();
-    if (rowRect.width === 0) return;
-    const boxes = [...row.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher')]
-      .map((control) => control.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
-    if (boxes.length === 0) return;
-
-    const overflows = boxes.some(
-      (box) => box.right > rowRect.right + 0.5 || box.left < rowRect.left - 0.5,
-    );
-    const firstLineEnds = Math.min(...boxes.map((box) => box.bottom));
-    const wraps = boxes.some((box) => box.top > firstLineEnds - 0.5);
-    if (!overflows && !wraps) return;
+    const controls = row.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher');
+    if (!RowFit.overflowsLine(row, controls)) return;
 
     Logger.debug(`View switcher words do not fit at ${this._toolbarWidthPx}px`);
     this._toolbarLabelsOverflowed = {
@@ -17936,18 +17996,8 @@ class CalendarCardPro extends LitElement {
     if (widthPx === null || row === null || !actions) return;
     if (actions.querySelector('.toolbar-button-label')) return;
 
-    const rowBox = actions.getBoundingClientRect();
-    if (rowBox.width === 0) return;
-    const boxes = [...actions.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher')]
-      .map((control) => control.getBoundingClientRect())
-      .filter((box) => box.width > 0 && box.height > 0);
-    if (boxes.length === 0) return;
-    const overflows = boxes.some(
-      (box) => box.right > rowBox.right + 0.5 || box.left < rowBox.left - 0.5,
-    );
-    const firstLineEnds = Math.min(...boxes.map((box) => box.bottom));
-    const wraps = boxes.some((box) => box.top > firstLineEnds - 0.5);
-    if (!overflows && !wraps) return;
+    const controls = actions.querySelectorAll<HTMLElement>('.toolbar-button, .view-switcher');
+    if (!RowFit.overflowsLine(actions, controls)) return;
 
     // The planner's own next step, so the guard never asks for a fold it cannot make. With none
     // left, everything that can fold has: the end group wraps, as it does with no menu at all.
