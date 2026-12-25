@@ -198,6 +198,9 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   how it is counted and within what limits, and its pictogram, with lanes too. **A new mode joins by a row there**, its strings, and its view in
   `layouts.ts`; the menu, the button, the count, what is kept and what is loaded follow. A mode
   without a row is read and kept, and offered to nobody.
+- **List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
+  them changes the configuration and not the view: `SwitcherController.chooseLayout` takes the mode
+  as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines`.
 - **Picks are configuration.** `config/v8/shown.ts` lays what a device picked over the author's
   configuration in v8's shape, before `toRuntime` makes the views' blocks of it, so everything
   downstream reads a card as if its author had written the pick. The card's `config` is that result

@@ -2743,6 +2743,7 @@ export interface Translations {
    * The modes a layout is drawn in, on the button beside the date and in its menu
    * (`config/v8/modes.ts`), where a phone's heading row has room for a short word alone.
    */
+  modeSummary: string;
   modeDayCards: string;
   modeDay: string;
   /** Grid's mode for more than one day, said before the number: "Several Days, 5 Days". */
@@ -2760,6 +2761,7 @@ export interface Translations {
   modeDayList: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
+  lineSummary: string;
   lineDayCards: string;
   lineDay: string;
   lineDays: string;

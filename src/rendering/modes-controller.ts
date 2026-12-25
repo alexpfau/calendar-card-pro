@@ -146,9 +146,15 @@ export class ModesController {
     const stored = key === null ? undefined : ViewChoice.readViewChoice(key);
     const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
     this._picks = (key !== null && readPicks(ViewChoice.readStoredPicks(key))) || NO_PICKS;
-    // A choice from before the menu names Agenda's mode with the layout alone.
+    // A choice from before the menu names Agenda's mode with the layout alone. Where the mode the card
+    // opens in is drawn by the same view, it is that one.
     const { layout, mode } = view ? LAYOUT_OF[view] : {};
-    if (layout && mode && this._picks.modes?.[layout] === undefined) {
+    if (
+      layout &&
+      mode &&
+      this._picks.modes?.[layout] === undefined &&
+      viewOf({ layout, mode: openingMode(this._authored, layout)! }) !== view
+    ) {
       this._picks = this._withMode(layout, mode, this._picks);
     }
     this._previewPicks = NO_PICKS;
@@ -344,10 +350,17 @@ export class ModesController {
    * Notes the mode a view is, for the way back to its layout from another.
    *
    * @param view - The view picked
+   * @param picked - The mode it was picked as; without one, the mode the layout is in where the view
+   *   draws it
+   * @returns Whether the layout is in another mode than it was
    */
-  noteView(view: Types.EffectiveView): void {
+  noteView(view: Types.EffectiveView, picked?: PickableMode): boolean {
     const { layout, mode } = LAYOUT_OF[view];
-    if (mode !== undefined) this._keep(this._withMode(layout, mode));
+    if (mode === undefined) return false;
+    const was = modeIn(this._authored, layout, this._activePicks);
+    const now = picked ?? (this.viewIn(layout) === view ? was : undefined) ?? mode;
+    this._keep(this._withMode(layout, now));
+    return now !== was;
   }
 
   private _withMode(layout: Layout, mode: PickableMode, picks: Picks = this._activePicks): Picks {
@@ -389,10 +402,10 @@ export class ModesController {
   private _pickMode(mode: PickableMode): void {
     const { layout } = modeRow(mode);
     const view = viewOf({ layout, mode })!;
-    // Agenda's modes are views of their own. The one drawn may stand in for one this device asked
-    // for; a press on it asks for it.
+    // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
+    // device asked for; a press on it asks for it.
     if (LAYOUT_OF[view].mode !== undefined) {
-      this._switcher.chooseLayout(view);
+      this._switcher.chooseLayout(view, undefined, mode);
       this._say();
     } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
   }
@@ -453,6 +466,9 @@ export class ModesController {
   private get _drawnMode(): PickableMode | undefined {
     const view = this._host.effectiveView();
     const { layout, mode } = LAYOUT_OF[view];
+    if (view === 'list' && ViewConfig.summaryLines(this._host.config()) !== undefined) {
+      return 'summary';
+    }
     if (mode !== undefined) return mode;
     if (view === 'grid') return modeIn(this._authored, layout, this._activePicks);
     return this._month.drawnMode;

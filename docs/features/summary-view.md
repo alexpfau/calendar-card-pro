@@ -22,6 +22,10 @@ agenda:
   mode: summary
 ```
 
+On a card with a toolbar everyone can also pick it for their own device, in
+[the menu beside the date](/features/header-toolbar#choosing-how-a-layout-is-drawn). To leave it out
+there, write `modes: [list, day_cards]` under `agenda:`.
+
 Each event is one short piece of its day's line, in the day's order:
 
 - **Whose it is** comes first, as the profile's avatar. An event of several people carries all of
