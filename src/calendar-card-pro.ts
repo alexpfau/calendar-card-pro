@@ -1394,8 +1394,8 @@ class CalendarCardPro extends LitElement {
     const letGo = DialogsLoader.withDialogs(import.meta.url, {
       open: (dialogs) => {
         settled();
-        if (this.isConnected && !this._isBeingEdited) open(dialogs, stopWatch !== undefined);
-        else dropped();
+        if (this._isBeingEdited) dropped();
+        else open(dialogs, stopWatch !== undefined);
       },
       dropped: () => {
         settled();
