@@ -33,15 +33,20 @@ const listOf = (editor: Parameters<typeof lastConfig>[0]) =>
   (lastConfig(editor)?.agenda as { list?: Record<string, unknown> } | undefined)?.list;
 
 describe('the choice', () => {
-  it('is List’s own, with the height once there may be columns', async () => {
+  it('is List’s own, with the height in one column whatever it says', async () => {
     const editor = await mountEditor(card());
     await editLayout(editor, 'list');
     await openPageOf(editor, COLUMNS);
-    expect(valueOf(editor, COLUMNS)).toBe('1');
+    expect(valueOf(editor, COLUMNS)).toBe('one');
     await changeField(editor, COLUMNS, 'auto');
     expect(listOf(editor)).toEqual({ columns: 'auto' });
-    await changeField(editor, HEIGHT, 'auto');
-    expect(listOf(editor)).toEqual({ columns: 'auto', narrow_card_height: 'auto' });
+    await changeField(editor, HEIGHT, '280px');
+    // One column again takes the line away, and the height that then applies stays to be seen.
+    await changeField(editor, COLUMNS, 'one');
+    expect(listOf(editor)).toEqual({ narrow_card_height: '280px' });
+    await openPageOf(editor, HEIGHT);
+    expect(valueOf(editor, HEIGHT)).toBe('280px');
+    expect(editor.shadowRoot!.textContent).not.toContain('Stored but not in use');
   });
 
   it('writes a number as one, though Home Assistant’s dropdown answers in text', async () => {

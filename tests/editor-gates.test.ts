@@ -1433,11 +1433,6 @@ describe('the gate table', () => {
         fields: ['layout:maximum_height'],
         requires: [p('layout:height_mode', 'maximum', ['maximum'])],
       },
-      list_columns: {
-        kind: 'gate',
-        fields: ['layout:list.narrow_card_height'],
-        requires: [p('layout:list.columns', 'auto', ['auto', 2, 3, 4, '3'])],
-      },
       month_weeks: {
         kind: 'mode-value',
         fields: ['layout:month.weeks'],

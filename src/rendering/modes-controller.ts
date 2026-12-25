@@ -712,10 +712,14 @@ export class ModesController {
    * author keeps one column, and while Agenda draws another mode.
    */
   get columnsPicked(): boolean | undefined {
+    return this.mayPickColumns ? this._activePicks.columns : undefined;
+  }
+
+  /** Whether viewers may turn List's columns on or off, in the list drawn now, wherever they fit. */
+  get mayPickColumns(): boolean {
     // Asked as the card is configured too, before any layout is drawn.
-    if (!this.keepsPicks || this._host.effectiveView() !== 'list') return undefined;
-    if (this._drawnMode !== 'list' || this._columnsWritten === 1) return undefined;
-    return this._activePicks.columns;
+    if (!this.keepsPicks || this._host.effectiveView() !== 'list') return false;
+    return this._drawnMode === 'list' && this._columnsWritten !== 1;
   }
 
   /** The one switch a mode has: Grid's lanes, or List's columns where two would fit. */

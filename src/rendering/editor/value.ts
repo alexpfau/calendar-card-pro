@@ -296,11 +296,9 @@ export function stripListDefaults(
 
     if (key !== 'columns') result[key] = value;
     else {
-      // Home Assistant's dropdown answers in text. One column is what the form shows without a line
-      // (`listFormBlock`), so it is a choice only over one.
+      // Home Assistant's dropdown answers in text, and names what holds without a line.
       const written = typeof value === 'string' ? columnsWritten(value) : value;
-      const chosen = Helpers.isConfigBlock(authored) && Helpers.hasOwn(authored, key);
-      if (chosen || written !== 1) result[key] = written;
+      if (written !== NO_COLUMNS) result[key] = written;
     }
   }
 
@@ -366,6 +364,9 @@ function sharedWeather(
   const shared = LayoutLines.fromAgenda(asRaw(config), view, 'weather')?.value;
   return Helpers.isConfigBlock(shared) ? shared : undefined;
 }
+
+/** What the form calls one column where no line says so, and viewers may turn columns on. */
+const NO_COLUMNS = 'one';
 
 /** List's `columns` as it is written: `auto`, or a number. */
 function columnsWritten(value: string): unknown {
@@ -820,7 +821,7 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
  */
 export function listFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
   const block = (config.list ?? {}) as Record<string, unknown>;
-  return { ...block, columns: String(block.columns ?? 1) };
+  return { ...block, columns: String(block.columns ?? NO_COLUMNS) };
 }
 
 /**

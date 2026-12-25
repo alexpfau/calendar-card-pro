@@ -170,6 +170,10 @@ export class MonthController {
    */
   private _besideLeast: { readonly by: ReadonlyArray<unknown>; readonly px: number } | null = null;
 
+  /** What Full Month and the list beside the weeks wait for once the card gave them up. */
+  private readonly _fullMonthLeft = new EventsRoom.GivenUp();
+  private readonly _besideLeft = new EventsRoom.GivenUp();
+
   /** The list that runs through the days beside the weeks, and the day read in it. */
   private readonly _days = new MonthDays({
     root: () => this._host.renderRoot(),
@@ -891,7 +895,14 @@ export class MonthController {
       if (px === null) return;
       if (judged) {
         const held = this._roomRead && this._fullMonthFits;
-        fits = EventsRoom.hasRoom(px, held, EventsRoom.MONTH_ROOM_LINE);
+        const wide = root.querySelector('.month-container:not(.month-narrow)') !== null;
+        fits = this._fullMonthLeft.settle(
+          EventsRoom.hasRoom(px, held, EventsRoom.MONTH_ROOM_LINE),
+          wide,
+          px,
+          [config, this._monthWidthPx],
+          '',
+        );
       }
       this._roomRead = judged;
       if (besideOpen) beside = this._besideFitsIn(px);
@@ -925,11 +936,9 @@ export class MonthController {
     // What the weeks need depends on their width and font too: with another it is measured again.
     const date = root.querySelector('.month-narrow .month-date > .day:not(.month-first)');
     const font = date && getComputedStyle(date);
-    const by = [
-      this._host.config(),
-      this._monthWidthPx,
-      ...(font ? [font.fontSize, font.lineHeight, font.fontFamily] : []),
-    ];
+    const look = font ? [font.fontSize, font.lineHeight, font.fontFamily] : [];
+    const given = [this._host.config(), this._monthWidthPx];
+    const by = [...given, ...look];
     if (!by.every((each, index) => each === this._besideLeast?.by[index])) this._besideLeast = null;
     const weeks = root.querySelector<HTMLElement>('.month-tall > .month-weeks');
     if (weeks) {
@@ -940,7 +949,8 @@ export class MonthController {
     const line = this._scrollAsked === 'on' ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const least = this._besideLeast && this._besideLeast.px + (held ? 0 : line.enter - line.stay);
     this._besideRead = true;
-    return EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);
+    const fits = EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);
+    return this._besideLeft.settle(fits, weeks !== null, px, given, look.join('|'));
   }
 
   /** Follows the list beside the weeks to the day selected, after every update. */

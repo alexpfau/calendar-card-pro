@@ -31,7 +31,6 @@ import type * as Types from '../../config/types';
 import { VIEWS, isZeroLength } from '../../config/view';
 import { eventActionKind } from '../../interaction/event-action-kind';
 import * as Helpers from '../../utils/helpers';
-import { columnsLimit } from '../../utils/list-columns';
 
 /** One condition a gate waits on. */
 export interface Prereq {
@@ -484,18 +483,6 @@ export const GATES: Readonly<Record<string, Gate>> = {
     fields: ['layout:maximum_height'],
     requires: [oneOf('layout:height_mode', 'maximum')],
     kind: 'mode-value',
-  },
-  // The card's height while a wide List's days stand in one column, once they may stand in more.
-  list_columns: {
-    fields: ['layout:list.narrow_card_height'],
-    requires: [
-      phrased(
-        needs('layout:list.columns', 'auto', (value) => (columnsLimit(value) ?? 1) > 1),
-        undefined,
-        'gate.when.list_columns',
-      ),
-    ],
-    kind: 'gate',
   },
   month_weeks: {
     fields: ['layout:month.weeks'],

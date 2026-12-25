@@ -9,7 +9,6 @@ import { OLD_BLOCKS } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
-import { columnsLimit } from '../../../utils/list-columns';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
 import { humanize, lookup } from '../localize';
@@ -181,23 +180,25 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
   ];
 }
 
-/** What List's Columns offers, one first. */
-const LIST_COLUMNS = ['1', 'auto', '2', '3', '4'] as const;
+/**
+ * What List's Columns offers: `one`, where no line says and viewers may turn columns on, and last the
+ * `1` that keeps them from it.
+ */
+const LIST_COLUMNS = ['one', 'auto', '2', '3', '4', '1'] as const;
 
 /**
  * What v8's `agenda.list` alone writes: how many columns the days run in, and the card's height
- * while they stand in one, once they may stand in more.
+ * while they stand in one, which a viewer may turn the columns of any card on and off for.
  *
  * @param blockKey - Config key holding this view's override block
  * @param language - Effective language code
- * @param columns - Whether the days may run in columns
  * @returns The fields, in the view's own block
  */
-function listFields(blockKey: string, language: string, columns: boolean): HaFormSchema[] {
+function listFields(blockKey: string, language: string): HaFormSchema[] {
   return [
     blockScope(blockKey, [
       select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
-      ...(columns ? [text('narrow_card_height')] : []),
+      text('narrow_card_height'),
     ]),
   ];
 }
@@ -257,7 +258,7 @@ function monthFields(blockKey: string, language: string, start: Types.MonthStart
  * @param monthStart - Month's First Week as the configuration reads it
  * @param lanes - Whether the layout draws lanes (`lanes`), which Minimum Lane Width sizes and,
  *   in List, When Lanes Don't Fit follows
- * @param columns - On List's own page, whether its days may run in columns; undefined elsewhere
+ * @param ownColumns - Whether the page has List's columns, which only its own does
  * @returns The panel's schema
  */
 const layoutSchema = Helpers.memoizeLast(
@@ -270,7 +271,7 @@ const layoutSchema = Helpers.memoizeLast(
     language: string,
     monthStart: Types.MonthStart,
     lanes: boolean,
-    columns: boolean | undefined,
+    ownColumns: boolean,
   ): HaFormSchema[] => {
     // Grid keeps none of them: `event_spacing` and `event_gap` are inert there and withheld
     // by `VIEW_SCOPE`, and `day_spacing` is the column gutter rather than vertical space
@@ -323,8 +324,8 @@ const layoutSchema = Helpers.memoizeLast(
       schema.push(...densityFields(blockKey, fit, daysToShow, language));
     }
 
-    if (columns !== undefined && blockKey !== undefined) {
-      schema.push(...listFields(blockKey, language, columns));
+    if (ownColumns && blockKey !== undefined) {
+      schema.push(...listFields(blockKey, language));
     }
 
     if (view === 'month' && blockKey !== undefined) {
@@ -371,9 +372,7 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     ViewConfig.resolveMonthOption(ctx.config, 'start'),
     drawsLanes(ctx),
     // The shared page is built as List's, and has no block to store them in.
-    ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared'
-      ? (columnsLimit(ctx.config.list?.columns) ?? 1) > 1
-      : undefined,
+    ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared',
   );
 }
 

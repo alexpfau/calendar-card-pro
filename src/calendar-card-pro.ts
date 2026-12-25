@@ -86,11 +86,7 @@ import { LanesController, type LanesHost, shownLaneLists } from './rendering/lan
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
-import {
-  ListColumnsController,
-  type ListColumnsHost,
-  columnsWouldFit,
-} from './rendering/list-columns-controller';
+import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
 import * as Menu from './rendering/menu';
 import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
@@ -176,6 +172,7 @@ import { isScrollPauseOnlyMutation, observeTypographyAncestors } from './utils/t
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import { isWideAt } from './utils/wide-line';
 import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
 
@@ -2005,6 +2002,11 @@ class CalendarCardPro extends LitElement {
       measureArea: () => this._scroll.measureArea(),
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
+      closeModeMenu: () => {
+        const open = Menu.hasOpenMenu(this.renderRoot, 'mode');
+        if (open) Menu.closeMenus(this.renderRoot, 'mode');
+        return open;
+      },
       modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
       noteView: (view, mode) => this._modes.noteView(view, mode),
@@ -7190,9 +7192,14 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Has List's days run in columns where the configuration drawn or this viewer asks for them. */
-  private _runListColumns(): void {
-    if ((columnsLimit(this.config.list?.columns) ?? 1) <= 1 && !this._modes.columnsPicked) return;
+  /**
+   * Has List's days run in columns where the configuration drawn asks for them, or where this viewer
+   * may: a menu that could offer them has to hear when they would fit. What a viewer may is known
+   * once the card draws.
+   */
+  private _runListColumns(drawing = false): void {
+    const written = columnsLimit(this.config.list?.columns);
+    if ((written ?? 1) <= 1 && !(drawing && this._modes.mayPickColumns)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
   }
 
@@ -7203,7 +7210,8 @@ class CalendarCardPro extends LitElement {
         ? (this._lanes.listLaneMode ?? 'list') !== 'list'
         : ViewConfig.asksForLanes(this.config, 'list');
     if (lanes) return false;
-    return this._listColumns ? this._listColumns.fits : columnsWouldFit(this._viewHost);
+    if (this.effectiveView !== 'list') return isWideAt(this._layoutWidth(this.offsetWidth), false);
+    return this._listColumns?.fits ?? false;
   }
 
   /** The declarations a view writes for the card's own height. */
@@ -10612,7 +10620,7 @@ class CalendarCardPro extends LitElement {
     dayAdd: Activation.DayAddButtons | undefined,
     headingMonth: () => Date | undefined,
   ): TemplateResult {
-    this._runListColumns();
+    this._runListColumns(true);
     const draw = this._listColumns?.draw(days);
     if (draw) {
       return renderListColumns(draw, {

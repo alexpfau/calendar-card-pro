@@ -83,6 +83,56 @@ export function hasRoom(roomPx: number, held: boolean, line: RoomLine = ROOM_LIN
 }
 
 /**
+ * A form that was drawn and given up, and what has to change before it is tried again.
+ *
+ * The room is no form's as long as the events area fills the card. CSS from outside can end that,
+ * from card-mod or a theme (`display: block` on the card, a height on the area): then it is what the
+ * form drawn takes, and two forms that each read themselves would take turns without end, each
+ * asking for the other before the browser gets to paint. So what one form reads never answers for the
+ * other. The form that took over notes the room it reads first, and the one given up comes back only
+ * once that form reads more than it ever did since, which can't go on for ever, or once the width,
+ * the configuration or that form's own font is another.
+ */
+export class GivenUp {
+  private _given: ReadonlyArray<unknown> | null = null;
+  private _read: { roomPx: number; look: string } | null = null;
+
+  /**
+   * Settles whether the form is drawn next.
+   *
+   * @param fits - Whether it has the room by its own line
+   * @param drawn - Whether it is drawn now, and `roomPx` was read from it
+   * @param roomPx - What the events area could take, as read now
+   * @param given - What no form can change: the configuration and the width
+   * @param look - The font of the form that is drawn
+   * @returns True where it is
+   */
+  settle(
+    fits: boolean,
+    drawn: boolean,
+    roomPx: number,
+    given: ReadonlyArray<unknown>,
+    look: string,
+  ): boolean {
+    const same = this._given?.every((each, index) => each === given[index]) ?? false;
+    if (!same || (drawn && fits)) this._read = null;
+    if (drawn) {
+      this._given = fits ? null : given;
+      return fits;
+    }
+    if (!same) this._given = null;
+    if (!this._given) return fits;
+    if (!this._read) {
+      this._read = { roomPx, look };
+      return false;
+    }
+    if (this._read.look === look && roomPx <= this._read.roomPx) return false;
+    this._read = { roomPx: Math.max(roomPx, this._read.roomPx), look };
+    return fits;
+  }
+}
+
+/**
  * What a box leaves its content.
  *
  * @param box - The box
