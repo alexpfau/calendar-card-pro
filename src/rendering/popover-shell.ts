@@ -34,6 +34,7 @@ import {
 import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
+import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
 
 //-----------------------------------------------------------------------------
@@ -1218,17 +1219,6 @@ function lineTakes(field: HTMLInputElement | HTMLTextAreaElement, key: string): 
   if (key !== 'Home' && key !== 'End') return true;
   const end = key === 'Home' ? 0 : field.value.length;
   return !(field.selectionStart === end && field.selectionEnd === end);
-}
-
-/**
- * The element focus is on, through every shadow root, or null for none.
- *
- * @returns The element
- */
-export function deepActiveElement(): Element | null {
-  let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
 }
 
 //-----------------------------------------------------------------------------

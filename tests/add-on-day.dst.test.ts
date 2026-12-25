@@ -63,13 +63,14 @@ describe(`a new event's start on the days the clocks change, in ${ZONE}`, () => 
     }
   });
 
-  it('takes the hour it is now on a change day, as a wall-clock hour', () => {
+  it('takes the hour it is now on a change day that is today, and 9:00 on any other', () => {
     for (const midnight of changeDays()) {
-      const now = new Date(2026, 6, 1, 17, 25);
-      expect(wallClock(newEventDateOn(midnight, undefined, now))).toEqual({
-        day: wallClock(new Date(midnight)).day,
-        hour: 17,
-      });
+      const { day } = wallClock(new Date(midnight));
+      const now = new Date(midnight);
+      now.setHours(17, 25);
+      expect(wallClock(newEventDateOn(midnight, undefined, now))).toEqual({ day, hour: 17 });
+      const another = new Date(2026, 6, 1, 17, 25);
+      expect(wallClock(newEventDateOn(midnight, undefined, another))).toEqual({ day, hour: 9 });
     }
   });
 

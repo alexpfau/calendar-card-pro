@@ -62,12 +62,11 @@ import * as Activation from './rendering/activation';
 import { profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
-import { openDateFieldPicker } from './rendering/date-field';
-import * as DatePicker from './rendering/date-picker';
-import * as DayPanel from './rendering/day-panel';
+import type * as DatePicker from './rendering/date-picker';
+import type * as DayPanel from './rendering/day-panel';
+import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
-import * as EventPopover from './rendering/event-popover';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
 import * as GridRender from './rendering/grid';
 import { GridController, type GridHost } from './rendering/grid-controller';
@@ -93,14 +92,14 @@ import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
-import * as Overlay from './rendering/overlay';
+import type * as Overlay from './rendering/overlay';
 import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
-import * as SearchPanel from './rendering/search-panel';
+import type * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import type { SummaryDays } from './rendering/summary';
 import { SummaryController, type SummaryHost } from './rendering/summary-controller';
@@ -134,6 +133,7 @@ import { CoreConditions } from './utils/core-conditions';
 import { dashboardAround } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
 import * as DeviceChoices from './utils/device-choices';
+import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
@@ -155,7 +155,7 @@ import * as PersonPictures from './utils/person-pictures';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
-import { eventCounts, withEndedDays } from './utils/summary-days';
+import { eventCounts, standOnce, withEndedDays } from './utils/summary-days';
 import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
@@ -1077,8 +1077,25 @@ class CalendarCardPro extends LitElement {
     }
 
     const params = this._detailsParams(event, color, origin);
-    if (params) this._openPopover(params);
+    if (!params) return;
+    this._openPopover(params, () => {
+      const now = this._eventAsHeld(event);
+      return now && this._detailsParams(now, color, origin);
+    });
   };
+
+  /**
+   * An event as the card holds it by now, for a press that had to wait: it may have been changed,
+   * or its calendar may be shown here no longer.
+   *
+   * @param event - The event's display copy, as it was pressed
+   * @returns It with what its calendar says now, or undefined where the card shows it no longer
+   */
+  private _eventAsHeld(event: Types.CalendarEventData): Types.CalendarEventData | undefined {
+    const target = Search.ringTargetOf(event);
+    const now = this._shownEvents.find((each) => Search.isRingTarget(each, target));
+    return now && { ...event, ...now, _source: now._source ?? now };
+  }
 
   /**
    * The popover's parameters for an existing event.
@@ -1293,18 +1310,34 @@ class CalendarCardPro extends LitElement {
    * whole page, closes it on Back and gives focus back afterwards.
    *
    * @param params - The popover's parameters, without what every popover shares
+   * @param again - The parameters for a press that had to wait, from those it was made with; undefined
+   *   where what was pressed is gone
    */
   private _openPopover(
     params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
+    again: (held: typeof params) => typeof params | undefined = (held) => held,
   ): void {
     const above = this._openingAbove;
     this._openingAbove = undefined;
-    const dialogParams = this._dialogParams({
-      ...params,
-      ...(above && { attach: (close: () => void) => above.opened(close) }),
-    });
+    const whole = (all: typeof params) =>
+      this._dialogParams({
+        ...all,
+        ...(above && { attach: (close: () => void) => above.opened(close) }),
+      });
     this._edits.refuseLiftingTouch();
-    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    this._showDialog(
+      DialogNames.EVENT_POPOVER_TAG,
+      whole(params),
+      () => {
+        params.todo?.dispose();
+        params.shared?.todo.dispose();
+        params.closed?.();
+      },
+      () => {
+        const now = again(params);
+        return now && whole(now);
+      },
+    );
     Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
@@ -1333,20 +1366,102 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does:
-   * the dialog's element, defined by the time the card runs, and what it opens with.
+   * Runs what a press opens with the dialogs, which come in a file of their own
+   * (`utils/dialogs-loader.ts`): at once where the page has it, as it has soon after the card first
+   * drew. Until then the press waits, on what was pressed, and opens once the file is in. It is let
+   * go once the user does anything else (`watchPick`), the card leaves the page or is given another
+   * configuration, and it opens nothing where the card is being edited by then.
+   *
+   * @param open - Opens it; told whether it waited, since what was pressed may be gone by then
+   * @param dropped - Lets go of what the press holds, where it never opens
+   * @param pressed - What was pressed, or a point on it
+   * @returns Whether the press waits
+   */
+  private _withDialogs(
+    open: (dialogs: DialogsLoader.Dialogs, waited: boolean) => void,
+    dropped: () => void,
+    pressed: Element | { readonly x: number; readonly y: number } | undefined,
+  ): boolean {
+    let mark: Element | null | undefined;
+    let wash: Animation | undefined;
+    let stopWatch: (() => void) | undefined;
+    const settled = () => {
+      stopWatch?.();
+      this._dropWaitingPress = undefined;
+      mark?.removeAttribute('aria-busy');
+      wash?.cancel();
+    };
+    const letGo = DialogsLoader.withDialogs(import.meta.url, {
+      open: (dialogs) => {
+        settled();
+        if (this._isBeingEdited) dropped();
+        else open(dialogs, stopWatch !== undefined);
+      },
+      dropped: () => {
+        settled();
+        dropped();
+      },
+      failed: () => {
+        settled();
+        dropped();
+        const { loadFailed } = Localize.getTranslations(this.effectiveLanguage);
+        this._notify(`${loadFailed} ${DialogsLoader.DIALOGS_FILE}`);
+      },
+    });
+    if (!letGo) return false;
+    this._dropWaitingPress = letGo;
+    stopWatch = watchPick(this, letGo);
+    mark =
+      pressed instanceof Element
+        ? pressed
+        : pressed &&
+          this.shadowRoot
+            ?.elementFromPoint?.(pressed.x, pressed.y)
+            ?.closest('button, [role="button"], [role="gridcell"]');
+    mark?.setAttribute('aria-busy', 'true');
+    // Still pressed, as far as anybody can see.
+    if (this._panelFeedback.feedback?.press !== false) {
+      const pressedIn = { boxShadow: 'inset 0 0 0 100vmax rgba(128, 128, 128, 0.2)' };
+      wash = mark?.animate?.(pressedIn, { duration: 1, fill: 'both' });
+      wash?.finished?.catch(() => undefined);
+    }
+    return true;
+  }
+
+  /**
+   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does,
+   * once the dialogs are there ({@link _withDialogs}).
    *
    * @param tag - The dialog's element name
    * @param params - What its `showDialog` receives
+   * @param dropped - Lets go of what the parameters hold, where it never opens
+   * @param again - The parameters once more, for a press that had to wait; undefined where what was
+   *   pressed is gone
    */
-  private _showDialog(tag: string, params: unknown): void {
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: tag,
-      dialogImport: () => customElements.whenDefined(tag),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+  private _showDialog(
+    tag: string,
+    params: {
+      readonly anchor?: Feedback.PressOrigin;
+      readonly from?: Overlay.OverlayParams['from'];
+    },
+    dropped: () => void = () => undefined,
+    again: () => typeof params | undefined = () => params,
+  ): void {
+    this._withDialogs(
+      (_dialogs, waited) => {
+        const dialogParams = waited ? again() : params;
+        if (!dialogParams) return dropped();
+        const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
+        (showDialog as Event & { detail?: unknown }).detail = {
+          dialogTag: tag,
+          dialogImport: () => customElements.whenDefined(tag),
+          dialogParams,
+        };
+        this.dispatchEvent(showDialog);
+      },
+      dropped,
+      params.anchor ?? params.from,
+    );
   }
 
   /**
@@ -1808,16 +1923,30 @@ class CalendarCardPro extends LitElement {
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
       openDatePicker: (field, value, pick, didClose, openerRect) => {
-        const picker = openDateFieldPicker(field, value, {
-          dark: this._panelsDark(),
-          language: this.effectiveLanguage,
-          calendar: this._datePickerCalendar(),
-          openerRect,
-          ...this._panelFeedback,
-          pick,
+        let discarded = false;
+        let picker: DatePicker.DatePicker | undefined;
+        const waits = this._withDialogs(
+          ({ openDateFieldPicker }) => {
+            if (discarded) return;
+            picker = openDateFieldPicker(field, value, {
+              dark: this._panelsDark(),
+              language: this.effectiveLanguage,
+              calendar: this._datePickerCalendar(),
+              openerRect,
+              ...this._panelFeedback,
+              pick,
+              didClose,
+            });
+            if (!picker) didClose();
+          },
           didClose,
-        });
-        return picker && (() => picker.remove());
+          field,
+        );
+        if (!waits && !picker) return undefined;
+        return () => {
+          discarded = true;
+          picker?.remove();
+        };
       },
       addsEvents: () => this._canAddEvents,
       openShared: (add, day, anchor) =>
@@ -2218,17 +2347,22 @@ class CalendarCardPro extends LitElement {
       return;
     }
     const root = anchor?.getRootNode();
-    this._openPopover({
-      mode: 'event',
-      todo: session,
-      todoAboveDay: root instanceof ShadowRoot && root.host instanceof DayPanel.DayPanel,
-      calendarId: '',
-      calendars: [],
-      canEdit: false,
-      canDelete: false,
-      anchor: origin,
-      updated: () => undefined,
-    });
+    this._openPopover(
+      {
+        mode: 'event',
+        todo: session,
+        todoAboveDay:
+          root instanceof ShadowRoot && root.host.localName === DialogNames.DAY_PANEL_TAG,
+        calendarId: '',
+        calendars: [],
+        canEdit: false,
+        canDelete: false,
+        anchor: origin,
+        updated: () => undefined,
+      },
+      // Its row goes with the to-do, and with a list the card shows no longer.
+      (held) => (anchor && !anchor.isConnected ? undefined : held),
+    );
   }
 
   /**
@@ -2675,6 +2809,9 @@ class CalendarCardPro extends LitElement {
       this._finding = false;
     }
   }
+
+  /** Lets go of the press that waits for the dialogs' file, if one does (`_withDialogs`). */
+  private _dropWaitingPress?: () => void;
 
   /** Stops watching for what lets a pick go before it is shown (`watchPick`). */
   private _pickWatch?: () => void;
@@ -4790,7 +4927,7 @@ class CalendarCardPro extends LitElement {
     this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
-    this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
+    this.toggleAttribute(DialogNames.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
     if (this._todoSetup.kind !== 'none') {
       // Refused before, as on a dropped connection, it is asked for again (the loader forgets it).
       if (this._todos === null) this._loadTodos();
@@ -4869,6 +5006,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._dropWaitingPress?.();
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
     // (`scheduleUpdate` holds no card off the page).
@@ -5690,6 +5828,14 @@ class CalendarCardPro extends LitElement {
     return card instanceof Element && getComputedStyle(card).direction === 'rtl';
   }
 
+  /** What forgets where the panel about to open would open from, unless another has by then. */
+  private _forgetsOrigin(): () => void {
+    const origin = this._dayPanelOrigin;
+    return () => {
+      if (this._dayPanelOrigin === origin) this._dayPanelOrigin = null;
+    };
+  }
+
   /**
    * Opens a month day's panel: the day's events as the day model lists them, through Home
    * Assistant's dialog manager as the search panel is, beside what opened it, a wide day's
@@ -5862,7 +6008,7 @@ class CalendarCardPro extends LitElement {
       language,
       focusRinged,
     };
-    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
+    this._showDialog(DialogNames.DAY_PANEL_TAG, params, this._forgetsOrigin());
     Logger.debug(`Opened the day panel for ${FormatUtils.getLocalDateKey(day)}`);
   }
 
@@ -5910,8 +6056,8 @@ class CalendarCardPro extends LitElement {
     return { ...whole, filter_duplicates, ...(grid && { multiday_banners }) };
   }
 
-  /** How many events each day's panel lists, and how many of them are over, by date. */
-  private readonly _summaryCounts = new Map<string, { all: number; ended: number }>();
+  /** How many of each day's events are over, by date. */
+  private readonly _summaryEnded = new Map<string, number>();
 
   /**
    * The days of Agenda's Summary, with those everything on is over, which List leaves out and a
@@ -5922,7 +6068,7 @@ class CalendarCardPro extends LitElement {
    */
   private _summaryGrouped(): Types.EventsByDay[] {
     const days = this.groupedEvents;
-    this._summaryCounts.clear();
+    this._summaryEnded.clear();
     if (this.effectiveView !== 'list' || ViewConfig.summaryLines(this.config) === undefined) {
       return days;
     }
@@ -5947,25 +6093,47 @@ class CalendarCardPro extends LitElement {
     const on = eventCounts(still);
     const { start, days: span } = this._pages.pageRange(this._pages.pageShown);
     const over: Date[] = [];
+    const once = { key: '', days: [], at: 'first' } as const;
     MonthDay.monthDayLists(
-      this._shownEvents,
+      this._shownEvents.map((event) =>
+        EventUtils.standsOnce(event, config) ? { ...event, _standsOnce: once } : event,
+      ),
       this._panelEligibility(this._pages.drawnConfig(this._pages.pageShown, 'month')),
       start,
       span,
       this.effectiveLanguage,
       this.hass,
-    ).forEach(({ length: all }, at) => {
+    ).forEach((listed, at) => {
       const date = Dates.addDays(start, at);
       const key = FormatUtils.getLocalDateKey(date);
+      // What stands once is on its first day in view alone, though the panel has it on each.
+      const all = listed.filter(
+        (event) => !event._standsOnce || at === 0 || EventUtils.beginsOn(event, key),
+      ).length;
       const ended = Math.max(0, all - (on.get(key) ?? 0));
-      this._summaryCounts.set(key, { all, ended });
+      this._summaryEnded.set(key, ended);
       if (all > 0 && ended === all) over.push(date);
     });
-    return withEndedDays(days, over, config, this.effectiveLanguage, this.hass);
+    // List draws nothing for a day a calendar's limit empties, and it is not a free one either.
+    const kept = withEndedDays(days, over, config, this.effectiveLanguage, this.hass).filter(
+      ({ events, timestamp }) =>
+        events.length > 0 ||
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))),
+    );
+    return standOnce(
+      kept,
+      {
+        until: FormatUtils.getLocalDateKey(Dates.addDays(start, span)),
+        placeOf: this._summary.placeOf,
+      },
+      config,
+      this.effectiveLanguage,
+      this.hass,
+    );
   }
 
   /**
-   * What the days of Agenda's Summary leave to their panels, and what opens one.
+   * What the days of Agenda's Summary count beyond their snippets, and what opens their panels.
    *
    * @param days - The days drawn
    * @returns The Summary's days, or undefined where a List is drawn
@@ -5974,14 +6142,9 @@ class CalendarCardPro extends LitElement {
     if (days.length === 0 || ViewConfig.summaryLines(this.config) === undefined) {
       return undefined;
     }
-    const drawn = eventCounts(days);
     return {
-      beyond: ({ timestamp }) => {
-        const key = FormatUtils.getLocalDateKey(new Date(timestamp));
-        const { all, ended } = this._summaryCounts.get(key) ?? { all: 0, ended: 0 };
-        const count = Math.max(0, all - (drawn.get(key) ?? 0));
-        return { count, ended: Math.min(count, ended) };
-      },
+      ended: ({ timestamp }) =>
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))) ?? 0,
       more: (date, button) => this._openDayPanel(date, button, false, true),
     };
   }
@@ -6044,7 +6207,11 @@ class CalendarCardPro extends LitElement {
       ...this._panelFeedback,
       language: this.effectiveLanguage,
     };
-    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
+    const forget = this._forgetsOrigin();
+    this._showDialog(DialogNames.DAY_PANEL_TAG, params, () => {
+      forget();
+      peek.closed();
+    });
   }
 
   /**
@@ -6496,9 +6663,11 @@ class CalendarCardPro extends LitElement {
     this._drawPointerFeedback();
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
-    if (this._report && !this.isLoading && !this.isInitialLoad) {
-      setTimeout(this._report);
+    if (!this.isLoading && !this.isInitialLoad) {
+      if (this._report) setTimeout(this._report);
       this._report = undefined;
+      // What a press opens comes in a file of its own, fetched once the card has drawn its events.
+      if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
     }
     this._keepTapFocus();
     this._fitMonthLineLabels();
@@ -8892,6 +9061,7 @@ class CalendarCardPro extends LitElement {
    */
   setConfig(config: Partial<Types.Config>): void {
     this.given = { config };
+    this._dropWaitingPress?.();
     const wasBlocked = this._futureConfig !== undefined;
     // The card reads every shape up to v8's (`config_version: 8`, backlog items 761, 762).
     if (ShapeV8.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
@@ -9649,7 +9819,7 @@ class CalendarCardPro extends LitElement {
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
     };
     this._edits.refuseLiftingTouch();
-    this._showDialog(Overlay.OVERLAY_TAG, params);
+    this._showDialog(DialogNames.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
 
@@ -11304,7 +11474,7 @@ class CalendarCardPro extends LitElement {
    * card's own `add-event` action.
    *
    * The new event starts where the press landed (`newEventTimesOn`): on a day, at the hour it
-   * is now; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
+   * is now today and at 9:00 on any other; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
    * all-day event. With no day under the press, it starts on the date the add button uses
    * (`_newEventDate`). A timed one lasts an hour. The calendar is the first writable one the
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.
@@ -11484,55 +11654,58 @@ class CalendarCardPro extends LitElement {
     const follows = shown !== null && shown.inPopover;
     const todo = showNew && this._edits.gridDaysAdd ? shared?.todo : undefined;
 
-    this._openPopover({
-      mode: 'new',
-      ...(shared && { shared }),
-      calendarId,
-      calendars: writable.map((id) => this._popoverCalendar(id)),
-      times,
-      canEdit: true,
-      canDelete: false,
-      anchor: origin,
-      // The block stands for the event half: while the form shows a to-do, the grid shows that
-      // to-do in its place, and the block comes back with the length it had.
-      ...(shared &&
-        (follows || todo) && {
-          modeShown: (mode) => {
-            todo?.preview?.(mode === 'todo');
-            if (!shown || this._edits.newShown !== shown) return;
-            shown.aside = mode === 'todo';
-            this._edits.paintNew();
-            this.requestUpdate();
-          },
-        }),
-      // The popover names the calendar it wrote to; one that does not is any that accepts
-      // new events.
-      updated: (...ids) => {
-        shared?.added('event');
-        const saved = follows && shown && this._edits.newShown === shown ? shown : null;
-        if (saved) {
-          saved.saved = true;
-          saved.calendarId = ids[0] ?? saved.calendarId;
-        }
-        return this._refreshAfterWrite(
-          ids.length ? { ids } : { feature: Writes.CREATE_EVENT_FEATURE },
-          saved ?? undefined,
-        );
+    this._openPopover(
+      {
+        mode: 'new',
+        ...(shared && { shared }),
+        calendarId,
+        calendars: writable.map((id) => this._popoverCalendar(id)),
+        times,
+        canEdit: true,
+        canDelete: false,
+        anchor: origin,
+        // The block stands for the event half: while the form shows a to-do, the grid shows that
+        // to-do in its place, and the block comes back with the length it had.
+        ...(shared &&
+          (follows || todo) && {
+            modeShown: (mode) => {
+              todo?.preview?.(mode === 'todo');
+              if (!shown || this._edits.newShown !== shown) return;
+              shown.aside = mode === 'todo';
+              this._edits.paintNew();
+              this.requestUpdate();
+            },
+          }),
+        // The popover names the calendar it wrote to; one that does not is any that accepts
+        // new events.
+        updated: (...ids) => {
+          shared?.added('event');
+          const saved = follows && shown && this._edits.newShown === shown ? shown : null;
+          if (saved) {
+            saved.saved = true;
+            saved.calendarId = ids[0] ?? saved.calendarId;
+          }
+          return this._refreshAfterWrite(
+            ids.length ? { ids } : { feature: Writes.CREATE_EVENT_FEATURE },
+            saved ?? undefined,
+          );
+        },
+        unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
+        changed: follows
+          ? (draft) => {
+              if (this._edits.newShown === shown) this._edits.followNew(draft);
+              return undefined;
+            }
+          : undefined,
+        closed: follows
+          ? () => {
+              if (this._edits.newShown === shown) this._edits.newClosed();
+              return undefined;
+            }
+          : undefined,
       },
-      unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
-      changed: follows
-        ? (draft) => {
-            if (this._edits.newShown === shown) this._edits.followNew(draft);
-            return undefined;
-          }
-        : undefined,
-      closed: follows
-        ? () => {
-            if (this._edits.newShown === shown) this._edits.newClosed();
-            return undefined;
-          }
-        : undefined,
-    });
+      (held) => (this._writableCalendars.includes(calendarId) ? held : undefined),
+    );
     if (shared?.mode === 'todo') todo?.preview?.(true);
   }
 
@@ -11958,7 +12131,7 @@ class CalendarCardPro extends LitElement {
         };
       },
     };
-    this._showDialog(DatePicker.DATE_PICKER_TAG, params);
+    this._showDialog(DialogNames.DATE_PICKER_TAG, params);
   }
 
   //-----------------------------------------------------------------------------
@@ -12213,7 +12386,7 @@ class CalendarCardPro extends LitElement {
       language: this.effectiveLanguage,
       pastOpacity: this.effectiveConfig.past_event_opacity / 100,
     };
-    this._showDialog(SearchPanel.SEARCH_PANEL_TAG, params);
+    this._showDialog(DialogNames.SEARCH_PANEL_TAG, params);
     Logger.debug('Opened the search panel');
   }
 

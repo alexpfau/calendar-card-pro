@@ -19,6 +19,7 @@ import {
   preTextViolations,
   sourceWhiteSpacePreRules,
 } from './scripts/compact-payloads.mjs';
+import { dialogsStamp, installWithKit, litNames, withoutDialogs } from './scripts/dialogs-kit.mjs';
 
 // Use the existing NODE_ENV variable for both purposes
 const isProd = process.env.NODE_ENV === 'prod';
@@ -35,6 +36,8 @@ const todosFile = `todos${suffix}.js`;
 // The time-zone engine, loaded only by a card drawing in a zone other than the browser's
 // (`src/zone/index.ts`, backlog item 900).
 const zoneFile = `zone${suffix}.js`;
+// The dialogs, which the card fetches once it has drawn (`src/dialogs/index.ts`).
+const dialogsFile = `dialogs${suffix}.js`;
 // Each editor language ships as a file of its own beside the editor, `editor-de.js` and so on
 // (`emitEditorLanguages`), and the editor builds their URLs from this prefix.
 const languagePrefix = `editor${suffix}-`;
@@ -713,7 +716,12 @@ const refuseCardMemberReads = {
  *   for debugging in Home Assistant and for the tools that read them there
  * @returns The plugins, in order
  */
-export function createBuildPlugins({ compactPayloads = true, editor = false, todos = false } = {}) {
+export function createBuildPlugins({
+  compactPayloads = true,
+  editor = false,
+  todos = false,
+  dialogs = false,
+} = {}) {
   const currentMembers = editor ? editorPrivateMembers : () => cardMemberPattern(todos);
   const renamed = editor || isProd ? currentMembers() : undefined;
   const htmlSources = editor ? EDITOR_TEMPLATES : todos ? TODO_TEMPLATES : undefined;
@@ -758,6 +766,10 @@ export function createBuildPlugins({ compactPayloads = true, editor = false, tod
       // And `zone.js`, which `src/utils/zone-loader.ts` names the same way: a card drawing in the
       // server's zone that cannot find it stays in the browser's.
       './zone-dev.js': `./${zoneFile}`,
+      // And `dialogs.js`, which `src/utils/dialogs-loader.ts` names the same way.
+      './dialogs-dev.js': `./${dialogsFile}`,
+      // What tells the card that a `dialogs.js` was built with it.
+      DIALOGS_STAMP: dialogsStamp(version),
     }),
     json({ exclude: compactPayloads ? EDITOR_TRANSLATION_GLOB : undefined }),
     esbuild({
@@ -811,7 +823,13 @@ export function createBuildPlugins({ compactPayloads = true, editor = false, tod
         // The card keeps the options above exactly.
         ...(editor ? { reduce_funcs: false, inline: 1, hoist_funs: true } : {}),
       },
-      ...(renamed ? { mangle: { properties: { regex: renamed } } } : {}),
+      ...(renamed
+        ? {
+            mangle: {
+              properties: { regex: renamed, ...(dialogs && { reserved: litNames() }) },
+            },
+          }
+        : {}),
       format: {
         // Remove comments in production
         comments: false,
@@ -864,7 +882,7 @@ const cleanDist = {
  * @returns File names
  */
 export function distFiles() {
-  return [cardFile, editorFile, ...languageFiles(), todosFile, zoneFile];
+  return [cardFile, editorFile, ...languageFiles(), todosFile, zoneFile, dialogsFile];
 }
 
 /**
@@ -982,6 +1000,7 @@ export default [
     onwarn: failOnCycle,
     plugins: [
       cleanDist,
+      withoutDialogs(),
       ...createBuildPlugins(),
       emitCardLanguages({ version, prefix: cardLanguagePrefix }),
     ],
@@ -1010,5 +1029,13 @@ export default [
     output: output(zoneFile),
     onwarn: failOnCycle,
     plugins: [...createBuildPlugins(), zoneGraph],
+  },
+  // A fifth, handed what it shares with the card as `todos.js` is, and named by a URL as well
+  // (`src/utils/dialogs-loader.ts`).
+  {
+    input: 'src/dialogs/index.ts',
+    output: output(dialogsFile),
+    onwarn: failOnCycle,
+    plugins: [installWithKit(), ...createBuildPlugins({ dialogs: true })],
   },
 ];

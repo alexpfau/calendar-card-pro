@@ -183,8 +183,9 @@ On Home Assistant 2026.10 or earlier, install the card through **[HACS (Home Ass
 
 #### Steps:
 
-1. **Download** both files from the latest release:  
-   👉 [calendar-card-pro.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/calendar-card-pro.js)
+1. **Download** these three files from the latest release:  
+   👉 [calendar-card-pro.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/calendar-card-pro.js),
+   [dialogs.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/dialogs.js)
    and [editor.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/editor.js)
 
    If your card or Home Assistant is in any language but English, also download the card's file
@@ -209,10 +210,10 @@ On Home Assistant 2026.10 or earlier, install the card through **[HACS (Home Ass
    create `www/calendar-card-pro/` and copy them there. If you just created `www`, restart Home
    Assistant once; it serves that folder only if it was there at startup.
 
-   The card is `calendar-card-pro.js`, plus a file per card language, and its visual editor is
-   `editor.js`, plus a file per editor language; to-do lists are `todos.js`, and
+   The card is `calendar-card-pro.js`, plus a file per card language; what a press opens, an
+   event's details above all, is `dialogs.js`, and its visual editor is `editor.js`, plus a file per editor language; to-do lists are `todos.js`, and
    a time zone other than the device's is `zone.js`. All of them must sit in the same folder, and `calendar-card-pro.js` is the only one you name as a resource — the
-   card loads its language and, when you open it, the editor itself, the editor loads its
+   card loads its language, `dialogs.js` and, when you open it, the editor itself, the editor loads its
    language, a card with to-do lists loads `todos.js`, and one that shows another time zone loads
    `zone.js`. Without a language's file the card
    draws in English and the editor opens in English.
