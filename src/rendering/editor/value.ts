@@ -479,7 +479,7 @@ function retainDayLineValues(
   // What the line brought before this edit, which the editor showed: judged from the edit's own
   // values, a tint turned off would leave the gap it brought written.
   const before = authored ?? {};
-  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(before, {
+  const brought: Readonly<Record<string, unknown>> = LayoutLines.lineDefaultsOf(before, {
     ...Config.DEFAULT_CONFIG,
     ...before,
   } as Types.Config);
