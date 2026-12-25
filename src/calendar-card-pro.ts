@@ -173,6 +173,7 @@ import { isScrollPauseOnlyMutation, observeTypographyAncestors } from './utils/t
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import { isWideAt } from './utils/wide-line';
 import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
 
@@ -2087,7 +2088,8 @@ class CalendarCardPro extends LitElement {
       columnsToDay: (day) => this._listColumns?.toDay(day),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
-      listColumnsChoice: () => undefined,
+      listColumnsChoice: () => this._modes.columnsPicked,
+      listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
@@ -2102,6 +2104,11 @@ class CalendarCardPro extends LitElement {
       measureArea: () => this._scroll.measureArea(),
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
+      closeModeMenu: () => {
+        const open = Menu.hasOpenMenu(this.renderRoot, 'mode');
+        if (open) Menu.closeMenus(this.renderRoot, 'mode');
+        return open;
+      },
       modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
       noteView: (view, mode) => this._modes.noteView(view, mode),
@@ -7396,10 +7403,26 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Has List's days run in columns where the configuration drawn asks for them. */
-  private _runListColumns(): void {
-    if ((columnsLimit(this.config.list?.columns) ?? 1) <= 1) return;
+  /**
+   * Has List's days run in columns where the configuration drawn asks for them, or where this viewer
+   * may: a menu that could offer them has to hear when they would fit. What a viewer may is known
+   * once the card draws.
+   */
+  private _runListColumns(drawing = false): void {
+    const written = columnsLimit(this.config.list?.columns);
+    if ((written ?? 1) <= 1 && !(drawing && this._modes.mayPickColumns)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
+  }
+
+  /** Whether List, as it is or once picked, has room for its days in columns. */
+  private get _listColumnsFit(): boolean {
+    const lanes =
+      this.effectiveView === 'list'
+        ? (this._lanes.listLaneMode ?? 'list') !== 'list'
+        : ViewConfig.asksForLanes(this.config, 'list');
+    if (lanes) return false;
+    if (this.effectiveView !== 'list') return isWideAt(this._layoutWidth(this.offsetWidth), false);
+    return this._listColumns?.fits ?? false;
   }
 
   /** The declarations a view writes for the card's own height. */
@@ -7877,7 +7900,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     // The last gesture's click has had its chance, whatever this press lands on: an opened day may
-    // have kept that click to itself (`opened-day.ts` › `guardPress`).
+    // have kept that click to itself (`press-focus.ts` › `guardPress`).
     if (this._activePointerId === null) this._derivedClick = null;
     // A press on a link in an event's row is the link's: the browser follows it, so it is no
     // tap or hold on anything of the card's, and arms only for a swipe, which a finger may
@@ -10817,6 +10840,7 @@ class CalendarCardPro extends LitElement {
     dayAdd: Activation.DayAddButtons | undefined,
     headingMonth: () => Date | undefined,
   ): TemplateResult {
+    this._runListColumns(true);
     const draw = this._listColumns?.draw(days);
     if (draw) {
       return renderListColumns(draw, {
@@ -11380,7 +11404,7 @@ class CalendarCardPro extends LitElement {
    * card's own `add-event` action.
    *
    * The new event starts where the press landed (`newEventTimesOn`): on a day, at the hour it
-   * is now; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
+   * is now today and at 9:00 on any other; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
    * all-day event. With no day under the press, it starts on the date the add button uses
    * (`_newEventDate`). A timed one lasts an hour. The calendar is the first writable one the
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.

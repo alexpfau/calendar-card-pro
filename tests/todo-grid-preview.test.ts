@@ -387,13 +387,13 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     await mount();
     pressDaySpace(card, 3);
     await play();
-    expect(events()).toEqual([expect.stringContaining('10:00 - 11:00')]);
+    expect(events()).toEqual([expect.stringContaining('9:00 - 10:00')]);
     await show('To-do');
     expect(todos()).toEqual(['+18@band New to-do']);
     expect(events()).toEqual([]);
     await show('Event');
     expect(todos()).toEqual([]);
-    expect(events()).toEqual([expect.stringContaining('10:00 - 11:00')]);
+    expect(events()).toEqual([expect.stringContaining('9:00 - 10:00')]);
   });
 
   it('is no control and is not read out, as the event’s block is not', async () => {

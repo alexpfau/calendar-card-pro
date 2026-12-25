@@ -371,7 +371,7 @@ describe('days_to_show per view', () => {
     expect(card._newEventDate().getTime()).toBe(Date.now());
 
     await pick(card, 'grid');
-    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 7).getTime());
+    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 7, 9).getTime());
   });
 });
 

@@ -2284,6 +2284,7 @@ export function pickerStarter(calendars: readonly string[]): Record<string, unkn
       calendars: [entity],
     })),
     toolbar: { show: true, refresh: false },
+    agenda: { list: { columns: 'auto' } },
     event_gap: '3px',
     event_spacing: '3px',
     event_background_opacity: 12,
@@ -2425,7 +2426,7 @@ export function getEntitySuggestion(
   return [
     {
       label: name('starterSimpleAgenda'),
-      config: config(simpleAgenda()),
+      config: config({ ...simpleAgenda(), agenda: { list: { columns: 'auto' } } }),
     },
     {
       label: name('starterTwoDays'),

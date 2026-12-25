@@ -1,6 +1,6 @@
 /**
  * The mode button at the end of the heading row and the menu it opens: how a layout is drawn, how
- * many days or weeks of it, and Grid's lanes. One of the toolbar's menus (`menu.ts`), drawn from
+ * many days or weeks of it, and the switches: Grid's lanes, List's days in columns. One of the toolbar's menus (`menu.ts`), drawn from
  * what `modes-controller.ts` says is there to choose.
  */
 
@@ -63,7 +63,8 @@ export interface ModeMenu {
     /** "7 where there is room", while fewer fit than were asked for. */
     readonly room?: string;
   };
-  readonly lanes?: { readonly label: string; readonly on: boolean };
+  /** The layout's one switch: Grid's lanes, or List's days in columns. */
+  readonly toggle?: { readonly label: string; readonly on: boolean };
   /** Which modes the width leaves out. */
   readonly missing?: string;
   /** What a press in the open menu came to, said once. */
@@ -71,7 +72,7 @@ export interface ModeMenu {
   readonly onPick: (mode: string) => void;
   readonly onStep: (by: -1 | 1) => void;
   readonly onAuto: () => void;
-  readonly onLanes: () => void;
+  readonly onToggle: () => void;
 }
 
 const MODE_MENU: Menu.MenuParts = {
@@ -177,8 +178,8 @@ const face = (menu: ModeMenu, form: ModeForm) =>
  * @returns The button and its menu
  */
 export function renderModeMenu(menu: ModeMenu): TemplateResult {
-  const { form, rows, count, lanes } = menu;
-  const more = count !== undefined || lanes !== undefined;
+  const { form, rows, count, toggle } = menu;
+  const more = count !== undefined || toggle !== undefined;
   const open = (ev: MouseEvent) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
@@ -248,18 +249,18 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         ${rows.length > 0 && more ? html`<div class="mode-rule" role="separator"></div>` : nothing}
         ${count ? renderCount(count, menu) : nothing}
         ${
-          lanes
+          toggle
             ? html`<button
                 type="button"
                 class="custom-menu-row mode-switch"
                 role="menuitemcheckbox"
-                aria-checked=${lanes.on ? 'true' : 'false'}
+                aria-checked=${toggle.on ? 'true' : 'false'}
                 @click=${(ev: Event) => {
                   ev.stopPropagation();
-                  menu.onLanes();
+                  menu.onToggle();
                 }}
               >
-                <span class="custom-menu-label">${lanes.label}</span>
+                <span class="custom-menu-label">${toggle.label}</span>
                 <span class="mode-switch-track" aria-hidden="true"></span>
               </button>`
             : nothing

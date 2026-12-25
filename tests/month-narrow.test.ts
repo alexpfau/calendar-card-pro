@@ -924,7 +924,7 @@ describe('the selected day', () => {
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
       .map(({ dialogParams }) => (dialogParams as PopoverParams).times);
     expect(added).toEqual([
-      { allDay: false, start: new Date(2026, 10, 12, 10), end: new Date(2026, 10, 12, 11) },
+      { allDay: false, start: new Date(2026, 10, 12, 9), end: new Date(2026, 10, 12, 10) },
     ]);
   });
 
@@ -946,7 +946,7 @@ describe('the selected day', () => {
     const starts = dialogs
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
       .map(({ dialogParams }) => (dialogParams as PopoverParams).times?.start);
-    expect(starts).toEqual([new Date(2026, 10, 18, 10), new Date(2026, 11, 1)]);
+    expect(starts).toEqual([new Date(2026, 10, 18, 10), new Date(2026, 11, 1, 9)]);
   });
 
   it('adds on its day from the empty list, and opens it by its name, where day_tap_action adds', async () => {
@@ -962,7 +962,7 @@ describe('the selected day', () => {
     const starts = dialogs
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
       .map(({ dialogParams }) => (dialogParams as PopoverParams).times?.start);
-    expect(starts).toEqual([new Date(2026, 10, 19, 10)]);
+    expect(starts).toEqual([new Date(2026, 10, 19, 9)]);
     await tap(card, header);
     expect(root(card).querySelector('.day-way-back')).not.toBeNull();
     expect(dialogs).toHaveLength(1);
@@ -2207,7 +2207,7 @@ describe('the day panel', () => {
     expect(opened).toHaveLength(1);
     const params = opened[0].dialogParams as PopoverParams;
     expect(params.entry).toBeUndefined();
-    expect(params.times?.start).toEqual(new Date(2026, 10, 10, 10));
+    expect(params.times?.start).toEqual(new Date(2026, 10, 10, 9));
     expect(params.anchor?.rect).toEqual({ left: 540, top: 120, right: 740, bottom: 144 });
   });
 
