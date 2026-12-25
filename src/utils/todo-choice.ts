@@ -1,31 +1,14 @@
 /**
- * What a device chose for a card's to-dos, remembered per card in a key of its own:
- * {@link TODO_CHOICE_STORAGE_KEY}, beside `view-choice.ts`'s, which a card with lists still writes its layout and hidden calendars to and
- * which this module never touches.
- *
- * Written only on a viewer's explicit choice, never while a card hydrates, restores, resizes or
- * shows in the editor's preview or the overlay; read and written only by a card with lists. An
- * entry is keyed by the same fingerprint as the legacy one, so an edit starts it afresh, and the
- * newest {@link MAX_TODO_CHOICES} are kept. A build that finds an entry it cannot parse, or of
- * another version, leaves the key as it is rather than writing over a newer build's choices, and
- * keeps every member of an entry it does not know.
+ * What a device can choose for a card's to-dos, and which of it the card reads before `todos.js`
+ * arrives. It is kept with every other choice (`device-choices.ts`), written only on a viewer's
+ * explicit choice, never while a card hydrates, restores, resizes or shows in the editor's preview
+ * or the overlay.
  */
 
-import { hasOwn, isConfigBlock } from './helpers';
-import { type ChoiceStorage, deviceStorage } from './view-choice';
 import type { TodoSortOrder } from '../config/types';
-import { fixedSidebarWidth } from '../todos/sidebar-width';
-
-/** The key, shared by every card with lists on every dashboard of this device. */
-export const TODO_CHOICE_STORAGE_KEY = 'calendar_card_pro_todo_choice_v8';
-/** The key of the sidebar's widths, by the page's path and the card together. */
-export const WIDTH_STORAGE_KEY = 'calendar_card_pro_sidebar_width_v8';
 
 /** Explicit list-page sort choices, keyed by to-do entity ID. */
 export type TodoListSorts = Readonly<Partial<Record<string, TodoSortOrder>>>;
-
-/** Most entries kept, the oldest going first. */
-export const MAX_TODO_CHOICES = 50;
 
 /** What a device remembers for one card's to-dos (spec §8.8). */
 export interface TodoChoice {
@@ -36,8 +19,6 @@ export interface TodoChoice {
   sidebarMode?: 'lists' | 'today';
   /** The block the List Switcher shows alone, by its key (`list:` or `profile:` and an id); All, absent. */
   sidebarList?: string;
-  /** The lists the filter hides. */
-  hiddenLists?: string[];
   /** The To-dos view's destination: `today`, `scheduled`, `all`, `completed` or `list:` and an id. */
   destination?: string;
   listSorts?: TodoListSorts;
@@ -49,122 +30,9 @@ export interface TodoChoice {
 export type ChoiceMembers = { readonly [K in keyof TodoChoice]?: (value: unknown) => boolean };
 
 /**
- * The members the card reads before `todos.js` arrives: the body, the sidebar and the hidden
- * lists. `todos.js` reads the rest with its own table (`todos/choice.ts`).
+ * The members the card reads before `todos.js` arrives: the body and the sidebar. `todos.js` reads the rest with its own table (`todos/choice.ts`).
  */
-const EAGER: ChoiceMembers = {
+export const EAGER_MEMBERS: ChoiceMembers = {
   surface: (value) => value === 'calendar' || value === 'todos',
   sidebarOpen: (value) => typeof value === 'boolean',
-  hiddenLists: (value) => Array.isArray(value) && value.every((id) => typeof id === 'string'),
 };
-
-type Entries = Record<string, Record<string, unknown> & { at: number }>;
-
-/**
- * Every stored entry as written, an empty map where there is no key, and `undefined` where the
- * key holds what this build cannot parse, or storage cannot be read.
- */
-function readEntries(storage: ChoiceStorage | null, storageKey: string): Entries | undefined {
-  try {
-    const text = storage?.getItem(storageKey);
-    if (text === null) return {};
-    const parsed = JSON.parse(text!) as { version?: unknown; choices?: unknown };
-    if (parsed.version !== 1 || !isConfigBlock(parsed.choices)) return undefined;
-    // An entry that is no record says nothing, and one without a time is the oldest.
-    return Object.fromEntries(
-      Object.entries(parsed.choices).flatMap(([key, entry]) =>
-        isConfigBlock(entry)
-          ? [[key, { ...entry, at: typeof entry.at === 'number' ? entry.at : 0 }]]
-          : [],
-      ),
-    );
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The choices a device made for a card, the members this build knows and finds valid.
- *
- * @param fingerprint - The card's `configFingerprint`
- * @param storage - Where choices are kept
- * @param members - The members to read, and what each may hold; the eager ones by default
- * @returns The choices; none where nothing is stored
- */
-export function readTodoChoice(
-  fingerprint: string,
-  storage: ChoiceStorage | null = deviceStorage(),
-  members: ChoiceMembers = EAGER,
-): TodoChoice {
-  const entry = readEntries(storage, TODO_CHOICE_STORAGE_KEY)?.[fingerprint] ?? {};
-  return Object.fromEntries(
-    Object.entries(entry).filter(
-      ([key, value]) => hasOwn(members, key) && members[key as keyof TodoChoice]?.(value),
-    ),
-  ) as TodoChoice;
-}
-
-/**
- * Records a viewer's choice for a card in one read and one write, every member it changes
- * together; a member set to `undefined` is forgotten, and `null` forgets the card's entry, as
- * Reset does. Nothing is written over an entry this build cannot parse.
- *
- * @param fingerprint - The card's `configFingerprint`
- * @param patch - The members to change, or `null` to forget them all
- * @param storage - Where choices are kept
- * @param now - When it is chosen, which orders the entries
- * @returns Whether storage now holds the choice; where not, the card keeps it for the session
- */
-export function writeTodoChoice(
-  fingerprint: string,
-  patch: TodoChoice | null,
-  storage: ChoiceStorage | null = deviceStorage(),
-  now: number = Date.now(),
-): boolean {
-  return writeChoice(fingerprint, patch, storage, now, TODO_CHOICE_STORAGE_KEY);
-}
-
-/** Reads a width separately so its view scope and retention do not change other choices. */
-export function readSidebarWidth(key: string, storage = deviceStorage()): number | undefined {
-  const width = readEntries(storage, WIDTH_STORAGE_KEY)?.[key]?.sidebarWidth;
-  return typeof width === 'number' && fixedSidebarWidth(width) === width ? width : undefined;
-}
-
-/** Stores or forgets the width for one combination of view and card configuration. */
-export function writeSidebarWidth(
-  key: string,
-  width: number | undefined,
-  storage = deviceStorage(),
-): boolean {
-  return writeChoice(key, { sidebarWidth: width }, storage, Date.now(), WIDTH_STORAGE_KEY);
-}
-
-function writeChoice(
-  fingerprint: string,
-  patch: object | null,
-  storage: ChoiceStorage | null,
-  now: number,
-  storageKey: string,
-): boolean {
-  const entries = readEntries(storage, storageKey);
-  if (!entries || !storage) return false;
-  const entry: Record<string, unknown> = { ...entries[fingerprint], ...patch, at: now };
-  for (const key of Object.keys(entry)) if (entry[key] === undefined) delete entry[key];
-  if (patch && Object.keys(entry).length > 1) entries[fingerprint] = entry as Entries[string];
-  else delete entries[fingerprint];
-  const kept = Object.entries(entries)
-    .sort(([, a], [, b]) => b.at - a.at)
-    .slice(0, MAX_TODO_CHOICES);
-  try {
-    if (kept.length === 0) storage.removeItem(storageKey);
-    else {
-      storage.setItem(
-        storageKey,
-        JSON.stringify({ version: 1, choices: Object.fromEntries(kept) }),
-      );
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}

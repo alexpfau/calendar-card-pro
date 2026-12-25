@@ -15,6 +15,7 @@
   "viewTodos": "Gjøremål",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
+  "modeSummary": "Sammendrag",
   "modeDayCards": "Dagskort",
   "modeDay": "Dag",
   "modeSeveral": "Flere dager",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one=1 uke|other={count} uker",
   "modeDayList": "Dagsliste",
   "lineList": "Hendelser i rekkefølge",
+  "lineSummary": "Hver dag i korte linjer",
   "lineDayCards": "En kolonne per dag",
   "lineDay": "Én dag, time for time",
   "lineDays": "Dager side om side",
@@ -111,5 +113,7 @@
   "moreAbove": "Mer ovenfor",
   "moreBelow": "Mer nedenfor",
   "moreLeft": "Mer til venstre",
-  "moreRight": "Mer til høyre"
+  "moreRight": "Mer til høyre",
+  "dayContinues": "{day} fortsetter",
+  "listColumns": "Liste i kolonner"
 }

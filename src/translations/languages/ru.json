@@ -23,6 +23,7 @@
   "viewTodos": "Задачи",
   "layout": "Макет",
   "layoutCurrent": "Макет: {view}",
+  "modeSummary": "Сводка",
   "modeDayCards": "Карточки дней",
   "modeDay": "День",
   "modeSeveral": "Несколько дней",
@@ -32,6 +33,7 @@
   "modeWeekCount": "one={count} неделя|few={count} недели|other={count} недель",
   "modeDayList": "Список дня",
   "lineList": "События по порядку",
+  "lineSummary": "Каждый день в коротких строках",
   "lineDayCards": "Столбец на каждый день",
   "lineDay": "Один день по часам",
   "lineDays": "Дни рядом",
@@ -119,5 +121,7 @@
   "moreAbove": "Ещё выше",
   "moreBelow": "Ещё ниже",
   "moreLeft": "Ещё слева",
-  "moreRight": "Ещё справа"
+  "moreRight": "Ещё справа",
+  "dayContinues": "{day}: продолжение",
+  "listColumns": "Список в столбцах"
 }

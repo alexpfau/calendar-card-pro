@@ -3,7 +3,7 @@
  * (`scripts/v7-oracle/README.md`): the migration into v8's shape, and what the card then draws from
  * it, read through the modules the card uses.
  *
- *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,14,33,35,E2,E4,S7 --gate
+ *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,14,35,E2,E4,S7 --gate
  */
 import { omit } from './v8-cards';
 import type { Answer, Candidate, Raw, Surface } from '../../scripts/v7-oracle/comparison.mjs';
@@ -14,7 +14,6 @@ import { overlaySize } from '../../src/config/overlay';
 import * as ProfileUtils from '../../src/config/profiles';
 import * as TodoConfig from '../../src/config/todo-config';
 import type * as Types from '../../src/config/types';
-import { OLD_BLOCKS } from '../../src/config/v8/layouts';
 import { upgrade, migrate as upgraded } from '../../src/config/v8/migrate';
 import { composeFullSize } from '../../src/config/v8/overlay';
 import { layoutModes, readStarts } from '../../src/config/v8/resolve';
@@ -23,13 +22,10 @@ import { shapeOf } from '../../src/config/v8/shape';
 import type { View as ViewV8 } from '../../src/config/v8/types';
 import * as View from '../../src/config/view';
 import { VIEWS } from '../../src/config/views';
-import {
-  type ChoiceStore,
-  carryChoices,
-  forgetChoices,
-  keysOf,
-  readChoice,
-} from '../../src/utils/choice-carry';
+import { TODO_CHOICE_MEMBERS } from '../../src/todos/choice';
+import { isTodoListId } from '../../src/todos/id';
+import { keysOf } from '../../src/utils/choice-carry';
+import * as DeviceChoices from '../../src/utils/device-choices';
 import { isConfigBlock } from '../../src/utils/helpers';
 import { monthRowsConfig } from '../../src/utils/month-day';
 import * as StartDate from '../../src/utils/start-date';
@@ -168,7 +164,8 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
     view === 'agenda' && layoutModes(config, 'agenda').opens === 'day_cards'
       ? 'column'
       : inWords(config, [view])[0];
-  const toolbar = omit({ ...Config.resolveToolbar(merged) }, 'switcherViews');
+  // The mode button is a control v7.3 has not.
+  const toolbar = omit({ ...Config.resolveToolbar(merged) }, 'switcherViews', 'modeButton');
   // The switcher the card draws, and Year where v8 offers it, which it doesn't draw yet.
   const drawn: Words[] = [...Config.switcherEntries(merged, todos)];
   const switcher =
@@ -268,7 +265,7 @@ export function read(
   };
 }
 
-/** The card's fingerprints, and which stores it reads, as far as its configuration says. */
+/** A card as its choices see it, and which of them it reads, as far as its configuration says. */
 function deviceOf(raw: Raw) {
   const step = upgrade(raw);
   const { merged, todos } = configure(toRuntime(step.config as Raw));
@@ -288,44 +285,46 @@ function deviceOf(raw: Raw) {
     legend,
     only: legend && todos.lists.length > 0 && people.length > 1 && !plainLists,
     lists,
-    keys: keysOf(step, raw),
-    stores: [
-      ...(switcher || legend ? (['view'] as const) : []),
-      ...(lists ? (['todos', 'width'] as const) : []),
-    ] as ChoiceStore[],
+    config: step.config as Raw,
+    old: () => keysOf(step, raw),
   };
 }
+
+/** Every member of the to-do choices, whatever it holds: what a reader makes of it is not asked. */
+const ANYTHING = Object.fromEntries(
+  Object.keys(TODO_CHOICE_MEMBERS).map((member) => [member, () => true]),
+);
 
 export const remember: Candidate['remember'] = (raw, storage, { path, preview = false }) => {
   // The editor's preview draws the card as written, whatever the device chose.
   if (preview) return {};
   const card = deviceOf(raw);
-  const { keys } = card;
-  carryChoices(keys, card.stores, storage);
+  if (!card.switcher && !card.legend && !card.lists) return {};
+  const choosing = DeviceChoices.choosingCard(card.config, card.old);
+  const choices = DeviceChoices.chosenOn(choosing, storage)?.choices ?? {};
+  // Once it has drawn.
+  DeviceChoices.carryOlder(choosing, storage);
   const memory: Record<string, unknown> = {};
-  const choice = readChoice('view', keys.key, storage);
   if (card.switcher) {
-    const view = VIEWS.find((each) => {
-      const { place } = OLD_BLOCKS[each];
-      return place.layout === choice.view && place.mode === (choice.mode ?? place.mode);
-    });
+    const view = DeviceChoices.chosenView(choices, card.config);
     if (view && view !== card.merged.view && Config.switcherOffers(card.merged).includes(view)) {
       memory.view = view;
     }
   }
-  if (card.legend && Array.isArray(choice.hidden)) memory.hidden = [...choice.hidden].sort();
-  if (card.only && choice.only !== undefined) memory.only = choice.only;
+  const start = DeviceChoices.startsHidden(card.config);
+  const hidden = DeviceChoices.chosenHidden(choosing, choices, start).sort();
+  const [lists, units] = [hidden.filter(isTodoListId), hidden.filter((key) => !isTodoListId(key))];
+  if (card.legend) memory.hidden = units;
+  if (card.only) memory.only = DeviceChoices.chosenOnly(choices);
   if (card.lists) {
-    const todos = omit(readChoice('todos', keys.key, storage), 'at');
-    if (Array.isArray(todos.hiddenLists)) todos.hiddenLists = [...todos.hiddenLists].sort();
-    if (Object.keys(todos).length > 0) memory.todos = todos;
-    const width = readChoice('width', keys.key, storage, path).sidebarWidth;
-    if (width !== undefined) memory.sidebarWidth = width;
+    const todos = DeviceChoices.chosenTodos(choices, ANYTHING);
+    memory.todos = { ...todos, hiddenLists: lists };
+    memory.sidebarWidth = DeviceChoices.chosenWidth(choices, path);
   }
   return memory;
 };
 
 export const forget: Candidate['forget'] = (raw, storage, { path }) => {
-  const { keys, stores } = deviceOf(raw);
-  forgetChoices(keys, stores, path, storage);
+  const { config, old } = deviceOf(raw);
+  DeviceChoices.resetChoices(DeviceChoices.choosingCard(config, old), path, storage);
 };

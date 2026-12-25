@@ -15,6 +15,7 @@
   "viewTodos": "Việc cần làm",
   "layout": "Bố cục",
   "layoutCurrent": "Bố cục: {view}",
+  "modeSummary": "Tóm tắt",
   "modeDayCards": "Thẻ theo ngày",
   "modeDay": "Ngày",
   "modeSeveral": "Nhiều ngày",
@@ -24,6 +25,7 @@
   "modeWeekCount": "other={count} tuần",
   "modeDayList": "Danh sách ngày",
   "lineList": "Sự kiện theo thứ tự",
+  "lineSummary": "Mỗi ngày trong vài dòng ngắn",
   "lineDayCards": "Mỗi ngày một cột",
   "lineDay": "Một ngày, theo từng giờ",
   "lineDays": "Các ngày cạnh nhau",
@@ -111,5 +113,7 @@
   "moreAbove": "Còn nữa ở trên",
   "moreBelow": "Còn nữa ở dưới",
   "moreLeft": "Còn nữa bên trái",
-  "moreRight": "Còn nữa bên phải"
+  "moreRight": "Còn nữa bên phải",
+  "dayContinues": "{day} còn tiếp",
+  "listColumns": "Danh sách theo cột"
 }

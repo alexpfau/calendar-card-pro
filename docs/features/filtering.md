@@ -292,9 +292,9 @@ profiles:
   showing its [now line](/features/grid-view#the-now-line). Unquoted, a YAML dashboard reads
   `10:00` as the number 600, which is not a time: the event keeps the default, and the browser
   console says so once.
-- In list and column view an event over several days retires a day at a time, each day on its own morning. Kept in one
-  row with [`split_multiday_events: false`](/features/multi-day-events), a holiday running Monday
-  to Wednesday retires on Wednesday morning.
+- The time is read against the **last** day the event covers, so a holiday running Monday to
+  Wednesday retires on Wednesday morning rather than Monday's. Split the calendar with
+  `split_multiday_events: true` and each day retires on its own morning instead.
 - Leaving the option out keeps the default, midnight. The option changes _when_ within the
   final day, never _whether_.
 
@@ -339,6 +339,7 @@ profiles:
   - calendars:
       - entity: calendar.school_holidays
         days_of_week: weekdays # term dates matter on school days
+        split_multiday_events: true # judge each day of the holiday on its own
   - calendars:
       - calendar.family # keeps its weekend events
 ```
@@ -354,10 +355,12 @@ days the [weekend colors](/features/layout-appearance#date-column-customization)
 weekend shading mark, and the days a to-do's [**This Weekend**](/features/todos#adding-from-a-list)
 picks from.
 
-::: warning With `split_multiday_events: false`, a Long Event Is Judged by One Day
-`days_of_week` judges the day a row **lands on**. An event over several days has a row on each, so
-`weekdays` shows a vacation's weekdays. Kept in one row, a two-week vacation beginning on a
-Saturday is one Saturday row, and `weekdays` hides all of it.
+::: warning Pair This With `split_multiday_events` on a Calendar of Long Events
+`days_of_week` judges the day a row **lands on**, and in list view an event spanning several
+days is a single row on the first of them unless you split it. So a two-week vacation
+beginning on a Saturday is one Saturday row, and `weekdays` hides the whole vacation rather
+than showing you its weekdays. With `split_multiday_events: true` it becomes a row per day,
+each judged separately. Column view already defaults the option to `true`.
 :::
 
 ::: details Grid, Running Events, Empty Days & Weekends by Country

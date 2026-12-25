@@ -397,11 +397,19 @@ describe('aliases in each editor language', () => {
     const words = strings['toolbar.view_switcher_layouts.aliases'];
     try {
       delete strings['toolbar.view_switcher_layouts.aliases'];
-      expect(hits('sv', 'Layoutväljare', 'card')).toEqual(['view_switcher', 'view_switcher']);
+      // Mode Button's help names the control it follows.
+      expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
+        'mode_button',
+        'mode_button',
+        'view_switcher',
+        'view_switcher',
+      ]);
     } finally {
       strings['toolbar.view_switcher_layouts.aliases'] = words;
     }
     expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
+      'mode_button',
+      'mode_button',
       'view_switcher',
       'view_switcher',
       'view_switcher_layouts',

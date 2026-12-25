@@ -23,6 +23,7 @@
   "viewTodos": "Zadania",
   "layout": "Układ",
   "layoutCurrent": "Układ: {view}",
+  "modeSummary": "Podsumowanie",
   "modeDayCards": "Karty dni",
   "modeDay": "Dzień",
   "modeSeveral": "Kilka dni",
@@ -32,6 +33,7 @@
   "modeWeekCount": "one=1 tydzień|few={count} tygodnie|other={count} tygodni",
   "modeDayList": "Lista dnia",
   "lineList": "Wydarzenia po kolei",
+  "lineSummary": "Każdy dzień w krótkich wierszach",
   "lineDayCards": "Kolumna na każdy dzień",
   "lineDay": "Jeden dzień, godzina po godzinie",
   "lineDays": "Dni obok siebie",
@@ -119,5 +121,7 @@
   "moreAbove": "Więcej powyżej",
   "moreBelow": "Więcej poniżej",
   "moreLeft": "Więcej po lewej",
-  "moreRight": "Więcej po prawej"
+  "moreRight": "Więcej po prawej",
+  "dayContinues": "{day}: ciąg dalszy",
+  "listColumns": "Lista w kolumnach"
 }

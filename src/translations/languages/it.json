@@ -15,6 +15,7 @@
   "viewTodos": "Attività",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
+  "modeSummary": "Riepilogo",
   "modeDayCards": "Schede giornaliere",
   "modeDay": "Giorno",
   "modeSeveral": "Più giorni",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one=1 settimana|other={count} settimane",
   "modeDayList": "Elenco del giorno",
   "lineList": "Eventi in ordine",
+  "lineSummary": "Ogni giorno in righe brevi",
   "lineDayCards": "Una colonna per giorno",
   "lineDay": "Un giorno, ora per ora",
   "lineDays": "Giorni affiancati",
@@ -111,5 +113,7 @@
   "moreAbove": "Altro sopra",
   "moreBelow": "Altro sotto",
   "moreLeft": "Altro a sinistra",
-  "moreRight": "Altro a destra"
+  "moreRight": "Altro a destra",
+  "dayContinues": "{day} continua",
+  "listColumns": "Lista in colonne"
 }

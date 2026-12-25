@@ -15,6 +15,7 @@
   "viewTodos": "Att göra",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
+  "modeSummary": "Överblick",
   "modeDayCards": "Dagkort",
   "modeDay": "Dag",
   "modeSeveral": "Flera dagar",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one=1 vecka|other={count} veckor",
   "modeDayList": "Dagslista",
   "lineList": "Händelser i ordning",
+  "lineSummary": "Varje dag på korta rader",
   "lineDayCards": "En kolumn per dag",
   "lineDay": "En dag, timme för timme",
   "lineDays": "Dagar sida vid sida",
@@ -111,5 +113,7 @@
   "moreAbove": "Mer ovanför",
   "moreBelow": "Mer nedanför",
   "moreLeft": "Mer till vänster",
-  "moreRight": "Mer till höger"
+  "moreRight": "Mer till höger",
+  "dayContinues": "{day} fortsätter",
+  "listColumns": "Lista i kolumner"
 }

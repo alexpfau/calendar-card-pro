@@ -184,9 +184,9 @@ does nothing, and the card shows the days it opens with.
 ## 🔀 Switching Between Layouts
 
 The view switcher lets each device show the card as Agenda, Grid or Month without editing it, so a
-wall tablet can show Grid while a phone keeps Agenda. Agenda is List or Day Cards, the Columns
-layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The switcher
-comes with the toolbar, wherever the card offers more than one layout.
+wall tablet can show Grid while a phone keeps Agenda. Agenda is List, its Summary or Day Cards, the
+Columns layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The
+switcher comes with the toolbar, wherever the card offers more than one layout.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_view_switcher.mp4#t=0.001" width="800" height="728" loop muted playsinline controls preload="auto" aria-label="Two days of a family's calendar on a tablet in Grid; a tap on Columns lays the same two days out side by side, a tap on List stacks them under their dates, and a tap on Grid brings back the time grid"></video><br>
 
@@ -216,8 +216,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 :::
 
 - **The configured `view` is where the card starts.** Each device remembers its own switch in its
-  browser, never in the configuration. A change to the card's configuration returns every device
-  to `view`, and the [reset button](#resetting-the-card) returns one.
+  browser, never in the configuration. It stays when the card is edited, unless the edit changes
+  `view` itself, and the [reset button](#resetting-the-card) returns one device to `view`. See
+  [What Each Device Remembers](#what-each-device-remembers).
 - **Horizontal buttons give the change a direction.** The new layout slides in from the side of
   the button you chose. That direction reverses in right-to-left layouts. A choice from the
   collapsed menu still fades in, and neither transition plays when the system asks for less motion.
@@ -298,18 +299,29 @@ On a dashboard outside edit mode, Columns and Grid follow their normal width and
 
 The mode button stands at the end of the heading row, beside the arrows, and names how the layout is
 drawn now: "List", "5 Days", "5 Days · Lanes". Press it to draw the layout another way, on this
-device only. It comes with the toolbar, and nothing has to be turned on:
+device only. It comes with the [view switcher](#switching-between-layouts), so a toolbar has it unless
+the switcher is off. `mode_button` turns it on or off by itself, here on a card without a switcher:
 
 ```yaml
 toolbar:
   show: true
+  view_switcher: false
+  mode_button: true
 ```
 
-| Layout     | What the menu offers                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| **Agenda** | **List**, events in order, or **Day Cards**, a column per day                               |
-| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile |
-| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days    |
+| Option                  | Type              | Default | Description                                                                                      |
+| ----------------------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `toolbar → mode_button` | boolean or string | `auto`  | `auto`: there while `view_switcher` is on; `true`: always there; `false`: never, switcher or not |
+
+In the visual editor it is the **Mode Button** chip beside **View Switcher**, under Card & Header ›
+Toolbar. It goes on and off with View Switcher until you press it yourself. Full-Size Settings has
+one for the card opened full size, which follows the switcher there.
+
+| Layout     | What the menu offers                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Agenda** | **List**, events in order; **[Summary](/features/summary-view)**, each day in short lines; or **Day Cards**, a column per day |
+| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile                                   |
+| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days                                      |
 
 Below the modes, a line sets how many days or weeks are drawn:
 
@@ -319,8 +331,9 @@ Below the modes, a line sets how many days or weeks are drawn:
   and the days come back by themselves on a wider card.
 
 Each device remembers its choices: a mode for each layout, a number for each mode, and Lanes for
-Grid. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them. For
-now, any change to the card's configuration forgets them too.
+Grid. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
+edit of the card only the one it is about; see
+[What Each Device Remembers](#what-each-device-remembers).
 
 ::: details More About Modes
 
@@ -328,6 +341,9 @@ now, any change to the card's configuration forgets them too.
   mode has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
   is set to Weeks, whose number it then holds. A mode that needs a wider or a taller card is left out
   of the menu, whose last line names it; a pick waits until there is room.
+- **Without it the card stays as you set it:** each layout opens in its own mode, with its own number
+  of days or weeks, and what a device picked before is left out. A list under a layout's `modes` says
+  what the menu offers where there is one; it doesn't bring the button.
 - **Your place comes along.** Day opens the day in view, today where the card is at home, and the
   menu names it before you press.
 - **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes have room.
@@ -469,10 +485,10 @@ while the editor is open, else as a menu.
 
 :::
 
-Each device remembers which calendars it hides, as it remembers its
-[layout](#switching-between-layouts). A change to the card's configuration shows every calendar
-again on every device, except one that [starts hidden](#starting-a-calendar-hidden), and the
-[reset button](#resetting-the-card) does the same on one.
+Each device remembers which calendars it hides, also after the card is edited; see
+[What Each Device Remembers](#what-each-device-remembers). The
+[reset button](#resetting-the-card) shows every calendar again on one device, except one that
+[starts hidden](#starting-a-calendar-hidden).
 
 ::: details More About the Filter
 
@@ -574,9 +590,8 @@ toolbar:
 - **The chips keep their own choices.** Only shows everyone again exactly as the chips were. A
   press on a chip, a checkbox, **Show all** or **Hide all** leaves Only: that chip turns from what
   it showed, and every other chip comes back as it was.
-- **Each device remembers Only**, with the chips, in the browser's storage under this card's
-  configuration. A change to the configuration starts every device over with everyone shown, and
-  the [reset button](#resetting-the-card) does the same on one.
+- **Each device remembers Only**, with the chips. It stays when the card is edited, for as long as
+  the card holds that profile, and the [reset button](#resetting-the-card) shows everyone again.
 
 ::: details More About Only
 
@@ -694,6 +709,50 @@ presses it.
 
 :::
 
+## 📱 What Each Device Remembers
+
+What someone chooses on the card, the layout and
+[how it is drawn](#choosing-how-a-layout-is-drawn), what the filter hides, Only and the
+[to-do sidebar](/features/todos#the-sidebar), is remembered in that browser. Other devices don't
+see it, and your YAML never changes.
+
+**Editing the card keeps these choices.** Give the card a new title, add a calendar or change a
+color, and the wall tablet still shows the layout someone picked on it. Only a choice about the
+very setting you change starts over, on every device:
+
+| When you change                                                | This starts over                             |
+| -------------------------------------------------------------- | -------------------------------------------- |
+| `view`                                                         | the layout picked                            |
+| a layout's `mode`                                              | the mode picked for that layout              |
+| its days, `days_to_show`, or `month → weeks → count`           | the number asked for there                   |
+| `time_grid → lanes`                                            | Lanes turned on or off in Grid               |
+| a profile's [`hidden_by_default`](#starting-a-calendar-hidden) | whether that profile is hidden, no other one |
+| `todos → sidebar`                                              | the sidebar open or closed                   |
+| `todos → sidebar_mode`                                         | Today or Lists                               |
+| `todos → sidebar_width`                                        | the sidebar's width                          |
+| `todos → default_sort`                                         | each list's order                            |
+
+The full-size card's own choices answer the same way to what you set under `overlay`. A layout picked
+on a card narrow enough to start as `narrow` says answers to that start and not to `view`.
+
+A calendar hidden by itself, inside its profile, stays hidden when you move it to another profile. A
+choice also goes when what it is about leaves the card, such as a profile you remove. Take an edit
+back within a day, and what it cleared is there again. To bring one device back to how the card is set up, use the [reset button](#resetting-the-card).
+
+::: details When a Device Starts Over
+
+- **When the card can't tell which card you edited.** Home Assistant doesn't say, so the card
+  recognizes it by what stayed the same. Where two cards on a dashboard are nearly alike, or you
+  replace most of a card at once, it starts over rather than give one card the other's choices.
+- **On another dashboard.** A card you copy or move to a dashboard is a new card there, unless its
+  configuration is exactly the same.
+- **On a dashboard Home Assistant or a template puts together**, such as a generated view or a card
+  inside a template card. Any edit starts such a card over.
+- **On a device that hadn't shown the dashboard since it was updated to v8** when you edited the
+  card. From then on it keeps its choices.
+
+:::
+
 ## ↩️ Resetting the Card
 
 The reset button undoes, in one press, every choice made on this device. It is for a card
@@ -738,7 +797,8 @@ a glance at the card says whether someone left it on a choice of their own. It i
 navigation, the view switcher, the calendar filter, or an `expand` action.
 
 The card never goes back by itself. A layout and hidden calendars stay until someone presses the
-button or the card is edited, and a page until then or a reload. A press forgets what the device
+button, also when [the card is edited](#what-each-device-remembers), and a page until then, an edit
+or a reload. A press forgets what the device
 remembered, its layout and its hidden calendars, on that device only, and loads nothing again
 unless the card's own days are due for a refresh anyway.
 
@@ -758,7 +818,7 @@ English. Nothing else in the toolbar changes.
   back to the configured layout.
 - Another card with the same configuration shows its calendars as configured again at once, as
   it does after a press on the filter, including one open in another tab of the same browser. Its layout stays
-  until that card is reset, reloaded or edited.
+  until that card is reset or reloaded.
 
 :::
 

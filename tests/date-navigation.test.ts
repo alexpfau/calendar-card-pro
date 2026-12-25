@@ -488,7 +488,7 @@ describe('the date navigation', () => {
   it('sets the month and the arrows in the heading row, last in the header, under the action row', async () => {
     const card = await mount({
       title: 'Family',
-      toolbar: { ...NAVIGATION_ONLY, add_event: true, reset: true },
+      toolbar: { ...NAVIGATION_ONLY, mode_button: true, add_event: true, reset: true },
     });
     const header = root(card).querySelector('.header-container')!;
 
@@ -1979,6 +1979,7 @@ describe("the month's short form", () => {
     // The group at the row's end is drawn without navigation too, so the month still loses the
     // gap before it, and is shortened rather than cut off in the band of widths that gap costs.
     const card = await mount({
+      ...LIST_ALONE,
       toolbar: { ...NAVIGATION_ONLY, navigation: false, add_event: true },
     });
     expect(root(card).querySelector('.date-navigation')).toBeNull();

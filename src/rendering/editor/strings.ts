@@ -1874,6 +1874,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Arrows, a button back to the starting days, and a date picker on the month. Swiping pages too.',
   'toolbar.view_switcher': 'View Switcher',
   'toolbar.view_switcher.helper': 'Each device remembers its choice.',
+  // Also in the line under the toolbar's controls, after `toolbar.controls.hint`.
+  'toolbar.mode_button': 'Mode Button',
+  // Its value while it is not set, in search and Stored Settings.
+  'toolbar.mode_button.follows': 'As View Switcher',
+  'toolbar.mode_button.helper':
+    'Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it.',
   // Which layouts the switcher offers, a checkbox each, under the controls while View Switcher is
   // pressed.
   'toolbar.view_switcher_layouts': 'Layouts in Switcher',

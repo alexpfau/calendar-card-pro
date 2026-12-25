@@ -23,6 +23,7 @@
   "viewTodos": "Uzdevumi",
   "layout": "Izkārtojums",
   "layoutCurrent": "Izkārtojums: {view}",
+  "modeSummary": "Kopsavilkums",
   "modeDayCards": "Dienu kartītes",
   "modeDay": "Diena",
   "modeSeveral": "Vairākas dienas",
@@ -32,6 +33,7 @@
   "modeWeekCount": "zero={count} nedēļu|one={count} nedēļa|other={count} nedēļas",
   "modeDayList": "Dienas saraksts",
   "lineList": "Notikumi pēc kārtas",
+  "lineSummary": "Katra diena īsās rindās",
   "lineDayCards": "Kolonna katrai dienai",
   "lineDay": "Viena diena pa stundām",
   "lineDays": "Dienas līdzās",
@@ -119,5 +121,7 @@
   "moreAbove": "Vairāk augstāk",
   "moreBelow": "Vairāk zemāk",
   "moreLeft": "Vairāk pa kreisi",
-  "moreRight": "Vairāk pa labi"
+  "moreRight": "Vairāk pa labi",
+  "dayContinues": "{day} turpinās",
+  "listColumns": "Saraksts kolonnās"
 }

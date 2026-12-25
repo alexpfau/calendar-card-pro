@@ -157,8 +157,7 @@ export const STORIES: ReadonlyArray<Story> = [
       tap_action: { action: 'expand' },
       event_tap_action: { action: 'none' },
       event_hold_action: { action: 'details' },
-      // A closure over two days takes one of the four places, not two.
-      list: { compact_events_to_show: 4, split_multiday_events: false },
+      list: { compact_events_to_show: 4 },
     },
   ),
   story('birthdays_and_holidays', '/guide/birthdays-and-holidays', ['#f06292', '#26a69a'], {
@@ -175,8 +174,7 @@ export const STORIES: ReadonlyArray<Story> = [
     tap_action: { action: 'overlay' },
     toolbar: { show: true, legend: false, add_event: false, refresh: false, view_switcher: false },
     overlay: { view: 'month' },
-    // Two months of what comes up: a break is one entry, not a row for each of its days.
-    list: { month_separator_label: true, split_multiday_events: false },
+    list: { month_separator_label: true },
   }),
   story('house_log', '/guide/house-log', ['#8d6e63'], {
     title: 'House Log',

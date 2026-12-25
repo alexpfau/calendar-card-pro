@@ -20,9 +20,9 @@ import {
   choicesInText,
   choose,
   forgetChoices,
-  knowsCard,
   knowsDashboard,
   readChoices,
+  recall,
   settleDashboard,
 } from '../src/utils/card-memory';
 import { outlineOf } from '../src/utils/card-pairing';
@@ -198,6 +198,36 @@ describe('an edit', () => {
     expect(keeps(settings({ to: 3, from: 1 }))).toBe(false);
     // The same value of another setting is another setting: a card that opens in its narrow view.
     expect(keeps(settings({ from: 1, to: 2 }, 'narrow.span'))).toBe(false);
+  });
+
+  it('that writes out a default takes nothing, whichever version it came with', () => {
+    const plain = without(CARD, 'days_to_show');
+    const [seven, ten] = [
+      { view: 'agenda', days_to_show: 7 },
+      { view: 'agenda', days_to_show: 10 },
+    ];
+    for (const updated of [
+      // An edit after the update.
+      (one: ReturnType<typeof device>) => {
+        one.open('home', [{ ...plain, title: 'Hall' }], ten);
+        return { ...plain, title: 'Hall' };
+      },
+      // The update alone, by which every card is read once more.
+      (one: ReturnType<typeof device>) => {
+        const memory = one.text() as unknown as { dashboards: Record<string, { by: string }> };
+        memory.dashboards.home.by = 'an older version';
+        one.storage.setItem(CARD_MEMORY_STORAGE_KEY, JSON.stringify(memory));
+        one.open('home', [plain], ten);
+        return plain;
+      },
+    ]) {
+      const one = device();
+      one.open('home', [plain], seven);
+      one.choose(plain, { days: 3 });
+      const now = updated(one);
+      expect(one.open('home', [{ ...now, days_to_show: 10 }], ten)).toEqual([{ days: 3 }]);
+      expect(one.open('home', [{ ...now, days_to_show: 7 }], ten)).toEqual([{}]);
+    }
   });
 
   it('beside a new default of the card, which is not the author’s, takes nothing', () => {
@@ -522,7 +552,7 @@ describe('two tabs at once', () => {
       one.storage,
       Date.UTC(2027, 0),
     );
-    expect(knowsCard('edited', one.storage)).toBe(true);
+    expect(recall('edited', one.storage)?.known).toBe(true);
     expect(readChoices('edited', one.storage)).toEqual({});
   });
 });
@@ -618,7 +648,7 @@ describe('the store', () => {
   });
 
   const knows = (one: ReturnType<typeof device>, i: number) =>
-    knowsCard(configFingerprint(work(i)), one.storage);
+    recall(configFingerprint(work(i)), one.storage)?.known;
 
   it('lets cards nobody chose on go first, then those not seen for longest', () => {
     const one = device();

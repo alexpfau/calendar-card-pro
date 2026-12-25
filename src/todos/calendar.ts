@@ -885,7 +885,8 @@ export function createCalendar(
     rows: TodoRows,
   ): unknown => {
     const day = todos as CalendarDay;
-    const items = itemsOf(layout, day, rows);
+    const every = itemsOf(layout, day, rows);
+    const items = rows.part ? every.slice(rows.part.from, rows.part.to) : every;
     const count = items.length;
     // A List day holding only today's overdue entry, which its date draws, as the page adds one: its
     // date beside a row holding nothing.
@@ -905,7 +906,7 @@ export function createCalendar(
     const edit = html`<span hidden id=${`${prefix}-edit`}
       >${day.session.ha('ui.components.todo.item.edit', 'Edit item')}</span
     >`;
-    const firstTodo = items.findIndex((item) => item.kind !== 'event');
+    const firstTodo = items.indexOf(every.find((item) => item.kind !== 'event')!);
     const isEvent = (at: number) => items[at]?.kind === 'event';
     const key = keyOf(rows.events as readonly CalendarEventData[]);
     return repeat(
@@ -1396,6 +1397,11 @@ export function createCalendar(
       return (laneSplit(todos as CalendarDay, lanes).get(lane)?.length ?? 0) > 0;
     },
     rows: rowsLeaf,
+    rowAt: (todos, events, row) => {
+      const day = todos as CalendarDay;
+      const item = mergeDay(events, day.todos, day.key, day.latestFirst)[row];
+      return item?.kind === 'todo' ? item.todo.row.key : item?.index;
+    },
     summary: summaryLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),

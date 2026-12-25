@@ -45,6 +45,8 @@ export function wordValue(
   if ('boolean' in selector) {
     if (value === true) return lookup(language, 'summary.on');
     if (value === false || !isSet(value)) return lookup(language, 'summary.off');
+    // Mode Button, which comes and goes with the switcher beside it until it is set.
+    if (value === 'auto') return lookup(language, 'toolbar.mode_button.follows');
     // A switch whose option takes a further value is on, with the switch that refines it:
     // `show_countdown: once_per_day` is "On, Leave Out Repeated Countdowns".
     const refined = Object.entries(SYNTHETIC_FIELDS).find(

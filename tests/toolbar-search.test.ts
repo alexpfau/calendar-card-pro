@@ -20,7 +20,7 @@ import { render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { choiceKey } from './helpers/device-choice';
+import { CHOICES_KEY, choiceKey, writeHidden } from './helpers/device-choice';
 import { drawnText } from './helpers/drawn-text';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { templateConnection } from './helpers/template-connection';
@@ -36,7 +36,6 @@ import * as EventUtils from '../src/utils/events';
 import * as LiveCalendars from '../src/utils/live-calendars';
 import * as Logger from '../src/utils/logger';
 import type * as Search from '../src/utils/search';
-import { VIEW_CHOICE_STORAGE_KEY, writeHiddenCalendars } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -933,11 +932,11 @@ describe('what a term finds', () => {
 
     // Keyed by the configuration in v8's shape, as the card keys it, and by Ben's profile.
     const fingerprint = choiceKey(config);
-    writeHiddenCalendars(fingerprint, ['profile:ben'], localStorage);
+    writeHidden(fingerprint, ['profile:ben']);
     window.dispatchEvent(
       new StorageEvent('storage', {
-        key: VIEW_CHOICE_STORAGE_KEY,
-        newValue: localStorage.getItem(VIEW_CHOICE_STORAGE_KEY),
+        key: CHOICES_KEY,
+        newValue: localStorage.getItem(CHOICES_KEY),
         storageArea: localStorage,
       }),
     );

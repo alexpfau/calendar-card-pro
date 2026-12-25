@@ -15,6 +15,7 @@
   "viewTodos": "Yapılacaklar",
   "layout": "Düzen",
   "layoutCurrent": "Düzen: {view}",
+  "modeSummary": "Özet",
   "modeDayCards": "Gün kartları",
   "modeDay": "Gün",
   "modeSeveral": "Birkaç gün",
@@ -24,6 +25,7 @@
   "modeWeekCount": "other={count} hafta",
   "modeDayList": "Gün listesi",
   "lineList": "Etkinlikler sırayla",
+  "lineSummary": "Her gün kısa satırlarda",
   "lineDayCards": "Her gün için bir sütun",
   "lineDay": "Bir gün, saat saat",
   "lineDays": "Günler yan yana",
@@ -111,5 +113,7 @@
   "moreAbove": "Yukarıda devamı var",
   "moreBelow": "Aşağıda devamı var",
   "moreLeft": "Solda devamı var",
-  "moreRight": "Sağda devamı var"
+  "moreRight": "Sağda devamı var",
+  "dayContinues": "{day} devam ediyor",
+  "listColumns": "Sütunlu liste"
 }

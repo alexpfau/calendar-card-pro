@@ -379,8 +379,9 @@ export const AUTO_DOCK_MIN_DAYS = 3;
 
 /**
  * Whether the sidebar shows where it docks (spec §6.3): the device's own choice while `◧` is
- * drawn, else the author's policy. `auto` opens it except on a Month card under 1,000 px (`monthFrom`), and on a
- * Columns or Grid card only where the calendar beside it keeps {@link AUTO_DOCK_MIN_DAYS} days
+ * drawn, else the author's policy. `auto` opens it except on a Month card under 1,000 px
+ * (`monthFrom`), and on a Columns or Grid card only where the calendar beside it keeps
+ * {@link AUTO_DOCK_MIN_DAYS} days, or on a List only where its days keep the columns they run in
  * (`roomy`), each with the dock's hysteresis.
  *
  * @param setup - The card's to-do setup
@@ -389,7 +390,7 @@ export const AUTO_DOCK_MIN_DAYS = 3;
  * @param stored - The device's choice, read only while `◧` is drawn
  * @param open - Whether it shows now
  * @param roomy - Whether Columns or Grid keeps {@link AUTO_DOCK_MIN_DAYS} days at a calendar
- *   column this wide; unasked for any other layout
+ *   column this wide, or List its columns; unasked for a month
  * @param baseline - The card's width setting, never a browser override
  * @param monthFrom - From which width a Month card opens it by itself
  * @returns Whether it shows
@@ -406,9 +407,9 @@ export function sidebarOpens(
 ): boolean {
   if (stored !== undefined) return stored;
   if (setup.sidebar !== 'auto') return setup.sidebar === 'open';
-  if (view === 'column' || view === 'grid') {
+  if (view !== 'month') {
     const calendar = calendarWidth(cardPx, baseline);
     return roomy(open ? calendar : calendar - DOCK_HYSTERESIS);
   }
-  return view !== 'month' || cardPx >= (open ? monthFrom : monthFrom + DOCK_HYSTERESIS);
+  return cardPx >= (open ? monthFrom : monthFrom + DOCK_HYSTERESIS);
 }
