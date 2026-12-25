@@ -47,16 +47,22 @@ export const isNoted = (element: unknown): boolean =>
  * of them did, as the card in full size opens an event's details.
  *
  * @param card - The card
+ * @param wasCard - Whether an element that has left the page was the same card: Home Assistant makes
+ *   a dashboard's cards anew once it is connected again, under a dialog that stays open
  * @returns The dialogs
  */
-export function dialogsAbove(card: Element): OpenDialog[] {
+export function dialogsAbove(
+  card: Element,
+  wasCard: (element: Element) => boolean = () => false,
+): OpenDialog[] {
   const above: OpenDialog[] = [];
   for (const one of dialogs) {
-    if (!one.isOpen()) continue;
+    if (!one.element.isConnected || !one.isOpen()) continue;
     const { opener } = one;
     const root = opener?.getRootNode();
     const inside = root instanceof ShadowRoot && above.some(({ element }) => element === root.host);
-    if (opener === card || inside) above.push(one);
+    const own = opener === card || (opener && !opener.isConnected && wasCard(opener));
+    if (own || inside) above.push(one);
   }
   return above;
 }

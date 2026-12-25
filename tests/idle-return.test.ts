@@ -521,6 +521,41 @@ describe('something left open above the card', () => {
     expect([shows(card), close.mock.calls.length]).toEqual([AWAY, tries]);
   });
 
+  it.each([
+    ['before', true],
+    ['after', false],
+  ])(
+    'is still the card’s once its element is made anew, put in %s the old one goes',
+    async (_when, first) => {
+      // As Home Assistant does with a dashboard once it is connected again.
+      const config = returning({});
+      const card = await left(config);
+      const { close, element } = dialog(card);
+      const again = document.createElement('calendar-card-pro-dev') as unknown as Card;
+      again.setConfig(config);
+      again.hass = hass('wall');
+      const place = card.parentNode as ShadowRoot;
+      (place.host as unknown as { lovelace: unknown }).lovelace = {
+        config: { views: [{ cards: [config] }] },
+        editMode: false,
+        urlPath: 'home',
+      };
+      if (first) place.append(again);
+      card.remove();
+      if (!first) place.append(again);
+      await pass(2000);
+      await minutes(12);
+      const kept = shows(again);
+      expect([kept[0], close.mock.calls.length]).toEqual(['month', 0]);
+      // Somebody reads on in it.
+      touch(element);
+      await minutes(14);
+      expect([shows(again), close.mock.calls.length]).toEqual([kept, 0]);
+      await minutes(1);
+      expect([shows(again), close.mock.calls.length]).toEqual([START, 1]);
+    },
+  );
+
   it('is left alone where another card opened it', async () => {
     const card = await left(returning({}));
     const { close } = dialog(document.createElement('div'));

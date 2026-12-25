@@ -103,6 +103,9 @@ interface Clock {
 /** The clocks by page and card, so leaving a view and coming back, or an edit, is no reload. */
 const clocks = new Map<string, Clock[]>();
 
+/** Which card an element is or was, by the same page and card. */
+const places = new WeakMap<Element, string>();
+
 /** When this page first saw each dashboard. */
 const firstSeen = new Map<string, number>();
 
@@ -221,7 +224,16 @@ export class IdleReturnController {
       document.addEventListener('visibilitychange', this.lookNow);
     }
     this._place = place;
+    places.set(this._host.returningCard(), place);
     this.lookNow();
+  }
+
+  /** The dialogs open above the card, whichever element of it opened them. */
+  private get _above(): OpenDialog[] {
+    return dialogsAbove(
+      this._host.returningCard(),
+      (element) => places.get(element) === this._place,
+    );
   }
 
   private _dropClock(): void {
@@ -284,7 +296,7 @@ export class IdleReturnController {
     const since = Date.now() - this._clock.last;
     if (since < this._idle) return this._lookIn(this._idle - since);
 
-    const above = dialogsAbove(this._host.returningCard());
+    const above = this._above;
     const wait = this._waitsFor(above);
     if (wait === 'busy') return this._lookIn(this._idle);
     if (wait === 'moving') return this._lookIn(WHILE_MOVING);
@@ -369,8 +381,10 @@ export class IdleReturnController {
   /** Whether an input is in the card, or in a dialog above it. */
   private _isOurs(ev: Event): boolean {
     const path = ev.composedPath();
-    const card = this._host.returningCard();
-    return path.includes(card) || dialogsAbove(card).some(({ element }) => path.includes(element));
+    return (
+      path.includes(this._host.returningCard()) ||
+      this._above.some(({ element }) => path.includes(element))
+    );
   }
 
   private readonly _onInput = (ev: Event): void => {
