@@ -141,6 +141,9 @@ describe('right-to-left mirroring', () => {
       '.grid-lane-heads > .lane-header:dir(rtl) > .lane-name { text-align: right }',
       '.grid-event-disclosure .summary:dir(ltr) > .event-title { text-align: left }',
       '.grid-event-disclosure .summary:dir(rtl) > .event-title { text-align: right }',
+      // No width, so the side moves nothing: it keeps the height of a Summary line whose "+N" is laid
+      // over it.
+      '.summary-day[data-stacked]:has(.summary-more) tr::before { float: left }',
     ]);
   });
 
