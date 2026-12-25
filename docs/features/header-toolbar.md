@@ -348,8 +348,8 @@ edit of the card only the one it is about; see
   menu names it before you press.
 - **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes have room.
   Turning it on or off there counts for all of Grid.
-- **On a narrow card** the date shortens before the button does. Where no word fits, the button shows
-  a pictogram of the mode.
+- **On a narrow card** the date takes its short month first, "Dec 2026", then the button shows a
+  pictogram of the mode instead of its name. The year goes only where the two still don't fit.
 - **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's
   `min_days_to_show` where it is set.
 - **Changing the mode rarely loads anything.** Weeks loads the ones past the month. Asking for more

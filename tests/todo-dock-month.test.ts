@@ -350,7 +350,11 @@ describe('the month heading beside the sidebar (backlog item 615)', () => {
       if (this.classList.contains('toolbar-heading')) return box(left, width);
       if (this.classList.contains('toolbar-identity')) return box(left + layout.shift, 300);
       if (this.classList.contains('toolbar-month')) return box(left + layout.shift - 8, 260);
-      if (this.classList.contains('toolbar-month-probe')) return box(left, layout.full);
+      if (this.classList.contains('toolbar-month-probe')) {
+        // The month in full, then short, then short without its year.
+        const form = [...this.parentElement!.children].indexOf(this);
+        return box(left, layout.full * (1 - form / 4));
+      }
       if (this.classList.contains('date-navigation')) {
         return box(left + width - layout.arrows, layout.arrows);
       }
@@ -375,7 +379,9 @@ describe('the month heading beside the sidebar (backlog item 615)', () => {
 
   /** The month the heading names, and whether the row draws it short. */
   const heading = (card: Card) => ({
-    month: $(card, '.toolbar-month-text')?.textContent?.trim(),
+    month: (
+      $(card, '.toolbar-month-text > [aria-hidden]') ?? $(card, '.toolbar-month-text')
+    )?.textContent?.trim(),
     short: $(card, '.toolbar-heading')!.classList.contains('short-month'),
   });
 
@@ -433,9 +439,7 @@ describe('the month heading beside the sidebar (backlog item 615)', () => {
       await pickView(card, view);
       await settle([card]);
       await measure(card);
-      // Every text measures alike here, so beside Grid's mode button the date's last form is drawn.
-      const month = view === 'grid' ? 'Nov' : 'Nov 2026';
-      expect(heading(card), view).toEqual({ month, short: true });
+      expect(heading(card), view).toEqual({ month: 'Nov 2026', short: true });
     }
     await toggle(card);
     await measure(card);

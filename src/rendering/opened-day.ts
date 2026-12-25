@@ -39,6 +39,7 @@ import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import type { HeadingStep } from '../utils/heading-fit';
 import { hostOf, scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
@@ -205,6 +206,9 @@ export class OpenedDayController {
 
   /** The rows the all-day band has room for, or null before it was drawn (`_fitBand`). */
   private _bandRows: number | null = null;
+
+  /** The tallest of its rows since the day was drawn at this width, which every one of them gets. */
+  private _bandRow: { readonly key: string; readonly px: number } | null = null;
 
   /** The events area watched for its height while the day is open, which the band is a share of. */
   private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
@@ -684,20 +688,26 @@ export class OpenedDayController {
    * @param step - How it shares the row with the mode button, where one is drawn
    * @returns The heading
    */
-  dayHeading(short: boolean, step?: { readonly wraps: boolean }): Toolbar.MonthHeading | undefined {
+  dayHeading(
+    short: boolean,
+    step?: HeadingStep & { readonly wraps: boolean },
+  ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
-    const shortest = Paging.dayHeadings(language, 'short', now);
+    const shortest = Paging.dayHeadings(language, 'short', now, day);
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
+      ...(short && {
+        spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
+      }),
       reserve: [],
-      full: Paging.dayHeadings(language, 'long', now),
+      full: Paging.dayHeadings(language, 'long', now, day),
       short,
       // A day has no shorter form than the short one.
       shorter: [shortest, shortest],
-      ...(step && { wraps: step.wraps }),
+      ...(step && { wraps: step.wraps, tight: step.mode === 'icon' }),
       range: MonthRender.monthDayTitle(day, language),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),
@@ -928,6 +938,10 @@ export class OpenedDayController {
    * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
    * one, whatever the row limit says: what a day has besides its hours is hidden only where there is
    * no room for it, and never leaves the hours without theirs.
+   *
+   * Counted in the tallest row the band has had for the day at this width, never in the tallest one
+   * drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
+   * height, a to-do could leave for want of room, and come back for the room it left, without end.
    */
   private _fitBand(): void {
     const area = this._area;
@@ -935,8 +949,11 @@ export class OpenedDayController {
     if (!area || !band || area.clientHeight <= 0) return;
     const style = getComputedStyle(band);
     const tracks = style.gridTemplateRows.split(' ').map(computedPx);
-    const row = Math.max(...tracks.filter((track) => track > 0));
-    if (!Number.isFinite(row)) return;
+    const drawn = Math.max(...tracks.filter((track) => track > 0));
+    if (!Number.isFinite(drawn)) return;
+    const key = `${this._drawn} ${area.clientWidth}`;
+    const row = Math.max(drawn, this._bandRow?.key === key ? this._bandRow.px : 0);
+    this._bandRow = { key, px: row };
     const gap = computedPx(style.rowGap);
     const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
     const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));

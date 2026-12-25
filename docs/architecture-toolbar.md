@@ -238,8 +238,11 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   (`_layoutHost`), and the menu holds Lanes alone. The day's name comes first there: without room for
   both on one line the button goes.
 - **The row's width** is shared by `utils/heading-fit.ts`: the date takes its short month first, then
-  the button drops "· Lanes", then the date its year, and the mode's pictogram comes last; below that
-  the controls stand under the date. Every form is drawn once out of sight and measured
+  the button drops "· Lanes" and then its name for the mode's pictogram, and the date's year goes last; below that
+  the controls stand under the date. Beside the pictogram the row's spacing closes up by `HEADING_TIGHT`.
+  The year's widest month decides every step but the last, so paging moves no control; each month keeps
+  its year as long as it fits itself. A resize looks out for the same widths the drawing uses
+  (`_headingFits`). Without the button the date gives way alone, by the same steps. Every form is drawn once out of sight and measured
   (`_syncMonthFit`).
 - **The menu** is one of the toolbar's (`menu.ts`), a `menu` of `menuitemradio` rows, a group with
   Auto, fewer and more, and `menuitemcheckbox` switches. A press keeps it open unless it holds modes

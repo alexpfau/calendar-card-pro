@@ -178,6 +178,12 @@ import * as ZoneLoader from './utils/zone-loader';
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
 
+/**
+ * What the heading row's spacing gives up beside the mode button's pictogram: the row's gap, half
+ * the one before the arrows, and 8px of the blank around the month's caret (`styles/mode-menu.ts`).
+ */
+const HEADING_TIGHT = 20;
+
 //-----------------------------------------------------------------------------
 // GLOBAL TYPE DECLARATIONS
 //-----------------------------------------------------------------------------
@@ -1643,7 +1649,12 @@ class CalendarCardPro extends LitElement {
    * The toolbar width from which the month heading fits in full beside the arrows, and what that
    * width depends on. See `_syncMonthFit`.
    */
-  private _monthFit: { signature: string; fullFromPx: number; fits?: number[] } | null = null;
+  private _monthFit: {
+    signature: string;
+    fullFromPx: number;
+    fits?: number[];
+    spares?: number[];
+  } | null = null;
 
   /**
    * Fingerprint of the configuration last set, which keys this device's remembered view.
@@ -4632,6 +4643,50 @@ class CalendarCardPro extends LitElement {
     }
   }
 
+  /** The browser's frame the card last drew in, and how often it has drawn in it. */
+  private _drawnIn: { frame: unknown; times: number } = { frame: undefined, times: 0 };
+  private _saidEndless = false;
+
+  /**
+   * Whether the card has drawn `DRAWS_PER_FRAME` times without the browser getting a frame: two
+   * measurements that undo each other, each asking for the next draw. Lit runs one draw after
+   * another without a pause, so the page would hang.
+   *
+   * @returns Whether the next draw has to wait
+   */
+  private _drawsWithoutEnd(): boolean {
+    // The time of the current frame, the same however often it is read before the next one.
+    const frame = document.timeline?.currentTime;
+    if (typeof frame !== 'number') return false;
+    if (this._drawnIn.frame !== frame) this._drawnIn = { frame, times: 0 };
+    return ++this._drawnIn.times > Constants.UI.DRAWS_PER_FRAME;
+  }
+
+  /**
+   * Draws once the browser has had a frame, or after `FRAME_WAIT` where it gives none. While the
+   * card goes on asking, every further draw waits as well, one a frame.
+   *
+   * @returns Resolves once drawn
+   */
+  private async _drawInNextFrame(): Promise<void> {
+    if (!this._saidEndless && !document.hidden) {
+      this._saidEndless = true;
+      Logger.warn('The card keeps asking to be drawn again; drawing once per frame from here on');
+    }
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, Constants.TIMING.FRAME_WAIT);
+      requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    this._drawnIn = {
+      frame: document.timeline.currentTime,
+      times: Constants.UI.DRAWS_PER_FRAME,
+    };
+    super.scheduleUpdate();
+  }
+
   /**
    * Holds the card from drawing for the first time until what it waits for is in, or
    * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
@@ -4646,6 +4701,7 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
+    if (this.hasUpdated && this._drawsWithoutEnd()) return this._drawInNextFrame();
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
     this._askZone();
@@ -4985,7 +5041,7 @@ class CalendarCardPro extends LitElement {
     ].filter((threshold): threshold is number => typeof threshold === 'number');
     // The month is drawn in the heading row, the calendar column's beside a docked sidebar.
     const heading = this._monthFit
-      ? [this._monthFit.fullFromPx, ...(this._monthFit.fits ?? [])]
+      ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
       : [];
     const band = (width: number | null): string =>
       width === null
@@ -8539,7 +8595,7 @@ class CalendarCardPro extends LitElement {
     if (press === undefined) return;
     // The panel stands for the list the weeks have no room for, so its day is the selected one.
     if (press === 'panel' && this._month.weeksAlone) this._month.selectMonthDay(day);
-    if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell);
+    if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell, keyboard);
     else {
       const actions = this._cardActions(null, originOf(cell), day);
       Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
@@ -8561,6 +8617,9 @@ class CalendarCardPro extends LitElement {
    * @param dayTimestamp - A day to run on with no hit, from a day's button
    * @param button - That button; absent for the Day Panel's +, which opens the add form as the
    *   toolbar's does, in Grid too (spec §10.3)
+   * @param keyboard - Whether a key or assistive technology pressed it, as whatever names no hit is
+   *   unless it says otherwise. A pointer's press still owes a click, which an opened day keeps off
+   *   what it brings under the finger
    */
   private _runDayPress(
     press: DayPress,
@@ -8568,6 +8627,7 @@ class CalendarCardPro extends LitElement {
     origin?: Feedback.PressOrigin,
     dayTimestamp?: number,
     button?: EventTarget | null,
+    keyboard = hit === undefined,
   ): void {
     Logger.debug(`Pressed a day: ${press}`);
     if (press === 'open' || press === 'panel') {
@@ -8577,7 +8637,7 @@ class CalendarCardPro extends LitElement {
       // The panel opens under the finger, which would act on it as it lifts. An opened day keeps that
       // off itself, since the finger's end never reaches a card that has drawn over what it touched.
       if (press === 'panel' || !this._day.hasRoomForDay) this._edits.refuseLiftingTouch();
-      this._day.pressDay(new Date(day), anchor, press === 'panel', hit === undefined);
+      this._day.pressDay(new Date(day), anchor, press === 'panel', keyboard);
       return;
     }
     const action = this.config.day_tap_action;
@@ -11407,7 +11467,7 @@ class CalendarCardPro extends LitElement {
    * full fits beside the
    * arrows and in the language's short form while it does not (`_syncMonthFit`), and always in
    * full while the chips show, since they are drawn only where the full month leaves them room.
-   * Everything comes from `Intl` in the card's language, so no card string is needed.
+   * Everything comes from `Intl` in the card's language but the short names, which are the card's.
    *
    * @param chipsShown - Whether this render draws the legend's chips
    * @param step - How it shares the row with the mode button, where one is drawn
@@ -11427,16 +11487,20 @@ class CalendarCardPro extends LitElement {
     const now = new Date();
     const language = this.effectiveLanguage;
     const page = this._pages.pageRange(this._pages.pageRequested, now);
-    const form = chipsShown ? 'long' : (step?.month ?? (this._monthFormShort() ? 'short' : 'long'));
+    // Without a mode button the date is weighed alone, once it is short.
+    const shared = step ?? (this._monthFormShort() ? this._headingStep() : undefined);
+    const form = chipsShown ? 'long' : (shared?.month ?? 'long');
     const range = Paging.rangeLabel(page, language, now);
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
+      ...(form !== 'long' && { spoken: Paging.monthHeading(this._headerMonth(page), language) }),
       reserve: Paging.monthHeadings(language, form),
       full: Paging.monthHeadings(language, 'long'),
       short: form !== 'long',
-      ...(step && {
-        wraps: !chipsShown && step.wraps,
+      ...(shared && {
+        wraps: !chipsShown && shared.wraps,
+        tight: !chipsShown && step?.mode === 'icon' && !step.wraps,
         shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
       }),
       range,
@@ -11485,7 +11549,9 @@ class CalendarCardPro extends LitElement {
       this.effectiveLanguage,
       // The heading row's inline padding follows the view, and an opened day names itself.
       // Beside chips, which leave its name less room, it is measured anew.
-      this._day.dayIsOpen ? `day ${this._chipsBeside}` : this.effectiveView,
+      this._day.dayAsked
+        ? `day ${this._chipsBeside} ${Zone.year(this._day.dayAsked)}`
+        : this.effectiveView,
       String(this._toolbarFontGeneration),
       this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
@@ -11521,19 +11587,28 @@ class CalendarCardPro extends LitElement {
   private _dayModeLeftOut = false;
 
   /**
+   * The widths the heading row gives way at, for the month it names now (`HeadingFit.fitsNaming`), or
+   * undefined until they are measured. What is drawn and what a resize looks out for read the same.
+   */
+  private _headingFits(): number[] | undefined {
+    const fit = this._monthFit;
+    if (!fit?.fits || fit.signature !== this._monthFitSignature()) return undefined;
+    if (this._day.dayIsOpen) return fit.fits;
+    const page = this._pages.pageRange(this._pages.pageRequested, new Date());
+    return HeadingFit.fitsNaming(fit.fits, fit.spares?.[Zone.month(this._headerMonth(page))] ?? 0);
+  }
+
+  /**
    * How the heading row shares its width between the date and the mode button now
-   * (`HeadingFit.headingStep`): in full until a measurement says what fits.
+   * (`HeadingFit.headingStep`): in full until a measurement says what fits. Without a button the
+   * shorter dates are measured once the full one does not fit, so until then it is the short one.
    */
   private _headingStep(): HeadingFit.HeadingStep & { wraps: boolean } {
-    const fit = this._monthFit;
-    if (
-      !fit?.fits ||
-      this._toolbarWidthPx === null ||
-      fit.signature !== this._monthFitSignature()
-    ) {
-      return { ...HeadingFit.HEADING_STEPS[0], wraps: false };
+    const fits = this._headingFits();
+    if (!fits || this._toolbarWidthPx === null) {
+      return { ...HeadingFit.HEADING_STEPS[this._monthFormShort() ? 1 : 0], wraps: false };
     }
-    return HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fit.fits);
+    return HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fits);
   }
 
   /**
@@ -11612,23 +11687,34 @@ class CalendarCardPro extends LitElement {
     const widths = (selector: string): number[] =>
       [...row.querySelectorAll<HTMLElement>(selector)].map((el) => widthOf(el));
     const [long, short, bare] = widths('.toolbar-month-probe');
-    const [word, brief, icon] = widths('.mode-measure > .mode-button');
-    const between = navigation ? 8 : 0;
-    const fits =
-      icon === undefined
-        ? this._dayModeLeftOut
-          ? this._monthFit?.fits
-          : undefined
+    // Without one the date alone gives way.
+    const [word = 0, brief = 0, icon = 0] = widths('.mode-measure > .mode-button');
+    const between = navigation && icon > 0 ? 8 : 0;
+    const fits = this._dayModeLeftOut
+      ? this._monthFit?.fits
+      : short === undefined
+        ? undefined
         : HeadingFit.headingFits({
             months: { long, short, bare },
             modes: { full: word, brief, icon },
             rest: headingWidth - room + navigationRoom + between - 0.5,
+            tight: navigation && icon > 0 ? HEADING_TIGHT : 0,
           });
+    // How much narrower than the widest each month is, short, so its year goes only where it must.
+    const shorts = [...(row.querySelectorAll('.toolbar-month-probe')[1]?.children ?? [])].map(
+      widthOf,
+    );
+    const widest = Math.max(...shorts);
+    const spares = shorts.map((width) => widest - width);
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
     const was = JSON.stringify(this._headingStep());
-    this._monthFit = { signature: this._monthFitSignature(), fullFromPx, ...(fits && { fits }) };
+    this._monthFit = {
+      signature: this._monthFitSignature(),
+      fullFromPx,
+      ...(fits && { fits, spares }),
+    };
     if (this._monthFormShort() !== wasShort || JSON.stringify(this._headingStep()) !== was) {
       Logger.debug(
         `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(headingWidth)}px`,
