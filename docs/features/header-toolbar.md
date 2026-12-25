@@ -714,7 +714,8 @@ presses it.
 What someone chooses on the card, the layout and
 [how it is drawn](#choosing-how-a-layout-is-drawn), what the filter hides, Only and the
 [to-do sidebar](/features/todos#the-sidebar), is remembered in that browser. Other devices don't
-see it, and your YAML never changes.
+see it, and your YAML never changes. What a search opens to show its result, the To-dos view or the
+sidebar for example, is not a choice: the next time, the card starts where it did.
 
 **Editing the card keeps these choices.** Give the card a new title, add a calendar or change a
 color, and the wall tablet still shows the layout someone picked on it. Only a choice about the
@@ -955,10 +956,12 @@ toolbar:
   listed, the past's oldest left out first.
 - **Picking an event,** with a press, or with the arrow keys and Enter, pages the card to that day
   in the layout on screen and rings the event in the theme's primary color for two seconds. The
-  [home button](#paging-through-dates) brings the card back, as after any page.
+  [home button](#paging-through-dates) brings the card back, as after any page. Where the page leaves
+  the event out, past a compact card's limit for example, its [day opens](/features/actions#opening-a-day)
+  in the card and the ring is there.
 - **To-dos** are found by their title and their notes, among the upcoming events by due date,
   then those without one and those checked off. Picking one closes search and highlights the
-  to-do in its list or on its calendar day. The To-dos view finds the same as a layout, and an
+  to-do in its list or on its calendar day, or opens its details where the card shows neither. The To-dos view finds the same as a layout, and an
   event picked there returns the card to its layout first. See
   [Searching To-dos](/features/todos#searching-to-dos).
 - **Each result shows who it is for,** as its row does: an event's
@@ -1005,12 +1008,14 @@ calendar answers, the search finds the events the card already holds.
   shows.
 - **A result** shows its calendar's color, its title, and its day, time and location, with what
   you typed marked. The past is set off from the upcoming events by a thin line.
-- **Where the page cannot show a picked event,** the card turns to that day all the same and rings
-  nothing: past a compact card's limit, in a column the card is too narrow for, and for an event
-  that has ended on the days the card opens with while `show_past_events` is off. A pick closes
-  the panel and lines the card up with its pages as the date picker does.
-- Page elsewhere before the result's day has loaded, and nothing is ringed when you come back
-  to it.
+- **Where the page leaves a picked event out,** its day opens over it: past a compact card's limit,
+  in a column the card is too narrow for, on a Saturday a working week leaves out, and for an event
+  that has ended on the days the card opens with while `show_past_events` is off. The way back leads
+  to the layout, on that day's page. The [Day Panel](/features/month-view#the-day-panel) shows it
+  instead where it waits behind a "+N more", and where the page leaves it out on a card too low for a
+  day. A pick closes the panel and lines the card up with its pages as the date picker does.
+- Press a key, click or page elsewhere before the result's day has loaded, and nothing opens or is
+  ringed. Where its calendar fails to load, the line that names it has a **Retry**, with focus on it.
 
 :::
 

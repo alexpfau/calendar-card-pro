@@ -1428,7 +1428,9 @@ export function createSidebar(
       );
     }
     if (next !== 'lists') revealKey = undefined;
-    host.store({ sidebarMode: next });
+    // A search's result is found, not chosen: held for the card's life, never remembered.
+    if (button) host.store({ sidebarMode: next });
+    else host.holdSidebarMode(next);
     // Row changes within a mode never play on top of a switch between modes.
     motion.skip();
     release();

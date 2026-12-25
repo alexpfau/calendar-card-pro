@@ -13,6 +13,7 @@ import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
@@ -310,12 +311,20 @@ export class PagesController {
     const cached = this._loadConfigs.pages.get(page ?? '');
     if (cached) return cached;
 
-    const load = ViewConfig.loadConfig(
+    let load = ViewConfig.loadConfig(
       this.configForPage(page),
       this._host.cardFirstWeekday(),
       page === null,
       now,
     );
+    const through = this._through;
+    if (
+      through?.config === this._host.config() &&
+      through.page === page &&
+      through.days > load.days_to_show
+    ) {
+      load = { ...load, days_to_show: through.days };
+    }
     this._loadConfigs.pages.set(page ?? '', load);
     return load;
   }
@@ -328,6 +337,46 @@ export class PagesController {
    * @returns Whether it does
    */
   loadCovers(day: Date): boolean {
+    return Paging.rangeContains(this._loadWindow(), day);
+  }
+
+  /**
+   * Has the page asked for loaded further, in whole weeks, for a day after its load that its layout
+   * leaves out, as a working week does a Saturday. The page stays the one it is, so the layout is
+   * found as it was.
+   *
+   * @param day - The day
+   * @returns Whether it is being loaded; not for a day before the page
+   */
+  loadThrough(day: Date): boolean {
+    const past = FormatUtils.getCalendarDayDiff(this._loadWindow().start, day);
+    if (past < 0) return false;
+    this._through = {
+      config: this._host.config(),
+      page: this.pageRequested,
+      days: (Math.floor(past / 7) + 1) * 7,
+    };
+    this._loadConfigs?.pages.delete(this.pageRequested ?? '');
+    this.loadPage();
+    return true;
+  }
+
+  /** The page `loadThrough` last loaded further, and how many days it asked for. */
+  private _through: { config: Types.Config; page: string | null; days: number } | null = null;
+
+  /** Whether the events held are still those of another page than the one asked for, or of less. */
+  get pageLoads(): boolean {
+    if (this.pageRequested !== this.pageShown) return true;
+    const through = this._through;
+    return (
+      through?.config === this._host.config() &&
+      through.page === this.pageShown &&
+      (this.loadedWindowShown?.days ?? Infinity) < through.days
+    );
+  }
+
+  /** The days the page asked for is loaded with. */
+  private _loadWindow(): Paging.PageRange {
     const load = this.loadConfigForPage(this.pageRequested);
     let window = this._loadWindows.get(load);
     if (!window) {
@@ -339,7 +388,7 @@ export class PagesController {
       window = { start, days: FormatUtils.getCalendarDayDiff(start, end) };
       this._loadWindows.set(load, window);
     }
-    return Paging.rangeContains(window, day);
+    return window;
   }
 
   /** The days each load spans, by the configuration it is asked with, which names its own day. */
@@ -683,6 +732,29 @@ export class PagesController {
     // The day picked, for a change of width to cut the page again around (`_refitPage`).
     if (weekly) this.carriedDay = this.pageRequested === value ? null : value;
     this._host.columnsToDay(value);
+  }
+
+  /**
+   * Opens the page a day is found on: the picked date's (`goToPickedDate`), but for a day its week's
+   * window leaves out before its first, as a week from Monday to Friday does a Sunday it starts
+   * with, the last page before the day. That page's load reaches on to the day (`loadThrough`), and
+   * the way back from it leads to the day before it.
+   *
+   * @param day - Any moment of the day
+   */
+  goToDay(day: Date): void {
+    let on = day;
+    if (this.turnsByWeek) {
+      const pageOf = (date: Date) =>
+        Paging.weekPageStart(
+          date,
+          this.weekWindow(),
+          this._weekColumns,
+          this._host.cardFirstWeekday(),
+        );
+      while (FormatUtils.getCalendarDayDiff(pageOf(on), day) < 0) on = Dates.addDays(on, -1);
+    }
+    this.goToPickedDate(Paging.pageKey(on));
   }
 
   /**
