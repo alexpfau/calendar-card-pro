@@ -20,7 +20,12 @@ import { profileKey, readProfiles } from '../src/config/profiles';
 import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';
 import { shapeOf } from '../src/config/v8/shape';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
-import { type Choice, choose, readChoices } from '../src/utils/card-memory';
+import {
+  CARD_MEMORY_STORAGE_KEY,
+  type Choice,
+  choose,
+  readChoices,
+} from '../src/utils/card-memory';
 import { choosingCard, settleAround } from '../src/utils/device-choices';
 
 vi.mock('../src/utils/logger', () => ({
@@ -211,6 +216,11 @@ describe('the first change someone saves', () => {
         const saved = editor.sent[0];
         for (const choice of choicesOn(before)) {
           const storage = memoryStorage();
+          // A device somebody chose something on before, which keeps the cards of a dashboard.
+          storage.setItem(
+            CARD_MEMORY_STORAGE_KEY,
+            JSON.stringify({ version: 1, at: 0, cards: {}, dashboards: {} }),
+          );
           const see = (config: Raw, since: number) =>
             settleAround(
               { path: 'home', since, editing: false, cards: [config] },

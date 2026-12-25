@@ -6487,6 +6487,10 @@ class CalendarCardPro extends LitElement {
     this._drawPointerFeedback();
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
+    if (this._report && !this.isLoading && !this.isInitialLoad) {
+      setTimeout(this._report);
+      this._report = undefined;
+    }
     this._keepTapFocus();
     this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
@@ -8957,8 +8961,10 @@ class CalendarCardPro extends LitElement {
         },
       });
     }
-    // Reported as written, before anything replaced it.
-    if (!this.overlayFrame) reportConfig(written, todos.kind !== 'none');
+    // Once the card has drawn (`updated`), since nothing drawn waits for it.
+    this._report = this.overlayFrame
+      ? undefined
+      : () => reportConfig(written, todos.kind !== 'none');
     Config.normalizeLengthOptions(this.config);
     ViewConfig.validateView(this.config);
     // Reported once per configuration, rather than by every render that leaves them out.
@@ -9217,6 +9223,9 @@ class CalendarCardPro extends LitElement {
       : DeviceChoices.chosenWidth(DeviceChoices.chosenOn(card)?.choices ?? {}, path);
     return true;
   }
+
+  /** Reports what the configuration gets wrong, until it has. */
+  private _report?: () => void;
 
   /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
   private _writtenConfig: Readonly<Record<string, unknown>> = {};

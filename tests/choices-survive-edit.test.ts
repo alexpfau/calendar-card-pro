@@ -137,6 +137,29 @@ async function chosen(beside: Config[] = []) {
   choose(card);
 }
 
+describe('a device nobody chose anything on', () => {
+  it('stores nothing, however often it shows the dashboard', async () => {
+    open([CARD, { ...CARD, title: 'Kitchen' }]);
+    await settle();
+    const [card] = open([CARD]);
+    await settle();
+    // A press and a press back leave the card as its author has it.
+    card._switcher.chooseLayout('list');
+    expect([device.writes, device.getItem(CARD_MEMORY_STORAGE_KEY)]).toEqual([0, null]);
+  });
+
+  it('knows the card from its first choice on, however soon it is edited', async () => {
+    const [card] = open([CARD, { ...CARD, title: 'Kitchen' }]);
+    await settle();
+    card._switcher.chooseLayout('month');
+    const [edited, other] = open([
+      { ...CARD, title: 'Hall' },
+      { ...CARD, title: 'Kitchen' },
+    ]);
+    expect([edited.requestedView, other.requestedView]).toEqual(['month', 'list']);
+  });
+});
+
 describe('an edit of the card', () => {
   it('of a title keeps everything, from the first draw on', async () => {
     await chosen();
@@ -579,6 +602,8 @@ describe('a choice always shows at once', () => {
   it('in one write for all the filter changes', async () => {
     const [card] = open([CARD]);
     await settle();
+    // Past the device's first choice, which brings the dashboard's cards along.
+    card._switcher.chooseLayout('month');
     device.writes = 0;
     card._calendarFilter._hideCalendars(new Set([BEN, 'profile:anna']), '');
     expect(device.writes).toBe(1);
@@ -643,15 +668,18 @@ describe('a tab that still shows the card as it was', () => {
 
 describe('looking at the dashboard', () => {
   it('waits until the card has drawn where this device has not seen the dashboard', async () => {
-    const [card] = open([CARD]);
+    await chosen();
+    device.writes = 0;
+    const [card] = open([CARD], { path: 'wall' });
     await card.updateComplete;
-    expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toBeNull();
+    expect(device.writes).toBe(0);
     await settle();
-    expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toContain('home');
+    expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toContain('wall');
   });
 
   it('happens once for all of its cards', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ ...CARD, title: `${i}` }));
+    await chosen();
     device.writes = 0;
     open(many);
     await settle();

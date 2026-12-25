@@ -320,6 +320,10 @@
  * and nothing else: a list without the option draws, reads and watches what it did.
  * The closed outline of a list's first date (backlog item 772) changes only the card's stylesheet
  * fingerprint, in `reconfigured-from-a-list` by hand.
+ *
+ * What a card's configuration gets wrong is reported once it has drawn, not in `setConfig`. Every
+ * card record takes one timer of 0 ms by `CalendarCardPro.updated` for each configuration, which
+ * renumbers the timers after it, `reconfigured-from-a-list` by hand. Nothing drawn moved.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
