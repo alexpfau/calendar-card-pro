@@ -45,6 +45,8 @@ const SETTLE_TIMEOUT = 1500;
 /** What an entry says: its day, and the days open under it, the first opened first. */
 interface Mark {
   readonly id?: string;
+  /** Whose full size the entry stands for: that dialog's own, without a day, or a day's in it. */
+  readonly by?: string;
   readonly under: ReadonlyArray<string>;
 }
 
@@ -88,14 +90,18 @@ const record = (value: unknown): Record<string, unknown> =>
 function markOf(state: unknown): Mark | undefined {
   const mark = record(state)[KEY] ?? record(record(state).dialogData)[KEY];
   if (typeof mark !== 'object' || mark === null) return undefined;
-  const { id, under } = mark as { id?: unknown; under?: unknown };
+  const { id, by, under } = mark as { id?: unknown; by?: unknown; under?: unknown };
   return {
     ...(typeof id === 'string' && { id }),
+    ...(typeof by === 'string' && { by }),
     under: Array.isArray(under) ? under.filter((each) => typeof each === 'string') : [],
   };
 }
 
 const isOurs = (id: string | undefined): boolean => id?.startsWith(BUILD) ?? false;
+
+/** Whether an entry is this build's, a day's or that of its full size. */
+const isMine = (mark: Mark | undefined): boolean => isOurs(mark?.id) || mark?.by === BUILD;
 
 /** Every day open on the page, and the browser's history. */
 export class DayHistory {
@@ -103,6 +109,9 @@ export class DayHistory {
   private readonly _byDay = new WeakMap<HistoryDay, Entry>();
   private _count = 0;
   private _listening = false;
+
+  /** The day of the full size on the page, once one was opened in it. */
+  private _frame: HistoryDay | null = null;
 
   /** The step back under way, which this file asked for, and what ends the wait for it. */
   private _step: { readonly done: Promise<void>; readonly end: () => void } | null = null;
@@ -133,7 +142,7 @@ export class DayHistory {
 
   /** Whether the page was loaded on an entry of this build's. */
   get waitsHere(): boolean {
-    return isOurs(markOf(history.state)?.id);
+    return isMine(markOf(history.state));
   }
 
   /**
@@ -176,8 +185,10 @@ export class DayHistory {
     if (day.inFullSize()) {
       // Home Assistant steps back from any entry marked `dialog`, which would close full size with
       // the day. One marked `dialogData` it hands to the dialog instead (`frameKeepsOpen`).
-      history.replaceState({ ...record(history.state), dialogData: { [KEY]: { under: [] } } }, '');
-      history.pushState({ dialogData: { [KEY]: mark } }, '');
+      const own: Mark = { by: BUILD, under: [] };
+      history.replaceState({ ...record(history.state), dialogData: { [KEY]: own } }, '');
+      history.pushState({ dialogData: { [KEY]: { ...mark, by: BUILD } } }, '');
+      this._frame = day;
       return;
     }
     const { from, root } = record(history.state);
@@ -278,9 +289,10 @@ export class DayHistory {
     const mark = markOf(state);
     if (state.dialogData) {
       // Full size's own, which Home Assistant has just handed to it. Come back to by Forward, or
-      // left behind, with no full size on the page, it is stepped over.
-      const day = mark?.id === undefined ? undefined : this._entries.get(mark.id)?.day.deref();
-      if (mark && isOurs(mark.id) && !day?.isConnected()) void this._stepOver(forward);
+      // left behind by a reload or under another dialog, with no full size on the page, it is
+      // stepped over, and so is its day's.
+      const gone = mark?.id !== undefined && !this._entries.get(mark.id)?.day.deref();
+      if (isMine(mark) && (gone || !this._frame?.isConnected())) void this._stepOver(forward);
       return;
     }
     const shown = this._chain();
@@ -398,6 +410,7 @@ export class DayHistory {
   frameCloses(day: HistoryDay): void {
     const mark = record(history.state).dialogData ? markOf(history.state) : undefined;
     this._forget(day);
+    if (this._frame === day) this._frame = null;
     if (!mark) return;
     // Home Assistant holds a navigation back while the entry says `dialog`, and steps back by itself
     // only for the closing dialog's own name.

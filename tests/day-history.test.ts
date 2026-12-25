@@ -330,6 +330,32 @@ describe('an opened day in the browser’s history', () => {
       expect(history.index).toBe(1);
     });
 
+    it('leaves neither entry to come back to where it is gone without closing them itself', async () => {
+      const before = await load();
+      openFull();
+      const day = before.day();
+      day.full = true;
+      await day.press();
+      await load();
+      await arrive();
+      expect(history.index).toBe(1);
+
+      // Closed under an event's own dialog, whose entry is the one the page is on.
+      const page = await load();
+      openFull();
+      const other = page.day();
+      other.full = true;
+      await other.press();
+      history.pushState({ dialog: 'event' }, '');
+      page.of.frameCloses(other);
+      other.onPage = false;
+      history.back();
+      await arrive();
+      await arrive();
+      await arrive();
+      expect(history.index).toBe(1);
+    });
+
     it('adds none where Home Assistant hands a dialog no levels', async () => {
       const { handsDialogLevels } = await import('../src/interaction/day-history');
       expect(['2026.12.3', '2027.1.0', undefined].map(handsDialogLevels)).toEqual([
