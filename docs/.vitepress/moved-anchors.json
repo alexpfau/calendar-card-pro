@@ -33,6 +33,7 @@
   "/features/core-settings#text-replacement": "/features/filtering#text-replacement",
   "/features/core-settings#what-each-combination-does": "/features/filtering#what-each-combination-does",
   "/features/editor#upgrading-a-card-from-before-v5": "/features/editor#adopting-the-layout-format",
+  "/features/editor#upgrading-weather-from-v5": "/features/editor#adopting-the-layout-format",
   "/features/filtering#mapping-icons-onto-events-by-keyword": "/features/filtering#labels-colors-by-words",
   "/features/grid-view#a-lane-per-calendar": "/features/grid-view#a-lane-per-profile",
   "/features/lanes#a-lane-per-calendar": "/features/lanes#a-lane-per-profile",

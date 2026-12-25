@@ -189,7 +189,7 @@ Starting from Birthdays & Holidays on two calendars writes this:
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 title: Coming Up
 days_to_show: 60
 show_countdown: true
@@ -221,9 +221,10 @@ profiles:
     calendars:
       - entity: calendar.holidays
         show_avatar: false
-list:
-  month_separator_label: true
-  split_multiday_events: false
+agenda:
+  list:
+    month_separator_label: true
+    split_multiday_events: false
 ```
 
 | Step                  | What it asks                                                                                                                                                                                                                                                             |
@@ -443,172 +444,76 @@ A folded setting shows the value that applies. Where nothing is stored, it names
 that follows another says so, as in **Same as Weekday Color**, and any other names what it does,
 such as **No Limit**, **None** or **Theme Default**.
 
-### Upgrading Weather From v5
-
-Opening a card whose top-level `weather:` names an entity converts it to
-[weather per layout](/features/weather#weather-per-layout), and the card looks the same: the
-entity becomes `weather_entity`, and List, Columns and Grid each take the old block's options as
-their own `weather:`. Month, which drew no forecast from it, stays off. A line at the top of the
-overview says so, as in "Upgraded. Weather is now set per layout: List, Columns and Grid keep
-what the card showed, and Month is off.", and names any line the card ignored that the conversion
-removes, such as a layout's own `weather:` beside the old block.
-
-- **Undo** puts the old block back, and your next change converts it again.
-- The conversion is kept only when you press **Save**. **Cancel** leaves the card as it was, and
-  a card you never open in the editor keeps drawing its forecast as before.
-
-To make the same change by hand in YAML, see _Weather Written Before v6_ under
-[Weather Per Layout](/features/weather#weather-per-layout). Everything else the
-editor does when it opens an existing card is on
-[Upgrading & Going Back](/guide/upgrading#what-the-editor-does-on-opening).
-
-::: details A Weather Block That Names No Entity
-
-A top-level `weather:` that names no entity drew nothing. Beside `weather_entity` it is converted
-on opening too, and the layouts with no `weather:` of their own take its options, so they show
-what they did not show before; the line at the top names them. With no entity anywhere, your
-first change removes it.
-
-:::
-
 ### Adopting the Layout Format
 
-Opening a List or Grid card from before v5 upgrades it, and every layout the card can show looks
-the same. Before v5, List settings lived at the top level, alongside values inherited by Column.
-In v5, that same location means **Layout Defaults**. When an older List or Grid card holds an
-option whose default differs in another layout, the editor reads it the way that changes no
-layout, and says so at the top of the overview:
+The editor opens a card from any earlier version as it is. It shows what the card shows, says
+nothing about its format and sends nothing, so closing the editor without a change leaves your YAML
+exactly as you wrote it.
 
-- **Kept for List**, where every layout the card can show draws it the same either way, as in
-  "Upgraded. Day Spacing and Event Font Size now apply to List, as before. The card looks the
-  same." **Use Them for Every Layout** makes them the shared starting point instead; a layout's
-  own settings and built-in defaults can still take precedence.
-- **Shared with every layout** otherwise, as in "Upgraded. Event Font Size now applies to every
-  layout, unless a layout has its own." The value stays at the top level, where Columns has read
-  it all along.
-
-**Undo** puts the YAML back exactly as it was. The editor then upgrades it the same way with your
-next change.
-
-The same line names each calendar with `show_location: false` or `show_description: false`,
-since an event's details now show what those hide, and offers **Make It Private**, which sets
-`private: true` on that calendar as one undo step; see
-[Hidden Fields Now Show in the Event Details](/guide/upgrading#hidden-fields-now-show-in-the-event-details).
-
-Either way the editor keeps every option your YAML spells out, including one set to its default,
-such as `show_month: true`, and the layout currently on screen. On a Grid card, the upgrade
-decides what List, including a responsive List fallback, uses later; the current Grid appearance
-is unchanged.
-
-Column cards are not upgraded on opening, and their columns do not change: the first editor
-edit keeps the top-level values shared, as Column read them before v5.
-
-The upgrade is a change to the card like any other: it is kept only when you press **Save**, so
-**Cancel** leaves the card as it was, and a card you never open in the editor keeps working as it
-is; see [Per-View Options](/features/layouts#per-view-options) and
-[Upgrading & Going Back](/guide/upgrading#what-the-editor-does-on-opening). Once it is saved, the
-editor has written the `config_version` option for you, as it does on every card it creates. You
-do not need to add it by hand; see
-[Core Settings in the configuration reference](/reference/configuration#core-settings).
+Your first change writes the whole card in v8's format, that change included, and Home Assistant's
+**Save** keeps it. The card looks the same but for what you changed. **Cancel**, or **Undo** back to
+where you started, leaves the YAML as it was.
 
 ```yaml
 # Written by the visual editor
-config_version: 7
+config_version: 8
+view: agenda
+agenda:
+  list:
+    event_font_size: 18px
 ```
 
-::: details What the Upgrade Writes
+- **Each layout has a block:** `agenda` for List and Day Cards, `time_grid` for Grid and `month`.
+  What List's page sets goes under `agenda → list`, what Day Cards' page sets under
+  `agenda → day_cards`.
+- **A value under `agenda` itself is for both.** Each page shows it as **From Agenda**, and changing
+  it on one page gives that layout a value of its own and leaves the other as it was. Stored Settings
+  lists such a value and can remove it.
+- **A value for the whole card reaches every layout** that has none of its own, Grid and Month
+  included. Where an older card's Grid or Month drew its own default instead, the first save writes
+  that default into the layout's block, so nothing moves.
 
-- The editor upgrades a card on opening only when at least one authored value is genuinely
-  ambiguous. The [List-only options](/reference/configuration#list-only-options) move into
-  `list:` either way. A List or Grid card with no ambiguous values opens normally and adopts the
-  layered format (version 5 or later) on its first actual edit. A Column card's first edit moves
-  only the List-only options and records the layered format (version 5 or later).
-- A card at `config_version: 5` or `6` has its version raised to 7 on its first edit, with its
-  calendars and lists written under `profiles:`; see [Upgrading to Profiles](#upgrading-to-profiles).
-- A configuration without `config_version` that already contains `list:` or `time_grid:` is
-  treated as layered. It opens normally and adopts the marker on its first actual edit without
-  reinterpreting shared values.
-- The upgrade moves only those values, and adds `config_version`; its calendars and lists are
-  written under `profiles:`, as [Upgrading to Profiles](#upgrading-to-profiles) describes.
-- Every later save works the same way: the editor removes a line you wrote only when you change
-  that option, so a card that spells out a default keeps it even if a later release changes the
-  default. Setting an option back to its default in the editor still removes the line, except a
-  Grid value for an option whose Grid default differs (see
-  [Switching an Existing Card to Grid](#switching-an-existing-card-to-grid)), and
-  [deprecated options](#deprecated-options) are still removed.
-- A line the save leaves alone also keeps its spelling, such as `slot_minutes: '30'`.
+A calendar with `show_location: false` or `show_description: false` on a card saved before v6 is
+named in a line as the editor opens, since an event's details now show what those hide. **Make It
+Private** sets `private: true` on that calendar as one undo step; see
+[Hidden Fields Now Show in the Event Details](/guide/upgrading#hidden-fields-now-show-in-the-event-details).
+
+::: details What the First Save Keeps & Leaves Out
+
+- Every option you wrote stays, including one set to its default, such as `show_month: true`. It
+  keeps its place where that means the same in v8, and moves into its layout's block where it was
+  written under `list:` or `column:`.
+- Comments go, as with every card Home Assistant's visual editors save.
+- What the card never drew goes too: [deprecated options](#deprecated-options), a value the card
+  can't read, such as `axis_width: 4rem`, an empty block, and an entry naming no calendar.
+- Later saves remove a line you wrote only when you change that option. Setting an option back to
+  its default in the editor removes the line, except where the default a layout inherits is another
+  one.
 
 :::
 
 ::: details When the Editor Will Not Edit a Card
 
-Two screens take the editor's place and change nothing, so the card's YAML stays as it is:
-
-- **This Card Uses a Newer Configuration**: the card's `config_version` is higher than 7, the
-  version this editor writes, usually because a newer Calendar Card Pro saved it. Update Calendar
-  Card Pro, or edit the card in Home Assistant's code editor.
-- **Configuration Version Is Invalid**: `config_version` is not a whole number, as with
-  `config_version: '7'` in quotes. Correct it in Home Assistant's code editor, here to
-  `config_version: 7`, and the visual editor opens.
+**This Card Uses a Newer Configuration** takes the editor's place where the card's `config_version`
+is higher than 8, the version this editor writes, usually because a newer Calendar Card Pro saved it.
+It changes nothing. Update Calendar Card Pro, or edit the card in Home Assistant's code editor.
 
 :::
 
 ### Switching an Existing Card to Grid
 
-On a v5-format card, picking Grid's circle under **Layouts** on a List or Column card keeps
-values you explicitly set under Layout Defaults, including a value equal to the List default. For
-options where Grid has a different default, the editor copies your value into `time_grid:`
-rather than replacing it. Options you did not set use Grid's defaults without writing
-those defaults into YAML. A fresh card switched to Grid does not need a `time_grid:` block.
-
-For example, these two authored values are kept in Grid:
+Grid starts from some defaults of its own, such as a smaller event text. A value you set under Layout
+Defaults replaces them in Grid as in every other layout, so picking Grid's circle under **Layouts**
+keeps what you chose, and copies nothing into Grid's block:
 
 ```yaml
+view: time_grid
 event_font_size: '18px'
 event_background_opacity: 5
 ```
 
-The corresponding entries after switching are:
-
-```yaml
-view: grid
-event_font_size: '18px'
-event_background_opacity: 5
-time_grid:
-  event_font_size: '18px'
-  event_background_opacity: 5
-```
-
-One notice under the layouts, **Existing Values Kept for Grid**, lists the options kept
-instead of Grid's defaults. Use the option's **Reset** on Grid's pages to return to its
-default; switching away and back in the same editing session does not recreate a reset value.
-
-Only a switch made in the editor keeps your values this way. A change to `view` made in YAML,
-opening a card that is already on Grid, or opening Grid's page copies nothing
-and shows no notice: a v5 card with root `event_background_opacity: 5` and no Grid opacity still shows
-Grid's default of 20.
-Open Grid under **Layouts** to change that value directly.
-
-::: details Reset, Saving & Reopening
-
-- The switch does not remove older `time_grid:` values that happen to match a divergent Grid
-  default.
-- A reset applies only to the options that control writes. A later switch to Grid still keeps
-  other values you author in Layout Defaults, and if you deliberately change the reset option
-  itself in Layout Defaults afterward, that newer choice can be kept on the next switch too. Re-entering an
-  equivalent value, such as `14` for `14px`, does not replace the reset.
-- Reset memory belongs to the current editor session. After reopening, the saved YAML
-  determines which shared choices a later switch to Grid keeps.
-- An explicit shared choice stays in YAML when another layout has a different default for that
-  option, even if you set it back to the card's default, and so does one you chose to share
-  during an upgrade. Setting Event Font Size to `14px` in Layout Defaults keeps
-  `event_font_size: '14px'`, so a later switch to Grid keeps `14px` after reopening, just as it
-  does in the original session. Untouched defaults are not added, and a value set directly in
-  Grid still wins.
-- What each layout's block keeps when you save is under
-  [View Exceptions](#view-exceptions).
-
-:::
+Options you did not set use Grid's defaults without writing them into YAML. To give Grid another
+value, open Grid under **Layouts**; **Reset** there goes back to the card's.
 
 ### YAML & View Defaults
 
@@ -839,20 +744,10 @@ profile's head opens the profile's page, and Back returns here.
 ### Upgrading to Profiles
 
 A card written before profiles, with its calendars under `entities:` and its lists under
-`todo_lists:`, opens read as profiles, and the card looks the same. A line at the top of Profiles
-says **This card was written in an older format. It looks the same, and Save writes the new
-one.**, with **What Changed**, which opens
-[Older Configurations](/features/people#older-configurations).
-
-- **Opening writes nothing.** Your first change sends the card in the new format, with every
-  calendar and list under `profiles:` and `config_version: 7`, and Home Assistant's **Save** keeps
-  it. **Cancel**, or closing without a change, leaves the YAML as it was. A card that also needs
-  the [layout format](#adopting-the-layout-format) or the weather upgrade is sent in the new format
-  as it opens; **Cancel** still leaves its YAML as it was.
-- **Undo all the way back** sends the card exactly as it opened, in its older format.
-- **What the upgrade leaves out is named.** An entry that drew nothing on the card, such as one
-  naming no calendar, is listed in a second line, **Saving leaves out what drew nothing on this
-  card: …**, so you can copy it out of the YAML first.
+`todo_lists:`, opens read as profiles, and the card looks the same but for what
+[Older Configurations](/features/people#older-configurations) lists. Your first change writes every
+calendar and list under `profiles:`, together with the
+[layout format](#adopting-the-layout-format).
 
 ## 📅 Calendars
 
@@ -1100,12 +995,11 @@ the card no To-dos view, the To-dos page and Profiles say so and offer **Add To-
 Switcher**.
 
 Under **Full Size Only** the card leaves the view out by choice, and the To-dos row's radio cannot be
-picked. Card & Header keeps its To-dos checkbox, unchecked and reading **Full Size Only**;
-Full-Size Settings shows the setting as **To-dos View** beside its own switcher; and To-dos View
-leads to Full-Size Settings. Where the full-size card offers no To-dos view either, the To-dos page
-and Profiles say so: nothing opens the card full size, with **Card Tap Action** and the
-**Open Full Size Button** to open it, or its own switcher leaves To-dos out, with **Add To-dos to
-Full-Size Switcher**.
+picked. Card & Header shows its To-dos checkbox unchecked, and checking it offers the view on the card
+again; unchecking it while full size offers the view reads as Full Size Only. Full-Size Settings
+shows the setting as **To-dos View** beside its own switcher, and To-dos View leads to Full-Size
+Settings. Where nothing opens the card full size, the To-dos page and Profiles say so, with **Card
+Tap Action** and the **Open Full Size Button** to open it.
 
 ::: details What the Editor Points Out
 

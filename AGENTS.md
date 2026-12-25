@@ -2352,12 +2352,21 @@ and Escape; what they decide (where Back goes, what Escape does, what each scope
 a value in words) lives in DOM-free modules beside the schemas (`navigation.ts`,
 `announce.ts`, `summary.ts`, `workspace.ts`) and is tested there, so a template stays a template.
 
-Five things are easy to get wrong:
+Six things are easy to get wrong:
 
 - **`ha-form` hands back the whole merged data object on every keystroke.** `value.ts`
   narrows it again on the way out. Anything that bypasses `toStoredConfig` writes ninety
   defaults into the user's YAML — the classic failure of an `ha-form` editor, and one that
   moving an existing editor onto `ha-form` tends to introduce rather than remove.
+- **The editor's working form is not the YAML.** A configuration gets in through `profiles.ts` ›
+  `open`, which runs the card's own upgrade, and out through `toNested`, which always writes v8's
+  shape. In between, the pages read and write a block per view (`list`, `column`, `time_grid`,
+  `month`), and `layout-lines.ts` keeps v8's lines whole beside them, under a key that is never sent,
+  and moves only the lines a page changed. So never send `_rawConfig`, never write from `drawn()`,
+  which answers what a layout draws, and name a YAML path only through `yamlLine`. A line no page
+  shows, for all of Agenda or for a mode without a page, has to survive every save;
+  `tests/editor-layout-lines.test.ts` and `tests/editor-saves-v8.test.ts` hold both over every card
+  in the corpus, and `tests/editor-opens-v8.test.ts` that opening a card sends nothing.
 - **Minimizing must not eat what the user wrote.** `toStoredConfig` drops a default-valued
   line only when the write changed it; a line the YAML already holds stays, so a later
   default change cannot move the card. That needs the stored YAML as its third argument
@@ -2434,9 +2443,9 @@ exist, and they are one option each, never two:
   leaves (`chips.ts` › `layoutsKeptOnStart`). A list written by hand can still offer the starting
   layout alone; then a line under the checkboxes says no switcher is drawn, and the line's
   `aria-describedby` names it (`switcherAlone`). `changeField` asks for the whole list and clicks
-  each box that differs, drawing between clicks. On a card with lists and a calendar, To-dos is a
-  box after the layouts; under Offered On's Full Size Only the card's own is kept unchecked the same
-  way, its reason Full Size Only (`chips.ts` › `entryChips`), since the card offers no To-dos view.
+  each box that differs, drawing between clicks. On a card with lists and a calendar, To-do is a
+  box after the layouts, which v8's `views` lists like any other: unchecking it leaves full size
+  alone, so Offered On then reads Full Size Only, and checking it takes that back.
 
 ### Pick From Preview reads the card's class names
 
@@ -2523,7 +2532,7 @@ the card's rule above, with four consequences for new code and tests:
   starts again should it come back. Most test files define no `ha-form`, so every warm-up there
   waits out its ten seconds, and Node's timers outlive the DOM globals happy-dom removes at a file's
   end. Before this, each removed editor stayed in memory for those ten seconds with every page drawn
-  for it, about 60 MB, which ran `tests/editor-config-migration.test.ts` out of heap when run alone;
+  for it, about 60 MB, which ran an editor test file out of heap when run alone;
   and a search that woke after the file ended failed CI on `HTMLElement is not defined` with every
   test green. Lit still renders an update asked for before a removal, and a form drawn into a
   removed editor draws nothing, so a search started then would find nothing missing and draw the
@@ -2771,10 +2780,9 @@ Four things follow for new code:
   the added set (`_valueChanged`), so a box emptied to type anew never folds under the cursor. A
   setting's Reset adds it back after the reset retires it, for the same reason.
 - **Every Reset and Remove goes through `reset.ts` › `reset`**, applied by `_applyReset`, which
-  updates the YAML, the authored root keys, the Grid reset keys, the held text and the added set
-  together, as one undo step. Do not delete a key from `_config` for a reset by hand: a root key
-  left among the authored ones is written back by the next unrelated edit, and a Grid default
-  that came back without its reset key is replaced the next time the card switches to Grid.
+  updates the YAML, the authored root keys, the held text and the added set together, as one undo
+  step. Do not delete a key from `_config` for a reset by hand: a root key left among the authored
+  ones is written back by the next unrelated edit.
   `plan.ts` › `resetAction` decides Reset (the control stays) or Remove (it leaves) by planning
   the state the reset would leave; its one shortcut, Reset for an essential field, rests on
   resetting a field's own line never withholding it, which `tests/editor-shown-set.test.ts`

@@ -78,11 +78,8 @@ In the [visual editor](/features/editor#options-for-the-selected-view), open **L
 under **Layouts** to edit shared values, or a layout's row to edit only its block.
 
 ::: tip Older Configurations Keep Working
-List options written at the top level, as cards from before v5 have them, are still read
-there, permanently; nothing needs changing by hand. On its first edit, the visual editor
-moves the options only List reads into `list:`. A top-level value that could mean either
-"List only" or "shared by every layout" stays List's on a List or Grid card, where the editor
-keeps it for List when it opens and offers **Use Them for Every Layout** instead; see
+Cards from every earlier version are read permanently, and nothing needs changing by hand. The first
+change you save in the visual editor writes the card in v8's format; see
 [Adopting the Layout Format](/features/editor#adopting-the-layout-format).
 :::
 

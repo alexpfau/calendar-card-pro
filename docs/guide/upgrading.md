@@ -108,6 +108,16 @@ overlay:
   config_version: 8
 ```
 
+### The Visual Editor Saves a New Format
+
+The editor opens a card from any earlier version without a word and without a change. The first
+change you make and save writes the whole card in v8's format, with `config_version: 8` and a block
+per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
+looks as it did. **v7 can't read a card saved this way** and
+shows a notice in its place, so copy your YAML from the dashboard's
+**Raw configuration editor** before you edit a card you may want to take back to v7. A card you never
+edit keeps its YAML, and both versions read it.
+
 ## 🪪 Upgrading to Profiles in v7.2
 
 v7.2 puts a card's calendars and to-do lists under [profiles](/features/people). A card written
@@ -120,12 +130,9 @@ Existing Cards_ in the [release notes](/RELEASE_NOTES#calendar-card-pro-v720).
 
 ### The Editor Writes the New Format
 
-Open an older card in the visual editor and a line on its overview says the card is written in an
-older format, with **What Changed** linking to those changes. The card is upgraded on your first
-edit, and saving writes `profiles:` with `config_version: 7`. Nothing is stored until you press
-**Save**, and Undo back to where you started gives the card back as it opened. Some cards from before
-v6, and some written by hand without a `config_version`, are upgraded as soon as the editor opens
-them, so close such a card with **Cancel** if you only came to look.
+The first change you make to an older card in the visual editor writes its calendars and lists under
+`profiles:`, once you press **Save**. Until then nothing is stored, and Undo back to where you
+started gives the card back as it opened.
 
 ### Update Rather Than Going Back
 
@@ -136,8 +143,7 @@ and v7.0.0 and earlier show their error for a calendar that is not found, becaus
 rather than installing an earlier version.
 
 To keep a way back, copy your YAML before you change a card in the visual editor, from the
-dashboard's **Raw configuration editor**. A card's own **Show code editor** works too, unless the
-visual editor upgraded the card as it opened. Pasting that YAML back into an earlier version restores
+dashboard's **Raw configuration editor**. A card's own **Show code editor** works too. Pasting that YAML back into an earlier version restores
 the card, and a card never saved by the v7.2 editor keeps its old YAML; see
 [Going Back to v6.2](#going-back-to-v62) for how to install another version. Either way, a device that
 has shown the card on v7.2 starts over with what it remembered, such as hidden calendars, the layout
@@ -450,23 +456,16 @@ editor uses; without it the editor opens in English. See
 
 ## ✏️ What the Editor Does on Opening
 
-Opening an older card in the visual editor upgrades it as it opens, and says so at the top of
-the editor with **Undo**. Nothing is kept until you press **Save**, and a card you never open in
-the editor keeps working as it is.
+v8's visual editor opens a card from any earlier version and changes nothing. Your first change
+writes the whole card in the current format, and **Save** keeps it; see
+[Adopting the Layout Format](/features/editor#adopting-the-layout-format).
 
 - **Weather** written before v6, a top-level `weather:` with an `entity`, becomes
   [weather per layout](/features/weather#weather-per-layout): the entity moves to
-  `weather_entity`, and List, Columns and Grid each take the old options as their own
+  `weather_entity`, and List, Day Cards and Grid each take the old options as their own
   `weather:`. The card looks the same.
-- **Top-level values on a List or Grid card** that could mean List or every layout are read the
-  way that leaves every layout the card can show as it was: kept for List where every layout
-  draws them the same either way, with **Use Them for Every Layout** offered, and shared with
-  every layout otherwise.
-- **The options only List reads** move into `list:`.
-- **A card the v5 editor saved** (`config_version: 5`) is checked once as it opens: the editor names each calendar with `show_location: false` or `show_description: false`, offers **Make It Private**, and saves `config_version: 6` with nothing else changed.
-
-See [Upgrading Weather From v5](/features/editor#upgrading-weather-from-v5) and
-[Adopting the Layout Format](/features/editor#adopting-the-layout-format) for the details.
+- **A calendar with `show_location: false` or `show_description: false`**, on a card saved before
+  v6, is named as the editor opens, with **Make It Private**.
 
 ## ↩️ Going Back to v5.3
 
