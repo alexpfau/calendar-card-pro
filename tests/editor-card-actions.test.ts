@@ -36,6 +36,7 @@ import {
   mountEditor,
   openPageOf,
   openPanels,
+  pagesOf,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -367,7 +368,7 @@ describe('the event tap action in the editor', () => {
 
     const reported: Array<Record<string, unknown>> = [];
     element.addEventListener('config-changed', (event) => {
-      const next = { ...((event as CustomEvent).detail.config as Record<string, unknown>) };
+      const next = pagesOf((event as CustomEvent).detail.config)!;
       delete next.config_version;
       reported.push(next);
     });
@@ -614,6 +615,8 @@ describe('the event tap action in the editor', () => {
       view: 'month',
       title: 'Family',
       toolbar: { ...toolbar, refresh: false },
+      // Full size offers every layout, as it did: the card's list never narrowed it.
+      overlay: { toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] } },
     });
 
     // The chip turns the switcher off and keeps the list; on again, the list is still there.
@@ -646,7 +649,7 @@ describe('the day tap action in the editor', () => {
     await openPanels(element);
     const reported: Array<Record<string, unknown>> = [];
     element.addEventListener('config-changed', (event) => {
-      const next = { ...((event as CustomEvent).detail.config as Record<string, unknown>) };
+      const next = pagesOf((event as CustomEvent).detail.config)!;
       delete next.config_version;
       reported.push(next);
     });
@@ -655,14 +658,14 @@ describe('the day tap action in the editor', () => {
 
   const last = (reported: ReadonlyArray<Record<string, unknown>>) => reported[reported.length - 1];
 
-  it('stores Add Event and Home Assistant’s actions whole, and Nothing as no key', async () => {
+  it('stores Add Event, Home Assistant’s actions and Nothing whole', async () => {
     const script = {
       action: 'perform-action',
       perform_action: 'script.add_shift',
       data: { date: '{date}' },
     };
     const { element, reported } = await mount({});
-    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'none' });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'open-day' });
 
     await changeField(element, 'actions:day_tap_action', { action: 'add-event' });
     expect(last(reported)).toEqual({
@@ -675,7 +678,7 @@ describe('the day tap action in the editor', () => {
     expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: script });
 
     await changeField(element, 'actions:day_tap_action', { action: 'none' });
-    expect(last(reported)).toEqual({ profiles: PROFILES });
+    expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: { action: 'none' } });
   });
 
   it('shows a stored action of Home Assistant’s as stored', async () => {

@@ -17,9 +17,10 @@ import {
   editLayout,
   fakeHass,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
+  lastConfig as lastYaml,
   mountEditor,
-  reportsOf,
+  pageReportsOf as reportsOf,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -162,7 +163,7 @@ describe('Layouts in Switcher on Card & Header', () => {
 
     expect(read(editor)).toEqual([
       'list on kept: List, Starting Layout',
-      'column on: Columns',
+      'column on: Day Cards',
       'grid on: Grid',
       'month on: Month',
     ]);
@@ -187,7 +188,7 @@ describe('Layouts in Switcher on Card & Header', () => {
     expect(writtenToolbar(editor)).toEqual({ show: true, view_switcher_layouts: ['list', 'grid'] });
     expect(read(editor)).toEqual([
       'list on kept: List, Starting Layout',
-      'column off: Columns',
+      'column off: Day Cards',
       'grid on kept: Grid, Switcher Needs Two',
       'month off: Month',
     ]);
@@ -220,7 +221,7 @@ describe('Layouts in Switcher on Card & Header', () => {
 
     expect(read(editor)).toEqual([
       'list on kept: List, Starting Layout',
-      'column off: Columns',
+      'column off: Day Cards',
       'grid on kept: Grid, Switcher Needs Two',
       'month off: Month',
     ]);
@@ -252,7 +253,7 @@ describe('Layouts in Switcher on Card & Header', () => {
     const editor = await mount({ view_switcher_layouts: ['list', 'month'] });
     expect(read(editor)).toEqual([
       'list on kept: List, Starting Layout',
-      'column off: Columns',
+      'column off: Day Cards',
       'grid off: Grid',
       'month on kept: Month, Switcher Needs Two',
     ]);
@@ -283,7 +284,7 @@ describe('Layouts in Switcher on Card & Header', () => {
     const editor = await mount({ view_switcher_layouts: ['list', 'month'] }, { view: 'grid' });
     expect(read(editor)).toEqual([
       'list on: List',
-      'column off: Columns',
+      'column off: Day Cards',
       'grid on kept: Grid, Starting Layout',
       'month on: Month',
     ]);
@@ -311,7 +312,7 @@ describe('Starting Layout keeps the switcher it offered', () => {
 
     expect(lastConfig(editor)).toMatchObject({
       view: 'month',
-      toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+      toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
     });
     expect(Config.switcherOffers(lastConfig(editor) as unknown as Types.Config)).toEqual([
       'list',
@@ -320,7 +321,7 @@ describe('Starting Layout keeps the switcher it offered', () => {
     await goPage(editor, 'card_header');
     expect(read(editor)).toEqual([
       'list on kept: List, Switcher Needs Two',
-      'column off: Columns',
+      'column off: Day Cards',
       'grid off: Grid',
       'month on kept: Month, Starting Layout',
     ]);
@@ -341,7 +342,7 @@ describe('Starting Layout keeps the switcher it offered', () => {
     ['the list stored still offers two', { view_switcher_layouts: ['list', 'grid'] }],
     [
       'View Switcher is off, so nothing was offered',
-      { view_switcher: false, view_switcher_layouts: ['month'] },
+      { view_switcher: false, view_switcher_layouts: ['month', 'list'] },
     ],
   ])('writes the list as it was where %s', async (_case, toolbar) => {
     const editor = await mount(toolbar, { view: 'list' });
@@ -371,7 +372,7 @@ describe('Layouts in Switcher says when no switcher is drawn', () => {
     const editor = await mount({ view_switcher_layouts: ['list'] }, { view: 'list' });
     expect(read(editor)).toEqual([
       'list on kept: List, Starting Layout',
-      'column off: Columns',
+      'column off: Day Cards',
       'grid off: Grid',
       'month off: Month',
     ]);
@@ -465,7 +466,7 @@ describe('Layouts in Switcher in words', () => {
     ['en', ['list', 'column', 'grid', 'month'], 'All Layouts'],
     ['en', ['list', 'month'], 'List · Month'],
     ['de', ['list', 'column', 'grid', 'month'], 'Alle Layouts'],
-    ['de', ['column', 'grid'], 'Spalten · Zeitraster'],
+    ['de', ['column', 'grid'], 'Tageskarten · Zeitraster'],
   ])('reads in %s as the layouts it offers', (language, value, words) => {
     // Labeled in the language asked for, as the editor builds the field in it.
     const built = buildFieldIndex(
@@ -485,7 +486,7 @@ describe('Layouts in Switcher in words', () => {
     );
     expect(read(editor)).toEqual([
       'list on kept: Liste, Startlayout',
-      'column on: Spalten',
+      'column on: Tageskarten',
       'grid on: Zeitraster',
       'month on: Monat',
     ]);
@@ -523,10 +524,10 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
     const editor = await mixed();
     expect(read(editor)).toEqual([
       'list on kept: List, Starting Layout',
-      'column on: Columns',
+      'column on: Day Cards',
       'grid on: Grid',
       'month on: Month',
-      'todos on: To-dos',
+      'todos on: To-do',
     ]);
     const labels = chips(editor).map((box) => box.closest('label')!);
     expect(labels.map((label) => label.getAttribute('style'))).toEqual([
@@ -541,28 +542,31 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
   it('writes the layouts the line checks where unchecking To-dos leaves no list written', async () => {
     const editor = await mixed();
     await pressEntry(editor, 'todos');
-    expect(writtenToolbar(editor)).toEqual({
-      show: true,
-      view_switcher_layouts: ['list', 'column', 'grid', 'month'],
-    });
-    expect(read(editor)[4]).toBe('todos off: To-dos');
+    expect(lastYaml(editor)?.views).toEqual(['agenda', 'time_grid', 'month', 'year']);
+    expect(read(editor)).toEqual([
+      'list on kept: List, Starting Layout',
+      'column on: Day Cards',
+      'grid on: Grid',
+      'month on: Month',
+      'todos off: To-do',
+    ]);
     // Checking it again checks the last entry: the line goes, and To-dos is offered as before.
     await pressEntry(editor, 'todos');
-    expect(writtenToolbar(editor)).toEqual({ show: true });
-    expect(read(editor)[4]).toBe('todos on: To-dos');
+    expect(lastYaml(editor)).not.toHaveProperty('views');
+    expect(read(editor)[4]).toBe('todos on: To-do');
   });
 
-  it('edits a written list in place, keeping its order and what the card cannot draw', async () => {
-    const editor = await mixed({ view_switcher_layouts: ['month', 'agenda', 'list', 'todos'] });
+  it('edits a written list in place, keeping its order', async () => {
+    const editor = await mixed({ view_switcher_layouts: ['month', 'list', 'todos'] });
     await pressEntry(editor, 'month');
     expect(writtenToolbar(editor)).toEqual({
       show: true,
-      view_switcher_layouts: ['agenda', 'list', 'todos'],
+      view_switcher_layouts: ['list', 'todos'],
     });
     await pressEntry(editor, 'grid');
     expect(writtenToolbar(editor)).toEqual({
       show: true,
-      view_switcher_layouts: ['agenda', 'list', 'todos', 'grid'],
+      view_switcher_layouts: ['list', 'todos', 'grid'],
     });
   });
 
@@ -570,10 +574,10 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
     const editor = await mixed({ view_switcher_layouts: ['month', 'list'] }, { view: 'todos' });
     expect(read(editor)).toEqual([
       'list on: List',
-      'column off: Columns',
+      'column off: Day Cards',
       'grid off: Grid',
       'month on: Month',
-      'todos on kept: To-dos, Starting Layout',
+      'todos on kept: To-do, Starting Layout',
     ]);
     const writes = reportsOf(editor).length;
     await pressEntry(editor, 'todos');

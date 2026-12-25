@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { migrate } from '../src/config/migrate';
+import { migrate } from '../src/config/v8/migrate';
 import * as AddProfile from '../src/rendering/editor/add-profile';
 import * as Colors from '../src/rendering/editor/colors';
 import * as Entities from '../src/rendering/editor/entities';
@@ -61,6 +61,7 @@ describe('the working form', () => {
     const back = Profiles.toNested(Profiles.toWorking(NESTED));
     expect(back).toEqual({
       ...NESTED,
+      config_version: 8,
       profiles: [
         NESTED.profiles[0],
         { ...NESTED.profiles[1], id: 'anna_work' },
@@ -84,14 +85,10 @@ describe('the working form', () => {
     });
   });
 
-  it('opens an older card through the same upgrade the card runs, its version as written', () => {
+  it('opens an older card through the same upgrade the card runs', () => {
     const v71 = { type: 'custom:calendar-card-pro', entities: ['calendar.anna'] };
     const opened = Profiles.open(v71);
-    expect(opened.upgraded).toBe(true);
-    expect(opened.working.config_version).toBeUndefined();
-    expect(Profiles.toNested({ ...opened.working, config_version: 7 })).toEqual(
-      migrate(v71).config,
-    );
+    expect(Profiles.toNested(opened.working)).toEqual(migrate(v71));
   });
 });
 

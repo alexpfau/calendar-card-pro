@@ -148,7 +148,10 @@ describe.each<Flag>(['preview', 'editMode'])('while %s is set', (flag) => {
   it.each(['list', 'column', 'grid'])(
     'leaves %s events inert, with no role, no tab stop and no action',
     async (view) => {
-      const { card, opened } = await mount({ view, event_tap_action: { action: 'details' } }, flag);
+      const { card, opened } = await mount(
+        { view, event_tap_action: { action: 'details' }, day_tap_action: { action: 'open-day' } },
+        flag,
+      );
 
       const root = card.shadowRoot!;
       expect(root.querySelectorAll('.event-interactive, .event-button')).toHaveLength(0);
@@ -164,8 +167,13 @@ describe.each<Flag>(['preview', 'editMode'])('while %s is set', (flag) => {
       // The control: cleared, the same event is a button and activating it opens it.
       card[flag] = false;
       await card.updateComplete;
-      const button = root.querySelector<HTMLElement>('.content-container [role="button"]');
-      expect(button?.textContent).toContain('Dentist');
+      const buttons = [...root.querySelectorAll<HTMLElement>('.content-container [role="button"]')];
+      // The dates are buttons again too, which a day's tap opens.
+      expect(buttons.some((each) => each.getAttribute('aria-label')?.startsWith('Open Day'))).toBe(
+        true,
+      );
+      const button = buttons.find((each) => each.textContent?.includes('Dentist'));
+      expect(button).toBeDefined();
       button!.click();
       expect(opened).toEqual(['show-dialog']);
     },

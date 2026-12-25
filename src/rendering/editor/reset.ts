@@ -5,11 +5,9 @@
  * without it. It never writes a default in its place: a value the YAML holds is kept by
  * `value.ts` › `toStoredConfig` even where it equals the default, so writing one back would leave
  * the line standing. The one exception is a switch that refines another control's option, whose
- * line is not its own to delete (`resetRefinement`). Every reset updates the configuration, the authored root keys, the Grid reset
- * keys and the held text together, as `element.ts` › `_resetViewValues` does for one layout's
- * block, so a root key that left cannot be written back by `retainAuthoredSharedValues` on the next
- * unrelated edit, and a Grid default that came back is not replaced by the root value the next time
- * the card switches to Grid.
+ * line is not its own to delete (`resetRefinement`). Every reset updates the configuration, the
+ * authored root keys and the held text together, so a root key that left cannot be written back by
+ * `retainAuthoredSharedValues` on the next unrelated edit.
  *
  * Generalized from that one case to the top level, nested blocks (`toolbar.legend`,
  * `weather.date.color`), synthetic fields (every key in their `configKeys`, so a mode and its
@@ -26,6 +24,7 @@
 
 import * as Entities from './entities';
 import { type FieldId, type IndexedField, parseFieldId } from './field-index';
+import { HELD, withoutOther } from './layout-lines';
 import { ENTRY_GROUPS, type FamilyId, type HeadingDef, PAGES } from './pages';
 import * as Routing from './routing';
 import { entityConfigKeys } from './schemas/entity';
@@ -69,15 +68,11 @@ export interface ResetResult {
   readonly clearAdded: ReadonlyArray<string>;
 }
 
-/** The block Grid's divergent defaults live in, the one `_gridResetKeys` speaks for. */
-const GRID_BLOCK = ViewConfig.viewBlockFor('grid')?.blockKey;
-
-/** What a reset changes, built up in one place so the four parts move together. */
+/** What a reset changes, built up in one place so the three parts move together. */
 interface Draft {
   config: Record<string, unknown>;
   readonly pending: Record<string, string>;
   readonly authoredRootKeys: Set<string>;
-  readonly gridResetKeys: Set<string>;
 }
 
 /**
@@ -91,8 +86,7 @@ function viewOfBlock(blockKey: string): Types.EffectiveView | undefined {
 }
 
 /**
- * Deletes a root line. The key leaves the authored root keys with it, and a Grid reset it
- * outlived is forgotten, as a Shared write forgets one (`element.ts` › `_writeCard`).
+ * Deletes a root line. The key leaves the authored root keys with it.
  *
  * @param draft - What the reset builds
  * @param key - Root key
@@ -105,7 +99,6 @@ function removeRoot(draft: Draft, key: string): void {
   delete config[key];
   draft.config = config;
   draft.authoredRootKeys.delete(key);
-  draft.gridResetKeys.delete(key);
 }
 
 /**
@@ -130,10 +123,7 @@ function forgetSyntheticText(draft: Draft, key: string, workspace: EditorWorkspa
 
 /**
  * Deletes one line from a layout's block, and the block once it is empty, with the text held for
- * it. A key Grid defaults differently is remembered as reset whether or not the block stored it
- * yet, as `element.ts` › `_resetViewValues` remembers it, so switching the card to Grid later does
- * not copy the root value over the default that Reset asked for
- * (`value.ts` › `reconcileTimeGridValues`).
+ * it.
  *
  * @param draft - What the reset builds
  * @param blockKey - The block
@@ -143,9 +133,6 @@ function removeInBlock(draft: Draft, blockKey: string, key: string): void {
   delete draft.pending[`${blockKey}.${key}`];
   const view = viewOfBlock(blockKey);
   if (view !== undefined) forgetSyntheticText(draft, key, view);
-  if (blockKey === GRID_BLOCK && view !== undefined && ViewConfig.hasDivergentDefault(key, view)) {
-    draft.gridResetKeys.add(key);
-  }
 
   const block = draft.config[blockKey];
   if (!Helpers.isConfigBlock(block) || !Helpers.hasOwn(block, key)) return;
@@ -193,6 +180,11 @@ function removeBlock(draft: Draft, blockKey: string): void {
  */
 function removePath(draft: Draft, path: ReadonlyArray<string>): void {
   if (path.length === 0) return;
+  // A line of the layouts' blocks no page shows as its own.
+  if (path.includes(HELD)) {
+    draft.config = withoutOther(draft.config, path);
+    return;
+  }
   if (path.length === 1) {
     if (BLOCK_KEYS.has(path[0])) removeBlock(draft, path[0]);
     else removeRoot(draft, path[0]);
@@ -362,8 +354,8 @@ function entryFieldsWriting(key: number, keys: ReadonlyArray<string>): string[] 
 }
 
 /**
- * Resets a target: deletes its lines where they are stored, with the authored root keys, the Grid
- * reset keys and the held text updated in the same step. The state handed in is not changed.
+ * Resets a target: deletes its lines where they are stored, with the authored root keys and the
+ * held text updated in the same step. The state handed in is not changed.
  *
  * @param state - The editor's state
  * @param target - What to reset
@@ -374,7 +366,6 @@ export function reset(state: WriteState, target: ResetTarget): ResetResult {
     config: { ...(state.config as unknown as Record<string, unknown>) },
     pending: { ...state.pending },
     authoredRootKeys: new Set(state.authoredRootKeys),
-    gridResetKeys: new Set(state.gridResetKeys),
   };
   let clearAdded: string[] = [];
 
@@ -434,7 +425,6 @@ export function reset(state: WriteState, target: ResetTarget): ResetResult {
       config: draft.config as unknown as Types.Config,
       pending: draft.pending,
       authoredRootKeys: draft.authoredRootKeys,
-      gridResetKeys: draft.gridResetKeys,
     },
     clearAdded,
   };

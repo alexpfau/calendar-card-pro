@@ -23,6 +23,7 @@
 
 import * as Days from './calendar-days';
 import { asEntityConfig } from './entities';
+import { drawn } from './layout-lines';
 import { lookup } from './localize';
 import { effectiveEventType, filterFieldOf } from './split';
 import { interpolate } from './strings';
@@ -137,7 +138,7 @@ export function reviewWindow(
   hass: Days.Home | undefined,
   now: Date = new Date(),
 ): ReviewWindow {
-  const config = resolveEffectiveConfig(Config.normalizeNumericOptions({ ...raw }), view);
+  const config = resolveEffectiveConfig(Config.normalizeNumericOptions({ ...drawn(raw) }), view);
   const start = windowStart(
     config.start_date,
     Days.firstDayOfWeek(config.first_day_of_week, hass?.locale),

@@ -218,6 +218,9 @@ async function settle(card: CardUnderTest): Promise<void> {
   await panel?.updateComplete;
 }
 
+/** A day whose tap opens the Day Panel, where the default opens the day inside the card. */
+const PANEL = { day_tap_action: { action: 'day-panel' } };
+
 async function mount(config: Record<string, unknown> = {}, width?: number) {
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({ ...BASE, ...config });
@@ -402,7 +405,7 @@ describe('a month as a grid', () => {
   );
 
   it('says a wide cell opens a dialog, and a narrow one, which selects its day, does not', async () => {
-    const wide = await mount();
+    const wide = await mount(PANEL);
     expect(new Set(cells(wide).map((element) => element.getAttribute('aria-haspopup')))).toEqual(
       new Set(['dialog']),
     );
@@ -644,7 +647,7 @@ describe('the keyboard on a month', () => {
   });
 
   it('opens a wide day’s panel with Enter, and with Space only as it comes up', async () => {
-    const card = await mount();
+    const card = await mount(PANEL);
     await focusOn(card, 'Tuesday, November 10');
     await press(card, 'Enter');
     const opened = () =>
@@ -745,7 +748,7 @@ describe('the keyboard on a month', () => {
   });
 
   it('opens a wide day’s panel for assistive technology’s click, and not for a mouse’s', async () => {
-    const card = await mount();
+    const card = await mount(PANEL);
     const day = cell(card, 'Thursday, November 12');
     day.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
     await settle(card);
@@ -820,7 +823,7 @@ describe('a day emptied by the filter or by a failure (backlog item 782)', () =>
   };
 
   it('says in the Day Panel who is hidden, and Show all brings the rows back and takes focus to them', async () => {
-    const card = await mount();
+    const card = await mount(PANEL);
     await hide(card, 'anna');
     const shown = await open(card, 'Friday, November 13');
     expect(text(shown.querySelector('.calendars-hidden p'))).toBe('Hidden: Anna');
@@ -835,7 +838,7 @@ describe('a day emptied by the filter or by a failure (backlog item 782)', () =>
   });
 
   it('says nothing in the Day Panel of a day that holds no event either way', async () => {
-    const card = await mount();
+    const card = await mount(PANEL);
     await hide(card, 'anna');
     const shown = await open(card, 'Monday, November 9');
     expect(text(shown.querySelector('.day-panel-rows'))).toBe('');
@@ -889,7 +892,7 @@ describe('a month in another language than the page’s', () => {
     element?.closest('[lang]')?.getAttribute('lang') ?? null;
 
   it('marks a wide month’s grid, and the day panel’s title, with the card’s language', async () => {
-    const card = await mount({ language: 'de' });
+    const card = await mount({ language: 'de', ...PANEL });
     expect(langOf(cell(card, 'Dienstag, 10.'))).toBe('de');
     const shown = await openTenth(card);
     const title = shown.querySelector('#day-panel-day');
@@ -908,7 +911,7 @@ describe('a month in another language than the page’s', () => {
   });
 
   it('renames an open day panel, and marks it again, when the language changes', async () => {
-    const card = await mount();
+    const card = await mount(PANEL);
     card.hass = { ...card.hass, locale: { ...card.hass.locale!, language: 'de' } };
     await settle(card);
     const shown = await openTenth(card);

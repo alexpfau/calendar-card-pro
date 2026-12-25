@@ -43,7 +43,7 @@ import {
   goEntry,
   goOverview,
   keysOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
   openPanels,
@@ -217,7 +217,7 @@ describe("a card form's change", () => {
     await editor.updateComplete;
 
     expect(reports).toEqual([
-      { config_version: VERSION, ...ONE, view: 'grid', event_font_size: '31px' },
+      { config_version: VERSION, ...ONE, view: 'time_grid', event_font_size: '31px' },
     ]);
 
     // The control: the form drawn for Grid writes the same field into Grid's own block.
@@ -685,7 +685,7 @@ describe('a control the editor draws itself', () => {
     expect(reports[reports.length - 1]).toEqual({
       config_version: VERSION,
       ...ONE,
-      view: 'grid',
+      view: 'time_grid',
       time_grid: { event_font_size: '18px', start_time: '06:30' },
     });
   });
@@ -1446,7 +1446,6 @@ describe('write-frames.ts', () => {
       } as Types.Config,
       pending: {},
       authoredRootKeys: new Set(),
-      gridResetKeys: new Set(),
       entryKeys: [0],
       buttonKeys: [7],
     };

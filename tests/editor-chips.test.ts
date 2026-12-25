@@ -17,7 +17,7 @@ import {
   editLayout,
   goPage,
   keysOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
 } from './helpers/editor-host';

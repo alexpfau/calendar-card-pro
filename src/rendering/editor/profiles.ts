@@ -1,5 +1,6 @@
 /**
- * Profiles as the editor holds and writes them (backlog item 821, `config_version: 7`).
+ * Profiles as the editor holds and writes them (backlog item 821). The layouts' lines are laid out
+ * for its pages in the same two steps (`layout-lines.ts`).
  *
  * The YAML nests a profile's calendars and lists inside it (`profiles:`). The editor works on the
  * same tree laid out flat, its **working form**, because every page, form, search and Stored
@@ -27,7 +28,9 @@
  * DOM-free and Day.js-free, so the operations are tested on their own.
  */
 
-import { type MigrationReceipt, migrate } from '../../config/migrate';
+import { type HiddenDetails, hiddenDetails, toldBefore } from './hidden-details';
+import { toLayouts, toViews } from './layout-lines';
+import { PICKER_CALENDAR_KEY } from '../../config/config';
 import {
   PROFILE_ID,
   objectIdOf,
@@ -37,10 +40,15 @@ import {
   slugId,
 } from '../../config/profiles';
 import type * as Types from '../../config/types';
+import { migrate } from '../../config/v8/migrate';
+import { shapeOf } from '../../config/v8/shape';
 import { graphemes } from '../../todos/avatar';
 
 /** The key a working entry or list names its profile by. Never written to the YAML. */
 export const OWNER = '_ownerId';
+
+/** Where a working entry keeps an `accent_color` its calendar child writes, which nothing reads. */
+export const UNREAD_ACCENT = '_accent_color';
 
 type Block = Record<string, unknown>;
 type Raw = Readonly<Record<string, unknown>>;
@@ -50,9 +58,18 @@ const isBlock = (value: unknown): value is Block =>
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
-/** A calendar child's keys, renamed both ways between the tree and an entry. */
-const TO_ENTRY: Readonly<Record<string, string>> = { color: 'accent_color', event_color: 'color' };
-const TO_CHILD: Readonly<Record<string, string>> = { accent_color: 'color', color: 'event_color' };
+/**
+ * A calendar child's keys, renamed both ways between the tree and an entry. `accent_color` on a
+ * child is no option of its, so it is set aside rather than read as the entry's color.
+ */
+const TO_ENTRY: Readonly<Record<string, string>> = {
+  color: 'accent_color',
+  event_color: 'color',
+  accent_color: UNREAD_ACCENT,
+};
+const TO_CHILD: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(TO_ENTRY).map(([child, entry]) => [entry, child]),
+);
 
 /** The two keys a profile holds its children under. */
 const CHILD_KEYS: ReadonlySet<string> = new Set(['calendars', 'todo_lists']);
@@ -152,7 +169,7 @@ export function entityOf(item: unknown): string | undefined {
  * calendars and lists laid out flat, each naming its profile. Anything not a profile is kept as
  * it is; a list a profile earlier in order already holds is left out, as the card reads it.
  *
- * @param nested - The configuration in the profile shape (`config/migrate.ts` › `migrate`)
+ * @param nested - The configuration in the current shape (`config/v8/migrate.ts` › `migrate`)
  * @returns The working form
  */
 export function toWorking(nested: Raw): Block {
@@ -195,7 +212,7 @@ export function toWorking(nested: Raw): Block {
     out.entities = entities;
     out.todo_lists = lists;
   }
-  return out;
+  return toViews(out);
 }
 
 /**
@@ -209,6 +226,7 @@ export function toWorking(nested: Raw): Block {
  * @returns The configuration in the profile shape
  */
 export function toNested(working: Raw): Block {
+  working = toLayouts(working);
   const heads = (Array.isArray(working.profiles) ? (working.profiles as unknown[]) : []).filter(
     isBlock,
   );
@@ -314,17 +332,15 @@ export function mintId(name: string, taken: Iterable<string>, slugged = false): 
 
 /** A configuration as the editor opens it. */
 export interface Opened {
-  /** Its working form, its `config_version` as written. */
+  /** Its working form, in the current shape whatever it was written in. */
   readonly working: Block;
-  /** Whether it was written in an older shape, which the upgrade read (DESIGN §8). */
-  readonly upgraded: boolean;
-  readonly receipt: MigrationReceipt;
+  /** Its version, where it needs a newer editor; its working form is then nothing to write. */
+  readonly future?: number;
   /**
-   * What the upgrade left out because it drew nothing, each named by its calendar or list and its
-   * key, so the editor can say so (no value is dropped silently): the receipt's, and the items of
-   * `entities` and `todo_lists` that name no calendar or list at all.
+   * The calendars, by their place among the working form's, that a card saved before version 6 is
+   * still to be told about (`hidden-details.ts`): that goes by the number it was written with.
    */
-  readonly leftOut: ReadonlyArray<{ readonly source: string; readonly key: string }>;
+  readonly hidden: ReadonlyArray<HiddenDetails>;
   /**
    * The ids the configuration writes, rather than derives: a derived id follows a name or a
    * place, so a change from outside can hand it to another profile (A7).
@@ -332,86 +348,63 @@ export interface Opened {
   readonly writtenIds: ReadonlySet<string>;
 }
 
+/** What an old entry is known by for the length of {@link stillToTell}. */
+const MARK = '_hides_details';
+
 /**
- * A configuration as Home Assistant holds it, opened: read into the profile shape by the card's
- * own upgrade (`config/migrate.ts` › `migrate`), so the editor and the card never disagree, and
- * laid out as the working form. The version stays as written, so the layout format's own upgrade
- * still reads it; the first write stamps the current one.
+ * The calendars that hide a field the details show, by their place in the working form. Which entry
+ * became which shows by a mark carried through the upgrade beside it: the same calendar can stand
+ * under a profile already, which the card's author wrote knowing.
+ *
+ * @param raw - The configuration as written
+ * @returns The calendars, and what each hides
+ */
+function stillToTell(raw: Raw): HiddenDetails[] {
+  const told = new Set(hiddenDetails(raw).map(({ entry }) => entry));
+  if (told.size === 0) return [];
+  const entities = (raw.entities as unknown[]).map((entity, at) =>
+    told.has(at) && isBlock(entity) ? { ...entity, [MARK]: true } : entity,
+  );
+  const marked = toWorking(migrate({ ...raw, entities }));
+  return hiddenDetails(marked).filter(
+    ({ entry }) => (marked.entities as Block[])[entry][MARK] === true,
+  );
+}
+
+/**
+ * A configuration as Home Assistant holds it, opened: read into v8's shape by the card's own upgrade
+ * (`config/v8/migrate.ts`), so the editor and the card never disagree, and laid out as the working
+ * form. Nothing is written: the first change someone makes sends the whole card in the new shape.
  *
  * @param raw - The configuration as written
  * @returns The opened configuration
  */
 export function open(raw: Raw): Opened {
-  const migration = migrate(raw);
-  const working = toWorking(migration.receipt.kind === 'future' ? raw : migration.config);
-  if (raw.config_version === undefined) delete working.config_version;
-  else working.config_version = raw.config_version;
-  const upgraded = migration.receipt.kind === 'upgraded';
-  // Reconciled against what the upgrade wrote, so an item it kept, under whichever profile, is
-  // never named, and one it dropped is, whatever its shape.
-  const kept = childEntities(migration.config);
-  const leftOut = upgraded
-    ? dedupe([
-        ...migration.receipt.dropped.map(({ source, key }) => ({ source, key })),
-        ...notCarried(raw.entities, kept, 'entities'),
-        ...notCarried(raw.todo_lists, kept, 'todo_lists'),
-      ])
-    : [];
-  const nested = migration.receipt.kind === 'future' ? raw : migration.config;
+  const shape = shapeOf(raw);
+  const future = shape === 'future' ? (raw.config_version as number) : undefined;
+  const config = migrate(raw);
+  const working = toWorking(config);
+  // What the card picker chose is kept while the card is as it made it, and never written: not on a
+  // card of profiles whose calendars hide their initials, which no picker wrote.
+  const hides = (profile: unknown) =>
+    isBlock(profile) &&
+    Array.isArray(profile.calendars) &&
+    (profile.calendars as unknown[]).some((each) => isBlock(each) && each.show_avatar === false);
+  const picked = !(Array.isArray(raw.profiles) && (raw.profiles as unknown[]).some(hides));
+  if (raw[PICKER_CALENDAR_KEY] !== undefined && picked && future === undefined) {
+    working[PICKER_CALENDAR_KEY] = raw[PICKER_CALENDAR_KEY];
+  }
   const writtenIds = new Set(
-    (Array.isArray(nested.profiles) ? (nested.profiles as unknown[]) : [])
+    (Array.isArray(config.profiles) ? (config.profiles as unknown[]) : [])
       .map((item) => (isBlock(item) ? text(item.id) : undefined))
       .filter((id): id is string => id !== undefined && PROFILE_ID.test(id)),
   );
-  return { working, upgraded, receipt: migration.receipt, leftOut, writtenIds };
-}
-
-/** Every entity the profiles of an upgraded card hold, as calendars or as lists. */
-function childEntities(config: Raw): ReadonlySet<string> {
-  const found = new Set<string>();
-  for (const profile of Array.isArray(config.profiles) ? (config.profiles as unknown[]) : []) {
-    if (!isBlock(profile)) continue;
-    for (const key of ['calendars', 'todo_lists'] as const) {
-      const children = profile[key];
-      for (const child of Array.isArray(children) ? children : []) {
-        const entity = entityOf(child);
-        if (entity !== undefined) found.add(entity);
-      }
-    }
-  }
-  return found;
-}
-
-/**
- * The items of an older card's `entities` or `todo_lists` the upgrade carried into no profile:
- * one naming no entity, or one naming an entity no profile holds. A value that is no list, such
- * as `todo_lists: 42`, is one item.
- */
-function notCarried(
-  value: unknown,
-  kept: ReadonlySet<string>,
-  key: string,
-): Array<{ readonly source: string; readonly key: string }> {
-  if (value === undefined || value === null) return [];
-  const items = Array.isArray(value) ? value : [value];
-  return items.flatMap((item) => {
-    const entity = entityOf(item);
-    if (entity !== undefined && kept.has(entity)) return [];
-    return [{ source: entity ?? JSON.stringify(item), key }];
-  });
-}
-
-/** Each item once, the first time it is named. */
-function dedupe(
-  items: ReadonlyArray<{ readonly source: string; readonly key: string }>,
-): Array<{ readonly source: string; readonly key: string }> {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const id = `${item.key}\n${item.source}`;
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
+  return {
+    working,
+    ...(future !== undefined && { future }),
+    hidden: future !== undefined || toldBefore(raw) ? [] : stillToTell(raw),
+    writtenIds,
+  };
 }
 
 //-----------------------------------------------------------------------------

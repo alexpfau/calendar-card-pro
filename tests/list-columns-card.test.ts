@@ -780,13 +780,18 @@ describe('paging', () => {
     expect(page(card)).toBeNull();
     expect(columns(card)).toEqual(['17*:6', '18:2']);
     expect($(card, '.event-title')!.textContent).toContain('17-18');
-    // A heading reads the date, and what is drawn of it is not read again.
+    // A heading reads the date, over the button that opens the day.
     expect($(card, '.date-column [role="heading"]')!.textContent!.trim()).toBe(
       'Wednesday, June 17 continues',
     );
-    expect($(card, '.date-again')!.getAttribute('aria-hidden')).toBe('true');
+    expect($(card, '[role="button"] .date-again')!.hasAttribute('aria-hidden')).toBe(false);
     await turn(card, 0);
     expect(columns(card)[0]).toBe('17:9');
+
+    // Where nothing is pressed there, what is drawn of the date is not read again.
+    const plain = await mount({ columns: 2 }, { day_tap_action: { action: 'none' } });
+    await turn(plain, 2);
+    expect($(plain, '.date-again')!.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('opens the days just before a page nothing led to, at their end', async () => {

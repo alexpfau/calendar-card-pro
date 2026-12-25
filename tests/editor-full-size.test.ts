@@ -18,17 +18,18 @@ import {
   mountEditor,
   openPageOf,
   pressReset,
-  reportsOf,
+  pageReportsOf as reportsOf,
   searchFor,
   stateWordOf,
   storedLists,
   valueOf,
 } from './helpers/editor-host';
+import { read } from './helpers/v8-candidate';
 import * as Config from '../src/config/config';
 import { overlayConfig } from '../src/config/overlay';
-import { flattenProfiles } from '../src/config/profiles';
-import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import { migrate } from '../src/config/v8/migrate';
+import { composeFullSize } from '../src/config/v8/overlay';
 import { VIEWS } from '../src/config/views';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
 import { toNested } from '../src/rendering/editor/profiles';
@@ -239,7 +240,8 @@ describe('Also Set for Full Size', () => {
     expect(full).not.toHaveProperty('card_height');
     expect(full.time_grid ?? {}).not.toHaveProperty('max_height');
 
-    const editor = await mountEditor({ ...CARD, overlay });
+    // Written in v8's shape by hand: an older card's are left out as it opens, as they draw nothing.
+    const editor = await mountEditor({ ...migrate(CARD), overlay });
     await goPage(editor, 'full_size');
     const tags = Object.fromEntries(
       [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-full-size]')].map((row) => [
@@ -413,7 +415,7 @@ describe('the full-size toolbar', () => {
     await changeField(editor, VIEW, 'month');
     expect(lastOverlay(editor)).toEqual({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['grid', 'month'] },
+      toolbar: { view_switcher_layouts: ['month', 'grid'] },
     });
     // One step: Undo takes back both.
     $(editor, '[data-focus="undo"]')!.click();
@@ -423,33 +425,33 @@ describe('the full-size toolbar', () => {
 
   it('keeps the full-size list as written on a card with lists when its layout changes', async () => {
     const lists = { ...CARD, todo_lists: ['todo.chores'], toolbar: { show: true } };
-    // To-dos keeps a second entry, so the list is left exactly as written.
+    // Others stay beside the one picked, so the list is left exactly as written.
     const editor = await mountEditor({
       ...lists,
-      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month', 'agenda', 'todos'] } },
+      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month', 'grid', 'todos'] } },
     });
     await openPageOf(editor, VIEW);
     await changeField(editor, VIEW, 'month');
     expect(lastOverlay(editor)).toEqual({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['month', 'agenda', 'todos'] },
+      toolbar: { view_switcher_layouts: ['month', 'grid', 'todos'] },
     });
-    // Without To-dos the layout left is appended, after what the card cannot draw, in one step.
+    // Without To-dos the layout left is appended, in one step.
     const without = await mountEditor({
       ...lists,
-      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month', 'agenda'] } },
+      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month'] } },
     });
     await openPageOf(without, VIEW);
     await changeField(without, VIEW, 'month');
     expect(lastOverlay(without)).toEqual({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['month', 'agenda', 'grid'] },
+      toolbar: { view_switcher_layouts: ['month', 'grid'] },
     });
     $(without, '[data-focus="undo"]')!.click();
     await without.updateComplete;
     expect(lastOverlay(without)).toEqual({
       view: 'grid',
-      toolbar: { view_switcher_layouts: ['month', 'agenda'] },
+      toolbar: { view_switcher_layouts: ['month'] },
     });
   });
 
@@ -513,6 +515,14 @@ describe('the lines leading to Full-Size Settings', () => {
   });
 });
 
+/** What the card draws from a configuration the preview is handed. */
+const drawnFrom = (config: Record<string, unknown>) =>
+  (
+    read(toNested(config), {}) as unknown as {
+      card: { kind: string; start: string; offers: string[] };
+    }
+  ).card;
+
 describe('the preview on Full-Size Settings', () => {
   type Previewing = {
     _previewedScope():
@@ -539,8 +549,8 @@ describe('the preview on Full-Size Settings', () => {
     const shown = previewed(editor)!;
     expect(shown).toMatchObject({ view: 'grid', fullSize: true });
     expect(Object.keys(shown).sort()).toEqual(['authored', 'config', 'fullSize', 'view']);
-    expect(toNested(shown.config)).toEqual(overlayConfig(LEAN));
-    expect(toNested(shown.authored!)).toEqual(LEAN);
+    expect(toNested(shown.config)).toEqual(composeFullSize(migrate(LEAN)));
+    expect(toNested(shown.authored!)).toEqual(migrate(LEAN));
     expect(line(editor)).toBe(SAYS);
 
     // An edit there reaches the preview at once.
@@ -566,11 +576,9 @@ describe('the preview on Full-Size Settings', () => {
     await goPage(editor, 'full_size');
     const kept = previewed(editor);
     expect(storedLists(toNested(kept!.config))).toEqual(['todo.chores']);
-    expect(kept?.config.todos).toEqual({ view_in: 'card' });
     expect(kept?.start).toBeUndefined();
-    expect(
-      (kept?.config.toolbar as { view_switcher_layouts: string[] }).view_switcher_layouts,
-    ).toContain('todos');
+    // It offers To-do, though the card leaves it out.
+    expect(drawnFrom(kept!.config).offers).toContain('todos');
 
     const starts = await mountEditor({
       ...LEAN,
@@ -594,18 +602,7 @@ describe('the preview on Full-Size Settings', () => {
     expect(storedLists(toNested(kept.config))).toEqual(['todo.chores']);
     // The preview's card holds the lists and no calendar, so it draws its to-dos, as the full-size
     // card of a card without calendars does whatever its switcher leaves out.
-    // Read as the card reads it: its profiles flattened into calendars and lists.
-    const flat = flattenProfiles(kept.config.profiles, kept.config.accent_color);
-    const shown = {
-      ...kept.config,
-      entities: flat.entities,
-      todo_lists: flat.todo_lists,
-      view: kept.view,
-    };
-    expect(resolveTodoSetup(shown, merged(shown))).toMatchObject({
-      kind: 'todo-only',
-      reachable: true,
-    });
+    expect(drawnFrom(kept.config)).toMatchObject({ kind: 'todo-only', start: 'todos' });
   });
 
   it('draws full size in the layout it opens in, the card’s own layout included', async () => {
@@ -633,8 +630,8 @@ describe('where a full-size value comes from', () => {
     // The card's title reaches the full-size card; its compact limit is left out.
     expect(fullSizeSource(card, ['title'])).toBe('card');
     expect(fullSizeSource(card, ['compact_events_to_show'])).toBe('default');
-    // Adding an event from a day is assumed where the card says nothing, or leaves a day's tap to
-    // its own; a day action of its own reaches the full-size card. So with an event's.
+    // A day opens at full size where the card says nothing, or leaves a day's tap to its own; a day
+    // action of its own reaches the full-size card. So with an event's.
     expect(fullSizeSource(card, ['day_tap_action'])).toBe('default');
     expect(
       fullSizeSource({ ...card, day_tap_action: { action: 'none' } }, ['day_tap_action']),

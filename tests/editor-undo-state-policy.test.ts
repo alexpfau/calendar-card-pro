@@ -18,11 +18,8 @@ afterEach(() => document.body.replaceChildren());
 const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   raw: '_rawConfig',
   authoredRootKeys: '_authoredRootKeys',
-  gridResetKeys: '_gridResetKeys',
-  gridReconciliation: '_gridReconciliation',
   previousGridHour: '_previousGridHour',
   pending: '_pending',
-  migration: '_migration',
   entryKeys: '_entryKeys',
   buttonKeys: '_buttonKeys',
   todoListKeys: '_todoListKeys',
@@ -65,9 +62,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_sources',
     // The create dialog, while open: nothing on the card changes until its entity joins Add.
     '_creating',
-    // Whether the card was read from an older format, which the landing says; nothing it writes.
-    '_profilesUpgrade',
-    '_profilesLeftOut',
     // The calendars whose `show_avatar: false` the upgrade wrote, which Quick Setup leaves behind.
     // An Undo only ever takes calendars out of it, never back in: the line then stays, as before.
     '_upgradeAvatars',
@@ -134,8 +128,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_newEntries',
     // Quick Setup's review listing every setting Apply replaces.
     '_reviewAll',
-    // The upgrade on opening, made once the editor is attached; Undo takes back what it wrote.
-    '_pendingUpgrade',
+    // The calendars that hide what an event's details show, until the line naming them is drawn.
+    '_pendingDetails',
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's
     // and the full-size card's: what pressing on writes, not what is stored.
     '_legendForms',
@@ -184,6 +178,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
   derived: [
     '_config',
     '_lastDispatched',
+    // The version a card needs that is newer than the editor's, read with the configuration.
+    '_future',
     '_drawing',
     '_bareUpdatePending',
     '_registryWanted',
@@ -232,7 +228,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_registryChanged',
     '_cancelAdd',
     '_escapeDialogColor',
-    '_shareUpgraded',
     '_closeMoveCopy',
     '_itemWords',
     '_closeCreate',
@@ -300,10 +295,7 @@ describe('the undo state policy', () => {
     await changeField(editor, 'card:title', 'Moved');
     state._rawConfig = { moved: true };
     state._authoredRootKeys = new Set(['moved']);
-    state._gridResetKeys = new Set(['moved']);
-    state._gridReconciliation = ['moved'];
     state._pending = { moved: 'moved' };
-    state._migration = { kind: 'automatic' };
     state._entryKeys = [99];
     state._buttonKeys = [98];
     state._ruleKeys = new Map([[97, [96]]]);

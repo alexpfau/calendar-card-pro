@@ -1,9 +1,6 @@
 ## plain
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -22,14 +19,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## toolbar on
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -48,14 +45,14 @@ opens in: grid
       "month"
     ]
   },
-  "days_to_show": 7
+  "days_to_show": 7,
+  "day_tap_action": {
+    "action": "open-day"
+  }
 }
 ## todo_lists: []
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -75,14 +72,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## todo_lists: null
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -102,14 +99,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## a calendar in todo_lists
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -131,14 +128,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## a list without an entity
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -162,14 +159,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## todos: with no list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -192,14 +189,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## toolbar.todos with no list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -219,14 +216,14 @@ opens in: grid
     "overlay": false
   },
   "view": "grid",
-  "days_to_show": 7
+  "days_to_show": 7,
+  "day_tap_action": {
+    "action": "open-day"
+  }
 }
 ## overlay.todo_lists alone
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -248,14 +245,14 @@ opens in: grid
   },
   "todo_lists": [
     "todo.chores"
-  ]
+  ],
+  "day_tap_action": {
+    "action": "open-day"
+  }
 }
 ## overlay.todos alone
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -277,14 +274,14 @@ opens in: grid
   },
   "todos": {
     "allow_delete": true
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## overlay.toolbar.todos alone
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -304,14 +301,14 @@ opens in: grid
     ],
     "todos": true,
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## view: todos with no list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -330,14 +327,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## overlay.view: todos with no list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -356,14 +353,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## a switcher naming todos with no list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -382,14 +379,14 @@ opens in: grid
     "overlay": false
   },
   "view": "grid",
-  "days_to_show": 7
+  "days_to_show": 7,
+  "day_tap_action": {
+    "action": "open-day"
+  }
 }
 ## an overlay switcher naming todos with no list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -406,14 +403,14 @@ opens in: grid
       "todos"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## every to-do option with no list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -439,14 +436,14 @@ opens in: grid
     "view_switcher": true,
     "overlay": false
   },
-  "days_to_show": 7
+  "days_to_show": 7,
+  "day_tap_action": {
+    "action": "open-day"
+  }
 }
 ## a card with a list
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -468,14 +465,14 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }
 ## a card with a list and an overlay block
 opens in: grid
 {
-  "day_tap_action": {
-    "action": "add-event"
-  },
   "entities": [
     "calendar.anna",
     "calendar.ben"
@@ -498,5 +495,8 @@ opens in: grid
       "month"
     ],
     "overlay": false
+  },
+  "day_tap_action": {
+    "action": "open-day"
   }
 }

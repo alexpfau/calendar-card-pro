@@ -8,11 +8,9 @@
  * the title rewrote a held `slot_minutes: '30'` to `30`, though the editor keeps every line the
  * YAML holds unless the save changed it.
  *
- * Now both views store a line the YAML holds, and the card reads as written, as written; store
- * anything else that is not the default resolved; and drop a value the card rejects for its
- * default. The one deliberate difference stays a parameter: grid keeps a value it holds for an
- * option whose grid default differs from the card's, column strips one equal to what it would
- * inherit (see `TIME_GRID_DEFAULT_OVERRIDES` in `view.ts`).
+ * Now every view stores a line the YAML holds as written, whatever the card makes of it, and stores
+ * a changed one resolved where the card would draw something else without it
+ * (`layout-lines.ts` › `saysSomething`), what a mode's line covers included.
  *
  * Falsifiers: write `value` instead of the resolved value for a key that is not held, and the
  * "fresh" rows fail in both views; write the resolved value for a held one, and the "held" rows
@@ -58,20 +56,19 @@ describe.each(VIEWS)('$block', ({ block, strip }) => {
     expect(strip(config, { min_day_width: '120' })).toEqual({ min_day_width: '120' });
   });
 
-  it('drops a value the card rejects for its default, held or not', () => {
+  it('drops a value the card rejects for its default, and leaves a held one as written', () => {
     const config = merged({ [block]: { min_day_width: 0 } });
 
     expect({ fresh: strip(config), held: strip(config, { min_day_width: 0 }) }).toEqual({
       fresh: undefined,
-      held: undefined,
+      held: { min_day_width: 0 },
     });
   });
 
-  it('repairs a held value the card does not read as written', () => {
-    // A unitless length is drawn as pixels; storing it repaired changes nothing on screen.
+  it('leaves a held length without a unit as written', () => {
     const config = merged({ [block]: { day_header_gap: 12 } });
 
-    expect(strip(config, { day_header_gap: 12 })).toEqual({ day_header_gap: '12px' });
+    expect(strip(config, { day_header_gap: 12 })).toEqual({ day_header_gap: 12 });
   });
 });
 
@@ -93,12 +90,19 @@ describe('a save that touched nothing in the block', () => {
   });
 });
 
-describe('where the two blocks deliberately differ', () => {
-  it('keeps a grid value equal to its divergent default, and strips the column one', () => {
-    expect({
-      grid: stripTimeGridDefaults(merged({ time_grid: { show_empty_days: true } })),
-      column: stripColumnDefaults(merged({ column: { show_empty_days: true } })),
-    }).toEqual({ grid: { show_empty_days: true }, column: undefined });
+describe('a changed line that equals its layout’s default', () => {
+  it('goes where nothing stands behind it, and stays where a line for the whole card does', () => {
+    const strips = (root: Record<string, unknown>) => ({
+      grid: stripTimeGridDefaults(merged({ ...root, time_grid: { show_empty_days: true } })),
+      column: stripColumnDefaults(merged({ ...root, column: { show_empty_days: true } })),
+    });
+    // A `false` for the whole card is the default, so only a noted line says it is written.
+    const written = { _layouts: { written: ['show_empty_days'] } };
+    expect(strips({})).toEqual({ grid: undefined, column: undefined });
+    expect(strips(written)).toEqual({
+      grid: { show_empty_days: true },
+      column: { show_empty_days: true },
+    });
   });
 });
 

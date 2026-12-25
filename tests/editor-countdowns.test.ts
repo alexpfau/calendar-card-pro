@@ -12,7 +12,7 @@ import {
   changeField,
   entry,
   formOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
   storedEntries,

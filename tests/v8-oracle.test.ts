@@ -22,7 +22,7 @@ const SOME = CARDS.filter(
 );
 
 /** The changes v8.0 makes on purpose that reach what this reads. */
-const ALLOW = [2, 33, 35, 'E2', 'E4', 'S7'];
+const ALLOW = [2, 9, 14, 33, 35, 'E2', 'E4', 'S7'];
 
 describe('every card draws what it drew', () => {
   const holds = (cards: Card[], memory: boolean) => {
@@ -72,6 +72,17 @@ describe('a fault in a step shows', () => {
 
   it('and none does without one', () => {
     expect(differs(v8)).toBe(false);
+  });
+
+  it('reads the changed defaults alike in whatever order they are named', () => {
+    // A retired `overlay` on a day is spoken of twice: its line is dropped, then a day opens.
+    const day_tap_action = { action: 'overlay' };
+    const retired = [
+      { card: { profiles: PROFILES, day_tap_action, overlay: { day_tap_action } }, from: ['one'] },
+    ];
+    for (const allow of [ALLOW, [...ALLOW].reverse()]) {
+      expect(compare(v8, retired, { allow, memory: false }).differences).toEqual([]);
+    }
   });
 
   /** The upgrade with something changed in what it returns. */

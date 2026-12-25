@@ -6,7 +6,12 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { lastConfig, mountEditor, storedEntries } from './helpers/editor-host';
+import {
+  changeField,
+  lastPages as lastConfig,
+  mountEditor,
+  storedEntries,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import * as Deprecated from '../src/rendering/editor/deprecated';
 
@@ -50,9 +55,9 @@ describe('the notices page', () => {
   it('is one overview row naming both kinds, with their counts', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: [{ entity: 'calendar.anna', max_events_to_show: 3 }],
+      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', max_events_to_show: 3 }] }],
       row_spacing: '5px',
-      list: { toolbar: { show: true } },
+      agenda: { list: { toolbar: { show: true } } },
     });
 
     expect(text($(editor, '[data-focus="notices"] .nav-title'))).toBe(
@@ -94,32 +99,15 @@ describe('the notices page', () => {
     expect(lastConfig(editor)).toEqual(card);
   });
 
-  it('moves an old option on a card from before v5, whose first write migrates it', async () => {
-    const editor = await mountEditor({ entities: ['calendar.anna'], row_spacing: '5px' });
-    await click(editor, $(editor, '[data-focus="notices"]'));
-    await click(editor, button(editor, 'row_spacing'));
-
-    expect(lastConfig(editor)).toMatchObject({ day_spacing: '5px' });
-    expect(lastConfig(editor)).not.toHaveProperty('row_spacing');
-  });
-
-  it('keeps old options through the upgrade on opening, for the page to move', async () => {
-    // The upgrade writes on opening; it must not take what the notices page offers to move.
+  it('says nothing of them on an older card, whose upgrade leaves out what the card never read', async () => {
     const editor = await mountEditor({
       entities: [{ entity: 'calendar.anna', max_events_to_show: 2 }],
       row_spacing: '22px',
-      event_font_size: '18px',
-      weather: { entity: 'weather.anna' },
     });
-    expect(lastConfig(editor)).toMatchObject({ config_version: VERSION, row_spacing: '22px' });
-    expect(storedEntries(lastConfig(editor))).toEqual([
-      { entity: 'calendar.anna', max_events_to_show: 2 },
-    ]);
-    await click(editor, $(editor, '[data-focus="notices"]'));
-    expect(Object.keys(oldLines(editor))).toEqual([
-      'row_spacing',
-      'entities[0].max_events_to_show',
-    ]);
+    expect($(editor, '[data-focus="notices"]')).toBeNull();
+    await changeField(editor, 'card:title', 'Family');
+    expect(lastConfig(editor)).not.toHaveProperty('row_spacing');
+    expect(storedEntries(lastConfig(editor))).toEqual(['calendar.anna']);
   });
 
   it('moves a calendar’s old option onto that calendar', async () => {
@@ -142,7 +130,7 @@ describe('the notices page', () => {
   it('offers no move where the replacement is already set', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       row_spacing: '5px',
       day_spacing: '8px',
     });

@@ -69,50 +69,39 @@ export function statusBar(
 }
 
 /**
- * The receipt the upgrade on opening leaves at the top of the overview: "Upgraded. Day Spacing
- * now applies to List, as before. The card looks the same." with Use It for Every Layout, until it
- * is, and Undo, where the upgrade wrote. Under it, a line for each calendar that hides a field an
- * event's details now show, with Make It Private.
+ * What a card from before version 6 is told: the calendars that hide something an event's details
+ * show, each with a button that makes it private.
  *
- * @param receipt - Its title, sentences, calendar lines, share button and Undo
- * @param receipt.title - "Upgraded."
- * @param receipt.text - The sentences after it
- * @param receipt.details - A line and its button for each calendar to name
- * @param receipt.share - Use Them for Every Layout, while they are List's
- * @param receipt.undoLabel - Undo's label
- * @param receipt.onUndo - Undo, where there is a step to take back
- * @returns The receipt
+ * @param line - Its title, a line per calendar still to answer, and Undo where one was answered
+ * @returns The line
  */
-export function upgradeReceipt(receipt: {
+export function detailsLine(line: {
   readonly title: string;
-  readonly text: string;
-  readonly details?: ReadonlyArray<{
+  readonly details: ReadonlyArray<{
     readonly key: number;
     readonly text: string;
     readonly label: string;
     readonly onPress: () => void;
   }>;
-  readonly share?: { readonly label: string; readonly onPress: () => void };
   readonly undoLabel: string;
   readonly onUndo?: () => void;
 }): TemplateResult {
-  const details = receipt.details ?? [];
   return html`<div class="status-bar upgrade-receipt" data-status-bar data-upgrade-receipt>
-    <span class="status-text"><strong>${receipt.title}</strong> ${receipt.text}</span>
+    <span class="status-text"><strong>${line.title}</strong></span>
     ${
-      details.length > 0
+      line.details.length > 0
         ? html`<ul class="upgrade-details">
-            ${details.map(
-              (line) =>
-                html`<li data-upgrade-private=${line.key}>
-                  <span>${line.text}</span>
+            ${line.details.map(
+              (each) =>
+                html`<li data-upgrade-private=${each.key}>
+                  <span>${each.text}</span>
                   <button
                     type="button"
                     class="text-button"
-                    data-focus=${`upgrade-private-${line.key}`}
-                    @click=${line.onPress}
+                    data-focus=${`upgrade-private-${each.key}`}
+                    @click=${each.onPress}
                   >
-                    ${line.label}
+                    ${each.label}
                   </button>
                 </li>`,
             )}
@@ -121,26 +110,14 @@ export function upgradeReceipt(receipt: {
     }
     <span class="upgrade-actions">
       ${
-        receipt.share
-          ? html`<button
-              type="button"
-              class="text-button"
-              data-focus="upgrade-share"
-              @click=${receipt.share.onPress}
-            >
-              ${receipt.share.label}
-            </button>`
-          : nothing
-      }
-      ${
-        receipt.onUndo
+        line.onUndo
           ? html`<button
               type="button"
               class="text-button"
               data-focus="status-undo"
-              @click=${receipt.onUndo}
+              @click=${line.onUndo}
             >
-              ${receipt.undoLabel}
+              ${line.undoLabel}
             </button>`
           : nothing
       }

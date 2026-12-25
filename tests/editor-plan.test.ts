@@ -19,6 +19,7 @@ import {
   schemaCtx,
 } from '../src/rendering/editor/field-index';
 import { GATES } from '../src/rendering/editor/gates';
+import { settled, toViews } from '../src/rendering/editor/layout-lines';
 import { type Appearance, ENTRY_GROUPS, PAGES } from '../src/rendering/editor/pages';
 import {
   type FieldState,
@@ -54,16 +55,18 @@ interface Options {
 /**
  * A plan context for a stored configuration, as the editor would hold it.
  *
- * @param raw - The configuration as stored
+ * @param stored - The configuration as stored
  * @param workspace - Workspace
  * @param options - Added set, Show Every Setting, held text
  * @returns The context for the card's pages
  */
 function cardCtx(
-  raw: Record<string, unknown>,
+  stored: Record<string, unknown>,
   workspace: EditorWorkspace,
   options: Options = {},
 ): PlanCtx {
+  // With its layouts noted, as opening the card does.
+  const raw = settled(stored);
   const config = { ...structuredClone(DEFAULT_CONFIG), ...structuredClone(raw) } as Types.Config;
   if (!Array.isArray(config.entities)) config.entities = [];
   return {
@@ -132,7 +135,6 @@ function writeState(ctx: PlanCtx): WriteState {
     config: ctx.config as Types.Config,
     pending: ctx.pending ?? {},
     authoredRootKeys: new Set(Object.keys(ctx.raw)),
-    gridResetKeys: new Set(),
     entryKeys: ctx.entryKeys!,
     buttonKeys: [],
   };
@@ -198,12 +200,12 @@ describe('the shown set: each state', () => {
     );
     expect(top).toMatchObject({ kind: 'inactive', source: 'all-layouts' });
 
-    // A top-level value Grid ignores because it defaults differently does not apply there.
-    const ignored = stateIn(
+    // The same where Grid has a default of its own, which a value for the whole card replaces.
+    const grid = stateIn(
       cardCtx({ view: 'grid', show_description: false, description_color: 'red' }, 'grid'),
       'events:description_color',
     );
-    expect(ignored.kind).toBe('gated');
+    expect(grid).toMatchObject({ kind: 'inactive', source: 'all-layouts' });
   });
 
   it('names a field only other layouts offer, by those layouts', () => {
@@ -322,9 +324,9 @@ describe('inherited and different', () => {
     expect(
       stateIn(cardCtx({ time_font_size: atDefault }, 'list'), 'events:time_font_size'),
     ).toEqual({ kind: 'add' });
-    // A value Grid ignores, because Grid defaults differently, does not apply there.
+    // The same where Grid has a default of its own.
     expect(stateIn(cardCtx({ event_font_size: '20px' }, 'grid'), 'events:event_font_size')).toEqual(
-      { kind: 'add' },
+      { kind: 'live', why: 'inherited' },
     );
   });
 
@@ -510,15 +512,23 @@ describe('state words: every row of the stateOf table', () => {
     });
   });
 
-  it('“Grid’s Default”, with nothing stored anywhere, and its note when the top level differs', () => {
+  it('“Grid’s Default” with nothing stored anywhere, and the whole card’s value over it', () => {
     expect(words({}, 'grid', 'events:event_font_size')).toEqual({
       words: { kind: 'layout-default', view: 'grid' },
     });
-    expect(words({ event_font_size: '16px' }, 'grid', 'events:event_font_size')).toEqual({
-      words: { kind: 'layout-default', view: 'grid', ignored: '16px' },
-    });
-    // A top level equal to Grid's own default leaves nothing to note.
-    expect(words({ event_font_size: '12px' }, 'grid', 'events:event_font_size')).toEqual({
+    for (const event_font_size of ['16px', '12px', '14px']) {
+      expect(words({ event_font_size }, 'grid', 'events:event_font_size')).toEqual({
+        words: { kind: 'from-all-layouts' },
+      });
+    }
+    // A line for all of Agenda says so on both of its pages, and nowhere else.
+    const agenda = toViews({ agenda: { event_font_size: '16px' } });
+    for (const view of ['list', 'column'] as const) {
+      expect(words(agenda, view, 'events:event_font_size')).toEqual({
+        words: { kind: 'from-agenda' },
+      });
+    }
+    expect(words(agenda, 'grid', 'events:event_font_size')).toEqual({
       words: { kind: 'layout-default', view: 'grid' },
     });
   });
@@ -682,14 +692,14 @@ describe('the Reset outcome: every row of its table', () => {
     return resetOutcome(fieldIn(ctx, id), ctx);
   };
 
-  it('gives the layout’s default, naming a different top value it beats', () => {
+  it('gives the whole card’s value where it has one, else the layout’s default', () => {
     expect(
       outcome(
         { event_font_size: '14px', time_grid: { event_font_size: '20px' } },
         'grid',
         'events:event_font_size',
       ),
-    ).toEqual({ kind: 'layout-default', view: 'grid', value: '12px', ignored: '14px' });
+    ).toEqual({ kind: 'all-layouts', value: '14px' });
     expect(
       outcome({ time_grid: { event_font_size: '20px' } }, 'grid', 'events:event_font_size'),
     ).toEqual({ kind: 'layout-default', view: 'grid', value: '12px' });

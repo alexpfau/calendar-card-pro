@@ -630,7 +630,7 @@ const APPROVED_MAP: ReadonlyArray<
   // the list rail's density and text (backlog item 605), every one folded; then how to-dos show
   // on calendar days; then the lock. The first three wait on a calendar.
   [
-    'To-dos',
+    'To-do',
     'Sidebar',
     '',
     [
@@ -641,8 +641,8 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   [
-    'To-dos',
-    'To-dos View',
+    'To-do',
+    'To-do View',
     '',
     [
       'card:todos.view_in A',
@@ -652,7 +652,7 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   [
-    'To-dos',
+    'To-do',
     'Text & Spacing',
     '',
     [
@@ -667,8 +667,8 @@ const APPROVED_MAP: ReadonlyArray<
       'card:todos.sidebar_row_height A',
     ],
   ],
-  ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
-  ['To-dos', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
+  ['To-do', 'In the Calendar', '', ['card:todos.show_completed E']],
+  ['To-do', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
   [
     'Taps & Refresh',
     'Taps',
@@ -979,7 +979,7 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Weather › Forecast: weather:weather_entity copy',
   // On a card with to-do lists alone: the to-do lock beside the events' own, and the toolbar's
   // Sidebar Button beside how the sidebar starts (spec §18.3, §18.4).
-  'To-dos › Sidebar: card:toolbar.todos reference',
+  'To-do › Sidebar: card:toolbar.todos reference',
   'Taps & Refresh › Taps: card:todos.allow_edit reference',
   'Taps & Refresh › Taps: card:todos.allow_delete reference',
   'Full-Size Settings › Toolbar: card:todos.view_in reference',

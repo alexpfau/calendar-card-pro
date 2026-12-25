@@ -5730,7 +5730,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline: 3px;
     }
 
-    .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header {
+    .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) .column-day-header {
       padding-block-end: calc(var(--calendar-card-column-header-gap, 8px) + 28px);
     }
 
@@ -5757,12 +5757,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* A pinned header's ground covers the 8px a to-do's check target takes before its column, or
        the rings of the rows scrolled under it would show beside it. */
-    .column-grid[data-pinned] > .day-column > .column-day-header::before {
+    .column-grid[data-pinned] > .day-column .column-day-header::before {
       inset-inline-start: -8px;
     }
 
     /* A laned Columns grid lays each day out on its rows: the entry shares the header's. */
-    .column-grid.with-lanes > .day-column:has(> .todo-entry-date) > .column-day-header,
+    .column-grid.with-lanes > .day-column:has(> .todo-entry-date) .column-day-header,
     .column-grid.with-lanes > .day-column > .todo-entry-date {
       grid-area: 1 / 1;
     }
@@ -5780,7 +5780,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .column-grid.with-lanes
       > .day-column:has(> .todo-entry-date:not([data-todo-place='date']))
-      > .column-day-header {
+      .column-day-header {
       padding-block-end: calc(var(--calendar-card-lane-band-pad-bottom) + 1px + 28px);
     }
 

@@ -1,5 +1,5 @@
 /**
- * Undo and Redo (backlog item 307): exact snapshots, the upgrade on opening as a step, coalescing,
+ * Undo and Redo (backlog item 307): exact snapshots, a first save's new shape, coalescing,
  * the keys, focus after a step, and the line a removal or an applied story leaves.
  *
  * Exactness is checked on what the editor tells Home Assistant, as JSON, so a key's order and a
@@ -21,7 +21,6 @@ import {
   lineOf,
   mountEditor,
   openPageOf,
-  reportsOf,
   resetButton,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -34,9 +33,6 @@ const VERSION = Config.CURRENT_CONFIG_VERSION;
 interface Internals {
   _history: History;
   _pending: Record<string, string>;
-  _gridResetKeys: Set<string>;
-  _gridReconciliation: ReadonlyArray<string>;
-  _migration: { readonly kind: string };
   _snapshot(): Snapshot;
 }
 
@@ -121,10 +117,7 @@ describe('History', () => {
   const snap = (value: number): Snapshot => ({
     raw: { days_to_show: value },
     authoredRootKeys: [],
-    gridResetKeys: [],
-    gridReconciliation: [],
     pending: {},
-    migration: { kind: 'current' },
     entryKeys: [],
     buttonKeys: [],
   });
@@ -256,27 +249,28 @@ describe('Undo restores exactly', () => {
     expect(sent[sent.length - 1]).toBe(JSON.stringify(stored));
   });
 
-  it('an automatic migration, and the next edit writes what it would have', async () => {
-    const stored = { entities: ['calendar.anna'], title: 'Family' };
+  it('an older card in the shape it was written in, and the next edit writes the new one', async () => {
+    const stored = { entities: ['calendar.anna'], title: 'Family', event_font_size: '18px' };
     const { editor, sent } = await mount(stored);
-    expect(internals(editor)._migration.kind).toBe('automatic');
     await changeField(editor, 'card:title', 'Home');
     const first = sent[0];
     expect(JSON.parse(first!)).toHaveProperty('config_version', VERSION);
 
     await press(editor, 'undo');
     expect(sent[1]).toBe(JSON.stringify(stored));
-    expect(internals(editor)._migration.kind).toBe('automatic');
 
     await changeField(editor, 'card:title', 'Home');
     expect(sent[2]).toBe(first);
+    await press(editor, 'undo');
+    await press(editor, 'redo');
+    expect(sent[4]).toBe(first);
   });
 
-  it('a Grid reset, its memory with it', async () => {
+  it('a Grid reset', async () => {
     const stored = {
       config_version: VERSION,
       entities: ['calendar.anna'],
-      view: 'grid',
+      view: 'time_grid',
       event_font_size: '14px',
       time_grid: { event_font_size: '18px' },
     };
@@ -285,13 +279,11 @@ describe('Undo restores exactly', () => {
     reset!.click();
     await settle(editor);
     expect(last()).not.toHaveProperty('time_grid');
-    expect([...internals(editor)._gridResetKeys]).toEqual(['event_font_size']);
 
     await press(editor, 'undo');
     expect(last().time_grid).toEqual({ event_font_size: '18px' });
-    expect([...internals(editor)._gridResetKeys]).toEqual([]);
     await press(editor, 'redo');
-    expect([...internals(editor)._gridResetKeys]).toEqual(['event_font_size']);
+    expect(last()).not.toHaveProperty('time_grid');
   });
 
   it('a reset, with focus on the field it reset', async () => {
@@ -317,26 +309,6 @@ describe('Undo restores exactly', () => {
     expect(editor.shadowRoot!.activeElement?.getAttribute('data-field')).toBe(
       'events:event_font_size',
     );
-  });
-
-  it('the Grid notice a layout switch brings, as one step with it', async () => {
-    const { editor, last } = await mount({
-      config_version: VERSION,
-      entities: ['calendar.anna'],
-      view: 'list',
-      event_font_size: '14px',
-    });
-    await changeField(editor, 'display:view', 'grid');
-    const notice = [...internals(editor)._gridReconciliation];
-    expect(notice).toContain('event_font_size');
-
-    await press(editor, 'undo');
-    expect(last()).toHaveProperty('view', 'list');
-    expect(internals(editor)._gridReconciliation).toEqual([]);
-    await press(editor, 'redo');
-    expect(last()).toHaveProperty('view', 'grid');
-    expect(internals(editor)._gridReconciliation).toEqual(notice);
-    expect($(editor, '[data-grid-reconciliation]')).not.toBeNull();
   });
 
   it('text a field held while it did not parse', async () => {
@@ -376,119 +348,6 @@ describe('echoes after a step', () => {
     expect(internals(editor)._history.canRedo).toBe(true);
     await press(editor, 'redo');
     expect(JSON.parse(sent[sent.length - 1]!)).toHaveProperty('title', 'Family');
-  });
-});
-
-describe('the upgrade on opening', () => {
-  const PRE_V5 = { entities: ['calendar.anna'], event_font_size: '18px' };
-  // The upgrade also reads the calendar into a profile of its own, which keeps it drawing as it
-  // drew: with no avatar.
-  // Its color is the card's accent, as every profile has one (DESIGN A22).
-  const PROFILES = [
-    {
-      id: 'anna',
-      color: 'var(--primary-color, #03a9f4)',
-      calendars: [{ entity: 'calendar.anna', show_avatar: false }],
-    },
-  ];
-  const receipt = (editor: MountedEditor) => $(editor, '[data-upgrade-receipt]');
-
-  /**
-   * Opens a card the upgrade decides, records what the editor tells Home Assistant from its
-   * creation on, as JSON, and with `echo` hands each configuration back, the upgrade included.
-   *
-   * @param echo - Whether to echo
-   * @returns The editor and what it reported
-   */
-  async function opened(echo = true) {
-    const editor = await mountEditor(structuredClone(PRE_V5), {
-      hass: fakeHass({ states: { 'calendar.anna': {} } }),
-    });
-    const sent = reportsOf(editor).map((config) => JSON.stringify(config));
-    if (echo) editor.setConfig(JSON.parse(sent[0]!));
-    editor.addEventListener('config-changed', (event) => {
-      const config = (event as CustomEvent<{ config: Record<string, unknown> }>).detail.config;
-      sent.push(JSON.stringify(config));
-      if (echo) editor.setConfig(structuredClone(config));
-    });
-    await settle(editor);
-    return { editor, sent, last: () => JSON.parse(sent[sent.length - 1]!) };
-  }
-
-  it('writes it once, moves no focus, and says the receipt', async () => {
-    const { editor, sent } = await opened();
-    expect(sent).toHaveLength(1);
-    expect(JSON.parse(sent[0]!)).toEqual({
-      profiles: PROFILES,
-      list: { event_font_size: '18px' },
-      config_version: VERSION,
-    });
-    expect(editor.shadowRoot!.activeElement).toBeNull();
-    expect($(editor, '.live-region')!.textContent).toBe(
-      'Upgraded. Event Font Size now applies to List, as before. The card looks the same.',
-    );
-    expect(undoLabel(editor)).toBe('Undo: Upgrade This Card');
-  });
-
-  it('is a step: Undo sends the YAML back past the echo, and Redo writes it again', async () => {
-    const { editor, sent } = await opened();
-    const upgraded = sent[0];
-
-    await press(editor, 'undo');
-    expect(sent[1]).toBe(JSON.stringify(PRE_V5));
-    expect(receipt(editor)).toBeNull();
-    expect(internals(editor)._history.canRedo).toBe(true);
-    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-heading="calendars"] .heading'));
-
-    await press(editor, 'redo');
-    expect(sent[2]).toBe(upgraded);
-  });
-
-  it('after Undo, upgrades the same way with the next change, in its step, with no receipt', async () => {
-    const { editor, sent, last } = await opened();
-    await press(editor, 'undo');
-
-    await changeField(editor, 'card:title', 'Family');
-    expect(last()).toEqual({
-      profiles: PROFILES,
-      title: 'Family',
-      list: { event_font_size: '18px' },
-      config_version: VERSION,
-    });
-    expect(receipt(editor)).toBeNull();
-
-    await press(editor, 'undo');
-    expect(sent[sent.length - 1]).toBe(JSON.stringify(PRE_V5));
-  });
-
-  it('shares them with every layout in a step of its own, which Undo takes back to List', async () => {
-    const { editor, sent, last } = await opened(false);
-    const upgraded = sent[0];
-    receipt(editor)!.querySelector<HTMLElement>('[data-focus="upgrade-share"]')!.click();
-    await settle(editor);
-
-    expect(last()).toEqual({
-      profiles: PROFILES,
-      event_font_size: '18px',
-      config_version: VERSION,
-    });
-    expect(receipt(editor)!.textContent).toContain(
-      'Event Font Size now applies to every layout, unless a layout has its own.',
-    );
-    expect(receipt(editor)!.querySelector('[data-focus="upgrade-share"]')).toBeNull();
-    expect(editor.shadowRoot!.activeElement).toBe(
-      receipt(editor)!.querySelector('[data-focus="status-undo"]'),
-    );
-    expect(undoLabel(editor)).toBe('Undo: Use Upgraded Settings for Every Layout');
-
-    await press(editor, 'undo');
-    expect(sent[sent.length - 1]).toBe(upgraded);
-  });
-
-  it('closes the receipt with the next change, so its Undo never takes another', async () => {
-    const { editor } = await opened();
-    await changeField(editor, 'card:title', 'Family');
-    expect(receipt(editor)).toBeNull();
   });
 });
 
@@ -629,7 +488,7 @@ describe('Undo by key', () => {
     const wrapper = $(editor, '[data-field="content:days_to_show"]')!;
     const first = await key(editor, wrapper, { key: 'z', ctrlKey: true });
     expect(first).toEqual({ prevented: true, escaped: false });
-    expect(JSON.parse(sent[sent.length - 1]!).list).toEqual({ days_to_show: 5 });
+    expect(JSON.parse(sent[sent.length - 1]!).agenda.list).toEqual({ days_to_show: 5 });
 
     // Focus is on the field's wrapper, never inside its form, so the next Ctrl/Cmd+Z undoes too.
     const focused = editor.shadowRoot!.activeElement!;
@@ -643,7 +502,7 @@ describe('Undo by key', () => {
       ctrlKey: true,
       shiftKey: true,
     });
-    expect(JSON.parse(sent[sent.length - 1]!).list).toEqual({ days_to_show: 5 });
+    expect(JSON.parse(sent[sent.length - 1]!).agenda.list).toEqual({ days_to_show: 5 });
   });
 
   it('is left to a text field, and Ctrl+Shift+Y to Home Assistant', async () => {
@@ -744,7 +603,7 @@ describe('the line a removal leaves', () => {
     columns.checked = true;
     columns.dispatchEvent(new Event('change'));
     await settle(editor);
-    expect(lastConfig(editor)?.view).toBe('column');
+    expect(lastConfig(editor)?.agenda).toEqual({ mode: 'day_cards' });
     expect($(editor, '[data-status-bar]')).toBeNull();
   });
 
