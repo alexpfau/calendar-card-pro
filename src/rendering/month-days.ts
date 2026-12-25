@@ -11,6 +11,7 @@
 
 import { TIMING } from '../config/constants';
 import * as Dates from '../utils/dates';
+import { watchFingers } from '../utils/fingers';
 import * as FormatUtils from '../utils/format';
 import * as Paging from '../utils/paging';
 
@@ -109,6 +110,8 @@ export class MonthDays {
   private _settling?: ReturnType<typeof setTimeout>;
   private _watch: ResizeObserver | null = null;
   private _watched: Element | null = null;
+  /** What is heard of the fingers on that list, and goes with it. */
+  private _listens = new AbortController();
   /** The day at which the keyboard came in from the weeks, whose first target leads back to them. */
   private _entered: string | null = null;
   /** What the list was last to show while it was hidden, as on a tab turned away from. */
@@ -420,7 +423,7 @@ export class MonthDays {
   /** The list and what its days take are heard as a font loads or a size changes, with no update. */
   private _observe(box: HTMLElement | null): void {
     if (box === this._watched) return;
-    this._watch?.disconnect();
+    this._unwatch();
     this._watched = box;
     const run = box?.firstElementChild;
     if (!box || !run || typeof ResizeObserver === 'undefined') return;
@@ -430,23 +433,18 @@ export class MonthDays {
     });
     this._watch.observe(box);
     this._watch.observe(run);
-    this._touched = false;
-    const lifted = (ev: TouchEvent) => {
-      this._touched = ev.touches.length > 0;
+    watchFingers(box, this._listens.signal, (down) => {
+      this._touched = down;
       // Lifted without another scroll, the list is made even all the same.
-      if (!this._touched && this._place && this._settling === undefined) this._settle();
-    };
-    box.addEventListener(
-      'touchstart',
-      ({ target }) => {
-        this._touched = true;
-        // What was touched hears it end, though it may have left the list by then.
-        for (const each of ['touchend', 'touchcancel'] as const) {
-          (target as HTMLElement).addEventListener(each, lifted, { once: true });
-        }
-      },
-      { passive: true },
-    );
+      if (!down && this._place) this._settle();
+    });
+  }
+
+  private _unwatch(): void {
+    this._watch?.disconnect();
+    this._listens.abort();
+    this._listens = new AbortController();
+    this._touched = false;
   }
 
   /** A scroll of the list: the day now at its top is the one being read. */
@@ -519,7 +517,7 @@ export class MonthDays {
   leave(): void {
     clearTimeout(this._settling);
     this._settling = undefined;
-    this._watch?.disconnect();
+    this._unwatch();
     this._watched = null;
     this._laid = null;
     this._entered = null;

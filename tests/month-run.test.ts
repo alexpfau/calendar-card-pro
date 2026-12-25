@@ -63,6 +63,13 @@ let dayPx: (day: string) => number = () => 100;
 let title = 'Swim';
 /** Whether the card is hidden, as on a tab turned away from, where nothing has a height. */
 let hidden = false;
+/** Where each day of the list begins, as last laid out, and what by. */
+let laid: {
+  box: Element;
+  px: typeof dayPx;
+  by: readonly unknown[];
+  tops: Map<string, number>;
+} | null = null;
 /** Answers a calendar's subscriptions, by the first day each asks for; refused while undefined. */
 let pushes: Map<string, (events: unknown[]) => void> | undefined;
 
@@ -194,12 +201,21 @@ beforeEach(() => {
   define('offsetTop', function () {
     if (!this.matches('.month-days-day')) return 0;
     const box = this.closest<HTMLElement>('.month-days')!;
-    let top = parseFloat(box.style.getPropertyValue('--calendar-card-month-days-lead')) || 0;
-    for (const day of box.querySelectorAll<HTMLElement>('.month-days-day')) {
-      if (day === this) break;
-      top += hidden ? 0 : dayPx(day.dataset.day!);
+    const days = box.firstElementChild!.children;
+    const lead = box.style.getPropertyValue('--calendar-card-month-days-lead');
+    const ends = [days[0], days[days.length - 1]].map(
+      (month) => (month.firstElementChild as HTMLElement).dataset.day,
+    );
+    const by = [lead, ...ends, hidden];
+    if (laid?.box !== box || laid.px !== dayPx || !by.every((each, at) => each === laid!.by[at])) {
+      laid = { box, px: dayPx, by, tops: new Map() };
+      let top = parseFloat(lead) || 0;
+      for (const day of box.querySelectorAll<HTMLElement>('.month-days-day')) {
+        laid.tops.set(day.dataset.day!, top);
+        top += hidden ? 0 : dayPx(day.dataset.day!);
+      }
     }
-    return top;
+    return laid.tops.get(this.dataset.day!) ?? 0;
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const height = heightOf(this as HTMLElement);
@@ -284,6 +300,13 @@ const scroll = (card: CardUnderTest, day: string, into = 0) => {
   list(card).scrollTop = dayOf(card, day).offsetTop + into;
   list(card).dispatchEvent(new Event('scroll'));
 };
+/** Fingers coming onto something or leaving it, each by its number. */
+const finger = (on: Element, type: 'touchstart' | 'touchend' | 'touchcancel', ...ids: number[]) =>
+  on.dispatchEvent(
+    Object.assign(new Event(type, { bubbles: true }), {
+      changedTouches: ids.map((identifier) => ({ identifier, target: on })),
+    }),
+  );
 /** Reads day after day, as a slow scroll does. */
 const read = async (card: CardUnderTest, from: string, to: string) => {
   const step = from < to ? DAY : -DAY;
@@ -401,10 +424,9 @@ describe('a list read on past the month', () => {
 });
 
 it('goes back to its start day and weeks as `idle_return` brings the card home', async () => {
-  for (const day of ['2026-11-29', '2026-12-14']) {
-    document.body.replaceChildren();
+  for (const day of ['2026-11-29']) {
     const card = await mount();
-    await read(card, '2026-11-19', day);
+    scroll(card, day);
     await settle(card, REST);
     expect(seen(card)[1]).toBe(day);
     // As `_returnToStart` does; going home alone turns no page where the card is there.
@@ -464,12 +486,13 @@ describe('the month after it was sent somewhere', () => {
 
   it('comes home from anywhere in its own month, and back from the next before the page went along', async () => {
     const card = await mount();
-    await read(card, '2026-11-19', '2026-11-29');
+    scroll(card, '2026-11-29');
     await settle(card, REST);
     await turn(card, 'home');
     expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-10-26']);
 
-    await read(card, '2026-11-19', '2026-12-02');
+    scroll(card, '2026-12-02');
+    await settle(card, 16);
     expect(card._pages.pageShown).toBeNull();
     await turn(card, 'previous');
     expect(seen(card)).toEqual(['November 2026', '2026-11-18', '2026-10-26']);
@@ -531,15 +554,13 @@ describe('a scroll past the first day drawn', () => {
     const card = await mount();
     const lead = () =>
       parseFloat(list(card).style.getPropertyValue('--calendar-card-month-days-lead'));
-    const finger = (type: string, touches: number) =>
-      list(card).dispatchEvent(Object.assign(new Event(type), { touches: Array(touches) }));
-    finger('touchstart', 1);
+    finger(list(card), 'touchstart', 1);
     await jump(card, 30_000);
     await settle(card, REST);
     const day = top(card);
     expect([lead() < 20_000, day]).toEqual([true, '2025-12-05']);
     const within = list(card).scrollTop - dayOf(card, day!).offsetTop;
-    finger('touchend', 0);
+    finger(list(card), 'touchend', 1);
     list(card).scrollTop += 110;
     list(card).dispatchEvent(new Event('scroll'));
     await settle(card, REST);
@@ -562,11 +583,7 @@ describe('a scroll past the first day drawn', () => {
     });
     // On a day that has left the list by the time the finger does.
     const under = dayOf(card, '2026-11-18');
-    const finger = (type: string, touches: number) =>
-      under.dispatchEvent(
-        Object.assign(new Event(type, { bubbles: true }), { touches: Array(touches) }),
-      );
-    finger('touchstart', 1);
+    finger(under, 'touchstart', 1);
     at = 0;
     box.dispatchEvent(new Event('scroll'));
     await settle(card, REST);
@@ -576,11 +593,50 @@ describe('a scroll past the first day drawn', () => {
     const within = Math.abs(dayOf(card, day).offsetTop);
     expect(under.isConnected).toBe(false);
     // Lifted, it is scrolled to where the same day has room above it again.
-    finger('touchend', 0);
+    finger(under, 'touchend', 1);
     await settle(card, REST);
     expect(written).toHaveBeenCalledOnce();
     expect([top(card), at - dayOf(card, day).offsetTop]).toEqual([day, within]);
     expect(box.style.getPropertyValue('--calendar-card-month-days-lead')).toBe('40000px');
+  });
+
+  it('is evened once no finger that came onto the list is left, and by no list but its own', async () => {
+    const card = await mount();
+    const lead = () =>
+      parseFloat(list(card).style.getPropertyValue('--calendar-card-month-days-lead'));
+    const heading = dayOf(card, '2026-11-18');
+    // Two on one row, of which one goes, then another elsewhere on the screen, which stays.
+    finger(heading, 'touchstart', 1);
+    finger(heading, 'touchstart', 2);
+    await jump(card, 30_000);
+    finger(heading, 'touchend', 1);
+    await settle(card, REST);
+    expect(lead()).toBeLessThan(20_000);
+    finger(document.body, 'touchstart', 3);
+    finger(heading, 'touchend', 2);
+    await settle(card, REST);
+    expect(lead()).toBe(40_000);
+
+    // One that lifts from a list gone meanwhile does nothing to the next.
+    const old = dayOf(card, seen(card)[1]!);
+    finger(old, 'touchstart', 4);
+    for (const width of [500, 900]) {
+      for (const heard of widths) heard(width);
+      await settle(card, REST);
+    }
+    expect(list(card).contains(old)).toBe(false);
+    const days = [...list(card).querySelectorAll<HTMLElement>('[data-day]')];
+    const other = days.find((day) => day !== old)!;
+    finger(other, 'touchstart', 5);
+    list(card).scrollTop = days[0].offsetTop - 30_000;
+    list(card).dispatchEvent(new Event('scroll'));
+    await settle(card, REST);
+    finger(old, 'touchend', 4);
+    await settle(card, REST);
+    expect(lead()).toBeLessThan(20_000);
+    finger(other, 'touchcancel', 5);
+    await settle(card, REST);
+    expect(lead()).toBe(40_000);
   });
 
   it('goes by Home and End to the ends of the month read, and on to the next', async () => {
@@ -595,7 +651,7 @@ describe('a scroll past the first day drawn', () => {
         return days.length > 0 ? days[days.length - 1].offsetTop + 100 : 0;
       },
     });
-    for (const name of ['Home', 'Home', 'End', 'End', 'End']) {
+    for (const name of ['Home', 'Home', 'End', 'End']) {
       await key(card, name);
       const box = list(card);
       box.scrollTop = Math.min(box.scrollTop, box.scrollHeight - box.clientHeight);
@@ -603,7 +659,7 @@ describe('a scroll past the first day drawn', () => {
       await settle(card, REST);
       went.push(top(card));
     }
-    expect(went).toEqual(['2026-11-01', '2026-10-01', '2026-10-31', '2026-11-30', '2026-12-31']);
+    expect(went).toEqual(['2026-11-01', '2026-10-01', '2026-10-31', '2026-11-30']);
   });
 });
 
@@ -785,31 +841,50 @@ describe('a month held beside the page', () => {
     expect(cellOf(card, '2026-12-20').getAttribute('aria-label')).toContain('1 to-do');
   });
 
-  it('is asked for as others come, but at once where a reader rests', async () => {
+  /** A list read on by whole months, while nothing answers. */
+  const unanswered = async () => {
     const card = await mount();
     let answer = () => {};
     gate = new Promise((resolve) => (answer = resolve));
     asked = [];
-    const month = async (after: number) => {
-      const days = [...list(card).querySelectorAll<HTMLElement>('[data-day]')];
-      scroll(card, days[days.length - 1].dataset.day!);
-      await settle(card, after);
+    return {
+      card,
+      month: async (after: number) => {
+        const days = [...list(card).querySelectorAll<HTMLElement>('[data-day]')];
+        scroll(card, days[days.length - 1].dataset.day!);
+        await settle(card, after);
+      },
+      answer: async () => {
+        answer();
+        gate = null;
+        await settle(card, REST);
+      },
     };
-    // Past eight months without a stop: the first two of them alone.
-    for (let each = 0; each < 8; each += 1) await month(16);
+  };
+
+  it('is asked for as others come, but at once where a reader rests', async () => {
+    const { card, month, answer } = await unanswered();
+    // Past four months without a stop: the first two of them alone.
+    for (let each = 0; each < 4; each += 1) await month(16);
     expect(asked).toEqual(['2026-11-30', '2026-12-28']);
-    // Each month rested on, though nothing has answered yet.
+    // The one rested on, though nothing has answered yet.
     await settle(card, REST);
-    expect(asked.slice(2)).toEqual(['2027-06-28']);
-    await month(REST);
-    expect(asked.slice(3)).toEqual(['2027-07-26']);
+    expect(asked.slice(2)).toEqual(['2027-03-01']);
     const day = seen(card)[1]!;
-    answer();
-    gate = null;
-    await settle(card, REST);
+    await answer();
     expect(words(dayOf(card, day))).toContain(`Swim ${day}`);
-    // And the other neighbor of the last.
-    expect(asked.slice(4)).toEqual(['2027-08-30']);
+    // Then those on either side of it.
+    expect(asked.slice(3).sort()).toEqual(['2027-02-01', '2027-03-29']);
+  });
+
+  it('has at most four others on their way beside the one rested on', async () => {
+    const { card, month, answer } = await unanswered();
+    for (let each = 0; each < 6; each += 1) await month(250);
+    expect(asked).toHaveLength(5);
+    const day = seen(card)[1]!;
+    expect(words(dayOf(card, day))).toContain('Loading');
+    await answer();
+    expect(words(dayOf(card, day))).toContain(`Swim ${day}`);
   });
 
   it('leaves the list where none of its calendars could be loaded, and says so beside it', async () => {

@@ -1283,20 +1283,19 @@ export class MonthController {
    * @param stop - The day of the tab stop, or undefined to leave it where it is
    */
   private _mark(selected: Date, stop?: Date): void {
-    const root = this._host.renderRoot();
-    const day = this.monthCellFor(selected);
-    for (const cell of [...root.querySelectorAll('.month-track .month-selected'), day]) {
-      cell?.classList.toggle('month-selected', cell === day);
-      cell?.setAttribute('aria-selected', String(cell === day));
+    const cells = this._host.renderRoot().querySelectorAll<HTMLElement>('.month-track .month-day');
+    for (const cell of cells) {
+      const day = Activation.monthCellOn(cell);
+      const on = day === selected.getTime();
+      if (cell.classList.contains('month-selected') !== on) {
+        cell.classList.toggle('month-selected', on);
+      }
+      if (cell.getAttribute('aria-selected') !== String(on)) {
+        cell.setAttribute('aria-selected', String(on));
+      }
+      const at = day === stop?.getTime() ? 0 : -1;
+      if (stop && cell.tabIndex !== at) cell.tabIndex = at;
     }
-    if (!stop) return;
-    const at = this.monthCellFor(stop);
-    for (const cell of root.querySelectorAll<HTMLElement>(
-      '.month-track .month-day[tabindex="0"]',
-    )) {
-      if (cell !== at) cell.tabIndex = -1;
-    }
-    if (at) at.tabIndex = 0;
   }
 
   /**

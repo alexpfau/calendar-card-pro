@@ -96,8 +96,8 @@ the warning names a fault to fix.
   its scroll position once, on a whole week, and slides the weeks there. It snaps by no CSS, since the
   weeks drawn are exchanged under what the browser snapped to. `months-held.ts` loads the months
   beside the page as the pages they are, from the page store, follows them live, and drops them with
-  the list. Two are on their way at most, however fast the reader goes, and one more for the month
-  rested on. Each day is drawn from one load, so nothing two loads hold is drawn twice. The card draws
+  the list. Two are asked for ahead of a reader, however fast, and the month
+  rested on at once, with at most four others on their way. Each day is drawn from one load, so nothing two loads hold is drawn twice. The card draws
   as another month is read and as one's events come. At rest the month read becomes the card's page
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
