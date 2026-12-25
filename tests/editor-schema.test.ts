@@ -1374,6 +1374,7 @@ describe('editor: displayed view and the Layout panel', () => {
         'narrow_card_max_height',
         'min_day_width',
         'start',
+        'modes',
         'weeks',
         'scroll',
         'weekend_background_color',

@@ -54,10 +54,17 @@ the existing `start_date` option. Tomorrow writes `today+1`, Start of Week write
 `today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
 Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
-Month's page starts with **Modes**: **Opens In** chooses Full Month, Weeks or Day List, **Weeks Shown**
-is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
+Month's page starts with **Modes**: **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
+Pick** which of them the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
+offers, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
-through every day. A tap on
+through every day.
+
+Month's pages show and edit the value its three modes share. A mode can have one of its own in YAML,
+such as `month → day_list → event_gap`. The setting then says so under it, "Day List Has Its Own:
+4px", with a **Remove** that takes that line alone.
+
+A tap on
 an event opens its details; to change that, choose another action under **Event Tap Action** on
 Taps & Refresh.
 

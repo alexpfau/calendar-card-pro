@@ -154,6 +154,8 @@ export function workspaceConfig(
   const root = Config.normalizeLengthOptions(
     Config.normalizeNumericOptions({
       ...Config.DEFAULT_CONFIG,
+      // Where a reset has taken the day's line away, what stands in for it.
+      ...Value.dayTapShown(config as unknown as Record<string, unknown>),
       ...LayoutLines.paged(config),
     }),
   );

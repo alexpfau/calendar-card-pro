@@ -93,6 +93,11 @@ interface StoredChoice {
    * brings back the chips as they were.
    */
   only?: string;
+  /**
+   * What the menu beside the date chose: a mode per layout, a number per mode and Grid's lanes
+   * (`config/v8/shown.ts` › `Picks`), as stored; its reader checks it.
+   */
+  picks?: Readonly<Record<string, unknown>>;
   /** When the choice was last changed, in milliseconds since the epoch; orders pruning. */
   at: number;
 }
@@ -229,11 +234,13 @@ function parseAll(text: string | null | undefined): Record<string, StoredChoice>
     const view = storedView(entry);
     const hidden = hiddenIds(entry.hidden);
     const only = typeof entry.only === 'string' && entry.only !== '' ? entry.only : undefined;
-    if (view === undefined && hidden === undefined && only === undefined) continue;
+    const picks = isConfigBlock(entry.picks) ? entry.picks : undefined;
+    if ([view, hidden, only, picks].every((half) => half === undefined)) continue;
     valid[fingerprint] = {
       ...(view !== undefined ? { view } : {}),
       ...(hidden !== undefined ? { hidden } : {}),
       ...(only !== undefined ? { only } : {}),
+      ...(picks !== undefined ? { picks } : {}),
       at: entry.at,
     };
   }
@@ -295,18 +302,19 @@ function writeAll(storage: ChoiceStorage | null, choices: Record<string, StoredC
  */
 function updateChoice(
   fingerprint: string,
-  patch: Pick<StoredChoice, 'view'> | Pick<StoredChoice, 'hidden'> | Pick<StoredChoice, 'only'>,
+  patch: Partial<Omit<StoredChoice, 'at'>>,
   storage: ChoiceStorage | null,
   now: number,
 ): boolean {
   const choices = readAll(storage);
   const previous = choices[fingerprint];
   const next: StoredChoice = { ...previous, ...patch, at: now };
-  if (next.view === undefined) delete next.view;
-  if (next.hidden === undefined) delete next.hidden;
-  if (next.only === undefined) delete next.only;
+  for (const half of ['view', 'hidden', 'only', 'picks'] as const) {
+    if (next[half] === undefined) delete next[half];
+  }
 
-  if (next.view === undefined && next.hidden === undefined && next.only === undefined) {
+  // `at` alone is left.
+  if (Object.keys(next).length === 1) {
     if (!previous) return storage !== null;
     delete choices[fingerprint];
   } else {
@@ -346,6 +354,38 @@ export function writeViewChoice(
   now: number = Date.now(),
 ): void {
   updateChoice(fingerprint, { view }, storage, now);
+}
+
+/**
+ * What the menu beside the date chose on this device for a configuration, as stored.
+ *
+ * @param fingerprint - From {@link configFingerprint}
+ * @param storage - Where choices are kept
+ * @returns The picks, for `config/v8/shown.ts` › `readPicks`, or undefined
+ */
+export function readStoredPicks(
+  fingerprint: string,
+  storage: ChoiceStorage | null = deviceStorage(),
+): unknown {
+  return readAll(storage)[fingerprint]?.picks;
+}
+
+/**
+ * Remembers what the menu beside the date chose for a configuration, or forgets it. The view, the
+ * hidden calendars and Only are kept either way.
+ *
+ * @param fingerprint - From {@link configFingerprint}
+ * @param picks - The picks, or undefined for none
+ * @param storage - Where choices are kept
+ * @param now - The time the choice is made
+ */
+export function writePicks(
+  fingerprint: string,
+  picks: object | undefined,
+  storage: ChoiceStorage | null = deviceStorage(),
+  now: number = Date.now(),
+): void {
+  updateChoice(fingerprint, { picks: picks as StoredChoice['picks'] }, storage, now);
 }
 
 /**

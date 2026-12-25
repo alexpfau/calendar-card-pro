@@ -346,11 +346,15 @@ describe('Month’s four names on its pages', () => {
       document.body.replaceChildren();
       return found;
     };
-    const month = (await lines('month')).find((line) => line.startsWith('Month draws one of'));
+    const month = (await lines('month')).find((line) =>
+      line.startsWith('Full Month and Weeks draw'),
+    );
     for (const name of ['Wide Month', 'Narrow Month', 'Day List', 'Day Panel']) {
       expect(month).toContain(name);
     }
-    expect((await lines('list')).some((line) => line.startsWith('Month draws one of'))).toBe(false);
+    expect((await lines('list')).some((line) => line.startsWith('Full Month and Weeks draw'))).toBe(
+      false,
+    );
   });
 
   it('finds a marked setting by its mark’s words, in Month alone', async () => {

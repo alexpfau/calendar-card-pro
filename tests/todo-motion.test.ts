@@ -1234,6 +1234,9 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
       if (this.matches('.legend-only-control')) return new DOMRect(240, 64, 64, 32);
       if (this.matches('.legend-chips')) return new DOMRect(312, 64, 260, 32);
+      // Month's button and the arrows, at the row's end.
+      if (this.matches('.mode-button')) return new DOMRect(620, 64, 110, 24);
+      if (this.matches('.date-navigation')) return new DOMRect(738, 64, 92, 24);
       return rectOf(this);
     });
     const card = await mount(home(), {
@@ -1264,7 +1267,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
 
     // A layout other than the one left, picked from To-dos: the body moves once, to the left.
     played.length = 0;
-    await pressFrame(card, '[data-view="list"]');
+    await pressFrame(card, '[data-view="agenda"]');
     expectArrival($(card, 'ha-card > .todo-dock'), -20);
 
     // Between two calendar layouts, only the days move. The list is on Month's right in RTL.
@@ -1293,7 +1296,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
 
     await pressFrame(card, '.view-switcher-pill');
     played.length = 0;
-    await pressFrame(card, '.layout-menu-row[data-view="list"]');
+    await pressFrame(card, '.layout-menu-row[data-view="agenda"]');
     expectArrival($(card, '.content-container'));
   });
 
@@ -1301,7 +1304,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     const loads = vi.mocked(Loader.loadTodos).mock.calls.length;
     const card = await mount(home(), { todo_lists: [] });
     played.length = 0;
-    await pressFrame(card, '.view-switcher-segment[data-view="list"]');
+    await pressFrame(card, '.view-switcher-segment[data-view="agenda"]');
     expect(played.some((each) => shift(each.keyframes[0]) < 0)).toBe(true);
     expect(vi.mocked(Loader.loadTodos).mock.calls).toHaveLength(loads);
   });
@@ -1313,7 +1316,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await settle([card]);
     expect($(card, '.todo-sidebar')).toBeNull();
     played.length = 0;
-    await pressFrame(card, '[data-view="list"]');
+    await pressFrame(card, '[data-view="agenda"]');
     expect($(card, '.todo-sidebar')).not.toBeNull();
     expectArrival($(card, 'ha-card > .todo-dock'), -20);
   });
@@ -1336,8 +1339,8 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
       },
     );
     played.length = 0;
-    await pressFrame(card, '[data-view="column"]');
-    expectArrival($(card, '.content-container'), 20);
+    await pressFrame(card, '[data-mode="day_cards"]');
+    expectArrival($(card, '.content-container'));
     expect($(card, '.lane-header img')?.getAttribute('decoding')).toBe('sync');
     expect(played[0].target.contains($(card, '.lane-header'))).toBe(true);
 

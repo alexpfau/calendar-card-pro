@@ -710,6 +710,9 @@ type PlanOwner =
 
 const CARD: PlanOwner = { kind: 'card' };
 
+/** Viewers Can Pick, drawn as a checkbox per mode of Month. */
+const MONTH_MODES_FIELD = 'layout:month.modes' as FieldId;
+
 /** The toolbar's Open Full Size chip, which leads to what it opens the card with while pressed. */
 const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
 
@@ -3571,6 +3574,8 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _report(config: Types.Config): void {
     const stored = Value.toStoredConfig(config, this._authoredRootKeys, this._rawConfig);
+    // Open Day chosen while it was the default is no choice against a card's tap set later.
+    if (!Helpers.hasOwn(stored, 'day_tap_action')) this._authoredRootKeys.delete('day_tap_action');
     // A pruned override must stop owning its value locally too, before any HA echo.
     this._adopt(stored);
 
@@ -3637,6 +3642,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     this._config = {
       ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(this._rawConfig),
       ...(this._rawConfig as unknown as Types.Config),
     };
     if (!Array.isArray(this._config.entities)) this._config.entities = [];
@@ -3732,11 +3738,13 @@ export class CalendarCardProEditor extends LitElement {
         ? this._renderStartDate(field, ctx, show)
         : Chips.isSwitcherLayoutsField(field.id)
           ? this._renderSwitcherLayouts(field, ctx, show)
-          : Chips.isLegendField(field.id)
-            ? this._renderLegendAlone(field, ctx, show)
-            : field.id in Chips.CHIP_LABELS
-              ? this._renderLoneChip(field, ctx)
-              : undefined;
+          : field.id === MONTH_MODES_FIELD
+            ? this._renderMonthModes(field, ctx, show)
+            : Chips.isLegendField(field.id)
+              ? this._renderLegendAlone(field, ctx, show)
+              : field.id in Chips.CHIP_LABELS
+                ? this._renderLoneChip(field, ctx)
+                : undefined;
     if (composed !== undefined) return this._jumpedCardField(field, ctx, composed);
     const workspace = ctx.workspace ?? ctx.view;
     const slot = `field.${workspace}.${field.id}`;
@@ -8677,6 +8685,47 @@ export class CalendarCardProEditor extends LitElement {
       ],
       false,
     );
+  }
+
+  /**
+   * Viewers Can Pick: a checkbox per mode of Month, checked for each the mode menu offers. The one
+   * Month opens in stays checked, focusable and `aria-disabled`, its reason after its name.
+   *
+   * @param field - `layout:month.modes`
+   * @param ctx - Schema context
+   * @param show - Its state words and the line under it
+   * @returns The checkboxes
+   */
+  private _renderMonthModes(field: IndexedField, ctx: SchemaCtx, show?: FieldShow): TemplateResult {
+    const workspace = ctx.workspace ?? ctx.view;
+    const all = this._formDataFor(this._config!, workspace, this._pending);
+    const { modes, start } = all.month as { modes: string[]; start: string };
+    const name = fieldLabel(field, ctx.language);
+    return ChipsView.qualifier({
+      qualifies: field.id,
+      field: field.id,
+      legend: groupName(name, show),
+      named: { describedBy: show?.describedBy },
+      kind: 'checkbox',
+      choices: ViewConfig.MONTH_DEFAULTS.modes.map((mode) => ({
+        value: mode,
+        label: this._string(ctx, `month.start.option.${mode}.label`),
+        checked: mode === start || modes.includes(mode),
+        kept: mode === start ? this._string(ctx, 'month.start') : undefined,
+      })),
+      line: show?.line,
+      onPick: (mode) => {
+        const next = modes.includes(mode)
+          ? modes.filter((each) => each !== mode)
+          : [...modes, mode];
+        this._commit(
+          this._string(ctx, 'history.change', { setting: name }),
+          undefined,
+          () => this._writeFieldValue(WriteFrames.CARD_OWNER, field.id, next, workspace),
+          `field:${field.id}`,
+        );
+      },
+    });
   }
 
   /**
@@ -18921,7 +18970,11 @@ export class CalendarCardProEditor extends LitElement {
     for (const key of Object.keys(next)) {
       if (!Helpers.hasOwn(before, key)) this._authoredRootKeys.add(key);
     }
-    const merged = { ...Config.DEFAULT_CONFIG, ...next } as Types.Config;
+    const merged = {
+      ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(next),
+      ...next,
+    } as Types.Config;
     const serialized = Value.toStoredConfig(merged, this._authoredRootKeys, next);
     const stored: Record<string, unknown> = {};
     for (const key of Object.keys(next)) {

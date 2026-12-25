@@ -173,6 +173,7 @@ const MONTH_ONLY = [
   'layout:month.cell_event_font_size',
   'layout:month.cell_time_font_size',
   'layout:month.min_day_width',
+  'layout:month.modes',
   'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
@@ -436,6 +437,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   month_separator_label: [true, false],
   lanes: [true, false],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
+  'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
   'entity.accent_color': [undefined, '#ff0000', 'home-assistant'],
   'entity.label_type': [undefined, 'none', 'text', 'icon', 'image'],
   'entity.label': [undefined, 'A', 'mdi:star', 'home-assistant', '/local/a.png', 'person.anna'],
@@ -1032,12 +1034,13 @@ describe('the universe', () => {
     // which are its profile's (DESIGN A28); Month never offered the Lane. Then every workspace
     // gained Full Size's Size (backlog item 891).
     // Every card scope gained the To-dos page's List Switcher (backlog item 904).
+    // Month gained the modes viewers can pick (backlog item 775).
     expect(sizes).toEqual({
       shared: { card: 184, calendar: 39 },
       list: { card: 215, calendar: 40 },
       column: { card: 206, calendar: 39 },
       grid: { card: 203, calendar: 38 },
-      month: { card: 149, calendar: 33 },
+      month: { card: 150, calendar: 33 },
     });
   });
 

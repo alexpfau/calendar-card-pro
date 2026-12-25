@@ -2831,6 +2831,12 @@ Columns too. Place a field by the rule above and let Month's split follow;
 `tests/editor-month-day-list.test.ts` holds Month's drawn order and every other scope's to the
 registry's.
 
+**Month's pages edit the line its modes share** (`layout-lines.ts` › `paged`). A line under a mode,
+`month.day_list.event_gap`, decides in that mode alone, so a field never shows its value as its own
+nor writes over it: it stands under the field with a Remove of its own (`_modeNotes`), and in Stored
+Settings under Month (`audit.ts` › `monthModeLines`). Only what a single mode reads, Weeks' count and
+the narrow month's two heights, is that mode's on the page.
+
 **Month's pages name what Month draws with four terms, and only these:** the **Wide Month** and
 the **Narrow Month**, its two forms; the **Day List** under or beside the narrow weeks; and the **Day Panel**
 "+N more" opens in either form. They are glossary terms in `scripts/editor-glossary.mjs`, so write a

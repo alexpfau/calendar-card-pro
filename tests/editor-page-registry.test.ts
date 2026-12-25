@@ -164,7 +164,12 @@ const APPROVED_MAP: ReadonlyArray<
     'Which Events',
     'Modes',
     '',
-    ['layout:month.start E M', 'layout:month.weeks A M', 'layout:month.scroll A M'],
+    [
+      'layout:month.start E M',
+      'layout:month.modes A M',
+      'layout:month.weeks A M',
+      'layout:month.scroll A M',
+    ],
   ],
   // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
   ['Which Events', 'Date Range', '', ['content:days_to_show E SLCG']],
@@ -856,8 +861,9 @@ describe('the page registry places every built field exactly once', () => {
     // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
     // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
     // Then Full Size's Size (backlog item 891), and the List Switcher (904).
-    expect(BUILT.size).toBe(311);
-    expect(PLACED).toHaveLength(311);
+    // Then the modes of Month viewers can pick (backlog item 775).
+    expect(BUILT.size).toBe(312);
+    expect(PLACED).toHaveLength(312);
   });
 
   it('has no field built but unplaced', () => {

@@ -263,6 +263,19 @@ function startOf(own: Raw, drawn: Raw): string | undefined {
   return START_OF[opens as 'weeks' | 'day_list'];
 }
 
+/**
+ * The modes of Month viewers can pick, as its page shows them: those a surface's `modes` leaves,
+ * the one it opens in among them.
+ *
+ * @param own - The surface
+ * @param drawn - What it draws: itself, or full size composed
+ * @returns The modes in the page's words and the menu's order, or undefined where it names none
+ */
+function pickableOf(own: Raw, drawn: Raw): string[] | undefined {
+  if (listOf(at(own, ['month', 'modes'])) === undefined) return undefined;
+  return layoutModes(drawn, 'month').offered.map((mode) => START_OF[mode as keyof typeof START_OF]);
+}
+
 //-----------------------------------------------------------------------------
 // WHAT OPENS & WHAT IS OFFERED
 //-----------------------------------------------------------------------------
@@ -372,6 +385,8 @@ function surfaceToViews(from: Raw, surface: Surface, overlay: Raw, mixed: boolea
     const own: Block = Object.fromEntries(lines.map(([key, path]) => [key, at(surface.own, path)]));
     const start = view === 'month' ? startOf(surface.own, surface.drawn) : undefined;
     if (start !== undefined) own.start = start;
+    const modes = view === 'month' ? pickableOf(surface.own, surface.drawn) : undefined;
+    if (modes !== undefined) own.modes = modes;
     if (Object.keys(own).length > 0) views[OLD_BLOCKS[view].key] = own;
   }
   const opens = viewOfSurface(surface);
@@ -423,6 +438,31 @@ function alsoOffering(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, mode
   return modes === undefined || modes.includes(mode)
     ? { ...own }
     : withLine(own, [layout, 'modes'], [...modes, mode]);
+}
+
+/**
+ * Month's `modes` with those its page checks, in the author's order. The mode it opens in is always
+ * among them and stays the one it opens in; every mode is what nothing written offers.
+ */
+function picking(own: Raw, drawnBy: (own: Raw) => Raw, wanted: unknown): Block {
+  const unwritten = withLine(own, ['month', 'modes'], undefined);
+  if (listOf(wanted) === undefined) return unwritten;
+  const all = modesOf('month');
+  const { opens } = layoutModes(drawnBy(own), 'month');
+  const isPicked = (mode: Mode) =>
+    mode === opens || listOf(wanted)!.includes(START_OF[mode as keyof typeof START_OF]);
+  const before = listOf(at(drawnBy(own), ['month', 'modes'])) ?? all;
+  const isMode = (mode: unknown): mode is Mode => all.includes(mode as Mode);
+  const modes = [
+    ...before.filter((mode) => !isMode(mode) || isPicked(mode)),
+    ...all.filter((mode) => isPicked(mode) && !before.includes(mode)),
+  ];
+  const every = all.every(isPicked) && at(drawnBy(unwritten), ['month', 'modes']) === undefined;
+  const out = every ? unwritten : withLine(own, ['month', 'modes'], modes);
+  // A list that left out the mode Month opens in by default said where it opens; it goes on there.
+  return layoutModes(drawnBy(out), 'month').opens === opens
+    ? out
+    : withLine(out, ['month', 'mode'], opens);
 }
 
 /** Takes Agenda's mode and modes to where the mode opens and is offered. */
@@ -525,7 +565,7 @@ function linesOf(
     const places = ownLines(held, before.drawn, view);
     const lines = block(working[OLD_BLOCKS[view].key]);
     for (const key of new Set([...places.keys(), ...Object.keys(lines)])) {
-      if (view === 'month' && key === 'start') continue;
+      if (view === 'month' && (key === 'start' || key === 'modes')) continue;
       const path = places.get(key);
       const value = hasOwn(lines, key) ? lines[key] : undefined;
       if (path !== undefined && value !== undefined && same(value, at(held, path))) continue;
@@ -535,7 +575,10 @@ function linesOf(
       own = withLine(own, path ?? home, value);
     }
   }
-  const start = block(working.month).start;
+  const { start, modes: picked } = block(working.month);
+  if (!same(picked ?? null, pickableOf(held, before.drawn) ?? null)) {
+    own = picking(own, drawnBy, picked);
+  }
   if (start !== startOf(held, before.drawn)) {
     const mode =
       modesOf('month').find((each) => START_OF[each as keyof typeof START_OF] === start) ??
@@ -810,6 +853,7 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
   const lines = view === 'month' ? sharedMonth(layoutsOf(config)) : layoutsOf(config);
   const { layout } = OLD_BLOCKS[view].place;
   if (path[0] === 'start') return [layoutModes(lines, layout).opens];
+  if (path[0] === 'modes') return [layoutModes(lines, layout).offered];
   // The count of weeks is Weeks' alone.
   const modes = path[0] === 'weeks' ? (['weeks'] as const) : modesOf(layout);
   return modes.map((mode) => {
@@ -949,8 +993,9 @@ export function otherLines(surface: Raw, card?: Raw): Array<{ path: Path; value:
       [...ownLines(held, drawnFrom, view).values()].map((path) => path.join('.')),
     ),
   );
-  // The starting layout, the switcher's list and Month's start speak for these.
+  // The starting layout, the switcher's list and Month's modes speak for these.
   if (startOf(held, drawnFrom) !== undefined) shown.add('month.mode');
+  if (pickableOf(held, drawnFrom) !== undefined) shown.add('month.modes');
   for (const each of ['agenda.modes', 'view', 'views']) shown.add(each);
   if (viewOfSurface({ own: held, drawn: drawnFrom, full: card !== undefined }) === 'column') {
     shown.add('agenda.mode');

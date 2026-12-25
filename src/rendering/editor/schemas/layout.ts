@@ -2,7 +2,7 @@
  * Layout schema rows.
  */
 
-import { blockScope, bool, color, select, text } from './common';
+import { blockScope, bool, color, multiSelect, select, text } from './common';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS } from '../../../config/v8/layouts';
@@ -205,6 +205,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
         selector: { number: { min: 1, step: 1, mode: 'box', unit_of_measurement: 'px' } },
       },
       select(language, 'start', ['month', 'week', 'day_list'], `${blockKey}.start`),
+      multiSelect(language, 'modes', ViewConfig.MONTH_DEFAULTS.modes, `${blockKey}.start`),
       // Weeks Shown and the list's scrolling in every mode: a viewer can pick another than it opens in,
       // and a card too low for its month draws the Day List.
       {

@@ -532,10 +532,16 @@ describe('what a story does with a card written by hand', () => {
     view: 'time_grid',
     agenda: { event_gap: '9px', modes: ['summary'], summary: { lines: 2 }, list: { tomorrow: 1 } },
     time_grid: { mode: 'day', lanes_switch: false, hour_height: '66px', day: { slot_minutes: 30 } },
-    month: { scroll: 'on', weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
+    month: {
+      mode: 'weeks',
+      scroll: 'on',
+      weeks: { event_gap: '1px', scroll: 'off' },
+      day_list: { event_gap: '2px', scroll: 'on', narrow_scroll: 'off' },
+    },
     year: { max_rows: 4 },
     overlay: {
       external_tool: { on: true },
+      month: { day_list: { scroll: 'auto', event_gap: '3px' } },
       event_font_size: '20px',
       year: { max_rows: 3 },
       agenda: { summary: { lines: 5 } },
@@ -552,17 +558,23 @@ describe('what a story does with a card written by hand', () => {
     expect(Profiles.toNested(built)).toMatchObject({
       agenda: { summary: { lines: 2 }, list: { tomorrow: 1 } },
       time_grid: { lanes_switch: false },
-      month: { weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
       year: { max_rows: 4 },
       overlay: {
+        month: { day_list: { scroll: 'auto', event_gap: '3px' } },
         external_tool: { on: true },
         year: { max_rows: 3 },
         agenda: { summary: { lines: 5 } },
       },
     });
+    // What Month's modes have for themselves stays; the line they share is its page's to set.
+    expect(Profiles.toNested(built).month).toEqual({
+      weeks: card.month.weeks,
+      day_list: card.month.day_list,
+    });
     expect(listed).toEqual(
       expect.arrayContaining([
         'view',
+        'month.mode',
         'agenda.event_gap',
         'time_grid.mode',
         'time_grid.hour_height',

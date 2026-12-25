@@ -114,6 +114,7 @@ export function viewBlock(
   if (view === 'month') {
     for (const key of NARROW_CARD_KEYS) take(key, { layout: 'month', mode: 'day_list' });
     delete block.start;
+    delete block.modes;
     delete block.weeks;
     if (place.mode === 'weeks') block.start = 'week';
     if (place.mode === 'day_list') block.start = 'day_list';

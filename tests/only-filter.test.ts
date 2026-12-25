@@ -112,7 +112,7 @@ async function titles(card: Card) {
   await press(card, '[data-view="todos"]');
   await press(card, '.todo-rail [data-at="all"]');
   const seen = drawn(card);
-  await press(card, '[data-view="list"]');
+  await press(card, '[data-view="agenda"]');
   return seen;
 }
 
@@ -655,7 +655,7 @@ describe('one Only table on every surface (DESIGN A4)', () => {
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-rail [data-at="all"]');
     const view = drawn(card).sort();
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     return { days, sidebar, view };
   }
 

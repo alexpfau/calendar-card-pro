@@ -44,11 +44,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.full_size.aliases':
     'overlay, open full size, fullscreen, full screen, expand, enlarge, maximize, popup',
   'page.full_size.note':
-    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else.',
+    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else.',
   // Month's Event Appearance page: where its marks say a setting acts, in the four names Month's
   // pages use for what it draws (Wide Month, Narrow Month, Day List, Day Panel).
   'page.month_rows.note':
-    'A mark under a setting says where Month draws it: Wide Month in the wide form’s days only; Day List & Day Panel in the Narrow Month’s list and in what “+N more” opens in either form. Unmarked settings act in both forms.',
+    'A mark under a setting says where Month draws it: Wide Month in the wide form’s days only; Day List & Day Panel in the Day List and in what “+N more” opens in either form. Unmarked settings act in both forms.',
   // Month's Weather page: the forecast is drawn beside a day's events, never in the weeks.
   'page.month_weather.note':
     'Month draws the forecast beside each event in the Day List and the Day Panel, never in its weeks.',
@@ -223,7 +223,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.page_note': "This layout's own settings. Opening them changes nothing on the card.",
   // Under it on Month's page: the four names Month's pages use for what it draws.
   'layouts.month_note':
-    'Month draws one of two forms, chosen by the card’s width. The Wide Month shows events in its days; the Narrow Month shows a dot per event and the chosen day’s Day List under its weeks. “+N more” opens the Day Panel in both.',
+    'Full Month and Weeks draw one of two forms, chosen by the card’s width and height. The Wide Month shows events in its days; the Narrow Month shows a dot per event and the chosen day’s Day List under its weeks. The Day List mode is the small month at every width, with the list beside it on a wide card that is tall enough. “+N more” opens the Day Panel.',
   // A topic page under a layout: the jump to the same topic in another layout, and the walk on.
   'layouts.also_for': 'Also for:',
   'layouts.continue_with': 'Continue with',
@@ -1699,7 +1699,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Times in the Wide Month’s days. Time Font Size sets the Day List and the Day Panel.',
   'month.min_day_width': 'Minimum Day Width',
   'month.min_day_width.helper':
-    'Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
+    'For Full Month and Weeks. Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
   // The mode Month opens in, named as the card's own menu names each.
   'month.start': 'Opens In',
   // The words of the request that asked for it: the next weeks rather than a month.
@@ -1710,6 +1710,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.start.option.month.label': 'Full Month',
   'month.start.option.week.label': 'Weeks',
   'month.start.option.day_list.label': 'Day List',
+  'month.modes': 'Viewers Can Pick',
+  'month.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'month.modes.helper':
+    'What the button beside the date offers. With only the mode Month opens in, that button goes.',
   'month.weeks': 'Weeks Shown',
   'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
   'month.scroll': 'Scroll Through Dates',
@@ -2108,6 +2112,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   weekend_month_color: 'Weekend Month Color',
 
   heading_today: 'Today',
+  // On Month's page, whose small month marks two days with an ink of their own.
+  'heading_today.month_note':
+    'In a small month, the month’s name beside a 1st takes the ink of today’s date tile or of the selected day, not Today’s Month Color.',
   today_date_scale: "Today's Date Scale",
   'today_date_scale.helper': '1.25 is a quarter larger; 1 leaves it as it is.',
   today_date_font_weight: "Today's Font Weight",
@@ -2416,11 +2423,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Its sixth: back to the page before this one, as Home Assistant's own back arrow goes. Each
   // translation takes the word its language's back buttons carry.
   'card_action.option.back.label': 'Go Back',
-  // Home Assistant's action editor, as for an event: Add Event, the card action's label, then
-  // Home Assistant's own actions, which run with the tapped day filled in.
+  // Home Assistant's action editor, as for an event: the day's own two, Add Event, the card
+  // action's label, then Home Assistant's own actions, which run with the tapped day filled in.
+  // Open Day is the button at the Day Panel's end too (`openDay` in the card's strings).
+  // `card-tap` is the row's alone, never stored: with no line of its own a day takes the card's tap
+  // wherever that does something, and opens where it doesn't, as Toggle does nothing in Grid.
+  'card_action.option.card-tap.label': 'Same as Card Tap Action, Else Open Day',
+  'card_action.option.open-day.label': 'Open Day',
+  'card_action.option.day-panel.label': 'Open Day Panel',
   day_tap_action: 'Day Tap Action',
   'day_tap_action.helper':
-    'Add Event opens a new event when you tap an empty spot of a day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
+    'Open Day shows the tapped day by the hour, inside the card. Add Event opens a new event when you tap an empty spot of a day; its date still opens the day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
   // Home Assistant's action editor, as for the card's two. `details` is the one action only an
   // event takes, labeled as the dropdown's other card actions are; "Show Event Details" is the
   // wording the event's own two-choice dropdown carried before, in every language.

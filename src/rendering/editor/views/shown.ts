@@ -108,16 +108,18 @@ export function fieldLine(line: FieldLine): TemplateResult | typeof nothing {
   return html`<div class="field-line">
     <div class="field-line-body">
       ${facts.length > 0 || inFacts ? factLine(facts, inFacts ? line.actions : []) : nothing}
-      ${line.notes.map(
-        (note) =>
-          html`<p class="field-note">
-            <span>${note.text}</span>
-          </p>`,
-      )}
-      ${modes.map(
-        ({ text, remove }) =>
-          html`<p class="field-note"><span>${text}</span>${lineButton(remove)}</p>`,
-      )}
+      ${[
+        ...line.notes.map(
+          (note) =>
+            html`<p class="field-note">
+              <span>${note.text}</span>
+            </p>`,
+        ),
+        ...modes.map(
+          ({ text, remove }) =>
+            html`<p class="field-note"><span>${text}</span>${lineButton(remove)}</p>`,
+        ),
+      ]}
       ${
         line.calendars
           ? html`<p class="field-note">

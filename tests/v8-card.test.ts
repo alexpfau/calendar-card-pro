@@ -51,6 +51,9 @@ interface CardUnderTest extends HTMLElement {
 const create = () => document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 /** What one configuration resolves to, as text: its own objects aside. */
 const text = (value: unknown) => JSON.stringify(value);
+/** The configuration as a card has read it, before what its mode menu adds. */
+const readBy = (card: CardUnderTest) =>
+  (card as unknown as { _modes: { _card: Types.Config } })._modes._card;
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -72,7 +75,7 @@ describe('the card reads what the comparison with v7.3 judged', () => {
       const judged = configure(toRuntime(upgraded));
       const card = create();
       card.setConfig(raw);
-      expect([raw, text(card.config)]).toEqual([raw, text(judged.merged)]);
+      expect([raw, text(readBy(card))]).toEqual([raw, text(judged.merged)]);
 
       let params: OverlayParams | undefined;
       card.addEventListener('show-dialog', (event) => {
@@ -90,7 +93,7 @@ describe('the card reads what the comparison with v7.3 judged', () => {
       full.setConfig(params!.config as Raw);
       const frame = params!.todos ? { todos: params!.todos } : {};
       const wanted = configure(toRuntime(composed), frame as never);
-      expect([raw, text(full.config)]).toEqual([raw, text(wanted.merged)]);
+      expect([raw, text(readBy(full))]).toEqual([raw, text(wanted.merged)]);
     }
   });
 });

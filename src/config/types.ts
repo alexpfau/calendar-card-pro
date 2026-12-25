@@ -98,6 +98,24 @@ export interface Config {
     readonly dayLine: Readonly<Record<'list' | 'column', boolean>>;
     readonly scale: number;
   };
+  /**
+   * Set by the card, never written: how many of Grid's lanes the calendar filter leaves, which take
+   * room in each day (`ViewConfig.laneFit`). Absent where Grid draws no lanes.
+   */
+  readonly _gridLanes?: number;
+  /**
+   * Set by the card for what its mode menu adds, never written (`config/v8/shown.ts`): the views a
+   * pick there can reach beyond the switcher's, the days and weeks to load for them, and the most
+   * days a view draws at once, whatever fits.
+   */
+  readonly _shown?: {
+    readonly reach?: ReadonlyArray<EffectiveView>;
+    readonly days?: number;
+    readonly weeks?: number;
+    /** Whether whole months are loaded beside the weeks. */
+    readonly wholeMonth?: boolean;
+    readonly atMost?: Readonly<Partial<Record<EffectiveView, number>>>;
+  };
   event_type: EventType;
   language?: string;
 
@@ -1045,6 +1063,9 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
    * list at every width.
    */
   start?: MonthStart;
+
+  /** The editor's: the modes viewers can pick (`month → modes`), which the card reads itself. */
+  modes?: ReadonlyArray<string>;
 
   /** Whether the Day List beside the small month runs through every day (`monthScroll`). */
   scroll?: 'auto' | 'on' | 'off';
@@ -2705,9 +2726,9 @@ export interface Translations {
    * "{duration} kvar") or the event as the subject ("termina en {duration}").
    */
   timeLeft: string;
-  /** The header toolbar's view switcher, one name per view. */
+  /** The header toolbar's view switcher, one name per layout; `viewList` names Agenda's List. */
+  viewAgenda: string;
   viewList: string;
-  viewColumns: string;
   viewGrid: string;
   viewMonth: string;
   /**
@@ -2725,6 +2746,54 @@ export interface Translations {
    * "Layout: {view}", "Layout: Month".
    */
   layoutCurrent: string;
+  /**
+   * The modes a layout is drawn in, on the button beside the date and in its menu
+   * (`config/v8/modes.ts`), where a phone's heading row has room for a short word alone.
+   */
+  modeDayCards: string;
+  modeDay: string;
+  /** Grid's mode for more than one day, said before the number: "Several Days, 5 Days". */
+  modeSeveral: string;
+  /**
+   * The same with its number, a form per plural category the language needs from 1 to 31, by its
+   * CLDR name: `one=1 Day|other={count} Days` (`intl-locales.ts` › `countedText`).
+   */
+  modeDays: string;
+  modeFullMonth: string;
+  modeWeeks: string;
+  /** Weeks with their number, 1 to 6, written as {@link modeDays}. */
+  modeWeekCount: string;
+  /** Month's small month with a day's list. */
+  modeDayList: string;
+  /** What each mode shows, in a line under its name. */
+  lineList: string;
+  lineDayCards: string;
+  lineDay: string;
+  lineDays: string;
+  /** Under several days where the card has room for one. */
+  lineOneDay: string;
+  lineFullMonth: string;
+  lineWeeks: string;
+  lineDayList: string;
+  /** The menu's switch for a lane per person. */
+  lanes: string;
+  /** Before the number of days in the menu, and the button that goes back to the author's. */
+  days: string;
+  auto: string;
+  /** The same written out, for assistive technology: "Days, 5, Automatic". */
+  automatic: string;
+  fewerDays: string;
+  moreDays: string;
+  fewerWeeks: string;
+  moreWeeks: string;
+  /** Under a number the card has no room for: "7 where there is room". */
+  whereRoom: string;
+  /** The menu's last line, naming the modes left out at this width, `{modes}` joined by commas. */
+  widerCard: string;
+  /** The same for a mode the card is too low for. */
+  tallerCard: string;
+  /** The button's name for assistive technology: "Mode: Day Cards". */
+  modeNow: string;
   /**
    * The name and tooltip of the toolbar's button that opens the card full size
    * (`toolbar.overlay`), and of a button of the configuration's own that does with no name of its

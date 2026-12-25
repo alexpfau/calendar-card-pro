@@ -70,6 +70,7 @@ describe('the month block', () => {
       'narrow_card_max_height',
       'min_day_width',
       'start',
+      'modes',
       'weeks',
       'scroll',
       'weekend_background_color',
@@ -84,6 +85,8 @@ describe('the month block', () => {
       // A calendar month, in the six weeks that hold any month; `weeks` is read only under
       // `start: week`.
       start: 'month',
+      // Viewers can pick every mode.
+      modes: ['month', 'week', 'day_list'],
       weeks: 6,
       // The Day List beside its weeks runs through every day where the card is tall enough.
       scroll: 'auto',

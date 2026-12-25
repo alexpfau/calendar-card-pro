@@ -142,7 +142,7 @@ export interface TimeGridBlock extends TimeGridDayBlock, Modes<'time_grid'> {
 
 /** The options of Month that have a place of their own in v8, or that not every mode reads. */
 type MonthMovedKeys =
-  'start' | 'weeks' | 'scroll' | 'narrow_card_height' | 'narrow_card_max_height';
+  'start' | 'modes' | 'weeks' | 'scroll' | 'narrow_card_height' | 'narrow_card_max_height';
 
 /** `month.full_month`, and what Month's modes share. */
 export type MonthModeBlock = Omit<Types.MonthOverrides, MonthMovedKeys>;

@@ -448,6 +448,7 @@ export const MONTH_ONLY_KEYS = [
   'narrow_card_max_height',
   'min_day_width',
   'start',
+  'modes',
   'weeks',
   'scroll',
   'weekend_background_color',
@@ -1376,6 +1377,7 @@ export const MONTH_DAYS = MONTH_ROWS * 7;
 export const MONTH_DEFAULTS = {
   min_day_width: 80,
   start: 'month',
+  modes: ['month', 'week', 'day_list'],
   weeks: MONTH_ROWS,
   scroll: 'auto',
   weekend_background_color: TIME_GRID_DEFAULTS.weekend_background_color,
@@ -1389,8 +1391,8 @@ export const MONTH_DEFAULTS = {
  */
 type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
   ? Types.MonthStart
-  : K extends 'scroll'
-    ? NonNullable<Types.MonthOverrides['scroll']>
+  : K extends 'scroll' | 'modes'
+    ? NonNullable<Types.MonthOverrides[K]>
     : (typeof MONTH_DEFAULTS)[K] extends number
       ? number
       : string;
@@ -1402,7 +1404,8 @@ type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
  * length accepts a bare number from YAML or the editor's text field and gains `px`, for the
  * reason {@link normalizeColumnValue} gives. The card's height and cap take `auto` and `none` as
  * well, and fold anything else that is not a length to them. `min_day_width` is a width above
- * zero. `start` is `week`, `day_list` or `month`, anything else `month`; `scroll` `on`, `off` or
+ * zero. `start` is `week`, `day_list` or `month`, anything else `month`; `modes` those of the three
+ * it names, every one where it is no list; `scroll` `on`, `off` or
  * `auto`, anything else `auto`; `weeks` a whole number from 1 to 6,
  * rounded and held there, and anything that is no number 6. The two tints take any string, as
  * Grid's do ({@link normalizeTimeGridValue}), and the two cell sizes any font size the card's own
@@ -1415,7 +1418,12 @@ type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
 export function normalizeMonthValue(
   key: keyof typeof MONTH_DEFAULTS,
   value: unknown,
-): string | number {
+): string | number | ReadonlyArray<string> {
+  if (key === 'modes') {
+    const all = MONTH_DEFAULTS.modes;
+    return Array.isArray(value) ? all.filter((mode) => (value as unknown[]).includes(mode)) : all;
+  }
+
   const fallback = MONTH_DEFAULTS[key];
 
   if (key === 'start') {
@@ -2324,7 +2332,9 @@ export interface ViewBlock {
   readonly onlyKeys: ReadonlyArray<string>;
 
   /** Defaults for `onlyKeys`, which have no top-level default to fall back to. */
-  readonly onlyDefaults: Readonly<Record<string, string | number | boolean>>;
+  readonly onlyDefaults: Readonly<
+    Record<string, string | number | boolean | ReadonlyArray<string>>
+  >;
 
   /** Options whose shipped default differs in this view. */
   readonly defaultOverrides: Readonly<Record<string, unknown>>;
@@ -3776,7 +3786,7 @@ function dayColumnGutterPx(config: Types.Config, view: Types.EffectiveView): num
 }
 
 // Normalizes a view's `days_to_show` to a usable column count.
-function configuredDays(config: Types.Config, view: Types.EffectiveView): number {
+export function configuredDays(config: Types.Config, view: Types.EffectiveView): number {
   return Math.max(1, Math.floor(resolveViewOption(config, 'days_to_show', view)));
 }
 
@@ -3838,10 +3848,11 @@ export function asksForLanes(config: Types.Config, view?: Types.EffectiveView): 
  * The lanes a layout lays its days out in, and the narrowest each may be: none where it draws
  * none.
  *
- * Counted from the configuration's own `entities`, so the count is the lanes the card can draw
- * rather than those the calendar filter shows now, and pressing a chip never refits the card. The
- * card hands its fits a configuration whose `entities` are only those its visibility conditions
- * show this viewer, so a lane hidden from someone takes no room on their card.
+ * Counted from the configuration's own `entities`. The card hands its fits a configuration whose
+ * `entities` are only those its visibility conditions show this viewer, so a lane hidden from
+ * someone takes no room on their card, and which says how many of Grid's the calendar filter leaves
+ * (`_gridLanes`), so hiding someone there brings days back. List and Columns, whose days take no
+ * less room without a lane, count every one, and a press on a chip never refits them.
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - The layout fitted
@@ -3857,8 +3868,9 @@ export function laneFit(
   if (!asksForLanes(config, view)) return null;
 
   const effective = resolveEffectiveConfig(config, view);
-  const count = Lanes.laneUniverse(effective, view).length;
-  if (count === 0) return null;
+  const every = Lanes.laneUniverse(effective, view).length;
+  if (every === 0) return null;
+  const count = view === 'grid' ? Math.min(every, config._gridLanes ?? every) : every;
   // List leaves the gutter and any extra room for a to-do's ring outside `min_lane_width`.
   const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
   return { count, width: effective.min_lane_width + room };
@@ -4174,14 +4186,15 @@ export function narrowFit(
 
 /**
  * The day count a side-by-side layout draws at most: its `days_to_show`, as a whole number of at
- * least one. What When Too Narrow's "Show a list" writes as the floor.
+ * least one, or fewer where a viewer asked for fewer (`config/v8/shown.ts`). What When Too Narrow's
+ * "Show a list" writes as the floor.
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - The layout
  * @returns Its day count
  */
 export function layoutDays(config: Types.Config, view: Types.EffectiveView): number {
-  return configuredDays(config, view);
+  return Math.min(configuredDays(config, view), config._shown?.atMost?.[view] ?? Infinity);
 }
 
 //-----------------------------------------------------------------------------
@@ -4194,7 +4207,8 @@ export function layoutDays(config: Types.Config, view: Types.EffectiveView): num
  * While the toolbar's view switcher is drawn, the layouts it offers (`switcherOffers`): `view`
  * and those `view_switcher_layouts` names, in `VIEWS` order. Otherwise `view`. Either way, plus
  * list when one of them falls back to it for lack of room — that fallback draws list's own
- * options, `days_to_show` included, so list's count has to be loaded too.
+ * options, `days_to_show` included, so list's count has to be loaded too. And the views the mode
+ * menu reaches beyond those (`config/v8/shown.ts`).
  *
  * 🚨 The switcher counts only when the toolbar is shown, which `switcherOffers` sees to. The
  * shipped toolbar has `view_switcher: true` and `show: false`, so reading the switcher flag alone
@@ -4208,7 +4222,9 @@ export function layoutDays(config: Types.Config, view: Types.EffectiveView): num
  */
 export function reachableViews(config: Types.Config): ReadonlyArray<Types.EffectiveView> {
   const offered = switcherOffers(config);
-  const shown = offered.length > 0 ? offered : [config.view];
+  const beside = config._shown?.reach ?? [];
+  const switched = offered.length > 0 ? offered : [config.view];
+  const shown = [...switched, ...beside.filter((view) => !switched.includes(view))];
   const fallsBack = shown.some(
     (candidate) =>
       VIEWS_WITH_WIDTH_FALLBACK.has(candidate) &&
@@ -4234,7 +4250,10 @@ export function reachableViews(config: Types.Config): ReadonlyArray<Types.Effect
 export function loadedDaysToShow(config: Types.Config): number {
   const counted = reachableViews(config).filter((view) => view !== 'month');
   if (counted.length === 0) return config.days_to_show;
-  return Math.max(...counted.map((view) => resolveViewOption(config, 'days_to_show', view)));
+  return Math.max(
+    ...counted.map((view) => resolveViewOption(config, 'days_to_show', view)),
+    config._shown?.days ?? 0,
+  );
 }
 
 /**
@@ -4455,15 +4474,22 @@ export function loadConfig(
   }
 
   const window = getTimeWindow(days, config.start_date, firstDayOfWeek, now);
-  const rows = monthPageRowsStart(
-    home ? monthHomeDay(window.start, monthOpensToday(config.start_date), now) : window.start,
-    config,
-    firstDayOfWeek,
-  );
+  const day = home
+    ? monthHomeDay(window.start, monthOpensToday(config.start_date), now)
+    : window.start;
   const others = views.some((view) => view !== 'month');
-  const pageDays = monthPageDays(config);
-
-  const rowsEnd = addDays(rows, pageDays);
+  // Weeks a viewer can count, or switch to whole months, load as far as any of that reaches.
+  const { weeks: countable, wholeMonth } = config._shown ?? {};
+  const pageDays = countable === undefined ? monthPageDays(config) : countable * 7;
+  const weekRows =
+    countable === undefined
+      ? monthPageRowsStart(day, config, firstDayOfWeek)
+      : monthRowsStart(day, firstDayOfWeek);
+  const monthRows = wholeMonth ? monthHomeRowsStart(day, firstDayOfWeek) : weekRows;
+  const rows = getCalendarDayDiff(monthRows, weekRows) > 0 ? monthRows : weekRows;
+  const weeksEnd = addDays(weekRows, pageDays);
+  const monthEnd = wholeMonth ? addDays(monthRows, MONTH_DAYS) : weeksEnd;
+  const rowsEnd = getCalendarDayDiff(weeksEnd, monthEnd) > 0 ? monthEnd : weeksEnd;
   const from = others && getCalendarDayDiff(window.start, rows) > 0 ? window.start : rows;
   const until = others && getCalendarDayDiff(rowsEnd, window.end) > 0 ? window.end : rowsEnd;
 
@@ -4473,7 +4499,12 @@ export function loadConfig(
     days_to_show: getCalendarDayDiff(from, until),
   };
   if (home) {
-    const weeks = monthStartsAtWeek(config) ? `_weeks${monthWeekRows(config)}` : '';
+    const weeks =
+      countable !== undefined
+        ? `_weeks${countable}${wholeMonth ? '+month' : ''}`
+        : monthStartsAtWeek(config)
+          ? `_weeks${monthWeekRows(config)}`
+          : '';
     loadIdentities.set(load, {
       startDate: config.start_date,
       days: others ? days : pageDays,
@@ -4566,7 +4597,7 @@ function fitColumns(config: Types.Config, widthPx: number, view: Types.Effective
     (widthPx - COLUMN_CARD_PADDING_PX + gutter - viewOverhead) / unit + 1e-9,
   );
 
-  return Math.max(0, Math.min(configuredDays(config, view), fitted));
+  return Math.max(0, Math.min(layoutDays(config, view), fitted));
 }
 
 // Clamped half-band so adjacent column-count thresholds cannot overlap.
@@ -4603,7 +4634,7 @@ export function resolveColumnFit(
   measuredWidthPx: number | null,
   previous: ColumnFit | null,
 ): ColumnFit {
-  const days = configuredDays(config, requestedView);
+  const days = layoutDays(config, requestedView);
 
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(requestedView)) {
     return { view: requestedView, columns: 0 };
@@ -4676,7 +4707,7 @@ export function columnFitCrams(
   if (measuredWidthPx === null || measuredWidthPx <= 0) return false;
   if (resolveMinDaysFallback(config, view) !== 'cramp') return false;
 
-  const floor = Math.min(resolveMinDaysToShow(config, view), configuredDays(config, view));
+  const floor = Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view));
   return fittedColumns(view, config, measuredWidthPx, current) < floor;
 }
 
@@ -4713,7 +4744,7 @@ export function resolveColumnFitIfPicked(
 
   return resolveColumnFit(view, config, measuredWidthPx, {
     view,
-    columns: configuredDays(config, view),
+    columns: layoutDays(config, view),
   });
 }
 

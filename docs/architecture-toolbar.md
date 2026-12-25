@@ -116,7 +116,7 @@ the configuration.
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
-- **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `_chooseView`): a
+- **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `SwitcherController.chooseLayout`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
   among themselves on the same days. Month opens that day's month with the day selected and as
@@ -135,6 +135,12 @@ the configuration.
 
 ## 🔀 View Switcher
 
+The switcher (`rendering/switcher-controller.ts`) offers layouts, and To-do beside them: Agenda, Grid
+and Month, each a `View` of `config/v8/types.ts`. List and Columns are two modes of Agenda, so
+`LAYOUT_OF` (`config/v8/modes.ts`) maps the views to entries, and a press on an entry draws the mode
+this device last had it in. Which view that is, and everything about modes, is
+[the mode menu's](#mode-menu).
+
 There are three views at once: the configured `view`, the requested view (`requestedView`, the
 device's choice, else `view`) and the effective view the width fit makes of it (`_effectiveView`).
 
@@ -151,10 +157,10 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   configuration in v8's shape (`choice-carry.ts` › `keyOf`), so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
   never deleted on edit, since no card learns which configuration it replaced.
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
-  layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and List
+  layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and Agenda
   is marked, so the bar never says one layout over another (backlog item 663). The pick is held
   (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
-  always has the way back from Month. Where List is not offered, the pick stays marked, as nothing
+  always has the way back from Month. Where Agenda is not offered, the pick stays marked, as nothing
   else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
 - **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
   stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
@@ -182,6 +188,54 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   it (`_handFocusAcrossSwitcher`).
 - **While editing**, the switcher shows `view` and ignores presses, and a width measured then never
   overwrites the dashboard's fit.
+
+## 🗓️ Mode Menu
+
+How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen beside the date
+(backlog item 763).
+
+- **One table.** `config/v8/modes.ts` › `MODES` has a row per mode: its layout, its name and line,
+  how it is counted and within what limits, and its pictogram, with lanes too. **A new mode joins by a row there**, its strings, and its view in
+  `layouts.ts`; the menu, the button, the count, what is kept and what is loaded follow. A mode
+  without a row is read and kept, and offered to nobody.
+- **Picks are configuration.** `config/v8/shown.ts` lays what a device picked over the author's
+  configuration in v8's shape, before `toRuntime` makes the views' blocks of it, so everything
+  downstream reads a card as if its author had written the pick. The card's `config` is that result
+  (`ModesController.settleShown`); the author's stays with the controller. A card nobody can pick
+  anything on gets its own object back.
+- **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
+  lacks, width or height, which the menu's last line names.
+- **What a configuration can't say** goes along as `_shown`: the views a pick can reach and the days
+  and weeks to load for them, so a pick fetches nothing, Weeks from a
+  whole month aside, and the most days a view draws at once.
+  Fewer days than the author's are the author's days with fewer in view, as on a narrow card, and
+  Day is one of them; more days are a longer `days_to_show`.
+- **Kept** in the switcher's record (`utils/view-choice.ts` › `picks`): a mode per layout, the number
+  asked for per mode, never the number drawn, and the lanes. A mode equal to the author's is not
+  kept. Full Size has a record of its own (`fullSizeKey`). While the card is edited picks go to the
+  preview's own set, which is kept nowhere.
+- **`narrow`** starts a card narrower than its `below` elsewhere, once, at the first width measured
+  (`decideStart`). A device's own pick wins, and is then kept even where it is the author's view.
+- **The first frame** already names the right mode: a card with a toolbar takes its first width before
+  it draws, or as a hidden one is shown (`_drawsAtFirstWidth`), and the settled width after it. The
+  first earns no hysteresis. A card with `narrow` loads until its width has settled, since that says
+  which layout it starts in (`ModesController.startOpen`).
+- **More or fewer days** are loaded once, a moment after the last press
+  (`PagesController.loadPageSoon`), and as a whole: an event over the end of the days held would
+  otherwise be drawn as it was.
+- **Lanes and the filter.** Grid's days are fitted to the lanes the filter leaves
+  (`LanesController.gridLanesFitted`), counted anew once its menu closes, and at once after a chip.
+- **Over an opened day** (`opened-day.ts`) the switcher and the modes read the view behind it
+  (`_layoutHost`), and the menu holds Lanes alone. The day's name comes first there: without room for
+  both on one line the button goes.
+- **The row's width** is shared by `utils/heading-fit.ts`: the date takes its short month first, then
+  the button drops "· Lanes", then the date its year, and the mode's pictogram comes last; below that
+  the controls stand under the date. Every form is drawn once out of sight and measured
+  (`_syncMonthFit`).
+- **The menu** is one of the toolbar's (`menu.ts`), a `menu` of `menuitemradio` rows, a group with
+  Auto, fewer and more, and `menuitemcheckbox` switches. A press keeps it open unless it holds modes
+  alone, and an item at its end is `aria-disabled` and keeps focus. A press is announced once with
+  the new range (`sayRange`), inside the open menu as well, since a modal one silences the page.
 
 ## 🏷️ Calendar Filter
 
@@ -270,8 +324,8 @@ controller's.
 
 ## 📋 Menus
 
-The filter's menu, the start group's overflow menu and the collapsed switcher's menu of views are
-modal `<dialog>` elements run by one controller, `rendering/menu.ts`, each its own `MenuKind`. `showModal()` puts them in the top layer, past `ha-card`'s
+The filter's menu, the start group's overflow menu, the mode menu and the collapsed switcher's menu
+of layouts are modal `<dialog>` elements run by one controller, `rendering/menu.ts`, each its own `MenuKind`. `showModal()` puts them in the top layer, past `ha-card`'s
 `overflow: hidden`.
 
 - **Opening.** A menu grows out of its button's edge, under the button's middle, from

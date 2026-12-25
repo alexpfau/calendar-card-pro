@@ -42,11 +42,13 @@ month:
   mode: day_list
 ```
 
-| Option         | Type   | Default      | Description                                                                                                   |
-| -------------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------- |
-| `month → mode` | string | `full_month` | `full_month`: six weeks with their events in the days. `weeks`: the coming weeks. `day_list`: the small month |
+| Option          | Type   | Default      | Description                                                                                                   |
+| --------------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `month → mode`  | string | `full_month` | `full_month`: six weeks with their events in the days. `weeks`: the coming weeks. `day_list`: the small month |
+| `month → modes` | list   | every mode   | The modes viewers can pick. The one Month opens in is always offered                                          |
 
-In the visual editor it is **Opens In**, under **Modes** at the top of Month's Which Events.
+In the visual editor it is **Opens In**, under **Modes** at the top of Month's Which Events, with
+**Viewers Can Pick** under it for `modes`.
 
 - **Full Month** is the whole month in six rows, each day with its events.
 - **Weeks** draws the [coming weeks](#the-coming-weeks) the same way, four unless
@@ -54,6 +56,16 @@ In the visual editor it is **Opens In**, under **Modes** at the top of Month's W
 - **Day List** is a small month with a dot per event and a list of its days. On a wide card the
   list stands [beside the month](#the-list-beside-the-month); on a narrower one it holds the day
   you choose, under the weeks, as every [narrow month](#the-narrow-month) does.
+
+Viewers go from one to another with the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date, which each
+device remembers. `month → modes` offers them fewer, and a single mode takes the button away:
+
+```yaml
+month:
+  mode: weeks
+  modes: [weeks, day_list]
+```
 
 Full Month and Weeks need a [wide card](#the-narrow-month). On a narrower one, Full Month draws as
 the Day List, and Weeks as its weeks over the chosen day's list.

@@ -1,0 +1,1007 @@
+/**
+ * The mode menu beside the date, on the real card: what it offers at a width, what a press in it
+ * draws, loads and keeps, how a keyboard goes through it, and `narrow`'s start. The table behind it
+ * is `src/config/v8/modes.ts`; what picks make of a configuration is `tests/v8-shown.test.ts`.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { VIEW_CHOICE_BEFORE_V8, choiceKey, storeBeforeV8 } from './helpers/device-choice';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { MODES } from '../src/config/v8/modes';
+import type { OverlayFrame, OverlayParams } from '../src/rendering/overlay';
+import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  deprecation: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+type Raw = Record<string, unknown>;
+
+interface CardUnderTest extends HTMLElement {
+  setConfig(config: Raw): void;
+  hass: Types.Hass;
+  preview: boolean;
+  overlayFrame?: OverlayFrame;
+  readonly config: Types.Config;
+  readonly updateComplete: Promise<boolean>;
+  readonly effectiveView: Types.EffectiveView;
+  fitToWidth(width: number): void;
+  _columnCount: number;
+  _openOverlay(): void;
+}
+
+/** Wednesday, November 18, 2026, mid-morning; the unit project runs on UTC. */
+const NOW = new Date('2026-11-18T10:00:00Z');
+
+/** What the card asked for: each calendar's window. */
+let windows: string[] = [];
+
+function hass(language = 'en'): Types.Hass {
+  const person = (name: string) => ({
+    state: 'off',
+    attributes: { friendly_name: name, supported_features: 7 },
+  });
+  return {
+    states: {
+      'calendar.anna': person('Anna'),
+      'calendar.ben': person('Ben'),
+      'calendar.mia': person('Mia'),
+    },
+    language,
+    locale: { language, first_weekday: 'monday', time_format: '24' },
+    config: { country: 'DE' },
+    themes: { darkMode: false },
+    entities: {},
+    localize: (key: string) => key,
+    connection: {
+      subscribeMessage: vi.fn(() => Promise.reject({ code: 'unknown_command' })),
+      subscribeEvents: vi.fn().mockResolvedValue(() => {}),
+      sendMessagePromise: vi.fn(() => Promise.resolve({})),
+    },
+    callWS: vi.fn(() => Promise.resolve({})),
+    callService: vi.fn(),
+    callApi: vi.fn((_: string, path: string) => {
+      windows.push(decodeURIComponent(path.split('?')[1]));
+      return Promise.resolve([
+        {
+          summary: 'Standup',
+          start: { dateTime: '2026-11-18T09:00:00Z' },
+          end: { dateTime: '2026-11-18T09:15:00Z' },
+        },
+      ]);
+    }),
+  } as unknown as Types.Hass;
+}
+
+const PEOPLE = ['anna', 'ben', 'mia'].map((name) => ({
+  name: name[0].toUpperCase() + name.slice(1),
+  calendars: [`calendar.${name}`],
+}));
+
+const config = (extra: Raw = {}): Raw => ({
+  profiles: PEOPLE,
+  days_to_show: 7,
+  toolbar: { show: true },
+  ...extra,
+});
+
+const settle = async (card: CardUnderTest) => {
+  for (let round = 0; round < 5; round += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await card.updateComplete;
+  }
+};
+
+async function mount(
+  raw: Raw,
+  { width = 1000, preview = false, language = 'en', frame = undefined as unknown } = {},
+): Promise<CardUnderTest> {
+  const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+  if (frame) card.overlayFrame = frame as OverlayFrame;
+  card.setConfig(raw);
+  card.hass = hass(language);
+  if (preview) card.preview = true;
+  document.body.appendChild(card);
+  await settle(card);
+  card.fitToWidth(width);
+  await settle(card);
+  return card;
+}
+
+const find = <T extends HTMLElement>(card: CardUnderTest, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector);
+const button = (card: CardUnderTest) =>
+  find<HTMLButtonElement>(card, '.mode-button[aria-haspopup]');
+const label = (card: CardUnderTest) => button(card)?.textContent?.trim();
+const menu = (card: CardUnderTest) => find<HTMLDialogElement>(card, 'dialog.mode-menu')!;
+const rows = (card: CardUnderTest) =>
+  [...menu(card).querySelectorAll<HTMLElement>('[role=menuitemradio]')].map((row) => {
+    const line = row.querySelector('.mode-line')!.textContent!;
+    const text = row.querySelector('.layout-menu-label')!.textContent!.trim();
+    return {
+      mode: row.dataset.mode,
+      name: text.slice(0, -line.length).trim(),
+      line,
+      on: row.getAttribute('aria-checked') === 'true',
+    };
+  });
+const press = async (card: CardUnderTest, selector: string) => {
+  const target = find<HTMLElement>(card, selector);
+  if (!target) throw new Error(`Nothing to press at ${selector}`);
+  target.click();
+  await settle(card);
+};
+/** Past the moment after which the days a press asked for are loaded. */
+const loaded = async (card: CardUnderTest) => {
+  await new Promise((resolve) => setTimeout(resolve, Constants.TIMING.COUNT_LOAD_DELAY + 20));
+  await settle(card);
+};
+const open = (card: CardUnderTest) => press(card, '.mode-button[aria-haspopup]');
+const pick = (card: CardUnderTest, mode: string) => press(card, `[data-mode="${mode}"]`);
+const fewer = '.mode-step[aria-label="Fewer days"]';
+const more = '.mode-step[aria-label="More days"]';
+const entries = (card: CardUnderTest) =>
+  [...card.shadowRoot!.querySelectorAll('.view-switcher-segment')].map(
+    (one) => one.getAttribute('aria-label') ?? one.textContent!.trim(),
+  );
+/** The days in the heads of Day Cards or Grid. */
+const days = (card: CardUnderTest) => card._columnCount;
+const stored = (raw: Raw) =>
+  (
+    JSON.parse(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY) ?? '{}') as {
+      choices?: Record<string, { view?: string; mode?: string; picks?: Raw }>;
+    }
+  ).choices?.[choiceKey(raw)];
+
+beforeEach(() => {
+  windows = [];
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  localStorage.clear();
+  vi.useRealTimers();
+});
+
+describe('what there is to choose', () => {
+  it('names Agenda, Grid and Month, and Agenda’s modes in the menu', async () => {
+    const card = await mount(config());
+    expect(entries(card)).toEqual(['Agenda', 'Grid', 'Month']);
+    expect(label(card)).toBe('List');
+    expect(button(card)!.getAttribute('aria-label')).toBe('Mode: List');
+    expect(rows(card)).toEqual([
+      { mode: 'list', name: 'List', line: 'Events in order', on: true },
+      { mode: 'day_cards', name: 'Day Cards', line: 'A column per day', on: false },
+    ]);
+    expect(find(card, '.mode-count')).toBeNull();
+    expect(find(card, '.mode-switch')).toBeNull();
+  });
+
+  it('names the day a press on Day opens, and the number of days drawn', async () => {
+    const card = await mount(config({ view: 'grid' }));
+    expect(label(card)).toBe('7 Days');
+    expect(button(card)!.getAttribute('aria-label')).toBe('Mode: Several Days, 7 Days');
+    expect(rows(card)).toEqual([
+      { mode: 'day', name: 'Day · Today', line: 'One day, hour by hour', on: false },
+      { mode: 'days', name: '7 Days', line: 'Days side by side', on: true },
+    ]);
+  });
+
+  it('draws no button on a card with nothing to choose', async () => {
+    // A narrow month is the small one with its day's list, whatever mode was asked for.
+    const month = await mount(config({ view: 'month' }), { width: 366 });
+    expect(button(month)).toBeNull();
+    const list = await mount(
+      config({ config_version: 8, view: 'agenda', agenda: { modes: ['list'] } }),
+    );
+    expect(button(list)).toBeNull();
+    const narrow = await mount(config({ view: 'column' }), { width: 120 });
+    expect(narrow.effectiveView).toBe('list');
+    expect(button(narrow)).toBeNull();
+  });
+
+  it('draws the toolbar for a switcher of List and Columns alone, and for no toolbar of nothing', async () => {
+    const off = {
+      navigation: false,
+      add_event: false,
+      legend: false,
+      refresh: false,
+      search: false,
+    };
+    const both = { show: true, ...off, view_switcher_layouts: ['list', 'column'] };
+    const card = await mount(config({ days_to_show: 3, toolbar: both }));
+    expect(entries(card)).toEqual([]);
+    expect(rows(card).map((row) => row.name)).toEqual(['List', 'Day Cards']);
+    const none = await mount(config({ toolbar: { show: true, ...off, view_switcher: false } }));
+    expect(find(none, '.card-toolbar')).toBeNull();
+  });
+
+  it('leaves out a mode the width cannot draw, and says why', async () => {
+    const weeks = config({ view: 'month', month: { start: 'week', weeks: 2 } });
+    const wide = await mount(weeks);
+    expect(rows(wide).map((row) => row.name)).toEqual(['Full Month', '2 Weeks', 'Day List']);
+    const narrow = await mount(weeks, { width: 366 });
+    expect(rows(narrow)).toEqual([]);
+    expect(label(narrow)).toBe('2 Weeks');
+    expect(find(narrow, '#mode-menu-missing')!.textContent).toBe('Needs a wider card: Full Month');
+    expect(find(narrow, '.mode-menu [role=menu]')!.getAttribute('aria-describedby')).toBe(
+      'mode-menu-missing',
+    );
+  });
+
+  it('leaves out Full Month where the card is too low for it, and names the Day List drawn', async () => {
+    const card = await mount(config({ view: 'month' }));
+    expect(find(card, '#mode-menu-missing')).toBeNull();
+    const { _month: month } = card as unknown as {
+      _month: { _fullMonthFits: boolean; syncMonthRoom(): void };
+    };
+    // As a slot of a few rows leaves it, which only a browser measures.
+    month.syncMonthRoom = () => undefined;
+    month._fullMonthFits = false;
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card);
+    expect(label(card)).toBe('Day List');
+    expect(rows(card).map((row) => [row.name, row.on])).toEqual([
+      ['4 Weeks', false],
+      ['Day List', true],
+    ]);
+    expect(find(card, '#mode-menu-missing')!.textContent).toBe('Needs a taller card: Full Month');
+  });
+
+  it('draws the switch for lanes only where two or more can be drawn', async () => {
+    expect(find(await mount(config({ view: 'grid' })), '.mode-switch')).not.toBeNull();
+    const one = await mount(config({ view: 'grid', profiles: PEOPLE.slice(0, 1) }));
+    expect(find(one, '.mode-switch')).toBeNull();
+    const fixed = await mount(
+      config({ config_version: 8, view: 'time_grid', time_grid: { lanes_switch: false } }),
+    );
+    expect(find(fixed, '.mode-switch')).toBeNull();
+  });
+});
+
+describe('a press on a mode', () => {
+  it('draws it at once, keeps it and loads nothing', async () => {
+    const card = await mount(config());
+    const asked = windows.length;
+    await open(card);
+    expect(menu(card).open).toBe(true);
+    await pick(card, 'day_cards');
+    expect(card.effectiveView).toBe('column');
+    expect(label(card)).toBe('Day Cards');
+    expect(windows).toHaveLength(asked);
+    expect(stored(config())).toMatchObject({
+      view: 'agenda',
+      mode: 'day_cards',
+      picks: { modes: { agenda: 'day_cards' } },
+    });
+
+    document.body.replaceChildren();
+    expect((await mount(config())).effectiveView).toBe('column');
+  });
+
+  it('closes the menu where it holds nothing else before and after', async () => {
+    const card = await mount(config(), { width: 366 });
+    expect(find(card, '.mode-count')).toBeNull();
+    await open(card);
+    await pick(card, 'list');
+    expect(menu(card).open).toBe(false);
+  });
+
+  it('comes back to a layout in the mode it was left in', async () => {
+    const card = await mount(config());
+    await pick(card, 'day_cards');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    expect(card.effectiveView).toBe('month');
+    await press(card, '.view-switcher-segment[data-view="agenda"]');
+    expect(card.effectiveView).toBe('column');
+  });
+
+  it('opens one day, today first, and turns by a day', async () => {
+    const card = await mount(config({ view: 'grid' }));
+    const asked = windows.length;
+    await pick(card, 'day');
+    expect([card.effectiveView, days(card)]).toEqual(['grid', 1]);
+    expect(label(card)).toBe('Day');
+    expect(rows(card)[1].name).toBe('7 Days');
+    expect(windows).toHaveLength(asked);
+    expect(find(card, '.toolbar-range-text')!.textContent).toMatch(/^Day, Wed, Nov 18$/);
+    await press(card, '.date-navigation > .date-navigation-segment:last-child');
+    expect(find(card, '.toolbar-range-text')!.textContent).toMatch(/^Thu, Nov 19$/);
+    expect(stored(config({ view: 'grid' }))!.picks).toEqual({ modes: { time_grid: 'day' } });
+  });
+
+  it('draws whole months on a card set to weeks, and its weeks again', async () => {
+    const card = await mount(config({ view: 'month', month: { start: 'week', weeks: 2 } }));
+    const asked = windows.length;
+    const cells = () => card.shadowRoot!.querySelectorAll('.month-day, .month-cell').length;
+    const two = cells();
+    await pick(card, 'full_month');
+    expect(label(card)).toBe('Full Month');
+    expect(rows(card)[1].name).toBe('2 Weeks');
+    expect(cells()).toBeGreaterThan(two);
+    await pick(card, 'weeks');
+    expect(cells()).toBe(two);
+    expect(windows).toHaveLength(asked);
+  });
+});
+
+describe('Month', () => {
+  it('goes to Weeks and the Day List, loading the weeks once', async () => {
+    const raw = config({ view: 'month' });
+    const card = await mount(raw);
+    const small = () =>
+      (card as unknown as { _month: { monthNarrow: boolean } })._month.monthNarrow;
+    const asked = windows.length;
+    await pick(card, 'weeks');
+    expect([label(card), small()]).toEqual(['4 Weeks', false]);
+    // Four weeks from November 16 end past the month's last row.
+    const loaded = windows.length;
+    expect(loaded).toBeGreaterThan(asked);
+    await pick(card, 'day_list');
+    expect([label(card), small()]).toEqual(['Day List', true]);
+    expect(stored(raw)!.picks).toEqual({ modes: { month: 'day_list' } });
+    await pick(card, 'full_month');
+    expect([label(card), small()]).toEqual(['Full Month', false]);
+    expect(stored(raw)).toBeUndefined();
+  });
+
+  it('keeps a pick through a narrow width, which draws the small month', async () => {
+    const card = await mount(config({ view: 'month' }));
+    await pick(card, 'weeks');
+    card.fitToWidth(366);
+    await settle(card);
+    expect(button(card)).toBeNull();
+    card.fitToWidth(1000);
+    await settle(card);
+    expect(label(card)).toBe('4 Weeks');
+  });
+});
+
+describe('the count', () => {
+  it('goes down and up from the number drawn, and Auto brings the author’s back', async () => {
+    const raw = config({ view: 'grid' });
+    const card = await mount(raw);
+    const value = () => find(card, '.mode-count-value')!.textContent;
+    const auto = () => find(card, '.mode-auto')!.getAttribute('aria-checked');
+    expect([value(), auto()]).toEqual(['7', 'true']);
+    expect(find(card, '.mode-count')!.getAttribute('aria-label')).toBe('Days, 7, Automatic');
+    const asked = windows.length;
+    await open(card);
+    await press(card, fewer);
+    await press(card, fewer);
+    expect([value(), auto(), days(card), label(card)]).toEqual(['5', 'false', 5, '5 Days']);
+    expect(find(card, '.mode-count')!.getAttribute('aria-label')).toBe('Days, 5');
+    expect(menu(card).open).toBe(true);
+    expect(windows).toHaveLength(asked);
+    expect(stored(raw)!.picks).toEqual({ counts: { days: 5 } });
+    await press(card, '.mode-auto');
+    expect([value(), auto(), days(card)]).toEqual(['7', 'true', 7]);
+    expect(stored(raw)).toBeUndefined();
+  });
+
+  it('loads more days than the author’s only once they are asked for', async () => {
+    const card = await mount(
+      config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+      {
+        width: 1400,
+      },
+    );
+    const asked = windows.length;
+    await press(card, more);
+    expect([days(card), label(card)]).toEqual([8, '8 Days']);
+    await loaded(card);
+    expect(windows.slice(asked)).toEqual(
+      Array(3).fill('start=2026-11-18T00:00:00.000Z&end=2026-11-26T00:00:00.000Z'),
+    );
+  });
+
+  it.each([0, 400])(
+    'loads once for a few quick presses, for the last number, where a draw takes %s ms',
+    async (draw) => {
+      const card = await mount(
+        config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+        { width: 1400 },
+      );
+      const asked = windows.length;
+      vi.useFakeTimers({ now: NOW });
+      if (draw > 0) {
+        const slow = card as unknown as { scheduleUpdate(): unknown };
+        const real = slow.scheduleUpdate.bind(card);
+        slow.scheduleUpdate = async () => {
+          await new Promise((resolve) => setTimeout(resolve, draw));
+          return real();
+        };
+      }
+      // A press counts from when it is drawn, so a slow tablet has as long for the next as a fast one.
+      const last = Constants.TIMING.COUNT_LOAD_DELAY - 1;
+      for (let presses = 0; presses < 3; presses += 1) {
+        find(card, more)!.click();
+        await vi.advanceTimersByTimeAsync(draw + last);
+      }
+      expect([days(card), label(card), windows.length]).toEqual([10, '10 Days', asked]);
+      await vi.advanceTimersByTimeAsync(1 + draw * 2);
+      expect(windows.slice(asked)).toEqual(
+        Array(3).fill('start=2026-11-18T00:00:00.000Z&end=2026-11-28T00:00:00.000Z'),
+      );
+      expect(card.shadowRoot!.querySelectorAll('.grid-event')).not.toHaveLength(0);
+    },
+  );
+
+  it.each([1, 2])('forgets an event deleted while fewer days showed, %s more later', async (by) => {
+    const card = await mount(
+      config({
+        view: 'grid',
+        days_to_show: 3,
+        profiles: [{ name: 'Anna', calendars: ['calendar.anna'] }],
+        toolbar: { show: true, view_switcher: false },
+      }),
+      { width: 1400 },
+    );
+    let dates = ['19', '22'];
+    vi.mocked(card.hass.callApi!).mockImplementation(() =>
+      Promise.resolve(
+        dates.map((date) => ({
+          summary: `Swim ${date}`,
+          start: { dateTime: `2026-11-${date}T09:00:00Z` },
+          end: { dateTime: `2026-11-${date}T11:00:00Z` },
+        })),
+      ),
+    );
+    const drawn = () =>
+      [...card.shadowRoot!.querySelectorAll('.grid-event .event-title')].map((title) =>
+        title.textContent!.trim(),
+      );
+    await press(card, more);
+    await press(card, more);
+    await loaded(card);
+    expect(drawn()).toEqual(['Swim 19', 'Swim 22']);
+    await press(card, fewer);
+    await loaded(card);
+    expect(drawn()).toEqual(['Swim 19']);
+    dates = ['19'];
+    for (let presses = 0; presses < by; presses += 1) await press(card, more);
+    await loaded(card);
+    expect([days(card), drawn()]).toEqual([4 + by, ['Swim 19']]);
+  });
+
+  it('stays where fewer fit, says for how many there is room, and comes back', async () => {
+    const card = await mount(config({ view: 'grid' }), { width: 1400 });
+    for (let step = 0; step < 3; step += 1) await press(card, more);
+    expect(days(card)).toBe(10);
+    card.fitToWidth(700);
+    await settle(card);
+    const drawn = days(card);
+    expect(drawn).toBeLessThan(7);
+    expect(find(card, '.mode-note')!.textContent).toBe('10 where there is room');
+    expect(find(card, more)!.getAttribute('aria-disabled')).toBe('true');
+    await press(card, more);
+    expect(days(card)).toBe(drawn);
+    card.fitToWidth(1400);
+    await settle(card);
+    expect(days(card)).toBe(10);
+  });
+
+  it('stops at two days in Several Days, and at one in Day Cards', async () => {
+    const grid = await mount(config({ view: 'grid', days_to_show: 3 }));
+    await press(grid, fewer);
+    expect([days(grid), find(grid, fewer)!.getAttribute('aria-disabled')]).toEqual([2, 'true']);
+    await press(grid, fewer);
+    expect(days(grid)).toBe(2);
+    const cards = await mount(config({ view: 'column', days_to_show: 2 }));
+    await press(cards, fewer);
+    expect([cards.effectiveView, days(cards)]).toEqual(['column', 1]);
+    expect(find(cards, fewer)!.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('counts weeks from one to six', async () => {
+    const raw = config({ view: 'month', month: { start: 'week', weeks: 5 } });
+    const card = await mount(raw);
+    await press(card, '.mode-step[aria-label="More weeks"]');
+    expect(label(card)).toBe('6 Weeks');
+    expect(find(card, '.mode-step[aria-label="More weeks"]')!.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(stored(raw)!.picks).toEqual({ counts: { weeks: 6 } });
+  });
+
+  it('is kept for each mode by itself', async () => {
+    const raw = config({ view: 'grid', days_to_show: 4 });
+    const card = await mount(raw);
+    await press(card, fewer);
+    await press(card, '.view-switcher-segment[data-view="agenda"]');
+    await pick(card, 'day_cards');
+    expect(days(card)).toBeGreaterThan(3);
+    await press(card, '.view-switcher-segment[data-view="time_grid"]');
+    expect(days(card)).toBe(3);
+  });
+});
+
+describe('lanes', () => {
+  it('are named where the author keeps them on, without a switch', async () => {
+    const card = await mount(
+      config({
+        config_version: 8,
+        view: 'time_grid',
+        time_grid: { mode: 'days', lanes: true, lanes_switch: false },
+      }),
+      { width: 1100 },
+    );
+    expect(label(card)).toBe(`${days(card)} Days · Lanes`);
+    expect(button(card)!.getAttribute('aria-label')).toContain(', Lanes');
+    const drawn = [...menu(card).querySelectorAll('.layout-menu-row svg.view-switcher-icon')];
+    expect(drawn[0].querySelectorAll('rect')).toHaveLength(MODES.day.lanes.length);
+    expect(find(card, '.mode-switch')).toBeNull();
+  });
+
+  it('switch on and off, together with the button’s word', async () => {
+    const raw = config({ view: 'grid', days_to_show: 2 });
+    const card = await mount(raw);
+    const lanes = () => card.shadowRoot!.querySelectorAll('.grid-event[data-lane]').length;
+    expect(lanes()).toBe(0);
+    await press(card, '.mode-switch');
+    expect(label(card)).toBe('2 Days · Lanes');
+    expect(lanes()).toBeGreaterThan(0);
+    expect(find(card, '.mode-switch')!.getAttribute('aria-checked')).toBe('true');
+    expect(stored(raw)!.picks).toEqual({ lanes: true });
+    await press(card, '.mode-switch');
+    expect(lanes()).toBe(0);
+    expect(stored(raw)).toBeUndefined();
+  });
+
+  it('give their room back to days once the filter hides someone, when its menu closes', async () => {
+    const raw = config({ view: 'grid', time_grid: { lanes: true } });
+    const card = await mount(raw, { width: 700 });
+    const before = days(card);
+    expect(before).toBeLessThan(7);
+    await press(card, '.legend-button');
+    find(card, '.legend-menu-list .legend-menu-row')!.click();
+    await settle(card);
+    expect(days(card)).toBe(before);
+    find<HTMLDialogElement>(card, 'dialog.legend-menu')!.close();
+    await settle(card);
+    expect(days(card)).toBeGreaterThan(before);
+  });
+});
+
+describe('over an opened day', () => {
+  /** Opens tomorrow over whatever the card shows. */
+  const openDay = async (card: CardUnderTest) => {
+    (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(
+      new Date(2026, 10, 19),
+    );
+    await settle(card);
+  };
+  const back = (card: CardUnderTest) => find(card, '.day-way-back')?.textContent?.trim();
+
+  it('holds Grid’s switch for lanes alone, which is kept for all of Grid', async () => {
+    const raw = config({ view: 'month' });
+    const card = await mount(raw);
+    expect(label(card)).toBe('Full Month');
+    await openDay(card);
+    expect([label(card), rows(card), back(card)]).toEqual(['Day', [], 'Month']);
+    expect(find(card, '.mode-count')).toBeNull();
+    await open(card);
+    await press(card, '.mode-switch');
+    expect([label(card), menu(card).open]).toEqual(['Day · Lanes', true]);
+    expect(button(card)!.getAttribute('aria-label')).toBe('Mode: Day, Lanes');
+    expect(stored(raw)!.picks).toEqual({ lanes: true });
+    await press(card, '.day-way-back');
+    expect(label(card)).toBe('Full Month');
+    await press(card, '.view-switcher-segment[data-view="time_grid"]');
+    expect(label(card)).toBe('7 Days · Lanes');
+  });
+
+  it('turns off lanes the card names by itself, and keeps that', async () => {
+    const people = PEOPLE.map((one) => ({ ...one, lane: one.name }));
+    const card = await mount(config({ view: 'month', profiles: people }));
+    await openDay(card);
+    expect(label(card)).toBe('Day · Lanes');
+    await press(card, '.mode-switch');
+    expect(label(card)).toBe('Day');
+    await press(card, '.day-way-back');
+    await openDay(card);
+    expect(label(card)).toBe('Day');
+  });
+
+  it.each([
+    ['the author fixed lanes', { time_grid: { lanes_switch: false } }],
+    ['one lane alone would draw', { profiles: PEOPLE.slice(0, 1) }],
+  ])('is not there where %s', async (_, extra) => {
+    const card = await mount(config({ view: 'month', ...extra }));
+    await openDay(card);
+    expect([back(card), button(card)]).toEqual(['Month', null]);
+  });
+
+  it('names the way back as the switcher does, or by Grid’s days', async () => {
+    const card = await mount(config({ view: 'column' }));
+    await openDay(card);
+    expect(back(card)).toBe('Agenda');
+    // The entry marked goes back to the view, in its mode; another opens at the day.
+    await press(card, '.view-switcher-segment[data-view="agenda"]');
+    expect([back(card), card.effectiveView]).toEqual([undefined, 'column']);
+    await press(card, '.view-switcher-segment[data-view="time_grid"]');
+    await openDay(card);
+    expect(back(card)).toBe('7 Days');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    expect([back(card), card.effectiveView]).toEqual([undefined, 'month']);
+  });
+});
+
+describe('the first frame', () => {
+  /**
+   * Mounts a card and says what it draws first, before any timer. Laid out at a width it has a box;
+   * hidden it has none, and its style says what its author wrote.
+   */
+  async function first(raw: Raw, width: string): Promise<CardUnderTest> {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.localName === 'calendar-card-pro-dev'
+        ? ({ ...real(element, pseudo), width } as CSSStyleDeclaration)
+        : real(element, pseudo),
+    );
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.getBoundingClientRect = () =>
+      new DOMRect(0, 0, width.endsWith('px') ? Number.parseFloat(width) : 0, 0);
+    card.setConfig(raw);
+    card.hass = hass();
+    document.body.appendChild(card);
+    await card.updateComplete;
+    return card;
+  }
+  const narrow = config({
+    config_version: 8,
+    view: 'agenda',
+    narrow: { view: 'time_grid', mode: 'day', below: 800 },
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('names the layout v7 kept on the device', async () => {
+    const raw = config();
+    const live = await mount(raw);
+    await pick(live, 'day_cards');
+    document.body.replaceChildren();
+    expect(label(await first(raw, '1000px'))).toBe('Day Cards');
+  });
+
+  it.each([
+    [540, 'Day', 'grid'],
+    [1000, 'List', 'list'],
+  ])('names no layout before `narrow` has a settled width, %s px', async (width, name, view) => {
+    // The dashboard moves on from the first width it gives the card.
+    const card = await first(narrow, `${1540 - width}px`);
+    const shown = () => [find(card, '.header-toolbar'), card.shadowRoot!.textContent];
+    expect(find(card, '.mode-button')).toBeNull();
+    expect(find(card, '.view-switcher')).toBeNull();
+    expect(shown()[1]).toContain('Loading');
+    card.fitToWidth(width);
+    await settle(card);
+    expect([label(card), card.effectiveView]).toEqual([name, view]);
+    // Pressing the layout already marked is a pick too, which no width undoes.
+    const marked = `.view-switcher-segment[data-view="${view === 'grid' ? 'time_grid' : 'agenda'}"]`;
+    await press(card, marked);
+    card.fitToWidth(1540 - width);
+    await settle(card);
+    expect(card.effectiveView).toBe(view);
+  });
+
+  it.each([
+    [540, 'Day', '100%'],
+    [1000, 'List', '100%'],
+    [540, 'Day', 'auto'],
+  ])('starts a hidden card where it is shown at, %s px in %s of %s', async (px, name, width) => {
+    vi.useFakeTimers({ now: NOW });
+    const observed: Array<(width: number) => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly told: ResizeObserverCallback) {}
+        observe(target: Element) {
+          if (target.localName !== 'calendar-card-pro-dev') return;
+          observed.push((width) =>
+            this.told([{ target, contentRect: { width } } as ResizeObserverEntry], this as never),
+          );
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const card = await first(narrow, width);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(find(card, '.mode-button')).toBeNull();
+    observed[0](px);
+    await vi.advanceTimersByTimeAsync(1000);
+    await card.updateComplete;
+    expect(label(card)).toBe(name);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+});
+
+describe('what a device keeps', () => {
+  it.each([true, false])(
+    'keeps lanes where they are all there is to switch, %s before',
+    async (on) => {
+      const raw = config({
+        config_version: 8,
+        view: 'time_grid',
+        time_grid: { mode: 'day', modes: ['day'], lanes: on },
+        toolbar: { show: true, view_switcher: false, legend: false, reset: true },
+      });
+      const [was, now] = on ? ['Day · Lanes', 'Day'] : ['Day', 'Day · Lanes'];
+      const card = await mount(raw);
+      expect(label(card)).toBe(was);
+      await press(card, '.mode-switch');
+      document.body.replaceChildren();
+      const again = await mount(raw);
+      expect(label(again)).toBe(now);
+      await press(again, '.reset-button');
+      expect([label(again), stored(raw)]).toEqual([was, undefined]);
+    },
+  );
+
+  it('keeps lanes switched over an opened day, on a card with no other choice', async () => {
+    const raw = config({
+      config_version: 8,
+      view: 'agenda',
+      agenda: { modes: ['list'] },
+      toolbar: { show: true, view_switcher: false },
+    });
+    const openDay = async (card: CardUnderTest) => {
+      (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(new Date());
+      await settle(card);
+    };
+    const card = await mount(raw);
+    await openDay(card);
+    await press(card, '.mode-switch');
+    document.body.replaceChildren();
+    const again = await mount(raw);
+    await openDay(again);
+    expect(label(again)).toBe('Day · Lanes');
+  });
+
+  it('is read and written once a press, and never to draw the menu', async () => {
+    const card = await mount(config({ view: 'grid' }));
+    const calls: string[] = [];
+    const real = localStorage;
+    const told = (name: 'getItem' | 'setItem' | 'removeItem') => (key: string, value: string) => {
+      if (/choice/.test(key)) calls.push(name);
+      return (real[name] as (key: string, value: string) => unknown)(key, value);
+    };
+    vi.stubGlobal('localStorage', {
+      getItem: told('getItem'),
+      setItem: told('setItem'),
+      removeItem: told('removeItem'),
+      key: (at: number) => real.key(at),
+      get length() {
+        return real.length;
+      },
+    });
+    const during = async (act: () => Promise<unknown>) => {
+      calls.length = 0;
+      await act();
+      return calls.join(' ');
+    };
+    expect(await during(() => open(card))).toBe('');
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    expect(await during(() => settle(card))).toBe('');
+    // What is kept, then what the store holds of other cards.
+    const write = 'getItem getItem setItem';
+    expect(await during(() => press(card, fewer))).toBe(write);
+    expect(await during(() => press(card, '.mode-switch'))).toBe(write);
+    expect(await during(() => pick(card, 'day'))).toBe(write);
+    vi.unstubAllGlobals();
+  });
+
+  it('reads a layout kept before the menu existed as Agenda’s mode', async () => {
+    const raw = config();
+    storeBeforeV8(raw, { view: 'column' });
+    expect(localStorage.getItem(VIEW_CHOICE_BEFORE_V8)).not.toBeNull();
+    const card = await mount(raw);
+    expect(card.effectiveView).toBe('column');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await press(card, '.view-switcher-segment[data-view="agenda"]');
+    expect(card.effectiveView).toBe('column');
+  });
+
+  it('is forgotten by Reset', async () => {
+    const raw = config({ view: 'grid', toolbar: { show: true, reset: true } });
+    const card = await mount(raw);
+    await press(card, fewer);
+    await press(card, '.mode-switch');
+    expect(stored(raw)!.picks).toEqual({ counts: { days: 6 }, lanes: true });
+    await press(card, '.reset-button');
+    expect([days(card), label(card)]).toEqual([7, '7 Days']);
+    expect(stored(raw)).toBeUndefined();
+  });
+
+  it('is none while the card is being edited', async () => {
+    const raw = config({ view: 'grid' });
+    const live = await mount(raw);
+    await press(live, fewer);
+    const kept = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
+    const card = await mount(raw, { preview: true });
+    expect(label(card)).toBe('7 Days');
+    await open(card);
+    expect(menu(card).open).toBe(false);
+    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBe(kept);
+  });
+
+  it('is not touched by what the editor’s preview is switched to, which goes with the switching', async () => {
+    const raw = config({ view: 'grid' });
+    const card = await mount(raw, { preview: true });
+    const preview = card as unknown as {
+      editMode: boolean;
+      setLayoutPreviewSwitching(on: boolean): void;
+    };
+    preview.editMode = true;
+    preview.setLayoutPreviewSwitching(true);
+    await settle(card);
+    await open(card);
+    await press(card, fewer);
+    expect(label(card)).toBe('6 Days');
+    await pick(card, 'day');
+    expect(label(card)).toBe('Day');
+    expect(stored(raw)).toBeUndefined();
+
+    preview.setLayoutPreviewSwitching(false);
+    await settle(card);
+    expect(label(card)).toBe('7 Days');
+  });
+
+  it('ignores what no mode is called by, and numbers no mode takes', async () => {
+    const raw = config({ view: 'grid' });
+    const picks = {
+      modes: { time_grid: 'planner', agenda: 'days', month: 7 },
+      counts: { days: 0.5, weeks: 9, list: 3 },
+      lanes: 'yes',
+    };
+    localStorage.setItem(
+      VIEW_CHOICE_STORAGE_KEY,
+      JSON.stringify({ version: 1, choices: { [choiceKey(raw)]: { picks, at: 1 } } }),
+    );
+    expect(label(await mount(raw))).toBe('7 Days');
+  });
+
+  it('is its own full size, which begins as the author has it', async () => {
+    const raw = config({ view: 'grid' });
+    const card = await mount(raw);
+    await press(card, fewer);
+    let params: OverlayParams | undefined;
+    card.addEventListener('show-dialog', (event) => {
+      params = (event as CustomEvent<{ dialogParams: OverlayParams }>).detail.dialogParams;
+    });
+    card._openOverlay();
+    const frame = { ...params!, close: () => {} };
+    const full = await mount(params!.config as Raw, { frame });
+    expect(label(full)).toBe('7 Days');
+    await press(full, fewer);
+    await press(full, fewer);
+    expect(label(card)).toBe('6 Days');
+    full.remove();
+    const again = await mount(params!.config as Raw, { frame });
+    expect(label(again)).toBe('5 Days');
+    document.body.replaceChildren();
+    expect(label(await mount(raw))).toBe('6 Days');
+  });
+});
+
+describe('a keyboard and a screen reader', () => {
+  it('goes through everything in the menu, and across the count', async () => {
+    const card = await mount(config({ view: 'grid' }));
+    await open(card);
+    const focused = () => {
+      const at = card.shadowRoot!.activeElement as HTMLElement;
+      return at.dataset.mode ?? at.getAttribute('aria-label') ?? at.textContent!.trim();
+    };
+    const key = (name: string) =>
+      card.shadowRoot!.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true }),
+      );
+    find(card, '[data-mode="days"]')!.focus();
+    const through: string[] = [];
+    for (let step = 0; step < 6; step += 1) {
+      key('ArrowDown');
+      through.push(focused());
+    }
+    expect(through).toEqual(['Automatic', 'Fewer days', 'More days', 'Lanes', 'day', 'days']);
+    find(card, fewer)!.focus();
+    key('ArrowRight');
+    expect(focused()).toBe('More days');
+    key('ArrowRight');
+    expect(focused()).toBe('More days');
+    key('ArrowLeft');
+    key('ArrowLeft');
+    expect(focused()).toBe('Automatic');
+    key('End');
+    expect(focused()).toBe('Lanes');
+    key('Home');
+    expect(focused()).toBe('day');
+  });
+
+  it('keeps focus on a step that came to its end', async () => {
+    const card = await mount(config({ view: 'grid', days_to_show: 3 }));
+    await open(card);
+    find(card, fewer)!.focus();
+    await press(card, fewer);
+    expect(card.shadowRoot!.activeElement).toBe(find(card, fewer));
+  });
+
+  it('hears the mode with the dates once, in the open menu too', async () => {
+    const card = await mount(config({ view: 'grid' }));
+    await open(card);
+    expect(find(card, '.mode-menu [role=status]')!.textContent).toBe('');
+    await press(card, fewer);
+    const said = 'Several Days, 6 Days, Nov 18\u2009–\u200923';
+    expect(find(card, '.mode-menu [role=status]')!.textContent).toBe(said);
+  });
+});
+
+describe('`narrow`', () => {
+  const raw = config({
+    config_version: 8,
+    view: 'agenda',
+    narrow: { view: 'time_grid', mode: 'day', below: 800 },
+  });
+
+  it('starts a narrow card there, once, and keeps nothing', async () => {
+    const card = await mount(raw, { width: 540 });
+    expect([card.effectiveView, days(card), label(card)]).toEqual(['grid', 1, 'Day']);
+    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    card.fitToWidth(1000);
+    await settle(card);
+    expect(card.effectiveView).toBe('grid');
+  });
+
+  it('starts a wide card as the author has it, and leaves it there once it is narrow', async () => {
+    const card = await mount(raw, { width: 800 });
+    expect(card.effectiveView).toBe('list');
+    card.fitToWidth(540);
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
+  });
+
+  it('gives way to what the device picked, the author’s own layout included', async () => {
+    const card = await mount(raw, { width: 540 });
+    await press(card, '.view-switcher-segment[data-view="agenda"]');
+    expect(card.effectiveView).toBe('list');
+    document.body.replaceChildren();
+    expect((await mount(raw, { width: 540 })).effectiveView).toBe('list');
+  });
+
+  it('is what Reset goes back to on a narrow card', async () => {
+    const reset = { ...raw, toolbar: { show: true, reset: true } };
+    const card = await mount(reset, { width: 540 });
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await press(card, '.reset-button');
+    expect([card.effectiveView, days(card)]).toEqual(['grid', 1]);
+    expect(stored(reset)).toBeUndefined();
+  });
+
+  it('loads for either start at once', async () => {
+    const card = await mount(
+      config({
+        config_version: 8,
+        view: 'time_grid',
+        days_to_show: 3,
+        toolbar: { show: true, view_switcher: false },
+        narrow: { view: 'agenda', below: 800 },
+        agenda: { days_to_show: 14 },
+      }),
+      { width: 540 },
+    );
+    expect(card.effectiveView).toBe('list');
+    expect(new Set(windows).size).toBe(1);
+  });
+});

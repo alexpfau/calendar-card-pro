@@ -32,6 +32,36 @@ export const ATOMIC_KEYS = [
   'event_hold_action',
 ] as const;
 
+/**
+ * What a day's tap is on a card that writes none while its own tap is set: the card's, wherever that
+ * runs, else Open Day (`day-press.ts`). An action of the editor's own, which its field shows and
+ * offers there and which is never written: choosing it takes the line away.
+ */
+export const CARD_TAP_ACTION = 'card-tap';
+
+/**
+ * Whether the card's own tap is set to do something. Whether it then runs can hang on the layout, on
+ * a calendar's rights or on what there is to reset, which is why the field names both outcomes.
+ *
+ * @param action - `tap_action`
+ * @returns `true` for any action but Nothing
+ */
+export const cardTapIsSet = (action: unknown): boolean =>
+  Helpers.isConfigBlock(action) && typeof action.action === 'string' && action.action !== 'none';
+
+/**
+ * A day's tap as a merged configuration holds it for the forms.
+ *
+ * @param raw - The configuration as stored
+ * @returns What stands in for the default, or nothing where the default or a written line applies
+ */
+export function dayTapShown(
+  raw: Readonly<Record<string, unknown>>,
+): { day_tap_action: Types.ActionConfig } | undefined {
+  if (Helpers.hasOwn(raw, 'day_tap_action') || !cardTapIsSet(raw.tap_action)) return undefined;
+  return { day_tap_action: { action: CARD_TAP_ACTION } };
+}
+
 /** The nested groups of a `weather:` block, each defaulted option by option. */
 const WEATHER_GROUPS = ['date', 'event'] as const;
 
@@ -511,9 +541,16 @@ export function toStoredConfig(
   if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
+    // What stands in for the card's tap is never written; a line that says so in YAML is left alone.
+    const standsIn =
+      key === 'day_tap_action' && Helpers.isConfigBlock(value) && value.action === CARD_TAP_ACTION;
+    if (standsIn && !holdsLine(authored, key, value)) continue;
+    // Open Day is the default, but only written does it go before a tap of the card's own.
+    const chosen =
+      key === 'day_tap_action' && authoredRootKeys.has(key) && cardTapIsSet(config.tap_action);
     if (
       value !== undefined &&
-      (!deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))
+      (chosen || !deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))
     ) {
       stored[key] = value;
     }

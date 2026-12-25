@@ -152,7 +152,11 @@ describe('Pick From Preview', () => {
       const root = target.shadowRoot!;
       target['_handleWidthMeasured'](1000);
       await settle(editor, target);
-      root.querySelector<HTMLElement>(`.view-switcher-segment[data-view="${view}"]`)!.click();
+      root
+        .querySelector<HTMLElement>(
+          `.view-switcher-segment[data-view="${view === 'list' ? 'agenda' : view}"]`,
+        )!
+        .click();
       await settle(editor, target);
     };
     await press(card, 'month');

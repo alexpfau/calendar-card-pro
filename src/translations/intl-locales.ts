@@ -136,3 +136,44 @@ export function intlGeneration(): number {
 export function utcCalendarDay(date: Date): Date {
   return new Date(Date.UTC(Zone.year(date), Zone.month(date), Zone.date(date), 12));
 }
+
+const pluralRules = intlCache<string, Intl.PluralRules | null>();
+
+/**
+ * The plural category a language puts a number in, by its CLDR name. Where the browser has no rules
+ * for the language, 1 is "one" and everything else "other".
+ *
+ * @param count - The number
+ * @param language - Card language
+ * @returns The category
+ */
+export function pluralCategory(count: number, language: string): string {
+  let rules = pluralRules.get(language);
+  if (rules === undefined) {
+    try {
+      rules = intlSpeaks(Intl.PluralRules, language)
+        ? new Intl.PluralRules(intlLocales(language))
+        : null;
+    } catch {
+      rules = null;
+    }
+    pluralRules.set(language, rules);
+  }
+  return rules ? rules.select(count) : count === 1 ? 'one' : 'other';
+}
+
+/**
+ * A number with its noun: the form of a string written `one=1 Day|other={count} Days` that the
+ * language's plural rules choose, its last form where it writes none for the category.
+ *
+ * @param forms - The string
+ * @param count - The number
+ * @param language - Card language
+ * @returns The words
+ */
+export function countedText(forms: string, count: number, language: string): string {
+  const category = `${pluralCategory(count, language)}=`;
+  const written = forms.split('|');
+  const form = written.find((each) => each.startsWith(category)) ?? written[written.length - 1];
+  return form.slice(form.indexOf('=') + 1).replace('{count}', () => String(count));
+}

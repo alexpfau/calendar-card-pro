@@ -18,6 +18,7 @@ import { fullSizeSummary } from '../src/rendering/editor/full-size';
 import {
   drawn,
   fromAgenda,
+  paged,
   saysSomething,
   toLayouts,
   toViews,
@@ -104,10 +105,16 @@ describe('a change on one layout’s page', LONG, () => {
           view === 'list' && placeOf(migrate(card) as Raw, view).mode === 'summary'
             ? before.card[view][key]
             : undefined;
+        // And a mode of Month goes on with a line of its own over the one its page writes.
+        const drawnAs = placeOf(migrate(card) as Raw, view).mode;
+        const itsOwn = ((migrate(card).month as Raw | undefined)?.[drawnAs] as Raw | undefined)?.[
+          key
+        ];
+        const shown = view === 'month' && itsOwn !== undefined ? itsOwn : value;
         expect([key, card, after.card[view]]).toEqual([
           key,
           card,
-          { ...before.card[view], [key]: oneDay ? 1 : (summary ?? value) },
+          { ...before.card[view], [key]: oneDay ? 1 : (summary ?? shown) },
         ]);
         for (const other of VIEWS.filter((each) => each !== view)) {
           expect([key, card, other, after.card[other]]).toEqual([
@@ -143,15 +150,16 @@ describe('a change on one layout’s page', LONG, () => {
     expect(small(plain)).toEqual(['9px', '9px']);
     const own = month({ event_gap: '5px', day_list: { event_gap: '1px' } });
     expect(small(changed(own, 'month', 'event_gap', '9px'))).toEqual(['9px', '1px']);
-    // A mode's own line doesn't.
+    // A mode's own line doesn't, and stays beside the page's.
     const weeks = month({ mode: 'weeks', weeks: { count: 3, event_gap: '7px' } });
     expect(small(weeks)).toEqual(['7px', '6px']);
     expect(changed(weeks, 'month', 'event_gap', '9px').month).toEqual({
       mode: 'weeks',
-      weeks: { count: 3, event_gap: '9px' },
+      event_gap: '9px',
+      weeks: { count: 3, event_gap: '7px' },
     });
 
-    // Set to its default over nothing, Month's line goes; covering the Day List, it can't.
+    // Set to its default over nothing, Month's line goes; a mode's own line says nothing of it.
     const says = (lines: Raw) =>
       saysSomething(
         { ...DEFAULT_CONFIG, ...toWorking(month(lines)) } as unknown as Types.Config,
@@ -159,7 +167,7 @@ describe('a change on one layout’s page', LONG, () => {
         ['event_gap'],
       );
     expect(says({ event_gap: '6px' })).toBe(false);
-    expect(says({ event_gap: '9px', full_month: { event_gap: '9px' }, weeks: {} })).toBe(false);
+    expect(says({ event_gap: '9px', full_month: { event_gap: '9px' }, weeks: {} })).toBe(true);
     expect(says({ event_gap: '9px' })).toBe(true);
   });
 
@@ -176,22 +184,37 @@ describe('a change on one layout’s page', LONG, () => {
     expect([says(4), says(6)]).toEqual([false, true]);
   });
 
-  it('shows and writes Month’s scrolling where the Day List reads it, in any mode', () => {
+  it('shows and writes the line Month’s modes share, in any mode, and leaves each mode’s own', () => {
     const shown = (month: Raw) => {
       const working = toWorking({ ...base, view: 'month', month }) as Raw;
-      return monthFormBlock(drawn({ ...DEFAULT_CONFIG, ...working }) as Types.Config).scroll;
+      return monthFormBlock(paged({ ...DEFAULT_CONFIG, ...working }) as Types.Config).scroll;
     };
     expect(shown({})).toBe('auto');
     expect(shown({ mode: 'day_list', scroll: 'off' })).toBe('off');
-    // YAML reads a bare `on` as true, and the Day List's own line decides over Month's.
+    // YAML reads a bare `on` as true.
     expect(shown({ scroll: true })).toBe('on');
-    expect(shown({ scroll: 'off', day_list: { scroll: 'on' } })).toBe('on');
+    for (const mode of ['full_month', 'weeks', 'day_list']) {
+      const apart = { mode, scroll: 'off', weeks: { scroll: 'on' }, day_list: { scroll: 'on' } };
+      expect(shown(apart)).toBe('off');
+      expect(shown({ ...apart, scroll: undefined })).toBe('auto');
+    }
 
     const write = (month: Raw, value: unknown) =>
       changed({ ...base, view: 'month', month }, 'month', 'scroll', value).month;
     expect(write({ mode: 'day_list' }, 'off')).toEqual({ mode: 'day_list', scroll: 'off' });
-    expect(write({ day_list: { scroll: 'on' } }, 'off')).toEqual({ day_list: { scroll: 'off' } });
+    const lines = { weeks: { scroll: 'on' }, day_list: { scroll: 'on' } };
+    for (const mode of ['full_month', 'weeks', 'day_list']) {
+      expect(write({ mode, ...lines }, 'off')).toEqual({ mode, ...lines, scroll: 'off' });
+      expect(write({ mode, scroll: 'off', ...lines }, undefined)).toEqual({ mode, ...lines });
+    }
     expect(write({ scroll: 'on' }, undefined)).toBeUndefined();
+    // Not only for scrolling.
+    const gaps = { mode: 'weeks', event_gap: '8px', weeks: { event_gap: '3px' } };
+    expect(write({ ...gaps }, 'off')).toEqual({ ...gaps, scroll: 'off' });
+    expect(changed({ ...base, month: gaps }, 'month', 'event_gap', '11px').month).toEqual({
+      ...gaps,
+      event_gap: '11px',
+    });
   });
 
   it('changes the count Grid’s page shows, not the one for the day it is drawn as', () => {
@@ -242,7 +265,10 @@ describe('a change on one layout’s page', LONG, () => {
       day: { hour_height: '60px' },
       hour_height: '40px',
     });
-    expect(changed(card, 'month', 'event_gap', undefined).month).toEqual({ mode: 'weeks' });
+    expect(changed(card, 'month', 'event_gap', '4px').month).toEqual({
+      ...card.month,
+      event_gap: '4px',
+    });
   });
 
   it('writes an option only one mode of a layout reads into that mode', () => {
@@ -352,10 +378,8 @@ describe('the start and the switcher’s list', LONG, () => {
       modes: ['weeks', 'full_month'],
       weeks: { count: 3 },
     });
-    expect(pick(weeks, undefined)).toEqual({
-      modes: ['weeks', 'full_month'],
-      weeks: { count: 3 },
-    });
+    // Taken out, `mode` leaves the list as it was, which still says where it opens.
+    expect(pick(weeks, undefined)).toEqual({ modes: ['weeks'], weeks: { count: 3 } });
     expect(pick(month({ modes: ['full_month'] }), 'week')).toEqual({
       mode: 'weeks',
       modes: ['full_month', 'weeks'],
@@ -364,11 +388,88 @@ describe('the start and the switcher’s list', LONG, () => {
       mode: 'day_list',
       scroll: 'off',
     });
-    // A list of one mode says what it opens in, and one the list leaves out doesn't.
+    // A list says what viewers can pick, not what it opens in, and a mode it leaves out opens nothing.
     const startOf = (lines: Raw) => (toViews(month(lines)).month as Raw | undefined)?.start;
-    expect(startOf({ modes: ['weeks'] })).toBe('week');
+    expect(startOf({ modes: ['weeks'] })).toBeUndefined();
     expect(startOf({ mode: 'day_list' })).toBe('day_list');
     expect(startOf({ mode: 'weeks', modes: ['full_month'] })).toBeUndefined();
+  });
+
+  it('writes the modes viewers can pick, and goes on opening where it did', () => {
+    const pick = (month: Raw | undefined, modes: string[] | undefined) =>
+      after({ ...base, view: 'month', ...(month && { month }) }, (working) => ({
+        ...working,
+        month: { ...(working.month as Raw), modes },
+      })).month as Raw | undefined;
+    const shown = (month: Raw) =>
+      (toViews({ ...base, month }).month as Raw | undefined)?.modes as string[] | undefined;
+    expect(pick(undefined, ['month', 'day_list'])).toEqual({ modes: ['full_month', 'day_list'] });
+    // The mode it opens in stays, whatever is asked.
+    expect(pick({ mode: 'weeks' }, ['day_list'])).toEqual({
+      mode: 'weeks',
+      modes: ['weeks', 'day_list'],
+    });
+    // Every mode is what nothing written offers.
+    expect(pick({ modes: ['full_month'], scroll: 'off' }, ['month', 'week', 'day_list'])).toEqual({
+      scroll: 'off',
+    });
+    // The first a list names is where it opens while it leaves Full Month out.
+    expect(pick({ modes: ['weeks', 'day_list'] }, ['week', 'day_list', 'month'])).toEqual({
+      mode: 'weeks',
+    });
+    expect(pick({ modes: ['weeks'] }, ['week', 'month'])).toEqual({
+      mode: 'weeks',
+      modes: ['weeks', 'full_month'],
+    });
+    // The author's order, and a name this version doesn't know, stay.
+    expect(pick({ modes: ['day_list', 'later', 'full_month'] }, ['month', 'week'])).toEqual({
+      modes: ['later', 'full_month', 'weeks'],
+    });
+    expect([shown({}), shown({ modes: ['day_list'] }), shown({ modes: ['nothing'] })]).toEqual([
+      undefined,
+      ['day_list'],
+      ['month'],
+    ]);
+  });
+
+  it('opens Month in another mode and leaves every line written for full size, copied or not', () => {
+    const lines = {
+      event_gap: '5px',
+      full_month: { event_gap: '6px', show_location: false },
+      weeks: { count: 2, scroll: 'off', event_gap: '7px' },
+      day_list: { scroll: 'on', show_location: false, event_gap: '11px', narrow_scroll: 'off' },
+    };
+    const START = { full_month: 'month', weeks: 'week', day_list: 'day_list' } as const;
+    const MODE = Object.keys(START) as Array<keyof typeof START>;
+    // Full size with lines of its own over the card's, over a card with none, and with none.
+    for (const [onCard, onFull] of [
+      [lines, lines],
+      [{}, lines],
+      [lines, { day_list: { scroll: 'auto' } }],
+    ] as Raw[][]) {
+      for (const from of MODE) {
+        for (const to of MODE) {
+          const card = {
+            ...base,
+            view: 'month',
+            month: { mode: from, ...onCard },
+            overlay: { view: 'month', month: onFull },
+          };
+          for (const start of [toViews(card), toViews(structuredClone(card))]) {
+            const saved = toLayouts({
+              ...start,
+              month: { ...(start.month as Raw), start: START[to] },
+            });
+            expect([from, to, saved.overlay]).toEqual([from, to, card.overlay]);
+            expect([from, to, saved.month]).toEqual([from, to, { ...onCard, mode: to }]);
+            // Saved again from a copy, for another change.
+            const again = toViews(structuredClone(saved));
+            const next = toLayouts({ ...again, month: { ...(again.month as Raw), weeks: 3 } });
+            expect([from, to, next.overlay]).toEqual([from, to, card.overlay]);
+          }
+        }
+      }
+    }
   });
 
   it('opens where a pick says, on every card, and offers what it offered', () => {

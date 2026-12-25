@@ -232,11 +232,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
     descriptionKey: 'page.which_events.description',
     headings: [
       {
-        // Month's modes before anything else its page asks: which of the three it opens in, then what
-        // Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
+        // Month's modes before anything else its page asks: which of the three it opens in, which
+        // viewers can pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
         key: 'heading_month_modes',
         fields: [
           ['layout:month.start', E],
+          ['layout:month.modes', A],
           ['layout:month.weeks', A],
           ['layout:month.scroll', A],
         ],
@@ -471,6 +472,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
       },
       {
         key: 'heading_today',
+        helperKeyByView: { month: 'heading_today.month_note' },
         fields: [
           ['day_header:today_date_scale', A],
           ['day_header:today_date_font_weight', A],
