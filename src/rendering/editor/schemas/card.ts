@@ -103,7 +103,7 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
               ? [select(ctx.language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend')]
               : []),
             bool('add_event'),
-            ...(calendars ? [bool('view_switcher')] : []),
+            ...(calendars ? [bool('view_switcher'), bool('mode_button')] : []),
             bool('reset'),
             bool('refresh'),
             // A card with lists alone searches its to-dos, so it has Search too.

@@ -144,11 +144,17 @@ export class ModesController {
   startFromDevice(key: string | null, cardPx: number | null): Types.EffectiveView | undefined {
     this._start = 'open';
     const stored = key === null ? undefined : ViewChoice.readViewChoice(key);
-    const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
-    this._picks = (key !== null && readPicks(ViewChoice.readStoredPicks(key))) || NO_PICKS;
+    const offered = stored !== undefined && this.offersView(stored) ? stored : undefined;
+    this._picks = NO_PICKS;
+    // Without the button nothing here could undo a mode: a layout picked opens in the author's.
+    const picks = this.keepsPicks;
+    const view = picks || offered === undefined ? offered : this.viewIn(LAYOUT_OF[offered].layout);
+    if (picks && key !== null) {
+      this._picks = readPicks(ViewChoice.readStoredPicks(key)) ?? NO_PICKS;
+    }
     // A choice from before the menu names Agenda's mode with the layout alone.
     const { layout, mode } = view ? LAYOUT_OF[view] : {};
-    if (layout && mode && this._picks.modes?.[layout] === undefined) {
+    if (picks && layout && mode && this._picks.modes?.[layout] === undefined) {
       this._picks = this._withMode(layout, mode, this._picks);
     }
     this._previewPicks = NO_PICKS;
@@ -260,12 +266,13 @@ export class ModesController {
   // WHAT IS PICKED
   //---------------------------------------------------------------------------
 
-  /** Whether the card draws a menu anywhere, whose picks it keeps. */
+  /**
+   * Whether the card draws a menu anywhere, whose picks it keeps: with the view switcher, unless
+   * `mode_button` says otherwise.
+   */
   get keepsPicks(): boolean {
-    return (
-      Config.resolveToolbar(this._card ?? this._host.config()).show &&
-      this._host.todoSetup().kind !== 'todo-only'
-    );
+    const { show, modeButton } = Config.resolveToolbar(this._card ?? this._host.config());
+    return show && modeButton && this._host.todoSetup().kind !== 'todo-only';
   }
 
   /** Whether the card still waits for a width to say where it starts (`narrow`). */
@@ -741,7 +748,7 @@ export class ModesController {
         () => `${this._spoken(drawn)}${laned ? words.separator + words.lanes : ''}`,
       ),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
-      alone: Config.resolveToolbar(this._card).viewSwitcher,
+      alone: true,
       rows: drawable.length < 2 ? [] : drawable.map((mode) => this._row(mode, mode === drawn)),
       ...(count && { count }),
       ...(lanes && { lanes }),

@@ -203,6 +203,9 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   downstream reads a card as if its author had written the pick. The card's `config` is that result
   (`ModesController.settleShown`); the author's stays with the controller. A card nobody can pick
   anything on gets its own object back.
+- **The button comes with the switcher** (`resolveToolbar` › `modeButton`, `toolbar.mode_button`).
+  Without it `ModesController.keepsPicks` is false: stored picks are not read, a layout a device
+  picked opens in the author's mode, and only the modes the layouts open in are loaded for.
 - **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
   lacks, width or height, which the menu's last line names.
 - **What a configuration can't say** goes along as `_shown`: the views a pick can reach and the days
