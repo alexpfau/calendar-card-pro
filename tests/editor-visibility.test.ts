@@ -5,8 +5,10 @@
  * Under a heading of their own, Who Sees It, on the profile's page after its Calendar Filter & Lane;
  * a calendar's page and a list's draw none. Edited in Home Assistant's own Visibility editor
  * (`ha-card-conditions-editor`, the element under a card's Visibility tab) wherever Home Assistant
- * defines it with the two properties the editor sets, and as YAML in Home Assistant's own code
- * editor (the `object` selector) wherever it does not.
+ * defines it with the `conditions` the editor sets, and as YAML in Home Assistant's own code
+ * editor (the `object` selector) wherever it does not. The element here declares `hass` too, as
+ * Home Assistant's does up to 2026.12; `editor-visibility-contexts.test.ts` has the one that does
+ * not.
  *
  * Pinned here: that a calendar's page builds no conditions, Who Sees It's words, and a calendar's form
  * data; that conditions reach the stored

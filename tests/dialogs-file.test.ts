@@ -31,6 +31,8 @@ interface Card extends HTMLElement {
   _openTodoPopover(session: unknown, anchor?: Element): void;
   _openPopover(params: Record<string, unknown>): void;
   _openTodoPeek(peek: unknown, anchor: HTMLElement): void;
+  _openDayPanel(day: Date, anchor: HTMLElement): void;
+  readonly _dayPanelOrigin: { readonly anchor: Element } | null;
 }
 
 /** What was asked for, and how each answers. */
@@ -250,6 +252,18 @@ describe('a press before the file is there', () => {
     expect([half.dispose.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
     await fail();
     expect(peek.closed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a day’s panel', () => {
+  it('knows the button it opens from, also where another day’s was pressed before', async () => {
+    const card = await mount({ view: 'grid', days_to_show: 3 });
+    const [one, two] = card.shadowRoot!.querySelectorAll<HTMLElement>('.column-day-header');
+    card._openDayPanel(new Date('2026-06-17T00:00:00Z'), one);
+    card._openDayPanel(new Date('2026-06-18T00:00:00Z'), two);
+    expect(card._dayPanelOrigin?.anchor).toBe(two);
+    await fail();
+    expect(card._dayPanelOrigin).toBeNull();
   });
 });
 
