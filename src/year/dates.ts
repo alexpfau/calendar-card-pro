@@ -36,6 +36,7 @@ import { deepActiveElement } from '../utils/focus';
 import { formatLasts } from '../utils/format';
 import { verticalScrollerOf } from '../utils/page-scroll';
 import { monthHeading, rangeLabel, todayWord } from '../utils/paging';
+import { focusOn } from '../utils/press-focus';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -95,8 +96,14 @@ type RowElement = HTMLElement & { calendarCardYearRow?: string };
 /** The row that has focus, or that a dialog is to give it back to. */
 interface Held {
   readonly rows: ReadonlyArray<string>;
+  /** Its place among them, or -1 for what unfolds what is over. */
   readonly at: number;
   readonly control: string;
+}
+
+/** The row whose day is open, and that day. */
+interface Pressed extends Pick<Held, 'rows' | 'at'> {
+  readonly day: Date;
 }
 
 /** What Home Assistant's own bar covers of the page's top, with room to spare. */
@@ -115,6 +122,7 @@ const ROW = '.year-item';
 
 /** What a row's keys and presses reach. */
 const DAY = '.year-item-day';
+const FOLD = '.year-earlier';
 const CONTROLS = ['.event-button', DAY];
 
 const keyOf = (row: HTMLElement): string => (row as RowElement).calendarCardYearRow ?? '';
@@ -159,8 +167,9 @@ export class YearDates {
   private _place: Place | undefined;
   private _held: Held | undefined;
   private _blur: ReturnType<typeof setTimeout> | undefined;
-  /** The row whose day was opened last. */
-  private _pressed: string | undefined;
+  private _pressed: Pressed | undefined;
+  /** The list as last seen, which is another one after anything else was drawn in its place. */
+  private _seen: HTMLElement | undefined;
   /** Whether a calendar has still to answer. */
   private _loading = false;
   /** Where the list was last scrolled to from here, which is no reading. */
@@ -206,18 +215,20 @@ export class YearDates {
   }
 
   /**
-   * A day is about to open from the list.
+   * A day is about to open.
    *
-   * @param from - What was pressed
+   * @param from - What of the list was pressed, or undefined where it opens from elsewhere
    */
-  opens(from: HTMLElement): void {
-    const row = from.closest<HTMLElement>(ROW);
-    this._pressed = row ? keyOf(row) : undefined;
+  opens(from: HTMLElement | undefined): void {
+    const row = from?.closest<HTMLElement>(ROW);
+    const rows = this._rows();
+    const day = row && this._dayRows().find(({ key }) => key === keyOf(row))?.day;
+    this._pressed = row && day ? { rows: rows.map(keyOf), at: rows.indexOf(row), day } : undefined;
   }
 
   /**
-   * Where focus goes on the way back from a day: the button that opened it, else that of the first
-   * row for it.
+   * Where focus goes on the way back from a day: to the button that opened it or, where its row is
+   * gone, the nearest one; for another day to one that opens it, the row that begins on it first.
    *
    * @param day - The day
    * @returns The button, or undefined where none is drawn
@@ -226,18 +237,25 @@ export class YearDates {
     const { list } = this._worked ?? {};
     if (!list) return undefined;
     const rows = this._byKey();
-    for (const month of list.months) {
-      for (const row of month.rows) {
-        const key = this._keyOf(month, row);
-        if (key === this._pressed && getCalendarDayDiff(day, dayOf(month, row)) === 0) {
-          const button = rows.get(key)?.querySelector<HTMLElement>(DAY);
-          if (button) return button;
-        }
-      }
-    }
-    const found = this._rowFor(list, day);
-    const row = found && rows.get(this._keyOf(found.month, found.row));
+    const is = (other: Date) => getCalendarDayDiff(day, other) === 0;
+    const pressed = this._pressed && is(this._pressed.day) && nearest(this._pressed, rows);
+    const those = this._dayRows().filter(({ key, day: opens }) => rows.has(key) && is(opens));
+    const found = those.find(({ first }) => is(first)) ?? those[0] ?? this._rowFor(list, day);
+    const row = pressed || (found && rows.get(this._keyOf(found.month, found.row)));
     return row?.querySelector<HTMLElement>(DAY) ?? undefined;
+  }
+
+  /** Every row of the year with its key, the day it begins on in its month and the one it opens. */
+  private _dayRows() {
+    return (this._worked?.list.months ?? []).flatMap((month) =>
+      month.rows.map((row) => ({
+        month,
+        row,
+        key: this._keyOf(month, row),
+        first: Zone.at(month.month.year, month.month.month, row.from),
+        day: dayOf(month, row),
+      })),
+    );
   }
 
   /** What a month's name takes of the events area's top while the area scrolls, in pixels. */
@@ -254,7 +272,7 @@ export class YearDates {
   /** Lets go, as the card shows something else; the place is kept for the way back. */
   leave(): void {
     clearTimeout(this._tick);
-    clearTimeout(this._blur);
+    this._endBlur();
     this._watch(undefined);
     this._held = undefined;
     this.forget();
@@ -360,7 +378,13 @@ export class YearDates {
     // While nothing is drawn, or rows have wrapped anew, the place is the one read before.
     if (this._keeps && this._list?.offsetWidth === this._width) this._place = this._read();
     const plan = planYear(draw.months, draw.events, { config: draw.config, language, hass });
-    this._worked = { draw, today, language, hass, list: listYear(plan, new Date()) };
+    this._worked = {
+      draw,
+      today,
+      language,
+      hass,
+      list: listYear(plan, new Date(), { config: draw.config, hass }),
+    };
     return this._worked;
   }
 
@@ -535,8 +559,14 @@ export class YearDates {
   /** Brings the day asked for into view, or keeps the reader's place among rows that changed. */
   updated(): void {
     const list = this._list;
-    if (!list) return;
+    if (list) this._settle(list);
+    this.keepFocus();
+  }
+
+  private _settle(list: HTMLElement): void {
     this._watch(verticalScrollerOf(list) ?? window);
+    const isBack = this._back || list !== this._seen;
+    this._seen = list;
     const reveal = this._reveal;
     if (reveal) {
       // Until every row is in, the day is brought back as others come in, unless somebody scrolls.
@@ -544,14 +574,13 @@ export class YearDates {
       this._bring(list, reveal, settled);
       this._put = this._position;
       if (settled) this._reveal = undefined;
-    } else if (this._back) {
-      // The other layout left the events area where it was read; a page stays where it is.
-      if (this._area && !this._place) this._area.scrollTop = 0;
-      else if (this._area) this._restore();
+    } else if (isBack && this._area) {
+      // Another layout, or a day opened over the year, left the events area where it was read.
+      if (this._place) this._restore();
+      else this._area.scrollTop = 0;
     } else if (this._keeps || list.offsetWidth !== this._width) this._restore();
     this._keeps = this._back = false;
     this._remember();
-    this._keepFocus(list);
     clearTimeout(this._tick);
     if (this._countsHours) {
       this._tick = setTimeout(() => this._host.requestUpdate(), CLOCK_TICK);
@@ -633,7 +662,7 @@ export class YearDates {
     return list ? [...list.querySelectorAll<HTMLElement>(ROW)] : [];
   }
 
-  private _byKey(list?: HTMLElement): Map<string, HTMLElement> {
+  private _byKey(list: HTMLElement | null = this._list): Map<string, HTMLElement> {
     return new Map(this._rows(list).map((row) => [keyOf(row), row]));
   }
 
@@ -705,53 +734,69 @@ export class YearDates {
     if (row) this._scrollBy(row.getBoundingClientRect().top - port - place.top);
   }
 
-  /** Holds on to a row's control while focus is on it. */
+  /** Holds on to a row's control, or to the fold's, while focus is on it. */
   private readonly _focused = ({ target }: Event): void => {
-    clearTimeout(this._blur);
-    const control = (target as Element).closest<HTMLElement>(CONTROLS.join());
+    this._endBlur();
+    const at = target as Element;
+    const control = at.closest<HTMLElement>(CONTROLS.join());
     const row = control?.closest<HTMLElement>(ROW);
     const rows = this._rows();
-    this._held =
-      control && row
-        ? { rows: rows.map(keyOf), at: rows.indexOf(row), control: CONTROLS[+control.matches(DAY)] }
-        : undefined;
+    if (control && row) {
+      const own = CONTROLS[+control.matches(DAY)];
+      this._held = { rows: rows.map(keyOf), at: rows.indexOf(row), control: own };
+    } else this._held = at.closest(FOLD) ? { rows: [], at: -1, control: FOLD } : undefined;
   };
 
   /** Lets go of it once focus is somewhere else, but in a dialog, which gives it back. */
-  private readonly _blurred = ({ target }: Event): void => {
-    clearTimeout(this._blur);
+  private readonly _blurred = (): void => {
+    this._endBlur();
     this._blur = setTimeout(() => {
-      const isGone = !(target as Element).isConnected;
-      if (!isGone && !deepActiveElement()?.closest(`dialog, ${ROW}`)) this._held = undefined;
+      this._blur = undefined;
+      if (!deepActiveElement()?.closest(`dialog, ${ROW}, ${FOLD}`)) this._held = undefined;
     }, DIALOG_OPENS);
   };
 
+  private _endBlur(): void {
+    clearTimeout(this._blur);
+    this._blur = undefined;
+  }
+
   /**
-   * Has focus go on where its row went: to the same control of the nearest one left, or to what
-   * unfolds it. Never away from anything else that has taken it since.
+   * Has focus go on where its row went: to the same control of the nearest one left, else of the
+   * first, to what unfolds it, or to the card's heading where the list itself is gone. Never away
+   * from anything else that has taken it since, nor once somebody has let go of it.
    */
-  private _keepFocus(list: HTMLElement): void {
+  keepFocus(): void {
     const held = this._held;
-    if (!held) return;
+    if (!held || this._loading) return;
+    const now = deepActiveElement();
+    const isLost = !now || now === document.body;
+    const list = this._list;
     const rows = this._byKey(list);
+    const fold = list?.querySelector<HTMLElement>(FOLD);
     const own = held.rows[held.at];
-    if (rows.has(own)) {
-      const keys = [...rows.keys()];
-      this._held = { ...held, rows: keys, at: keys.indexOf(own) };
+    const stays = held.at < 0 ? !!fold : rows.has(own);
+    if (stays || !isLost) {
+      if (isLost ? !this._blur : !now.closest(`dialog, ${ROW}, ${FOLD}`)) this._held = undefined;
+      else if (stays && held.at >= 0) {
+        const keys = [...rows.keys()];
+        this._held = { ...held, rows: keys, at: keys.indexOf(own) };
+      }
       return;
     }
-    const now = deepActiveElement();
-    if (now && now !== document.body) return;
-    const isFolded = this._worked!.list.months.some((month) =>
-      month.rows.some((row) => row.over && this._keyOf(month, row) === own),
-    );
-    const row = isFolded ? undefined : nearest(held, rows);
-    const control =
-      row?.querySelector<HTMLElement>(held.control) ??
-      row?.querySelector<HTMLElement>(CONTROLS.join()) ??
-      list.querySelector<HTMLElement>('.year-earlier');
+    const isFolded = this._dayRows().some(({ key, row }) => row.over && key === own);
+    const [first] = rows.values();
+    const row = isFolded ? undefined : ((held.at < 0 ? undefined : nearest(held, rows)) ?? first);
     this._held = undefined;
-    control?.focus();
+    const root = this._host.root();
+    focusOn(
+      row?.querySelector<HTMLElement>(held.control) ??
+        row?.querySelector<HTMLElement>(CONTROLS.join()) ??
+        fold ??
+        root?.querySelector<HTMLElement>('.toolbar-month-button') ??
+        root?.querySelector<HTMLElement>('.year-dates-says') ??
+        null,
+    );
   }
 
   private _watch(scroller: Element | Window | undefined): void {

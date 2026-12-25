@@ -32,14 +32,20 @@ const day = (summary: string, from: string, days = 1, entity = 'calendar.family'
 
 const list = (
   events: CalendarEventData[],
-  { now = '2026-12-25', hour = 14, start = 'current' as unknown, turned = 0, once = false } = {},
+  {
+    now = '2026-12-25',
+    hour = 14,
+    start = 'current' as unknown,
+    turned = 0,
+    once = false as Config['filter_duplicates'],
+  } = {},
   entities: Array<string | Partial<EntityConfig>> = ['calendar.family', 'calendar.office'],
 ) => {
   const config = { ...DEFAULT_CONFIG, entities, filter_duplicates: once } as Config;
   const at = local(now, hour);
   const months = yearMonths(start, at, turned);
   const plan = planYear(months, processEvents(events, config), { config, language: 'en' });
-  return listYear(plan, at);
+  return listYear(plan, at, { config });
 };
 /** Every row in a few words, by month. */
 const said = (...given: Parameters<typeof list>) =>
@@ -135,6 +141,48 @@ describe('a year as a list', () => {
       // The 26th is a Saturday, and the 1st a Friday: one row a month, as one event in both.
       expect(months).toEqual([[[2, true, months[0][0][2]]], [[2, false, months[0][0][2]]]]);
     }
+  });
+
+  it('names every calendar that shares an event, and every place, in the card’s order', () => {
+    const ids = ['calendar.anna', 'calendar.ben', 'calendar.clara'];
+    const shared = (from: string, once: Config['filter_duplicates'], halls = [1, 2, 3]) => {
+      const events = ids.map((id, at) => ({
+        ...day('Joint', from, 12, id),
+        location: `Hall ${halls[at]}`,
+      }));
+      const { months } = list(events, { now: '2026-12-22', once }, [
+        { entity: ids[0], days_of_week: 'weekdays' },
+        { entity: ids[1] },
+        { entity: ids[2], days_of_week: 'weekends' },
+      ]);
+      return months.map(({ rows }) =>
+        rows.map(({ event }) => [
+          event._entityId,
+          event._mergedFrom?.map(({ entityId, copy }) => [entityId, copy?._entityId]),
+          event._mergedLocations?.map(({ entityId, location }) => `${entityId} ${location}`),
+        ]),
+      );
+    };
+    const all = ids.map((id) => [id, id]);
+    const places = ids.map((id, at) => `${id} Hall ${at + 1}`);
+    // From a Thursday the weekdays' calendar comes first, from a Saturday the weekends' one.
+    for (const from of ['2026-12-24', '2026-12-26']) {
+      expect(shared(from, 'merge_locations')).toEqual([
+        [[ids[0], all, places]],
+        [[ids[0], all, places]],
+      ]);
+      expect(shared(from, true, [1, 1, 1])[0]).toEqual([[ids[0], all, undefined]]);
+    }
+  });
+
+  it('is over at the year’s end once no day it is drawn on is left, in the next year either', () => {
+    // Friday, Dec 30, read on the Saturday: to Saturday, to Sunday, to Monday.
+    const events = [2, 3, 4].map((days) => day(`${days} days`, '2022-12-30', days));
+    const { months, earlier } = list(events, { now: '2022-12-31', start: 'january' }, [
+      { entity: 'calendar.family', days_of_week: 'weekdays' },
+    ]);
+    expect(earlier).toBe(2);
+    expect(months[0].rows.filter(({ over }) => !over).map(({ days }) => days)).toEqual([4]);
   });
 
   it('keeps two copies of an event that two entries draw', () => {

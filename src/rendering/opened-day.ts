@@ -114,8 +114,10 @@ export interface OpenedDayHost {
   monthHolds(day: Date): boolean;
   /** Has Year show the year that holds a day, with the day in view. */
   yearToDay(day: Date): void;
+  /** Whether Year is a list of dates here, which keeps its own place. */
+  yearDrawsDates(): boolean;
   /** Tells Year what of it a day opens from, and asks what takes focus on the way back. */
-  yearOpensDay(from: HTMLElement): void;
+  yearOpensDay(from: HTMLElement | undefined): void;
   yearControlFor(day: Date): HTMLElement | undefined;
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
   measureArea(): void;
@@ -360,7 +362,7 @@ export class OpenedDayController {
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
     };
-    if (from && this._host.layoutView() === 'year') this._host.yearOpensDay(from);
+    if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
     this._asked = this._drawn = key;
@@ -1102,8 +1104,9 @@ export class OpenedDayController {
     this._behind = null;
     const returned = behind?.page === this._pages.pageRequested;
     const inYear = this._host.layoutView() === 'year';
-    // A year goes back by itself: where it was, or to a day its list never had pressed.
-    const stood = !inYear || behind?.pressed === true;
+    const day = Paging.pageStart(focus.day);
+    // A year as a list keeps the row that was read, and any year goes to a day never pressed in it.
+    const stood = !inYear || (!this._host.yearDrawsDates() && behind?.pressed === true);
     if (area && behind && returned && stood) {
       // As in `_placeHours`: what is pinned only once measured would take the place along with it.
       area.style.setProperty('overflow-anchor', 'none');
@@ -1115,7 +1118,6 @@ export class OpenedDayController {
     }
     // The list beside a month's weeks goes to its place first, which the date is looked for in.
     this._month.syncMonthDays();
-    const day = Paging.pageStart(focus.day);
     const target = (inYear && this._host.yearControlFor(day)) || this._dateOn(day);
     // The day it was opened on stands where it stood; one turned to since may be out of sight. A
     // header that stays at the area's top reads as out of sight until it is measured again, so its

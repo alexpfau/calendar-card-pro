@@ -6,9 +6,15 @@
 
 import type { YearMonth } from './months';
 import type { MonthPlan } from './plan';
-import type { CalendarEventData, MergedCalendar } from '../config/types';
-import { fullDaySpan, getCalendarDayDiff } from '../utils/dates';
-import { entryOf } from '../utils/events';
+import type {
+  CalendarEventData,
+  Config,
+  Hass,
+  MergedCalendar,
+  MergedLocation,
+} from '../config/types';
+import { addDays, fullDaySpan, getCalendarDayDiff } from '../utils/dates';
+import { dayPassesWeekFilter, entryOf, resolveDaysOfWeek } from '../utils/events';
 import * as Zone from '../utils/zone';
 
 /** One row: an event, as one month lists it. */
@@ -56,55 +62,101 @@ const identity = (event: CalendarEventData): string => {
   return [event._entityId, entry?._ownerId, uid ?? summary, recurrence_id ?? at].join('\u0000');
 };
 
+/** How the card reads its events, as its grouping has it. */
+export interface RowsAsk {
+  readonly config: Config;
+  readonly hass?: Pick<Hass, 'config' | 'locale'> | null;
+}
+
 /** An event over several days, with every run of it in the year. */
 interface Long {
-  /** Its copy that stands for the most calendars. */
-  event: CalendarEventData;
-  /** The copies it is drawn from, each with its calendar's entry. */
-  readonly copies: Array<readonly [object, unknown]>;
+  /** The event as each run draws it, for the calendars that draw it on those days. */
+  readonly drawn: CalendarEventData[];
   /** Its runs, the month of each by its place in the year. */
   readonly runs: Array<{ readonly at: number; readonly from: number; readonly to: number }>;
 }
 
-/** What a run is drawn from: its own copy, or that of each calendar a duplicate stands for. */
-function copiesOf(event: CalendarEventData): Array<readonly [object, unknown]> {
-  const drawn: ReadonlyArray<Pick<MergedCalendar, 'copy' | 'config'>> = event._mergedFrom ?? [
-    { config: event._matchedConfig },
+/** The calendars a run stands for, each with its own copy. */
+const calendarsOf = (event: CalendarEventData): ReadonlyArray<MergedCalendar> =>
+  event._mergedFrom ?? [
+    { entityId: event._entityId ?? '', config: event._matchedConfig, copy: event },
   ];
-  return drawn.map(({ copy = event, config }) => [copy._source ?? copy, config && entryOf(config)]);
-}
+
+/** What tells one copy from another: the event itself, and the entry that draws it. */
+const copyOf = (event: CalendarEventData, { copy = event, config }: MergedCalendar) =>
+  [copy._source ?? copy, config && entryOf(config)] as const;
 
 /**
- * Gathers each event's runs. Days of the week break an event into several, and where two calendars
- * share it, they may leave another one of them to draw it from day to day: it is one event still.
+ * Gathers each event's runs. Days of the week break an event into several, and where calendars
+ * share it, they may leave others of them to draw it from day to day: it is one event still.
  */
 function gather(plan: ReadonlyArray<MonthPlan>): Long[] {
   const all = new Set<Long>();
   const known = new Map<object, Map<unknown, Long>>();
   plan.forEach(({ runs }, at) => {
     for (const { event, from, to } of runs) {
-      const copies = copiesOf(event);
-      const found = new Set(copies.flatMap(([copy, entry]) => known.get(copy)?.get(entry) ?? []));
-      const [long = { event, copies: [], runs: [] }, ...others] = found;
+      const found = new Set(
+        calendarsOf(event).flatMap((each) => {
+          const [copy, entry] = copyOf(event, each);
+          return known.get(copy)?.get(entry) ?? [];
+        }),
+      );
+      const [long = { drawn: [], runs: [] }, ...others] = found;
       for (const other of others) {
         long.runs.push(...other.runs);
-        copies.push(...other.copies);
+        long.drawn.push(...other.drawn);
         all.delete(other);
       }
-      for (const { event: one } of [...others, { event }]) {
-        if ((one._mergedFrom?.length ?? 1) > (long.event._mergedFrom?.length ?? 1))
-          long.event = one;
-      }
       long.runs.push({ at, from, to });
-      long.copies.push(...copies);
-      for (const [copy, entry] of copies) {
-        if (!known.has(copy)) known.set(copy, new Map());
-        known.get(copy)!.set(entry, long);
+      long.drawn.push(event);
+      for (const one of [...others.flatMap(({ drawn }) => drawn), event]) {
+        for (const each of calendarsOf(one)) {
+          const [copy, entry] = copyOf(one, each);
+          if (!known.has(copy)) known.set(copy, new Map());
+          known.get(copy)!.set(entry, long);
+        }
       }
       all.add(long);
     }
   });
   return [...all];
+}
+
+/**
+ * One event for all its runs: every calendar that shares it and every place it is at, in the card's
+ * order, drawn as the first of them has it. The card's grouping does the same for one day.
+ */
+function join(drawn: ReadonlyArray<CalendarEventData>, config: Config): CalendarEventData {
+  const listed = config.entities.map((entry) => (typeof entry === 'string' ? entry : entry.entity));
+  const known = new Map<string, MergedCalendar>();
+  for (const each of drawn.flatMap(calendarsOf)) {
+    if (!known.has(each.entityId)) known.set(each.entityId, each);
+  }
+  if (known.size < 2) return drawn[0];
+  const calendars = [...known.values()].sort(
+    (a, b) => listed.indexOf(a.entityId) - listed.indexOf(b.entityId),
+  );
+  const firsts = drawn.filter(({ _entityId }) => _entityId === calendars[0].entityId);
+  const whole = firsts.find(({ _mergedFrom }) => _mergedFrom?.length === known.size);
+  if (whole) return whole;
+
+  const event = { ...(firsts[0] ?? drawn[0]), _mergedFrom: calendars };
+  if (config.filter_duplicates !== 'merge_locations') return event;
+  const places = new Map<string, MergedLocation>();
+  for (const one of drawn) {
+    const { location = '' } = one._source ?? one;
+    const own = { entityId: one._entityId ?? '', config: one._matchedConfig, location };
+    for (const part of one._mergedLocations ?? [own]) {
+      const text = part.location.trim();
+      const key = `${part.entityId}\n${text}`;
+      if (text && !places.has(key)) places.set(key, part);
+    }
+  }
+  const at = ({ entityId, config: entry }: MergedLocation) => {
+    const place = entry ? config.entities.indexOf(entryOf(entry)) : -1;
+    return place < 0 ? listed.indexOf(entityId) : place;
+  };
+  return { ...event, _mergedLocations: [...places.values()].sort((a, b) => at(a) - at(b)) };
 }
 
 /**
@@ -116,9 +168,14 @@ function gather(plan: ReadonlyArray<MonthPlan>): Long[] {
  *
  * @param plan - The year, planned
  * @param now - The current moment
+ * @param ask - How the card reads its events
  * @returns Its months that have rows, in order
  */
-export function listYear(plan: ReadonlyArray<MonthPlan>, now: Date): DatesList {
+export function listYear(
+  plan: ReadonlyArray<MonthPlan>,
+  now: Date,
+  { config, hass }: RowsAsk,
+): DatesList {
   const here = plan.findIndex(
     ({ month: { year, month } }) => year === Zone.year(now) && month === Zone.month(now),
   );
@@ -135,13 +192,25 @@ export function listYear(plan: ReadonlyArray<MonthPlan>, now: Date): DatesList {
   };
   const rows = plan.map((): DatesRow[] => []);
 
-  for (const { event, runs } of gather(plan)) {
+  /** Whether an event is drawn on a day of its own that the year no longer shows. */
+  const goesOn = (event: CalendarEventData, first: Date, days: number): boolean => {
+    const shown = getCalendarDayDiff(first, end);
+    const filters = calendarsOf(event).map((each) => resolveDaysOfWeek(each.config));
+    // Within a week every filter has had its day.
+    return Array.from({ length: Math.min(7, Math.max(0, days - shown)) }, (_, at) =>
+      addDays(end, at),
+    ).some((day) => filters.some((filter) => !filter || dayPassesWeekFilter(day, filter, hass)));
+  };
+
+  for (const { drawn, runs } of gather(plan)) {
+    const event = join(drawn, config);
     const span = fullDaySpan(event.start, event.end)!;
     const key = keyOf(event);
     const past = getCalendarDayDiff(span.first, now);
     const left = runs.filter(({ at, to }) => at > here || (at === here && to >= date));
-    const beyond = getCalendarDayDiff(span.first, end) < span.days;
-    const over = past >= span.days || (here >= 0 && left.length === 0 && !beyond);
+    const over =
+      past >= span.days ||
+      (here >= 0 && left.length === 0 && !goesOn(event, span.first, span.days));
     const months = new Set(runs.map(({ at }) => at));
     for (const at of months) {
       if (at < here && left.length > 0) continue;
@@ -170,6 +239,7 @@ export function listYear(plan: ReadonlyArray<MonthPlan>, now: Date): DatesList {
       const from = index + 1;
       const first = Zone.at(month.year, month.month, from);
       const past = getCalendarDayDiff(first, now);
+      // What happens once is read before what comes round, as the Planner ranks them.
       for (const event of [...once, ...repeats]) {
         rows[at].push({
           key: keyOf(event),

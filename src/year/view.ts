@@ -273,11 +273,11 @@ export class YearView {
   }
 
   /**
-   * A day is about to open from the year.
+   * A day is about to open over the year.
    *
-   * @param from - What was pressed
+   * @param from - What of the year was pressed, or undefined where it opens from elsewhere
    */
-  opensDay(from: HTMLElement): void {
+  opensDay(from: HTMLElement | undefined): void {
     if (this._asDates) this._dates.opens(from);
   }
 
@@ -783,6 +783,8 @@ export class YearView {
       this._pinned(area, this._dates.pinned);
       return;
     }
+    // A row that had focus as the Planner came gives it to the heading.
+    this._dates.keepFocus();
     const planner = area?.querySelector<HTMLElement>('.year-planner');
     if (!area || !planner || planner.offsetWidth <= 0) return;
     const look = this._measure(area, planner);

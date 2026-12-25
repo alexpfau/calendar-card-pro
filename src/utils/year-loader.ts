@@ -13,11 +13,13 @@ import { addDays, fullDaySpan, getCalendarDayDiff, getLocalDateKey, reachesFullD
 import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
   calendarEntityIds,
+  dayPassesWeekFilter,
   entryOf,
   getCacheDuration,
   getEntityAccentColorWithOpacity,
   groupEventsByDay,
   processEvents,
+  resolveDaysOfWeek,
   resolveEntityLabel,
 } from './events';
 import { withoutPadding } from './events-room';
@@ -38,6 +40,7 @@ import {
   rangeLabel,
   todayWord,
 } from './paging';
+import { focusOn } from './press-focus';
 import { isRingTarget, ringTargetOf } from './search';
 import { inLanguageDirection, languageMark } from './text-direction';
 import { configEntryHidden, entryHidden } from './visibility';
@@ -117,11 +120,13 @@ const cardKit = () => ({
   calendarEntityIds,
   compareBars,
   configEntryHidden,
+  dayPassesWeekFilter,
   daysInMonth,
   entityColors,
   entryFiltered,
   entryHidden,
   entryOf,
+  focusOn,
   fullDaySpan,
   getCacheDuration,
   getEntityAccentColorWithOpacity,
@@ -144,6 +149,7 @@ const cardKit = () => ({
   reachesFullDay,
   renderCalendarsHidden,
   resolveBannerRuns,
+  resolveDaysOfWeek,
   resolveEntityLabel,
   resolveLabelType,
   ringTargetOf,
