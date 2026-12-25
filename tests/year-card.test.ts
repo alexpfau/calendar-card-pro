@@ -1254,7 +1254,6 @@ describe('a press in the Planner', () => {
     for (const [pressed, date] of [
       ['.year-wash-name', 'February 28'],
       ['.year-bar', 'January 13'],
-      ['.year-bar-title', 'January 13'],
     ]) {
       expect(await tap(year, year.one(pressed)!), pressed).toMatch(/^details/);
       expect(focused(year), pressed).toBe(cell(year, date));

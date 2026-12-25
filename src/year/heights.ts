@@ -1,8 +1,9 @@
 /**
  * How tall the Planner's months are: the one place that decides it, asked by everything that draws.
  *
- * **The size of the lines comes from the room alone, never from the events**, so a trip more changes
- * no text. A busy year then draws fewer rows of bars, and where that isn't enough it scrolls. What
+ * **The size of the text comes from the room alone, never from the events**, so a trip more changes
+ * none. A busy year has its lines closer together, then fewer rows of bars, and where that isn't
+ * enough it scrolls. What
  * comes out never reaches past the room that went in, so a card whose height follows its content
  * settles at the first answer.
  */
@@ -23,16 +24,15 @@ export interface PlannerSize {
   readonly bar: number;
   /** The line under days a calendar shades, for which every bar leaves room; 0 without any. */
   readonly foot: number;
-  /** The titles' text and the weekdays'. */
-  readonly title: number;
-  readonly letters: number;
+  /** The text of the titles, which is the weekdays' too. */
+  readonly text: number;
 }
 
 const size = (
   month: number,
   [weekday, icons, marks, bars]: readonly [number, number, number, number],
   [face, barFace, bar]: readonly [number, number, number],
-  [title, letters]: readonly [number, number],
+  text: number,
 ): PlannerSize => ({
   month,
   weekday,
@@ -43,26 +43,25 @@ const size = (
   barFace,
   bar,
   foot: 0,
-  title,
-  letters,
+  text,
 });
 
 /** The smallest that is read. It has no line to spare for what repeats. */
-const SMALLEST = size(46, [12, 0, 16, 16], [16, 14, 15], [13, 10]);
+const SMALLEST = size(39, [12, 0, 12, 13], [12, 11, 12], 10);
 
 /** From the largest, which a card that grows with its content draws. */
 const SIZES: ReadonlyArray<PlannerSize> = [
-  size(76, [18, 0, 28, 28], [20, 18, 24], [13, 11]),
-  size(66, [16, 0, 24, 24], [18, 16, 21], [13, 11]),
-  size(57, [14, 0, 21, 20], [16, 14, 18], [13, 11]),
+  size(62, [16, 0, 22, 22], [16, 15, 19], 11),
+  size(53, [14, 0, 19, 18], [15, 13, 16], 11),
+  size(46, [13, 0, 15, 16], [14, 12, 14], 11),
   SMALLEST,
 ];
 
 /** The same months where days are too narrow for an icon beside the weekday, and something repeats. */
 const WITH_ICONS: ReadonlyArray<PlannerSize> = [
-  size(76, [14, 16, 20, 25], [18, 16, 22], [13, 10]),
-  size(66, [13, 15, 17, 20], [16, 14, 18], [13, 10]),
-  size(57, [12, 14, 16, 14], [16, 12, 13], [12, 10]),
+  size(62, [12, 14, 16, 18], [15, 13, 16], 10),
+  size(53, [12, 13, 13, 13], [13, 11, 12], 10),
+  size(46, [12, 0, 16, 16], [14, 12, 14], 10),
   SMALLEST,
 ];
 
@@ -132,22 +131,26 @@ export function plannerHeights({
     ) as unknown as PlannerSize;
   const dates = at(DATES);
   const free = room === null ? Infinity : room - dates;
-  const own = iconLine ? WITH_ICONS : SIZES;
-  const sizes = (tinted ? own.map(withFoot) : own).map(sized);
-  const fits = sizes.find(({ month }) => month * rows.length <= free);
-  const drawnAt = fits ?? sizes[0];
-  const drawn = (cap: number) =>
-    rows.map(
-      (each) =>
-        drawnAt.month + ((cap > 0 ? Math.min(each, cap) : Math.max(each, 1)) - 1) * drawnAt.bars,
-    );
+  const all = iconLine ? WITH_ICONS : SIZES;
+  const sizes = (tinted ? all.map(withFoot) : all).map(sized);
+  const highs = (size: PlannerSize, cap: number) =>
+    rows.map((each) => size.month + (Math.min(Math.max(each, 1), cap || Infinity) - 1) * size.bars);
   const sum = (months: ReadonlyArray<number>) => months.reduce((total, each) => total + each, 0);
-  let cap = maxRows > 0 ? Math.max(maxRows, FEW_ROWS) : 0;
-  let months = drawn(cap);
-  if (fits && sum(months) > free) {
-    cap = FEW_ROWS;
-    months = drawn(cap);
+  const limit = maxRows > 0 ? Math.max(maxRows, FEW_ROWS) : 0;
+  // The text comes from the room alone: the largest size twelve quiet months fit in, or the largest of
+  // all where they scroll. A busy year then takes lines closer together before it gives up rows.
+  const quiet = sizes.findIndex(({ month }) => month * rows.length <= free);
+  const near = sizes
+    .slice(Math.max(0, quiet))
+    .filter(({ text }, _, [first]) => text === first.text);
+  const caps = [limit];
+  for (let cap = Math.min(limit || Infinity, Math.max(...rows)) - 1; cap >= FEW_ROWS; cap--) {
+    caps.push(cap);
   }
+  const ways = caps.flatMap((cap) => near.map((size) => ({ size, cap, months: highs(size, cap) })));
+  const way = quiet < 0 ? ways[0] : ways.find(({ months }) => sum(months) <= free);
+  const { size: drawnAt, cap, months: own } = way ?? ways[ways.length - 1];
+  let months = own;
   const left = free - sum(months);
   if (left > 0 && Number.isFinite(left) && !most) {
     const each = Math.min(left / months.length, at(TALLEST) - drawnAt.month);
