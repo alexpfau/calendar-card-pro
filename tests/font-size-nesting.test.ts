@@ -1339,10 +1339,10 @@ describe('every piece of text is sized by its own option', () => {
       'month-first-over in day': ['--calendar-card-month-first-size', 'day_font_size'],
       // Under a small month too low for a day's list, what a press on a date does.
       'span in month-hint': ['time_font_size'],
-      // The Day List beside a small month: the way on at its end and the way back, in the time's
+      // The Day List beside a small month: the way on at its end in the event font, the way back in the time's
       // size, and a day the filter emptied in the event font, its button in the toolbar's own.
-      'month-day-list-more in month-days-day': ['time_font_size'],
-      'span in month-day-list-more': ['time_font_size'],
+      'month-day-list-more in month-days-day': ['event_font_size'],
+      'span in month-day-list-more': ['event_font_size'],
       'month-days-back in month-days-day': ['time_font_size'],
       'p in calendars-hidden': ['event_font_size'],
       'toolbar-button in calendars-hidden': ['--ha-font-size-m'],

@@ -6540,9 +6540,21 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline-start: 0;
     }
 
-    /* In one day's list there it shares the name's line, whose rule it stays clear of. */
-    .month-side > .month-day-list > .todo-dl-after:not([data-under]) {
-      margin-block: -3px 1px;
+    /* And in one day's list there, whose name is in line with the weekday names and has no room
+       for the entry over it. */
+    .month-side > .month-day-list:has(> .todo-dl-after)::before {
+      grid-row: 2;
+    }
+
+    .month-side > .month-day-list:has(> .todo-dl-after) > .month-day-list-header {
+      grid-column: 1 / -1;
+    }
+
+    .month-side > .month-day-list > .todo-dl-after {
+      grid-area: 3 / 1 / auto / -1;
+      justify-self: start;
+      margin-block: 6px 4px;
+      margin-inline-start: 0;
     }
 
     /* Its gap to the title its own, so the header keeps the whole line once the entry leaves it.

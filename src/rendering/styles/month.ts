@@ -1468,7 +1468,7 @@ export const monthStyles: CSSResult = css`
 
   /* The name's rule in line with the one under the weekday names. */
   .month-side .month-day-list-header {
-    padding-block: 0 5px;
+    padding-block: 0 4px;
   }
 
   .month-days {
@@ -1564,6 +1564,8 @@ export const monthStyles: CSSResult = css`
     margin-inline: 2px;
     padding-block: 10px;
     padding-inline: 8px;
+    font-size: var(--calendar-card-font-size-event);
+    color: var(--primary-text-color);
   }
 
   .month-days-next > span {
