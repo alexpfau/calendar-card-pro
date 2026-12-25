@@ -131,6 +131,8 @@ export interface QualifierModel {
   readonly field?: string;
   /** "Calendar Filter shows", its legend. */
   readonly legend: string;
+  /** Whether a head row above it shows its name, so its legend is read alone. */
+  readonly named?: { readonly describedBy?: string };
   /** Radios for one of a few forms, or checkboxes for any number of values. */
   readonly kind: 'radio' | 'checkbox';
   readonly choices: ReadonlyArray<QualifierChoice>;
@@ -161,9 +163,9 @@ export function qualifier(model: QualifierModel): TemplateResult {
     data-field=${model.field ?? nothing}
     data-composed=${model.field === undefined ? nothing : 'layouts'}
     tabindex="-1"
-    aria-describedby=${described || nothing}
+    aria-describedby=${described || (model.named?.describedBy ?? nothing)}
   >
-    <legend class="label">
+    <legend class=${model.named ? 'visually-hidden' : 'label'}>
       ${model.legend}${model.words ? html`<span class="state-words"> · ${model.words}</span>` : nothing}
     </legend>
     <div class="qualifier-choices">
