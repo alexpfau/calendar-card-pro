@@ -61,6 +61,8 @@ export interface GridHost {
   bareUpdateRequests(): number;
   bareUpdateRequestsSeen(): number;
   config(): Types.Config;
+  /** Whether a day opened inside the card is drawn, a grid of its own over the layout's. */
+  drawsDay(): boolean;
   effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
   /** The card itself. */
@@ -77,6 +79,17 @@ export interface GridHost {
   visibilityChanged(): boolean;
 }
 
+/** What was measured of a grid, which its next measurement is held against. */
+interface GridMeasures {
+  thresholds: CascadeThreshold.CascadeThresholds;
+  stripPct: number;
+}
+
+const unmeasured = (): GridMeasures => ({
+  thresholds: new Map([[1, CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN]]),
+  stripPct: Infinity,
+});
+
 /**
  * One card's grid. The card makes it once and tells it when it has rendered (`updated`), when its
  * width was measured and when it leaves the page, in the order it always did; it asks for a render of
@@ -85,21 +98,36 @@ export interface GridHost {
 export class GridController {
   constructor(private readonly _host: GridHost) {}
 
+  /** The layout's own grid's, and an opened day's, whose hours are drawn at another height. */
+  private _ofLayout = unmeasured();
+  private _ofDay = unmeasured();
+
+  /**
+   * Those of the grid drawn. Each is held against its own last ones, so that a day opened and left
+   * again finds the layout's events where they were.
+   */
+  private get _measures(): GridMeasures {
+    return this._host.drawsDay() ? this._ofDay : this._ofLayout;
+  }
+
   /**
    * Minutes a later event must start below an earlier one for the grid's cascade to draw
    * it on top, for the scale this card is drawn at, by the `text_scale` of the event drawn
    * over. The floor until a render has been measured; see `syncCascadeThreshold`.
    */
-  cascadeThresholds: CascadeThreshold.CascadeThresholds = new Map([
-    [1, CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN],
-  ]);
+  get cascadeThresholds(): CascadeThreshold.CascadeThresholds {
+    return this._measures.thresholds;
+  }
 
   /**
    * Share of a day column the grid's `+N` strip prefers, as a percentage. `Infinity` until a
    * strip on screen has been measured, which leaves it as wide as its bounds allow; see
    * `syncOverflowStrip`.
    */
-  overflowStripPct = Infinity;
+  get overflowStripPct(): number {
+    return this._measures.stripPct;
+  }
+
   gridDisclosureObserver: ResizeObserver | null = null;
   gridDisclosureRaf: number | null = null;
   gridDisclosureReleaseRaf: number | null = null;
@@ -285,7 +313,7 @@ export class GridController {
       ([scale, min]) => min !== CascadeThreshold.thresholdForScale(previous, scale),
     );
 
-    this.cascadeThresholds = next;
+    this._measures.thresholds = next;
 
     if (moved.length > 0) {
       Logger.debug(
@@ -321,7 +349,7 @@ export class GridController {
 
     if (next !== this.overflowStripPct) {
       Logger.debug(`Overflow strip ${this.overflowStripPct} -> ${next}% of a day column`);
-      this.overflowStripPct = next;
+      this._measures.stripPct = next;
       this._host.requestUpdate();
     }
   }

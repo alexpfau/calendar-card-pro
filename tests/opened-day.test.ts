@@ -3,7 +3,7 @@
  * left, what it shows and what ends it. Under every DST project too, since the day shown, the page
  * it comes back to and its hours are all counted in local days (`opened-day.dst.test.ts`).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
@@ -65,6 +65,43 @@ describe('a press on a day', () => {
     expect(() => tapped.date(19)).toThrow('no control');
     const off = await cardWithDays({ view: 'list', day_tap_action: { action: 'none' } });
     expect(() => off.date(19)).toThrow('no control');
+  });
+
+  it('finds Grid’s events as they lay, one over another, on the way back', async () => {
+    const card = await cardWithDays(
+      { view: 'grid', time_grid: { start_time: '08:00', end_time: '18:00' }, ...OPENS },
+      900,
+      [
+        [18, 9, 11, 'Workshop'],
+        [18, 9.5, 11, 'Call'],
+      ],
+    );
+    // The ten hours are drawn lower in the opened day than in the week.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() =>
+      card.day() ? 520 : 585,
+    );
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-scale-probe')
+        ? ({ fontSize: '14px', height: '3px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    onTestFinished(() => void vi.restoreAllMocks());
+    const laid = () =>
+      [...card.root.querySelectorAll('.grid-event')].map(
+        (event) => event.getAttribute('style')?.match(/inset-inline-start: ?calc\((\d+)%/)?.[1],
+      );
+    const before = laid();
+    expect(before).toEqual(['0', '6']);
+
+    await card.pressDate(18);
+    expect(laid()).toEqual(['0', '50']);
+    await card.click('.day-way-back');
+    expect(laid()).toEqual(before);
+    // Nor does the next measurement move them.
+    card.element.requestUpdate();
+    await card.settle();
+    expect(laid()).toEqual(before);
   });
 
   it('loads nothing for a day of the page it is on', async () => {
