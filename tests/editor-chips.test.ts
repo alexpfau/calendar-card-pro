@@ -20,6 +20,8 @@ import {
   lastPages as lastConfig,
   mountEditor,
   openPageOf,
+  resultRows,
+  searchFor,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { CHIP_LABELS, chipFields, inScope } from '../src/rendering/editor/chips';
@@ -47,6 +49,7 @@ const CONTROLS = [
   'card:toolbar.todos',
   'card:toolbar.add_event',
   'card:toolbar.view_switcher',
+  'card:toolbar.mode_button',
   'card:toolbar.legend',
   'card:toolbar.reset',
   'card:toolbar.refresh',
@@ -58,6 +61,7 @@ const CONTROLS = [
   'actions:overlay.toolbar.todos',
   'actions:overlay.toolbar.add_event',
   'actions:overlay.toolbar.view_switcher',
+  'actions:overlay.toolbar.mode_button',
   'actions:overlay.toolbar.legend',
   'actions:overlay.toolbar.reset',
   'actions:overlay.toolbar.refresh',
@@ -159,6 +163,7 @@ describe('which fields are chips', () => {
       'card:toolbar.todos': 'toolbar.todos',
       'card:toolbar.add_event': 'toolbar.controls.add_event',
       'card:toolbar.view_switcher': 'toolbar.view_switcher',
+      'card:toolbar.mode_button': 'toolbar.mode_button',
       'card:toolbar.legend': 'toolbar.legend',
       'card:toolbar.reset': 'toolbar.controls.reset',
       'card:toolbar.refresh': 'toolbar.controls.refresh',
@@ -168,6 +173,7 @@ describe('which fields are chips', () => {
       'actions:overlay.toolbar.todos': 'toolbar.todos',
       'actions:overlay.toolbar.add_event': 'toolbar.controls.add_event',
       'actions:overlay.toolbar.view_switcher': 'toolbar.view_switcher',
+      'actions:overlay.toolbar.mode_button': 'toolbar.mode_button',
       'actions:overlay.toolbar.legend': 'toolbar.legend',
       'actions:overlay.toolbar.reset': 'toolbar.controls.reset',
       'actions:overlay.toolbar.refresh': 'toolbar.controls.refresh',
@@ -191,6 +197,7 @@ describe('which fields are chips', () => {
       'Sidebar Button',
       'Add Event',
       'View Switcher',
+      'Mode Button',
       'Calendar Filter',
       'Reset',
       'Refresh',
@@ -200,6 +207,7 @@ describe('which fields are chips', () => {
       'Sidebar Button',
       'Add Event',
       'View Switcher',
+      'Mode Button',
       'Calendar Filter',
       'Reset',
       'Refresh',
@@ -222,7 +230,7 @@ describe('which fields are chips', () => {
     // offered in every scope, as every toolbar control is; that only a card with to-do lists
     // builds it is the builder's to decide, not the scope's.
     const grid = Object.fromEntries(offered)['grid'] as string[];
-    expect(grid).toHaveLength(26);
+    expect(grid).toHaveLength(28);
     expect(Object.keys(CHIP_LABELS).filter((id) => !grid.includes(id))).toEqual([
       'events:show_now_indicator',
     ]);
@@ -484,6 +492,7 @@ describe('the toolbar on Card & Header', () => {
     expect(read(editor, 'Controls')).toEqual([
       'Add Event ✓',
       'View Switcher ✓',
+      'Mode Button ✓',
       'Calendar Filter ✓',
       'Reset',
       'Refresh ✓',
@@ -493,12 +502,76 @@ describe('the toolbar on Card & Header', () => {
     ]);
     const heading = editor.shadowRoot!.querySelector('[data-heading="heading_toolbar"]')!;
     expect(heading.textContent).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date,',
     );
 
-    chips(editor, 'Controls')[3].click();
+    chips(editor, 'Controls')[4].click();
     await editor.updateComplete;
     expect(lastConfig(editor)?.toolbar).toEqual({ show: true, reset: true });
+  });
+
+  it.each([
+    ['the card’s', 'card:toolbar', 'card_header', (toolbar: object) => ({ toolbar })],
+    [
+      'the full-size card’s',
+      'actions:overlay.toolbar',
+      'full_size',
+      (toolbar: object) => ({ overlay: { toolbar } }),
+    ],
+  ])(
+    'presses %s Mode Button with View Switcher until it is set by itself',
+    async (_, at, page, wrap) => {
+      const editor = await mount({ ...wrap({ show: true }) });
+      await goPage(editor, page);
+      const chip = (control: string) =>
+        editor.shadowRoot!.querySelector<HTMLElement>(`.chip[data-field="${at}.${control}"]`)!;
+      const on = () => chip('mode_button').getAttribute('aria-pressed') === 'true';
+      const press = async (control: string) => {
+        chip(control).click();
+        await editor.updateComplete;
+        const { toolbar, overlay } = lastConfig(editor)! as Record<string, { toolbar?: object }>;
+        return [on(), page === 'full_size' ? overlay?.toolbar : toolbar];
+      };
+      expect(on()).toBe(true);
+      expect(await press('view_switcher')).toEqual([false, { show: true, view_switcher: false }]);
+      const alone = { show: true, view_switcher: false, mode_button: true };
+      expect(await press('mode_button')).toEqual([true, alone]);
+      // Pressed back to what the switcher says, it follows it again.
+      expect(await press('mode_button')).toEqual([false, { show: true, view_switcher: false }]);
+      expect((await press('view_switcher'))[0]).toBe(true);
+      expect((await press('mode_button'))[0]).toBe(false);
+      const { toolbar, overlay } = lastConfig(editor)! as Record<string, { toolbar?: object }>;
+      expect(page === 'full_size' ? overlay?.toolbar : toolbar).toMatchObject({
+        mode_button: false,
+      });
+    },
+  );
+
+  it('says in search whether Mode Button is on, following View Switcher or not', async () => {
+    const word = async (toolbar: Record<string, unknown>) => {
+      const editor = await mount({ toolbar: { show: true, ...toolbar } });
+      await searchFor(editor, 'mode button');
+      const { meta } = resultRows(editor).find((row) => row.id === 'card:toolbar.mode_button')!;
+      document.body.replaceChildren();
+      return meta;
+    };
+    expect(await word({ view_switcher: false })).toContain('As View Switcher');
+    expect(await word({ mode_button: false })).toContain('Off');
+  });
+
+  it('turns Mode Button on at full size where the card keeps it off', async () => {
+    const editor = await mount({ toolbar: { show: true, mode_button: false } });
+    await goPage(editor, 'full_size');
+    const chip = () =>
+      editor.shadowRoot!.querySelector<HTMLElement>(
+        '.chip[data-field="actions:overlay.toolbar.mode_button"]',
+      )!;
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    chip().click();
+    await editor.updateComplete;
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    const { overlay } = lastConfig(editor)! as { overlay?: { toolbar?: Record<string, unknown> } };
+    expect(overlay?.toolbar?.mode_button).toBeDefined();
   });
 
   /** The qualifier line of a pressed control: its legend and each choice, ✓ where chosen. */

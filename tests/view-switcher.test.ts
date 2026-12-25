@@ -15,7 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { choiceKey } from './helpers/device-choice';
+import { CHOICES_KEY, choiceKey, readView } from './helpers/device-choice';
 import { entryOf, pickView } from './helpers/pick-view';
 import { computeColumnThresholdPx } from './helpers/view-oracle';
 import { withoutComments } from './helpers/without-comments';
@@ -31,7 +31,6 @@ import {
 import { cardStyles } from '../src/rendering/styles';
 import * as Toolbar from '../src/rendering/toolbar';
 import { VIEW_PICTOGRAMS } from '../src/rendering/view-pictograms';
-import { VIEW_CHOICE_STORAGE_KEY, readViewChoice } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -474,7 +473,7 @@ describe('swiping across the view switcher', () => {
       flick(list, towardNext);
       await card.updateComplete;
       expect(drawnView(card)).toBe('grid');
-      expect(readViewChoice(cardFingerprint(configFor(raw)))).toBe('grid');
+      expect(readView(cardFingerprint(configFor(raw)))).toBe('grid');
       flick(list, towardNext);
       list.dispatchEvent(
         new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
@@ -816,7 +815,7 @@ describe('narrow cards', () => {
       { view: 'time_grid', pressed: 'false' },
       { view: 'month', pressed: 'false' },
     ]);
-    expect(readViewChoice(cardFingerprint(config))).toBe('grid');
+    expect(readView(cardFingerprint(config))).toBe('grid');
     expectAllPressable(card);
   });
 
@@ -860,7 +859,7 @@ describe('narrow cards', () => {
 
     segment(card, 'list').click();
     await card.updateComplete;
-    expect(readViewChoice(cardFingerprint(config))).toBeUndefined();
+    expect(readView(cardFingerprint(config))).toBeUndefined();
     expect(card.requestedView).toBe('list');
 
     await measure(card, WIDE);
@@ -873,7 +872,8 @@ describe('narrow cards', () => {
     await press(card, 'column');
     await measure(card, NARROW);
     expect(drawnView(card)).toBe('list');
-    expect(card.shadowRoot!.querySelector('.mode-button')).toBeNull();
+    const modes = [...card.shadowRoot!.querySelectorAll<HTMLElement>('[data-mode]')];
+    expect(modes.map((row) => row.dataset.mode)).toEqual(['list', 'summary']);
     await measure(card, WIDE);
     expect(drawnView(card)).toBe('column');
   });
@@ -1171,10 +1171,10 @@ describe('what a device remembers', () => {
     const card = await mount({ view: 'grid' });
     await measure(card, WIDE);
     await press(card, 'list');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).not.toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).not.toBeNull();
 
     await press(card, 'grid');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('ignores a remembered view once the switcher is turned off', async () => {
@@ -1214,7 +1214,7 @@ describe.each<'preview' | 'editMode'>(['preview', 'editMode'])('while %s is set'
 
     await press(card, 'grid');
     expect(drawnView(card)).toBe('column');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it("shows the configured view over a remembered one, and leaves the dashboard's fit alone", async () => {
@@ -1627,6 +1627,7 @@ describe('the resolved toolbar the card reads', () => {
       navigation: false,
       addEvent: false,
       viewSwitcher: true,
+      modeButton: true,
       switcherViews: ['list', 'column', 'grid', 'month'],
       reset: false,
       refresh: false,
@@ -1644,6 +1645,7 @@ describe('the resolved toolbar the card reads', () => {
       navigation: true,
       addEvent: true,
       viewSwitcher: true,
+      modeButton: true,
       switcherViews: ['list', 'column', 'grid', 'month'],
       reset: false,
       refresh: true,

@@ -66,10 +66,12 @@ export class WideForm {
    *
    * @param widthPx - The calendar's width, in CSS pixels
    * @param line - The layout's line
+   * @param allowed - Whether what the wide form needs beside width is there, room below it say. A
+   *   form it took away comes back as one the width did, once both are there again.
    * @returns Whether the form changed
    */
-  fit(widthPx: number, line: WideLine = WIDE_LINE): boolean {
-    const narrow = !isWideAt(widthPx, this._seenNarrow, line);
+  fit(widthPx: number, line: WideLine = WIDE_LINE, allowed = true): boolean {
+    const narrow = !allowed || !isWideAt(widthPx, this._seenNarrow, line);
     if (!narrow) this._seenNarrow = false;
     if (narrow === this._narrow) return false;
     this._narrow = narrow;

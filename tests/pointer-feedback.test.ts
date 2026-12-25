@@ -277,6 +277,8 @@ describe('the rewrite', () => {
       // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
       'data-screen',
       'data-scroll-labels',
+      // A list something of which has scrolled under the day's name over it (edge-fade.ts).
+      'data-scrolled-under',
       'data-sheet-drag',
       'data-shown',
       'data-stacked',

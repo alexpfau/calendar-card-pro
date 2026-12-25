@@ -46,8 +46,8 @@ export interface ModeMenu {
   /** True while the card is being edited: the button is drawn, and opens nothing. */
   readonly inert: boolean;
   /**
-   * Whether the button is enough for the toolbar to be drawn: on a card that asks for a switcher,
-   * whose List and Columns alone are the menu's now. One with every control off keeps none.
+   * Whether the button is enough for the toolbar to be drawn: a card that asks for it, with the
+   * switcher or by itself, may have no other control. Over an opened day it is not.
    */
   readonly alone: boolean;
   /** The modes to choose from; none where there is one. */

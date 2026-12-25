@@ -23,6 +23,7 @@
   "viewTodos": "Taken",
   "layout": "Indeling",
   "layoutCurrent": "Indeling: {view}",
+  "modeSummary": "Overzicht",
   "modeDayCards": "Dagkaarten",
   "modeDay": "Dag",
   "modeSeveral": "Meerdere dagen",
@@ -32,6 +33,7 @@
   "modeWeekCount": "one=1 week|other={count} weken",
   "modeDayList": "Daglijst",
   "lineList": "Afspraken op volgorde",
+  "lineSummary": "Elke dag in korte regels",
   "lineDayCards": "Een kolom per dag",
   "lineDay": "Eén dag, uur voor uur",
   "lineDays": "Dagen naast elkaar",
@@ -119,5 +121,7 @@
   "moreAbove": "Meer hierboven",
   "moreBelow": "Meer hieronder",
   "moreLeft": "Meer links",
-  "moreRight": "Meer rechts"
+  "moreRight": "Meer rechts",
+  "dayContinues": "{day} gaat verder",
+  "listColumns": "Lijst in kolommen"
 }

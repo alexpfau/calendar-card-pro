@@ -49,8 +49,8 @@ const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
 const CHORES = 'todo.chores';
 
-/** `[calendar, title, start, end]`, all-day where a start has no time. */
-type Entry = readonly [string, string, string, string];
+/** `[calendar, title, start, end]`, all-day where a start has no time, and what else it says. */
+type Entry = readonly [string, string, string, string, Readonly<Record<string, string>>?];
 
 const at = (value: string) =>
   value.includes('T') ? { dateTime: `${value}:00Z` } : { date: value };
@@ -135,11 +135,12 @@ async function mount(
       Promise.resolve(
         entries
           .filter(([entity]) => path.startsWith(`calendars/${entity}`))
-          .map(([, summary, start, end], index) => ({
+          .map(([, summary, start, end, rest], index) => ({
             uid: `e${index}`,
             summary,
             start: at(start),
             end: at(end),
+            ...rest,
           })),
       ),
     callService: () => {},
@@ -400,6 +401,12 @@ describe('a Summary’s days', () => {
     expect(all(without, '.summary-date .month')).toEqual([]);
   });
 
+  it('name no month where the card shows none', async () => {
+    const card = await mount({ show_month: false });
+    expect(all(card, '.names-month, .summary-date .month')).toEqual([]);
+    expect(all(card, '.summary-date')[0].dataset.months).toBe('');
+  });
+
   it('keep room before every number for what marks today', async () => {
     const kept = (card: Card) => all(card, '.summary-date.keeps-indicator').length;
     const dotted = await mount({ today_indicator: 'dot' });
@@ -557,8 +564,8 @@ describe('a Summary’s "+N"', () => {
       pushed('p2', 'Order printer paper', { due: '2026-12-10' }),
       pushed('p3', 'Water the plants', { due: '2026-12-10' }),
     ]);
-    expect(drawn(card, 10)).toEqual(['B Food waste', 'ARenew passport', '+3']);
-    expect(spoken(more(card, 10))).toBe('+3 more, 1 event, 2 to-dos, Thursday, December 10');
+    expect(drawn(card, 10)).toEqual(['B Food waste', 'A 16:00 Piano', '+3']);
+    expect(spoken(more(card, 10))).toBe('+3 more, 3 to-dos, Thursday, December 10');
   });
 
   it('is left alone by the card’s own tap', async () => {
@@ -606,7 +613,7 @@ describe('a Summary’s "+N"', () => {
   it('gives its focus to the last snippet once the line has room for all', async () => {
     const card = await mount({}, DAYS.slice(4, 6));
     await resize(card, 230);
-    expect(drawn(card, 10)).toEqual(['B Food waste', '+1']);
+    expect(drawn(card, 10)).toEqual(['A 16:00 Piano', '+1']);
     more(card, 10).focus();
     expect(card.shadowRoot.activeElement).toBe(more(card, 10));
     await resize(card, 400);
@@ -615,6 +622,124 @@ describe('a Summary’s "+N"', () => {
 });
 
 describe('a Summary’s snippets', () => {
+  /** Thursday's one place between these, on a line too short for two. */
+  async function onlyOne(entries: ReadonlyArray<Entry>, config = {}, day = 10): Promise<string> {
+    const card = await mount(config, entries);
+    await resize(card, 175);
+    expect(drawn(card, day)).toHaveLength(2);
+    return drawn(card, day)[0];
+  }
+
+  const HOLIDAYS: Entry = [ANNA, 'Holidays', '2026-12-07', '2026-12-18'];
+  const WEEK_AWAY: Entry = [ANNA, 'Camp', '2026-12-08', '2026-12-15'];
+  const LAKE: Entry = [BEN, 'Lake', '2026-12-11T16:00', '2026-12-13T17:00'];
+  const AWAY: Entry = [ANNA, 'Away', '2026-12-11T16:00', '2026-12-25T17:00'];
+  const CALL: Entry = [ANNA, 'Call', '2026-12-13T15:00', '2026-12-13T16:00'];
+  const LATE: Entry = [ANNA, 'Party', '2026-12-10T23:00', '2026-12-10T23:30'];
+  const FRIDAY_BINS: Entry = [ANNA, 'Bins', '2026-12-11', '2026-12-12'];
+  const SUNDAY_BINS: Entry = [BEN, 'Bins', '2026-12-13', '2026-12-14'];
+  const PIANO: Entry = [ANNA, 'Piano', '2026-12-10T16:00', '2026-12-10T17:00'];
+  const allDay = (title: string, rest?: Entry[4], calendar = BEN): Entry => [
+    calendar,
+    title,
+    '2026-12-10',
+    '2026-12-11',
+    rest,
+  ];
+
+  it.each<readonly [string, Entry[4], boolean]>([
+    ['whose year its description gives', { description: 'YEAR=1986' }, true],
+    ['that repeats every year', { rrule: 'FREQ=YEARLY;INTERVAL=1' }, true],
+    ['that repeats every week, as the bins do', { rrule: 'FREQ=WEEKLY;BYDAY=TH' }, false],
+    ['that says nothing of itself', {}, false],
+  ])('keep the only place for an all-day event %s, or not', async (_what, rest, birthday) => {
+    const entries = [allDay('Bins'), allDay('Mia', rest), PIANO];
+    expect(await onlyOne(entries)).toMatch(birthday ? /^B Mia/ : /^A 16:00 Piano$/);
+  });
+
+  it('keep it for what Google calls a birthday, never for a yearly trip or a private one', async () => {
+    const mia = [allDay('Bins', {}, ANNA), allDay('Mia'), PIANO];
+    const card = await mount({}, mia);
+    await resize(card, 175);
+    expect(drawn(card, 10)[0]).toBe('A 16:00 Piano');
+    const birthdays = { entity_id: BEN, platform: 'google', translation_key: 'birthdays' };
+    card.hass = { ...card.hass, entities: { [BEN]: birthdays } };
+    await settle([card]);
+    expect(drawn(card, 10)[0]).toBe('B Mia');
+
+    const camp: Entry = [BEN, 'Camp', '2026-12-10', '2026-12-13', { rrule: 'FREQ=YEARLY' }];
+    expect(await onlyOne([camp, PIANO])).toBe('A 16:00 Piano');
+    const secret = { profiles: [ANNA_ONLY, benWith({ private: true })] };
+    const yearly = [allDay('Mia', { rrule: 'FREQ=YEARLY' }), PIANO];
+    expect(await onlyOne(yearly, secret)).toBe('A 16:00 Piano');
+  });
+
+  it('keep it for the appointment that is on or comes next, whichever way the days run', async () => {
+    const bins: Entry = [BEN, 'Bins', '2026-12-09', '2026-12-10'];
+    const today = [bins, ...DAYS.slice(0, 4)];
+    for (const event_order of ['earliest_first', 'latest_first']) {
+      const config = { event_order, show_past_events: true };
+      // The run is over at 10:00, and the standup too at 10:20.
+      expect(await onlyOne(today, config, 9)).toBe('A Now9:45 Team standup');
+      vi.setSystemTime(new Date('2026-12-09T10:20:00Z'));
+      expect(await onlyOne(today, config, 9)).toBe('B 14:00 Dentist');
+      vi.setSystemTime(NOW);
+    }
+  });
+
+  it.each<readonly [string, ReadonlyArray<Entry>, number, string]>([
+    // Eleven days, and seven.
+    ['the bins before school holidays', [HOLIDAYS, allDay('Bins')], 10, 'B Bins'],
+    ['a week away before the bins', [WEEK_AWAY, allDay('Bins')], 10, 'A Camp Day 3 of 7'],
+    ['an evening after the bins and before school holidays', [HOLIDAYS, LATE], 10, 'A 23:00 Party'],
+    ['school holidays where there is nothing else', [HOLIDAYS], 11, 'A Holidays Day 5 of 11'],
+    // On Sunday the weekend is only still on; on Friday someone leaves.
+    ['the call before the end of a weekend away', [LAKE, CALL], 13, 'A 15:00 Call'],
+    ['a weekend’s start before the bins', [LAKE, FRIDAY_BINS], 11, 'B 16:00 Lake Day 1 of 3'],
+    [
+      'the start of two weeks away before the bins',
+      [AWAY, FRIDAY_BINS],
+      11,
+      'A 16:00 Away Day 1 of 15',
+    ],
+    ['the bins before two weeks away', [AWAY, SUNDAY_BINS], 13, 'B Bins'],
+  ])('keep the only place for %s', async (_what, entries, day, first) => {
+    const card = await mount({}, entries);
+    await resize(card, 180);
+    expect(drawn(card, day)[0]).toBe(first);
+    expect(drawn(card, day)).toHaveLength(entries.length);
+  });
+
+  it('put school holidays behind the rest of the day, and cut nothing else for them', async () => {
+    const card = await mount(
+      {},
+      [HOLIDAYS, PIANO],
+      [pushed('p1', 'Water the plants', { due: '2026-12-10' })],
+    );
+    await resize(card, 600);
+    const day = ['AWater the plants', 'A 16:00 Piano', 'A Holidays Day 4 of 11'];
+    expect(drawn(card, 10)).toEqual(day);
+    // The two take 348px with "+N", and all three 484.
+    await resize(card, 470);
+    expect(drawn(card, 10)).toEqual([...day.slice(0, 2), '+1']);
+    const titles = [...lineOf(card, 10).querySelectorAll<HTMLElement>('.month-line-title')];
+    expect(titles.map(({ style }) => style.maxWidth)).toEqual(['', '', '']);
+  });
+
+  it('keep the day’s order whoever gets a place first', async () => {
+    const lines = { agenda: { mode: 'summary', summary: { lines: 2 } } };
+    const card = await mount(lines, [
+      allDay('Bins'),
+      allDay('Paper'),
+      allDay('Mia', { rrule: 'FREQ=YEARLY' }),
+      PIANO,
+      [ANNA, 'Yoga', '2026-12-10T19:00', '2026-12-10T20:00'],
+    ]);
+    await resize(card, 175);
+    // The birthday and the piano lesson are sure of theirs, and each stands where List has it.
+    expect(drawn(card, 10)).toEqual(['B Bins', 'B Mia', 'A 16:00 Piano', '+2']);
+  });
+
   it('keep a place for what is on now, ahead of what the day begins with', async () => {
     const card = await mount({}, [DAYS[1], [BEN, 'Food waste', '2026-12-09', '2026-12-10']]);
     expect(drawn(card, 9)).toEqual(['B Food waste', 'A Now9:45 Team standup']);
@@ -630,7 +755,7 @@ describe('a Summary’s snippets', () => {
     const stops = [...lineOf(card, 10).querySelectorAll<HTMLElement>('*')].filter(
       (element) => !element.closest('[hidden]') && element.tabIndex >= 0,
     );
-    expect(stops.map(words)).toEqual(['B Food waste', 'ARenew passport', '+2']);
+    expect(stops.map(words)).toEqual(['B Food waste', 'A 16:00 Piano', '+2']);
   });
 
   it('leave each title its own direction', async () => {

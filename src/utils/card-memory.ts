@@ -36,7 +36,7 @@
  */
 
 import { type KnownCard, type Outline, pairCards } from './card-pairing';
-import { isConfigBlock } from './helpers';
+import { hasOwn, isConfigBlock } from './helpers';
 import { type ChoiceStorage, canonicalJson, deviceStorage } from './view-choice';
 import * as Constants from '../config/constants';
 
@@ -127,9 +127,26 @@ function carry(
     if (dropped !== undefined && !canReturn(dropped, now)) continue;
     const is = author(name, choice);
     const stands = is !== undefined && unchanged(choice.against, is);
-    carried[name] = stands ? choice : { ...choice, dropped: dropped ?? now };
+    carried[name] = stands ? upToDate(choice, is) : { ...choice, dropped: dropped ?? now };
   }
   return carried;
+}
+
+/**
+ * A choice that stands, against what applies now: the next edit is compared with that, so writing
+ * out what applies is no change, whichever version's default it is.
+ */
+const upToDate = (choice: Choice, is: Reference | true): Choice =>
+  is === true ? choice : { ...choice, against: is };
+
+/** The same for a card nobody edited, where a new version changed a default. */
+function refreshed(record: CardRecord, author: Author): CardRecord {
+  const choices = Object.entries(record.choices).map(([name, choice]): [string, KeptChoice] => {
+    const is = author(name, choice);
+    const stands = is !== undefined && unchanged(choice.against, is);
+    return [name, stands ? upToDate(choice, is) : choice];
+  });
+  return { ...record, choices: Object.fromEntries(choices) };
 }
 
 //-----------------------------------------------------------------------------
@@ -168,7 +185,6 @@ interface Memory {
   readonly at: number;
 }
 
-const has = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
 /** An object with no inherited members, since its keys come from a configuration or an address. */
 const bare = <T>(entries: Iterable<readonly [string, T]>): Record<string, T> =>
   Object.assign(Object.create(null) as Record<string, T>, Object.fromEntries(entries));
@@ -184,7 +200,7 @@ function each<T>(block: unknown, read: (value: unknown) => T | undefined): Recor
 }
 
 function readChoice(value: unknown): KeptChoice | undefined {
-  if (!isConfigBlock(value) || !has(value, 'value')) return undefined;
+  if (!isConfigBlock(value) || !hasOwn(value, 'value')) return undefined;
   const { against, dropped } = value;
   const answers =
     against === undefined ||
@@ -256,10 +272,14 @@ function parse(text: string | null): Memory | undefined {
  * Where it was last written in what is now the future, the clock was set back: no time in it says
  * anything then, so no dropped choice can come back and no state of a dashboard is newer.
  */
-function load(storage: ChoiceStorage | null, now: number): Memory | undefined {
+function load(
+  storage: ChoiceStorage | null,
+  now: number,
+  read: (text: string | null) => Memory | undefined = parse,
+): Memory | undefined {
   let memory: Memory | undefined;
   try {
-    memory = storage ? parse(storage.getItem(CARD_MEMORY_STORAGE_KEY)) : undefined;
+    memory = storage ? read(storage.getItem(CARD_MEMORY_STORAGE_KEY)) : undefined;
   } catch {
     return undefined;
   }
@@ -274,6 +294,19 @@ function load(storage: ChoiceStorage | null, now: number): Memory | undefined {
     dashboards: each(memory.dashboards, (one) => ({ ...(one as Dashboard), since: 0, seen: 0 })),
   };
 }
+
+/** The entries last looked at, since every card of a dashboard asks for the same one. */
+let looked: ReadonlyArray<{ readonly text: string | null; readonly memory?: Memory }> = [];
+
+/** The memory to look at and never to change, read from its text once. */
+const look = (storage: ChoiceStorage | null): Memory | undefined =>
+  load(storage, Date.now(), (text) => {
+    const known = looked.find((one) => one.text === text);
+    const found = known ?? { text, memory: parse(text) };
+    // Two, for what the page holds and has not written yet.
+    if (!known) looked = [found, ...looked.slice(0, 1)];
+    return found.memory;
+  });
 
 /** Every card that stands on a dashboard. */
 const standing = (dashboards: Memory['dashboards']) =>
@@ -343,25 +376,59 @@ function standingIn(record: CardRecord | undefined): Record<string, KeptChoice> 
  * and no longer knows the card itself. A tab that still shows it as it was asks.
  */
 const became = (memory: Memory, key: string) =>
-  has(memory.cards, key)
+  hasOwn(memory.cards, key)
     ? []
     : Object.entries(memory.cards).filter(([, { earlier }]) => earlier?.includes(key));
 
-/** Whether the device has a record of a card, chosen on or not. */
-export function knowsCard(key: string, storage: ChoiceStorage | null = deviceStorage()): boolean {
-  return has(load(storage, Date.now())?.cards ?? {}, key);
+/**
+ * Whether the device has settled an edit of a card, and so has nothing on it as it was. A page that
+ * still shows it so has nothing to learn from the storage until it is built anew.
+ */
+export function wasEdited(key: string, storage: ChoiceStorage | null = deviceStorage()): boolean {
+  return recall(key, storage)?.edited === true;
+}
+
+/** What a device has of a card. */
+export interface Recalled {
+  /** Whether it has a record of it, chosen on or not. */
+  readonly known: boolean;
+  /** Whether it was edited since ({@link wasEdited}). */
+  readonly edited: boolean;
+  readonly choices: Choices;
 }
 
 /**
- * What the device's viewers chose on a card.
+ * What a device has of a card, or undefined where the storage cannot be read, which says nothing
+ * about the card.
  *
  * @param key - The card's fingerprint
  * @param storage - Where choices are kept
- * @returns Its choices, none where nothing is remembered
  */
-export function readChoices(key: string, storage: ChoiceStorage | null = deviceStorage()): Choices {
-  return standingIn(load(storage, Date.now())?.cards[key]);
+export function recall(
+  key: string,
+  storage: ChoiceStorage | null = deviceStorage(),
+): Recalled | undefined {
+  const memory = look(storage);
+  return (
+    memory && {
+      known: hasOwn(memory.cards, key),
+      edited: became(memory, key).length > 0,
+      choices: standingIn(memory.cards[key]),
+    }
+  );
 }
+
+/**
+ * What the device's viewers chose on a card, none where nothing is remembered or can be read.
+ *
+ * @param key - The card's fingerprint
+ * @param storage - Where choices are kept
+ * @returns Its choices
+ */
+export const readChoices = (
+  key: string,
+  storage: ChoiceStorage | null = deviceStorage(),
+): Choices => recall(key, storage)?.choices ?? {};
 
 /**
  * A card's choices in one side of a `storage` event, by which another tab's write is heard.
@@ -429,7 +496,7 @@ export function forgetChoices(
 ): boolean {
   const memory = load(storage, now);
   if (!memory || !storage) return false;
-  const keys = has(memory.cards, key) ? [key] : became(memory, key).map(([one]) => one);
+  const keys = hasOwn(memory.cards, key) ? [key] : became(memory, key).map(([one]) => one);
   if (keys.length === 0) return false;
   let found = false;
   for (const one of keys) {
@@ -458,6 +525,8 @@ export interface DashboardState {
 export type ReadCard = Required<KnownCard> & {
   /** What the configuration says about a choice. */
   readonly author: Author;
+  /** What an older version of the card kept for it, for one that is not known in any other way. */
+  readonly older?: Choices;
 };
 
 /** A card as it stands on a dashboard. */
@@ -479,7 +548,7 @@ export function knowsDashboard(
   path: string,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  return has(load(storage, Date.now())?.dashboards ?? {}, path);
+  return hasOwn(look(storage)?.dashboards ?? {}, path);
 }
 
 /**
@@ -491,7 +560,7 @@ function knownAsWritten({ cards }: Memory, dashboard: Dashboard | undefined): Ma
   if (dashboard?.by !== Constants.VERSION.CURRENT) return new Map();
   return new Map(
     dashboard.cards
-      .filter(([key]) => !has(cards, key) || cards[key].outline !== undefined)
+      .filter(([key]) => !hasOwn(cards, key) || cards[key].outline !== undefined)
       .map(([key, written]) => [written, key]),
   );
 }
@@ -549,14 +618,16 @@ export function settleDashboard(
   const remembered = (key: string): KnownCard => ({ key, outline: memory.cards[key]?.outline });
   const stand = cards.map((card) => {
     const key = known.get(card.written);
-    return key === undefined ? readOnce(card) : { ...remembered(key), author: undefined };
+    return key === undefined
+      ? readOnce(card)
+      : { ...remembered(key), author: undefined, older: undefined };
   });
   const paired = pairCards(
     (before?.cards ?? []).map(([key]) => remembered(key)),
     stand,
-    (key) => has(memory.cards, key),
+    (key) => hasOwn(memory.cards, key),
   );
-  for (const { key, outline, author } of stand) {
+  for (const { key, outline, author, older } of stand) {
     const record = memory.cards[key] as CardRecord | undefined;
     const was = record ? undefined : paired.get(key);
     if (was !== undefined && author) {
@@ -565,7 +636,9 @@ export function settleDashboard(
       const choices = carry(from.choices, author, now);
       memory.cards[key] = { ...from, choices, earlier: earlier.slice(0, MAX_EARLIER), seen: now };
     }
-    if (outline) memory.cards[key] = { ...changed(memory.cards[key], {}, now), outline };
+    if (record && author) memory.cards[key] = refreshed(record, author);
+    const first = hasOwn(memory.cards, key) ? {} : (older ?? {});
+    if (outline) memory.cards[key] = { ...changed(memory.cards[key], first, now), outline };
   }
   memory.dashboards[path] = {
     ...before,

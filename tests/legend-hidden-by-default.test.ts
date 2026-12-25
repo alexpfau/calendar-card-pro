@@ -12,14 +12,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { choiceKey } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  choiceKey,
+  readHidden,
+  storedChoices,
+  writeHidden,
+} from './helpers/device-choice';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
-import {
-  VIEW_CHOICE_STORAGE_KEY,
-  readStoredFilter,
-  writeHiddenCalendars,
-} from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -185,20 +186,17 @@ async function pressReset(card: CardUnderTest): Promise<void> {
 
 /** What the device stores for this card, `null` for nothing. */
 function stored(): string[] | null {
-  const text = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
-  if (text === null) return null;
-  const choice = JSON.parse(text).choices[fingerprintFor()];
-  return choice?.hidden ?? null;
+  return storedChoices().length === 0 ? null : readHidden(fingerprintFor());
 }
 
 /** A write another tab makes, heard as the `storage` event this tab gets for it. */
 function inAnotherTab(write: () => void): void {
-  const oldValue = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
+  const oldValue = localStorage.getItem(CHOICES_KEY);
   write();
-  const newValue = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
+  const newValue = localStorage.getItem(CHOICES_KEY);
   window.dispatchEvent(
     new StorageEvent('storage', {
-      key: VIEW_CHOICE_STORAGE_KEY,
+      key: CHOICES_KEY,
       oldValue,
       newValue,
       storageArea: localStorage,
@@ -279,7 +277,7 @@ describe('a calendar hidden by default', () => {
   });
 
   it('starts every device again after a configuration change, like any other choice', async () => {
-    writeHiddenCalendars(choiceKey(configFor()), []);
+    writeHidden(choiceKey(configFor()), []);
     const shown = await mount();
     expect(titles(shown)).toEqual(['Dentist', 'Sprinkler']);
 
@@ -296,12 +294,12 @@ describe('a calendar hidden by default', () => {
     expect(titles(second)).toEqual(['Dentist', 'Sprinkler']);
 
     // Another tab presses Reset: its entry goes, which reads as the start here.
-    inAnotherTab(() => localStorage.removeItem(VIEW_CHOICE_STORAGE_KEY));
+    inAnotherTab(() => localStorage.removeItem(CHOICES_KEY));
     await settle(first);
     await settle(second);
     expect(titles(first)).toEqual(['Dentist']);
     expect(titles(second)).toEqual(['Dentist']);
-    expect(readStoredFilter(fingerprintFor(), localStorage, [BEN_KEY])?.hidden).toEqual([BEN_KEY]);
+    expect(readHidden(fingerprintFor())).toEqual([BEN_KEY]);
   });
 
   it.each([

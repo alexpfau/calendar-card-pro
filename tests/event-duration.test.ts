@@ -195,7 +195,6 @@ describe('a split event', () => {
       rows([timed('2026-06-22T09:00:00Z', '2026-06-23T17:00:00Z')], {
         start_date: '2026-06-17',
         days_to_show: 7,
-        split_multiday_events: false,
       }),
     ).toEqual(['9:00 until Tuesday, Jun 23 at 17:00 (1 day, 8 hr)']);
   });

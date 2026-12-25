@@ -23,6 +23,7 @@
   "viewTodos": "Tasques",
   "layout": "Disposició",
   "layoutCurrent": "Disposició: {view}",
+  "modeSummary": "Resum",
   "modeDayCards": "Targetes per dia",
   "modeDay": "Dia",
   "modeSeveral": "Diversos dies",
@@ -32,6 +33,7 @@
   "modeWeekCount": "one=1 setmana|other={count} setmanes",
   "modeDayList": "Llista del dia",
   "lineList": "Esdeveniments per ordre",
+  "lineSummary": "Cada dia en línies curtes",
   "lineDayCards": "Una columna per dia",
   "lineDay": "Un dia, hora a hora",
   "lineDays": "Dies de costat",
@@ -119,5 +121,7 @@
   "moreAbove": "Més a dalt",
   "moreBelow": "Més a baix",
   "moreLeft": "Més a l'esquerra",
-  "moreRight": "Més a la dreta"
+  "moreRight": "Més a la dreta",
+  "dayContinues": "{day} continua",
+  "listColumns": "Llista en columnes"
 }

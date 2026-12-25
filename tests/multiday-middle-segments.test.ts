@@ -98,9 +98,10 @@ describe('a timed event spanning four days', () => {
   });
 
   it('does not split at all when the option is off', () => {
-    // The control for the whole file: every assertion above depends on splitting being on, and
-    // without this a change that made it unconditional would look identical from here.
-    const config = buildConfig({ days_to_show: 7, split_multiday_events: false });
+    // The control for the whole file. `split_multiday_events` defaults to `false`, so
+    // every assertion above depends on it being switched on — without this, a change that
+    // made splitting unconditional would look identical from here.
+    const config = buildConfig({ days_to_show: 7 });
     const carried = EventUtils.groupEventsByDay([SPANNING_EVENT], config, true, 'en')
       .flatMap((day) => day.events)
       .filter((candidate) => candidate.summary === 'Conference');

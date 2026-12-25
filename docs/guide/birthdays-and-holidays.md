@@ -36,7 +36,6 @@ overlay:
   view: month
 list:
   month_separator_label: true
-  split_multiday_events: false
 config_version: 7
 profiles:
   - id: birthdays
@@ -67,7 +66,7 @@ The toolbar names the first month, and each month after it opens under a rule wi
 
 | Editor                           | YAML                                                                                                   | What it adds                                                                                                                                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| List › Which Events › Date Range | `days_to_show: 60`, `list` › `split_multiday_events: false`                                            | 60 days, about two months ahead; days with nothing on them stay hidden, and a break of several days is one entry                                                                                       |
+| List › Which Events › Date Range | `days_to_show: 60`                                                                                     | 60 days, about two months ahead; days with nothing on them stay hidden                                                                                                                                 |
 | Event Appearance                 | `show_countdown`, `countdown_exact_days`, `show_single_allday_time: false`, `vertical_line_width: 4px` | How many days away each event still to come is, "in 36 days" rather than "in a month"; no "All day" line under a one-day event, while a holiday of several days still shows when it ends; a bolder bar |
 | Size & Spacing                   | `month_separator_width: 1px`, `day_spacing: 4px`, `event_gap: 4px`                                     | A rule between months; days close together, each event with a bar of its own                                                                                                                           |
 | Days · Size & Spacing            | `show_month: false`, `list` › `month_separator_label: true`                                            | The month's name on each rule, "Aug 2026", in place of the month on every date                                                                                                                         |
