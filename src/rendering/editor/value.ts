@@ -196,6 +196,7 @@ function stripBlock(
       continue;
     }
     if (ViewConfig.inheritsInView(key, value)) continue;
+    if (key === 'arrange' && value === ONE_ROW) continue;
     if (key === 'weather' && Helpers.isConfigBlock(value)) {
       const kept = stripLayoutWeather(config, view, value, authored);
       if (kept !== undefined) result[key] = kept;
@@ -370,6 +371,9 @@ function sharedWeather(
 
 /** What the form calls one column where no line says so, and viewers may turn columns on. */
 const NO_COLUMNS = 'one';
+
+/** How Day Cards arrange their days where no line says. */
+const ONE_ROW: Types.DayCardsArrange = 'strip';
 
 /** List's `columns` as it is written: `auto`, or a number. */
 function columnsWritten(value: string): unknown {
@@ -742,6 +746,7 @@ export function columnFormBlock(config: Readonly<Types.Config>): Record<string, 
       ]),
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config),
+    arrange: ONE_ROW,
     ...(config.column ?? {}),
     ...shownFloor(config, config.column, 'column'),
   };

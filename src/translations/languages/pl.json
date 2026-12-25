@@ -74,6 +74,7 @@
   "timeLeft": "jeszcze {duration}",
   "noEvents": "Brak wydarzeń",
   "noEventsLoaded": "Brak wydarzeń z wczytanych kalendarzy",
+  "laneEmpty": "Nic nie zaplanowano",
   "yearEmpty": "Brak wydarzeń całodniowych i wielodniowych z tych kalendarzy",
   "yearEarlier": "Wcześniej ({count})",
   "loading": "Ładowanie wydarzeń z kalendarza...",

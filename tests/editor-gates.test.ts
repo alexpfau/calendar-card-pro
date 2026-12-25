@@ -112,6 +112,7 @@ const COLUMN_ONLY = [
   'day_header:column.day_header_gap',
   'day_header:column.day_header_separator_width',
   'day_header:column.day_header_separator_color',
+  'layout:column.arrange',
   'layout:column.min_day_width',
   'layout:column.min_days_to_show',
 ];
@@ -139,6 +140,7 @@ const GRID_ONLY = [
   'layout:time_grid.today_background_color',
   'layout:time_grid.show_now_line',
   'layout:time_grid.allday_band_max_rows',
+  'layout:time_grid.lane_headers',
   'layout:time_grid.overlap_layout',
   'layout:time_grid.max_simultaneous_events',
 ];
@@ -445,6 +447,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
   // A number as text counts, and what is none of them reads as one column.
   'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
+  'column.arrange': [undefined, 'strip', 'two_rows', 'three_rows'],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
   'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
   'entity.accent_color': [undefined, '#ff0000', 'home-assistant'],
@@ -1050,8 +1053,8 @@ describe('the universe', () => {
     expect(sizes).toEqual({
       shared: { card: 188, calendar: 39 },
       list: { card: 221, calendar: 40 },
-      column: { card: 210, calendar: 39 },
-      grid: { card: 207, calendar: 38 },
+      column: { card: 211, calendar: 39 },
+      grid: { card: 208, calendar: 38 },
       month: { card: 154, calendar: 33 },
     });
   });
@@ -1446,7 +1449,7 @@ describe('the gate table', () => {
       },
       min_lane_width: {
         kind: 'gate',
-        fields: ['layout:min_lane_width', 'layout:lanes_fallback'],
+        fields: ['layout:min_lane_width', 'layout:lanes_fallback', 'layout:time_grid.lane_headers'],
         requires: [p('layout:lanes', true, ON)],
       },
       lane_rules: {

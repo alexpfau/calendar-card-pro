@@ -436,8 +436,9 @@ function writeFor(
 }
 
 /**
- * Says v7's narrowest lane where Grid draws lanes and no line does: v8 gives one day alone wider
- * ones (`ViewConfig.dayLanesScrollPx`), which would scroll a card whose lanes all fit.
+ * Says v7's narrowest lane where Grid draws lanes and no line does. v8's are wider, on several days
+ * and more so on one alone (`ViewConfig.dayLanesScrollPx`), which would draw fewer days on such a
+ * card, or scroll lanes that all fit.
  *
  * @param at - Where to write: the card, or its `overlay`
  * @param now - The configuration v8 reads for the surface, as it stands

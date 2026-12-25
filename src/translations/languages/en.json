@@ -66,6 +66,7 @@
   "timeLeft": "{duration} left",
   "noEvents": "No events",
   "noEventsLoaded": "No events from the calendars that loaded",
+  "laneEmpty": "Nothing scheduled",
   "yearEmpty": "No all-day or multi-day events from these calendars",
   "yearEarlier": "Earlier ({count})",
   "loading": "Loading calendar events...",

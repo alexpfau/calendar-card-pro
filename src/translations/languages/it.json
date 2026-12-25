@@ -66,6 +66,7 @@
   "timeLeft": "ancora {duration}",
   "noEvents": "Nessun evento",
   "noEventsLoaded": "Nessun evento dai calendari caricati",
+  "laneEmpty": "Niente in programma",
   "yearEmpty": "Nessun evento di un giorno intero o di più giorni da questi calendari",
   "yearEarlier": "Prima ({count})",
   "loading": "Caricamento eventi del calendario...",

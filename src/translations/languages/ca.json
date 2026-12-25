@@ -74,6 +74,7 @@
   "timeLeft": "{duration} per acabar",
   "noEvents": "Cap esdeveniment",
   "noEventsLoaded": "Cap esdeveniment dels calendaris que s'han carregat",
+  "laneEmpty": "Res programat",
   "yearEmpty": "Cap esdeveniment de tot el dia o de diversos dies en aquests calendaris",
   "yearEarlier": "Abans ({count})",
   "loading": "Carregant esdeveniments...",

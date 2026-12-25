@@ -171,11 +171,13 @@ describe('Layout panel structure', () => {
       ...LANES,
     ]);
     // Lanes on: how narrow one may be, and what List does once they no longer fit, which the
-    // builder builds in every layout and only List's page keeps (`VIEW_SCOPE`).
-    expect(layoutOutline('grid', { lanes: true }).slice(-3)).toEqual([
+    // builder builds in every layout and only List's page keeps (`VIEW_SCOPE`); then whether Grid
+    // names them.
+    expect(layoutOutline('grid', { lanes: true }).slice(-4)).toEqual([
       'Calendar Lanes',
       'Minimum Lane Width',
       'When Lanes Don’t Fit',
+      'Lane Headers',
     ]);
   });
 
@@ -204,7 +206,8 @@ describe('Layout panel structure', () => {
       'Height in One Column',
       ...LANES,
     ]);
-    expect(layoutOutline('column')).toEqual([...expected, ...DENSITY, ...LANES]);
+    const [fit, ...rest] = DENSITY;
+    expect(layoutOutline('column')).toEqual([...expected, fit, 'Rows of Days', ...rest, ...LANES]);
   });
 });
 

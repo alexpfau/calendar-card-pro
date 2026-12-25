@@ -229,7 +229,8 @@ export const gridStyles: CSSResult = css`
   /* One day whose lanes scroll (backlog item 773): its date and its all-day events stay in view
      beside the hour axis, as wide as the day's part of the card, while the lanes pass under them
      (ScrollController._holdDayHead). */
-  ha-card.days-scroll .grid-container.lanes-across > .grid-head > *,
+  ha-card.days-scroll .grid-container.lanes-across > .grid-head > :not(.grid-day-named),
+  ha-card.days-scroll .grid-container.lanes-across > .grid-head .grid-day-header,
   ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > * {
     position: sticky;
     inset-inline-start: var(--calendar-card-grid-day-start, 0px);
@@ -501,6 +502,76 @@ export const gridStyles: CSSResult = css`
 
   .grid-day-header {
     min-width: 0;
+  }
+
+  /* A day in lanes with its lanes' names under its date (lane_headers): each over its own slice of
+     the hours, at the foot of the header, so every day's names share a line whatever its date
+     draws. A name stands beside its avatar and is cut where it doesn't fit; where fewer than about
+     three letters of it would, the avatar stands alone and the name is left to a screen reader. */
+  .grid-day-named {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .grid-lane-heads {
+    display: grid;
+    padding-block-end: 4px;
+  }
+
+  .grid-lane-heads > .lane-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    gap: 0 4px;
+    padding-inline: calc(var(--calendar-card-grid-event-gap) + 2px);
+    font-size: var(--calendar-card-font-size-event);
+    line-height: 1.5;
+  }
+
+  .grid-lane-heads .lane-label {
+    grid-column: 1;
+    font-size: 0.667em;
+  }
+
+  /* Cut at its own end, whichever way the card reads, and beside its avatar all the same. */
+  .grid-lane-heads .lane-name {
+    display: block;
+    grid-column: 2;
+  }
+
+  .grid-lane-heads > .lane-header:dir(ltr) > .lane-name {
+    text-align: left;
+  }
+
+  .grid-lane-heads > .lane-header:dir(rtl) > .lane-name {
+    text-align: right;
+  }
+
+  .grid-lane-heads .lane-unmarked > .lane-name,
+  .grid-lane-heads .lane-note {
+    grid-column: 1 / -1;
+  }
+
+  .grid-lane-heads .lane-note {
+    font-size: 0.917em;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  @container (max-width: 4em) {
+    .grid-lane-heads > :not(.lane-unmarked) > .lane-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      clip-path: inset(50%);
+    }
   }
 
   .grid-head > .column-week-number {

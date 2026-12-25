@@ -108,9 +108,7 @@ export interface AgendaSummaryBlock extends Omit<Types.ListOverrides, SummaryIgn
 }
 
 /** `agenda.day_cards`. */
-export interface AgendaDayCardsBlock extends Types.ColumnOverrides {
-  arrange?: 'strip' | 'two_rows';
-}
+export type AgendaDayCardsBlock = Types.ColumnOverrides;
 
 /** `agenda`: what its modes share, and what only List reads of the card's display options. */
 export interface AgendaBlock extends Types.ListOverrides, Modes<'agenda'> {
