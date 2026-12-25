@@ -332,6 +332,8 @@
  * Grid's lanes that scroll under one day (backlog item 773) change the card's stylesheet
  * fingerprint, in `reconfigured-from-a-list` by hand, and the line under Minimum Lane Width, which
  * the search records hold. Nothing drawn moved.
+ * The names under Grid's dates then change that fingerprint again, `reconfigured-from-a-list` by
+ * hand, and Lane Headers is found by every workspace's search.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

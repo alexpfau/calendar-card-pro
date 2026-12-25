@@ -171,7 +171,7 @@ lane_separator_color: '#03a9f440'
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
   column view.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
-  between its slices, whose blocks carry their labels instead.
+  between its slices.
 
 In the visual editor, Lane Rule Width and Lane Rule Color are on a layout's **Size & Spacing**
 page under **Between Lanes**, once **Calendar Lanes** is on in that layout.
@@ -200,7 +200,22 @@ lanes: true
   another.
 - All-day events stay in the [all-day band](/features/grid-view#all-day-events) every lane
   shares, above the hours.
-- Grid view draws no header over its slices; see [Telling Lanes Apart](#telling-lanes-apart).
+- Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
+  out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
+  avatar stands alone.
+- On one day alone, a lane with nothing on says **Nothing scheduled**, once its calendars and
+  to-do lists have loaded.
+- `lane_headers: never` leaves the names out, and each event shows whose it is again:
+
+```yaml
+view: grid
+lanes: true
+time_grid:
+  lane_headers: never
+```
+
+In the visual editor, **Lane Headers** is on Grid's **Event Appearance** page, once **Calendar Lanes**
+is on.
 
 ## 👥 One Lane for Several Calendars
 
@@ -252,10 +267,9 @@ profiles:
 
 ## 🖼️ Telling Lanes Apart
 
-List and column view name each lane in a header. Grid view draws none: each event in a slice shows
-its profile's [avatar](/features/people#name-color-avatar) and its calendar's
-[label](/features/core-settings#choosing-how-a-label-is-read), in its accent color, so give each
-profile an avatar and a color, and a slice is recognized by what it holds.
+Every layout names each lane in a header, in grid view under every date, and draws its events in
+their accent color. Give each profile an [avatar](/features/people#name-color-avatar) and a color, and
+a lane is recognized at a glance.
 
 - A lane's header shows its profile's avatar and name. A lane several profiles share shows the
   avatar and name of the one the others name by `id`, or, for a name several profiles write, that
@@ -263,12 +277,12 @@ profile an avatar and a color, and a slice is recognized by what it holds.
 - Under a header, an event in a lane its profile holds alone leaves its avatar to the header, and
   keeps its calendar's own label, so an icon still tells Anna's work events from her own. In a
   lane several profiles share, each event keeps its avatar and label, so Ben's events there still
-  read as Ben's. Grid view keeps every avatar and label, since it draws no header.
+  read as Ben's. So does every event in grid view with `lane_headers: never`, and in its all-day band.
 - A profile whose calendars and lists all write `show_avatar: false` heads its lane with its first
   calendar's label instead, or its initials in a circle of its color, the same letters its chip
   shows: **SB** for Shifts & Bookings.
 - In grid view, an event with no room for any of its title, such as a quarter hour in a narrow
-  slice, shows its label alone, down to 10px. A text label too wide even then is cut short with
+  slice, shows its label alone, down to 10px, unless the lane's header already does. A text label too wide even then is cut short with
   "…", or left out beside a picture or an icon where not even its first letter fits. Where
   nothing fits, the block stays empty. Its title is still read out with it, and a tap opens it
   as always.

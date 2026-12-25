@@ -344,13 +344,9 @@ export class LanesController {
    * @returns The names, or undefined for none
    */
   namedLanes(heads: ReadonlyArray<LaneRender.LaneHead>): NamedLanes | undefined {
+    if (heads.length === 0) return undefined;
     const config = this._host.effectiveConfig();
-    if (
-      heads.length === 0 ||
-      ViewConfig.resolveTimeGridOption(config, 'lane_headers') === 'never'
-    ) {
-      return undefined;
-    }
+    if (ViewConfig.resolveTimeGridOption(config, 'lane_headers') === 'never') return undefined;
     const words = Localize.getTranslations(this._host.effectiveLanguage());
     return {
       of: heads.map(LaneRender.laneOfEvent),

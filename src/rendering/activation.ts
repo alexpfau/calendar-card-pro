@@ -471,8 +471,10 @@ export function findDayHit(
     }
     if (!slot || slot.kind === 'covered' || slot.kind === 'rows') continue;
 
-    const element = node as Element;
+    let element = node as Element;
     if (slot.kind === 'day') {
+      // The names of a day's lanes are its date's: the wash is drawn there.
+      if (element.matches('.grid-lane-heads')) element = element.previousElementSibling ?? element;
       return slot.lane === undefined
         ? { element, timestamp: slot.timestamp }
         : { element, timestamp: slot.timestamp, lane: slot.lane };
@@ -667,7 +669,8 @@ export function dayAddOn(node: EventTarget | null | undefined): number | undefin
 }
 
 /** Where each view names a day, its padding included: what a finger takes for the day's date. */
-const DAY_DATES = '.date-column, .column-day-header, .grid-day-header, .month-day-list-header';
+const DAY_DATES =
+  '.date-column, .column-day-header, .grid-day-header, .grid-lane-heads, .month-day-list-header';
 
 /** Everything a view may name a day by, whether or not a press on it does anything. */
 export const DAYS_NAMED = `[tabindex], ${DAY_DATES}`;

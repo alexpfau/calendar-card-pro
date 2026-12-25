@@ -536,9 +536,18 @@ export const gridStyles: CSSResult = css`
     font-size: 0.667em;
   }
 
+  /* Cut at its own end, whichever way the card reads, and beside its avatar all the same. */
   .grid-lane-heads .lane-name {
     display: block;
     grid-column: 2;
+  }
+
+  .grid-lane-heads > .lane-header:dir(ltr) > .lane-name {
+    text-align: left;
+  }
+
+  .grid-lane-heads > .lane-header:dir(rtl) > .lane-name {
+    text-align: right;
   }
 
   .grid-lane-heads .lane-unmarked > .lane-name,

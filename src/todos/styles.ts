@@ -5747,6 +5747,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       max-inline-size: var(--calendar-card-date-weather-room, 100%);
     }
 
+    /* On a second line under the date the count stands over the names of the day's lanes. */
+    .grid-head:has(> .todo-grid-mark.below) .grid-day-named > .grid-lane-heads {
+      margin-block-start: 28px;
+    }
+
     /* Where the arrow stands on the weekday's line, today's count takes its place. */
     .grid-head:has(> .todo-grid-mark):has(.column-date-content .weather)
       .grid-day-header.today

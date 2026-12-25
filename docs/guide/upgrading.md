@@ -117,6 +117,18 @@ time_grid:
   min_days_to_show: 2
 ```
 
+### Grid Names Its Lanes
+
+A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
+name, and the events in it leave the avatar out. On one day, a lane with nothing on says **Nothing
+scheduled**. To draw it as before:
+
+```yaml
+time_grid:
+  lanes: true
+  lane_headers: never
+```
+
 ### List & Day Cards Share One Entry
 
 The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and

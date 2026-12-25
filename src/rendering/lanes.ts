@@ -477,7 +477,7 @@ export function renderGridLaneHeader(
     style=${styleMap({ '--calendar-card-lane-accent': head.accent })}
   >
     ${mark === nothing ? nothing : html`<span class="lane-label" aria-hidden="true">${mark}</span>`}
-    <span class="lane-name">${head.name}</span>${note}
+    <span class="lane-name" dir="auto">${head.name}</span>${note}
   </div>`;
 }
 

@@ -80,7 +80,7 @@
                 #comment "?lit$#$"
                 #text "A"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Anna"
             #comment "?lit$#$"
@@ -96,7 +96,7 @@
                 #comment "?lit$#$"
                 #text "B"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Ben"
             #comment "?lit$#$"
@@ -166,7 +166,7 @@
                 #comment "?lit$#$"
                 #text "A"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Anna"
             #comment "?lit$#$"
@@ -182,7 +182,7 @@
                 #comment "?lit$#$"
                 #text "B"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Ben"
             #comment "?lit$#$"
@@ -252,7 +252,7 @@
                 #comment "?lit$#$"
                 #text "A"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Anna"
             #comment "?lit$#$"
@@ -268,7 +268,7 @@
                 #comment "?lit$#$"
                 #text "B"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Ben"
             #comment "?lit$#$"
@@ -1631,7 +1631,7 @@
                 #comment "?lit$#$"
                 #text "A"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Anna"
             #comment "?lit$#$"
@@ -1647,7 +1647,7 @@
                 #comment "?lit$#$"
                 #text "B"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Ben"
             #comment "?lit$#$"
@@ -1717,7 +1717,7 @@
                 #comment "?lit$#$"
                 #text "A"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Anna"
             #comment "?lit$#$"
@@ -1733,7 +1733,7 @@
                 #comment "?lit$#$"
                 #text "B"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Ben"
             #comment "?lit$#$"
@@ -1803,7 +1803,7 @@
                 #comment "?lit$#$"
                 #text "A"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Anna"
             #comment "?lit$#$"
@@ -1819,7 +1819,7 @@
                 #comment "?lit$#$"
                 #text "B"
             #text "\n    "
-            <span class="lane-name">
+            <span class="lane-name" dir="auto">
               #comment "?lit$#$"
               #text "Ben"
             #comment "?lit$#$"
