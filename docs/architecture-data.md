@@ -89,18 +89,17 @@ A card-level change to an option in `PROCESSING_TIME_KEYS` reprocesses like a pe
 
 Each store has one owner and one scope. Only the `localStorage` stores outlive a reload.
 
-| Store         | Where                                      | Holds                                            | Kept                                                              |
-| ------------- | ------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------- |
-| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines      | due after `refresh_interval`; drawn until 24 h old                |
-| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused                   | as the event cache; expired by any later write                    |
-| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                           | dropped on read if fetched before a write                         |
-| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                     | see [Search](/architecture-interaction#search)                    |
-| Device choice | `localStorage`, `utils/view-choice.ts`     | the switcher's view, the hidden calendars        | until the configuration changes; pruned past `MAX_VIEW_CHOICES`   |
-| To-do choice  | `localStorage`, `utils/todo-choice.ts`     | a card with lists' body, sidebar and lists       | until the configuration changes; the newest `MAX_TODO_CHOICES`    |
-| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection        | while a card holds the list, then `LINGER`                        |
-| To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, per instance and user | rewritten at every snapshot; drawn until 24 h old                 |
-| Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes    | until its URL or version changes, or it answers `unknown_command` |
-| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                         | 30 days, a miss 7 days, a failure an hour; 300 names              |
+| Store         | Where                                      | Holds                                                            | Kept                                                              |
+| ------------- | ------------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines                      | due after `refresh_interval`; drawn until 24 h old                |
+| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused                                   | as the event cache; expired by any later write                    |
+| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                                           | dropped on read if fetched before a write                         |
+| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                                     | see [Search](/architecture-interaction#search)                    |
+| Card memory   | `localStorage`, `utils/card-memory.ts`     | what viewers chose on each card, and the cards of each dashboard | until its setting is edited; `MAX_CARDS`, `MAX_PLACES`            |
+| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection                        | while a card holds the list, then `LINGER`                        |
+| To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, per instance and user                 | rewritten at every snapshot; drawn until 24 h old                 |
+| Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes                    | until its URL or version changes, or it answers `unknown_command` |
+| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                                         | 30 days, a miss 7 days, a failure an hour; 300 names              |
 
 No Home Assistant calendar searches text, or limits how many days it is asked for, so the search
 load asks for its whole window, one request per calendar, and the card searches the events itself.
@@ -149,10 +148,20 @@ back (`_homeStale`).
 
 ### Choices Across an Edit
 
-`utils/card-memory.ts` is what v8 keeps a device's choices in, so that an edit of the card takes
-only the choice about the setting that was edited. Nothing in the card calls it yet: until it does,
-the device choice above and the to-do choice below are what is read and written.
+`utils/card-memory.ts` is what a device's choices are kept in, all of them in one entry, so that an
+edit of the card takes only the choice about the setting that was edited. `utils/device-choices.ts`
+says what can be chosen, and is all the rest of the card talks to.
 
+- **One table.** Each choice is a row in `TABLE`: its name, what it may hold, and the author's
+  setting it answers to in a configuration in v8's shape. A new choice adds a row, and nothing else
+  decides whether an edit forgets it. The table reads no `hass` and no element, since it speaks for
+  every card on the dashboard, and it is what makes a stored value a choice: anything else in the
+  storage counts as none, and can never keep a card from drawing.
+
+- **Where it was made** says which of the author's settings that is (`Place`). Full size's layouts are
+  named apart, `full.` and the name, and answer to the configuration it is composed of. One picked on
+  a card narrow enough to start as `narrow` says answers to that start: its setting begins with
+  `narrow.`.
 - **A record per card, a list per dashboard.** Home Assistant gives a card no identity, and an edit
   changes its fingerprint. So the store also notes which cards each dashboard held. Where one is
   gone and one much like it has appeared, `card-pairing.ts` takes the second for the first, edited
@@ -163,8 +172,13 @@ the device choice above and the to-do choice below are what is read and written.
   changed value, or by one where both stand at the same place (`LEAD`, `LEAD_IN_PLACE`). A choice
   forgotten is made again; one handed to another card could show or hide the wrong calendar.
 - **One choice, one setting.** A choice keeps the author's value it was made against (`Reference`).
-  A default that a new version of the card changes is not the author's doing. A dropped choice is
+  A default that a new version of the card changes is not the author's doing, and neither is a line
+  that says what applied without it, so what is compared is what applies. A dropped choice is
   kept for a day, unread, and comes back if the edit is undone.
+- **In doubt, a calendar stays hidden.** One hidden by itself, inside its profile, is kept by its own
+  id with the profiles it was hidden in and those that held it (`HiddenSource`). It is hidden in every
+  profile that came to hold it since, and everywhere once one it was hidden in let it go. A profile
+  hidden as a whole stays that profile's choice.
 - **An older page changes nothing.** Each state of a dashboard has an age, from when the page first
   saw it (`since`). A tab left open settles nothing over a newer state, and its Reset holds for what
   the card has become. What two tabs can still do to each other, and what else is not promised, is
@@ -178,47 +192,56 @@ the device choice above and the to-do choice below are what is read and written.
   as one made by a view's strategy or a template card, forgets everything on an edit, and says why
   once in the browser's log.
 
-### To-do Choice
+### Where the Card Reads and Writes Them
 
-A card with lists remembers what a viewer chose for its to-dos under its own key,
-`calendar_card_pro_todo_choice_v8` (`TODO_CHOICE_STORAGE_KEY`), beside the device choice's, which it
-still writes its layout and hidden calendars to. Entries are keyed by the same configuration
-fingerprint, so an edit starts afresh.
+`_syncDeviceChoice` reads a card's choices once per configuration (`chosenOn`), and the layout, the
+filter, the sidebar and `todos.js` start from them. An unchanged configuration handed over again
+reads nothing.
 
-`utils/choice-carry.ts` decides what that key is (`keyOf`: the configuration in v8's shape, so the
-save that writes the shape changes nothing) and moves what v7 kept into v8's stores, whose names end
-in `_v8`. An older card asks for it on each load, once it is connected and not the editor's preview:
-the new record is written before the old one goes, and nothing says that it was carried.
+- **The dashboard is settled once per state, not once per card,** by whichever card asks first. A card
+  this device doesn't know, on a dashboard it does, may be an edited one, so it settles before it
+  first draws, in this page's memory alone (`draftAround`). `SETTLE_DELAY` after a card was put on the
+  page, `settleAround` looks again and writes it down; a first look at a dashboard, which upgrades
+  every card on it, waits until then too. A card configured before it was put on the page reads its
+  choices again there if a dashboard was settled since (`timesSettled`).
+- **Nothing is written before the card has drawn,** nor for a preview or while the dashboard is edited:
+  a preview may be told that it is one only after it was put on the page. A viewer's choice made
+  sooner writes the draft first and itself on top. Where the storage refuses, the draft stays, and the
+  page shows it.
+- **A choice shows whether or not it was stored.** Where the storage refuses it, or another tab has
+  settled a newer state of the card, the card holds it until the page goes (`_holdsChoices`), and
+  reads nothing over it. Reset clears the screen the same way.
+- **What v7 kept shows until it is written down.** Where v8 has nothing on a card, `chosenOn` reads
+  v7's record (`choice-carry.ts`) and changes nothing, so it shows on a full storage too. It moves
+  after the draw, or with the viewer's next choice, the new record written before the old one goes,
+  and a Reset takes both. An older card saved in v8's shape has the same fingerprint, so the save
+  changes nothing.
 
-| Member        | Holds                                                                             | Read by    |
-| ------------- | --------------------------------------------------------------------------------- | ---------- |
-| `surface`     | the body shown, `calendar` or `todos`                                             | the card   |
-| `sidebarOpen` | the left column, sidebar or rail, open or closed; read only while ◧ is drawn      | the card   |
-| `hiddenLists` | the lists the filter hides                                                        | the card   |
-| `sidebarMode` | `lists` or `today`                                                                | `todos.js` |
-| `destination` | the To-dos view's: `today`, `scheduled`, `all`, `completed`, or `list:` and an id | `todos.js` |
-| `add`         | the add form's mode, `event` or `todo`                                            | `todos.js` |
+| Choice                                      | Its setting                                   |
+| ------------------------------------------- | --------------------------------------------- |
+| `view`, `surface` (calendar or To-dos)      | `view`                                        |
+| `mode.<layout>`                             | `<layout> → mode`                             |
+| `filter.<key>`: `hidden` or `shown`         | that profile's `hidden_by_default`            |
+| `filter.source:<calendar>`                  | none: hidden by itself, wherever it goes      |
+| `sidebarOpen`, `sidebarMode`                | `todos → sidebar`, `sidebar_mode`             |
+| `width.<path>`                              | `todos → sidebar_width`                       |
+| `listSorts.<list>`                          | `todos → default_sort`                        |
+| `only`, `sidebarList`, `destination`, `add` | none: they stay while what they name is there |
 
-- **Two readers, two tables.** The card reads its three before `todos.js` arrives, with validators
-  of its own in `utils/todo-choice.ts` (`readTodoChoice`); `todos.js` reads the rest through
-  `TODO_CHOICE_MEMBERS` (`todos/choice.ts`), so the eager file carries none of their validators. A
-  member holding anything else is not read.
-- **Written on a choice only.** `writeTodoChoice` patches every member a choice changes in one read
-  and one write, and only on a viewer's explicit choice: never while the card is edited or in the
-  overlay (`_storeTodoChoice`). Reset forgets the card's entry. Where storage refuses a write, the
-  card keeps the choice for the session, all but the add form's mode, which the form reads from
-  storage each time it opens (`sharedAdd`). The sidebar's mode is held on the card itself
-  (`_heldSidebarMode`, read through `Session.sidebarMode`), because the sidebar that chose it is
-  disposed whenever it is not drawn: the To-dos view, a layout or width without one, ◧, a
-  reconnect. It is read from the device, or in the overlay from the opener, once per
-  configuration, and a press changes it, so it holds where storage refuses or stops answering and
-  in the overlay, which stores nothing. A new configuration reads it afresh; Reset holds the
-  author's, so neither the opener's mode nor a stored one the device would not forget comes back.
-- **Never over another build's.** An entry this build cannot parse, or of another version, is left
-  as it is, and members it does not know are kept.
-- **Two halves of one filter.** The filter's hidden set holds calendars and lists together, but
-  each half lives under its own key, and a `storage` event on either re-reads that half alone
-  (`FilterController.handleStorageChanged`).
+- **Two readers of the to-do choices.** The card reads two before `todos.js` arrives, with
+  validators of its own (`utils/todo-choice.ts` › `EAGER_MEMBERS`); `todos.js` reads the rest through
+  `TODO_CHOICE_MEMBERS` (`todos/choice.ts`), so the eager file carries none of their validators.
+- **Written on a choice only.** `rememberTodos` stores every member a choice changes in one write,
+  and only on a viewer's explicit choice: never while the card is edited or in the overlay
+  (`_storeTodoChoice`). Where storage refuses a write, the card keeps the choice for the session, all
+  but the add form's mode, which the form reads from storage each time it opens (`sharedAdd`). The
+  sidebar's mode is held on the card itself (`_heldSidebarMode`, read through
+  `Session.sidebarMode`), because the sidebar that chose it is disposed whenever it is not drawn: the
+  To-dos view, a layout or width without one, ◧, a reconnect. It is read from the device, or in the
+  overlay from the opener, once per configuration, and a press changes it, so it holds where storage
+  refuses or stops answering and in the overlay, which stores nothing. A new configuration reads it
+  afresh; Reset holds the author's, so neither the opener's mode nor a stored one the device would
+  not forget comes back.
 
 ### Cold Loads
 

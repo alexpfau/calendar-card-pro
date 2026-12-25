@@ -17,7 +17,7 @@ import {
   openingMode,
 } from '../src/config/v8/modes';
 import { toRuntime } from '../src/config/v8/runtime';
-import { type Picks, modeIn, patchPicks, readPicks, shownConfig } from '../src/config/v8/shown';
+import { type Picks, modeIn, readPicks, shownConfig } from '../src/config/v8/shown';
 import * as ViewConfig from '../src/config/view';
 import en from '../src/translations/languages/en.json';
 
@@ -182,17 +182,6 @@ describe('stored picks', () => {
       expect(readPicks(junk)).toBeUndefined();
     }
     expect(modeRow('weeks').count!.most).toBe(6);
-  });
-
-  it('change by what a press changed alone', () => {
-    const kept: Picks = { modes: { agenda: 'day_cards' }, counts: { days: 4 }, lanes: true };
-    expect(patchPicks(kept, {}, { counts: { weeks: 2 } })).toEqual({
-      ...kept,
-      counts: { days: 4, weeks: 2 },
-    });
-    expect(patchPicks(kept, { lanes: true, counts: { days: 4 } }, {})).toEqual({
-      modes: { agenda: 'day_cards' },
-    });
   });
 
   it('give way where the author no longer offers the mode', () => {

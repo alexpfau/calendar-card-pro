@@ -1,22 +1,30 @@
 /**
- * What a device remembers, carried from v7's stores into v8's (`utils/choice-carry.ts`): written
- * here by v7.3's own functions, and read back from the stores themselves.
+ * What a device remembers, carried from v7's stores into v8's (`utils/choice-carry.ts` and
+ * `utils/device-choices.ts`): written here by v7.3's own functions, and read back from the stores
+ * themselves.
  */
 import { describe, expect, it } from 'vitest';
 
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
-import { type Raw, omit } from './helpers/v8-cards';
+import type { Raw } from './helpers/v8-cards';
 import * as Profiles from '../src/config/migrate';
 import { migrate, upgrade as upgradeV8 } from '../src/config/v8/migrate';
 import {
-  type ChoiceStore,
-  carryChoices,
-  forgetChoices,
-  keysOf,
-  readChoice,
-  storeName,
-} from '../src/utils/choice-carry';
-import { configFingerprint } from '../src/utils/view-choice';
+  type Choices,
+  MAX_CARDS,
+  CARD_MEMORY_STORAGE_KEY as MEMORY,
+  choose,
+  readChoices,
+} from '../src/utils/card-memory';
+import { keysOf } from '../src/utils/choice-carry';
+import {
+  carryOlder,
+  choosingCard,
+  chosenOn,
+  olderChoices,
+  resetChoices,
+  settleAround,
+} from '../src/utils/device-choices';
 
 /** A card from v7.1, whose Anna is one calendar in two lanes, so her chip splits. */
 const CARD = {
@@ -30,7 +38,9 @@ const CARD = {
 };
 const KEYS = keysOf(upgradeV8(CARD), CARD);
 const { successors: SUCCESSORS } = KEYS;
-const EVERY: ChoiceStore[] = ['view', 'todos', 'width'];
+/** The profiles her one calendar went to. */
+const ANNAS = SUCCESSORS['calendar.anna'].map((key) => key.slice('profile:'.length));
+const CHOOSING = choosingCard(migrate(CARD) as Raw, () => KEYS);
 const OLD = {
   view: 'calendar_card_pro_view_choice',
   todos: 'calendar_card_pro_todo_choice',
@@ -60,24 +70,20 @@ function storage() {
 }
 type Store = ReturnType<typeof storage>;
 
-const carry = (at: Store, stores = EVERY, now = 1000) => carryChoices(KEYS, stores, at, now);
+const carry = (at: Store) => carryOlder(CHOOSING, at);
 const records = (at: Store, name: string): Raw => {
   const text = at.items.get(name);
   return text === undefined ? {} : JSON.parse(text).choices;
 };
-/** Everything the device holds for the card in v8's stores, its time aside. */
-const held = (at: Store, path = '/home') =>
-  Object.fromEntries(
-    EVERY.map((store) => {
-      return [store, omit(readChoice(store, KEYS.key, at, path), 'at')];
-    }),
-  );
+const values = (choices: Choices) =>
+  Object.fromEntries(Object.entries(choices).map(([name, { value }]) => [name, value]));
+/** Everything the device holds for the card in v8's store. */
+const held = (at: Store) => values(readChoices(CHOOSING.key, at));
 const TODOS = { surface: 'todos', sidebarOpen: false, sidebarList: 'list:todo.anna', add: 'todo' };
 
 describe('the keys', () => {
   it("are v7's own for what it kept, whether or not the upgrade found them", () => {
     const expected = {
-      key: configFingerprint(migrate(CARD)),
       profiles: v7.fingerprint(v7.migrate(CARD).config),
       written: v7.fingerprint(CARD),
       successors: Profiles.migrate(CARD).receipt.successors,
@@ -90,42 +96,45 @@ describe('the keys', () => {
   });
 });
 
-describe('the names', () => {
-  it("are v8's own, so v7 on the same device strips nothing", () => {
-    expect(EVERY.map(storeName)).toEqual(EVERY.map((store) => OLD[store] + '_v8'));
-    expect(new Set([KEYS.key, KEYS.profiles, KEYS.written]).size).toBe(3);
-  });
-});
+const BEN_HIDDEN = { 'filter.profile:ben': 'hidden' };
 
-describe('a record moves once', () => {
-  it("from v7.3's key, in v8's words, members it doesn't know included", () => {
+describe('what v7 kept moves once', () => {
+  it("from v7.3's key, in v8's words, each against the setting as it is now", () => {
     const at = storage();
     const hidden = ['profile:ben', 'source:anna/calendar.anna'];
     v7.store(KEYS.profiles, { view: 'column', hidden, todos: TODOS, widths: { '/home': 300 } }, at);
     v7.store('another card', { view: 'month' }, at);
-    carry(at);
+    expect(carry(at)).toBe(true);
     expect(held(at)).toEqual({
-      view: { view: 'agenda', mode: 'day_cards', hidden },
-      todos: TODOS,
-      width: { sidebarWidth: 300 },
+      'mode.agenda': 'day_cards',
+      'filter.profile:ben': 'hidden',
+      'filter.source:calendar.anna': { in: ['anna'], of: ANNAS },
+      ...TODOS,
+      'width./home': 300,
+    });
+    expect(readChoices(CHOOSING.key, at)['filter.profile:ben'].against).toEqual({
+      setting: 'profile:ben.hidden_by_default',
+      value: false,
+      written: false,
     });
     expect(Object.keys(records(at, OLD.view))).toEqual(['another card']);
     expect([at.items.has(OLD.todos), at.items.has(OLD.width)]).toEqual([false, false]);
     const before = [...at.items];
-    carry(at, EVERY, 2000);
+    expect(carry(at)).toBe(false);
     expect([...at.items]).toEqual(before);
   });
 
   it.each([
-    ['list', { view: 'agenda', mode: 'list' }],
-    ['column', { view: 'agenda', mode: 'day_cards' }],
+    // The card opens in its list, so having picked it is no choice.
+    ['list', {}],
+    ['column', { 'mode.agenda': 'day_cards' }],
     ['grid', { view: 'time_grid' }],
     ['month', { view: 'month' }],
   ])('the layout %s', (view, choice) => {
     const at = storage();
-    v7.store(KEYS.profiles, { view }, at);
+    v7.store(KEYS.profiles, { view, only: 'profile:ben' }, at);
     carry(at);
-    expect(held(at).view).toEqual(choice);
+    expect(held(at)).toEqual({ ...choice, only: 'profile:ben' });
   });
 
   it("from v7.1's key, whose filter knew calendars and not profiles", () => {
@@ -134,8 +143,8 @@ describe('a record moves once', () => {
     expect(pieces.length).toBe(2);
     v7.store(KEYS.written, { hidden: ['calendar.anna'], only: 'calendar.ben' }, at);
     carry(at);
-    expect(held(at).view).toEqual({
-      hidden: [...pieces, 'calendar.anna'],
+    expect(held(at)).toEqual({
+      ...Object.fromEntries(pieces.map((key) => ['filter.' + key, 'hidden'])),
       only: SUCCESSORS['calendar.ben'][0],
     });
   });
@@ -144,18 +153,45 @@ describe('a record moves once', () => {
     const at = storage();
     v7.store(KEYS.written, { only: 'calendar.anna', view: 'grid' }, at);
     carry(at);
-    expect(held(at).view).toEqual({ view: 'time_grid' });
+    expect(held(at)).toEqual({ view: 'time_grid' });
   });
 
   it.each([
-    ['Only alone', { only: 'profile:ben' }],
-    ['nothing hidden, which is not the same as no choice', { hidden: [] }],
-    ['Not Assigned', { only: '@unassigned' }],
-  ])('with %s', (_name, choice) => {
+    ['Only alone', { only: 'profile:ben' }, { only: 'profile:ben' }],
+    ['Not Assigned', { only: '@unassigned' }, { only: '@unassigned' }],
+    ['a layout there is none of', { view: 'week', only: 'profile:ben' }, { only: 'profile:ben' }],
+    ['a profile there is none of', { hidden: ['profile:gone', 'profile:ben'] }, BEN_HIDDEN],
+  ])('with %s', (_name, choice, now) => {
     const at = storage();
     v7.store(KEYS.profiles, choice, at);
     carry(at);
-    expect(held(at).view).toEqual(choice);
+    expect(held(at)).toEqual(now);
+  });
+
+  it('with nothing hidden, where the card starts someone hidden', () => {
+    const config = {
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'] },
+        {
+          id: 'ben',
+          calendars: ['calendar.ben'],
+          todo_lists: ['todo.ben'],
+          hidden_by_default: true,
+        },
+      ],
+    };
+    const card = choosingCard(config, () => KEYS);
+    const at = storage();
+    v7.store(KEYS.profiles, { hidden: [] }, at);
+    // Each of v7's two stores for itself: his lists stay as they start.
+    expect(values(olderChoices(card, at)!)).toEqual({
+      'filter.profile:ben': 'shown',
+    });
+    v7.store(KEYS.profiles, { todos: { hiddenLists: [] } }, at);
+    expect(values(olderChoices(card, at)!)).toEqual({
+      'filter.profile:ben': 'shown',
+      'filter.todo.ben': 'shown',
+    });
   });
 
   it("each store by itself, v7.3's record first where there are two, and both go", () => {
@@ -163,7 +199,7 @@ describe('a record moves once', () => {
     v7.store(KEYS.written, { view: 'month', todos: TODOS }, at);
     v7.store(KEYS.profiles, { view: 'grid' }, at);
     carry(at);
-    expect(held(at)).toEqual({ view: { view: 'time_grid' }, todos: TODOS, width: {} });
+    expect(held(at)).toEqual({ view: 'time_grid', ...TODOS });
     expect(at.items.has(OLD.view)).toBe(false);
   });
 
@@ -172,21 +208,48 @@ describe('a record moves once', () => {
     v7.store(KEYS.profiles, { widths: { '/home': 300, '/kitchen': 340 } }, at);
     v7.store('another card', { widths: { '/home': 280 } }, at);
     carry(at);
-    expect([held(at).width, held(at, '/kitchen').width]).toEqual([
-      { sidebarWidth: 300 },
-      { sidebarWidth: 340 },
-    ]);
+    expect(held(at)).toEqual({ 'width./home': 300, 'width./kitchen': 340 });
     expect(Object.keys(records(at, OLD.width))).toEqual(['["/home","another card"]']);
   });
 
-  it("leaves alone what the card doesn't read, and what a newer version wrote", () => {
+  it('for every card of a dashboard, as it is settled', () => {
+    const at = storage();
+    const other = { ...CARD, title: 'Hall' };
+    const card = (written: Raw) => {
+      const upgraded = upgradeV8(written);
+      return choosingCard(upgraded.config as Raw, () => keysOf(upgraded, written));
+    };
+    v7.store(keysOf(upgradeV8(other), other).profiles, { view: 'month' }, at);
+    v7.store(KEYS.profiles, { view: 'grid' }, at);
+    settleAround({ path: 'home', since: 1, editing: false, cards: [CARD, other] }, card, at);
+    expect([held(at), values(readChoices(card(other).key, at))]).toEqual([
+      { view: 'time_grid' },
+      { view: 'month' },
+    ]);
+    expect(at.items.has(OLD.view)).toBe(false);
+  });
+
+  it('and nothing where a record names no page, or what every object has', () => {
+    const at = storage();
+    v7.store(KEYS.written, { hidden: ['constructor', 'toString'], only: 'constructor' }, at);
+    const width = { [JSON.stringify([7, KEYS.profiles])]: { sidebarWidth: 300, at: 1 } };
+    at.items.set(OLD.width, JSON.stringify({ version: 1, choices: width }));
+    expect(olderChoices(CHOOSING, at)).toEqual({});
+  });
+
+  it('from the first version of v7’s stores alone', () => {
+    const at = storage();
+    v7.store(KEYS.profiles, { view: 'grid' }, at);
+    at.items.set(OLD.view, at.items.get(OLD.view)!.replace('"version":1', '"version":2'));
+    expect(olderChoices(CHOOSING, at)).toBeUndefined();
+  });
+
+  it('leaves alone what a newer version wrote', () => {
     const at = storage();
     v7.store(KEYS.profiles, { view: 'grid', todos: TODOS }, at);
-    carry(at, ['view']);
-    expect(held(at).todos).toEqual({});
-    at.items.set(storeName('todos'), '{"version":2,"choices":{}}');
+    at.items.set(MEMORY, '{"version":99,"cards":{}}');
     const before = [...at.items];
-    carry(at);
+    expect(carry(at)).toBe(false);
     expect([...at.items]).toEqual(before);
   });
 });
@@ -197,18 +260,18 @@ describe('nothing is lost on the way', () => {
     v7.store(KEYS.profiles, { view: 'grid' }, at);
     at.writes.length = 0;
     carry(at);
-    expect(at.writes).toEqual([storeName('view'), OLD.view]);
+    expect(at.writes).toEqual([MEMORY, OLD.view]);
   });
 
   it('a storage with no room keeps the old one, which the next load carries', () => {
     const at = storage();
     v7.store(KEYS.profiles, { view: 'grid' }, at);
-    at.refuse((key) => key === storeName('view'));
-    carry(at);
-    expect([held(at).view, records(at, OLD.view)[KEYS.profiles].view]).toEqual([{}, 'grid']);
+    at.refuse((key) => key === MEMORY);
+    expect(carry(at)).toBe(false);
+    expect([held(at), records(at, OLD.view)[KEYS.profiles].view]).toEqual([{}, 'grid']);
     at.refuse(() => false);
     carry(at);
-    expect(held(at).view).toEqual({ view: 'time_grid' });
+    expect(held(at)).toEqual({ view: 'time_grid' });
   });
 
   it('a choice made in v8 stays when an older one turns up', () => {
@@ -216,96 +279,70 @@ describe('nothing is lost on the way', () => {
     v7.store(KEYS.profiles, { view: 'grid' }, at);
     carry(at);
     v7.store(KEYS.profiles, { view: 'month' }, at);
-    carry(at);
-    expect(held(at).view).toEqual({ view: 'time_grid' });
-    expect(at.items.has(OLD.view)).toBe(false);
+    expect(carry(at)).toBe(false);
+    expect(held(at)).toEqual({ view: 'time_grid' });
   });
 
-  it('keeps the newest fifty', () => {
+  it('it stays among the cards a device keeps when there are too many', () => {
     const at = storage();
-    const many = Object.fromEntries(
-      Array.from({ length: 50 }, (_, index) => ['card ' + index, { view: 'month', at: index }]),
-    );
-    at.items.set(storeName('view'), JSON.stringify({ version: 1, choices: many }));
+    for (let index = 0; index < MAX_CARDS; index += 1) {
+      choose('card ' + index, { only: { value: 'profile:ben' } }, at);
+    }
     v7.store(KEYS.profiles, { view: 'grid' }, at);
     carry(at);
-    const kept = Object.keys(records(at, storeName('view')));
-    expect([kept.length, kept.includes('card 0'), kept.includes(KEYS.key)]).toEqual([
-      50,
-      false,
-      true,
-    ]);
-  });
-});
-
-describe('a store full of later records', () => {
-  const later = (store: ChoiceStore, record: Raw) =>
-    [
-      storeName(store),
-      JSON.stringify({
-        version: 1,
-        choices: Object.fromEntries(
-          Array.from({ length: 50 }, (_, index) => ['["/","card ' + index + '"]', record]),
-        ),
-      }),
-    ] as const;
-
-  it('keeps the old one, and its page’s, until there is room', () => {
-    const at = storage();
-    v7.store(KEYS.profiles, { view: 'grid', widths: { '/wall': 300 } }, at);
-    const crowded = [
-      later('view', { view: 'month', at: 5000 }),
-      later('width', { sidebarWidth: 200, at: 5000 }),
-    ];
-    for (const [name, text] of crowded) at.items.set(name, text);
-    const before = [...at.items];
-    carry(at, EVERY, 1000);
-    expect([...at.items]).toEqual(before);
-    for (const [name] of crowded) at.items.delete(name);
-    carry(at, EVERY, 1000);
-    expect([held(at, '/wall').view, held(at, '/wall').width]).toEqual([
-      { view: 'time_grid' },
-      { sidebarWidth: 300 },
-    ]);
-  });
-
-  it('takes each page that fits, and leaves the rest where it was', () => {
-    const at = storage();
-    const pages = Object.fromEntries(
-      Array.from({ length: 40 }, (_, index) => ['/page-' + index, 200 + index]),
-    );
-    v7.store(KEYS.profiles, { widths: pages }, at);
-    const [name, text] = later('width', { sidebarWidth: 200, at: 5000 });
-    const choices = Object.fromEntries(Object.entries(JSON.parse(text).choices).slice(0, 30));
-    at.items.set(name, JSON.stringify({ version: 1, choices }));
-    carry(at, ['width'], 1000);
-    const moved = Object.keys(pages).filter((path) => held(at, path).width.sidebarWidth);
-    const left = Object.keys(records(at, OLD.width));
-    expect([moved.length, left.length]).toEqual([20, 20]);
-    for (const path of moved) expect(left).not.toContain(JSON.stringify([path, KEYS.profiles]));
+    expect(held(at)).toEqual({ view: 'time_grid' });
+    expect(Object.keys(JSON.parse(at.items.get(MEMORY)!).cards)).toHaveLength(MAX_CARDS);
   });
 });
 
 describe('a Reset', () => {
+  const reset = (at: Store) => resetChoices(CHOOSING, '/home', at);
+
   it("leaves nothing to come back, and another page's width alone", () => {
     const at = storage();
     const widths = { '/home': 300, '/kitchen': 340 };
     v7.store(KEYS.profiles, { view: 'grid', todos: TODOS, widths }, at);
     carry(at);
-    expect(forgetChoices(KEYS, EVERY, '/home', at)).toBe(true);
+    expect(reset(at)).toBe(true);
     carry(at);
-    expect(held(at)).toEqual({ view: {}, todos: {}, width: {} });
-    expect(held(at, '/kitchen').width).toEqual({ sidebarWidth: 340 });
+    expect(held(at)).toEqual({ 'width./kitchen': 340 });
+  });
+
+  it('keeps another page’s width that was still in v7’s store', () => {
+    const at = storage();
+    v7.store(KEYS.profiles, { view: 'grid', widths: { '/home': 300, '/kitchen': 340 } }, at);
+    expect(reset(at)).toBe(true);
+    expect(held(at)).toEqual({ 'width./kitchen': 340 });
+    expect([at.items.has(OLD.view), at.items.has(OLD.width)]).toEqual([false, false]);
+  });
+
+  it('has worked where there was nothing to forget', () => {
+    expect(reset(storage())).toBe(true);
+  });
+
+  it('stands against what a tab still running v7 chose since', () => {
+    const at = storage();
+    v7.store(KEYS.profiles, { widths: { '/kitchen': 340 }, view: 'grid' }, at);
+    reset(at);
+    resetChoices(CHOOSING, '/kitchen', at);
+    // The card's dashboard has it on record, with nothing chosen.
+    choose(CHOOSING.key, { only: { value: 'profile:ben' } }, at);
+    const memory = JSON.parse(at.items.get(MEMORY)!);
+    memory.cards[CHOOSING.key].choices = {};
+    at.items.set(MEMORY, JSON.stringify(memory));
+    v7.store(KEYS.profiles, { view: 'month' }, at);
+    expect(chosenOn(CHOOSING, at)).toEqual({ choices: {}, older: false, edited: false });
   });
 
   it('takes along a record there was no room to carry', () => {
     const at = storage();
     v7.store(KEYS.profiles, { view: 'grid' }, at);
-    at.refuse((key) => key === storeName('view'));
+    at.refuse((key) => key === MEMORY);
     carry(at);
-    forgetChoices(KEYS, EVERY, '/home', at);
+    reset(at);
     at.refuse(() => false);
     carry(at);
-    expect(held(at).view).toEqual({});
+    expect(held(at)).toEqual({});
+    expect(at.items.has(OLD.view)).toBe(false);
   });
 });

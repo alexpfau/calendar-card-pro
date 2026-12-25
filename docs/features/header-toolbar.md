@@ -216,8 +216,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 :::
 
 - **The configured `view` is where the card starts.** Each device remembers its own switch in its
-  browser, never in the configuration. A change to the card's configuration returns every device
-  to `view`, and the [reset button](#resetting-the-card) returns one.
+  browser, never in the configuration. It stays when the card is edited, unless the edit changes
+  `view` itself, and the [reset button](#resetting-the-card) returns one device to `view`. See
+  [What Each Device Remembers](#what-each-device-remembers).
 - **Horizontal buttons give the change a direction.** The new layout slides in from the side of
   the button you chose. That direction reverses in right-to-left layouts. A choice from the
   collapsed menu still fades in, and neither transition plays when the system asks for less motion.
@@ -333,8 +334,9 @@ While the list is drawn and has room for two columns or more, the switch **List 
 days [side by side](/features/list-view#list-in-columns), or down one column again.
 
 Each device remembers its choices: a mode for each layout, a number for each mode, Lanes for Grid
-and List in Columns. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them. For
-now, any change to the card's configuration forgets them too.
+and List in Columns. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
+edit of the card only the one it is about; see
+[What Each Device Remembers](#what-each-device-remembers).
 
 ::: details More About Modes
 
@@ -486,10 +488,10 @@ while the editor is open, else as a menu.
 
 :::
 
-Each device remembers which calendars it hides, as it remembers its
-[layout](#switching-between-layouts). A change to the card's configuration shows every calendar
-again on every device, except one that [starts hidden](#starting-a-calendar-hidden), and the
-[reset button](#resetting-the-card) does the same on one.
+Each device remembers which calendars it hides, also after the card is edited; see
+[What Each Device Remembers](#what-each-device-remembers). The
+[reset button](#resetting-the-card) shows every calendar again on one device, except one that
+[starts hidden](#starting-a-calendar-hidden).
 
 ::: details More About the Filter
 
@@ -591,9 +593,8 @@ toolbar:
 - **The chips keep their own choices.** Only shows everyone again exactly as the chips were. A
   press on a chip, a checkbox, **Show all** or **Hide all** leaves Only: that chip turns from what
   it showed, and every other chip comes back as it was.
-- **Each device remembers Only**, with the chips, in the browser's storage under this card's
-  configuration. A change to the configuration starts every device over with everyone shown, and
-  the [reset button](#resetting-the-card) does the same on one.
+- **Each device remembers Only**, with the chips. It stays when the card is edited, for as long as
+  the card holds that profile, and the [reset button](#resetting-the-card) shows everyone again.
 
 ::: details More About Only
 
@@ -711,6 +712,51 @@ presses it.
 
 :::
 
+## 📱 What Each Device Remembers
+
+What someone chooses on the card, the layout and
+[how it is drawn](#choosing-how-a-layout-is-drawn), what the filter hides, Only and the
+[to-do sidebar](/features/todos#the-sidebar), is remembered in that browser. Other devices don't
+see it, and your YAML never changes.
+
+**Editing the card keeps these choices.** Give the card a new title, add a calendar or change a
+color, and the wall tablet still shows the layout someone picked on it. Only a choice about the
+very setting you change starts over, on every device:
+
+| When you change                                                | This starts over                             |
+| -------------------------------------------------------------- | -------------------------------------------- |
+| `view`                                                         | the layout picked                            |
+| a layout's `mode`                                              | the mode picked for that layout              |
+| its days, `days_to_show`, or `month → weeks → count`           | the number asked for there                   |
+| `time_grid → lanes`                                            | Lanes turned on or off in Grid               |
+| `agenda → list → columns`                                      | List in Columns turned on or off             |
+| a profile's [`hidden_by_default`](#starting-a-calendar-hidden) | whether that profile is hidden, no other one |
+| `todos → sidebar`                                              | the sidebar open or closed                   |
+| `todos → sidebar_mode`                                         | Today or Lists                               |
+| `todos → sidebar_width`                                        | the sidebar's width                          |
+| `todos → default_sort`                                         | each list's order                            |
+
+The full-size card's own choices answer the same way to what you set under `overlay`. A layout picked
+on a card narrow enough to start as `narrow` says answers to that start and not to `view`.
+
+A calendar hidden by itself, inside its profile, stays hidden when you move it to another profile. A
+choice also goes when what it is about leaves the card, such as a profile you remove. Take an edit
+back within a day, and what it cleared is there again. To bring one device back to how the card is set up, use the [reset button](#resetting-the-card).
+
+::: details When a Device Starts Over
+
+- **When the card can't tell which card you edited.** Home Assistant doesn't say, so the card
+  recognizes it by what stayed the same. Where two cards on a dashboard are nearly alike, or you
+  replace most of a card at once, it starts over rather than give one card the other's choices.
+- **On another dashboard.** A card you copy or move to a dashboard is a new card there, unless its
+  configuration is exactly the same.
+- **On a dashboard Home Assistant or a template puts together**, such as a generated view or a card
+  inside a template card. Any edit starts such a card over.
+- **On a device that hadn't shown the dashboard since it was updated to v8** when you edited the
+  card. From then on it keeps its choices.
+
+:::
+
 ## ↩️ Resetting the Card
 
 The reset button undoes, in one press, every choice made on this device. It is for a card
@@ -755,7 +801,8 @@ a glance at the card says whether someone left it on a choice of their own. It i
 navigation, the view switcher, the calendar filter, or an `expand` action.
 
 The card never goes back by itself. A layout and hidden calendars stay until someone presses the
-button or the card is edited, and a page until then or a reload. A press forgets what the device
+button, also when [the card is edited](#what-each-device-remembers), and a page until then, an edit
+or a reload. A press forgets what the device
 remembered, its layout and its hidden calendars, on that device only, and loads nothing again
 unless the card's own days are due for a refresh anyway.
 
@@ -775,7 +822,7 @@ English. Nothing else in the toolbar changes.
   back to the configured layout.
 - Another card with the same configuration shows its calendars as configured again at once, as
   it does after a press on the filter, including one open in another tab of the same browser. Its layout stays
-  until that card is reset, reloaded or edited.
+  until that card is reset or reloaded.
 
 :::
 

@@ -30,7 +30,13 @@ import {
 } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { VIEW_CHOICE_BEFORE_V8, storeBeforeV8 } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  VIEW_CHOICE_BEFORE_V8,
+  readHidden,
+  readView,
+  storeBeforeV8,
+} from './helpers/device-choice';
 import { LIST_ALONE } from './helpers/pick-view';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
@@ -41,11 +47,6 @@ import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legen
 import { MENU_CHECK_TINT } from '../src/rendering/menu-look';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
-import {
-  VIEW_CHOICE_STORAGE_KEY,
-  readHiddenCalendars,
-  readViewChoice,
-} from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 // A card with to-do lists loads todos.js, which never arrives here: its lists are named from the
@@ -325,7 +326,7 @@ function unkey(id: string | undefined): string | undefined {
  */
 function remembered(card: CardUnderTest): Array<string | undefined> {
   const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
-  return readHiddenCalendars(fingerprint).map(unkey);
+  return readHidden(fingerprint).map(unkey);
 }
 
 function chip(card: CardUnderTest, id: string): HTMLButtonElement {
@@ -948,7 +949,7 @@ describe('a hidden calendar', () => {
     expect(titles(card)).toContain('Dentist');
     // The preview moves nothing either.
     expect(localStorage.getItem(VIEW_CHOICE_BEFORE_V8)).toContain(BEN);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
 
     // Leaving the editor brings the device's choice back, from the same events.
     const events = card.events;
@@ -1008,10 +1009,10 @@ describe('the hidden calendars a device remembers', () => {
 
     await press(card, ANNA);
 
-    expect(readViewChoice(fingerprint)).toBe('grid');
+    expect(readView(fingerprint)).toBe('grid');
     expect(remembered(card)).toEqual([ANNA]);
     await press(card, ANNA);
-    expect(readViewChoice(fingerprint)).toBe('grid');
+    expect(readView(fingerprint)).toBe('grid');
     expect(remembered(card)).toEqual([]);
   });
 
@@ -2701,12 +2702,12 @@ describe("the menu's Show all and Hide all", () => {
     const card = await mountMenu();
     await open(card);
     const heard = recordAnnouncements();
-    const stored = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
+    const stored = localStorage.getItem(CHOICES_KEY);
 
     await pressAction(card, 'show-all');
 
     expect(heard).toEqual([]);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBe(stored);
+    expect(localStorage.getItem(CHOICES_KEY)).toBe(stored);
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
 
     // The control: the same probe hears Hide all.
@@ -2754,7 +2755,7 @@ describe("the menu's Show all and Hide all", () => {
 
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
     expect(heard).toEqual([]);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('close the menu before Show all lets hide_when_empty hide the card', async () => {

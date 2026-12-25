@@ -27,6 +27,7 @@ import { CLOSE_BUTTON_CLASS } from './toolbar';
 import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
+import type { ChoosingCard } from '../utils/device-choices';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -74,10 +75,10 @@ export interface OverlayParams {
   /** The heading pick, which Month can keep without changing the page it opens on. */
   headingDay?: Date;
   /**
-   * What this device keeps full size's own layout, modes and numbers under, and whether it opens in
+   * The card full size's own layout, modes and numbers are remembered with, and whether it opens in
    * them: not where a pressed day opened it, which it always does as it is set up.
    */
-  choices?: { readonly key: string; readonly read: boolean };
+  choices?: { readonly card: ChoosingCard; readonly read: boolean };
   /** Whether that day was open on the card, so the overlay's card opens it as well. */
   opened?: boolean;
   /** The calendars the card's legend hides. */

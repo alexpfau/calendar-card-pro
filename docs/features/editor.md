@@ -225,7 +225,6 @@ agenda:
   list:
     columns: auto
     month_separator_label: true
-    split_multiday_events: false
 ```
 
 | Step                  | What it asks                                                                                                                                                                                                                                                             |

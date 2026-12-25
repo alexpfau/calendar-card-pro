@@ -77,46 +77,6 @@ export function readPicks(value: unknown): Picks | undefined {
   return picksNothing(picks) ? undefined : picks;
 }
 
-/** One group of picks with what changed from `was` to `now` laid over it. */
-function patched<T>(
-  kept: Readonly<Partial<Record<string, T>>> = {},
-  was: Readonly<Partial<Record<string, T>>> = {},
-  now: Readonly<Partial<Record<string, T>>> = {},
-): Partial<Record<string, T>> {
-  const next = { ...kept };
-  for (const key of Object.keys({ ...was, ...now })) {
-    if (was[key] === now[key]) continue;
-    if (now[key] === undefined) delete next[key];
-    else next[key] = now[key];
-  }
-  return next;
-}
-
-/**
- * Stored picks with one change to them.
- *
- * @param kept - The picks as stored
- * @param was - The card's before the change
- * @param now - The card's after it
- * @returns What to store
- */
-export function patchPicks(kept: Picks, was: Picks, now: Picks): Picks {
-  const switches = ({ lanes, columns }: Picks) => ({ lanes, columns });
-  const { lanes, columns } = patched<boolean | undefined>(
-    switches(kept),
-    switches(was),
-    switches(now),
-  );
-  const modes = patched(kept.modes, was.modes, now.modes);
-  const counts = patched(kept.counts, was.counts, now.counts);
-  return {
-    ...(Object.keys(modes).length > 0 && { modes }),
-    ...(Object.keys(counts).length > 0 && { counts }),
-    ...(lanes !== undefined && { lanes }),
-    ...(columns !== undefined && { columns }),
-  };
-}
-
 /** The mode a layout is drawn in: the device's, where the card still offers it, else the author's. */
 export function modeIn(config: Raw, layout: Layout, picks: Picks): PickableMode | undefined {
   const picked = picks.modes?.[layout];

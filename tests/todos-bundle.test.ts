@@ -259,6 +259,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A day's rows may be drawn in runs, one in each of List's columns it goes through, the leaves say
   // what a row draws, and the card's strings gain the words for that (backlog item 768).
   210: ['e45e6136e4e9ab85'],
+  // The lists the filter hides are the filter's own choices, no longer a to-do choice.
+  211: ['ceb374976b23d448'],
+  // The strings name the menu's switch for List's columns (backlog item 768).
+  212: ['208d667c9168c43c'],
 };
 
 describe('the kit version', () => {

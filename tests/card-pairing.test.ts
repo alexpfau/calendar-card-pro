@@ -71,6 +71,11 @@ describe('the outline of a configuration', () => {
     });
     expect(sources).toHaveLength(2 * 6);
   });
+
+  it('counts a list written as its id alone, as one in a list of its own', () => {
+    const profile = (todo_lists: unknown) => ({ profiles: [{ id: 'anna', todo_lists }] });
+    expect(outlineOf(profile('todo.anna'))).toEqual(outlineOf(profile(['todo.anna'])));
+  });
 });
 
 describe('pairing', () => {

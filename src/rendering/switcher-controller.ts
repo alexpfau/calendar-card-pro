@@ -15,13 +15,10 @@ import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import * as Logger from '../utils/logger';
 import type { SwitchSide } from '../utils/switch-motion';
-import * as ViewChoice from '../utils/view-choice';
 
 /** What the switcher asks of the card. */
 export interface SwitcherHost {
   config(): Types.Config;
-  /** What this card's choices are kept under, or null where nothing may be kept. */
-  choiceKey(): string | null;
   drawsSidebar(): boolean;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
@@ -40,8 +37,8 @@ export interface SwitcherHost {
   setLayoutDrawn(fit: ViewConfig.ColumnFit): void;
   /** Whether this viewer's conditions leave them a list. */
   listsShown(): boolean;
-  /** Whether a layout picked is kept even where the card opens in it (`narrow`). */
-  keepsEveryView(): boolean;
+  /** Remembers the layout picked, where the card remembers anything. */
+  keepView(view: Types.EffectiveView): void;
   measuredWidthPx(): number | null;
   /**
    * Notes which of a layout's modes a view is, or was picked as, for the way back to it, and says
@@ -326,10 +323,8 @@ export class SwitcherController {
     }
 
     const choice = view === this._host.config().view ? null : view;
-    const key = this._host.choiceKey();
-    const kept = choice !== null || this._host.keepsEveryView();
-    if (key !== null) ViewChoice.writeViewChoice(key, kept ? view : undefined);
     const other = this._host.noteView(view, mode);
+    this._host.keepView(view);
     if (!other && choice === this._host.viewChoice() && view === this._host.layoutDrawn().view) {
       return;
     }

@@ -48,7 +48,7 @@ export const DEFAULT_CONFIG: Types.Config = {
   empty_day_text: undefined,
   filter_duplicates: false,
   duplicate_accent_color: undefined,
-  split_multiday_events: true,
+  split_multiday_events: false,
   multiday_banners: true,
   lanes: false,
   // List's: a lane's column holds a full row of text, and at 112px a time range such as

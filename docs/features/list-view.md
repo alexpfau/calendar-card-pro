@@ -215,9 +215,9 @@ profiles:
 - **The card's cap comes second.** It counts the events left from every calendar together, in
   date and time order with each day's all-day events first, so a calendar without a cap of
   its own still counts toward it.
-- **A long event counts once for each day it covers,** so a school break can fill the limit.
-  `split_multiday_events: false` keeps it for real events; see
-  [Limits Count Every Day](/features/multi-day-events#limits-count-every-day).
+- **A long event counts once,** as it stands once. With
+  [`split_multiday_events: true`](/features/multi-day-events) it counts on each of its days, so a
+  school break can fill the limit.
 - **Expanded,** every cap is lifted, each calendar's own included, and the card shows
   everything in `days_to_show`.
 
@@ -370,8 +370,8 @@ cards:
   calendars, dates and filters as the first, including `filter_duplicates` and each
   calendar's own cap, and skips as many events as the first card's `compact_events_to_show`.
 - **It counts what the card would show,** in the list's order, after every filter. A
-  multi-day event counts once for each day it covers, as the event limit counts it, and the
-  second card's first row of it names its end. In [latest-first order](#event-order) it leaves off the most recent events.
+  multi-day event counts once, or once for each of its days with `split_multiday_events: true`, as
+  the event limit counts it. In [latest-first order](#event-order) it leaves off the most recent events.
 - **It holds when the card is expanded,** so expanding the second card never brings the first
   card's events back. The card's own day and event limits count from the first event left.
 - **A day it empties leaves the card.** With `show_empty_days` or `show_empty_today` the days
