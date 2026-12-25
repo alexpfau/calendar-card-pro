@@ -209,6 +209,9 @@ export class OpenedDayController {
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
 
+  /** Where on the screen that left the card, where the dashboard moved for it. */
+  private _broughtTo: number | null = null;
+
   /** Where focus still has to go. */
   private _focus: PendingFocus | null = null;
 
@@ -316,6 +319,7 @@ export class OpenedDayController {
       at: card?.getBoundingClientRect().top ?? 0,
     };
     this._onScreen = false;
+    this._broughtTo = null;
     this._asked = this._drawn = key;
     this._at = location.pathname;
     this._placed = this._returned = null;
@@ -870,7 +874,10 @@ export class OpenedDayController {
     // Home Assistant's header covers the page's top, never a column's own.
     const head = column ? SCREEN_FOOT : computedPx(getComputedStyle(card).scrollMarginTop);
     const top = card.getBoundingClientRect().top - above;
-    if (top < head - SCREEN_FOOT) scrollPage(card, top - head);
+    if (top < head - SCREEN_FOOT) {
+      scrollPage(card, top - head);
+      this._broughtTo = card.getBoundingClientRect().top;
+    }
     const height = column ? column.clientHeight : window.innerHeight;
     const room = Math.floor(height - head - SCREEN_FOOT);
     const taller = !this._host.holdsSectionsSlot() && (this._held ?? card.offsetHeight) > room;
@@ -993,6 +1000,8 @@ export class OpenedDayController {
         requestAnimationFrame(() => area.style.removeProperty('overflow-anchor')),
       );
     }
+    // The list beside a month's weeks goes to its place first, which the date is looked for in.
+    this._month.syncMonthDays();
     const target = this._dateOn(Paging.pageStart(focus.day));
     // The day it was opened on stands where it stood; one turned to since may be out of sight. A
     // header that stays at the area's top reads as out of sight until it is measured again, so its
@@ -1003,6 +1012,11 @@ export class OpenedDayController {
       bringIntoArea(area, target);
     }
     const card = this._card;
+    // What the opening moved the dashboard by goes back, unless the reader moved it since.
+    if (card && behind && this._broughtTo !== null) {
+      const top = card.getBoundingClientRect().top;
+      if (Math.abs(top - this._broughtTo) < 1) scrollPage(card, top - behind.at);
+    }
     if (card && target && !onScreen(target)) {
       if (behind?.day === focus.day) scrollPage(card, card.getBoundingClientRect().top - behind.at);
       if (!stands && !onScreen(target))

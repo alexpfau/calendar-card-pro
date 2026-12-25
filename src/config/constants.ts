@@ -507,6 +507,13 @@ export const UI = {
   MONTH_ROOM_ENTER: 420,
   MONTH_ROOM_STAY: 404,
 
+  /**
+   * The events area a Day List asked to scroll in any height (`month → scroll: on`) needs, in CSS
+   * pixels: the weekday names and two weeks beside a day's name and two rows.
+   */
+  SCROLL_ROOM_ENTER: 144,
+  SCROLL_ROOM_STAY: 128,
+
   /** A row of a day's list, in CSS pixels, until a list drawn has said how tall its last line is. */
   MONTH_LIST_ROW: 32,
 
