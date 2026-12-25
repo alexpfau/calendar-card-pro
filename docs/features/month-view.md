@@ -488,6 +488,7 @@ month:
 
 - **Scroll the list** and the month marks the day you are reading, whose name stays at the top.
 - **Tap a date** and the list goes to that day.
+- **Tap a day's name** in the list to [open the day](/features/actions#opening-a-day) inside the card.
 - **At its end**, "Next: Monday, January 11" turns to the next month and goes on from there. The
   arrows, a sideways swipe and the home button turn the month as ever, and the list goes along.
 
