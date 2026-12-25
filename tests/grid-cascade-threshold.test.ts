@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import * as Config from '../src/config/config';
+import { GridController, type GridHost } from '../src/rendering/grid-controller';
 import {
   CASCADE_THRESHOLD_FLOOR_MIN,
   type CascadeScale,
@@ -120,5 +122,43 @@ describe('measureCascadeThreshold', () => {
     root.innerHTML = '<div class="grid-day-body"></div>';
 
     expect(measureCascadeThreshold(root)).toBeNull();
+  });
+});
+
+describe('the threshold of a day opened over a grid', () => {
+  it('is its own, so the grid finds its events where they were', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<div class="grid-day-body"><div class="grid-event"></div></div>';
+    let height = 600;
+    Object.defineProperty(root.firstElementChild!, 'clientHeight', { get: () => height });
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      fontSize: '14px',
+      height: '3px',
+      paddingTop: '3px',
+      paddingBottom: '3px',
+    } as CSSStyleDeclaration);
+    onTestFinished(() => void vi.restoreAllMocks());
+    let day = false;
+    const grid = new GridController({
+      drawsDay: () => day,
+      isConnected: () => true,
+      effectiveView: () => 'grid',
+      effectiveConfig: () => Config.DEFAULT_CONFIG,
+      renderRoot: () => root,
+      requestUpdate: () => {},
+    } as unknown as GridHost);
+    grid.syncCascadeThreshold();
+    const before = [...grid.cascadeThresholds];
+
+    // An hour is drawn lower in the day, which asks for more minutes, and hands none of it back.
+    day = true;
+    height = 520;
+    grid.syncCascadeThreshold();
+    expect([...grid.cascadeThresholds]).not.toEqual(before);
+    day = false;
+    height = 600;
+    expect([...grid.cascadeThresholds]).toEqual(before);
+    grid.syncCascadeThreshold();
+    expect([...grid.cascadeThresholds]).toEqual(before);
   });
 });
