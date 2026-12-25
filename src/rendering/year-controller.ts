@@ -57,8 +57,9 @@ export class YearController {
 
   /** Whether Year is what the card shows, or stands behind a day opened over it. */
   get yearShown(): boolean {
-    const host = this._host;
-    return host.layoutView() === 'year' && !host.showsTodos() && !host.startIsOpen();
+    return (
+      this._host.layoutView() === 'year' && !this._host.showsTodos() && !this._host.startIsOpen()
+    );
   }
 
   /** Fetches the file where Year is on screen, and lets go of its events where it isn't any more. */
@@ -93,22 +94,21 @@ export class YearController {
   }
 
   private _make({ YearView }: Year): void {
-    const host = this._host;
     this._view ??= new YearView({
-      config: () => host.config(),
-      options: () => host.yearOptions(),
-      hass: () => host.safeHass(),
-      language: () => host.effectiveLanguage(),
-      viewer: () => ({ hidden: host.hiddenCalendars(), visibility: host.visibility() }),
-      connected: () => host.isConnected(),
-      headed: () => Config.resolveToolbar(host.config()).show,
-      showCalendars: () => host.showEveryCalendar(),
+      config: () => this._host.config(),
+      options: () => this._host.yearOptions(),
+      hass: () => this._host.safeHass(),
+      language: () => this._host.effectiveLanguage(),
+      viewer: () => ({ hidden: this._host.hiddenCalendars(), visibility: this._host.visibility() }),
+      connected: () => this._host.isConnected(),
+      headed: () => Config.resolveToolbar(this._host.config()).show,
+      showCalendars: () => this._host.showEveryCalendar(),
       // Read off the card, which may be drawn before its observer has said a width.
-      widthPx: () => host.calendarPx() || null,
-      fills: () => host.yearFills(),
-      dark: () => host.panelsDark(),
-      root: () => host.shadowRoot(),
-      requestUpdate: () => host.requestUpdate(),
+      widthPx: () => this._host.calendarPx() || null,
+      fills: () => this._host.yearFills(),
+      dark: () => this._host.panelsDark(),
+      root: () => this._host.shadowRoot(),
+      requestUpdate: () => this._host.requestUpdate(),
     });
   }
 
