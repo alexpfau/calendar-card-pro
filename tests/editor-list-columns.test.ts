@@ -37,7 +37,7 @@ describe('the choice', () => {
     const editor = await mountEditor(card());
     await editLayout(editor, 'list');
     await openPageOf(editor, COLUMNS);
-    expect(valueOf(editor, COLUMNS)).toBeUndefined();
+    expect(valueOf(editor, COLUMNS)).toBe('1');
     await changeField(editor, COLUMNS, 'auto');
     expect(listOf(editor)).toEqual({ columns: 'auto' });
     await changeField(editor, HEIGHT, 'auto');
@@ -55,6 +55,25 @@ describe('the choice', () => {
       await changeField(editor, COLUMNS, picked);
       expect(listOf(editor)).toEqual({ columns: written });
     }
+  });
+
+  it('says one column without a line, in the row, the dropdown and the way back', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'list');
+    await openPageOf(editor, COLUMNS);
+    const row = () => editor.shadowRoot!.querySelector(`[data-setting="${COLUMNS}"]`)!;
+    expect(row().textContent).toContain('One column');
+    // Shown, not written, whatever else on the page changes.
+    await changeField(editor, 'layout:event_gap', '6px');
+    expect(listOf(editor)).toEqual({ event_gap: '6px' });
+    await changeField(editor, COLUMNS, 'auto');
+    const back = [...editor.shadowRoot!.querySelectorAll('button')].filter((button) =>
+      button.textContent?.includes('Reset (One column)'),
+    );
+    expect(back).toHaveLength(1);
+    back[0].click();
+    await editor.updateComplete;
+    expect(listOf(editor)).toEqual({ event_gap: '6px' });
   });
 
   it('is on no other layout’s pages', () => {

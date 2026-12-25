@@ -294,8 +294,14 @@ export function stripListDefaults(
       continue;
     }
 
-    // Home Assistant's dropdown answers in text.
-    result[key] = key === 'columns' && typeof value === 'string' ? columnsWritten(value) : value;
+    if (key !== 'columns') result[key] = value;
+    else {
+      // Home Assistant's dropdown answers in text. One column is what the form shows without a line
+      // (`listFormBlock`), so it is a choice only over one.
+      const written = typeof value === 'string' ? columnsWritten(value) : value;
+      const chosen = Helpers.isConfigBlock(authored) && Helpers.hasOwn(authored, key);
+      if (chosen || written !== 1) result[key] = written;
+    }
   }
 
   return Object.keys(result).length > 0 ? result : undefined;
@@ -806,14 +812,15 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
 /**
  * Builds the `list:` block as the form should show it.
  *
- * List has no block-only keys or divergent defaults to fill in. The workspace projection
- * resolves inherited field values separately; this block contains only stored overrides.
+ * List has no divergent defaults to fill in, and of its own keys only `columns` has a value where no
+ * line says one: one column. The workspace projection resolves inherited field values separately.
  *
  * @param config - Merged configuration, defaults already applied
- * @returns The stored block, unprojected
+ * @returns The stored block, unprojected, with the columns it draws, as the dropdown names them
  */
 export function listFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
-  return { ...((config.list ?? {}) as Record<string, unknown>) };
+  const block = (config.list ?? {}) as Record<string, unknown>;
+  return { ...block, columns: String(block.columns ?? 1) };
 }
 
 /**

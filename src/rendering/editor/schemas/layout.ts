@@ -182,7 +182,7 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
 }
 
 /** What List's Columns offers, one first. */
-const LIST_COLUMNS = [1, 'auto', 2, 3, 4] as const;
+const LIST_COLUMNS = ['1', 'auto', '2', '3', '4'] as const;
 
 /**
  * What v8's `agenda.list` alone writes: how many columns the days run in, and the card's height
