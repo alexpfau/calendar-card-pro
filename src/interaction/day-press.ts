@@ -73,6 +73,7 @@ export function dayPresses(context: DayPressContext): DayPresses {
   }
   if (kind === 'none') return CARD_ALONE;
   const hours = context.fullSize && context.canAdd() ? 'add' : 'card';
-  if (context.alone || (!context.written && context.cardTaps())) return { ...CARD_ALONE, hours };
+  if (context.alone) return { ...CARD_ALONE, date: hours, hours };
+  if (!context.written && context.cardTaps()) return { ...CARD_ALONE, hours };
   return { date: kind, space: kind, hours };
 }

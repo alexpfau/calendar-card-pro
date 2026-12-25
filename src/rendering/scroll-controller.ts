@@ -247,7 +247,7 @@ export class ScrollController {
     if (!observer) return;
     const wanted =
       parts.kind === 'column' && parts.grid.querySelector(':scope > .day-column > .todo-entry-date')
-        ? new Set(parts.grid.querySelectorAll(':scope > .day-column > .column-day-header'))
+        ? new Set(parts.grid.querySelectorAll(':scope > .day-column .column-day-header'))
         : new Set<Element>();
     for (const header of this._headPinHeaders) {
       if (wanted.has(header)) continue;
@@ -291,7 +291,7 @@ export class ScrollController {
         headPx = height(laneBand);
         weekRowPx = computedPx(getComputedStyle(parts.grid).gridTemplateRows);
       } else {
-        const headers = parts.grid.querySelectorAll(':scope > .day-column > .column-day-header');
+        const headers = parts.grid.querySelectorAll(':scope > .day-column .column-day-header');
         headPx = Math.max(0, ...Array.from(headers, height));
       }
     } else {

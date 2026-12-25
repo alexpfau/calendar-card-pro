@@ -481,9 +481,9 @@ describe('day_tap_action: add-event', () => {
   );
 
   it.each(['list', 'column', 'grid'])(
-    'draws no day button and adds nothing by default in %s view',
+    'draws no day button where a day’s tap is nothing in %s view',
     async (view) => {
-      const { card, dialogs } = await mount({ view });
+      const { card, dialogs } = await mount({ view, day_tap_action: { action: 'none' } });
 
       expect(dayButtons(card)).toEqual([]);
       tap(all(card, '.date-column, .column-day-header')[1]);
@@ -491,6 +491,15 @@ describe('day_tap_action: add-event', () => {
       expect(adds(dialogs)).toEqual([]);
     },
   );
+
+  it.each(['list', 'column', 'grid'])('opens a day by default in %s view', async (view) => {
+    const { card, dialogs } = await mount({ view });
+
+    tap(dayButtons(card)[1]);
+    await settle();
+    expect(card._day.dayIsOpen).toBe(true);
+    expect(adds(dialogs)).toEqual([]);
+  });
 
   it("opens in the press's own task, leaving no moment to be edited or removed in first", async () => {
     // The popover is defined with the card, so nothing loads between a press and the popover
@@ -533,13 +542,15 @@ describe('day_tap_action: add-event', () => {
     expect(card._day.dayIsOpen).toBe(true);
   });
 
-  it.each(['details', 'expand', 'refresh', 'reset', 'overlay', 'back'])(
-    'reads %s as none',
-    async (action) => {
-      const { card } = await mount({ day_tap_action: { action } });
-      expect(dayButtons(card)).toEqual([]);
-    },
-  );
+  it.each(['details', 'expand', 'refresh', 'reset', 'back'])('reads %s as none', async (action) => {
+    const { card } = await mount({ day_tap_action: { action } });
+    expect(dayButtons(card)).toEqual([]);
+  });
+
+  it('reads overlay, which the card drops, as no line at all', async () => {
+    const { card } = await mount({ day_tap_action: { action: 'overlay' } });
+    expect(dayButtons(card).length).toBeGreaterThan(1);
+  });
 });
 
 describe("day_tap_action: Home Assistant's actions", () => {

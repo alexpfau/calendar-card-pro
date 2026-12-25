@@ -296,7 +296,7 @@ profiles:
 
 ### Read-Only Events on a Shared Screen
 
-A tap opens the event in the card's popover, where it can be [changed and deleted](/features/actions#narrowing-what-the-popover-offers) if the calendar allows. The _Busy_ block's events never can, being private; on a screen everyone walks past, `allow_event_edit: false` and `allow_event_delete: false` take both out for the rest. To stop adding too, set `add_event: false` under `toolbar`, which the card opened full size takes as well, and `action: none` for the `day_tap_action` under `overlay:`, because full size adds an event on a tap on a day unless told otherwise:
+A tap opens the event in the card's popover, where it can be [changed and deleted](/features/actions#narrowing-what-the-popover-offers) if the calendar allows. The _Busy_ block's events never can, being private; on a screen everyone walks past, `allow_event_edit: false` and `allow_event_delete: false` take both out for the rest. To stop adding too, set `add_event: false` under `toolbar`, which the card opened full size takes as well, and `action: none` for the `day_tap_action` under `overlay:`, because full size adds an event on a tap on one of Grid's hours unless told otherwise:
 
 ```yaml
 allow_event_edit: false

@@ -471,7 +471,10 @@ describe("the configuration's own buttons", () => {
 
     // The control: the same card with no buttons draws no toolbar and is a button.
     const control = await mount(
-      withButtons([], BUTTONS_ONLY, { tap_action: { action: 'more-info' } }),
+      withButtons([], BUTTONS_ONLY, {
+        tap_action: { action: 'more-info' },
+        day_tap_action: { action: 'none' },
+      }),
     );
     expect(root(control).querySelector('ha-card')!.getAttribute('role')).toBe('button');
   });

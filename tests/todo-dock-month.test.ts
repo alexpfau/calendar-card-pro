@@ -68,6 +68,7 @@ describe('Month beside the sidebar (backlog item 607)', () => {
       column: { min_days_to_show: 5 },
       event_tap_action: { action: 'none' },
       event_hold_action: { action: 'none' },
+      day_tap_action: { action: 'none' },
       todo_lists: [CHORES],
       todos: { sidebar: 'open' },
       toolbar: { show: true, navigation: true, view_switcher_layouts: ['column', 'list'] },
