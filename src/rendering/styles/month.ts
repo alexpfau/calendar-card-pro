@@ -435,8 +435,8 @@ export const monthStyles: CSSResult = css`
 
   /* Days of the months either side of the one the header names. Their events stay as they are;
      only the date steps back, once: to 60%, as a past event does, where the default date ink still
-     reads 4.5:1 on Home Assistant's default light and dark cards (at 45% it read 3.0:1 and 3.7:1),
-     and stays below a weekend's secondary ink. A color or a past fade the card sets for the date
+     reads 4.5:1 on Home Assistant's default light and dark cards (at 45% it read 3.0:1 and 3.7:1).
+     A color or a past fade the card sets for the date
      still applies, under this one. */
   .month-day.other-month + .month-date {
     opacity: 0.6;
@@ -1197,8 +1197,18 @@ export const monthStyles: CSSResult = css`
 
   .month-day-list-header {
     flex: none;
-    padding-block: 2px 8px;
+    padding-block: 2px 7px;
     border-radius: 6px;
+  }
+
+  /* The rule under the day's name, across the list whatever stands beside the name, and the list's
+     own rather than its rows' box's, whose fade would take it along where the box scrolls. A
+     border, so forced colors keep it. */
+  .month-day-list::before {
+    content: '';
+    order: 1;
+    flex: none;
+    border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
   }
 
   /* An add button's ring, drawn 2px inside its box, and its hover wash keep 4px off the day's
@@ -1221,7 +1231,7 @@ export const monthStyles: CSSResult = css`
     content: '';
     position: absolute;
     z-index: -1;
-    inset: 0 0 4px;
+    inset: 0 0 3px;
     border-radius: inherit;
     background-color: var(--calendar-card-day-add-wash, transparent);
     pointer-events: none;
@@ -1298,7 +1308,7 @@ export const monthStyles: CSSResult = css`
   }
 
   .month-day-list-empty {
-    padding-block: 4px 8px;
+    padding-block: 8px;
     font-size: var(--calendar-card-font-size-event);
     line-height: 1.2;
     color: var(--secondary-text-color);
@@ -1311,6 +1321,7 @@ export const monthStyles: CSSResult = css`
      shows; see "Marks above and below the line". Each part of a row keeps to one line
      (MonthDay.monthRowsConfig), so a row is as tall here as staged. */
   .month-day-list-rows {
+    order: 2;
     flex: var(--calendar-card-month-list-flex, 1 1 0);
     min-height: 0;
     clip-path: inset(-1em -1em 0 -1em);

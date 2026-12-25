@@ -433,11 +433,7 @@ export class MonthController {
     const definite =
       this._host.holdsSectionsSlot() ||
       ViewConfig.resolveCardSize(this._host.config(), 'month', 'narrow').height !== 'auto';
-    const { paddingTop, paddingBottom } = getComputedStyle(area);
-    const room =
-      area.clientHeight -
-      (Number.parseFloat(paddingTop) || 0) -
-      (Number.parseFloat(paddingBottom) || 0);
+    const room = EventsRoom.withoutPadding(area, area.clientHeight);
     const names = month.querySelector<HTMLElement>(':scope > .month-weekdays')?.offsetHeight ?? 0;
     const weeks = [...month.querySelectorAll<HTMLElement>('.month-week')];
     const week = weeks[0]?.offsetHeight ?? 0;

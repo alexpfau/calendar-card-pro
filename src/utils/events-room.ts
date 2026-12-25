@@ -65,6 +65,18 @@ export function hasRoom(roomPx: number, held: boolean, line: RoomLine = ROOM_LIN
 }
 
 /**
+ * What a box leaves its content.
+ *
+ * @param box - The box
+ * @param height - Its height, `offsetHeight` or `clientHeight`
+ * @returns The height without its padding
+ */
+export function withoutPadding(box: HTMLElement, height: number): number {
+  const { paddingTop, paddingBottom } = getComputedStyle(box);
+  return height - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
+}
+
+/**
  * One card's reading of the room its events area could take. The length is measured on an element
  * of its own, drawn nowhere, so it holds whatever the card draws now, and is heard when the screen
  * changes it.
@@ -94,10 +106,7 @@ export class EventsRoom {
   read(card: HTMLElement, area: HTMLElement, height: string | null): number | null {
     if (card.offsetHeight <= 0 || area.offsetWidth <= 0) return null;
     const cardPx = height === null ? card.offsetHeight : this._measure(height);
-    const { paddingTop, paddingBottom } = getComputedStyle(area);
-    const content =
-      area.offsetHeight - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
-    return Math.floor(cardPx - (card.offsetHeight - content));
+    return Math.floor(cardPx - (card.offsetHeight - withoutPadding(area, area.offsetHeight)));
   }
 
   /** Lets go of the element and its observer, as the card leaves the page or needs no room. */
