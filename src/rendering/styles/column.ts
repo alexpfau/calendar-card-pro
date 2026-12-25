@@ -151,6 +151,14 @@ export const columnStyles: CSSResult = css`
     width: 100%;
   }
 
+  /* Two rows of days, one line between them across the card: with more room and more weight than the
+     line between two lanes, so the second row never reads as one more lane. */
+  .day-rows > .column-grid + .column-grid {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 2px solid var(--divider-color, rgba(128, 128, 128, 0.3));
+  }
+
   /* Columns are flex stacks; the grid keeps them top-aligned so quiet days do
    * not stretch their accent bars through empty space. */
   .day-column {

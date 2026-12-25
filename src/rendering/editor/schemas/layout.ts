@@ -104,6 +104,7 @@ export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp'] as const;
  * @param fit - When Too Narrow as the configuration reads (`ViewConfig.narrowFit`)
  * @param daysToShow - The layout's day count, which Down To stays below
  * @param language - Effective language code
+ * @param ownRows - Whether its days may take two rows, which only Day Cards' do
  * @returns The fields
  */
 function densityFields(
@@ -111,8 +112,11 @@ function densityFields(
   fit: string,
   daysToShow: number,
   language: string,
+  ownRows: boolean,
 ): HaFormSchema[] {
   const block: HaFormSchema[] = [
+    // Whether days one row has no room for take a second, before what goes once two have none.
+    ...(ownRows ? [select(language, 'arrange', ['strip', 'two_rows'], `${blockKey}.arrange`)] : []),
     {
       name: 'min_day_width',
       // No ceiling: `normalizeColumnValue` accepts any positive number, and the
@@ -317,7 +321,7 @@ const layoutSchema = Helpers.memoizeLast(
     // does not accept. `VIEWS_WITH_WIDTH_FALLBACK` is the same concept the width table below
     // is gated on.
     if (blockKey !== undefined && ViewConfig.VIEWS_WITH_WIDTH_FALLBACK.has(view)) {
-      schema.push(...densityFields(blockKey, fit, daysToShow, language));
+      schema.push(...densityFields(blockKey, fit, daysToShow, language, view === 'column'));
     }
 
     if (ownColumns && blockKey !== undefined) {
@@ -421,8 +425,9 @@ export function widthTableRows(ctx: SchemaCtx): WidthTableRow[] {
 
   const rows: WidthTableRow[] = bands.bands.map((band) => ({
     width: t('width_table.at_least', { width: band.minWidthPx }),
-    layout:
-      band.columns === 1
+    layout: band.rows
+      ? t('width_table.two_rows', { count: band.columns })
+      : band.columns === 1
         ? t('width_table.columns_one')
         : t('width_table.columns', { count: band.columns }),
   }));

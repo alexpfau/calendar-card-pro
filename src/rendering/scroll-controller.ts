@@ -70,7 +70,8 @@ export interface ScrollHost {
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
   shadowRoot(): ShadowRoot | null;
-  shownColumnCount(): number;
+  /** The layout on screen. */
+  shownFit(): ViewConfig.ColumnFit;
 }
 
 /**
@@ -121,10 +122,12 @@ export class ScrollController {
       (view === 'grid' || view === 'column') &&
       // An opened day is one day, with every bit of the width.
       !this._host.dayIsOpen() &&
-      ViewConfig.columnFitCrams(view, this._host.fitConfig(), this._host.measuredWidthPx(), {
+      ViewConfig.columnFitCrams(
         view,
-        columns: this._host.shownColumnCount(),
-      })
+        this._host.fitConfig(),
+        this._host.measuredWidthPx(),
+        this._host.shownFit(),
+      )
     );
   }
 

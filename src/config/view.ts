@@ -191,6 +191,11 @@ export const COLUMN_ONLY_KEYS = [
   'min_days_fallback',
 ] as const;
 
+/** Columns' own that only v8 writes, which no older card may wake ({@link ViewBlock.v8Keys}). */
+export const COLUMN_V8_KEYS = ['arrange'] as const satisfies ReadonlyArray<
+  keyof Types.ColumnOverrides
+>;
+
 /**
  * Options a `time_grid:` block may override, each with a top-level counterpart.
  *
@@ -523,7 +528,11 @@ type OnlyKeysWithCounterpart<OnlyKeys extends readonly PropertyKey[]> = Extract<
 >;
 
 export type _AssertEveryColumnKeyClassified = AssertNever<
-  UnclassifiedKeys<Types.ColumnOverrides, typeof COLUMN_OVERRIDE_KEYS, typeof COLUMN_ONLY_KEYS>
+  UnclassifiedKeys<
+    Omit<Types.ColumnOverrides, (typeof COLUMN_V8_KEYS)[number]>,
+    typeof COLUMN_OVERRIDE_KEYS,
+    typeof COLUMN_ONLY_KEYS
+  >
 >;
 export type _AssertEveryColumnOverrideKeyHoistable = AssertNever<
   OverrideKeysWithoutCounterpart<Types.ColumnOverrides, typeof COLUMN_OVERRIDE_KEYS>
@@ -2381,6 +2390,7 @@ export const VIEW_BLOCKS: Readonly<Partial<Record<Types.EffectiveView, ViewBlock
     blockKey: 'column',
     overrideKeys: COLUMN_OVERRIDE_KEYS,
     onlyKeys: COLUMN_ONLY_KEYS,
+    v8Keys: COLUMN_V8_KEYS,
     onlyDefaults: COLUMN_DEFAULTS,
     defaultOverrides: COLUMN_DEFAULT_OVERRIDES,
   },
@@ -4603,10 +4613,49 @@ export function loadIdentity(load: Types.Config): LoadIdentity {
  * `columns` is meaningful only when `view` is `'column'`; in list view it is `0`,
  * because a column count is not a thing the list layout has. Returning both lets the
  * host detect column-count changes even when the view stays `'column'`.
+ *
+ * `columns` counts the days drawn. With `rows` they stand in two, half of them side by side, the
+ * first row one more where the number is odd ({@link daysAcross}).
  */
 export interface ColumnFit {
   view: Types.EffectiveView;
   columns: number;
+  rows?: 2;
+}
+
+/**
+ * How many of a fit's days stand side by side.
+ *
+ * @param fit - The fit
+ * @returns The days in its widest row
+ */
+export function daysAcross(fit: ColumnFit): number {
+  return fit.rows ? Math.ceil(fit.columns / 2) : fit.columns;
+}
+
+/**
+ * Whether days that one row has no room for take a second (`agenda.day_cards.arrange`). Only on a
+ * card that grows with its events: one with a height, a cap or an events area of a height of its own,
+ * or whose host gives it one, scrolls a single row. Said by the configuration and the host alone,
+ * never by how tall the days come out.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - The view fitted
+ * @returns True where they do
+ */
+export function stacksDays(config: Types.Config, view: Types.EffectiveView): boolean {
+  if (view !== 'column' || config._shown?.hosted) return false;
+  const block = blockValues(config, view) as Types.ColumnOverrides | undefined;
+  if (block?.arrange !== 'two_rows') return false;
+  const { height, max } = resolveCardSize(config, view);
+  const unset = (value: unknown, none: string): boolean =>
+    value === undefined || value === null || value === '' || value === none;
+  return (
+    height === 'auto' &&
+    max === 'none' &&
+    unset(resolveViewOption(config, 'height', view), 'auto') &&
+    unset(resolveViewOption(config, 'max_height', view), 'none')
+  );
 }
 
 // Closed-form inverse of `computeColumnThresholdPxFor`; the epsilon protects exact
@@ -4683,15 +4732,28 @@ export function resolveColumnFit(
   }
 
   const floor = Math.min(resolveMinDaysToShow(config, requestedView), days);
-  const fitted = fittedColumns(requestedView, config, measuredWidthPx, previous);
+  const across = fittedColumns(requestedView, config, measuredWidthPx, previous);
+  const drawn = daysDrawn(requestedView, config, across);
 
-  if (fitted >= floor) {
-    return { view: requestedView, columns: Math.min(fitted, days) };
+  if (drawn >= floor) {
+    return { view: requestedView, columns: drawn, ...(drawn > across && { rows: 2 }) };
   }
 
   return resolveMinDaysFallback(config, requestedView) === 'cramp'
     ? { view: requestedView, columns: floor }
     : { view: 'list', columns: 0 };
+}
+
+/**
+ * The days a number of columns side by side makes: those, or twice as many in two rows.
+ *
+ * @param view - The day-column view being fitted
+ * @param config - Merged configuration, defaults already applied
+ * @param across - The columns that fit
+ * @returns The days, never more than the layout has
+ */
+function daysDrawn(view: Types.EffectiveView, config: Types.Config, across: number): number {
+  return Math.min(stacksDays(config, view) ? 2 * across : across, layoutDays(config, view));
 }
 
 /**
@@ -4710,14 +4772,19 @@ function fittedColumns(
   measuredWidthPx: number,
   previous: ColumnFit | null,
 ): number {
-  const previousColumns = previous && previous.view === view ? previous.columns : 0;
+  const shown = previous && previous.view === view ? previous : null;
+  // All the days in two rows stay as they are until one row holds them: any number of columns in
+  // between is the one on screen.
+  const least = shown ? daysAcross(shown) : 0;
+  const most =
+    shown?.rows && shown.columns === layoutDays(config, view) ? shown.columns - 1 : least;
   const halfBand = columnHysteresisHalfBandPx(config, view);
   const raw = fitColumns(config, measuredWidthPx, view);
 
   // A `null` previous layout uses the enter threshold; otherwise a card could qualify
   // for a column it has never been wide enough for.
-  if (raw > previousColumns) return fitColumns(config, measuredWidthPx - halfBand, view);
-  if (raw < previousColumns) return fitColumns(config, measuredWidthPx + halfBand, view);
+  if (raw > most) return fitColumns(config, measuredWidthPx - halfBand, view);
+  if (raw < least) return fitColumns(config, measuredWidthPx + halfBand, view);
   return raw;
 }
 
@@ -4745,7 +4812,7 @@ export function columnFitCrams(
   if (resolveMinDaysFallback(config, view) !== 'cramp') return false;
 
   const floor = Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view));
-  return fittedColumns(view, config, measuredWidthPx, current) < floor;
+  return daysDrawn(view, config, fittedColumns(view, config, measuredWidthPx, current)) < floor;
 }
 
 /**
@@ -4854,7 +4921,9 @@ export function visibleDayWindowStart(
 
 /** One rung of the column staircase. */
 export interface ColumnLayoutBand {
+  /** The days drawn, in two rows where `rows` says so. */
   columns: number;
+  rows?: 2;
   minWidthPx: number;
 }
 
@@ -4886,18 +4955,28 @@ export function describeColumnLayoutBands(
   const floor = Math.min(resolveMinDaysToShow(config, view), days);
   const halfBand = columnHysteresisHalfBandPx(config, view);
 
-  const bands: ColumnLayoutBand[] = [];
-  for (let columns = days; columns >= floor; columns--) {
-    bands.push({
-      columns,
-      minWidthPx: Math.ceil(computeColumnThresholdPxFor(config, columns, view) + halfBand),
-    });
+  const least = (across: number): number =>
+    Math.ceil(computeColumnThresholdPxFor(config, across, view) + halfBand);
+  const bands: ColumnLayoutBand[] = [{ columns: days, minWidthPx: least(days) }];
+  let narrowest = days;
+  if (stacksDays(config, view)) {
+    for (let across = Math.ceil(days / 2); across > 0 && across < days; across--) {
+      const columns = Math.min(days, 2 * across);
+      if (columns < floor) break;
+      bands.push({ columns, rows: 2, minWidthPx: least(across) });
+      narrowest = across;
+    }
+  } else {
+    for (let columns = days - 1; columns >= floor; columns--) {
+      bands.push({ columns, minWidthPx: least(columns) });
+      narrowest = columns;
+    }
   }
 
   return {
     bands,
     fallback: resolveMinDaysFallback(config, view),
-    fallbackBelowPx: Math.ceil(computeColumnThresholdPxFor(config, floor, view) + halfBand),
+    fallbackBelowPx: least(narrowest),
     hysteresisPx: halfBand,
   };
 }

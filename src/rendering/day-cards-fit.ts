@@ -13,15 +13,11 @@
  * them goes by that alone.
  */
 
-import { tapTargetOn } from './activation';
 import { FormRoom } from './form-room';
 import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { DAY_CARDS_ROOM_LINE, DAY_CARDS_WIDE_ROOM_LINE, roomHeight } from '../utils/events-room';
-
-/** What carries an event in Day Cards and in List (`tapTargetOn`). */
-const EVENT = '.event-interactive';
 
 /** What the answer asks of the card. */
 export interface DayCardsFitHost {
@@ -33,7 +29,6 @@ export interface DayCardsFitHost {
   /** Whether Day Cards can be drawn or offered here, on screen or in the menu. */
   dayCardsReachable(): boolean;
   effectiveView(): Types.EffectiveView;
-  focusedInCard(): Element | null;
   holdsSectionsSlot(): boolean;
   inPanelView(): boolean;
   isBeingEdited(): boolean;
@@ -57,8 +52,6 @@ export class DayCardsFit {
   private _low = false;
   /** Whether anything was judged yet: the first time takes the line to enter. */
   private _judged = false;
-  /** The event that held focus as its form was taken away. */
-  private _focus: { readonly was: Element; readonly event: Types.CalendarEventData } | null = null;
   private readonly _room = new FormRoom(
     () => this._host.shadowRoot(),
     () => this.judge(),
@@ -73,7 +66,6 @@ export class DayCardsFit {
   judge(): void {
     const host = this._host;
     if (!host.isConnected()) return;
-    this._giveFocus();
     const view = host.effectiveView();
     const config = host.config();
     const size = ViewConfig.resolveCardSize(config, 'column');
@@ -116,28 +108,7 @@ export class DayCardsFit {
   private _settle(low: boolean): void {
     if (low === this._low) return;
     this._low = low;
-    const was = this._host.focusedInCard()?.closest(EVENT);
-    const event = tapTargetOn(was)?.event;
-    this._focus = was && event ? { was, event } : null;
     this._changed();
-  }
-
-  /** Focus goes on to the same event once the other form is drawn, or to the first one there. */
-  private _giveFocus(): void {
-    const from = this._focus;
-    if (!from || from.was.isConnected) return;
-    this._focus = null;
-    if (this._host.focusedInCard()) return;
-    const events = [
-      ...this._host.renderRoot().querySelectorAll<HTMLElement>(`.content-container :is(${EVENT})`),
-    ].filter((each) => tapTargetOn(each));
-    const same = events.filter((each) => {
-      const { event } = tapTargetOn(each)!;
-      return event._source === from.event._source && event._entityId === from.event._entityId;
-    });
-    const day = JSON.stringify(from.event.start);
-    const there = same.find((each) => JSON.stringify(tapTargetOn(each)!.event.start) === day);
-    (there ?? same[0] ?? events[0])?.focus();
   }
 
   /** Lets go of what it measures with, as the card goes. */

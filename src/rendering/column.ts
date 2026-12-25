@@ -468,6 +468,7 @@ function renderColumnEvent(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayLabelId - The id of the day's header, which describes a tappable event
+ * @param before - The lane headers drawn before this row of days' own
  * @returns The cells
  */
 function renderColumnLaneCells(
@@ -479,6 +480,7 @@ function renderColumnLaneCells(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  before = 0,
 ): TemplateResult {
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const eventsClass = ViewConfig.hasEventGap(config)
@@ -495,7 +497,7 @@ function renderColumnLaneCells(
   ) => {
     const laneDay: Types.EventsByDay = { ...day, events: [...events] };
     const repeated = Presentation.repeatedCountdowns(laneDay.events, config, language);
-    const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, lane.index) : undefined;
+    const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, before + lane.index) : undefined;
     // The to-dos of the lists drawn in this lane, among its events (spec §5).
     const todos = lane && leaves?.inLane(day.todos, lane.head.key, keys) ? leaves : undefined;
     // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
@@ -582,6 +584,7 @@ function renderDayColumn(
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
   ruleWidth?: string,
+  before = 0,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -652,6 +655,7 @@ function renderDayColumn(
                 hass,
                 eventsTappable,
                 dayLabelId,
+                before,
               )
             : leaves
               ? leaves.rows('column', day.todos, {
@@ -773,6 +777,7 @@ function buildWeekRows(
  *   across the days; none for the plain columns
  * @param scrollDayPx - The width each day keeps while the days scroll sideways, `0` while they
  *   fit
+ * @param across - The days side by side where the rest stand in a second row, `0` for one row
  * @returns Rendered column grid
  */
 export function renderColumnGroupedEvents(
@@ -785,6 +790,47 @@ export function renderColumnGroupedEvents(
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
   scrollDayPx = 0,
+  across = 0,
+): TemplateResult {
+  const row = (each: Types.EventsByDay[], tracks: number, before = 0): TemplateResult =>
+    renderDayRow(
+      each,
+      config,
+      language,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayAdd,
+      heads,
+      scrollDayPx,
+      tracks,
+      before,
+    );
+  if (across === 0 || days.length <= across) return row(days, days.length);
+  return html`<div class="day-rows">
+    ${row(days.slice(0, across), across)}${row(days.slice(across), across, heads.length)}
+  </div>`;
+}
+
+/**
+ * One row of days, all there are where one row holds them.
+ *
+ * @param tracks - The day tracks of the row, more than its days where the row above has more
+ * @param before - The lane headers drawn before the row's own, so no two share an id
+ * @returns Rendered column grid
+ */
+function renderDayRow(
+  days: Types.EventsByDay[],
+  config: Types.Config,
+  language: string,
+  weatherForecasts: Types.WeatherForecasts | undefined,
+  hass: Types.Hass | null | undefined,
+  eventsTappable: boolean,
+  dayAdd: Activation.DayAddButtons | undefined,
+  heads: ReadonlyArray<LaneRender.LaneHead>,
+  scrollDayPx: number,
+  tracks: number,
+  before: number,
 ): TemplateResult {
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
   const dayTrack = scrollDayPx > 0 ? `minmax(${scrollDayPx}px, 1fr)` : 'minmax(0, 1fr)';
@@ -829,8 +875,8 @@ export function renderColumnGroupedEvents(
       class=${lanes ? 'column-grid with-lanes' : 'column-grid'}
       style=${styleMap({
         gridTemplateColumns: lanes
-          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, ${dayTrack})`
-          : `repeat(${days.length}, ${dayTrack})`,
+          ? `${Constants.UI.LANE_TRACK}px repeat(${tracks}, ${dayTrack})`
+          : `repeat(${tracks}, ${dayTrack})`,
         gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
         columnGap: gutter,
         '--calendar-card-column-header-gap': headerGap,
@@ -878,10 +924,11 @@ export function renderColumnGroupedEvents(
           lanes || (!config._todoDays && config.event_background_opacity > 0)
             ? undefined
             : ruleBefore.get(index),
+          before,
         ),
       )}
       ${[...corners, ...separators]}${heads.map((head, index) =>
-        LaneRender.renderLaneHeader(head, index, 3 + index, Activation.OFF_DAYS),
+        LaneRender.renderLaneHeader(head, before + index, 3 + index, Activation.OFF_DAYS),
       )}
     </div>
   `;

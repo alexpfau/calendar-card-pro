@@ -737,6 +737,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading_narrow_cards',
         keyByView: { month: 'heading_month_forms' },
         fields: [
+          ['layout:column.arrange', A],
           ['layout:narrow_fit', E],
           ['layout:column.min_days_to_show', withMode('layout:narrow_fit')],
           ['layout:time_grid.min_days_to_show', withMode('layout:narrow_fit')],

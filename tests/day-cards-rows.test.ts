@@ -1,0 +1,258 @@
+/**
+ * Day Cards in two rows (`agenda.day_cards.arrange`, backlog item 770): when a second row is drawn,
+ * what each holds, how the width moves between them, and the field in the visual editor.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { drawnText as text } from './helpers/drawn-text';
+import {
+  changeField,
+  editLayout,
+  lastConfig,
+  mountEditor,
+  openPageOf,
+  valueOf,
+} from './helpers/editor-host';
+import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+/** What the card's own configuration comes to, from v8's. */
+function configOf(dayCards: object = {}, rest: object = {}): Types.Config {
+  const card = document.createElement('calendar-card-pro-dev') as unknown as {
+    setConfig(config: object): void;
+    config: Types.Config;
+  };
+  card.setConfig({
+    config_version: 8,
+    view: 'agenda',
+    agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows', ...dayCards } },
+    profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+    toolbar: { show: true },
+    days_to_show: 7,
+    ...rest,
+  });
+  return card.config;
+}
+
+const fitted = (config: Types.Config, width: number, from: ViewConfig.ColumnFit | null = null) => {
+  const { view, columns, rows } = ViewConfig.resolveColumnFit('column', config, width, from);
+  return view === 'list' ? 'list' : rows ? `${columns} in two` : `${columns}`;
+};
+
+describe('how many days a width holds', () => {
+  it('is all of them in one row where they fit, else twice what fits', () => {
+    const at = (config: Types.Config, ...widths: number[]) =>
+      widths.map((width) => fitted(config, width));
+    // One day takes 140 px and its gutter; six fit from 938 px, four from 638, three from 488.
+    const week = ['7', '7 in two', '7 in two', '6 in two', '4 in two', '2 in two'];
+    expect(at(configOf(), 1100, 960, 640, 500, 340, 200)).toEqual(week);
+    expect(at(configOf({}, { days_to_show: 14 }), 960, 640)).toEqual(['12 in two', '8 in two']);
+    expect(at(configOf({}, { days_to_show: 1 }), 960, 200)).toEqual(['1', '1']);
+    expect(at(configOf({ arrange: 'strip' }), 960, 640)).toEqual(['6', '4']);
+  });
+
+  it('goes by the days drawn against the fewest asked for', () => {
+    // Without arrows no day is left out: two rows hold the week down to four across, then the list.
+    const fixed = configOf({}, { toolbar: { show: false } });
+    expect([fitted(fixed, 640), fitted(fixed, 500)]).toEqual(['7 in two', 'list']);
+    const least = configOf({ min_days_to_show: 6 });
+    expect([fitted(least, 500), fitted(least, 340)]).toEqual(['6 in two', 'list']);
+    const cramp = configOf({ min_days_to_show: 6, min_days_fallback: 'cramp' });
+    expect([fitted(cramp, 500), fitted(cramp, 340)]).toEqual(['6 in two', '6']);
+    expect(ViewConfig.columnFitCrams('column', cramp, 340, { view: 'column', columns: 6 })).toBe(
+      true,
+    );
+  });
+
+  it('keeps what is drawn a little past each width', () => {
+    const week = configOf();
+    const one = { view: 'column', columns: 7 } as const;
+    const two = { ...one, rows: 2 } as const;
+    // One row holds seven days from 1,072 px.
+    expect([fitted(week, 1075, two), fitted(week, 1075, one)]).toEqual(['7 in two', '7']);
+    expect([fitted(week, 1060, two), fitted(week, 1060, one)]).toEqual(['7 in two', '7']);
+    expect([fitted(week, 1090, two), fitted(week, 1050, one)]).toEqual(['7', '7 in two']);
+    // Four across hold it from 622 px, and any number up to six leaves it as it is.
+    expect([800, 950, 615].map((width) => fitted(week, width, two))).toEqual(
+      Array(3).fill('7 in two'),
+    );
+    expect(fitted(week, 600, two)).toBe('6 in two');
+  });
+
+  it('is one row on a card with a height, whoever gives it', () => {
+    for (const rest of [
+      { card_height: '500px' },
+      { card_max_height: '500px' },
+      { height: '300px' },
+      { max_height: '300px' },
+    ]) {
+      expect(fitted(configOf({}, rest), 960)).toBe('6');
+    }
+    const config = configOf();
+    expect(fitted({ ...config, _shown: { hosted: true } }, 960)).toBe('6');
+  });
+
+  it('is what the editor’s table of widths says', () => {
+    const { bands, fallbackBelowPx } = ViewConfig.describeColumnLayoutBands(configOf());
+    expect(bands).toEqual([
+      { columns: 7, minWidthPx: 1088 },
+      { columns: 7, rows: 2, minWidthPx: 638 },
+      { columns: 6, rows: 2, minWidthPx: 488 },
+      { columns: 4, rows: 2, minWidthPx: 338 },
+      { columns: 2, rows: 2, minWidthPx: 188 },
+    ]);
+    expect(fallbackBelowPx).toBe(188);
+  });
+});
+
+describe('the rows drawn', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  async function mount(width: number, rest: object = {}, layout?: string) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
+    const heard: Array<(width: number) => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly _heard: (entries: unknown[]) => void) {}
+        observe(target: Element): void {
+          if (!target.matches('calendar-card-pro-dev')) return;
+          heard.push((px) => this._heard([{ contentRect: { width: px } }]));
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
+      setConfig(config: object): void;
+      hass: Types.Hass;
+      layout?: string;
+      updateEvents(force?: boolean): Promise<void>;
+      updateComplete: Promise<boolean>;
+    };
+    if (layout) card.layout = layout;
+    card.setConfig({
+      config_version: 8,
+      view: 'agenda',
+      agenda: { mode: 'day_cards', day_cards: { arrange: 'two_rows' }, lanes: true },
+      profiles: ['anna', 'ben'].map((id) => ({ id, name: id, calendars: [`calendar.${id}`] })),
+      toolbar: { show: true },
+      days_to_show: 7,
+      ...rest,
+    });
+    card.hass = {
+      states: {},
+      language: 'en',
+      locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+      config: {},
+      themes: { darkMode: false },
+      connection: {
+        subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
+        subscribeEvents: () => Promise.resolve(() => {}),
+      },
+      localize: (key: string) => key,
+      callApi: (_method: string, path: string) =>
+        Promise.resolve(
+          path.includes('anna')
+            ? [18, 23].map((day) => ({
+                summary: `Swim ${day}`,
+                start: { dateTime: `2026-11-${day}T12:00:00Z` },
+                end: { dateTime: `2026-11-${day}T13:00:00Z` },
+              }))
+            : [],
+        ),
+    } as unknown as Types.Hass;
+    document.body.appendChild(card);
+    const resize = async (px: number) => {
+      heard.forEach((each) => each(px));
+      await vi.advanceTimersByTimeAsync(500);
+      await card.updateComplete;
+      await card.updateComplete;
+    };
+    await card.updateEvents(true);
+    await resize(width);
+    const all = (selector: string) => [...card.shadowRoot!.querySelectorAll<HTMLElement>(selector)];
+    const rows = () =>
+      all('.column-grid').map((row) =>
+        [...row.querySelectorAll('.column-day-header .day')].map((day) => text(day)).join(' '),
+      );
+    return { card, resize, all, rows };
+  }
+
+  it('hold whole days in order, in tracks of one width, with names of their own', async () => {
+    const { card, all, rows } = await mount(800);
+    expect(rows()).toEqual(['18 19 20 21', '22 23 24']);
+    expect(all('.column-grid').map((row) => row.style.gridTemplateColumns)).toEqual(
+      Array(2).fill('72px repeat(4, minmax(0, 1fr))'),
+    );
+    const ids = all('[id]').map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    // Each event is described by the name of its own row's lane.
+    for (const row of all('.column-grid')) {
+      const lane = row.querySelector('.event-interactive')!.closest('.lane-cell')!;
+      const name = row.querySelector(`[id="${lane.getAttribute('aria-labelledby')}"]`);
+      expect(name?.className).toBe('lane-name');
+    }
+    expect(card.shadowRoot!.querySelectorAll('.day-rows')).toHaveLength(1);
+  });
+
+  it('come and go with the width, and focus stays on its event', async () => {
+    const { card, resize, all, rows } = await mount(800);
+    all('.event-interactive')
+      .find((event) => text(event).includes('Swim 23'))!
+      .focus();
+    await resize(1250);
+    expect(rows()).toEqual(['18 19 20 21 22 23 24']);
+    expect(all('.day-rows')).toHaveLength(0);
+    expect(text(card.shadowRoot!.activeElement as HTMLElement)).toContain('Swim 23');
+    await resize(800);
+    expect(rows()).toHaveLength(2);
+    expect(text(card.shadowRoot!.activeElement as HTMLElement)).toContain('Swim 23');
+  });
+
+  it('are one in a slot with rows of its own', async () => {
+    const { rows } = await mount(800, { grid_options: { rows: 8 } }, 'grid');
+    expect(rows()).toHaveLength(1);
+  });
+});
+
+describe('the field', () => {
+  const ROWS = 'layout:column.arrange';
+  const dayCards = (editor: Parameters<typeof lastConfig>[0]) =>
+    (lastConfig(editor)?.agenda as { day_cards?: Record<string, unknown> } | undefined)?.day_cards;
+
+  it('writes two rows, and nothing for one', async () => {
+    const editor = await mountEditor({
+      type: 'custom:calendar-card-pro',
+      config_version: 8,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      agenda: { mode: 'day_cards' },
+      days_to_show: 7,
+    });
+    await editLayout(editor, 'column');
+    await openPageOf(editor, ROWS);
+    expect(valueOf(editor, ROWS)).toBe('strip');
+    await changeField(editor, ROWS, 'two_rows');
+    expect(dayCards(editor)).toEqual({ arrange: 'two_rows' });
+    expect(editor.shadowRoot!.textContent).toContain('7 days in two rows');
+    await changeField(editor, 'layout:column.min_day_width', 160);
+    await changeField(editor, ROWS, 'strip');
+    expect(dayCards(editor)).toEqual({ min_day_width: 160 });
+  });
+});

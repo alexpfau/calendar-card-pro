@@ -157,7 +157,6 @@ function withLine(from: Raw, path: Path, value: unknown): Block {
 const UNSHOWN: ReadonlySet<string> = new Set([
   'mode',
   'modes',
-  'arrange',
   'lanes_switch',
   'lane_headers',
   'narrow_scroll',

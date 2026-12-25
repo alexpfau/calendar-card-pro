@@ -73,6 +73,8 @@ export interface ModesHost {
   previewCanSwitch(): boolean;
   /** Day columns drawn, 0 for none. */
   shownColumnCount(): number;
+  /** The layout on screen. */
+  shownFit(): ViewConfig.ColumnFit;
   /** Starts the card on the To-dos view, or in the calendar, where nothing on this device says. */
   startOnTodos(todos: boolean): void;
   todoSetup(): TodoConfig.TodoSetup;
@@ -551,7 +553,7 @@ export class ModesController {
       _shown: { ...fit._shown, atMost: asked === undefined ? {} : { [view]: asked } },
     } as Types.Config;
     if (days === undefined) return ViewConfig.resolveColumnFitIfPicked(view, config, width);
-    const drawn = { view, columns: this._host.shownColumnCount() };
+    const drawn = this._host.shownFit();
     const next = ViewConfig.resolveColumnFit(view, config, width, drawn);
     // Days that would have to scroll sideways count as fitting only up to the author's number.
     return next.columns > this._authoredDays(view) &&
