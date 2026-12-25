@@ -51,6 +51,27 @@ interface Laid {
 /** A day of the list as drawn, by its place among them. */
 const dayOf = (section: Element): string => (section as HTMLElement).dataset.day ?? '';
 
+/**
+ * The day a height of the list falls in, by its place among them.
+ *
+ * @param tops - Where each day begins, and after the last where it ends
+ * @param y - The height
+ * @returns The last day that begins there or before, or the first
+ */
+function dayAt(tops: ReadonlyArray<number>, y: number): number {
+  let index = 0;
+  for (let from = 0, to = tops.length - 2; from <= to;) {
+    const middle = (from + to) >> 1;
+    if (tops[middle] <= y) {
+      index = middle;
+      from = middle + 1;
+    } else {
+      to = middle - 1;
+    }
+  }
+  return index;
+}
+
 /** What the keyboard can go to. */
 const TARGETS = 'button, a[href], [tabindex="0"]';
 
@@ -60,6 +81,8 @@ export class MonthDays {
   private _laid: Laid | null = null;
   /** Where the card itself last scrolled the list to, which is no reading. */
   private _put: number | null = null;
+  /** The day whose name stays over its rows. */
+  private _pinned?: HTMLElement;
   private _settling?: ReturnType<typeof setTimeout>;
   private _watch: ResizeObserver | null = null;
   private _watched: Element | null = null;
@@ -163,6 +186,7 @@ export class MonthDays {
     place.at = target;
     // Where nothing moves, a scroll still to be heard stays the reader's.
     if (Math.abs(target - at) >= 1) this._scrollTo(box, target);
+    else this._pin(box);
   };
 
   /**
@@ -208,6 +232,22 @@ export class MonthDays {
   private _scrollTo(box: HTMLElement, top: number): void {
     if (Math.abs(box.scrollTop - top) >= 1) box.scrollTop = top;
     this._put = box.scrollTop;
+    this._pin(box);
+  }
+
+  /**
+   * Marks the day whose name stays over its own rows, which then has a ground under it
+   * (`styles/pinned.ts`); a name still in its place has nothing under it.
+   */
+  private _pin(box: HTMLElement): void {
+    const { tops } = this._laid ?? this._measure(box);
+    const at = box.scrollTop;
+    const index = dayAt(tops, at);
+    const pinned = at > tops[index] ? this._sections(box)[index] : undefined;
+    if (pinned === this._pinned) return;
+    this._pinned?.removeAttribute('data-pinned');
+    pinned?.setAttribute('data-pinned', '');
+    this._pinned = pinned;
   }
 
   /** Tells the last day how tall the list is, which it is at least, so it too can come to the top. */
@@ -233,23 +273,14 @@ export class MonthDays {
     const box = ev.currentTarget as HTMLElement;
     // A list taken off the page is scrolled to its top by the browser, which says so afterward.
     if (box !== this._watched) return;
+    this._pin(box);
     const at = box.scrollTop;
     if (this._put !== null && Math.abs(at - this._put) < 1) return;
     this._put = null;
     const { days, tops, name } = this._laid ?? this._measure(box);
     if (days.length === 0) return;
     // A day is read once its name has pushed the one before it halfway out.
-    const line = at + name / 2;
-    let index = 0;
-    for (let from = 0, to = days.length - 1; from <= to;) {
-      const middle = (from + to) >> 1;
-      if (tops[middle] <= line) {
-        index = middle;
-        from = middle + 1;
-      } else {
-        to = middle - 1;
-      }
-    }
+    const index = dayAt(tops, at + name / 2);
     const day = days[index];
     const read = this._host.read(day);
     if (this._place) {

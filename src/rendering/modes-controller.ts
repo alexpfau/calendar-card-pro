@@ -585,6 +585,17 @@ export class ModesController {
     return view === 'list' || this._fitOf(mode).view === view;
   }
 
+  /** Whether nothing but the height keeps Day Cards from being drawn. */
+  private get _dayCardsLow(): boolean {
+    const fit = this._host.fitConfig();
+    const tall = { ...fit, _shown: { ...fit._shown, low: false } };
+    const width = this._host.measuredWidthPx();
+    return (
+      fit._shown?.low === true &&
+      ViewConfig.resolveColumnFitIfPicked('column', tall, width).view === 'column'
+    );
+  }
+
   /** How many days or weeks a mode is drawn with, or would be. */
   private _numberOf(mode: PickableMode): number {
     if (mode === this._drawnMode && mode !== 'weeks') return this._host.shownColumnCount();
@@ -826,7 +837,8 @@ export class ModesController {
     const label = laned ? `${name} · ${words.lanes}` : name;
     // The Day List is there in a narrow card's own Weeks, as their list: nothing to widen for.
     const missing = offered.filter((mode) => !drawable.includes(mode) && mode !== 'day_list');
-    const low = this._month.modeFits('full_month') === 'height' && layout === 'month';
+    const low =
+      layout === 'month' ? this._month.modeFits('full_month') === 'height' : this._dayCardsLow;
     const row = modeRow(drawn);
     return {
       label,
