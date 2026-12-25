@@ -61,20 +61,24 @@ export function drawsEvent(
 }
 
 /**
- * Whether a view draws a "+N more" of its own outside Month, whose day cells are controls anyway:
- * Grid's, in its all-day band, where a day has more banners than rows.
+ * Whether a view draws a "+N" of its own outside Month, whose day cells are controls anyway: Grid's,
+ * in its all-day band and its hours.
  *
  * @param view - The view that renders the days
  * @param days - The days it renders, after any width-driven reduction
  * @param config - Card configuration, resolved for that view
+ * @param cascadeThresholdMin - As Grid lays its hours out with them (`renderGridGroupedEvents`)
+ * @param lanes - The lanes it divides them among
  * @returns True when at least one is drawn
  */
 export function drawsMore(
   view: Types.EffectiveView,
   days: Types.EventsByDay[],
   config: Types.Config,
+  cascadeThresholdMin?: Parameters<typeof gridDrawsMore>[2],
+  lanes?: Parameters<typeof gridDrawsMore>[3],
 ): boolean {
-  return view === 'grid' && gridDrawsMore(days, config);
+  return view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, lanes);
 }
 
 /**

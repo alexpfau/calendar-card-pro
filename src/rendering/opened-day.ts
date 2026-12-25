@@ -26,6 +26,7 @@ import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import { deepActiveElement } from './popover-shell';
 import * as Toolbar from './toolbar';
+import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
@@ -67,6 +68,9 @@ const LEAD_MINUTES = { now: 60, event: 15 } as const;
 /** What stays free under a card fitted to the screen, in pixels. */
 const SCREEN_FOOT = 8;
 
+/** How long after a press opened the day another is still the same one: a double tap's second. */
+const DOUBLE_TAP = 300;
+
 /** Keeps the card's top clear of Home Assistant's own header, which stays over the page. */
 const SCREEN_HEAD =
   'calc(var(--header-height, 56px) + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 8px)';
@@ -97,6 +101,8 @@ export interface OpenedDayHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
+  /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
+  monthHolds(day: Date): boolean;
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
   measureArea(): void;
   measuredWidthPx(): number | null;
@@ -176,6 +182,9 @@ export class OpenedDayController {
     readonly left: number;
     readonly at: number;
   } | null = null;
+
+  /** Ends the guard against what the opening press still sends (`guardOpening`). */
+  private _unguard?: () => void;
 
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
@@ -290,6 +299,7 @@ export class OpenedDayController {
     this._focus = { day: null, ring: keyboard };
     if (OPENED.push(this) === 1) window.addEventListener('keydown', onPageKey);
     this._load(day);
+    if (!keyboard) this._unguard = guardOpening(this._host.renderRoot());
     this._host.queueArrival();
     this._host.requestUpdate();
     Logger.debug(`Opened ${key} over ${this._host.layoutView()}`);
@@ -319,7 +329,10 @@ export class OpenedDayController {
     if (!day) return null;
     this._asked = this._drawn = this._held = this._placed = this._focus = this._config = null;
     this._release();
+    this._unguard?.();
+    this._unguard = undefined;
     this._area?.style.removeProperty('overflow-anchor');
+    this._area?.removeAttribute('inert');
     this._host.requestUpdate();
     return day;
   }
@@ -338,13 +351,18 @@ export class OpenedDayController {
   /**
    * Turns the view behind to the page that holds a day, selected where the view selects days. Where
    * the view leaves the day out, as a working week does a Saturday, that is the page holding the
-   * nearest day before it.
+   * nearest day before it. A month shows the last days of the one before it and the first of the one
+   * after: a day paged to is shown in its own month, and one pressed there on the page it was.
    *
    * @param day - Any moment of the day
    */
   carryDay(day: Date): void {
     const key = FormatUtils.getLocalDateKey(day);
-    if (!Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
+    const elsewhere =
+      this._host.layoutView() === 'month' &&
+      this._behind?.day !== key &&
+      !this._host.monthHolds(day);
+    if (elsewhere || !Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
       this._pages.goToPickedDate(key);
     }
     if (this._host.layoutView() === 'month') {
@@ -783,6 +801,8 @@ export class OpenedDayController {
   /** After every update: the place and the height the day needs, its hours and the focus owed. */
   dayUpdated(): void {
     if (!this._host.isConnected() || this._host.isInitialLoad()) return;
+    // While another day's events load, the last day's stay, dimmed: nothing on them answers.
+    if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
       this._growToLeast();
@@ -793,16 +813,21 @@ export class OpenedDayController {
 
   /**
    * Has the day's heading in view, once per opening: a date pressed far down a long list leaves the
-   * card's top above the screen. A card taller than the screen takes the screen's height.
+   * card's top above the screen, or above the column it scrolls in. A card taller than that takes
+   * its height.
    */
   private _bringOnScreen(): void {
     const card = this._card;
     if (this._onScreen || !card || card.offsetHeight <= 0) return;
     this._onScreen = true;
-    const head = computedPx(getComputedStyle(card).scrollMarginTop);
-    const top = card.getBoundingClientRect().top;
+    const column = scrollerOf(card);
+    const above = column ? column.getBoundingClientRect().top : 0;
+    // Home Assistant's header covers the page's top, never a column's own.
+    const head = column ? SCREEN_FOOT : computedPx(getComputedStyle(card).scrollMarginTop);
+    const top = card.getBoundingClientRect().top - above;
     if (top < head - SCREEN_FOOT) scrollPage(card, top - head);
-    const room = Math.floor(window.innerHeight - head - SCREEN_FOOT);
+    const height = column ? column.clientHeight : window.innerHeight;
+    const room = Math.floor(height - head - SCREEN_FOOT);
     if (this._held !== null && this._held > room && room > 0) {
       this._held = room;
       this._host.requestUpdate();
@@ -1005,6 +1030,21 @@ function onScreen(element: HTMLElement): boolean {
   return middle >= 0 && middle <= window.innerHeight;
 }
 
+/** The column a dashboard scrolls the card in, or null where the page scrolls it. */
+function scrollerOf(card: HTMLElement): Element | null {
+  let node: Element | null = card;
+  while ((node = node.parentElement ?? hostOf(node))) {
+    if (node === document.body || node === document.documentElement) return null;
+    if (
+      node.scrollHeight > node.clientHeight &&
+      /auto|scroll/.test(getComputedStyle(node).overflowY)
+    ) {
+      return node;
+    }
+  }
+  return null;
+}
+
 /**
  * Scrolls what the card scrolls with: the page, or a column of its own a dashboard draws.
  *
@@ -1012,18 +1052,39 @@ function onScreen(element: HTMLElement): boolean {
  * @param by - How far down, in pixels
  */
 function scrollPage(card: HTMLElement, by: number): void {
-  for (let node: Element | null = card; node; node = node.parentElement ?? hostOf(node)) {
-    if (node === document.body || node === document.documentElement) break;
-    if (
-      node !== card &&
-      node.scrollHeight > node.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(node).overflowY)
-    ) {
-      node.scrollTop += by;
+  const column = scrollerOf(card);
+  if (column) column.scrollTop += by;
+  else window.scrollBy({ top: by, behavior: 'instant' });
+}
+
+/**
+ * Keeps what the press that opened a day still sends off the day under it: the click a browser
+ * derives from a finger or a mouse, aimed where it lifted, and the second press of a double tap. A
+ * later press is a new one. A click of no count is assistive technology's, which owes nothing.
+ *
+ * @param root - The card's shadow root, which hears both before anything in it
+ * @returns Ends it
+ */
+function guardOpening(root: HTMLElement | DocumentFragment): () => void {
+  const opened = performance.now();
+  const refuse = (ev: Event): void => {
+    if (ev.type === 'click' && (ev as MouseEvent).detail === 0) return;
+    if (ev.type === 'pointerdown' && performance.now() - opened > DOUBLE_TAP) {
+      end();
       return;
     }
-  }
-  window.scrollBy({ top: by, behavior: 'instant' });
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  };
+  const timer = setTimeout(() => end(), Constants.TIMING.DERIVED_CLICK_WINDOW);
+  const end = (): void => {
+    clearTimeout(timer);
+    root.removeEventListener('pointerdown', refuse, true);
+    root.removeEventListener('click', refuse, true);
+  };
+  root.addEventListener('pointerdown', refuse, true);
+  root.addEventListener('click', refuse, true);
+  return end;
 }
 
 /**

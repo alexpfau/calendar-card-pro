@@ -1849,6 +1849,7 @@ class CalendarCardPro extends LitElement {
         }),
       layoutName: () => this._layoutLabel(this._markedLayout),
       layoutView: () => this._layoutView,
+      monthHolds: (day) => this._month.monthHolds(day),
       queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
       cardDayKey: (now) => this._dayKey(now),
       configFingerprint: () => this._configFingerprint,
@@ -10045,7 +10046,13 @@ class CalendarCardPro extends LitElement {
         (dayAdd !== undefined && days.length > 0) ||
         (this._eventsActivatable &&
           Render.drawsEvent(this.effectiveView, days, this.effectiveConfig)) ||
-        Render.drawsMore(this.effectiveView, days, this.effectiveConfig) ||
+        Render.drawsMore(
+          this.effectiveView,
+          days,
+          this.effectiveConfig,
+          this._grid.cascadeThresholds,
+          this._lanes.laneHeadings(this._lanes.lanesDrawn),
+        ) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
     }
 

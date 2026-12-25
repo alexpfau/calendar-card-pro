@@ -1272,6 +1272,7 @@ function gridTimedEventContentParts(
  * @param edges - What lies against its upper and lower edges
  * @param horizontal - Where it sits across the column
  * @param mark - The card language's mark, from `TextDirection.languageMark`
+ * @param more - What the count opens, the day's panel, and what it is called
  * @returns Rendered overflow block
  */
 function renderOverflow(
@@ -1280,6 +1281,7 @@ function renderOverflow(
   edges: Grid.BlockEdges,
   horizontal: BlockHorizontal,
   mark: TextDirection.LanguageMark,
+  more?: { readonly name: string; open(button: HTMLElement): void },
 ): TemplateResult {
   // A bare numeral, deliberately: the strip is often a sliver too narrow for a word, and the card's
   // "+N more" (`moreEvents`) would ellipsize to nothing there. The hidden summaries are on the
@@ -1297,7 +1299,22 @@ function renderOverflow(
       })}
       .calendarCardDaySlot=${Activation.COVERED}
     >
-      <div class="grid-event-overflow-label">${label}</div>
+      ${
+        more
+          ? html`<button
+              class="grid-event-overflow-label"
+              type="button"
+              aria-label=${more.name}
+              @pointerdown=${stopCardGesture}
+              @click=${(ev: MouseEvent) => {
+                stopCardGesture(ev);
+                more.open(ev.currentTarget as HTMLElement);
+              }}
+            >
+              ${label}
+            </button>`
+          : html`<div class="grid-event-overflow-label">${label}</div>`
+      }
     </div>
   `;
 }
@@ -1903,25 +1920,44 @@ function renderBandMore(
 }
 
 /**
- * Whether grid view draws a "+N more" in its all-day band for these days: a day with more
- * banners than the band has rows. Asked before the content renders, as `gridDrawsEvent` is: a
- * card drawing one hosts a control, and may not present itself as a button. A card with to-do
- * lists hosts controls already, so the to-dos' own "+N more" are not asked about.
+ * Whether grid view draws a "+N" that opens a day's panel for these days: "+N more" in its all-day
+ * band, a day with more banners than the band has rows, or the "+N" of an overlap in the hours,
+ * laid out as it is drawn. Asked before the content renders, as `gridDrawsEvent` is: a card drawing
+ * one hosts a control, and may not present itself as a button. A card with to-do lists hosts controls
+ * already, so the to-dos' own "+N more" are not asked about.
  *
  * @param gridDays - The days grid view renders, after any width-driven reduction
  * @param config - Card configuration, resolved for grid view
- * @returns True when at least one day draws its "+N more"
+ * @param cascadeThresholdMin - As `renderGridGroupedEvents` takes it
+ * @param lanes - As `renderGridGroupedEvents` takes them
+ * @returns True when at least one day draws one
  */
-export function gridDrawsMore(gridDays: Types.EventsByDay[], config: Types.Config): boolean {
+export function gridDrawsMore(
+  gridDays: Types.EventsByDay[],
+  config: Types.Config,
+  cascadeThresholdMin:
+    number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
+  lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+): boolean {
   if (gridDays.length === 0) return false;
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  return layoutBand(gridDays, maxRows).hidden.some((count) => count > 0);
+  if (layoutBand(gridDays, maxRows).hidden.some((count) => count > 0)) return true;
+  const band = Grid.resolveBand(
+    ViewConfig.resolveTimeGridOption(config, 'start_time'),
+    ViewConfig.resolveTimeGridOption(config, 'end_time'),
+  );
+  const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
+  return gridDays.some(
+    (day) =>
+      layoutDayBlocks(day, band, config, maxLanes, cascadeThresholdMin, Infinity, lanes)
+        .overflowBlocks.length > 0,
+  );
 }
 
 /**
  * Whether grid view draws at least one event of its own for these days: a banner, or a
  * timed block inside the visible hours. The `+N` block does not count; it stands for
- * several events and is not a tap target.
+ * several events and opens their day's panel (`gridDrawsMore`).
  *
  * Grid view draws a subset of what its days hold, so the days alone cannot answer this.
  * It is built from the steps the renderer itself takes rather than a model of them.
@@ -2034,7 +2070,7 @@ export function gridDrawsRing(
  *   measured by the host off a rendered label; `Infinity` until then, which leaves the strip
  *   as wide as its bounds allow. See `grid-overflow-strip.ts`
  * @param eventsTappable - Whether each timed block and banner is a tap target of its own; the
- *   `+N` strip stays inert, since it stands for several events rather than one
+ *   `+N` strip stands for several events and opens the day's panel instead
  * @param dayAdd - How to draw each day's header as its add button, or undefined while a tap
  *   on a day adds nothing
  * @param bandOpenForNew - Whether the card draws a new all-day event it is adding into the
@@ -2045,7 +2081,8 @@ export function gridDrawsRing(
  *   fixed `height` does
  * @param lanes - The lanes each day is divided among (`lanes`), in order, or none: each takes
  *   an even slice of every day's hours
- * @param openDay - Opens a day's panel from its "+N more" in the all-day band
+ * @param openDay - Opens a day's panel from its "+N more" in the all-day band, and from the "+N" of
+ *   an overlap in its hours
  * @param scrollDayPx - The width each day keeps while the grid holds its days below
  *   `min_day_width` under `cramp` and the events area scrolls them sideways, `0` while they
  *   fit
@@ -2465,6 +2502,7 @@ export function renderGridGroupedEvents(
           lanes,
           index === gridDays.length - 1,
           index === 0 && pillShown,
+          openDay,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -2775,6 +2813,7 @@ function layoutDayBlocks(
  * @param lastDay - Whether the column is the grid's last, which has no day rule after it
  * @param fromPill - Whether the now pill ends at the column's leading rule, so today's line starts
  *   at the pill and draws no dot
+ * @param openDay - Opens the day's panel from the "+N" of an overlap
  * @returns Rendered column
  */
 function renderDayBody(
@@ -2795,6 +2834,7 @@ function renderDayBody(
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   lastDay = false,
   fromPill = false,
+  openDay?: (date: Date, button: HTMLElement) => void,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2898,6 +2938,12 @@ function renderDayBody(
                 edges[blocks.length + index],
                 horizontal,
                 TextDirection.languageMark(language, hass),
+                openDay && {
+                  name: `${Localize.getTranslations(language).moreEvents.replace('{count}', () =>
+                    String(overflow.hidden.length),
+                  )}, ${Leaves.dayName(dayDate, language)}`,
+                  open: (button) => openDay(Dates.startOfDay(dayDate), button),
+                },
               )
             : nothing;
         })}

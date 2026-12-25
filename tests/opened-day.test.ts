@@ -28,10 +28,11 @@ describe('a press on a day', () => {
   it.each([
     ['list', 'Thursday, March 19'],
     ['column', 'Thursday, March 19'],
-    ['time_grid', 'Thursday, March 19'],
+    ['grid', 'Thursday, March 19'],
     ['month', 'Thursday, March 19'],
   ])('opens it from %s, and the way back leads to it there', async (view, heading) => {
     const card = await cardWithDays({ view, ...OPENS });
+    expect(card.element.effectiveView).toBe(view);
     expect(card.day()).toBeNull();
 
     await card.pressDate(19);
@@ -95,6 +96,46 @@ describe('a press on a day', () => {
     expect(card.day()).toBe('2026-03-19');
     // A day that is open leads no further.
     expect(params.source.openDay()).toBeUndefined();
+  });
+
+  it('takes one tap, and the click and the second tap it still sends reach nothing', async () => {
+    const card = await cardWithDays({ view: 'list', ...OPENS });
+    const heard: string[] = [];
+    const body = card.root.querySelector('ha-card')!;
+    for (const type of ['pointerdown', 'click']) {
+      body.addEventListener(type, () => heard.push(type));
+    }
+    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+    const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+    const target = card.date(19);
+    target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    target.dispatchEvent(new PointerEvent('pointerup', pointer));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-19');
+
+    heard.length = 0;
+    const event = card.root.querySelector<HTMLElement>('.grid-event')!;
+    event.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    event.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    expect(heard).toEqual([]);
+    // Assistive technology's own click counts no press, and is one of its own.
+    event.dispatchEvent(new MouseEvent('click', { ...at, detail: 0 }));
+    expect(heard).toEqual(['click']);
+
+    await vi.advanceTimersByTimeAsync(400);
+    event.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    event.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    expect(heard).toEqual(['click', 'pointerdown', 'click']);
+  });
+
+  it('is what a "+N" in the hours leads to, through the Day Panel', async () => {
+    const grid = { view: 'grid', time_grid: { max_simultaneous_events: 1 } };
+    const card = await cardWithDays({ ...grid, ...OPENS });
+    const more = card.root.querySelector('button.grid-event-overflow-label')!;
+    expect(more.getAttribute('aria-label')).toBe('+1 more, Saturday, March 21');
+    await card.click('button.grid-event-overflow-label');
+    expect(card.day()).toBeNull();
+    expect(card.dialogs().at(-1).source.openDay).toBeTypeOf('function');
   });
 
   it('does nothing while the card is edited', async () => {
@@ -162,6 +203,29 @@ describe('the keyboard', () => {
   });
 });
 
+describe('a card in a column of its own that scrolls', () => {
+  it('takes the column’s height, and scrolls the column rather than the page', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    const page = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const column = document.createElement('div');
+    column.style.overflowY = 'auto';
+    card.element.before(column);
+    column.append(card.element);
+    await card.settle();
+    const body = card.root.querySelector<HTMLElement>('ha-card')!;
+    Object.defineProperty(column, 'clientHeight', { value: 500 });
+    Object.defineProperty(column, 'scrollHeight', { value: 2000 });
+    Object.defineProperty(body, 'offsetHeight', { value: 2000 });
+    vi.spyOn(column, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 60, 900, 500));
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -340, 900, 2000));
+
+    await card.pressDate(19);
+    expect(page).not.toHaveBeenCalled();
+    expect(column.scrollTop).toBe(-408);
+    expect(card.element._day._held).toBe(484);
+  });
+});
+
 describe('paging an opened day', () => {
   it('moves by a day and comes back to the page of the day last shown', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
@@ -175,6 +239,40 @@ describe('paging an opened day', () => {
     expect(card.focusedDay()).toBe('Wednesday, April 8, 2026');
   });
 
+  it('comes back to the month of the day paged to, and to the page a day was pressed on', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    // March's page shows April 1 too.
+    await card.pressDate(31);
+    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await card.click('.day-way-back');
+    expect(card.heading()).toBe('April 2026');
+    expect(card.focusedDay()).toBe('Wednesday, April 1, 2026');
+
+    await card.pressDate(31);
+    await card.click('.day-way-back');
+    expect(card.heading()).toBe('April 2026');
+    expect(card.focusedDay()).toBe('Tuesday, March 31, 2026');
+  });
+
+  it('holds back what is drawn while another day loads', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    await card.pressDate(19);
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const waiting: Array<() => void> = [];
+    const load = card.element.hass.callApi;
+    card.element.hass.callApi = async (...args: unknown[]) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return load(...args);
+    };
+    card.element._day.showDay(new Date(2026, 5, 19));
+    await card.settle();
+    expect([card.day(), area.hasAttribute('inert')]).toEqual(['2026-03-19', true]);
+
+    for (const go of waiting) go();
+    await card.settle();
+    expect([card.day(), area.hasAttribute('inert')]).toEqual(['2026-06-19', false]);
+  });
+
   it('goes home by the home button and stays open', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     await card.pressDate(19);
@@ -184,7 +282,7 @@ describe('paging an opened day', () => {
 
   it('comes back to the last weekday for a Saturday a working week leaves out', async () => {
     const card = await cardWithDays({
-      view: 'time_grid',
+      view: 'grid',
       days_to_show: 5,
       start_date: 'start_of_week',
       ...OPENS,

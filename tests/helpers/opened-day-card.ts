@@ -21,6 +21,7 @@ const EVENTS: ReadonlyArray<readonly [number, number, number, string]> = [
   [19, 14, 15, 'Dentist'],
   [20, 9, 10, 'Standup'],
   [21, 10, 11, 'Market'],
+  [21, 10, 11, 'Florist'],
   [29, 1, 4, 'Night train'],
   [31, 9, 10, 'Standup'],
   [39, 9, 10, 'Standup'],
@@ -28,10 +29,13 @@ const EVENTS: ReadonlyArray<readonly [number, number, number, string]> = [
 
 class ReportingResizeObserver {
   static readonly instances: ReportingResizeObserver[] = [];
-  constructor(readonly callback: (entries: Array<{ contentRect: { width: number } }>) => void) {
+  readonly watched: Element[] = [];
+  constructor(readonly callback: (entries: ReadonlyArray<unknown>) => void) {
     ReportingResizeObserver.instances.push(this);
   }
-  observe(): void {}
+  observe(target: Element): void {
+    this.watched.push(target);
+  }
   unobserve(): void {}
   disconnect(): void {}
 }
@@ -133,7 +137,9 @@ export async function cardWithDays(over: Record<string, unknown>, width = 900) {
   await element.updateEvents(true);
   await element.updateComplete;
   for (const observer of ReportingResizeObserver.instances.slice(before)) {
-    observer.callback([{ contentRect: { width } }]);
+    observer.callback(
+      observer.watched.map((target) => ({ target, contentRect: { width, height: 600 } })),
+    );
   }
   await settle();
 

@@ -2490,6 +2490,55 @@ export const gridStyles: CSSResult = css`
     white-space: nowrap;
   }
 
+  /* It opens the day's panel, and the whole strip is what a press answers. */
+  button.grid-event-overflow-label {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: none;
+    border-radius: inherit;
+    background: none;
+    font-family: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    button.grid-event-overflow-label:hover {
+      background-color: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  button.grid-event-overflow-label:active {
+    background-color: ${EVENT_WASH_PRESSED};
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    @media (hover: hover) {
+      button.grid-event-overflow-label:hover {
+        background-color: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      }
+    }
+
+    button.grid-event-overflow-label:active {
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+  }
+
+  button.grid-event-overflow-label:focus {
+    outline: none;
+  }
+
+  button.grid-event-overflow-label:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
   /* ===== The now indicator =====
 
      Four parts, all in one color: --calendar-card-grid-now-ink, the now ink a list row writes

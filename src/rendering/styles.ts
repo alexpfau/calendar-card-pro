@@ -838,6 +838,7 @@ const frameStyles = css`
   .month-day-list-header.day-add-button::before,
   .grid-day-header::before,
   .grid-more,
+  button.grid-event-overflow-label,
   .month-more,
   .month-day-list-more {
     transition-property: background-color, box-shadow;
@@ -871,6 +872,7 @@ const frameStyles = css`
     .month-day-list-header.day-add-button:hover::before,
     .grid-day-header:hover::before,
     .grid-more:hover,
+    button.grid-event-overflow-label:hover,
     .month-more:hover,
     .month-day-list-more:hover {
       transition-duration: var(--calendar-card-motion-in, 15ms);
@@ -899,6 +901,7 @@ const frameStyles = css`
   .legend-menu-action:active,
   .legend-menu-disclose:active,
   .grid-more:active,
+  button.grid-event-overflow-label:active,
   .month-more:active,
   .month-day-list-more:active {
     transition-duration: var(--calendar-card-motion-press, 15ms);
@@ -937,6 +940,7 @@ const frameStyles = css`
       .column-day-header.day-add-button:hover:not(:focus-visible),
       .month-day-list-header.day-add-button:hover:not(:focus-visible),
       .grid-more:hover:not(:focus-visible),
+      button.grid-event-overflow-label:hover:not(:focus-visible),
       .month-more:hover:not(:focus-visible),
       .month-day-list-more:hover:not(:focus-visible) {
         outline: 1px dashed Highlight;
@@ -965,6 +969,7 @@ const frameStyles = css`
     .column-day-header.day-add-button:active:not(:focus-visible),
     .month-day-list-header.day-add-button:active:not(:focus-visible),
     .grid-more:active:not(:focus-visible),
+    button.grid-event-overflow-label:active:not(:focus-visible),
     .month-more:active:not(:focus-visible),
     .month-day-list-more:active:not(:focus-visible) {
       outline: 3px double Highlight;

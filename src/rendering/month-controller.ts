@@ -228,6 +228,19 @@ export class MonthController {
   }
 
   /**
+   * Whether the page asked for is a day's own month, rather than the month beside it whose first or
+   * last weeks show the day too. A page that starts at a week is no month's, and holds every day.
+   *
+   * @param day - Any moment of the day
+   * @returns True where it is
+   */
+  monthHolds(day: Date): boolean {
+    if (this.monthStartsAtWeek) return true;
+    const named = Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()));
+    return Zone.month(named) === Zone.month(day) && Zone.year(named) === Zone.year(day);
+  }
+
+  /**
    * The day Month's home is the month of (`ViewConfig.monthHomeDay`): the resolved `start_date`,
    * or today where it is unset, Tomorrow or Start of Week. Only Month reads it; every other view's
    * home starts on `PagesController.homeWindowStart`.
