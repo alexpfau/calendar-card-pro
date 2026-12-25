@@ -29,7 +29,6 @@ export interface YearControllerHost {
   isBeingEdited(): boolean;
   isConnected(): boolean;
   layoutView(): Types.EffectiveView;
-  measuredWidthPx(): number | null;
   pageRequested(): string | null;
   panelsDark(): boolean;
   requestUpdate(): void;
@@ -98,7 +97,8 @@ export class YearController {
       language: () => host.effectiveLanguage(),
       viewer: () => ({ hidden: host.hiddenCalendars(), visibility: host.visibility() }),
       showCalendars: () => host.showEveryCalendar(),
-      widthPx: () => (host.measuredWidthPx() === null ? null : host.calendarPx()),
+      // Read off the card, which may be drawn before its observer has said a width.
+      widthPx: () => host.calendarPx() || null,
       fills: () => host.yearFills(),
       dark: () => host.panelsDark(),
       root: () => host.shadowRoot(),

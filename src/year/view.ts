@@ -96,6 +96,8 @@ export class YearView {
   /** Whether today's month has still to be brought into view, as on opening and on home. */
   private _toToday = true;
   private _styled: ShadowRoot | undefined;
+  /** Whether the page went to the background since the year was last looked at. */
+  private _resting = false;
 
   //---------------------------------------------------------------------------
   // THE YEAR SHOWN
@@ -191,6 +193,7 @@ export class YearView {
 
   /** The page went to the background: what is in memory goes after a while. */
   rest(): void {
+    this._resting = true;
     this._events.rest();
   }
 
@@ -203,6 +206,9 @@ export class YearView {
   private _ask(months: ReadonlyArray<YearMonth>): boolean {
     const hass = this._host.hass();
     if (!hass) return false;
+    // A draw in the background, for a state that changed, is nobody looking again.
+    if (this._resting && document.visibilityState === 'hidden') return true;
+    this._resting = false;
     const last = months[months.length - 1];
     const start = firstOf(months[0]);
     const zone = Zone.key();

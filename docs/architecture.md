@@ -152,6 +152,7 @@ src/
 │   ├── summary.ts                # Agenda's Summary: a day's snippets and "+N" beside List's date
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
+│   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
@@ -223,8 +224,14 @@ src/
 ├── year/                         # `year.js`: only a card that shows Year loads it
 │   ├── index.ts                  # What the file gives the card, and its stamp
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
+│   ├── heading.ts                # A year's name in the toolbar
+│   ├── heights.ts                # How high a month is, from the card's room alone
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
-│   └── plan.ts                   # A year's runs of days, what happens once and what repeats
+│   ├── plan.ts                   # A year's runs of days, what happens once and what repeats
+│   ├── planner.ts                # The Planner: a row per month, a column per date
+│   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
+│   ├── view.ts                   # What Year keeps: the year on screen, its size, its place
+│   └── weekdays.ts               # The longest weekday names that fit a day
 ├── translations/                 # Localization support
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
@@ -536,6 +543,15 @@ one (`interaction/wide-events.ts`). A year keeps all that its calendars send, th
 what lasts a day or longer: a pressed day lists everything on it, and which events those are changes
 with the filter, with conditions and with copies on two calendars, long after the load. What it draws
 goes through the card's own grouping (`year/plan.ts`), as Month's does.
+
+`rendering/year-controller.ts` is Year's part of the card element: it loads the file, holds the view the
+file gives it, and hands the toolbar the year's heading, ‹ and ›, the date picker and what failed. A
+view of the card holds its own days, so Year keeps a page of its own beside the card's, and leaving
+Year finds the other layouts where they were.
+
+The view measures the card once it has drawn and draws again only when the width, the text size or the
+room changed. A month's height comes from the room alone (`year/heights.ts`), never from its events, so
+nothing moves as they arrive.
 
 ### The To-do File
 

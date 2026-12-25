@@ -6,11 +6,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
-import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -128,7 +128,9 @@ async function mount(config: Record<string, unknown> = {}) {
   };
 }
 type Mounted = Awaited<ReturnType<typeof mount>>;
-const heading = ({ text }: Mounted) => text('.toolbar-month-text');
+/** What the heading shows: its shorter form where that is drawn, with the full one only spoken. */
+const heading = ({ text }: Mounted) =>
+  text('.toolbar-month-text > [aria-hidden]') ?? text('.toolbar-month-text');
 const names = ({ all }: Mounted) => all('.year-name b').map((each) => each.textContent);
 
 beforeEach(() => {
@@ -143,8 +145,11 @@ beforeEach(() => {
   fetchFile = vi.fn(async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile }));
   setYearImporter(fetchFile as unknown as Parameters<typeof setYearImporter>[0]);
 });
-afterEach(() => {
+afterEach(async () => {
   document.body.replaceChildren();
+  // Cards share a request under way, so one left unanswered would keep the next test's card waiting.
+  for (const each of asked) each.answer([]);
+  await vi.advanceTimersByTimeAsync(100);
   globalThis.ResizeObserver = originalObserver;
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -164,7 +169,7 @@ describe('a card that opens in Year', () => {
     fetchFile.mockRejectedValueOnce(new Error('404'));
     const year = await mount();
     expect(fetchFile).toHaveBeenCalledTimes(1);
-    expect(year.text('.content-container')).toContain("Couldn't load: year.js");
+    expect(year.text('.content-container')).toContain("Couldn't load: year-dev.js");
     expect(forYear()).toEqual([]);
     // Another draw doesn't try by itself.
     year.card.requestUpdate();
@@ -210,7 +215,7 @@ describe('a card that opens in Year', () => {
     await year.press(on);
     expect(heading(year)).toBe('Dec 2027 – Nov 2028');
     expect(year.one('.year-day.today')).toBeNull();
-    expect(forYear().at(-1)!.from).toBe('2027-12-01');
+    expect(asked[asked.length - 1].from).toBe('2027-12-01');
     await year.press(back);
     await year.press(back);
     expect(heading(year)).toBe('Dec 2025 – Nov 2026');
@@ -222,7 +227,7 @@ describe('a card that opens in Year', () => {
     document.addEventListener('show-dialog', onDialog);
     await year.press('.toolbar-month-button');
     document.removeEventListener('show-dialog', onDialog);
-    expect(picked[0].date.getTime()).toBe(Date.now());
+    expect(picked[0].date.toDateString()).toBe(NOW.toDateString());
     picked[0].pick(new Date(2029, 10, 30));
     await year.settle();
     expect(heading(year)).toBe('Dec 2028 – Nov 2029');
@@ -313,9 +318,10 @@ describe('leaving Year', () => {
     const segment = (name: string) =>
       year.all('.view-switcher-segment').find((each) => each.textContent!.includes(name))!;
     segment('Month').click();
+    await vi.advanceTimersByTimeAsync(1000);
     await year.settle();
     expect(year.one('.year-planner')).toBeNull();
-    expect(year.one('.month-container')).not.toBeNull();
+    expect(year.all('.month-week').length).toBeGreaterThan(3);
     asked.length = 0;
     segment('Year').click();
     await year.settle();

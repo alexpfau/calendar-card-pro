@@ -72,7 +72,7 @@ describe('the view pictograms', () => {
   });
 
   it('draw one picture per view, and nothing else', () => {
-    expect(Object.keys(VIEW_PICTOGRAMS)).toEqual(['list', 'column', 'grid', 'month']);
+    expect(Object.keys(VIEW_PICTOGRAMS)).toEqual(['list', 'column', 'grid', 'month', 'year']);
     expect(
       Object.fromEntries(
         Object.entries(VIEW_PICTOGRAMS).map(([view, rects]) => [view, rects.length]),

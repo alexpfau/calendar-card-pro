@@ -206,16 +206,19 @@ On Home Assistant 2026.10 or earlier, install the card through **[HACS (Home Ass
    which the card loads only when it shows a time zone other than the device's. Without it, that
    card shows the device's time zone.
 
+   If the card shows Year, also download [year.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/year.js).
+   Without it, Year says it couldn't load, and every other layout works.
+
 2. **Put the files** into a folder of their own: in the folder that holds `configuration.yaml`,
    create `www/calendar-card-pro/` and copy them there. If you just created `www`, restart Home
    Assistant once; it serves that folder only if it was there at startup.
 
    The card is `calendar-card-pro.js`, plus a file per card language; what a press opens, an
-   event's details above all, is `dialogs.js`, and its visual editor is `editor.js`, plus a file per editor language; to-do lists are `todos.js`, and
-   a time zone other than the device's is `zone.js`. All of them must sit in the same folder, and `calendar-card-pro.js` is the only one you name as a resource — the
+   event's details above all, is `dialogs.js`, and its visual editor is `editor.js`, plus a file per editor language; to-do lists are `todos.js`, the
+   layout Year is `year.js`, and a time zone other than the device's is `zone.js`. All of them must sit in the same folder, and `calendar-card-pro.js` is the only one you name as a resource — the
    card loads its language, `dialogs.js` and, when you open it, the editor itself, the editor loads its
-   language, a card with to-do lists loads `todos.js`, and one that shows another time zone loads
-   `zone.js`. Without a language's file the card
+   language, a card with to-do lists loads `todos.js`, one that shows Year loads `year.js`, and one that shows
+   another time zone loads `zone.js`. Without a language's file the card
    draws in English and the editor opens in English.
    Use a subfolder rather than `/config/www/` directly: that folder is shared by every
    hand-installed card, and `editor.js` is a common enough name that another file can take

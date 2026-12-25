@@ -3845,15 +3845,7 @@ function widthFallbackDefaults(view: Types.EffectiveView): Readonly<Record<strin
  * @returns The width in pixels
  */
 export function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): number {
-  const overrides = blockValues(config, view) as Record<string, unknown> | undefined;
-  const fallback = widthFallbackDefaults(view).min_day_width;
-  const defaultValue = typeof fallback === 'number' ? fallback : COLUMN_DEFAULTS.min_day_width;
-  const raw =
-    overrides && Object.prototype.hasOwnProperty.call(overrides, 'min_day_width')
-      ? overrides.min_day_width
-      : defaultValue;
-  const parsed = typeof raw === 'number' ? raw : Number.parseFloat(String(raw));
-  const dayWidth = Number.isFinite(parsed) && parsed > 0 ? parsed : defaultValue;
+  const dayWidth = ownDayWidth(config, view);
 
   // A grid day drawing lanes needs room for each of its slices, so the card sheds a day before a
   // lane falls below its width. Every fit below reads the day's width through here, the
@@ -3865,6 +3857,19 @@ export function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveVi
   return view === 'column' && laneFit(config, view)
     ? dayWidth + laneStartRoomPx(resolveEffectiveConfig(config, view), view)
     : dayWidth;
+}
+
+/** `min_day_width` as it is read, whatever lanes the day is divided among. */
+function ownDayWidth(config: Types.Config, view: Types.EffectiveView): number {
+  const overrides = blockValues(config, view) as Record<string, unknown> | undefined;
+  const fallback = widthFallbackDefaults(view).min_day_width;
+  const defaultValue = typeof fallback === 'number' ? fallback : COLUMN_DEFAULTS.min_day_width;
+  const raw =
+    overrides && Object.prototype.hasOwnProperty.call(overrides, 'min_day_width')
+      ? overrides.min_day_width
+      : defaultValue;
+  const parsed = typeof raw === 'number' ? raw : Number.parseFloat(String(raw));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultValue;
 }
 
 /**
@@ -3915,6 +3920,114 @@ export function laneFit(
   // List leaves the gutter and any extra room for a to-do's ring outside `min_lane_width`.
   const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
   return { count, width: effective.min_lane_width + room };
+}
+
+/** The narrowest lane of one day alone, in pixels (`dayLanePx`). */
+const DAY_LANE_PX = 64;
+
+/** How much of the first lane out of view shows, as a share of one, so that it reads as more. */
+const LANE_PEEK = 0.4;
+
+/** The width one day has in Grid, beside the hour axis. */
+function gridDayRoomPx(config: Types.Config, widthPx: number): number {
+  const gutter = dayColumnGutterPx(config, 'grid');
+  return widthPx - COLUMN_CARD_PADDING_PX - dayColumnViewOverheadPx(config, 'grid', gutter);
+}
+
+/**
+ * The narrowest lanes of one day alone. They fit side by side at an author's `min_lane_width`, else
+ * at {@link DAY_LANE_PX}; once they scroll, or in a day opened in place, none is narrower than that.
+ * A card from before v8 has v7's 40px written for it as it is read (`v8/migrate.ts`).
+ *
+ * @param config - Merged configuration
+ * @param opened - Whether the day was opened in place
+ * @returns The width they fit at, and the least they are drawn at where they scroll
+ */
+function dayLanePx(config: Types.Config, opened: boolean): { fits: number; scrolls: number } {
+  const own = blockValues(config, 'grid');
+  const fits =
+    own && Helpers.hasOwn(own, 'min_lane_width')
+      ? resolveEffectiveConfig(config, 'grid').min_lane_width
+      : DAY_LANE_PX;
+  const scrolls = Math.max(DAY_LANE_PX, fits);
+  return { fits: opened ? scrolls : fits, scrolls };
+}
+
+/**
+ * Whether a day opened in place has room for lanes at all: two of them side by side. Any more
+ * scroll into view.
+ *
+ * @param config - Merged configuration
+ * @param widthPx - The width the day is drawn in, `null` before the first measurement
+ * @returns True where it has, and until the width is known
+ */
+export function dayHoldsLanes(config: Types.Config, widthPx: number | null): boolean {
+  return (
+    widthPx === null ||
+    widthPx <= 0 ||
+    gridDayRoomPx(config, widthPx) >= 2 * dayLanePx(config, true).fits
+  );
+}
+
+/**
+ * How wide one day of Grid is drawn where its lanes need more room than the card has: every lane
+ * at its narrowest or a little wider, so that the last one in view is cut, and the events area
+ * scrolls them sideways (backlog item 773). `0` where they all fit.
+ *
+ * Read from the card's width and the configuration alone, so what is drawn never decides it.
+ *
+ * @param config - Merged configuration
+ * @param widthPx - The width the day is drawn in, `null` before the first measurement
+ * @param lanes - How many lanes it draws
+ * @param opened - Whether the day was opened in place
+ * @returns The day's width in pixels, or `0`
+ */
+export function dayLanesScrollPx(
+  config: Types.Config,
+  widthPx: number | null,
+  lanes: number,
+  opened = false,
+): number {
+  if (lanes < 2 || widthPx === null || widthPx <= 0) return 0;
+  const room = gridDayRoomPx(config, widthPx);
+  const { fits, scrolls } = dayLanePx(config, opened);
+  if (lanes * fits <= room) return 0;
+  const whole = Math.max(1, Math.floor(room / scrolls - LANE_PEEK));
+  return Math.round(lanes * Math.max(scrolls, room / (whole + LANE_PEEK)));
+}
+
+/**
+ * Whether one day fits as Grid would draw it without lanes, which scroll where they need more.
+ *
+ * @param config - Merged configuration
+ * @param widthPx - Card width, measured
+ * @param drawn - Whether Grid is on screen, which keeps it a little narrower
+ * @returns True where it fits
+ */
+function plainGridDayFits(config: Types.Config, widthPx: number, drawn: boolean): boolean {
+  const halfBand = VIEW_SWITCH_HYSTERESIS_PX / 2;
+  return (
+    gridDayRoomPx(config, widthPx) >= ownDayWidth(config, 'grid') + (drawn ? -halfBand : halfBand)
+  );
+}
+
+/**
+ * Whether Grid's lanes scroll sideways where one day has no room for them, rather than sending the
+ * card to the list: with a floor of one day, which an author's `min_days_to_show` raises, and
+ * without `min_days_fallback: cramp`, which holds that many days and scrolls them. A viewer's Day
+ * is a floor of one whatever the author's.
+ *
+ * @param config - Merged configuration
+ * @param view - The layout
+ * @returns True where they do
+ */
+function lanesMayScroll(config: Types.Config, view: Types.EffectiveView): boolean {
+  return (
+    view === 'grid' &&
+    resolveMinDaysFallback(config, view) !== 'cramp' &&
+    laneFit(config, view) !== null &&
+    Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view)) === 1
+  );
 }
 
 /**
@@ -4658,7 +4771,8 @@ function columnHysteresisHalfBandPx(
  * Day-column views render as many columns as the width carries, never more than
  * `days_to_show` and never fewer than `min_days_to_show`; below that floor
  * `min_days_fallback` decides between falling back to the list layout and holding
- * the floor with columns narrower than the configured minimum.
+ * the floor with columns narrower than the configured minimum. Grid's lanes never send it to the
+ * list: one day is drawn, and they scroll (`dayLanesScrollPx`).
  *
  * Hysteresis applies to width: growing costs half a band, shrinking is granted half a
  * band, and widths inside a band hold the current layout. Column-count changes are
@@ -4694,8 +4808,12 @@ export function resolveColumnFit(
     return { view: requestedView, columns: Math.min(fitted, days) };
   }
 
-  return resolveMinDaysFallback(config, requestedView) === 'cramp'
-    ? { view: requestedView, columns: floor }
+  if (resolveMinDaysFallback(config, requestedView) === 'cramp') {
+    return { view: requestedView, columns: floor };
+  }
+  return lanesMayScroll(config, requestedView) &&
+    plainGridDayFits(config, measuredWidthPx, previous?.view === requestedView)
+    ? { view: requestedView, columns: 1 }
     : { view: 'list', columns: 0 };
 }
 
@@ -4728,7 +4846,8 @@ function fittedColumns(
 
 /**
  * Whether a day-column view on screen is crammed: holding its `min_days_to_show` floor with
- * columns narrower than `min_day_width` would be, which only `min_days_fallback: cramp` does.
+ * columns narrower than `min_day_width` would be, which `min_days_fallback: cramp` does, and
+ * Grid's one day whose lanes are more than fit (`lanesMayScroll`).
  * Asked with the layout on screen as `resolveColumnFit`'s previous layout, so it answers for the
  * layout drawn, inside the same hysteresis band. Its days then keep `min_day_width` and scroll
  * sideways (`ScrollController.daysScroll`, backlog item 663).
@@ -4747,7 +4866,9 @@ export function columnFitCrams(
 ): boolean {
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(view) || current.view !== view) return false;
   if (measuredWidthPx === null || measuredWidthPx <= 0) return false;
-  if (resolveMinDaysFallback(config, view) !== 'cramp') return false;
+  if (resolveMinDaysFallback(config, view) !== 'cramp' && !lanesMayScroll(config, view)) {
+    return false;
+  }
 
   const floor = Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view));
   return fittedColumns(view, config, measuredWidthPx, current) < floor;
@@ -4866,6 +4987,8 @@ export interface ColumnLayoutBand {
 /** The layouts a configuration produces across every card width, widest first. */
 export interface ColumnLayoutBands {
   bands: ReadonlyArray<ColumnLayoutBand>;
+  /** Below this width Grid's one day scrolls its lanes sideways; absent where they always fit. */
+  lanesScrollBelowPx?: number;
   fallback: Types.ColumnMinDaysFallback;
   fallbackBelowPx: number;
   hysteresisPx: number;
@@ -4897,6 +5020,25 @@ export function describeColumnLayoutBands(
       columns,
       minWidthPx: Math.ceil(computeColumnThresholdPxFor(config, columns, view) + halfBand),
     });
+  }
+
+  // Lanes never send Grid to the list: below what they need, one day scrolls them, down to the
+  // width of a day without lanes.
+  if (lanesMayScroll(config, view)) {
+    const beside = computeColumnThresholdPxFor(config, 1, view) - resolveMinDayWidth(config, view);
+    const plainPx = Math.ceil(ownDayWidth(config, view) + beside + VIEW_SWITCH_HYSTERESIS_PX / 2);
+    const lanesPx = Math.ceil(
+      laneFit(config, view)!.count * dayLanePx(config, false).fits + beside,
+    );
+    const scrolls = lanesPx > plainPx;
+    bands[bands.length - 1] = { columns: 1, minWidthPx: scrolls ? lanesPx : plainPx };
+    return {
+      bands,
+      ...(scrolls && { lanesScrollBelowPx: lanesPx }),
+      fallback: 'list',
+      fallbackBelowPx: plainPx,
+      hysteresisPx: halfBand,
+    };
   }
 
   return {
@@ -4990,9 +5132,15 @@ export function fitAtWidth(
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(view)) {
     return { kind: 'days', days: configuredDays(config, view), ...listLanesAt(config, widthPx) };
   }
-  const { bands, fallback } = describeColumnLayoutBands(config, view);
+  const { bands, fallback, lanesScrollBelowPx, fallbackBelowPx } = describeColumnLayoutBands(
+    config,
+    view,
+  );
   const band = bands.find((candidate) => widthPx >= candidate.minWidthPx);
   if (band !== undefined) return { kind: 'days', days: band.columns };
+  if (lanesScrollBelowPx !== undefined && widthPx >= fallbackBelowPx) {
+    return { kind: 'days', days: 1, lanes: 'scroll' };
+  }
   return fallback === 'cramp'
     ? { kind: 'narrower', days: bands[bands.length - 1].columns }
     : { kind: 'list', days: configuredDays(config, 'list'), ...listLanesAt(config, widthPx) };
