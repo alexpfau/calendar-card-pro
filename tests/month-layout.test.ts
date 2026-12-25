@@ -12,7 +12,13 @@ import { describe, expect, it } from 'vitest';
 import type * as Types from '../src/config/types';
 import * as Dates from '../src/utils/dates';
 import * as GridUtils from '../src/utils/grid';
-import { type MonthWeekLayout, isMonthBar, layoutMonthWeek } from '../src/utils/month-layout';
+import {
+  type MonthWeekLayout,
+  isMonthBar,
+  isShortGrid,
+  layoutMonthWeek,
+  monthLastLines,
+} from '../src/utils/month-layout';
 
 /** Monday, November 16, 2026, and the six days after it. */
 const STARTS = Array.from({ length: 7 }, (_, index) => new Date(2026, 10, 16 + index));
@@ -381,5 +387,64 @@ describe('an item set in larger text', () => {
     // Thursday's starts at the top.
     expect(spans(layout)).toEqual(['Big trip 1@0+2', 'Gym 1@2+1', 'Swim 2@2+1', 'Call 3@0+1']);
     expect(more(layout)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('a busy day’s last line in a short grid', () => {
+  /** Each last line as "title columns +count", a bar that carries on marked at that end. */
+  const last = (layout: MonthWeekLayout, onMore?: (column: number) => number): string[] =>
+    monthLastLines(layout, onMore).map(({ item, column, count }) => {
+      if (!item) return ['-', column, '+' + count].join(' ');
+      const { columnIndex, span, continuesBefore, continuesAfter } = item.placement;
+      expect(columnIndex + span - 1).toBe(column);
+      const title = (continuesBefore ? '<' : '') + item.event.summary + (continuesAfter ? '>' : '');
+      return [title, span > 1 ? columnIndex + '-' + column : column, '+' + count].join(' ');
+    });
+
+  it('is a grid of one to three lines', () => {
+    expect([0, 1, 2, 3, 4].map(isShortGrid)).toEqual([false, true, true, true, false]);
+  });
+
+  it('draws the day’s next item and counts the rest', () => {
+    const events = [
+      timed('Gym', 1, '07:00', '08:00'),
+      timed('Standup', 1, '09:00', '09:30'),
+      timed('Lunch', 1, '12:00', '13:00'),
+      timed('Call', 1, '15:00', '16:00'),
+      timed('Swim', 2, '18:00', '19:00'),
+    ];
+    // Gym on the first line, Standup on the last, two left; Wednesday has room.
+    expect(last(layoutMonthWeek(row(events), STARTS, 2))).toEqual(['Standup 1 +2']);
+    expect(last(layoutMonthWeek(row(events), STARTS, 1))).toEqual(['Gym 1 +3']);
+    expect(last(layoutMonthWeek(row(events), STARTS, 4))).toEqual([]);
+  });
+
+  it('counts the to-dos a day could not draw with its events', () => {
+    const layout = layoutMonthWeek(
+      row([timed('Gym', 1, '07:00', '08:00'), timed('Call', 1, '15:00', '16:00')]),
+      STARTS,
+      1,
+    );
+    expect(last(layout, (column) => (column === 1 ? 3 : 0))).toEqual(['Gym 1 +4']);
+  });
+
+  it('draws a bar that found no line as each day’s piece, joined until a count ends it', () => {
+    // One line: Wednesday's Gym leaves the trip none, on any day.
+    const layout = layoutMonthWeek(
+      row([allDay('Trip', 0, 5), timed('Gym', 2, '07:00', '08:00')]),
+      STARTS,
+      1,
+    );
+    expect(last(layout)).toEqual(['Trip> 0-2 +1', '<Trip 3-4 +0']);
+  });
+
+  it('passes over an item set taller than a line, and leaves the count alone without another', () => {
+    const big = (event: Types.CalendarEventData) => (event.summary?.startsWith('Big') ? 2 : 1);
+    const layout = (events: Types.CalendarEventData[]) =>
+      layoutMonthWeek(row(events), STARTS, 1, big);
+    expect(last(layout([allDay('Big day', 0), timed('Gym', 0, '07:00', '08:00')]))).toEqual([
+      'Gym 0 +1',
+    ]);
+    expect(last(layout([allDay('Big day', 0)]))).toEqual(['- 0 +1']);
   });
 });
