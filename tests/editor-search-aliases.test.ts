@@ -90,7 +90,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'month.start.aliases': {
     field: 'start',
     scope: 'card',
-    queries: ['next weeks', 'rolling', 'four weeks'],
+    queries: ['next weeks', 'rolling', 'four weeks', 'first week', 'mini month'],
   },
   // The names the choice's two options had before When Too Narrow stood over them.
   'narrow_fit.aliases': {

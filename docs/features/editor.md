@@ -54,8 +54,10 @@ the existing `start_date` option. Tomorrow writes `today+1`, Start of Week write
 `today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
 Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
-Month's page also holds **First Week** and **Weeks Shown**, which show
-[the coming weeks](/features/month-view#the-coming-weeks) rather than a calendar month. A tap on
+Month's page starts with **Modes**: **Opens In** chooses Full Month, Weeks or Day List, **Weeks Shown**
+is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
+Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
+through every day. A tap on
 an event opens its details; to change that, choose another action under **Event Tap Action** on
 Taps & Refresh.
 
@@ -420,7 +422,7 @@ which layout they are about, and a calendar's page is about every layout the car
 | **Whole Card · Events, Weather & Language**            | after a card icon       | On a layout's topic: a whole-card setting at home on that page; its row opens it there                                                                                 |
 | **Not in Grid**                                        | after a card icon       | A whole-card setting that layout draws nothing for, such as Open Links; under Layout Defaults, any setting a layout draws nothing for                                  |
 | **Day List & Day Panel**                               | after Month's icon      | On Month's pages: a setting that acts on the narrow month's Day List and the Day Panel "+N more" opens in either form, never on the weeks, listed after the weeks' own |
-| **Wide Month**                                         | after Month's icon      | On Month's pages: a setting only the wide month's days draw, such as Show Month or the long-event banners                                                              |
+| **Wide Month**                                         | after Month's icon      | On Month's pages: a setting only the wide month's days draw, such as the banners of long timed events                                                                  |
 | **Only in List**                                       | after the layout's icon | On a calendar's page: a setting only some of the card's layouts use as they are set up, such as Compact Events to Show                                                 |
 | **Also Applies to Entry 2**                            | after a calendars icon  | A calendar's name, shared by its entries under every profile                                                                                                           |
 | **From Layout Defaults**, **From the Card**            | after ↳                 | Nothing is stored here; the value comes from Layout Defaults, or the card                                                                                              |

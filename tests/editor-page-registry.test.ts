@@ -159,14 +159,15 @@ function familyOf(appearance: Appearance): FamilyId | undefined {
 const APPROVED_MAP: ReadonlyArray<
   readonly [page: string, heading: string, family: string, fields: ReadonlyArray<string>]
 > = [
+  // Month's modes, before anything else its page asks, each with what it has of its own.
   [
     'Which Events',
-    'Date Range',
+    'Modes',
     '',
-    // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP. Month's
-    // First Week follows it, with Weeks Shown, Month's count of days, as its value.
-    ['content:days_to_show E SLCG', 'layout:month.start E M', 'layout:month.weeks W M'],
+    ['layout:month.start E M', 'layout:month.weeks A M', 'layout:month.scroll A M'],
   ],
+  // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
+  ['Which Events', 'Date Range', '', ['content:days_to_show E SLCG']],
   // Grid's hours bound which events it draws, as the dates do.
   [
     'Which Events',
@@ -855,8 +856,8 @@ describe('the page registry places every built field exactly once', () => {
     // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
     // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
     // Then Full Size's Size (backlog item 891), and the List Switcher (904).
-    expect(BUILT.size).toBe(310);
-    expect(PLACED).toHaveLength(310);
+    expect(BUILT.size).toBe(311);
+    expect(PLACED).toHaveLength(311);
   });
 
   it('has no field built but unplaced', () => {
@@ -1073,7 +1074,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(26);
+    expect(modes).toHaveLength(25);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(

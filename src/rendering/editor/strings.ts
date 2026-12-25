@@ -77,6 +77,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The first group of a page, a card of its own like every other heading.
   'heading.selection_and_order': 'Selection & Order',
   // Which Events' first heading: Days To Show and Start Date.
+  // Month's modes, first on its Which Events page.
+  heading_month_modes: 'Modes',
   'heading.date_range': 'Date Range',
   'heading.general': 'General',
   'heading.todo_text': 'To-do Text',
@@ -655,6 +657,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'width_table.month_hysteresis':
     'Once narrow, it draws the Wide Month again only from {width} px, so a card sitting on ' +
     'the line settles instead of flickering.',
+  // The same where Month opens in Day List: where its list stands.
+  'width_table.month_beside': 'the list beside the month',
+  'width_table.month_under': 'the list under the month',
+  'width_table.month_beside_hysteresis':
+    'Once under the month, the list comes back beside it only from {width} px, on a card tall enough for it.',
   // Under both tables, on a card with a calendar and to-do lists.
   'width_table.sidebar':
     'Beside an open to-do sidebar, read these widths as the calendar’s, not the card’s.',
@@ -1693,18 +1700,24 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.min_day_width': 'Minimum Day Width',
   'month.min_day_width.helper':
     'Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
-  // Which week Month's first row is: the week of the 1st, a calendar month, or the week of the
-  // start date, the coming weeks.
-  'month.start': 'First Week',
+  // The mode Month opens in, named as the card's own menu names each.
+  'month.start': 'Opens In',
   // The words of the request that asked for it: the next weeks rather than a month.
   'month.start.aliases':
-    'next weeks, coming weeks, upcoming weeks, rolling weeks, current week, this week, weeks ahead, four weeks',
+    'next weeks, coming weeks, upcoming weeks, rolling weeks, current week, this week, weeks ahead, four weeks, first week, compact month, mini month, agenda beside month',
   'month.start.helper':
-    'Week of the start date shows the coming weeks instead of a calendar month, from today’s week without a start date, and pages by them.',
-  'month.start.option.month.label': 'Week of the 1st',
-  'month.start.option.week.label': 'Week of the start date',
+    'Weeks starts at the start date’s week, or today’s, and pages by them. Day List is a small month beside a list of its days, or above it on a narrow card.',
+  'month.start.option.month.label': 'Full Month',
+  'month.start.option.week.label': 'Weeks',
+  'month.start.option.day_list.label': 'Day List',
   'month.weeks': 'Weeks Shown',
-  'month.weeks.helper': 'Fewer weeks make each one taller; the card keeps its height.',
+  'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
+  'month.scroll': 'Scroll Through Dates',
+  'month.scroll.helper':
+    'For a Day List beside its month. Automatic runs through every date where the card is tall enough; Off shows one day at a time.',
+  'month.scroll.option.auto.label': 'Automatic',
+  'month.scroll.option.on.label': 'Also on shorter cards',
+  'month.scroll.option.off.label': 'Off',
 
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',

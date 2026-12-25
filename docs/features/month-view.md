@@ -46,6 +46,8 @@ month:
 | -------------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------- |
 | `month → mode` | string | `full_month` | `full_month`: six weeks with their events in the days. `weeks`: the coming weeks. `day_list`: the small month |
 
+In the visual editor it is **Opens In**, under **Modes** at the top of Month's Which Events.
+
 - **Full Month** is the whole month in six rows, each day with its events.
 - **Weeks** draws the [coming weeks](#the-coming-weeks) the same way, four unless
   `month → weeks → count` says otherwise.
@@ -184,8 +186,8 @@ month:
 | `month → start`         | string | `month` | The older way to choose Weeks, which still works: `week` is `mode: weeks`                 |
 | `month → weeks`         | number | `6`     | How many weeks `start: week` shows, `1` to `6`. As a number it is read with `start` alone |
 
-In the visual editor they are **First Week** and **Weeks Shown**, under **Date Range** on Month's
-Which Events.
+In the visual editor, choose **Weeks** under **Opens In** and set **Weeks Shown**, both under **Modes**
+on Month's Which Events.
 
 - **The first row** is the week holding `start_date`, as the other layouts start on it. Without a
   `start_date`, and for Tomorrow and Start of Week, it is today's week, so the weeks move on each
@@ -498,6 +500,8 @@ month:
 | ---------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `month → scroll` | string | `auto`  | `auto`: through every day, on a card tall enough. `on`: a little lower too, as long as all six weeks fit. `off`: one day at a time, the one you choose, beside the month |
 
+In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's Which Events.
+
 The card is at most as tall as the screen then, unless you write a `card_height`, so the list scrolls
 inside it.
 
@@ -530,8 +534,8 @@ inside it.
   as its title and length, so `show_location`, its styling and the
   [event forecast](/features/weather#weather-per-layout) act on the list and the panel alone. The
   editor marks those options **Day List & Day Panel** on Month's pages and lists them after
-  the ones the weeks read, under each heading. The few only the wide month's days draw, the month's
-  name beside a 1st and the banners of long timed events, it marks **Wide Month**.
+  the ones the weeks read, under each heading. The banners of
+  long timed events, which only the wide month's days draw, it marks **Wide Month**.
 - **On a card too short** for the weeks, the day's name, one event and "+N more", in a height a
   Sections slot, full size or `card_height` gives it, the list goes: the weeks scroll under their
   names, and a tap on a date opens its events in the [Day Panel](#the-day-panel), unless your

@@ -154,8 +154,6 @@ const UNSHOWN: ReadonlySet<string> = new Set([
   'arrange',
   'lanes_switch',
   'lane_headers',
-  'scroll',
-  'count',
   'narrow_scroll',
   ...LAYOUT_NAMES.flatMap((layout) => modesOf(layout) as ReadonlyArray<string>),
 ]);
@@ -204,7 +202,8 @@ function ownBlocks(
   const apart: [Path, (key: string) => boolean] =
     view === 'grid'
       ? [['time_grid', 'days'], (key) => FIT.includes(key) || ofDays(key)]
-      : [['month', 'day_list'], (key) => NARROW.includes(key)];
+      : // The card reads these from the Day List's block whichever mode Month opens in.
+        [['month', 'day_list'], (key) => NARROW.includes(key) || key === 'scroll'];
   return [
     [[layout, mode], (key) => known(key) && key !== 'start' && !ofDays(key)],
     apart,
@@ -237,9 +236,11 @@ function ownLines(surface: Raw, drawn: Raw, view: Types.EffectiveView): Map<stri
   return lines;
 }
 
+/** The modes of Month in the word its page keeps for each. */
+const START_OF = { full_month: 'month', weeks: 'week', day_list: 'day_list' } as const;
+
 /**
- * Month's start as its page shows it: the mode it opens in, where the surface says something of it,
- * unwritten for the Day List, which no page opens in.
+ * Month's start as its page shows it: the mode it opens in, where the surface says something of it.
  *
  * @param own - The surface
  * @param drawn - What it draws: itself, or full size composed
@@ -249,8 +250,8 @@ function startOf(own: Raw, drawn: Raw): string | undefined {
   const mode = at(own, ['month', 'mode']);
   if (mode === undefined && listOf(at(own, ['month', 'modes'])) === undefined) return undefined;
   const { opens } = layoutModes(drawn, 'month');
-  if (opens === 'weeks') return 'week';
-  return opens === 'full_month' && mode === 'full_month' ? 'month' : undefined;
+  if (opens === 'full_month') return mode === 'full_month' ? 'month' : undefined;
+  return START_OF[opens as 'weeks' | 'day_list'];
 }
 
 //-----------------------------------------------------------------------------
@@ -524,7 +525,9 @@ function linesOf(
   }
   const start = block(working.month).start;
   if (start !== startOf(own, drawnBy(own))) {
-    const mode = start === 'week' ? 'weeks' : 'full_month';
+    const mode =
+      modesOf('month').find((each) => START_OF[each as keyof typeof START_OF] === start) ??
+      'full_month';
     own = withLine(own, ['month', 'mode'], start === undefined ? undefined : mode);
     // A mode the layout doesn't offer is offered with it, as the switcher's list keeps the start.
     if (start !== startOf(own, drawnBy(own))) own = alsoOffering(own, drawnBy, 'month', mode);

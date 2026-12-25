@@ -552,7 +552,7 @@ describe('what a story does with a card written by hand', () => {
     expect(Profiles.toNested(built)).toMatchObject({
       agenda: { summary: { lines: 2 }, list: { tomorrow: 1 } },
       time_grid: { lanes_switch: false },
-      month: { scroll: 'on', weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
+      month: { weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
       year: { max_rows: 4 },
       overlay: {
         external_tool: { on: true },
@@ -566,6 +566,7 @@ describe('what a story does with a card written by hand', () => {
         'agenda.event_gap',
         'time_grid.mode',
         'time_grid.hour_height',
+        'month.scroll',
         'overlay.event_font_size',
       ]),
     );

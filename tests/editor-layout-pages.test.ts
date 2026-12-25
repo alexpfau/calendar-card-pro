@@ -171,6 +171,24 @@ describe('a change on one layout’s page', LONG, () => {
     expect([says(4), says(6)]).toEqual([false, true]);
   });
 
+  it('shows and writes Month’s scrolling where the Day List reads it, in any mode', () => {
+    const shown = (month: Raw) => {
+      const working = toWorking({ ...base, view: 'month', month }) as Raw;
+      return monthFormBlock(drawn({ ...DEFAULT_CONFIG, ...working }) as Types.Config).scroll;
+    };
+    expect(shown({})).toBe('auto');
+    expect(shown({ mode: 'day_list', scroll: 'off' })).toBe('off');
+    // YAML reads a bare `on` as true, and the Day List's own line decides over Month's.
+    expect(shown({ scroll: true })).toBe('on');
+    expect(shown({ scroll: 'off', day_list: { scroll: 'on' } })).toBe('on');
+
+    const write = (month: Raw, value: unknown) =>
+      changed({ ...base, view: 'month', month }, 'month', 'scroll', value).month;
+    expect(write({ mode: 'day_list' }, 'off')).toEqual({ mode: 'day_list', scroll: 'off' });
+    expect(write({ day_list: { scroll: 'on' } }, 'off')).toEqual({ day_list: { scroll: 'off' } });
+    expect(write({ scroll: 'on' }, undefined)).toBeUndefined();
+  });
+
   it('changes the count Grid’s page shows, not the one for the day it is drawn as', () => {
     const grid = { mode: 'day', day: { days_to_show: 2 }, days: { days_to_show: 5 } };
     const card = { ...base, view: 'time_grid', time_grid: grid };
@@ -313,7 +331,7 @@ describe('the start and the switcher’s list', LONG, () => {
     expect([answer.card.start, answer.full.start]).toEqual(['year', 'year']);
   });
 
-  it('offers the mode Month’s First Week picks, and shows the one it opens in', () => {
+  it('offers the mode Month is set to open in, and shows the one it opens in', () => {
     const month = (lines: Raw) => ({ ...base, view: 'month', month: lines });
     const pick = (card: Raw, start: string | undefined) => {
       const saved = after(card, (working) => ({
@@ -337,9 +355,14 @@ describe('the start and the switcher’s list', LONG, () => {
       mode: 'weeks',
       modes: ['full_month', 'weeks'],
     });
+    expect(pick(month({ mode: 'weeks', scroll: 'off' }), 'day_list')).toEqual({
+      mode: 'day_list',
+      scroll: 'off',
+    });
     // A list of one mode says what it opens in, and one the list leaves out doesn't.
     const startOf = (lines: Raw) => (toViews(month(lines)).month as Raw | undefined)?.start;
     expect(startOf({ modes: ['weeks'] })).toBe('week');
+    expect(startOf({ mode: 'day_list' })).toBe('day_list');
     expect(startOf({ mode: 'weeks', modes: ['full_month'] })).toBeUndefined();
   });
 

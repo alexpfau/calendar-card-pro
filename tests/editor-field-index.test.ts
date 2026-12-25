@@ -149,7 +149,7 @@ describe('field ids', () => {
     // calendar's Show Avatar (backlog item 821). Then a calendar's chip, Hidden by Default, Lane and
     // conditions left its page for its profile's (DESIGN A28). Then Full Size's Size (backlog item
     // 891), and the sidebar's List Switcher (904).
-    expect(EVERY_FIELD.size).toBe(299);
+    expect(EVERY_FIELD.size).toBe(300);
   });
 
   it('do not depend on the editor language', () => {

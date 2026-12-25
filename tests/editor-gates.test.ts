@@ -173,6 +173,7 @@ const MONTH_ONLY = [
   'layout:month.cell_event_font_size',
   'layout:month.cell_time_font_size',
   'layout:month.min_day_width',
+  'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
 ];
@@ -434,8 +435,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   month_separator_width: ['0px', '0', '0em', '1px', 'thin'],
   month_separator_label: [true, false],
   lanes: [true, false],
-  // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
-  'month.start': [undefined, 'month', 'week', 'Week'],
+  'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
   'entity.accent_color': [undefined, '#ff0000', 'home-assistant'],
   'entity.label_type': [undefined, 'none', 'text', 'icon', 'image'],
   'entity.label': [undefined, 'A', 'mdi:star', 'home-assistant', '/local/a.png', 'person.anna'],
@@ -1037,7 +1037,7 @@ describe('the universe', () => {
       list: { card: 215, calendar: 40 },
       column: { card: 206, calendar: 39 },
       grid: { card: 203, calendar: 38 },
-      month: { card: 148, calendar: 33 },
+      month: { card: 149, calendar: 33 },
     });
   });
 
@@ -1421,11 +1421,6 @@ describe('the gate table', () => {
         kind: 'mode-value',
         fields: ['layout:maximum_height'],
         requires: [p('layout:height_mode', 'maximum', ['maximum'])],
-      },
-      month_weeks: {
-        kind: 'mode-value',
-        fields: ['layout:month.weeks'],
-        requires: [p('layout:month.start', 'week', ['week'])],
       },
       fewer_days: {
         kind: 'mode-value',
