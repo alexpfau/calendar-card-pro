@@ -53,18 +53,20 @@ const storeOf = ({ page }: PageLoad): 'persistent' | 'page' =>
   page === null ? 'persistent' : 'page';
 
 /**
- * How many months may be on their way at once besides those a reader rested on, which wait for none: one
- * in each direction, those a fast scroll left behind included.
+ * How many months may be on their way at once, those a reader left behind included, since a request
+ * can't be called back: one in each direction ahead of the reader, and for the month rested on as many
+ * as this beside it.
  */
-const UNDER_WAY = 2;
+const AHEAD = 2;
+const BESIDE = 4;
 
 const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boolean =>
   one.length === other.length && one.every((each, index) => each === other[index]);
 
 export class MonthsHeld {
   private readonly _months = new Map<string, HeldMonth>();
-  /** Those on their way that count, dropped ones too, whose requests can't be called back. */
-  private readonly _underWay = new Set<object>();
+  /** The months on their way, dropped ones too, and whether a reader rested on each. */
+  private readonly _underWay = new Map<object, boolean>();
   private _liveTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly _host: MonthsHeldHost) {}
@@ -74,7 +76,7 @@ export class MonthsHeld {
    * not still on their way. The rest follow as those come.
    *
    * @param firsts - Each month's 1st, the one being read first
-   * @param rests - Whether the reader rests on the first, which is then asked for at once
+   * @param rests - Whether the reader rests on the first, which then waits for hardly any
    * @returns Whether one was at hand, so it can be drawn
    */
   holdMonths(firsts: ReadonlyArray<Date>, rests: boolean): boolean {
@@ -117,9 +119,11 @@ export class MonthsHeld {
   }
 
   private _askDue(month: HeldMonth, rested: boolean): void {
-    if (!month.due || month.waits || (!rested && this._underWay.size >= UNDER_WAY)) return;
+    if (!month.due || month.waits) return;
+    const ahead = [...this._underWay.values()].filter((other) => !other).length;
+    if (rested ? this._underWay.size > BESIDE : ahead >= AHEAD) return;
     this._ask(month, 'network');
-    if (rested) this._underWay.delete(month.asked!);
+    this._underWay.set(month.asked!, rested);
   }
 
   private _drop(key: string, month: HeldMonth): void {
@@ -143,7 +147,7 @@ export class MonthsHeld {
     const asked = (month.asked = {});
     month.waits = true;
     month.due = false;
-    this._underWay.add(asked);
+    this._underWay.set(asked, false);
     EventUtils.fetchEventData(hass, config, instanceId, load, 0, afterWrite, storeOf(month.load))
       .catch((error: unknown): Types.EventFetchResult => {
         Logger.error('Failed to load a month beside the page:', error);
