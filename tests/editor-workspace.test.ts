@@ -14,6 +14,7 @@ import {
   layoutOf,
   mountEditor,
   openPanels,
+  pagesOf,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -143,9 +144,9 @@ async function display(editor: EditorHost, view: Types.EffectiveView): Promise<v
 function reports(editor: EditorHost): Array<Record<string, unknown>> {
   const seen: Array<Record<string, unknown>> = [];
   editor.addEventListener('config-changed', (event) => {
-    const config = structuredClone(
+    const config = pagesOf(
       (event as CustomEvent<{ config: Record<string, unknown> }>).detail.config,
-    );
+    )!;
     delete config.config_version;
     seen.push(config);
   });

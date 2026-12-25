@@ -79,7 +79,6 @@ export interface WriteState {
   readonly config: Types.Config;
   readonly pending: Readonly<Record<string, string>>;
   readonly authoredRootKeys: ReadonlySet<string>;
-  readonly gridResetKeys: ReadonlySet<string>;
   /** A key per entry, in the order of `config.entities`. */
   readonly entryKeys: ReadonlyArray<number>;
   /** A key per toolbar button, in the order of `toolbar.buttons`. */
@@ -196,14 +195,7 @@ export function applyOwnedChange(
 ): { config: Types.Config; pending: Record<string, string> } | undefined {
   const { owner } = frame;
   if (owner.kind === 'card') {
-    const applied = Routing.applyWorkspaceChange(
-      state.config,
-      frame,
-      incoming,
-      state.pending,
-      state.gridResetKeys,
-      state.authoredRootKeys,
-    );
+    const applied = Routing.applyWorkspaceChange(state.config, frame, incoming, state.pending);
     // Keep what the form sent, not newly derived synthetic values it has not seen yet.
     frame.data = structuredClone(incoming);
     return applied;

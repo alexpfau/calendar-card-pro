@@ -9,6 +9,7 @@
  */
 
 import type { SwitcherWrite } from './chips';
+import { offersByModes } from './layout-lines';
 import { entityOf, entriesOf } from './todo-list';
 import { NO_TODOS, todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -57,11 +58,25 @@ export function addTodoList(
   ) {
     toolbar.view_switcher_layouts = [...toolbar.view_switcher_layouts, 'todos'];
   }
+  offerFullSize(next, true);
   const had = Helpers.hasOwn(raw, 'todo_lists');
   return {
     raw: next,
     before: had ? { had, value: structuredClone(raw.todo_lists) } : { had },
   };
+}
+
+/**
+ * Keeps full size offering To-do with the lists where its switcher's list says nothing of views.
+ *
+ * @param next - The YAML being changed, in place
+ * @param offered - Whether the card holds lists now
+ */
+function offerFullSize(next: Record<string, unknown>, offered: boolean): void {
+  if (!Helpers.isConfigBlock(next.overlay) || !offersByModes(next.overlay)) return;
+  const toolbar = next.overlay.toolbar as { view_switcher_layouts: unknown[] };
+  const layouts = toolbar.view_switcher_layouts.filter((member) => member !== 'todos');
+  toolbar.view_switcher_layouts = offered ? [...layouts, 'todos'] : layouts;
 }
 
 /**
@@ -116,6 +131,8 @@ export function removeTodoList(
     delete toolbar.todos;
     if (held > 0 && Object.keys(toolbar).length === 0) delete next.toolbar;
   }
+
+  offerFullSize(next, false);
 
   if (next.view === 'todos') {
     const list = Helpers.isConfigBlock(next.toolbar) ? next.toolbar.view_switcher_layouts : [];

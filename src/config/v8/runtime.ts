@@ -43,8 +43,14 @@ export function placeOf(config: Raw, view: Types.EffectiveView): Place {
   return viewOf(opens) === view ? opens : place;
 }
 
-/** A view's block, from the lines v8 finds for it. */
-function blockFor(config: Raw, view: Types.EffectiveView): Record<string, unknown> {
+/**
+ * A view's block, from the lines v8 finds for it.
+ *
+ * @param config - A configuration in v8's shape
+ * @param view - The view
+ * @returns The block, a new object, empty where nothing is written
+ */
+export function viewBlock(config: Raw, view: Types.EffectiveView): Record<string, unknown> {
   const place = placeOf(config, view);
   const block: Record<string, unknown> = {};
   const take = (key: string, at: Place = place) => {
@@ -130,7 +136,7 @@ export function toRuntime(config: Raw): Record<string, unknown> {
   if (config.view === 'todos' && kind !== 'none') out.view = 'todos';
   else if (config.view !== undefined || view !== 'list') out.view = view;
   for (const each of VIEWS) {
-    const block = blockFor(config, each);
+    const block = viewBlock(config, each);
     if (Object.keys(block).length > 0) out[OLD_BLOCKS[each].key] = block;
   }
   const layouts = switcherLayouts(config, kind);

@@ -10,6 +10,7 @@ import {
   fakeHass,
   formOf,
   openPageOf,
+  pagesOf,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -141,7 +142,7 @@ describe('past-event opacity editor contract', () => {
       editor.hass = fakeHass();
       const reports: Record<string, unknown>[] = [];
       editor.addEventListener('config-changed', (event) =>
-        reports.push((event as CustomEvent).detail.config),
+        reports.push(pagesOf((event as CustomEvent).detail.config)!),
       );
       editor.setConfig({
         config_version: Config.CURRENT_CONFIG_VERSION,

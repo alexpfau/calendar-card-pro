@@ -22,7 +22,7 @@ import {
   fakeHass,
   goOverview,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openResultGroup,
   resultRows,
@@ -142,7 +142,7 @@ describe('the results', () => {
     await goPage(editor, 'events');
     await editLayout(editor, 'column');
     await searchFor(editor, 'event font size');
-    expect(row(editor, 'events:event_font_size').meta).toMatch(/^Columns: 13px/);
+    expect(row(editor, 'events:event_font_size').meta).toMatch(/^Day Cards: 13px/);
   });
 
   it('give every row a breadcrumb, a value and, with Show YAML Option Names on, a YAML path', async () => {
@@ -171,13 +171,13 @@ describe('the results', () => {
       'day_spacing',
       'layout:day_spacing',
       'Size & Spacing › Between Days',
-      'List: 10px · YAML: list.day_spacing',
+      'List: 10px · YAML: agenda.list.day_spacing',
     ],
     [
       'show_location',
       'events:show_location',
       'Event Appearance › Visible Event Parts',
-      'List: On · YAML: list.show_location',
+      'List: On · YAML: agenda.list.show_location',
     ],
     // At home on a Whole Card page, where no setting says Whole Card.
     [
@@ -186,7 +186,12 @@ describe('the results', () => {
       'Events, Weather & Language › Format & Language',
       'Follow Home Assistant · YAML: time_24h',
     ],
-    ['days', 'content:days_to_show', 'Which Events › Date Range', '3 · YAML: list.days_to_show'],
+    [
+      'days',
+      'content:days_to_show',
+      'Which Events › Date Range',
+      '3 · YAML: agenda.list.days_to_show',
+    ],
     [
       'lights',
       'button:name',
@@ -290,9 +295,9 @@ describe('choosing a result', () => {
       { hass: fakeHass({ states: STATES }) },
     );
     await searchFor(editor, 'column.day_spacing');
-    expect(row(editor, 'layout:day_spacing').meta).toMatch(/^Columns: 20px/);
+    expect(row(editor, 'layout:day_spacing').meta).toMatch(/^Day Cards: 20px/);
     await chooseResult(editor, 'result:layout:day_spacing');
-    expect(text($(editor, '.page-sub'))).toBe('Columns');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
     await changeField(editor, 'layout:day_spacing', '30px');
     expect(lastConfig(editor)).toMatchObject({
       list: { day_spacing: '10px' },
@@ -686,7 +691,7 @@ describe('Search Settings in a page header', () => {
     await editor.updateComplete;
     // List's Event Appearance, where turning locations on lets Anna's icon apply.
     expect(text($(editor, '.page-title'))).toBe('Event Appearance');
-    expect(text($(editor, '.page-sub'))).toBe('List');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda · List');
   });
 
   it('says what a calendar’s option waits on as its page reads it, from any layout’s search', async () => {
@@ -749,7 +754,7 @@ describe('Search Settings in a page header', () => {
     await searchFromHeader(editor);
     await searchFor(editor, 'split multi');
     const hit = resultRows(editor).find((each) => each.id === 'calendar:split_multiday_events');
-    expect(hit?.tag).toBe('Only in List and Columns');
+    expect(hit?.tag).toBe('Only in List and Day Cards');
     await chooseResult(editor, hit!.key);
     await editor.updateComplete;
     expect($(editor, `[data-field="${hit!.id}"]`)).not.toBeNull();

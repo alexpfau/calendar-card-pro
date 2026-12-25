@@ -21,6 +21,7 @@
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
 import * as Days from './calendar-days';
+import { HELD, holdsLayoutLines } from './layout-lines';
 import * as Profiles from './profiles';
 import { gridBand } from './split-review';
 import { type Story, type StoryId, storyById } from './stories';
@@ -31,6 +32,7 @@ import * as Constants from '../../config/constants';
 import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
+import { LAYOUT_NAMES } from '../../config/v8/layouts';
 import * as ViewConfig from '../../config/view';
 import * as Helpers from '../../utils/helpers';
 import { weatherEntityOf } from '../../utils/weather-position';
@@ -66,6 +68,8 @@ function ownedByCard(key: string): boolean {
   return (
     key.startsWith('_') ||
     key === 'config_version' ||
+    key === 'views' ||
+    (LAYOUT_NAMES as ReadonlyArray<string>).includes(key) ||
     Value.VIEW_BLOCK_KEYS.includes(key) ||
     Helpers.hasOwn(Config.DEFAULT_CONFIG, key) ||
     Helpers.hasOwn(Config.DEPRECATED_CONFIG_MAP, key)
@@ -114,6 +118,7 @@ function isPlainFreshCard(written: Readonly<Record<string, unknown>>): boolean {
       (head) => Helpers.isConfigBlock(head) && ('calendars' in head || 'todo_lists' in head),
     );
   const raw = nested ? Profiles.toWorking(written) : written;
+  if (holdsLayoutLines(raw)) return false;
   const entries = raw.entities;
   if (entries !== undefined && (!Array.isArray(entries) || entries.length > 1)) return false;
   // One calendar holding nothing of its own, under at most one profile holding nothing but its
@@ -152,21 +157,21 @@ function isNoLists(raw: Readonly<Record<string, unknown>>, key: string): boolean
   return key === 'todo_lists' && Array.isArray(raw.todo_lists) && raw.todo_lists.length === 0;
 }
 
+/** Whether a configuration is the editor's working form: its calendars flat beside its profiles. */
+const isWorking = (raw: Readonly<Record<string, unknown>>): boolean =>
+  Array.isArray(raw.profiles) &&
+  (raw.profiles as unknown[]).every(
+    (head) => Helpers.isConfigBlock(head) && !('calendars' in head) && !('todo_lists' in head),
+  ) &&
+  Array.isArray(raw.entities);
+
 /**
  * A configuration in the profile shape: the editor's working form nested back, or a configuration
  * as written read the way the editor opens it, so a picker starter compares equal however it is
  * held.
  */
 function nestedOf(raw: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const working =
-    Array.isArray(raw.profiles) &&
-    (raw.profiles as unknown[]).every(
-      (head) => Helpers.isConfigBlock(head) && !('calendars' in head) && !('todo_lists' in head),
-    ) &&
-    Array.isArray(raw.entities)
-      ? raw
-      : Profiles.open(raw).working;
-  return Profiles.toNested(working);
+  return Profiles.toNested(isWorking(raw) ? raw : Profiles.open(raw).working);
 }
 
 /**
@@ -208,13 +213,17 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
       (key) =>
         key === 'type' || key === 'config_version' || Value.deepEqual(raw[key], expected[key]),
     ) && Object.keys(raw).every((key) => Helpers.hasOwn(expected, key) || !ownedByCard(key));
-  // The released starter only while the card still carries the version those releases wrote,
-  // which the editor's working form keeps as written: upgraded and saved back, it reads exactly
-  // as a current starter whose every calendar was told to hide its initials.
-  const shapes =
-    written.config_version === RELEASED_PICKER_VERSION
+  // The released starter while the card carries the version those releases wrote, or the editor holds
+  // it upgraded. A later card with calendars told to hide their initials was told so on purpose,
+  // which `open` says by leaving out the record of the picker's choice.
+  const shapes = [
+    ...(written.config_version === RELEASED_PICKER_VERSION
+      ? []
+      : [starter, colorOnCalendars(starter)]),
+    ...(written.config_version === RELEASED_PICKER_VERSION || isWorking(written)
       ? [releasedStarter(starter)]
-      : [starter, colorOnCalendars(starter)];
+      : []),
+  ];
   return shapes.some((shape) => matches(nestedOf(shape))) ? ids : [];
 }
 
@@ -394,14 +403,12 @@ export interface QuickSetupOpening {
  * card also lists under `profiles:`, where the line may be the user's, is none of them.
  *
  * @param written - The configuration as Home Assistant sent it
- * @param upgraded - Whether the profile upgrade read it (receipt `upgraded`)
  * @returns Their entity ids
  */
 export function upgradeAvatarCalendars(
   written: Readonly<Record<string, unknown>>,
-  upgraded: boolean,
 ): ReadonlySet<string> {
-  if (!upgraded || !Array.isArray(written.entities)) return new Set();
+  if (!Array.isArray(written.entities)) return new Set();
   const nested = new Set<string>();
   for (const profile of Array.isArray(written.profiles) ? (written.profiles as unknown[]) : []) {
     if (!Helpers.isConfigBlock(profile) || !Array.isArray(profile.calendars)) continue;
@@ -505,6 +512,11 @@ export function buildQuickSetupConfig(
   // `DEFAULT_CONFIG`, so the card does not own them here.
   for (const [key, value] of Object.entries(opening)) {
     if (key !== 'type' && !ownedByCard(key)) desired[key] = structuredClone(value);
+  }
+  // A story replaces what the layouts' pages show. Year has none yet, so it stays as written.
+  const held = opening[HELD];
+  if (Helpers.isConfigBlock(held) && held.year !== undefined) {
+    desired[HELD] = { year: structuredClone(held.year) };
   }
   carryTodoChoices(opening, desired);
   nestCalendars(
@@ -865,6 +877,7 @@ export function gridHours(
 const REPLACED_GROUPS: ReadonlySet<AuditGroup['kind']> = new Set([
   'whole',
   'card',
+  'agenda',
   'layout',
   'full_size',
 ]);

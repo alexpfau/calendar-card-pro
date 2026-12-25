@@ -5,6 +5,7 @@
  */
 
 import { FULL_SIZE_KEY, FULL_SIZE_TOOLBAR_KEYS, fullSizeToolbarConfig } from './full-size';
+import * as LayoutLines from './layout-lines';
 import { LEGEND_OFF, normalizeRootValue } from './normalize';
 import { applySyntheticChange, isSet, isSyntheticKey } from './synthetic';
 import { todosApply } from './todos';
@@ -95,6 +96,23 @@ function unchangedFromAuthored(authored: unknown, key: string, value: unknown): 
     Helpers.isConfigBlock(authored) &&
     Helpers.hasOwn(authored, key) &&
     isSet(value) &&
+    deepEqual(authored[key], value)
+  );
+}
+
+/**
+ * Whether the YAML holds a line exactly so, an empty one included, which {@link
+ * unchangedFromAuthored} takes for no setting.
+ *
+ * @param authored - The stored block this value belongs to, if any
+ * @param key - Key within it
+ * @param value - The value about to be written
+ * @returns `true` when the YAML holds this exact line
+ */
+function holdsLine(authored: unknown, key: string, value: unknown): boolean {
+  return (
+    Helpers.isConfigBlock(authored) &&
+    Helpers.hasOwn(authored, key) &&
     deepEqual(authored[key], value)
   );
 }
@@ -233,7 +251,7 @@ function stripBlockDefaults(
     if (isSyntheticKey(key) && !owned && !held) continue;
 
     if (key === 'weather' && Helpers.isConfigBlock(value)) {
-      const kept = stripLayoutWeather(value, authored);
+      const kept = stripLayoutWeather(value, authored, sharedWeather(config, layout.view));
       if (kept !== undefined) result[key] = kept;
       continue;
     }
@@ -259,7 +277,9 @@ function stripBlockDefaults(
         result[key] = value;
         continue;
       }
-      const inherited = ViewConfig.inheritedViewValue(config, key, layout.view);
+      // A line for all of Agenda, or one for the card over a default of the layout's, comes first.
+      const line = LayoutLines.inheritedLine(asRaw(config), layout.view, key);
+      const inherited = line ? line.value : ViewConfig.inheritedViewValue(config, key, layout.view);
       const resolved = normalizeRootValue(key, value);
       const kept = held && (readsAsWritten(value, resolved) || readsInPixels(value, resolved));
       if (!kept && deepEqual(normalizeRootValue(key, inherited), resolved)) continue;
@@ -282,11 +302,11 @@ const COLUMN_BLOCK: StrippedBlock = {
   keepsDivergentOverrides: false,
   // Decided by asking the resolver: the floor's default is dynamic (one, or every day under
   // cramp, never more than `days_to_show`), and it parses, floors and clamps, so a line is
-  // redundant only where removing it resolves the same.
-  special: (config, key, value, held) => {
+  // redundant only where removing it resolves the same. A held one stays whatever it says: only an
+  // unwritten floor follows the toolbar, and one above the day count waits for more days.
+  special: (config, key, value, _held, authored) => {
     if (key !== 'min_days_to_show') return undefined;
-    const kept = held && readsAsWritten(value, ViewConfig.resolveMinDaysToShow(config));
-    return kept || !resolvesTheSameWithout(config, key);
+    return holdsLine(authored, key, value) || !resolvesTheSameWithout(config, key);
   },
 };
 
@@ -300,10 +320,7 @@ const TIME_GRID_BLOCK: StrippedBlock = {
   // The card validates the bounds as a pair. Keep a rejected authored value exactly as written
   // until its own field is edited, so the raw editor can show what made both bounds fall back.
   special: (_config, key, value, _held, authored) =>
-    (key === 'start_time' || key === 'end_time') &&
-    Helpers.isConfigBlock(authored) &&
-    Helpers.hasOwn(authored, key) &&
-    deepEqual(value, authored[key])
+    (key === 'start_time' || key === 'end_time') && holdsLine(authored, key, value)
       ? true
       : undefined,
 };
@@ -344,11 +361,13 @@ function resolvesTheSameWithout(config: Readonly<Types.Config>, key: string): bo
   delete without[key];
 
   return (
-    ViewConfig.resolveMinDaysToShow(config) ===
-    ViewConfig.resolveMinDaysToShow({
-      ...config,
-      column: without as Types.ColumnOverrides,
-    })
+    ViewConfig.resolveMinDaysToShow(LayoutLines.drawn(config)) ===
+    ViewConfig.resolveMinDaysToShow(
+      LayoutLines.drawn({
+        ...config,
+        column: without as Types.ColumnOverrides,
+      }),
+    )
   );
 }
 
@@ -422,7 +441,7 @@ export function stripListDefaults(
     if (ViewConfig.inheritsInView(key, value)) continue;
     if (isSyntheticKey(key) && !unchangedFromAuthored(authored, key, value)) continue;
     if (key === 'weather' && Helpers.isConfigBlock(value)) {
-      const kept = stripLayoutWeather(value, authored);
+      const kept = stripLayoutWeather(value, authored, sharedWeather(config, 'list'));
       if (kept !== undefined) result[key] = kept;
       continue;
     }
@@ -437,19 +456,41 @@ export function stripListDefaults(
  * A layout's own `weather:`, minimized against what a layout's weather starts from: every part's
  * shipped details, and the position `none`. A line the YAML holds unchanged is kept.
  *
+ * A forecast for all of Agenda gives way to one of a mode's own as a whole, so a mode's first line
+ * takes the rest of it along, and none of its lines is minimized: what it left out would be off.
+ *
  * @param weather - The block's `weather:`
  * @param authored - The block as the YAML holds it
+ * @param shared - The forecast all of Agenda has, if any
  * @returns What to store, or `undefined` for nothing
  */
 function stripLayoutWeather(
   weather: Readonly<Record<string, unknown>>,
   authored: unknown,
+  shared?: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> | undefined {
+  if (shared !== undefined && Object.keys(weather).length > 0) {
+    if (Helpers.isConfigBlock(authored) && Helpers.isConfigBlock(authored.weather)) return weather;
+    const whole = Config.mergeConfig(shared, weather);
+    return deepEqual(whole, shared) ? undefined : whole;
+  }
   return stripPresentationDefaults(
     weather,
     ViewConfig.LAYOUT_WEATHER_BASE as Record<string, unknown>,
     Helpers.isConfigBlock(authored) ? authored.weather : undefined,
   );
+}
+
+const asRaw = (config: Readonly<Types.Config>) =>
+  config as unknown as Readonly<Record<string, unknown>>;
+
+/** The forecast all of Agenda has, for a page of its. */
+function sharedWeather(
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
+): Record<string, unknown> | undefined {
+  const shared = LayoutLines.fromAgenda(asRaw(config), view, 'weather')?.value;
+  return Helpers.isConfigBlock(shared) ? shared : undefined;
 }
 
 /**
@@ -493,83 +534,23 @@ function pruneDeprecatedKeys(draft: Record<string, unknown>): void {
   });
 }
 
-const TARGET_BLOCK = ViewConfig.VIEW_BLOCKS.list;
-
-/**
- * Layouts added after the v5 format. A configuration without `config_version` was written before
- * they existed, so a default of theirs says nothing about what its root values were meant for, and
- * counting it would move a root value that a layout of that time still reads out of its reach.
- */
-const LATER_BLOCKS: ReadonlySet<unknown> = new Set([ViewConfig.VIEW_BLOCKS.month]);
-
-/**
- * Keys a v5 save moves out of the top level and into `list:`.
- *
- * Derived, never written out. Two groups, for two different reasons:
- *
- * 1. **List-only keys.** `VIEW_SCOPE` says no other view reads them, so the top level is
- *    making a claim ("this is shared") that the card itself contradicts. Relocating them
- *    corrects a factual error in the format and cannot change any view's rendering.
- * 2. **Divergent-default keys.** Every view that disagrees with the shipped card-level
- *    value does so because that value was written for list, back when list was the only
- *    view. Recording them as list's is what lets a later change treat a *root* value as
- *    genuinely shared instead of guessing whether it was meant for list.
- *
- * Group 2 narrows a key's scope, so it moves only after the user explicitly chooses
- * {@link ListMigrationMode} `keep-list`.
- *
- * @returns The two relocation groups
- */
-export function listRelocationKeys(): {
-  readonly listOnly: string[];
-  readonly divergent: string[];
-} {
-  const listOnly: string[] = [];
-  const divergent = new Set<string>();
-
-  for (const key of ViewConfig.LIST_OVERRIDE_KEYS) {
-    const scope = ViewConfig.VIEW_SCOPE[key];
-    if (scope && scope.size === 1 && scope.has('list')) listOnly.push(key);
-  }
-
-  for (const view of ViewConfig.VIEWS) {
-    const block = ViewConfig.viewBlockFor(view);
-    // Identity against the registry entry, never a comparison on the view's name. The
-    // target is *the block the migration writes into*, so a fourth view needs no edit
-    // here — and `tests/editor-schema.test.ts` forbids naming a view in this directory.
-    if (!block || block === TARGET_BLOCK || LATER_BLOCKS.has(block)) continue;
-    for (const key of Object.keys(block.defaultOverrides)) divergent.add(key);
-  }
-
-  return { listOnly, divergent: [...divergent].sort() };
-}
-
-/**
- * Authored divergent root keys whose pre-v5 meaning is ambiguous.
- *
- * @param authored - Raw configuration before defaults are merged
- * @returns Present root keys that another view gives a divergent default
- */
-export function ambiguousRootKeys(authored: Readonly<Record<string, unknown>>): string[] {
-  const { divergent } = listRelocationKeys();
-  return divergent.filter((key) => Helpers.hasOwn(authored, key));
-}
-
-export type ListMigrationMode = 'keep-list' | 'shared-root';
-
-export interface ListMigrationResult {
-  readonly config: Record<string, unknown>;
-  readonly movedRootKeys: ReadonlyArray<string>;
-}
+/** Options some layout has a default of its own for, over which a line for every layout counts. */
+const DIVERGENT_KEYS: ReadonlyArray<string> = [
+  ...new Set(
+    ViewConfig.VIEWS.flatMap((view) =>
+      Object.keys(ViewConfig.viewBlockFor(view)?.defaultOverrides ?? {}),
+    ),
+  ),
+].sort();
 
 function retainAuthoredSharedValues(
   stored: Record<string, unknown>,
   authored: Readonly<Record<string, unknown>>,
   authoredRootKeys: ReadonlySet<string>,
 ): void {
-  // These roots can differ from a view's defaults. Their presence preserves the user's
-  // choice on a later editor view switch, even when the value equals DEFAULT_CONFIG.
-  for (const key of listRelocationKeys().divergent) {
+  // These roots win over a layout's own default, so one says something even where it equals
+  // DEFAULT_CONFIG.
+  for (const key of DIVERGENT_KEYS) {
     const value = authored[key];
     if (authoredRootKeys.has(key) && value !== undefined && value !== null) stored[key] = value;
   }
@@ -606,81 +587,6 @@ function retainDayLineValues(
     if (own && value !== undefined && value !== null) stored[key] = value;
     else if (Helpers.hasOwn(brought, key) && deepEqual(value, brought[key])) delete stored[key];
   }
-}
-
-/**
- * Moves authored legacy root values into the `list:` block and stamps the v5 format.
- *
- * The authored shape is separate from the minimized stored shape so a root value equal to
- * `DEFAULT_CONFIG` remains visible to migration after normal serialization strips it.
- *
- * @param stored - Minimized configuration prepared for writing
- * @param authored - Raw configuration whose root presence records authorship
- * @param mode - Whether ambiguous divergent roots belong to List or remain shared
- * @returns A new stamped configuration and the root keys removed from it
- */
-export function migrateListConfig(
-  stored: Readonly<Record<string, unknown>>,
-  authored: Readonly<Record<string, unknown>>,
-  mode: ListMigrationMode,
-): ListMigrationResult {
-  const { listOnly, divergent } = listRelocationKeys();
-  const moving = mode === 'keep-list' ? [...listOnly, ...divergent] : listOnly;
-  const migrated = { ...stored };
-  retainAuthoredSharedValues(migrated, authored, new Set(Object.keys(authored)));
-
-  const block: Record<string, unknown> = Helpers.isConfigBlock(migrated.list)
-    ? { ...(migrated.list as Record<string, unknown>) }
-    : {};
-
-  const movedRootKeys: string[] = [];
-  for (const key of moving) {
-    if (!Helpers.hasOwn(authored, key)) continue;
-    // An existing block entry is the user's newer answer; the root value is the older one.
-    if (!Helpers.hasOwn(block, key)) block[key] = authored[key];
-    delete migrated[key];
-    movedRootKeys.push(key);
-  }
-
-  if (Object.keys(block).length > 0) migrated.list = block;
-  else delete migrated.list;
-  migrated.config_version = Config.CURRENT_CONFIG_VERSION;
-
-  return { config: migrated, movedRootKeys };
-}
-
-/**
- * The meaning the upgrade on opening gives a card's authored divergent roots: List's, as v5 wrote
- * them, where every layout the card can show (`reachableViews`) draws each of them the same either
- * way; otherwise shared with every layout. Shared keeps the roots where they are, so it never
- * changes a layout; List's takes a root away from a layout without a default of its own for it,
- * which Columns is for most of them.
- *
- * @param stored - Minimized configuration prepared for writing
- * @param authored - Raw configuration whose root presence records authorship
- * @returns The mode whose result looks the same in every layout the card can show
- */
-export function upgradeMode(
-  stored: Readonly<Record<string, unknown>>,
-  authored: Readonly<Record<string, unknown>>,
-): ListMigrationMode {
-  const merge = (config: Record<string, unknown>): Types.Config =>
-    ({ ...Config.DEFAULT_CONFIG, ...config }) as Types.Config;
-  const kept = migrateListConfig(stored, authored, 'keep-list');
-  const shared = merge(migrateListConfig(stored, authored, 'shared-root').config);
-  const listed = merge(kept.config);
-  const same = ViewConfig.reachableViews(shared).every((view) => {
-    const before = ViewConfig.resolveEffectiveConfig(shared, view) as unknown as Record<
-      string,
-      unknown
-    >;
-    const after = ViewConfig.resolveEffectiveConfig(listed, view) as unknown as Record<
-      string,
-      unknown
-    >;
-    return kept.movedRootKeys.every((key) => deepEqual(before[key], after[key]));
-  });
-  return same ? 'keep-list' : 'shared-root';
 }
 
 /**
@@ -818,79 +724,6 @@ export function storedViewBlocks(
       Helpers.isConfigBlock(stored[key]) ? [[key, stored[key] as Record<string, unknown>]] : [],
     ),
   );
-}
-
-function gridReconciliations(
-  config: Readonly<Types.Config>,
-  authoredRootKeys: ReadonlySet<string>,
-  resetKeys: ReadonlySet<string>,
-): Array<{ key: string; value: unknown; reconciled: boolean }> {
-  const block = Helpers.isConfigBlock(config.time_grid) ? config.time_grid : {};
-  return Object.entries(ViewConfig.TIME_GRID_DEFAULT_OVERRIDES).flatMap(([key, gridDefault]) => {
-    if (resetKeys.has(key) || Helpers.hasOwn(block, key)) return [];
-    const root = config[key as keyof Types.Config];
-    if (!authoredRootKeys.has(key) || root === undefined || root === null) return [];
-    const value = normalizeRootValue(key, root);
-    return [
-      {
-        key,
-        value,
-        reconciled: !deepEqual(value, normalizeRootValue(key, gridDefault)),
-      },
-    ];
-  });
-}
-
-/**
- * Names authored root values the editor will preserve instead of substituting Grid defaults.
- *
- * An existing Grid value wins without reconciliation. Missing and null root values
- * are unset; false and zero are authored values. Both comparison sides use the same coercion.
- *
- * @param config - Configuration before the editor switches the displayed view
- * @param authoredRootKeys - Root keys captured before defaults were merged, plus later root edits
- * @param resetKeys - Grid options reset in this editor session, unless reauthored in Shared
- * @returns The conflicting options to name in one editor notice
- */
-export function gridReconciliationKeys(
-  config: Readonly<Types.Config>,
-  authoredRootKeys: ReadonlySet<string>,
-  resetKeys: ReadonlySet<string> = new Set(),
-): ReadonlyArray<string> {
-  return gridReconciliations(config, authoredRootKeys, resetKeys)
-    .filter(({ reconciled }) => reconciled)
-    .map(({ key }) => key);
-}
-
-/**
- * Copies authored root choices on a Grid transition, without materializing view defaults.
- *
- * This is continuity across an explicit view change, not a renderer precedence rule.
- * Loading an already-Grid YAML card does not call it. The authored key set is editor-only:
- * merging DEFAULT_CONFIG first would make every default look like a user choice.
- * Existing block values are never pruned, even when they equal a Grid default.
- *
- * @param config - Configuration after the view changed
- * @param resetKeys - Grid options reset in this editor session, unless reauthored in Shared
- * @param authoredRootKeys - Authored root keys, never inferred from the merged configuration
- * @returns The reconciled configuration, or the original when no authored value needs copying
- */
-export function reconcileTimeGridValues(
-  config: Readonly<Types.Config>,
-  resetKeys: ReadonlySet<string> = new Set(),
-  authoredRootKeys: ReadonlySet<string> = new Set(),
-): Types.Config {
-  const changes = gridReconciliations(config, authoredRootKeys, resetKeys);
-  if (changes.length === 0) return config as Types.Config;
-  const block = Helpers.isConfigBlock(config.time_grid) ? config.time_grid : {};
-
-  return {
-    ...config,
-    time_grid: {
-      ...block,
-      ...Object.fromEntries(changes.map(({ key, value }) => [key, value])),
-    },
-  };
 }
 
 interface FormApplication {
@@ -1270,7 +1103,7 @@ const OVERLAY_DEFAULTED: ReadonlyArray<readonly [string, ...string[]]> = [['days
  * @returns The settings, by key
  */
 function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unknown> {
-  const target = fullSizeToolbarConfig(config.toolbar, config.overlay);
+  const target = fullSizeToolbarConfig(config);
   const form = toolbarFormBlock(target);
   // The Sidebar Button, on a card with lists: the target holds no lists, so its form has none.
   const lists = todosApply(config);
@@ -1439,8 +1272,8 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
 }
 
 /**
- * Strips redundant entries from the top-level `weather:` block written before v6, which a card
- * holds until its first write converts it (`weather-migration.ts`).
+ * Strips redundant entries from the top-level `weather:` block, which v8 has only as the defaults a
+ * merged configuration carries: a card written before v6 is converted as it opens.
  *
  * @param config - Merged configuration, defaults already applied
  * @param authored - The `weather:` block as the YAML holds it; an option it holds unchanged
@@ -1484,7 +1317,11 @@ function stripPresentationDefaults(
     if (value === undefined) continue;
 
     if ((WEATHER_GROUPS as readonly string[]).includes(key)) {
-      if (!Helpers.isConfigBlock(value)) continue;
+      // An emptied group draws its part without a detail, so it says something while it stands.
+      if (!Helpers.isConfigBlock(value)) {
+        if (holdsLine(authored, key, value)) result[key] = value;
+        continue;
+      }
 
       const groupDefaults = (defaults[key] ?? {}) as Record<string, unknown>;
       const authoredGroup = Helpers.isConfigBlock(authored) ? authored[key] : undefined;

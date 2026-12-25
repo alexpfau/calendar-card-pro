@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { pagesOf } from './helpers/editor-host';
 import { CURRENT_CONFIG_VERSION, pickerStarter } from '../src/config/config';
 import { migrate } from '../src/config/migrate';
 import * as Profiles from '../src/rendering/editor/profiles';
@@ -245,7 +246,7 @@ describe('buildQuickSetupConfig', () => {
       type: 'custom:calendar-card-pro',
       config_version: CURRENT_CONFIG_VERSION,
       title: 'Our Week',
-      view: 'grid',
+      view: 'time_grid',
       days_to_show: 7,
       event_gap: '4px',
       filter_duplicates: true,
@@ -276,22 +277,24 @@ describe('buildQuickSetupConfig', () => {
           calendars: [{ entity: 'calendar.leo', show_avatar: false }],
         },
       ],
-      list: {
-        days_to_show: 3,
-        event_background_opacity: 15,
-        lanes: true,
+      agenda: {
         lanes_fallback: 'list',
-        weather: { position: 'date' },
-      },
-      column: {
-        min_days_to_show: 3,
-        show_past_events: true,
-        past_event_opacity: 40,
-        event_background_opacity: 15,
-        lanes: true,
-        show_location: false,
-        event_spacing: '2px',
-        weather: { position: 'date' },
+        list: {
+          days_to_show: 3,
+          event_background_opacity: 15,
+          lanes: true,
+          weather: { position: 'date' },
+        },
+        day_cards: {
+          min_days_to_show: 3,
+          show_past_events: true,
+          past_event_opacity: 40,
+          event_background_opacity: 15,
+          lanes: true,
+          show_location: false,
+          event_spacing: '2px',
+          weather: { position: 'date' },
+        },
       },
       time_grid: {
         start_time: '07:00',
@@ -299,7 +302,7 @@ describe('buildQuickSetupConfig', () => {
         hour_height: '36px',
         weather: { position: 'date' },
       },
-      month: { event_gap: '4px', start: 'week', weeks: 4 },
+      month: { event_gap: '4px', mode: 'weeks', weeks: { count: 4 } },
       grid_options: { columns: 'full', rows: 'auto' },
       view_layout: { position: 'main' },
       card_mod: { style: 'ha-card { border: none; }' },
@@ -311,7 +314,8 @@ describe('buildQuickSetupConfig', () => {
     (id) => {
       const opening = opened({ entities: ['calendar.anna'] });
       const answers = initialAnswers(opening, id, ONE_WEATHER);
-      const built = Profiles.toNested(buildQuickSetupConfig(opening, answers));
+      // By page, as the stories are written.
+      const built = pagesOf(Profiles.toNested(buildQuickSetupConfig(opening, answers)))!;
       const shell = storyById(id).shell();
       // A story's event tap that opens details is the default, which the card leaves unwritten.
       const opensByDefault = (key: string, value: unknown) =>

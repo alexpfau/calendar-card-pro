@@ -15,7 +15,7 @@ import {
   goEntry,
   goPage,
   keysOf,
-  lastConfig,
+  lastPages as lastConfig,
   lineOf,
   mountEditor,
   openPageOf,

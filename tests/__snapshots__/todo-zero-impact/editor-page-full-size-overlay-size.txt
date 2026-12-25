@@ -3,7 +3,7 @@
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 77032 ad15c1db26eaef36
+      #adopted 76461 836c03b0f38ed695
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -166,7 +166,7 @@
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="field-form" data-hass="steady">
-                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"list","label":"List"},{"value":"column","label":"Columns"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"}]}},"titleKey":"overlay.view"}]}]
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"list","label":"List"},{"value":"column","label":"Day Cards"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"}]}},"titleKey":"overlay.view"}]}]
                   @data {"overlay":{"view":"grid"}}
                 #text "\n      "
                 #comment "?lit$#$"
@@ -254,7 +254,7 @@
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-actions_overlay_days_to_show" hidden="">
                 #comment "?lit$#$"
-                #text "In List, Columns and Grid. Where fewer fit, Columns and Grid show as many as fit."
+                #text "In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit."
               #text "\n            "
             #comment ""
             #comment ""
@@ -623,7 +623,7 @@
                       @indeterminate false
                     <span>
                       #comment "?lit$#$"
-                      #text "Columns"
+                      #text "Day Cards"
                     #comment "?lit$#$"
                     #text "\n          "
                   #comment ""
@@ -796,140 +796,6 @@
             #comment ""
             #text " "
             #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="heading.full_size_more">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Also Set for Full Size"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            <p class="hint">
-              #comment "?lit$#$"
-              #text "Set in YAML, under overlay. Remove one, and the card opened full size takes the card’s own again."
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment ""
-            <div class="audit-row" data-full-size="overlay.card_height">
-              #text "\n    "
-              <div class="audit-text">
-                #text "\n      "
-                <span class="audit-line">
-                  <span>
-                    #comment "?lit$#$"
-                    #text "Card Height"
-                  <span class="audit-value">
-                    #comment "?lit$#$"
-                    #text "400px (From YAML)"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="audit-meta">
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #text " "
-                  <span class="tag warning">
-                    #comment "?lit$#$"
-                    #text "Not in Use: full size fills the overlay"
-                #text "\n    "
-              #text "\n    "
-              #comment "?lit$#$"
-              <div class="field-line">
-                #text "\n    "
-                <div class="field-line-body">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <p class="field-note">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <button type="button" class="text-button line-button" data-focus="full-size:remove:overlay.card_height" aria-label="Remove Card Height">
-                      #text "\n    "
-                      #comment "?lit$#$"
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                        #text "\n    "
-                        <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z">
-                        #text "\n  "
-                      <span class="line-text">
-                        #comment "?lit$#$"
-                        #text "Remove"
-                      #text "\n  "
-                    #comment ""
-                  #text "\n    "
-                #text "\n  "
-              #text "\n  "
-            #comment ""
-            #comment ""
-            <div class="audit-row" data-full-size="overlay.time_grid.max_height">
-              #text "\n    "
-              <div class="audit-text">
-                #text "\n      "
-                <span class="audit-line">
-                  <span>
-                    #comment "?lit$#$"
-                    #text "Events Area Maximum Height in Grid"
-                  <span class="audit-value">
-                    #comment "?lit$#$"
-                    #text "600px"
-                #text "\n      "
-                #comment "?lit$#$"
-                <span class="audit-meta">
-                  #comment "?lit$#$"
-                  #comment "?lit$#$"
-                  #text " "
-                  <span class="tag warning">
-                    #comment "?lit$#$"
-                    #text "Not in Use: full size fills the overlay"
-                #text "\n    "
-              #text "\n    "
-              #comment "?lit$#$"
-              <div class="field-line">
-                #text "\n    "
-                <div class="field-line-body">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <p class="field-note">
-                    #comment "?lit$#$"
-                    #comment ""
-                    <button type="button" class="text-button line-button" data-focus="full-size:remove:overlay.time_grid.max_height" aria-label="Remove Events Area Maximum Height in Grid">
-                      #text "\n    "
-                      #comment "?lit$#$"
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                        #text "\n    "
-                        <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z">
-                        #text "\n  "
-                      <span class="line-text">
-                        #comment "?lit$#$"
-                        #text "Remove"
-                      #text "\n  "
-                    #comment ""
-                  #text "\n    "
-                #text "\n  "
-              #text "\n  "
-            #comment ""
             #text " "
             #comment "?lit$#$"
             #comment "?"

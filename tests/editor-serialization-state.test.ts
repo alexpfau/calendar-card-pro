@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { changeField, editLayout, mountEditor, openPanels, valueOf } from './helpers/editor-host';
+import {
+  changeField,
+  editLayout,
+  lastConfig,
+  mountEditor,
+  openPanels,
+  pagesOf,
+  valueOf,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
 
 async function mount(config: Record<string, unknown>) {
@@ -13,7 +21,7 @@ async function mount(config: Record<string, unknown>) {
   await openPanels(editor);
   const reports: Record<string, unknown>[] = [];
   editor.addEventListener('config-changed', (event) => {
-    reports.push(structuredClone((event as CustomEvent).detail.config));
+    reports.push(pagesOf((event as CustomEvent).detail.config)!);
   });
   return { editor, reports };
 }
@@ -41,7 +49,7 @@ describe.each(['list', 'column', 'grid', 'month'] as const)(
         else expect(saved).not.toHaveProperty(block);
 
         if (echo) {
-          editor.setConfig(saved);
+          editor.setConfig(lastConfig(editor));
           await editor.updateComplete;
         }
         await editLayout(editor, 'shared');
@@ -99,7 +107,7 @@ it('keeps incomplete scoped text through a save and an echo', async () => {
   await changeField(editor, 'events:show_description', true);
   expect(reports.slice(-1)[0]).toHaveProperty('time_grid.card_height', '400px');
   expect(valueOf(editor, 'layout:fixed_height')).toBe('');
-  editor.setConfig(reports.slice(-1)[0]!);
+  editor.setConfig(lastConfig(editor));
   await editor.updateComplete;
   expect(valueOf(editor, 'layout:fixed_height')).toBe('');
   // Over a second in a full local run; the limit is set for CI's slower runner under load

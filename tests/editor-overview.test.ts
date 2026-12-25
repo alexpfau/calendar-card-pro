@@ -18,7 +18,7 @@ import {
   goPage,
   helperOf,
   keysOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openPageOf,
   resultRows,
@@ -93,7 +93,7 @@ describe('Layouts and the preview', () => {
       }),
     ).toEqual([
       ['list', 'List', 'List Settings', 'List Days stacked, one per row'],
-      ['column', 'Columns', 'Columns Settings', 'Columns Days side by side'],
+      ['column', 'Day Cards', 'Day Cards Settings', 'Day Cards Days side by side'],
       ['grid', 'Grid', 'Grid Settings', 'Grid Days side by side on an hour axis'],
       ['month checked', 'Month', 'Month Settings', 'Month A whole month, a row per week'],
     ]);
@@ -206,13 +206,13 @@ describe('Layouts and the preview', () => {
     await press(editor, 'layout:list');
     expect([previewed(editor), line(editor)]).toEqual([
       'list',
-      'Preview shows List · The card opens in To-dos',
+      'Preview shows List · The card opens in To-do',
     ]);
     await press(editor, 'back-top');
     await press(editor, 'layout:grid');
     expect([previewed(editor), line(editor)]).toEqual([
       'grid',
-      'Preview shows Grid · The card opens in To-dos',
+      'Preview shows Grid · The card opens in To-do',
     ]);
     // On Stored Settings, a List line changed in place previews List; a calendar's does not.
     await press(editor, 'back-top');
@@ -221,7 +221,7 @@ describe('Layouts and the preview', () => {
       await press(editor, `more:audit:${path}`);
       await press(editor, `strip:audit:${path}:change`);
     };
-    await change('list.show_past_events');
+    await change('agenda.list.show_past_events');
     expect(previewed(editor)).toBe('list');
     // Anna's own color, however Stored Settings spells its path.
     const color = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-audit]')]
@@ -242,12 +242,14 @@ describe('Layouts and the preview', () => {
     expect(text($(editor, '.page-sub'))).toBe('Grid');
     // Moving by heading names the layout too.
     expect($(editor, '.page-title')!.getAttribute('aria-label')).toBe('Event Appearance, Grid');
-    expect(text($(editor, '.also-for'))).toBe('Also for: List · Columns · Month · Layout Defaults');
+    expect(text($(editor, '.also-for'))).toBe(
+      'Also for: List · Day Cards · Month · Layout Defaults',
+    );
     expect(text($(editor, '[data-focus="continue"]'))).toBe('Continue with Grid · Size & Spacing');
     expect(previewed(editor)).toBe('grid');
     expect(line(editor)).toBe('Preview shows Grid · The card opens in Month');
     await press(editor, 'also:column');
-    expect(text($(editor, '.page-sub'))).toBe('Columns');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
     expect(text($(editor, '.page-title'))).toBe('Event Appearance');
     // Columns is not offered by the switcher, so its preview draws none.
     expect((editor as unknown as Previewing)._previewedScope()?.config).toMatchObject({
@@ -257,7 +259,7 @@ describe('Layouts and the preview', () => {
     await press(editor, 'continue');
     expect(text($(editor, '.page-title'))).toBe('Size & Spacing');
     await press(editor, 'continue');
-    expect(text($(editor, '.page-sub'))).toBe('Columns');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
     expect(text($(editor, '.page-title'))).toBe('Weather');
     // Layout Defaults has no Weather to jump to.
     expect(text($(editor, '.also-for'))).toBe('Also for: List · Grid · Month');
@@ -292,7 +294,7 @@ describe('Layouts and the preview', () => {
     await searchFor(list, 'description color');
     const inactive = resultRows(list).find((row) => row.id === 'events:description_color')!;
     await chooseResult(list, inactive.key);
-    expect(text($(list, '.page-sub'))).toBe('List');
+    expect(text($(list, '.page-sub'))).toBe('Agenda · List');
     expect($(list, '.also-for')).not.toBeNull();
     // A calendar option only List offers, on a Grid card, which falls back to List on a narrow
     // screen: the calendar's page, which draws it.
@@ -847,7 +849,7 @@ describe('the starting layout', () => {
     });
     await changeField(editor, 'display:view', 'column');
     const notice = () => editor.shadowRoot!.querySelector('.layouts-offered')?.textContent?.trim();
-    expect(notice()).toBe('The layout switcher now offers List, Columns, and Grid.');
+    expect(notice()).toBe('The layout switcher now offers List, Day Cards, and Grid.');
     // Back to a layout it already offers: nothing new to say.
     await changeField(editor, 'display:view', 'grid');
     expect(notice()).toBeUndefined();

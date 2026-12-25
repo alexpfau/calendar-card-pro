@@ -72,8 +72,9 @@ import { type HaFormSchema, warmSchema } from './ha-form';
 import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
 import * as HiddenDetails from './hidden-details';
-import { History, type MigrationState, type Snapshot } from './history';
+import { History, type Snapshot } from './history';
 import * as LabelChoices from './label-choices';
+import * as LayoutLines from './layout-lines';
 import * as EditorLocalize from './localize';
 import * as Misplaced from './misplaced';
 import * as MoveCopy from './move-copy';
@@ -123,6 +124,7 @@ import {
   labelFamily,
   labelFamilyFor,
 } from './schemas/entity';
+import { layoutName } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_PATH,
@@ -184,7 +186,6 @@ import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
-import * as WeatherMigration from '../../config/weather-migration';
 import { resolveAvatar } from '../../rendering/avatar-shape';
 import { holdPicture, settlePictures } from '../../rendering/picture';
 import { avatarRingStyles, avatarStyles, initialsOf } from '../../todos/avatar';
@@ -576,11 +577,11 @@ function actionHelper(field: IndexedField, helper: string | undefined): unknown 
 const CREATE_ICON_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'icon', selector: { icon: {} } }];
 
 /**
- * The line a removal or an applied story leaves under its list ("Removed Ben · Undo"), or the
- * receipt the upgrade on opening leaves at the top of the overview.
+ * The line a removal or an applied story leaves under its list ("Removed Ben · Undo"), or what a
+ * card from before version 6 is told at the top of the overview.
  */
 interface StatusLine {
-  readonly kind: 'entry' | 'button' | 'rule' | 'story' | 'upgrade' | 'audit' | 'todo_list';
+  readonly kind: 'entry' | 'button' | 'rule' | 'story' | 'details' | 'audit' | 'todo_list';
   readonly text: string;
   /**
    * The removed calendar's place among the calendars, or the removed list's among the lists, where
@@ -589,22 +590,14 @@ interface StatusLine {
   readonly at: number;
   /** For a line reset on Stored Settings, its group's key, atop which the line stands. */
   readonly group?: string;
-  /** The upgrade's options, the editor before it, and whether they were shared since. */
-  readonly upgrade?: {
-    readonly keys: ReadonlyArray<string>;
-    readonly before: Snapshot;
-    readonly shared: boolean;
-    /** Whether the card looks as it did: so after the upgrade, and no longer once shared since. */
-    readonly same: boolean;
-    /** Whether the upgrade wrote anything, which Undo then takes back. */
-    readonly wrote: boolean;
-    /** The calendars that hide a field an event's details now show, by entry key. */
+  /** The calendars that hide a field an event's details show since version 6, by entry key. */
+  readonly details?: {
     readonly hidden: ReadonlyArray<{
       readonly key: number;
       readonly fields: ReadonlyArray<HiddenDetails.DetailField>;
     }>;
-    /** What converting the weather written before v6 did, where the upgrade converted it. */
-    readonly weather?: WeatherMigration.WeatherMigrationResult;
+    /** Whether one was made private from the line, which Undo then takes back. */
+    readonly wrote: boolean;
   };
 }
 
@@ -628,7 +621,8 @@ function isSwitchRow(field: IndexedField): boolean {
  * full size, the full-size card's own default, the card's, from All Layouts, or this layout's own
  * default; none at the default.
  */
-type ChipSource = 'set' | 'set-full-size' | 'full-size-default' | 'card' | 'source' | 'layout';
+type ChipSource =
+  'set' | 'set-full-size' | 'full-size-default' | 'card' | 'agenda' | 'source' | 'layout';
 
 /**
  * Where a chip's state comes from (`ChipSource`), from what `plan.ts` › `stateOf` found.
@@ -642,6 +636,8 @@ function chipSource(
   t: Shown.Translate,
 ): ChipSource | undefined {
   switch (state?.words?.kind) {
+    case 'from-agenda':
+      return 'agenda';
     case 'from-all-layouts':
       return 'source';
     case 'layout-default':
@@ -994,11 +990,8 @@ export class CalendarCardProEditor extends LitElement {
         this.requestUpdate();
       }
     }
-    // Written once attached, where Home Assistant hears it: `setConfig` comes while detached.
-    if (this._pendingUpgrade && this.hass && this.isConnected) {
-      this._pendingUpgrade = false;
-      this._upgradeOnOpen();
-    }
+    // Said once attached, where a screen reader hears it: `setConfig` comes while detached.
+    if (this._pendingDetails.length > 0 && this.hass && this.isConnected) this._tellDetails();
     this._syncPreview();
     this._greet();
     this._holdRegistry();
@@ -1178,13 +1171,12 @@ export class CalendarCardProEditor extends LitElement {
   /** The settings whose helper is shown behind its ⓘ, by added-set key. */
   @state() private _helpOpen: ReadonlySet<string> = new Set();
 
-  @state() private _gridReconciliation: ReadonlyArray<string> = [];
-
-  @state() private _migration: MigrationState = { kind: 'current' };
+  /** The version of a card that needs a newer editor, which draws and writes nothing for it. */
+  @state() private _future?: number;
   /** Whether Quick Setup's review lists every setting Apply replaces, not only the first few. */
   @state() private _reviewAll = false;
-  /** A card whose root options v5 split arrived, so the editor upgrades it once attached. */
-  private _pendingUpgrade = false;
+  /** What a card from before version 6 is to be told, once the editor is attached. */
+  private _pendingDetails: ReadonlyArray<HiddenDetails.HiddenDetails> = [];
   @state() private _quickSetup?: QuickSetupSession;
 
   /** Split This Calendar, while it is open on an entry's page. */
@@ -1346,9 +1338,6 @@ export class CalendarCardProEditor extends LitElement {
    */
   @state() private _adding?: AddProfile.Draft & { readonly avatarKind?: Profiles.AvatarKind };
 
-  /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
-  @state() private _profilesUpgrade = false;
-
   /**
    * The calendars whose `show_avatar: false` the profile upgrade wrote as the card opened
    * (`QuickSetup.upgradeAvatarCalendars`), less any whose `show_avatar` an edit has changed since.
@@ -1360,12 +1349,6 @@ export class CalendarCardProEditor extends LitElement {
     readonly raw: Readonly<Record<string, unknown>>;
     readonly working: Readonly<Record<string, unknown>>;
   };
-
-  /** What the upgrade left out because it drew nothing, which the upgrade line names. */
-  @state() private _profilesLeftOut: ReadonlyArray<{
-    readonly source: string;
-    readonly key: string;
-  }> = [];
 
   /**
    * The calendar the keyboard grab holds, and where (`reorder.ts`): session state, outside undo,
@@ -1743,8 +1726,6 @@ export class CalendarCardProEditor extends LitElement {
 
   private _lastDispatched?: Record<string, unknown>;
 
-  private _gridResetKeys = new Set<string>();
-
   /** The language Home Assistant's `Intl` polyfill was last asked for (`willUpdate`). */
   private _intlLanguage = '';
 
@@ -1887,24 +1868,17 @@ export class CalendarCardProEditor extends LitElement {
 
     if (!isEcho) {
       this._authoredRootKeys = new Set(Object.keys(rawConfig));
-      this._profilesUpgrade = opened.upgraded;
-      this._opened = { raw: structuredClone(incoming), working: structuredClone(rawConfig) };
-      this._profilesLeftOut = opened.leftOut;
     }
-    this._adopt(rawConfig, config);
+    this._adopt(rawConfig);
+    if (!isEcho) {
+      this._opened = { raw: structuredClone(incoming), working: structuredClone(this._rawConfig) };
+    }
     // After the adoption, which would otherwise read the change from the last card as an edit.
     if (!isEcho) {
-      this._upgradeAvatars = new Set(QuickSetup.upgradeAvatarCalendars(incoming, opened.upgraded));
+      this._upgradeAvatars = new Set(QuickSetup.upgradeAvatarCalendars(incoming));
     }
-    this._migration = this._migrationState(rawConfig);
-    if (!isEcho) {
-      this._pendingUpgrade =
-        this._migration.kind === 'ambiguous' ||
-        WeatherMigration.convertsDrawnWeather(rawConfig) ||
-        ((this._migration.kind === 'automatic' || this._migration.kind === 'stamp') &&
-          HiddenDetails.toldBefore(rawConfig) === false &&
-          HiddenDetails.hiddenDetails(rawConfig).length > 0);
-    }
+    this._future = opened.future;
+    if (!isEcho) this._pendingDetails = opened.hidden;
     if (!isEcho) {
       // A configuration the editor did not send ends what Undo could reach, and a grab or a drag
       // whose list it may have reordered.
@@ -1928,8 +1902,6 @@ export class CalendarCardProEditor extends LitElement {
       this._previousGridHour = undefined;
       this._entryNotice = undefined;
       this._pending = {};
-      this._gridReconciliation = [];
-      this._gridResetKeys.clear();
       // A profile's page open under an id the YAML does not write may now be another profile's:
       // the id follows a name or a place, which the change may have moved (A7).
       const route = this._nav.route;
@@ -1966,222 +1938,34 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Classifies the editor's migration path from the raw authored configuration.
-   *
-   * @param rawConfig - Configuration before defaults are merged
-   * @returns The state that gates or prepares editor writes
-   */
-  private _migrationState(rawConfig: Readonly<Record<string, unknown>>): MigrationState {
-    const version = Config.configVersionState(rawConfig);
-    if (version.kind === 'current') return { kind: 'current' };
-    if (version.kind === 'future') return version;
-    if (version.kind === 'invalid') return version;
-    if (version.version !== undefined && version.version >= Config.LAYERED_CONFIG_VERSION) {
-      return { kind: 'stamp' };
-    }
-
-    // Blocks only the layered format has: a card carrying one was written for it already.
-    const alreadyLayered =
-      version.version === undefined &&
-      (Helpers.isConfigBlock(rawConfig.list) ||
-        Helpers.isConfigBlock(rawConfig.time_grid) ||
-        Helpers.isConfigBlock(rawConfig.month));
-    if (alreadyLayered) return { kind: 'automatic' };
-
-    const keys = Value.ambiguousRootKeys(rawConfig);
-    const block = ViewConfig.viewBlockFor(this._viewForConfig(this._config!));
-    const ambiguous =
-      block === ViewConfig.VIEW_BLOCKS.list || block === ViewConfig.VIEW_BLOCKS.grid;
-    return ambiguous && keys.length > 0 ? { kind: 'ambiguous', keys } : { kind: 'automatic' };
-  }
-
-  /**
-   * Builds the migrated stored shape from the current local configuration.
-   *
-   * @param mode - Meaning selected for authored divergent root values
-   * @returns Stamped stored configuration and the roots removed from it
-   */
-  private _migrationResult(mode: Value.ListMigrationMode): Value.ListMigrationResult {
-    return Value.migrateListConfig(
-      Value.toStoredConfig(this._config!, this._authoredRootKeys, this._rawConfig),
-      this._rawConfig,
-      mode,
-    );
-  }
-
-  /**
-   * Makes a migration result the editor's local truth before Home Assistant echoes it.
-   *
-   * @param result - Stored migration result
-   */
-  private _adoptMigration(result: Value.ListMigrationResult): void {
-    for (const key of result.movedRootKeys) this._authoredRootKeys.delete(key);
-    this._adopt(result.config, result.config);
-    this._migration = { kind: 'current' };
-  }
-
-  /**
-   * Stamps a card saved in the layered format before the current version with the current one,
-   * and moves nothing else: its options already mean what they say.
-   */
-  private _adoptStamp(): void {
-    const stamped = {
-      ...Value.toStoredConfig(this._config!, this._authoredRootKeys, this._rawConfig),
-      config_version: Config.CURRENT_CONFIG_VERSION,
-    };
-    this._adopt(stamped, stamped);
-    this._migration = { kind: 'current' };
-  }
-
-  /**
-   * Accepts a write and prepares any pending migration: a card without layout blocks shares its
-   * root options, and one whose root options v5 split keeps them for List, as the upgrade on
-   * opening does (`_upgradeOnOpen`), here after an Undo of it.
+   * Whether the editor may write the card: not one that needs a newer version.
    *
    * @returns Whether configuration editing is allowed
    */
   private _prepareForWrite(): boolean {
-    const kind = this._migration.kind;
-    if (kind === 'future' || kind === 'invalid') {
-      Logger.debug('Ignoring an editor write while migration is blocked', kind);
-      return false;
-    }
-    if (kind === 'stamp') this._adoptStamp();
-    if (kind === 'automatic') this._adoptMigration(this._migrationResult('shared-root'));
-    if (kind === 'ambiguous') this._adoptMigration(this._migrationResult(this._upgradeMode()));
-    this._convertWeather();
-    return true;
+    if (this._future === undefined) return true;
+    Logger.debug('Ignoring an editor write to a card that needs a newer version', this._future);
+    return false;
   }
 
   /**
-   * What the upgrade does with the root options v5 split: keeps them List's, where every layout
-   * the card can show looks the same for it, or shares them with every layout, which changes none
-   * (`Value.upgradeMode`).
-   *
-   * @returns The migration mode
+   * Tells a card saved before version 6 which of its calendars hide a location or a description
+   * that an event's details show since, once the editor is attached. Nothing is written, so the
+   * card is told again until something is saved.
    */
-  private _upgradeMode(): Value.ListMigrationMode {
-    return Value.upgradeMode(
-      Value.toStoredConfig(this._config!, this._authoredRootKeys, this._rawConfig),
-      this._rawConfig ?? {},
-    );
-  }
-
-  /**
-   * Converts the weather written before v6 into weather per layout (`migrateWeatherFormat`) and
-   * makes the result the editor's local truth, where the YAML still holds a top-level `weather:`
-   * block. The editor writes weather per layout only, so every write starts from a converted card.
-   *
-   * @returns What converting did, or `undefined` where there was nothing to convert
-   */
-  private _convertWeather(): WeatherMigration.WeatherMigrationResult | undefined {
-    if (!Helpers.isConfigBlock(this._rawConfig?.weather)) return undefined;
-    const result = WeatherMigration.migrateWeatherFormat(
-      Value.toStoredConfig(this._config!, this._authoredRootKeys, this._rawConfig),
-    );
-    if (!result.converted) return undefined;
-    this._authoredRootKeys.delete('weather');
-    for (const key of Object.keys(result.config)) {
-      if (!Helpers.hasOwn(this._rawConfig!, key)) this._authoredRootKeys.add(key);
-    }
-    this._adopt(result.config, result.config);
-    return result;
-  }
-
-  /**
-   * Upgrades a card whose root options v5 split between List and every layout, once the editor
-   * is attached and Home Assistant listens: they stay List's, as they were written, so the card
-   * looks the same, in one undo step. The receipt says what was kept, offers to share them with
-   * every layout, and Undo; nothing moves focus, and the receipt is read out once. It also names
-   * each calendar whose hidden location or description an event's details now show; a card the
-   * v5 editor saved is stamped with the current version as it does, so it is told once.
-   */
-  private _upgradeOnOpen(): void {
-    const keys = this._migration.kind === 'ambiguous' ? this._migration.keys : [];
-    const weatherDrawn = WeatherMigration.convertsDrawnWeather(this._rawConfig ?? {});
-    const kind = this._migration.kind;
-    const legacy = kind === 'ambiguous' || kind === 'automatic' || kind === 'stamp';
-    const writes = keys.length > 0 || weatherDrawn;
-    // Taken before writing: the upgrade keeps every entry where it was, and so its key.
-    const entryKeys = this._entryKeysFor((this._config?.entities ?? []).length);
-    // A card saved at version 6 or later was told about hidden details already.
-    const hidden =
-      (writes || legacy) && !HiddenDetails.toldBefore(this._rawConfig ?? {})
-        ? HiddenDetails.hiddenDetails(this._rawConfig ?? {}).map(({ entry, fields }) => ({
-            key: entryKeys[entry],
-            fields,
-          }))
-        : [];
-    if (!writes && hidden.length === 0) return;
-    // A card the v5 editor saved has nothing else to upgrade: stamped as it opens, it is told once.
-    if (!writes && kind === 'stamp') {
-      this._adoptStamp();
-      this._send(this._rawConfig!);
-      // The stamp is no change of the user's to undo: an Undo back to the opening keeps it.
-      if (this._lastDispatched !== undefined) {
-        this._opened = {
-          raw: structuredClone(this._lastDispatched),
-          working: structuredClone(this._rawConfig!),
-        };
-      }
-    }
-    const before = this._snapshot();
+  private _tellDetails(): void {
+    const keys = this._entryKeysFor((this._config?.entities ?? []).length);
+    const hidden = this._pendingDetails.map(({ entry, fields }) => ({ key: keys[entry], fields }));
+    this._pendingDetails = [];
+    const details = { hidden, wrote: false };
+    this._status = { kind: 'details', text: '', at: 0, details };
     const ctx = this._ctx;
-    let weather: WeatherMigration.WeatherMigrationResult | undefined;
-    const mode = keys.length > 0 ? this._upgradeMode() : 'keep-list';
-    const wrote =
-      writes &&
-      this._commit(this._string(ctx, 'history.upgrade'), undefined, () => {
-        if (keys.length > 0) this._adoptMigration(this._migrationResult(mode));
-        else if (!this._prepareForWriteWithoutWeather()) return;
-        // A block that names no entity is left to the first write, with the list migration's.
-        if (weatherDrawn) weather = this._convertWeather();
-        // Options v3.0.0 removed stay for the notices page to move, until a change of the user's.
-        const kept = Deprecated.keepOld(this._rawConfig!, before.raw ?? {});
-        if (kept !== this._rawConfig) this._adopt(kept, kept);
-        this._send(this._rawConfig!);
-      });
-    if (keys.length === 0 && weather === undefined && hidden.length === 0) return;
-    const upgrade = {
-      keys,
-      before,
-      shared: mode === 'shared-root',
-      same: true,
-      wrote,
-      hidden,
-      weather,
-    };
-    this._status = { kind: 'upgrade', text: '', at: 0, upgrade };
-    this._say(this._upgradeSaid(ctx, upgrade));
-  }
-
-  /**
-   * What the upgrade receipt reads out: its title and every sentence in it.
-   *
-   * @param ctx - Schema context
-   * @param upgrade - The upgrade
-   * @returns The words
-   */
-  private _upgradeSaid(ctx: SchemaCtx, upgrade: NonNullable<StatusLine['upgrade']>): string {
-    return [
-      this._upgradeTitle(ctx, upgrade),
-      this._upgradeSentences(ctx, upgrade),
-      ...upgrade.hidden.map(({ key, fields }) => this._hiddenSentence(ctx, key, fields)),
-    ]
-      .filter((part) => part !== '')
-      .join(' ');
-  }
-
-  /**
-   * The receipt's title: "Upgraded." where the upgrade wrote, else "Event details changed." for
-   * a card it only has calendars to name for.
-   *
-   * @param ctx - Schema context
-   * @param upgrade - The upgrade
-   * @returns The title
-   */
-  private _upgradeTitle(ctx: SchemaCtx, upgrade: NonNullable<StatusLine['upgrade']>): string {
-    return this._string(ctx, upgrade.wrote ? 'upgrade.title' : 'upgrade.details_title');
+    this._say(
+      [
+        this._string(ctx, 'upgrade.details_title'),
+        ...hidden.map(({ key, fields }) => this._hiddenSentence(ctx, key, fields)),
+      ].join(' '),
+    );
   }
 
   /**
@@ -2203,15 +1987,15 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Makes a calendar the upgrade named private, as one undo step, and keeps the receipt with the
+   * Makes a calendar that line named private, as one undo step, and keeps the line with the
    * calendars still to answer: focus goes to the next one's button, else to Undo.
    *
    * @param key - The entry's key
    */
   private _makePrivate(key: number): void {
-    const upgrade = this._status?.kind === 'upgrade' ? this._status.upgrade : undefined;
+    const details = this._status?.kind === 'details' ? this._status.details : undefined;
     const entry = this._entryOf(key);
-    if (upgrade === undefined || entry === undefined) return;
+    if (details === undefined || entry === undefined) return;
     const ctx = this._ctx;
     const name = this._entryName(key);
     const done = this._commit(
@@ -2224,123 +2008,14 @@ export class CalendarCardProEditor extends LitElement {
       `entry:${key}`,
     );
     if (!done) return;
-    const hidden = upgrade.hidden.filter((line) => line.key !== key);
-    this._status = {
-      kind: 'upgrade',
-      text: '',
-      at: 0,
-      upgrade: { ...upgrade, wrote: true, hidden },
-    };
+    const hidden = details.hidden.filter((line) => line.key !== key);
+    this._status = { kind: 'details', text: '', at: 0, details: { wrote: true, hidden } };
     this._say(this._string(ctx, 'upgrade.made_private', { name }));
     this._focusSoon(
       hidden.length > 0
         ? [Focus.byFocusKey(`upgrade-private-${hidden[0].key}`)]
         : [Focus.byFocusKey('status-undo')],
     );
-  }
-
-  /**
-   * The list migration a write starts with (`_prepareForWrite`), without converting the weather,
-   * which the upgrade on opening does itself so it can say what it did.
-   *
-   * @returns Whether configuration editing is allowed
-   */
-  private _prepareForWriteWithoutWeather(): boolean {
-    const kind = this._migration.kind;
-    if (kind === 'future' || kind === 'invalid') return false;
-    if (kind === 'stamp') this._adoptStamp();
-    if (kind === 'automatic') this._adoptMigration(this._migrationResult('shared-root'));
-    return true;
-  }
-
-  /**
-   * Shares the options the upgrade kept for List with every layout, as one undo step from the
-   * List upgrade: written from the card as it was before the upgrade, exactly as choosing every
-   * layout always wrote it.
-   */
-  private _shareUpgraded = (): void => {
-    const upgrade = this._status?.upgrade;
-    if (upgrade === undefined || upgrade.shared) return;
-    const { before } = upgrade;
-    const ctx = this._ctx;
-    this._commit(this._string(ctx, 'history.upgrade_share'), undefined, () => {
-      this._adopt(before.raw, structuredClone(before.raw));
-      this._authoredRootKeys = new Set(before.authoredRootKeys);
-      this._migration = before.migration;
-      this._adoptMigration(this._migrationResult('shared-root'));
-      this._convertWeather();
-      this._send(this._rawConfig!);
-    });
-    const shared = { ...upgrade, shared: true, same: false, wrote: true };
-    this._showStatus(
-      { kind: 'upgrade', text: '', at: 0, upgrade: shared },
-      this._upgradeSaid(ctx, shared),
-    );
-  };
-
-  /**
-   * The upgrade receipt's sentences after its title: what it kept for List, and what it did with
-   * the weather written before v6.
-   *
-   * @param ctx - Schema context
-   * @param upgrade - The upgrade
-   * @returns The sentences
-   */
-  private _upgradeSentences(ctx: SchemaCtx, upgrade: NonNullable<StatusLine['upgrade']>): string {
-    const sentences: string[] = [];
-    if (upgrade.keys.length > 0) {
-      sentences.push(this._upgradeText(ctx, upgrade.keys, upgrade.shared));
-      // The List sentences say it themselves; shared on opening, the roots stayed where they were.
-      if (upgrade.shared && upgrade.same) sentences.push(this._string(ctx, 'upgrade.same'));
-    }
-    const weather = upgrade.weather;
-    if (weather !== undefined) {
-      const layouts = EditorLocalize.formatList(
-        ctx.language,
-        weather.filled.map((view) => this._string(ctx, `view.option.${view}.label`)),
-        'conjunction',
-      );
-      sentences.push(
-        // Only a block the card drew keeps what it showed; options beside `weather_entity` are
-        // new to the layouts they fill, and say nothing of Month, which keeps its own.
-        this._string(
-          ctx,
-          weather.drawn
-            ? 'upgrade.weather'
-            : weather.filled.length > 0
-              ? 'upgrade.weather_some'
-              : 'upgrade.weather_none',
-          { layouts },
-        ),
-      );
-      if (weather.dropped.length > 0) {
-        sentences.push(
-          this._string(ctx, 'upgrade.weather_dropped', {
-            lines: EditorLocalize.formatList(ctx.language, weather.dropped, 'conjunction'),
-          }),
-        );
-      }
-    }
-    return sentences.join(' ');
-  }
-
-  /**
-   * The upgrade receipt's sentences after its title: "Day Spacing and Event Font Size now apply
-   * to List, as before. The card looks the same."
-   *
-   * @param ctx - Schema context
-   * @param keys - The options the upgrade decided
-   * @param shared - Whether they were shared with every layout
-   * @returns The sentence
-   */
-  private _upgradeText(ctx: SchemaCtx, keys: ReadonlyArray<string>, shared: boolean): string {
-    const options = EditorLocalize.formatList(
-      ctx.language,
-      keys.map((key) => this._string(ctx, key)),
-      'conjunction',
-    );
-    const key = `upgrade.${shared ? 'shared' : 'list'}${keys.length === 1 ? '_one' : ''}`;
-    return this._string(ctx, key, { options });
   }
 
   /**
@@ -2353,11 +2028,8 @@ export class CalendarCardProEditor extends LitElement {
     return {
       raw: structuredClone(this._rawConfig),
       authoredRootKeys: [...this._authoredRootKeys],
-      gridResetKeys: [...this._gridResetKeys],
-      gridReconciliation: [...this._gridReconciliation],
       previousGridHour: this._previousGridHour,
       pending: { ...this._pending },
-      migration: this._migration,
       entryKeys: config ? [...this._entryKeysFor((config.entities ?? []).length)] : [],
       buttonKeys: config ? [...this._buttonKeysFor(Buttons.writtenButtons(config).length)] : [],
       todoListKeys: config ? [...this._todoListState().keys] : [],
@@ -2440,14 +2112,11 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _restore(snapshot: Snapshot): void {
     this._releaseSources();
-    this._adopt(snapshot.raw, structuredClone(snapshot.raw));
+    this._adopt(snapshot.raw);
     this._authoredRootKeys = new Set(snapshot.authoredRootKeys);
-    this._gridResetKeys = new Set(snapshot.gridResetKeys);
-    this._gridReconciliation = [...snapshot.gridReconciliation];
     this._previousGridHour = snapshot.previousGridHour;
     this._emptyGridHour = undefined;
     this._pending = { ...snapshot.pending };
-    this._migration = snapshot.migration;
     this._entryKeys = [...snapshot.entryKeys];
     this._buttonKeys = [...snapshot.buttonKeys];
     this._todoListKeys = [...(snapshot.todoListKeys ?? [])];
@@ -2588,7 +2257,7 @@ export class CalendarCardProEditor extends LitElement {
       return profile === undefined ? undefined : this._profileName(profile);
     }
     if (route.kind === 'sources') return this._string(this._ctx, 'profiles.all_sources');
-    if (route.kind === 'layout') return this._layoutTitle(route.layout, this._ctx);
+    if (route.kind === 'layout') return this._layoutPlace(route.layout, this._ctx);
     if (route.kind !== 'page') return undefined;
     const page = PAGES.find((each) => each.id === route.page);
     if (page === undefined) return undefined;
@@ -2733,8 +2402,7 @@ export class CalendarCardProEditor extends LitElement {
       ),
     );
     // Not over a version the editor cannot edit, where nothing a pick opens is drawn.
-    const blocked = this._migration.kind === 'future' || this._migration.kind === 'invalid';
-    return this._canPick && !blocked
+    return this._canPick && this._future === undefined
       ? html`${controls}${PickView.pickButton(
           this._string(ctx, 'pick.button'),
           this._pickingAt !== undefined,
@@ -3092,34 +2760,25 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The upgrade's receipt: what it kept, and where, with "Use Them for Every Layout" until they
-   * are shared, and Undo.
+   * What a card from before version 6 is told: each calendar that hides something an event's details
+   * show now, with Make It Private, and Undo once one was.
    *
    * @param ctx - Schema context
-   * @returns The receipt, or nothing
+   * @returns The line, or nothing
    */
-  private _renderUpgrade(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const upgrade = this._status?.kind === 'upgrade' ? this._status.upgrade : undefined;
-    if (upgrade === undefined) return nothing;
-    const { keys, shared } = upgrade;
-    return HistoryView.upgradeReceipt({
-      title: this._upgradeTitle(ctx, upgrade),
-      text: this._upgradeSentences(ctx, upgrade),
-      details: upgrade.hidden.map(({ key, fields }) => ({
+  private _renderDetails(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const details = this._status?.kind === 'details' ? this._status.details : undefined;
+    if (details === undefined) return nothing;
+    return HistoryView.detailsLine({
+      title: this._string(ctx, 'upgrade.details_title'),
+      details: details.hidden.map(({ key, fields }) => ({
         key,
         text: this._hiddenSentence(ctx, key, fields),
         label: this._string(ctx, 'upgrade.make_private'),
         onPress: () => this._makePrivate(key),
       })),
-      share:
-        shared || keys.length === 0
-          ? undefined
-          : {
-              label: this._string(ctx, keys.length === 1 ? 'upgrade.share_one' : 'upgrade.share'),
-              onPress: this._shareUpgraded,
-            },
       undoLabel: this._haWord(ctx, 'ui.common.undo', 'history.undo'),
-      onUndo: upgrade.wrote ? this._undo : undefined,
+      onUndo: details.wrote ? this._undo : undefined,
     });
   }
 
@@ -3396,18 +3055,27 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The path
    */
   private _yamlPath(field: IndexedField, ctx: SchemaCtx): string {
+    return LayoutLines.yamlLine(this._rawConfig, this._workingPath(field, ctx)).join('.');
+  }
+
+  /**
+   * The same in the editor's working form.
+   *
+   * @param field - The field
+   * @param ctx - Schema context
+   * @returns The path
+   */
+  private _workingPath(field: IndexedField, ctx: SchemaCtx): ReadonlyArray<string> {
     const keys = field.configKeys;
     const key = keys.includes(field.node.name) ? field.node.name : (keys[0] ?? field.node.name);
     const { scope } = parseFieldId(field.id);
     const workspace = ctx.workspace ?? ctx.view;
     if (scope !== 'calendar' && scope !== 'button' && field.dataPath.length > 0) {
-      return [...(Workspace.storedPath(field.dataPath, workspace) ?? field.dataPath), key].join(
-        '.',
-      );
+      return [...(Workspace.storedPath(field.dataPath, workspace) ?? field.dataPath), key];
     }
     const block =
       scope === 'calendar' || scope === 'button' ? undefined : Routing.destination(key, workspace);
-    return [...(block ? [block] : field.dataPath), key].join('.');
+    return [...(block ? [block] : field.dataPath), key];
   }
 
   /**
@@ -3539,7 +3207,7 @@ export class CalendarCardProEditor extends LitElement {
       const write = Chips.fullSizeEntriesKept(this._config!, setup, view);
       return write === undefined ? undefined : { write };
     }
-    const before = FullSize.fullSizeToolbarConfig(this._config!.toolbar, this._config!.overlay);
+    const before = FullSize.fullSizeToolbarConfig(this._config!);
     const layouts = Chips.layoutsKeptOnStart(before, before.view as Types.EffectiveView, view);
     return layouts === undefined ? undefined : { layouts };
   }
@@ -3653,19 +3321,7 @@ export class CalendarCardProEditor extends LitElement {
         if (Object.prototype.hasOwnProperty.call(applied.config, key))
           this._authoredRootKeys.add(key);
         else this._authoredRootKeys.delete(key);
-        // A later meaningful Shared edit supersedes this key's earlier Grid reset.
-        this._gridResetKeys.delete(key);
       }
-    }
-    if (previousConfig.view !== applied.config.view) {
-      this._gridReconciliation =
-        applied.config.view === 'grid'
-          ? Value.gridReconciliationKeys(
-              previousConfig,
-              this._authoredRootKeys,
-              this._gridResetKeys,
-            )
-          : [];
     }
     this._config = applied.config;
     this._pending = applied.pending;
@@ -3902,7 +3558,6 @@ export class CalendarCardProEditor extends LitElement {
       config,
       pending: this._pending,
       authoredRootKeys: this._authoredRootKeys,
-      gridResetKeys: this._gridResetKeys,
       entryKeys: this._entryKeysFor((config.entities ?? []).length),
       buttonKeys: this._buttonKeysFor(Buttons.writtenButtons(config).length),
       todoListKeys: this._todoListState().keys,
@@ -3958,13 +3613,13 @@ export class CalendarCardProEditor extends LitElement {
    * default under it, its calendars always a list.
    *
    * @param raw - The YAML
-   * @param merged - What the defaults are spread under; the copy of the YAML where omitted
    */
-  private _adopt(raw: object, merged?: object): void {
+  private _adopt(raw: object): void {
     // Every write, Undo and Redo included, comes through here: none may leave a line the user set
     // read as the upgrade's.
     this._forgetEditedAvatars(this._rawConfig, raw as Record<string, unknown>);
-    this._rawConfig = structuredClone(raw) as Record<string, unknown>;
+    // Read again as opening the YAML would, so each page's lines are the ones that decide there.
+    this._rawConfig = LayoutLines.settled(structuredClone(raw) as Record<string, unknown>);
     // What `todo_lists` holds while the card has no list is what the last list's removal puts back.
     this._listsBefore = TodoList.listsBefore(this._rawConfig) ?? this._listsBefore;
     // A form of Calendar Filter's the YAML names is one named this session, for its chip: the
@@ -3982,12 +3637,15 @@ export class CalendarCardProEditor extends LitElement {
     }
     this._config = {
       ...Config.DEFAULT_CONFIG,
-      ...((merged ?? this._rawConfig) as Types.Config),
+      ...(this._rawConfig as unknown as Types.Config),
     };
     if (!Array.isArray(this._config.entities)) this._config.entities = [];
     // What the day line brings where nothing is written, shown as the card draws it; writing
     // leaves it unwritten again (`Value.toStoredConfig`).
-    Object.assign(this._config, DayLine.rootDefaults(this._rawConfig, this._config));
+    Object.assign(
+      this._config,
+      DayLine.rootDefaults(LayoutLines.drawn(this._rawConfig), this._config),
+    );
   }
 
   /**
@@ -5433,27 +5091,33 @@ export class CalendarCardProEditor extends LitElement {
           owner.kind === 'entry' || owner.kind === 'todo_list'
             ? data.entry?.[parseFieldId(field.id).name]
             : Routing.atPath(
-                each.source === 'here'
+                each.source !== 'all-layouts'
                   ? data.card
                   : Routing.workspaceFormData(this._config!, 'shared', this._pending),
                 field.dataPath,
                 field.node.name,
               ),
         );
-        const top = each.source === 'all-layouts';
+        const top = each.source !== 'here';
         // A value stored blank has no words to put in brackets.
-        const blank = value.trim() === '';
-        const template = top
-          ? blank
-            ? t('inactive.line_top_bare')
-            : t('inactive.line_top')
-          : blank
-            ? t('inactive.line_bare')
-            : t('inactive.line');
+        const bare = value.trim() === '';
+        const template =
+          each.source === 'here'
+            ? bare
+              ? t('inactive.line_bare')
+              : t('inactive.line')
+            : each.source === 'agenda'
+              ? bare
+                ? t('inactive.line_agenda_bare')
+                : t('inactive.line_agenda')
+              : bare
+                ? t('inactive.line_top_bare')
+                : t('inactive.line_top');
         return [
           {
             text: interpolate(template, { label, value }),
-            // A value from Layout Defaults is reset on its page; a reset here cannot reach it, so
+            // A value from Layout Defaults is reset on its page, one from all of Agenda on Stored
+            // Settings; a reset here cannot reach either, so
             // the line carries no button and is itself where a search lands.
             focus: top ? `inactive:${field.id}` : undefined,
             button: top
@@ -6251,8 +5915,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Applies a reset to everything the editor holds about the configuration, together, and
-   * reports it: the YAML, the authored root keys, the Grid reset keys and the held text, as
-   * `reset.ts` hands them back, and the added set without what the reset retires.
+   * reports it: the YAML, the authored root keys and the held text, as `reset.ts` hands them back, and the added set without what the reset retires.
    *
    * @param target - What to reset, or several targets reset together
    * @param retire - Added-set keys to retire besides the reset's own
@@ -6271,7 +5934,6 @@ export class CalendarCardProEditor extends LitElement {
     }
     this._pending = { ...state.pending };
     this._authoredRootKeys = new Set(state.authoredRootKeys);
-    this._gridResetKeys = new Set(state.gridResetKeys);
     // A reset value is read from the YAML again, not from Custom or the text held for it.
     this._colorDrafts = new Map();
     const gone = new Set([...clearAdded, ...retire]);
@@ -6403,7 +6065,7 @@ export class CalendarCardProEditor extends LitElement {
       links.after === WEATHER_ENTITY && (typeof entity !== 'string' || entity === '')
         ? WEATHER_ENTITY
         : links.to;
-    const reachable = ViewConfig.reachableViews(this._config!);
+    const reachable = ViewConfig.reachableViews(LayoutLines.drawn(this._config!));
     const views = ViewConfig.VIEWS.filter(
       (view) => reachable.includes(view) && universeIndex('en', view).fields.has(links.to),
     );
@@ -7212,7 +6874,6 @@ export class CalendarCardProEditor extends LitElement {
           ? nothing
           : html`<p class="hint layouts-offered">${this._layoutsNotice}</p>`
       }
-      ${this._renderGridReconciliation(ctx)}
     </section>`;
   }
 
@@ -7343,21 +7004,26 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _fullSizeLineWords(
     line: Pick<Audit.AuditLine, 'text' | 'value'>,
-    by: { readonly field?: FieldId; readonly view?: Types.EffectiveView },
+    by: { readonly field?: FieldId; readonly view?: Types.EffectiveView | 'agenda' },
     ctx: SchemaCtx,
   ): { label: string; value: string } {
     const t = this._t(ctx);
     const field =
       by.field === undefined
         ? undefined
-        : (universeIndex(ctx.language, by.view ?? 'shared').fields.get(by.field) ??
-          Audit.anyField(by.field, ctx.language));
+        : (universeIndex(
+            ctx.language,
+            by.view === undefined || by.view === 'agenda' ? 'shared' : by.view,
+          ).fields.get(by.field) ?? Audit.anyField(by.field, ctx.language));
     const own = line.text.slice(`${FullSize.FULL_SIZE_KEY}.`.length);
     const name = field === undefined ? own : fieldLabel(field, ctx.language);
     const label =
       by.view === undefined || field === undefined
         ? name
-        : t('audit.in_layout', { label: name, layout: this._layoutName(ctx)(by.view) });
+        : t('audit.in_layout', {
+            label: name,
+            layout: t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
+          });
     const value =
       field === undefined
         ? Audit.plainValue(line.value)
@@ -7586,7 +7252,7 @@ export class CalendarCardProEditor extends LitElement {
   private _renderOverview(ctx: SchemaCtx, chassis: Subforms.ChassisSchemas): TemplateResult {
     const t = this._t(ctx);
     const { present } = this._drawing!;
-    const head = html`${this._renderLanguageFailed(ctx)} ${this._renderUpgrade(ctx)}
+    const head = html`${this._renderLanguageFailed(ctx)} ${this._renderDetails(ctx)}
     ${this._renderNoticesRow(ctx)}
     ${
       this._banner
@@ -7673,7 +7339,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A layout's name: List, Columns, Grid, Month, or Layout Defaults.
+   * A layout's name in a sentence: List, Day Cards, Grid, Month, or Layout Defaults.
    *
    * @param workspace - The layout, `shared` for Layout Defaults
    * @param ctx - Schema context
@@ -7683,6 +7349,19 @@ export class CalendarCardProEditor extends LitElement {
     return workspace === 'shared'
       ? this._string(ctx, 'layouts.defaults')
       : this._string(ctx, `view.option.${workspace}.label`);
+  }
+
+  /**
+   * The same where the name stands on its own: "Agenda · List" (`schemas/layout.ts` › `layoutName`).
+   *
+   * @param workspace - The layout, `shared` for Layout Defaults
+   * @param ctx - Schema context
+   * @returns The name
+   */
+  private _layoutPlace(workspace: Workspace.EditorWorkspace, ctx: SchemaCtx): string {
+    return workspace === 'shared'
+      ? this._layoutTitle(workspace, ctx)
+      : layoutName(ctx.language, workspace);
   }
 
   /**
@@ -8528,6 +8207,7 @@ export class CalendarCardProEditor extends LitElement {
       'set-full-size',
       'full-size-default',
       'card',
+      'agenda',
       'source',
       'layout',
     ];
@@ -8546,6 +8226,8 @@ export class CalendarCardProEditor extends LitElement {
             return { kind: 'source', text: pair('state.full_size_default', names) };
           case 'card':
             return { kind: 'source', text: pair('state.from_card', names) };
+          case 'agenda':
+            return { kind: 'source', text: pair('state.from_agenda', names) };
           case 'source':
             return { kind: 'source', text: pair('state.from_all_layouts', names) };
           case 'layout':
@@ -8931,9 +8613,7 @@ export class CalendarCardProEditor extends LitElement {
     const value = Routing.atPath(all, field.dataPath, field.node.name);
     const offered: ReadonlyArray<unknown> = Array.isArray(value) ? value : [];
     const fullSize = Chips.isFullSizeToolbarField(id);
-    const target = fullSize
-      ? FullSize.fullSizeToolbarConfig(this._config!.toolbar, this._config!.overlay)
-      : this._config!;
+    const target = fullSize ? FullSize.fullSizeToolbarConfig(this._config!) : this._config!;
     const starting = fullSize
       ? (target.view as Types.EffectiveView)
       : this._viewForConfig(this._config!);
@@ -8998,7 +8678,7 @@ export class CalendarCardProEditor extends LitElement {
       ? Chips.fullSizeSwitcher(config, setup)
       : Chips.cardSwitcher(config, setup);
     const toolbar = Config.resolveToolbar(
-      fullSize ? FullSize.fullSizeToolbarConfig(config.toolbar, config.overlay) : config,
+      fullSize ? FullSize.fullSizeToolbarConfig(config) : config,
     );
     const name = fieldLabel(field, ctx.language);
     const choices = Chips.entryChips(state).map((chip): ChipsView.QualifierChoice => ({
@@ -9073,7 +8753,7 @@ export class CalendarCardProEditor extends LitElement {
       ? t('overview.full_size')
       : whole
         ? t('overview.whole_card')
-        : this._layoutTitle(scope, ctx);
+        : this._layoutPlace(scope, ctx);
     const lead = fullSize
       ? nothing
       : whole
@@ -9097,7 +8777,7 @@ export class CalendarCardProEditor extends LitElement {
           ? nothing
           : PageView.continueRow(
               t('layouts.continue_with'),
-              `${this._layoutTitle(next.scope, ctx)} · ${this._pageTitle(next.page, ctx)}`,
+              `${this._layoutPlace(next.scope, ctx)} · ${this._pageTitle(next.page, ctx)}`,
               () =>
                 this._open(
                   { kind: 'page', page: next.page.id, scope: next.scope },
@@ -9175,7 +8855,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderLayoutPage(layout: Workspace.EditorWorkspace, ctx: SchemaCtx): TemplateResult {
     const t = this._t(ctx);
-    const title = this._layoutTitle(layout, ctx);
+    const title = this._layoutPlace(layout, ctx);
     const rows = topicsFor(layout).map((page) =>
       Overview.navRow(
         {
@@ -10169,8 +9849,8 @@ export class CalendarCardProEditor extends LitElement {
           )}
         </div>
         <p class="hint profiles-hint">${this._string(ctx, 'profiles.hint')}</p>
-        ${this._renderStatusLines(ctx, kinds)} ${this._renderStartedWith(ctx)}
-        ${this._renderProfilesUpgrade(ctx)} ${body} ${this._renderGrabStatus(ctx, 'profile')}
+        ${this._renderStatusLines(ctx, kinds)} ${this._renderStartedWith(ctx)} ${body}
+        ${this._renderGrabStatus(ctx, 'profile')}
         ${
           rows.length === 0
             ? nothing
@@ -10190,44 +9870,6 @@ export class CalendarCardProEditor extends LitElement {
       </section>
       ${lists ? this._renderListHints(ctx) : (this._renderListNotices(ctx) ?? nothing)}
       ${this._renderAddDialog(ctx)}`;
-  }
-
-  /**
-   * The line an upgraded card shows while the editor is open on it (DESIGN §8): it was read from
-   * an older format, and Save writes the new one. A link explains what changed; there is nothing
-   * to undo, since nothing about the card changes.
-   *
-   * @param ctx - Schema context
-   * @returns The line, or nothing
-   */
-  private _renderProfilesUpgrade(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    if (!this._profilesUpgrade) return nothing;
-    return html`<p class="profiles-upgrade" data-profiles-upgrade>
-        ${icon(mdiInformationOutline)}
-        <span>${this._string(ctx, 'profiles.upgrade')}</span>
-        <a
-          class="docs-link"
-          href=${docsUrl('older_configurations')}
-          target="_blank"
-          rel="noopener noreferrer"
-          >${this._string(ctx, 'profiles.upgrade.link')}</a
-        >
-      </p>
-      ${
-        this._profilesLeftOut.length === 0
-          ? nothing
-          : html`<p class="profiles-upgrade profiles-left-out" data-profiles-left-out>
-              <span
-                >${this._string(ctx, 'profiles.upgrade.left_out', {
-                  items: EditorLocalize.formatList(
-                    ctx.language,
-                    this._profilesLeftOut.map(({ source, key }) => `${key}: ${source}`),
-                    'conjunction',
-                  ),
-                })}</span
-              >
-            </p>`
-      }`;
   }
 
   /**
@@ -14229,7 +13871,7 @@ export class CalendarCardProEditor extends LitElement {
   private _renderSwitcherHint(ctx: SchemaCtx, where: 'overview' | 'page'): unknown {
     const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
     if (setup.kind !== 'mixed') return nothing;
-    if (viewFullSizeOnly(this._config!)) return this._renderFullSizeOnlyHint(ctx, where, setup);
+    if (viewFullSizeOnly(this._config!)) return this._renderFullSizeOnlyHint(ctx, where);
     if (setup.reachable) return nothing;
     return CalendarView.hintLine(
       this._string(ctx, 'hint.todos_not_in_switcher'),
@@ -14274,20 +13916,13 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Under `todos.view_in: full_size`, the hint saying the To-dos view is offered nowhere after all
-   * (backlog item 608): nothing on the card opens it full size, with the settings that would, or
-   * the full-size card's own switcher writes a list leaving To-dos out, with Add To-dos to Full-Size
-   * Switcher, which appends it in one undo step. Nothing while full size offers it.
+   * (backlog item 608): nothing on the card opens it full size, with the settings that would.
    *
    * @param ctx - Schema context
    * @param where - Where it is drawn, which names its buttons' focus keys
-   * @param setup - The card's to-do setup
    * @returns The hint, or nothing
    */
-  private _renderFullSizeOnlyHint(
-    ctx: SchemaCtx,
-    where: 'overview' | 'page',
-    setup: TodoSetup,
-  ): unknown {
+  private _renderFullSizeOnlyHint(ctx: SchemaCtx, where: 'overview' | 'page'): unknown {
     const config = this._config!;
     if (!QuickSetup.opensFullSize(this._rawConfig)) {
       // The settings that open it: the card's tap, and the toolbar's button while it is shown.
@@ -14313,37 +13948,11 @@ export class CalendarCardProEditor extends LitElement {
         'full-size-unopened',
       );
     }
-    const state = Chips.fullSizeSwitcher(config, setup);
-    if (state.todos || state.written === undefined) return nothing;
-    const written = state.written;
-    return CalendarView.hintLine(
-      this._string(ctx, 'hint.todos_not_in_full_size_switcher'),
-      false,
-      [
-        {
-          label: this._string(ctx, 'hint.add_todos_to_full_size_switcher'),
-          focus: `add-todos-to-full-size-switcher:${where}`,
-          onPress: () => {
-            this._hintAction(
-              `add-todos-to-full-size-switcher:${where}`,
-              () =>
-                this._commit(
-                  this._string(ctx, 'hint.add_todos_to_full_size_switcher'),
-                  undefined,
-                  () =>
-                    this._writeYaml((raw) =>
-                      TodoYaml.withSwitcher(raw, { list: [...written, 'todos'] }, true),
-                    ),
-                ),
-              () => this._hintPlace(where),
-            );
-            this._say(this._string(ctx, 'hint.todos_added_to_full_size_switcher'));
-          },
-        },
-      ],
-      'not-in-full-size-switcher',
-    );
+    // Offered On reads Full Size Only just where the full-size switcher offers To-do, so with
+    // something opening it there is nothing left to say.
+    return nothing;
   }
+
   /**
    * Moves a `todo.*` id listed among the calendars to To-do Lists, as one undo step: its calendar
    * entries leave `entities`, and the list joins `todo_lists`, the first one with the switcher's
@@ -14540,7 +14149,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The line, and whether it warns
    */
   private _duplicateNotice(ctx: SchemaCtx): { text: string; warning: boolean } {
-    const config = this._config!;
+    const config = LayoutLines.drawn(this._config!);
     const twice = ViewConfig.reachableViews(config).filter(
       (view) => !ViewConfig.resolveViewOption(config, 'filter_duplicates', view),
     );
@@ -17364,22 +16973,13 @@ export class CalendarCardProEditor extends LitElement {
           : this._string(ctx, 'state.loading');
       return html`<p class="loading" role="status">${loading}</p>`;
     }
-    if (this._migration.kind === 'future') {
+    if (this._future !== undefined) {
       return this._renderMigrationBlock(
         ctx,
         'config_migration.future_title',
         this._string(ctx, 'config_migration.future_message', {
           current: Config.CURRENT_CONFIG_VERSION,
-          version: this._migration.version,
-        }),
-      );
-    }
-    if (this._migration.kind === 'invalid') {
-      return this._renderMigrationBlock(
-        ctx,
-        'config_migration.invalid_title',
-        this._string(ctx, 'config_migration.invalid_message', {
-          value: String(this._migration.value),
+          version: this._future,
         }),
       );
     }
@@ -17502,40 +17102,6 @@ export class CalendarCardProEditor extends LitElement {
           <strong>${this._string(ctx, titleKey)}</strong>
           <div>${message}</div>
         </div>
-      </div>
-    `;
-  }
-
-  /**
-   * Reports the options kept across the explicit switch to Grid, once per transition.
-   *
-   * @param ctx - Current editor context
-   * @returns One dismissible notice, or nothing when no authored value conflicted
-   */
-  private _renderGridReconciliation(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    if (this._gridReconciliation.length === 0) return nothing;
-    const options = this._gridReconciliation.map((key) => this._string(ctx, key)).join(', ');
-    return html`
-      <div class="grid-reconciliation" data-grid-reconciliation role="status">
-        <strong>${this._string(ctx, 'grid_reconciliation.title')}</strong>
-        <div>${this._string(ctx, 'grid_reconciliation.message', { options })}</div>
-        <button
-          type="button"
-          class="text-button"
-          data-focus="grid-keeps"
-          @click=${() => this._open({ kind: 'audit', group: 'grid' }, 'grid-keeps', 'push', 'audit:grid')}
-        >
-          ${this._string(ctx, 'grid_reconciliation.see')}
-        </button>
-        <button
-          type="button"
-          class="text-button"
-          @click=${() => {
-            this._gridReconciliation = [];
-          }}
-        >
-          ${this._string(ctx, 'grid_reconciliation.dismiss')}
-        </button>
       </div>
     `;
   }
@@ -17764,7 +17330,10 @@ export class CalendarCardProEditor extends LitElement {
       EditorLocalize.formatList(ctx.language, items, 'conjunction');
     const none = t('quick_setup.review.none');
     const built = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
-    const merged = { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config;
+    const merged = LayoutLines.drawn({
+      ...Config.DEFAULT_CONFIG,
+      ...built,
+    } as unknown as Types.Config);
     const view = this._viewForConfig(merged);
     const colored = QuickSetup.storyColors(session.opening, answers).map(({ calendar, color }) => ({
       name: name(calendar),
@@ -18133,12 +17702,9 @@ export class CalendarCardProEditor extends LitElement {
     this._banner = false;
     // Quick Setup keeps every block of each calendar it keeps, in order, as the picker does.
     this._carryEntryKeys(Array.isArray(stored.entities) ? stored.entities : []);
-    this._adopt(stored, stored);
+    this._adopt(stored);
     this._authoredRootKeys = new Set(Object.keys(stored));
-    this._migration = { kind: 'current' };
     this._pending = {};
-    this._gridReconciliation = [];
-    this._gridResetKeys.clear();
 
     this._lastDispatched = nested;
     this._dispatchConfig(this._lastDispatched);
@@ -18177,7 +17743,9 @@ export class CalendarCardProEditor extends LitElement {
           ${findings.map(
             (finding) => html`
               <li data-misplaced=${Misplaced.pathOf(finding)}>
-                <code>${Misplaced.pathOf(finding)}</code>
+                <code
+                  >${LayoutLines.yamlLine(raw, Misplaced.pathOf(finding).split('.')).join('.')}</code
+                >
                 <span
                   >${interpolate(this._string(ctx, `misplaced.${finding.kind.replace('-', '_')}`), {
                     places: places(finding.to),
@@ -18438,15 +18006,19 @@ export class CalendarCardProEditor extends LitElement {
             ? t('state.whole_card')
             : group.kind === 'kept'
               ? t('audit.kept')
-              : where,
+              : group.kind === 'agenda'
+                ? t('layouts.agenda')
+                : where,
         note:
           group.kind === 'whole'
             ? t('audit.whole_note')
             : group.kind === 'card'
               ? t('audit.all_layouts_note')
-              : group.kind === 'kept'
-                ? t('audit.kept_note')
-                : undefined,
+              : group.kind === 'agenda'
+                ? t('audit.agenda_note')
+                : group.kind === 'kept'
+                  ? t('audit.kept_note')
+                  : undefined,
         action:
           group.kind === 'layout'
             ? {
@@ -18559,7 +18131,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A group's `data-heading` key, which a reset's line and See What Grid Keeps find it by.
+   * A group's `data-heading` key, which a reset's line finds it by.
    *
    * @param group - The group
    * @returns Its key
@@ -18755,7 +18327,13 @@ export class CalendarCardProEditor extends LitElement {
       AuditView.auditRow({
         path: line.text,
         // A profile's own setting by its name on the profile's page (backlog item 821).
-        label: group.kind === 'profile' ? (this._profileLineLabel(ctx, key) ?? key) : key,
+        // A line of a block no page shows says which.
+        label:
+          group.kind === 'profile'
+            ? (this._profileLineLabel(ctx, key) ?? key)
+            : line.path.includes(LayoutLines.HELD)
+              ? line.text
+              : line.text.slice(line.text.lastIndexOf('.') + 1),
         value: Audit.plainValue(line.value),
         yaml,
         tags: Audit.HA_LAYOUT_KEYS.has(key) ? [t('audit.ha_own')] : [],
@@ -18771,7 +18349,9 @@ export class CalendarCardProEditor extends LitElement {
       const label = this._string(ctx, key === 'view' ? 'view' : 'toolbar.buttons.heading');
       const value =
         key === 'view'
-          ? layout(line.value as Types.EffectiveView)
+          ? ViewConfig.VIEWS.includes(line.value as Types.EffectiveView)
+            ? layout(line.value as Types.EffectiveView)
+            : Audit.plainValue(line.value)
           : Audit.buttonNames(line.value, this._string(ctx, 'toolbar.buttons.untitled'));
       const page =
         line.page === 'overview' ? t('search.overview') : this._pageTitleOf(line.page, ctx);
@@ -18820,6 +18400,28 @@ export class CalendarCardProEditor extends LitElement {
       return this._auditProfileHeldRow(line, group, groupKey, ctx, { open, toggle, yaml });
     }
     if (line.field === undefined) return kept();
+    if (line.forAgenda) {
+      const by = { field: line.field, view: 'agenda' as const };
+      const { label, value } = this._fullSizeLineWords(line, by, ctx);
+      return AuditView.auditRow({
+        path: line.text,
+        label,
+        value,
+        yaml,
+        tags: [],
+        menu: {
+          name: t('summary.pair', { label, value }),
+          stripName: this._string(ctx, 'calendars.actions', { name: label }),
+          open,
+          onToggle: toggle,
+          actions: [
+            action('remove', t('reset.remove'), t('audit.remove_named', { label }), () =>
+              this._auditReset(label, groupKey, { kind: 'path', path: line.path }, 'remove'),
+            ),
+          ],
+        },
+      });
+    }
     if (group.kind === 'todo_list') {
       return (
         this._auditListRow(line, group, groupKey, ctx, { open, toggle, stripKey, yaml }) ?? kept()
@@ -19244,7 +18846,7 @@ export class CalendarCardProEditor extends LitElement {
     if (left !== undefined) this._authoredRootKeys.delete(left);
     if (added !== undefined) this._authoredRootKeys.add(added);
 
-    this._adopt(next, next);
+    this._adopt(next);
     this._send(next);
   }
 

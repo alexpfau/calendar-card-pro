@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { pagesOf } from './helpers/editor-host';
 import { placeOf } from '../src/rendering/editor/views/pick';
 import { ScopePreview } from '../src/rendering/editor/views/scope-preview';
 
@@ -25,7 +26,12 @@ type FakeCard = HTMLElement & {
 function fakeCard(): FakeCard {
   const card = document.createElement('div') as unknown as FakeCard;
   card.calls = [];
-  card.setConfig = (config) => card.calls.push(config);
+  // By page, as these tests write a card.
+  card.setConfig = (config) => {
+    const pages = pagesOf(config as Record<string, unknown>)!;
+    delete pages.config_version;
+    card.calls.push(pages);
+  };
   card.switching = false;
   card.setLayoutPreviewSwitching = (enabled) => {
     card.switching = enabled;
@@ -86,7 +92,11 @@ describe('the preview of the layout being edited', () => {
     const laid = { ...authored, toolbar: { ...authored.toolbar, view_switcher: false } };
     preview.sync({ view: 'column', config: laid, authored });
     preview.sync(undefined);
-    expect(card.calls).toEqual([{ ...laid, view: 'column' }, authored]);
+    expect(card.calls).toMatchObject([
+      { view: 'column', toolbar: { view_switcher: false } },
+      { view: 'grid', toolbar: authored.toolbar },
+    ]);
+    expect((card.calls[1] as typeof authored).toolbar).toEqual(authored.toolbar);
   });
 
   /**

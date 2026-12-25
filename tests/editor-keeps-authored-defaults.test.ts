@@ -17,7 +17,7 @@ import {
   entry,
   mountEditor,
   openPanels,
-  reportsOf,
+  pageReportsOf as reportsOf,
   resetButton,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -31,33 +31,12 @@ import {
   toStoredConfig,
 } from '../src/rendering/editor/value';
 
-interface EditorHost extends HTMLElement {
-  hass: unknown;
-  setConfig(config: Record<string, unknown>): void;
-  readonly updateComplete: Promise<unknown>;
-}
-
 async function mount(config: Record<string, unknown>) {
   const editor = await mountEditor(structuredClone(config));
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
   await openPanels(editor);
   // What it reported since it was created: an upgrade on opening is the first.
   return { editor, reports: reportsOf(editor) };
-}
-
-/**
- * The upgrade's answer: List, as the editor writes on opening, or every layout, through the
- * receipt's Use Them for Every Layout.
- *
- * @param editor - Editor
- * @param choice - The answer
- */
-async function choose(editor: EditorHost, choice: 'keep-list' | 'shared-root'): Promise<void> {
-  if (choice === 'shared-root') {
-    editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="upgrade-share"]')!.click();
-    await editor.updateComplete;
-  }
-  await openPanels(editor);
 }
 
 function merged(config: Record<string, unknown>): Types.Config {
@@ -85,7 +64,7 @@ const UPGRADED_PROFILES = [
 ];
 
 /**
- * A v4 card whose `event_font_size` asks the upgrade question, and which spells out a
+ * A v4 card which spells out a
  * default in every place the editor minimizes: the top level, a calendar action, `column:`,
  * a nested `weather:` group and `toolbar:`.
  */
@@ -109,7 +88,7 @@ const V4_CARD = {
  */
 const LAYOUT_WEATHER = { position: 'date', date: { show_high_temp: true } };
 
-/** Everything in {@link V4_CARD} that neither answer moves, its calendar under a profile. */
+/** What the upgrade leaves of {@link V4_CARD} as it is, its calendar under a profile. */
 const UNMOVED = {
   profiles: UPGRADED_PROFILES,
   view: 'list',
@@ -123,52 +102,26 @@ const UNMOVED = {
   toolbar: { show: false },
 };
 
-const ANSWERS = {
-  'keep-list': {
-    ...UNMOVED,
-    list: { event_font_size: '18px', show_location: true, weather: LAYOUT_WEATHER },
-    config_version: Config.CURRENT_CONFIG_VERSION,
-  },
-  'shared-root': {
-    ...UNMOVED,
-    event_font_size: '18px',
-    show_location: true,
-    list: { weather: LAYOUT_WEATHER },
-    config_version: Config.CURRENT_CONFIG_VERSION,
-  },
-} as const;
-
-describe('the upgrade on opening', () => {
-  it('writes the List answer when the editor is only opened', async () => {
+describe('an older card’s first save', () => {
+  it('keeps every default the YAML spells out', async () => {
     const { editor, reports } = await mount(V4_CARD);
+    expect(reports).toEqual([]);
 
-    expect(editor.shadowRoot!.querySelector('[data-config-migration]')).toBeNull();
-    expect(editor.shadowRoot!.querySelector('[data-upgrade-receipt]')).not.toBeNull();
-    expect(reports).toEqual([ANSWERS['keep-list']]);
+    await changeField(editor, 'card:title', 'Family calendar');
+
+    expect(reports).toEqual([
+      {
+        ...UNMOVED,
+        title: 'Family calendar',
+        event_font_size: '18px',
+        show_location: true,
+        list: { weather: LAYOUT_WEATHER },
+        // Grid's own values stood over the card's in version 7.
+        time_grid: { weather: LAYOUT_WEATHER, event_font_size: '12px', show_location: false },
+        config_version: Config.CURRENT_CONFIG_VERSION,
+      },
+    ]);
   });
-
-  it.each(Object.keys(ANSWERS) as Array<keyof typeof ANSWERS>)(
-    'keeps every default the YAML spells out when answering %s',
-    async (answer) => {
-      const { editor, reports } = await mount(V4_CARD);
-
-      await choose(editor, answer);
-
-      expect(reports.slice(-1)).toEqual([ANSWERS[answer]]);
-    },
-  );
-
-  it.each(Object.keys(ANSWERS) as Array<keyof typeof ANSWERS>)(
-    'still keeps them after a later, unrelated edit (%s)',
-    async (answer) => {
-      const { editor, reports } = await mount(V4_CARD);
-
-      await choose(editor, answer);
-      await changeField(editor, 'card:title', 'Family calendar');
-
-      expect(reports.slice(-1)[0]).toEqual({ ...ANSWERS[answer], title: 'Family calendar' });
-    },
-  );
 });
 
 describe('adopting a layered card on its first edit', () => {
@@ -370,7 +323,7 @@ describe('the serializer’s authored baseline', () => {
    */
   it('still drops a held view value the card rejects for its default', () => {
     const grid = { slot_minutes: 45, overlap_layout: 'column' };
-    const column = { min_day_width: 0, min_days_to_show: 'some' };
+    const column = { min_day_width: 0 };
     const month = { min_day_width: 0, cell_event_font_size: 'big' };
     const config = merged({ days_to_show: 7, time_grid: grid, column, month });
 
