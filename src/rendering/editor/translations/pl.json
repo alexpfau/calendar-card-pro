@@ -578,7 +578,6 @@
   "row.starts_before": "Zaczyna się przed {time}",
   "row.starts_between": "Zaczyna się w godzinach {from}–{until}",
   "row.expires": "Wygasa o {time}",
-  "row.conditions": "Pokazywane warunkowo",
   "row.name": "{name}, wpis {position}, {part}",
   "row.invalid": "Nieprawidłowy kalendarz, wpis {position}",
   "row.invalid_calendar": "Nieprawidłowy kalendarz",

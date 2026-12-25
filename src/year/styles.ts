@@ -81,7 +81,11 @@ export const yearStyles = css`
     border-bottom: 1px solid var(--divider-color);
   }
 
+  /* It stays in sight under the dates while a month of many trips passes. */
   .year-name {
+    position: sticky;
+    top: var(--year-dates);
+    align-self: start;
     display: flex;
     flex-direction: column;
     gap: calc(3px * var(--year-scale, 1));
@@ -227,7 +231,6 @@ export const yearStyles = css`
     align-items: center;
     gap: calc(5px * var(--year-scale, 1));
     height: var(--year-bar);
-    padding-inline: calc(4px * var(--year-scale, 1));
     overflow: hidden;
     border-radius: 4px;
     background: rgba(128, 128, 128, 0.25);
@@ -243,20 +246,25 @@ export const yearStyles = css`
   }
 
   @supports (color: color-mix(in srgb, red, blue)) {
+    /* Its edge shows only where the fill is as light as the card, or as dark on a dark one, and so
+       wouldn't say where the trip ends: laid over any other fill it is the lighter of the two. */
     .year-items > .year-bar {
-      background: color-mix(
-        in srgb,
-        var(--year-color) 24%,
-        var(--calendar-card-background-color, var(--card-background-color))
+      --year-surface: var(--calendar-card-background-color, var(--card-background-color));
+      --year-edge: linear-gradient(
+        color-mix(in srgb, var(--primary-text-color) 12%, var(--year-surface)) 0 0
       );
+      background:
+        var(--year-edge) top / 100% 1px no-repeat,
+        var(--year-edge) bottom / 100% 1px no-repeat,
+        var(--year-edge) left / 1px 100% no-repeat,
+        var(--year-edge) right / 1px 100% no-repeat,
+        color-mix(in srgb, var(--year-color) var(--year-tint, 24%), var(--year-surface));
+      background-blend-mode: darken;
     }
 
     .year.dark .year-bar {
-      background: color-mix(
-        in srgb,
-        var(--year-color) 34%,
-        var(--calendar-card-background-color, var(--card-background-color))
-      );
+      --year-tint: 34%;
+      background-blend-mode: lighten;
     }
 
     .year-items > .year-bar,
@@ -282,15 +290,30 @@ export const yearStyles = css`
     width: 0.4em;
     height: 0.4em;
     border: solid currentColor;
-    border-width: 1.5px 0 0 1.5px;
+    border-width: 0;
+    border-block-start-width: 1.5px;
+    border-inline-start-width: 1.5px;
     content: '';
-    transform: rotate(-45deg);
+    transform: rotate(calc(-45deg * var(--year-way, 1)));
   }
 
   .year-bar.arrows.after::after {
     margin-inline-start: auto;
-    border-width: 1.5px 1.5px 0 0;
-    transform: rotate(45deg);
+    border-inline-width: 0 1.5px;
+    transform: rotate(calc(45deg * var(--year-way, 1)));
+  }
+
+  .year-planner:dir(rtl) {
+    --year-way: -1;
+  }
+
+  /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
+  @media (forced-colors: active) {
+    .year-date.today > b,
+    .year-items > .year-bar {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
   }
 
   .year-items > .year-pill {

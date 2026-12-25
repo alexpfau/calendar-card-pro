@@ -8,6 +8,7 @@
 
 import type { MonthPlan, YearRun } from './plan';
 import type { CalendarEventData, EntityConfig } from '../config/types';
+import { entryOf } from '../utils/events';
 
 /** Where what repeats has its icon: beside the weekday, on a line under it, or on the marks' line. */
 export type IconsAt = 'beside' | 'below' | 'line';
@@ -18,7 +19,7 @@ export interface PlaceSizes {
   readonly day: number;
   /** The text's size over the card's own. */
   readonly scale: number;
-  /** A mark's face and a bar's. */
+  /** A mark's face and a bar's, neither wider than the day, as they are drawn. */
   readonly face: number;
   readonly barFace: number;
   /** A repeat's icon. */
@@ -57,6 +58,9 @@ export interface PlacedBar {
   readonly after?: PlacedTitle;
   /** Whether it has room to say that it goes on. */
   readonly arrows: boolean;
+  /** How many of its faces are drawn, and what is left on either side of them. */
+  readonly faces: number;
+  readonly pad: number;
 }
 
 /** What a month has no row for, over a run of its days. */
@@ -90,7 +94,10 @@ export interface PlacedIcons {
   readonly size: number;
   /** From one icon's start to the next one's. */
   readonly step: number;
-  /** Where it stands on the marks' line, `icons: 'line'`. */
+  /**
+   * Where it stands on the marks' line, `icons: 'line'`; nowhere on it on a day with a mark, where
+   * it takes the weekday's place.
+   */
   readonly x?: number;
 }
 
@@ -114,8 +121,8 @@ export interface PlacedMonth {
 const BAR_PAD = 4;
 const GAP = 5;
 
-/** What a bar that goes on takes for its arrow. */
-const ARROW = 9;
+/** What a bar that goes on takes for its arrow, with the room beside it. */
+const ARROW = 11;
 
 /** How much of a face the next one leaves in sight, where an event is several people's. */
 const FACE_STEP = 0.77;
@@ -129,6 +136,9 @@ const MOST_FACES = 3;
 
 /** What a pill's dots take, four with the room between them. */
 const DOTS_WIDTH = 40;
+
+/** What a pill keeps on either side of its number at the least. */
+const PILL_PAD = 2;
 
 /** A pill where its days leave it less. */
 const PILL = 24;
@@ -206,7 +216,9 @@ function placeRuns(
     // Its last row holds what fits it, and "+N" over the days that would hold two or more.
     rows[cap - 1] = groups(last).flatMap((group) => {
       if (group.runs.length === 1) return group.runs;
-      const width = Math.max(PILL * scale, (group.to - group.from + 1) * day - 2);
+      // Its number is never cut, whatever its days leave it.
+      const least = words.name(`+${group.runs.length}`) + 2 * PILL_PAD * scale;
+      const width = Math.max(PILL * scale, least, (group.to - group.from + 1) * day - 2);
       const middle = ((group.from - 1 + group.to) / 2) * day;
       pills.push({
         from: group.from,
@@ -230,11 +242,14 @@ function placeRuns(
       const width = run.to * day - (run.after ? 0 : 1) - x;
       const text = run.event.summary ?? '';
       const needs = words.title(text);
-      const arrows = (run.before ? ARROW : 0) + (run.after ? ARROW : 0);
-      const face = facesWidth(Math.min(MOST_FACES, words.faces(run.event)), barFace);
-      const bare = width - face - 2 * BAR_PAD * scale;
-      const drawn = { run, row: at, x, width, arrows: arrows > 0 && bare >= arrows * scale };
-      const inside = bare - (drawn.arrows ? arrows : 0) * scale - GAP * scale;
+      const arrows = [run.before, run.after].filter(Boolean).length * ARROW * scale;
+      const all = Math.min(MOST_FACES, words.faces(run.event));
+      const faces = facesWidth(all, barFace) + 2 * BAR_PAD * scale <= width ? all : 1;
+      const face = facesWidth(faces, barFace);
+      const pad = Math.max(0, Math.min(BAR_PAD * scale, (width - face) / 2));
+      const bare = width - face - 2 * pad;
+      const drawn = { run, row: at, x, width, faces, pad, arrows: arrows > 0 && bare >= arrows };
+      const inside = bare - (drawn.arrows ? arrows : 0) - GAP * scale;
       if (text === '') return drawn;
       if (needs <= inside) return { ...drawn, inside: { text, width: inside } };
       const next = Math.min(end, ...starts.filter((each) => each > x));
@@ -272,11 +287,23 @@ function placeDays(
   const free = (from: number, to: number) =>
     from >= 0 && to <= end && !taken.some(([a, b]) => from < b && to > a);
 
+  // The icon of what repeats comes first, and a title ends before it.
+  const lined = new Set<number>();
+  if (at === 'line') {
+    days.forEach(({ once, repeats }, index) => {
+      if (repeats.length > 0 && once.length === 0) lined.add(index);
+    });
+  }
+  const nextIcon = (index: number) => {
+    const next = [...lined].find((each) => each > index);
+    return next === undefined ? end : middle(next + 1) - icon / 2 - gap;
+  };
+
   const held = days.flatMap(({ once }, index) => (once.length > 0 ? [{ once, index }] : []));
   const marks = held.map(({ once: [event], index }, position): PlacedMark => {
     const x = middle(index + 1) - face / 2;
     const next = held[position + 1];
-    const stop = next ? middle(next.index + 1) - face / 2 - gap : end;
+    const stop = Math.min(next ? middle(next.index + 1) - face / 2 - gap : end, nextIcon(index));
     // Faces side by side only where they stay clear of the next day's.
     const faces = Math.min(MOST_FACES, words.faces(event));
     const drawn = x + facesWidth(faces, face) <= stop ? faces : 1;
@@ -299,9 +326,10 @@ function placeDays(
     if (repeats.length === 0) return [];
     const x = middle(index + 1) - icon / 2;
     if (at === 'line') {
-      if (!free(x, x + icon)) return [];
+      const one = { day: index + 1, events: repeats.slice(0, 1), size: icon, step: icon };
+      if (!lined.has(index)) return [one];
       taken.push([x, x + icon]);
-      return [{ day: index + 1, events: repeats.slice(0, 1), size: icon, step: icon, x }];
+      return [{ ...one, x }];
     }
     const room = day - (at === 'beside' ? words.weekday((month.startsOn + index) % 7) : 0);
     return [{ day: index + 1, ...fitIcons(repeats, room, icon) }];
@@ -313,7 +341,8 @@ function placeDays(
   days.forEach(({ repeats }, index) => {
     for (const event of repeats) {
       const text = event.summary ?? '';
-      const from = event._matchedConfig ?? event._entityId ?? '';
+      // By its calendar's entry, as it was counted: a rule may give one of them another icon.
+      const from = event._matchedConfig ? entryOf(event._matchedConfig) : (event._entityId ?? '');
       const said = named.get(from) ?? new Set();
       named.set(from, said);
       if (text === '' || said.has(text)) continue;

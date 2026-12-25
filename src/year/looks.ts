@@ -30,6 +30,8 @@ export class YearLooks {
   ) {}
 
   private readonly _known = new Map<EntityConfig | string, EventLook>();
+  /** A number for each entry an event was matched by; a rule makes one of its own. */
+  private readonly _ids = new Map<unknown, number>();
 
   /**
    * An event's look.
@@ -42,7 +44,8 @@ export class YearLooks {
     const key =
       (event._mergedFrom?.length ?? 0) > 1
         ? (event._mergedFrom ?? [])
-            .map(({ config, entityId }) => `${this._config.entities.indexOf(config!)} ${entityId}`)
+            .map(({ config, entityId }) => `${this._id(config)} ${entityId}`)
+            .concat(`${this._id(event._matchedConfig)}`)
             .join()
         : (event._matchedConfig ?? event._entityId ?? '');
     const known = this._known.get(key);
@@ -50,6 +53,11 @@ export class YearLooks {
     const look = this._read(event);
     this._known.set(key, look);
     return look;
+  }
+
+  private _id(entry: unknown): number {
+    if (!this._ids.has(entry)) this._ids.set(entry, this._ids.size);
+    return this._ids.get(entry)!;
   }
 
   /** Everything read so far, as text two draws can be compared by. */

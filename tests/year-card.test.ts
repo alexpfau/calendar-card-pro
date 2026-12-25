@@ -395,6 +395,27 @@ describe('the events of a year', () => {
     render.mockRestore();
   });
 
+  it('have the color of the rule that gave it, on two calendars at once too', async () => {
+    const trips = [day('Red', '2027-01-04', '2027-01-07'), day('Blue', '2027-01-11', '2027-01-14')];
+    answers = () => trips;
+    const [anna, ben] = PROFILES;
+    const rules = ['Red', 'Blue'].map((words) => ({ words, color: words.toLowerCase() }));
+    const calendars = [{ entity: 'calendar.anna', rules }];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben], filter_duplicates: true });
+    const colors = year.all('.year-bar').map((bar) => bar.style.getPropertyValue('--year-color'));
+    expect(colors).toEqual(['red', 'blue']);
+  });
+
+  it('are kept by nothing once their year has left memory', async () => {
+    answers = () => YEAR;
+    const year = await mount({ refresh_interval: 1 });
+    const view = year.card._year._view;
+    expect(view._plan._value.plan).toHaveLength(12);
+    year.card.remove();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect([view._plan._value, view._placed._value]).toEqual([undefined, undefined]);
+  });
+
   it('have their calendar’s own icon where they repeat, and a face everywhere else', async () => {
     answers = (id) => (id === 'calendar.anna' ? YEAR : []);
     const [anna, ben] = PROFILES;

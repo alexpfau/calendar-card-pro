@@ -586,7 +586,6 @@
   "row.starts_before": "{time}より前に開始",
   "row.starts_between": "{from}–{until}に開始",
   "row.expires": "{time}に期限切れ",
-  "row.conditions": "条件付きで表示",
   "row.name": "{name}、エントリ{position}、{part}",
   "row.invalid": "無効なカレンダー、エントリ{position}",
   "row.invalid_calendar": "無効なカレンダー",
