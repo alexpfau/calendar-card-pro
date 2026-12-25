@@ -25,6 +25,7 @@ import * as Localize from '../translations/localize';
 import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
+import * as PrivateEvents from '../utils/private-events';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -59,6 +60,7 @@ export interface SummaryWords {
   readonly day: number;
   /** The day's items in all. */
   readonly items: number;
+  readonly order: SummaryOrder;
   readonly beyond: SummaryBeyond;
   /** The number it shows: "+3", or "3 ended" and "5 items" where no snippet stands before it. */
   text(count: number, as: 'more' | 'ended' | 'items'): string;
@@ -238,7 +240,7 @@ export function summaryDates(
   const dates = days.map(({ timestamp }) => new Date(timestamp));
   const named = dates.map((date) => {
     const month = monthOf(date);
-    const opens = month !== before;
+    const opens = config.show_month && month !== before;
     before = month;
     return opens;
   });
@@ -275,6 +277,83 @@ export function renderSummaryDate(parts: unknown, date: SummaryDate): TemplateRe
   </div>`;
 }
 
+/** A rule that repeats every so many years. */
+const YEARLY = /(?:^|;)FREQ=YEARLY(?:;|$)/i;
+
+/**
+ * Whether an event is a birthday, as far as the card can tell without reading its title, which
+ * would take a word for it in every language: an all-day event of one day whose year the card
+ * knows, that repeats every year, or that is on Google's Birthdays calendar. An anniversary and a
+ * yearly holiday count as well. A private event never does, since its place would say so.
+ *
+ * `rrule` comes with the events of Google's calendars, Local Calendar and calendars subscribed to by
+ * their address, and never with CalDAV's, whose birthdays need their year.
+ */
+function isBirthday(event: Types.CalendarEventData, hass?: Types.Hass | null): boolean {
+  if (event.start.dateTime || event._isMultiDaySegment || PrivateEvents.isPrivate(event)) {
+    return false;
+  }
+  const entity = event._entityId === undefined ? undefined : hass?.entities?.[event._entityId];
+  return (
+    event._yearKnown === true ||
+    YEARLY.test(event._source?.rrule ?? '') ||
+    (entity?.platform === 'google' && entity.translation_key === 'birthdays')
+  );
+}
+
+/** Which of a day's events get a place before the rest, and which only what the rest leaves. */
+export interface SummaryOrder {
+  /** Their places among the day's events, the one that keeps the only place there is first. */
+  readonly first: ReadonlyArray<number>;
+  readonly last: ReadonlyArray<number>;
+}
+
+/** The most days a trip runs before it stands behind everything else of its days. */
+const WEEK = 7;
+
+/**
+ * Whether a day is one of an event a full day or longer, and how many days that runs. The day it
+ * begins at a time of day is none: someone leaves then, which is an appointment like another.
+ */
+function tripDays(event: Types.CalendarEventData): number | undefined {
+  const source = event._sourceStart ?? event.start;
+  const at = ({ dateTime }: Types.CalendarEventData['start']) =>
+    dateTime && Zone.parse(dateTime).getTime();
+  const begins = event.start.dateTime !== undefined && at(event.start) === at(source);
+  return begins ? undefined : FormatUtils.fullDaySpan(source, event._sourceEnd ?? event.end)?.days;
+}
+
+/** Whether an event runs for more than a week, as school holidays do. */
+const runsLong = (event: Types.CalendarEventData) => (tripDays(event) ?? 0) > WEEK;
+
+/**
+ * Who gets a place where a day's lines can't hold everything: a birthday, then the appointment that
+ * is on or comes next, then the day's other events and to-dos in their order, which begins with its
+ * trips and the bins. What runs for more than a week takes room those leave.
+ *
+ * @param events - The day's events as they are drawn, those of more than a week last
+ * @param hass - Home Assistant, whose registry names Google's Birthdays calendar
+ * @returns The order
+ */
+export function placesOf(
+  events: ReadonlyArray<Types.CalendarEventData>,
+  hass?: Types.Hass | null,
+): SummaryOrder {
+  let next = -1;
+  let starts = Infinity;
+  events.forEach((event, at) => {
+    const { dateTime } = event.start;
+    if (!dateTime || tripDays(event) !== undefined || Presentation.isEventPast(event)) return;
+    const start = Zone.parse(dateTime).getTime();
+    if (start < starts) [next, starts] = [at, start];
+  });
+  const birthday = events.findIndex((event) => isBirthday(event, hass));
+  return {
+    first: [birthday, next].filter((at) => at >= 0),
+    last: events.flatMap((event, at) => (runsLong(event) ? [at] : [])),
+  };
+}
+
 /** What a snippet's name says, in the order it shows it, each part isolated for direction. */
 function spoken(words: ReadonlyArray<string | null | undefined>, language: string): string {
   return words
@@ -287,6 +366,7 @@ function spoken(words: ReadonlyArray<string | null | undefined>, language: strin
 function wordsOf(
   day: Types.EventsByDay,
   items: number,
+  order: SummaryOrder,
   beyond: SummaryBeyond,
   language: string,
   hass?: Types.Hass | null,
@@ -303,6 +383,7 @@ function wordsOf(
   return {
     day: day.timestamp,
     items,
+    order,
     beyond,
     // Left to right in either direction, so "+3" never reads "3+".
     text: (count, as) => (as === 'more' ? `\u2066+${count}\u2069` : said(KEYS[as], count)),
@@ -340,8 +421,11 @@ export function renderSummaryCell(
 ): TemplateResult {
   const beyond = summary.beyond(day);
   // A day whose events have all ended says so in place of "No events".
-  const events =
-    beyond.count > 0 ? day.events.filter((event) => !event._isEmptyDay) : [...day.events];
+  const own = beyond.count > 0 ? day.events.filter((event) => !event._isEmptyDay) : day.events;
+  // School holidays behind what is only on this day, its to-dos included.
+  const short = own.filter((event) => !runsLong(event));
+  const long = own.filter(runsLong);
+  const events = [...short, ...long];
   const leaves = todoLeaves(day.todos);
   const dayLabelId = Activation.dayLabelId(day.timestamp);
   const snippet = (index: number) =>
@@ -355,18 +439,18 @@ export function renderSummaryCell(
       class="summary-line"
       role="group"
       aria-labelledby=${dayLabelId}
-      .calendarCardSummary=${wordsOf(day, count, beyond, language, hass)}
+      .calendarCardSummary=${wordsOf(day, count, placesOf(events, hass), beyond, language, hass)}
     >
       ${
         leaves
           ? leaves.summary(day.todos, {
-              events,
+              events: short,
               showLabels: config.show_labels !== false,
               scaled: TextScale.scalerFor(config),
               event: snippet,
             })
-          : repeat(events, keyOf, (_event, index) => snippet(index))
-      }<button
+          : repeat(short, keyOf, (_event, index) => snippet(index))
+      }${repeat(long, keyOf, (_event, index) => snippet(short.length + index))}<button
         class="summary-more"
         type="button"
         hidden

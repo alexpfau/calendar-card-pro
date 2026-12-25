@@ -49,8 +49,16 @@ export interface DayRoom {
   readonly beyond: boolean;
   /** Whether "+N" stands outside the lines, beside the date. */
   readonly moreApart: boolean;
-  /** Snippets that keep a place: what is on now, and what has the focus. */
+  /**
+   * Snippets that get a place before the others, the first of them the only one there is: what has
+   * the focus, a birthday and the next appointment.
+   */
   readonly keep: ReadonlyArray<number>;
+  /**
+   * Snippets that only take what room the others leave, and never cut one of them for it: what runs
+   * for more than a week. A day of nothing else is theirs.
+   */
+  readonly last: ReadonlyArray<number>;
 }
 
 /** A snippet on a line, and what its title is cut to where it is cut. */
@@ -68,6 +76,9 @@ export interface DayPlan {
   /** Whether a snippet had no room for its floor, so the day is better laid with less in each. */
   readonly tight: boolean;
 }
+
+/** What a title that only takes room left over weighs, cut, against another's. */
+const LEFTOVER = 1 / 1024;
 
 /** A line's snippets, how many titles it cuts and how much it takes off them. */
 interface Line {
@@ -118,6 +129,7 @@ function layLine(
   items: ReadonlyArray<number>,
   room: DayRoom,
   withMore: boolean,
+  leftover: ReadonlySet<number>,
 ): Line | null {
   const parts = items.map((item) => sizes[item]);
   const gaps = (items.length - 1 + (withMore ? 1 : 0)) * room.gap;
@@ -128,9 +140,12 @@ function layLine(
     parts.reduce((sum, { fixed }) => sum + fixed, 0);
   const floor = items.length > 1 ? TITLE_FLOOR_EM : TITLE_ALONE_EM;
   const titles = parts.map(({ title }) => title);
+  // Beside another title, one that takes what is left over is the one cut, or not there at all.
+  const gives = items.map((item) => leftover.has(item));
+  const mixed = gives.includes(true) && gives.includes(false);
   const widths = shareTitles(
     titles,
-    parts.map(({ em }) => floor * em),
+    parts.map(({ em, title }, at) => (mixed && !gives[at] ? title : floor * em)),
     left,
   );
   if (!widths) return null;
@@ -139,8 +154,14 @@ function layLine(
   );
   return {
     row,
-    cuts: row.filter(({ title }) => title !== undefined).length,
-    lost: widths.reduce((sum, width, at) => sum + titles[at] - width, 0),
+    cuts: row.reduce(
+      (sum, { title }, at) => sum + (title === undefined ? 0 : gives[at] ? LEFTOVER : 1),
+      0,
+    ),
+    lost: widths.reduce(
+      (sum, width, at) => sum + (titles[at] - width) * (gives[at] ? LEFTOVER : 1),
+      0,
+    ),
   };
 }
 
@@ -151,6 +172,7 @@ function layLine(
  * @param items - The run
  * @param room - What it has to fit into
  * @param counts - Whether "+N" follows it
+ * @param leftover - The snippets that only take room left over
  * @returns The lines, or null where the run doesn't fit them
  */
 function layRun(
@@ -158,6 +180,7 @@ function layRun(
   items: ReadonlyArray<number>,
   room: DayRoom,
   counts: boolean,
+  leftover: ReadonlySet<number>,
 ): Lines | null {
   const known = new Map<string, Lines | null>();
   const from = (start: number, line: number): Lines | null => {
@@ -169,10 +192,10 @@ function layRun(
       const last = end === items.length;
       if (!last && line + 1 >= room.lines) continue;
       const stretch = items.slice(start, end);
-      let laid = layLine(sizes, stretch, room, last && counts);
+      let laid = layLine(sizes, stretch, room, last && counts, leftover);
       // Where "+N" can't share the last line, it may take one of its own within the limit.
       const moreAlone = !laid && last && counts && line + 1 < room.lines;
-      if (moreAlone) laid = layLine(sizes, stretch, room, false);
+      if (moreAlone) laid = layLine(sizes, stretch, room, false, leftover);
       if (!laid) continue;
       const rest = last ? { rows: [], cuts: 0, lost: 0, moreAlone } : from(end, line + 1);
       if (!rest) continue;
@@ -203,11 +226,12 @@ function mostShown(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): number {
   return count;
 }
 
-/** The first `count` snippets of a day, those that keep a place among them, in the day's order. */
-function firstOf(total: number, count: number, keep: ReadonlyArray<number>): number[] {
-  const chosen = new Set(keep.slice(0, count));
-  for (let item = 0; item < total && chosen.size < count; item += 1) chosen.add(item);
-  return [...chosen].sort((a, b) => a - b);
+/** `count` snippets of a day as they get a place, in the day's order. */
+function chosenOf(total: number, count: number, { keep, last }: DayRoom): number[] {
+  const rest = Array.from({ length: total }, (_, item) => item).filter(
+    (item) => !last.includes(item),
+  );
+  return [...new Set([...keep, ...rest, ...last])].slice(0, count).sort((a, b) => a - b);
 }
 
 /**
@@ -246,12 +270,26 @@ function layAll(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPlan {
 export function planDay(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPlan {
   if (sizes.length === 0) return { rows: [], moreAlone: false, tight: false };
   if (room.lines === 0) return layAll(sizes, room);
-  for (let count = Math.min(sizes.length, mostShown(sizes, room)); count > 0; count -= 1) {
+  const spare = room.last.filter((item) => !room.keep.includes(item));
+  // On a day of nothing else they share it as any others do.
+  const leftover = new Set(spare.length < sizes.length ? spare : []);
+  const own = sizes.length - leftover.size;
+  const lay = (count: number) => {
     const counts = !room.moreApart && (count < sizes.length || room.beyond);
-    const laid = layRun(sizes, firstOf(sizes.length, count, room.keep), room, counts);
-    if (laid) return { rows: laid.rows, moreAlone: laid.moreAlone, tight: false };
+    return layRun(sizes, chosenOf(sizes.length, count, room), room, counts, leftover);
+  };
+  let shown = Math.min(own, mostShown(sizes, room));
+  let laid = shown > 0 ? lay(shown) : null;
+  while (!laid && shown > 1) laid = lay((shown -= 1));
+  if (!laid) return { rows: [], moreAlone: false, tight: true };
+  for (let count = sizes.length; shown === own && count > own; count -= 1) {
+    const more = lay(count);
+    if (more && more.lost < laid.lost + 1) {
+      laid = more;
+      break;
+    }
   }
-  return { rows: [], moreAlone: false, tight: true };
+  return { rows: laid.rows, moreAlone: laid.moreAlone, tight: false };
 }
 
 //-----------------------------------------------------------------------------

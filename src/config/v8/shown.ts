@@ -14,7 +14,7 @@
 import { LAYOUTS, viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
 import { type Raw, kindOf, readStarts } from './resolve';
-import { toRuntime } from './runtime';
+import { placeOf, toRuntime } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import { resolveToolbar } from '../config';
@@ -199,10 +199,20 @@ export function shownConfig({
   const grid = modeIn(config, 'time_grid', picks);
   // A pick waits there for a wider card. A card set to Weeks keeps its weeks, over the day's list.
   const month = narrowMonth ? openingMode(config, 'month') : modeIn(config, 'month', picks);
+  const agenda = modeIn(config, 'agenda', picks);
 
   let drawn = withLanes(config, picks.lanes);
   if (grid !== undefined && grid !== openingMode(config, 'time_grid')) {
     drawn = withLayout(drawn, 'time_grid', { mode: grid });
+  }
+  // The list draws two of Agenda's modes, and its block says which. Day Cards leave it as it is, for
+  // where they have no room.
+  if (
+    agenda !== undefined &&
+    viewOf({ layout: 'agenda', mode: agenda }) === 'list' &&
+    agenda !== placeOf(config, 'list').mode
+  ) {
+    drawn = withLayout(drawn, 'agenda', { mode: agenda });
   }
   if (month !== undefined && month !== openingMode(config, 'month')) {
     drawn = withLayout(drawn, 'month', { mode: month });
@@ -248,8 +258,12 @@ export function shownConfig({
     const card_ = each === config ? card : withBlocks(card, each);
     const days = modes.has('days') ? withLayout(each, 'time_grid', { mode: 'days' }) : each;
     const counted = days === each ? card_ : withBlocks(card, days);
+    // The list's days in each of the two modes it draws, since its block holds one of them.
+    const listed = (['list', 'summary'] as const)
+      .filter((mode) => modes.has(mode) && mode !== placeOf(each, 'list').mode)
+      .map((mode) => daysOf(withBlocks(card, withLayout(each, 'agenda', { mode })), 'list'));
     return {
-      days: ViewConfig.loadedDaysToShow({ ...counted, _shown: { reach } }),
+      days: Math.max(ViewConfig.loadedDaysToShow({ ...counted, _shown: { reach } }), ...listed),
       weeks: ViewConfig.resolveMonthOption(
         withBlocks(card, withLayout(each, 'month', { mode: 'weeks' })),
         'weeks',

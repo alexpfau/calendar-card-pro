@@ -1978,7 +1978,7 @@ class CalendarCardPro extends LitElement {
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
       modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
-      noteView: (view) => this._modes.noteView(view),
+      noteView: (view, mode) => this._modes.noteView(view, mode),
       notifyUser: (message, action) => this._notify(message, action),
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
@@ -2050,6 +2050,7 @@ class CalendarCardPro extends LitElement {
         this._viewChoice = choice;
       },
       settleSearchRing: () => this._settleSearchRing(),
+      settleShown: () => this._modes.settleShown(),
       shadowRoot: () => this.shadowRoot,
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,

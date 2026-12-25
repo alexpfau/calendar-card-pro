@@ -64,6 +64,23 @@ export const MODES = {
       ['2', '24.75', '22', '4.5', '2', '.4'],
     ],
   },
+  summary: {
+    layout: 'agenda',
+    name: 'modeSummary',
+    line: 'lineSummary',
+    // A few short names to a row, with no dates beside them either.
+    pictogram: [
+      ['2', '3', '16', '4.5', '2'],
+      ['21', '3', '20', '4.5', '2'],
+      ['2', '10.25', '23', '4.5', '2'],
+      ['28', '10.25', '9', '4.5', '2'],
+      ['2', '17.5', '11', '4.5', '2'],
+      ['16', '17.5', '15', '4.5', '2'],
+      ['34', '17.5', '12', '4.5', '2'],
+      ['2', '24.75', '19', '4.5', '2'],
+      ['24', '24.75', '15', '4.5', '2'],
+    ],
+  },
   day_cards: {
     layout: 'agenda',
     name: 'modeDayCards',
@@ -171,7 +188,11 @@ export const PICKABLE = Object.keys(MODES) as ReadonlyArray<PickableMode>;
 /** A mode's row. */
 export const modeRow = (mode: PickableMode): ModeRow => MODES[mode];
 
-/** The layout each of today's views is part of, and the mode it draws there where it draws one. */
+/**
+ * The layout each of today's views is part of, and the mode it is there where a view is one of its
+ * own. The list draws Agenda's Summary as well, where the configuration says so
+ * (`ViewConfig.summaryLines`).
+ */
 export const LAYOUT_OF: Readonly<
   Record<Types.EffectiveView, { readonly layout: Layout; readonly mode?: 'list' | 'day_cards' }>
 > = {
@@ -200,7 +221,7 @@ export function offeredModes(config: Raw, layout: Layout): ReadonlyArray<Pickabl
 }
 
 /**
- * The mode a layout opens in, as far as something draws it: a Summary opens as the List.
+ * The mode a layout opens in, as far as something draws it.
  *
  * @param config - A configuration in v8's shape
  * @param layout - The layout

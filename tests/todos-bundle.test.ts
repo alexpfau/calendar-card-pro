@@ -254,9 +254,11 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   207: ['05202fd20e4c5017'],
   // The card's strings name the modes, and the mode menu is a kind of menu (backlog item 763).
   208: ['a28968f43260cf66'],
+  // The strings name Agenda's Summary for the mode menu (backlog item 769).
+  209: ['996aa80bc6fda1de'],
   // A day's rows may be drawn in runs, one in each of List's columns it goes through, the leaves say
   // what a row draws, and the card's strings gain the words for that (backlog item 768).
-  209: ['6ec791fb6957d165'],
+  210: ['e45e6136e4e9ab85'],
 };
 
 describe('the kit version', () => {
