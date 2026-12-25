@@ -16,6 +16,10 @@ export const datesStyles = css`
     overflow-anchor: none;
   }
 
+  .year-size {
+    font-size: var(--calendar-card-font-size-event);
+  }
+
   .year-earlier {
     display: flex;
     align-items: center;

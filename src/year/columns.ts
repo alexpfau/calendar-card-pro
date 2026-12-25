@@ -65,6 +65,9 @@ const HEAD_TEXT = 14;
 const HEAD_SIDES = 14;
 const BADGE_SIDES = 10;
 
+/** How long nothing may have moved before it is at rest. */
+const REST = 200;
+
 /** What of the days stays clear below the day brought into view: the fade. */
 const FADES = 32;
 
@@ -82,6 +85,8 @@ export interface ColumnsHost {
   fills(): boolean;
   rightToLeft(): boolean;
   requestUpdate(): void;
+  /** Nothing moves any more: what was scrolled or turned has come to rest. */
+  rested(): void;
   /** The twelve months of the year that holds today, or of one so many years on. */
   months(turned: number): ReadonlyArray<YearMonth>;
   /** What of a year is drawn, planned: nothing before the year is asked for. */
@@ -137,6 +142,7 @@ const eventsOf = ({ runs, tints, days }: MonthPlan): CalendarEventData[] => [
 export class YearColumns {
   constructor(private readonly _host: ColumnsHost) {}
 
+  private _resting: ReturnType<typeof setTimeout> | undefined;
   /** The day that has focus, and how many months stood side by side as it was last drawn. */
   private _held: Date | undefined;
   private _count: number | undefined;
@@ -165,13 +171,32 @@ export class YearColumns {
   /**
    * Has the day that has focus stay in view as another number of months fits.
    *
-   * @param day - The day, or undefined where focus is elsewhere
+   * @param held - The day, or the 1st of a month whose name has it; undefined where focus is elsewhere
    */
-  hold(day: Date | undefined): void {
+  hold(held: { readonly at: number; readonly onName: boolean } | undefined): void {
     const { count } = this._lay();
+    const day = held && new Date(held.at);
     if (day && this._count !== undefined && count !== this._count) this._track.bring(numberOf(day));
-    this._held = day;
+    // A name is always in sight, wherever the days are scrolled.
+    this._held = held?.onName ? undefined : day;
     this._count = count;
+  }
+
+  /** Which days of a month are in sight, between its name and the fade; undefined while anything moves. */
+  get sight(): readonly [first: number, last: number] | undefined {
+    const track = this._seen;
+    const { sizes, head, scrolls } = this._lay();
+    if (!track || this._track.glides || this._reveal) return undefined;
+    if (!scrolls) return [1, 31];
+    const first = Math.ceil((track.scrollTop - 1) / sizes.row) + 1;
+    const room = track.scrollTop + track.clientHeight - head - FADES;
+    return [first, Math.max(first, Math.floor((room + 1) / sizes.row))];
+  }
+
+  /** Says so once nothing has moved for a while. */
+  restSoon(): void {
+    clearTimeout(this._resting);
+    this._resting = setTimeout(() => this._host.rested(), REST);
   }
 
   /** How many months there are and how wide, with the track laid for them. */
@@ -331,6 +356,7 @@ export class YearColumns {
   /** Lets go, as the card shows something else; its place is kept for the way back. */
   leave(): void {
     this._track.leave();
+    clearTimeout(this._resting);
     this._seen = this._look = this._count = undefined;
   }
 
@@ -551,6 +577,7 @@ export class YearColumns {
   private readonly _scrolled = ({ currentTarget }: Event): void => {
     const track = currentTarget as HTMLElement;
     this._top = track.scrollTop;
+    this.restSoon();
     // Not what a browser moves because the height changed, nor what is on its way to where it was put.
     const isOwn = this._track.glides || this._heights(track) !== this._putFor;
     if (!isOwn && Math.abs(this._top - this._put) >= 1) this._kept = undefined;
@@ -595,7 +622,12 @@ export class YearColumns {
     this._track.place(track, scrolls ? top : undefined);
     this._putFor = heights;
     this._put = this._track.glides && top !== undefined ? top : track.scrollTop;
-    if (!scrolls) return true;
+    if (!scrolls) {
+      // The day waits for a height at which the days scroll, and all of them are in sight until then.
+      this._kept = this._reveal ?? this._kept;
+      this._reveal = undefined;
+      return true;
+    }
     this._kept = this._reveal ?? this._kept;
     this._reveal = undefined;
     return true;

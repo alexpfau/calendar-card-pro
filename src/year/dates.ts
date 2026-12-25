@@ -320,9 +320,12 @@ export class YearDates {
     this._loading = draw.loading;
     if (list.months.length === 0) {
       const says = draw.loading ? draw.says : draw.empty;
-      return says === undefined
-        ? renderCardContent('loading', language, hass)
-        : html`<p class="year-dates-says" role="status">${says}</p>`;
+      // What the text's size is read from, as from the list where there is one.
+      return html`<i class="year-size" hidden></i>${
+          says === undefined
+            ? renderCardContent('loading', language, hass)
+            : html`<p class="year-dates-says" role="status">${says}</p>`
+        }`;
     }
     const reveal = this._reveal && this._rowFor(list, this._reveal);
     if (list.current && reveal?.row.over) this._open = true;
