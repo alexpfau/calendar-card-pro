@@ -350,8 +350,11 @@ layout engine.
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out. `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
-  height that is given, for Grid and an opened day alike, though not under a hand moving an event. One day's named lanes
+  and hands each event and to-do what its lane's header shows, to leave out. A band of three rows or fewer ends a busy column with its next item and
+  "+N", by the rule of a short month's days (`bandLastRows`, `MonthLayout.monthLastLines`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
+  every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
+  keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes
   divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
   lanes as their columns in place of the days, an event several lanes hold spans neighbors
   (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).
@@ -361,7 +364,9 @@ layout engine.
   without the status, so a screen reader is told once. The name is the heading profile's
   (`headingProfile` in `lanes.ts`), never one the viewer's conditions hide (`isHiddenProfile`).
   Where another profile's calendar is what failed there (`LaneHead.holdsOthers`), the notice stays at
-  the foot, which names the calendar.
+  the foot, which names the calendar. Grid says it in the lane's hours, on the first day, where the
+  words fit whole and cover no timed to-do of the lane (`LanesController.settleNotes`); elsewhere the
+  lane is shaded alone, and the foot says it.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column

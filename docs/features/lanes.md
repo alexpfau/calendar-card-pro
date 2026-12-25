@@ -177,7 +177,10 @@ lane_separator_color: '#03a9f440'
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
   column view.
 - A lane whose calendar [couldn't be loaded](/features/performance#when-a-calendar-fails-to-load) says
-  "Unavailable" beside its name, with a **Retry** button.
+  "Unavailable" beside its name, with a **Retry** button. In grid view it says so in the lane's hours,
+  which are shaded. The line at the card's foot says it instead where the card still shows its events
+  from before, where the hours have no room for the words, and where the lane holds a timed to-do on the
+  first day.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
   between its slices.
 
@@ -208,7 +211,7 @@ lanes: true
   another.
 - Over several days, all-day events stay in the
   [all-day band](/features/grid-view#all-day-events) every lane shares, above the hours. On one day
-  alone, each lane has its own all-day events and to-dos under its name, and its own "+N more".
+  alone, each lane has its own all-day events and to-dos under its name, and its own count of what has no room.
 - Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
   out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
   avatar stands alone. On a card so low that the names scroll out of view with the date, as under

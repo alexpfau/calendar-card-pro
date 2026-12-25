@@ -2253,10 +2253,16 @@ class CalendarCardPro extends LitElement {
       effectiveLanguage: () => this.effectiveLanguage,
       effectiveView: () => this.effectiveView,
       element: () => this,
+      dropPress: () => this._dropPress(),
       endGesture: () => this._endGesture(),
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
+      gridPinned: () => {
+        if (this.effectiveView !== 'grid') return;
+        if (!this._day.dayPending) this._gridRoom.placeHours();
+        this._lanes.settleNotes();
+      },
       gridLanesToHave: () => this._lanes.gridLanesToHave,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
@@ -2699,19 +2705,26 @@ class CalendarCardPro extends LitElement {
   private readonly _reading = new ReadingPlace(this._viewHost);
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
-  /** How many rows Grid's all-day band takes of a height of its own. */
+  /** Grid's rows and where its hours open, in a height of its own. */
   private readonly _gridRoom: GridRoom = new GridRoom({
+    config: () => this.config,
     focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusedInCard: () => this._focusedInCard(),
+    focusLost: () => {
+      const { activeElement, body } = this.ownerDocument;
+      return !activeElement || activeElement === body;
+    },
+    followed: () => this._syncClockTimer(),
     heightGiven: () =>
       this._day.dayIsOpen ||
       CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
       // As drawn: working it out again reads the page.
       ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
-    held: () => this._edits.drawingPress,
+    held: () => this._edits.pressHeld,
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
+    showsPick: () => this._searchRing !== null,
   });
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(
@@ -5340,6 +5353,8 @@ class CalendarCardPro extends LitElement {
   private _zoneMoved(): void {
     this._edits.endMove();
     if (this._edits.heldDraft) this._edits.endDraft();
+    this._edits.pointerDraftFrom = null;
+    this._gridRoom.placeAgain();
     this._search?.close();
     // Its day is a midnight of the old zone, and its title, rows and Add all read it.
     this._dayPanel?.close();
@@ -5602,7 +5617,7 @@ class CalendarCardPro extends LitElement {
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
     this._dayCards.release();
-    this._gridRoom.rest();
+    this._gridRoom.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -5652,6 +5667,7 @@ class CalendarCardPro extends LitElement {
     }
 
     this._endGesture();
+    this._forgetDropped();
     this._derivedClick = null;
     this._spaceArmedOn = null;
     this._swipe.swipeArrival = null;
@@ -6060,7 +6076,8 @@ class CalendarCardPro extends LitElement {
    * an event's start or end, which `_syncNowBoundaryTimer` covers.
    *
    * A minute from now while a countdown or count-up that names minutes or hours, time left, or a
-   * progress bar, is on screen. Otherwise the next local midnight, which moves the mark of today, "Today"
+   * progress bar, is on screen, or while one day's hours go on with the time (`GridRoom.followsNow`).
+   * Otherwise the next local midnight, which moves the mark of today, "Today"
    * and "Tomorrow", a countdown or count-up that names days, the day counter, and the dimming of
    * a past all-day event or empty day, on every card. Sooner where the forecast turns stale
    * before then (`_weatherStale`). Null where the now line's own tick repaints every minute
@@ -6096,7 +6113,7 @@ class CalendarCardPro extends LitElement {
       1,
     ).getTime();
 
-    return this._drawsMovingClockText(now, midnight)
+    return this._gridRoom.followsNow || this._drawsMovingClockText(now, midnight)
       ? Math.min(now + Constants.TIMING.CLOCK_TICK_INTERVAL, midnight)
       : midnight;
   }
@@ -6563,6 +6580,12 @@ class CalendarCardPro extends LitElement {
             this._dayPanelOrigin = null;
             const lost = origin && !origin.anchor.isConnected ? origin.day : undefined;
             this._todos?.panelClosed?.(this._todoHost, lost);
+            if (!lost || this._todos || this.effectiveView !== 'grid') return;
+            // Once closing has put focus back, which finds no count to put it on.
+            requestAnimationFrame(() => {
+              if (this.ownerDocument.activeElement !== this.ownerDocument.body) return;
+              if (origin?.anchor) this._gridRoom.focusAfter(origin.anchor);
+            });
           };
         },
         activate: (target, origin, gesture, stack) =>
@@ -7374,6 +7397,8 @@ class CalendarCardPro extends LitElement {
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
     this._drawPointerFeedback();
+    // Replaced, the element that captured the pointer hears nothing more of it.
+    if (this._pointerCaptureTarget?.isConnected === false) this._dropPress();
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
     if (!this.isLoading && !this.isInitialLoad) {
@@ -7517,8 +7542,12 @@ class CalendarCardPro extends LitElement {
     this._visit.monthUpdated();
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     this._gridRoom.keepMoreFocus();
-    if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
-    else if (!this._day.dayIsOpen) this._gridRoom.fitBand(() => this._pages.pageShown ?? '');
+    if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.release();
+    else if (!this._day.dayIsOpen) {
+      this._gridRoom.fitBand();
+      this._gridRoom.placeHours();
+    }
+    if (calendarShown && this.effectiveView === 'grid') this._lanes.settleNotes();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -8804,8 +8833,7 @@ class CalendarCardPro extends LitElement {
       window.addEventListener('pointerdown', this._swipe.edgeSecondContact, true);
     }
     this._pointerOnLink = onLink;
-    this._edits.pointerDraftFrom = draftFrom ?? null;
-    this._edits.heldMove = moveFrom ?? null;
+    this._edits.pressBegan(draftFrom, moveFrom);
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
@@ -9260,6 +9288,7 @@ class CalendarCardPro extends LitElement {
     const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
     let onDay = false;
+    const drew = this._edits.drawingPress;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
     const scrolled = this._edits.dragScrollLeft;
     this._edits.dragScrollLeft = null;
@@ -9267,10 +9296,11 @@ class CalendarCardPro extends LitElement {
       if (this._edits.heldMove?.started) this._edits.followMove(ev.clientX, ev.clientY);
       else if (this._edits.heldDraft) this._edits.dragDraft(ev.clientX, ev.clientY);
     }
-    const move =
-      this._edits.heldMove?.started && this._edits.draftStillShown() ? this._edits.heldMove : null;
+    // Thrown away, here or by the lines above, it runs nothing else: it was never a tap.
+    if (drew && !this._edits.draftStillShown()) return;
+    const move = this._edits.heldMove?.started ? this._edits.heldMove : null;
     const moved = move ? this._edits.newShown : null;
-    const draft = this._edits.draftStillShown() ? this._edits.heldDraft : null;
+    const draft = this._edits.heldDraft;
     const drawn = draft ? this._edits.newShown : null;
     // Lifted by the hold and let go where it was, on an event whose hold runs nothing: the hold
     // was only there to lift it, so the press ends as a tap, as the same press does in every
@@ -9435,6 +9465,7 @@ class CalendarCardPro extends LitElement {
     this._edits.lifting = null;
     this._edits.endDraft();
     this._edits.endMove();
+    if (this.effectiveView === 'grid') this._gridRoom.released();
     this._washDay(undefined);
     this._swipe.springBackSwipe();
 
@@ -9443,6 +9474,39 @@ class CalendarCardPro extends LitElement {
       this._holdIndicator = null;
     }
   }
+
+  /** The contact of a press that ended before it was let go (`_dropPress`), if its click may come. */
+  private _dropped: number | null = null;
+
+  /**
+   * Ends a press that lost its ground, with none of what it would have run. The browser derives the
+   * click from where the contact is let go, which by then may be on something else, so that click is
+   * kept from the whole card.
+   */
+  private _dropPress(): void {
+    const contact = this._activePointerId;
+    this._endGesture();
+    this._forgetDropped();
+    this._dropped = contact;
+    window.addEventListener('click', this._droppedClick, true);
+    window.addEventListener('pointerdown', this._forgetDropped, true);
+  }
+
+  private readonly _droppedClick = (ev: MouseEvent): void => {
+    const contact = (ev as PointerEvent).pointerId ?? this._dropped;
+    // A click of no count is a key's or assistive technology's.
+    if (ev.detail === 0 || contact !== this._dropped || !ev.composedPath().includes(this)) return;
+    this._forgetDropped();
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  };
+
+  private readonly _forgetDropped = (): void => {
+    if (this._dropped === null) return;
+    this._dropped = null;
+    window.removeEventListener('click', this._droppedClick, true);
+    window.removeEventListener('pointerdown', this._forgetDropped, true);
+  };
 
   /**
    * Geometric leave is not a gesture end while the card still holds capture.
@@ -11542,7 +11606,10 @@ class CalendarCardPro extends LitElement {
 
     const renderDays = (days: Types.EventsByDay[]): TemplateResult => {
       if (this.effectiveView === 'grid') {
-        const lanes = this._lanes.laneHeadings(this._lanes.lanesDrawn);
+        const lanes = this._lanes.tellFailures(
+          this._lanes.laneHeadings(this._lanes.lanesDrawn),
+          true,
+        );
         return Render.renderGridGroupedEvents(
           days,
           this.effectiveConfig,
@@ -14692,6 +14759,7 @@ class CalendarCardPro extends LitElement {
       this._pages.carriedDay = null;
       this._pages.goToPage(null);
       this._year.resetYear(pressed);
+      this._gridRoom.placeAgain();
       // Where the opened day stays, it is home's.
       if (this._day.dayIsOpen) this._day.showDay(this._pages.dayForOneDay());
     }
@@ -14800,7 +14868,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Scrolls everything in the card back to where it starts, after a return drew it: a wall left
-   * scrolled would hide today. The month's weeks and lists and the year stand at their day by
+   * scrolled would hide today. One day's hours go to where they open. The month's weeks and lists and the year stand at their day by
    * themselves (`MonthController.monthToStart`, `YearController.resetYear`).
    */
   private _scrollToStart(): void {
@@ -14812,6 +14880,7 @@ class CalendarCardPro extends LitElement {
       if (element.scrollTop !== 0) element.scrollTop = 0;
       if (element.scrollLeft !== 0) element.scrollLeft = 0;
     }
+    this._viewHost.gridPinned();
   }
 
   /**

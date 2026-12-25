@@ -152,6 +152,9 @@ card_height: 600px
   never scrolls on its own. The day headers stay at the top while the hours scroll, and the band
   with them while the two take at most two thirds of the events area; past that the band scrolls
   under the headers. See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
+- **One day opens where it is worth reading.** Where its hours scroll, today opens an hour before now
+  and moves on with the time, and any other day opens at its first event. Once you scroll, the hours
+  stay where you put them until you turn to another day, also through another layout. Several days open at `start_time`.
 - **`card_height` counts the title and the toolbar**; `height` sizes the events area alone, and
   the header comes on top of it.
 
@@ -464,10 +467,10 @@ time_grid:
   [`show_duration`](/features/event-content#event-duration) either kind adds the event's length
   after its title, "Weekend away (3 days)", as a total where the banner shows only some of the
   event's days, cut off at the card's edge or with days left out of it, "(5 days total)".
-- Where not all of a day's banners fit, its last row shows **+N more**, which counts the banners
-  it cannot show and opens the day's panel, so a week of long events cannot push the hours
-  off the bottom of the card. A banner is drawn only where every day it spans has room for it, so
-  one crossing such a day is counted on each of its days, as Month counts a bar. Positive
+- Where not all of a day's banners fit, its last row holds the next one and ends in **+2**, which
+  counts the rest and opens the day's panel, so a week of long events cannot push the hours
+  off the bottom of the card. A banner that such a day has no row for is drawn on its other days, up to
+  the count and on after it. With four rows or more, the last one says **+2 more** instead. Positive
   fractional caps round down to whole rows, with a minimum of one. A
   [search](/features/header-toolbar#searching-the-card) pick it counts opens that day's panel, with
   the event rung there.
@@ -859,7 +862,8 @@ of the days shown. It stays on the day you drop it on: an event that would run p
 stops where it still ends by then. If the destination day is too short to fit the whole event,
 letting go puts it back without saving. While you drag, it is drawn where it would go, with its new
 times; let go, and it is saved there at once. Let go where it started, or press Escape, and
-nothing changes.
+nothing changes. If the hours move under your finger meanwhile, as when a new all-day event needs a
+row, the drag ends without saving anything; drag the event again.
 
 Once a move is saved, a notification at the bottom of the screen says where the event went, such
 as "Moved to 13:45", with the weekday when it moved to another day, and offers **Undo** for 8

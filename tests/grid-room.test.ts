@@ -1,6 +1,6 @@
 /**
  * Grid in a height of its own (`rendering/grid-room.ts`): how many rows its all-day band takes of it
- * (backlog item 773). happy-dom lays nothing out, so each test
+ * (backlog item 773), and where one day's hours open (774). happy-dom lays nothing out, so each test
  * gives the events area and the hours their sizes; what the rules make of them is the card's own.
  */
 
@@ -26,32 +26,54 @@ afterEach(() => {
   stopDays();
 });
 
+/** March 16, today at 10:00, and March 17, whose first event starts at 14:00. */
+const EVENTS: DayEvents = [
+  [16, 8, 9, 'Early'],
+  [17, 14, 15, 'Dentist'],
+  [17, 18, 19, 'Choir'],
+];
+
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
 /**
- * Gives the hours, 7:00 to 22:00, a pixel a minute, in an area that shows `visible` of them, which
- * holds a scroll as a browser does.
+ * Gives the hours, 7:00 to 22:00, a pixel a minute, under `over` pixels of the date and the band, in
+ * an area that shows `visible` pixels, which holds a scroll as a browser does. Whatever area is drawn
+ * has these sizes.
  */
 function layOut(card: Card, visible = 300) {
-  const area = card.root.querySelector<HTMLElement>('.content-container')!;
-  const size = { visible, whole: 900 };
-  let top = 0;
-  const most = () => Math.max(0, size.whole - size.visible);
-  Object.defineProperties(area, {
-    clientHeight: { configurable: true, get: () => size.visible },
-    scrollHeight: { configurable: true, get: () => size.whole },
-    scrollTop: {
-      configurable: true,
-      get: () => (top = Math.min(top, most())),
-      set: (to: number) => {
-        top = Math.max(0, Math.min(to, most()));
-      },
-    },
-  });
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+  const size = { visible, over: 0, hours: 900 };
+  const tops = new WeakMap<Element, number>();
+  const isArea = (element: Element) => element.classList.contains('content-container');
+  const isHours = (element: Element) => element.classList.contains('grid-day-body');
+  const most = () => Math.max(0, size.over + size.hours - size.visible);
+  const top = (element: Element) => Math.min(tops.get(element) ?? 0, most());
+  const own = <K extends 'clientHeight' | 'scrollHeight' | 'offsetHeight'>(
+    name: K,
+    of: (element: Element) => number,
+  ) =>
+    vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+      return of(this);
+    });
+  own('clientHeight', (element) => (isArea(element) ? size.visible : 0));
+  own('scrollHeight', (element) => (isArea(element) ? size.over + size.hours : 0));
+  own('offsetHeight', (element) => (isHours(element) ? size.hours : 0));
+  vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.classList.contains('grid-day-body') ? 900 : 0;
+    return isArea(this) ? top(this) : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'scrollTop', 'set').mockImplementation(function (
+    this: HTMLElement,
+    to: number,
+  ) {
+    tops.set(this, Math.max(0, Math.min(to, most())));
+  });
+  const box = Element.prototype.getBoundingClientRect;
+  const area = () => card.root.querySelector<HTMLElement>('.content-container')!;
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (isArea(this)) return new DOMRect(0, 0, 900, size.visible);
+    if (isHours(this)) return new DOMRect(0, size.over - top(area()), 900, size.hours);
+    return box.call(this);
   });
   return { area, size };
 }
@@ -66,6 +88,349 @@ const day = (over: Record<string, unknown> = {}) => ({
   days_to_show: 1,
   height: '300px',
   ...over,
+});
+
+/** A pixel a minute from 7:00, less the 8 px that keep the hour's label whole. */
+const at = (hour: number, minute = 0) => (hour - 7) * 60 + minute - 8;
+
+const NEXT = '.date-navigation-segment[aria-label="Next"]';
+const PREVIOUS = '.date-navigation-segment[aria-label="Previous"]';
+
+describe('where one day’s hours open', () => {
+  /** A card of one day, laid out and settled. */
+  const opened = async (over: Record<string, unknown> = {}, events = EVENTS, visible = 300) => {
+    const card = await cardWithDays(day(over), 900, events);
+    const laid = layOut(card, visible);
+    await redraw(card);
+    const scroll = async (top: number, how = 'wheel') => {
+      laid.area().dispatchEvent(new Event(how));
+      laid.area().scrollTop = top;
+      laid.area().dispatchEvent(new Event('scroll'));
+      await card.settle();
+    };
+    return { card, scroll, top: () => laid.area().scrollTop, ...laid };
+  };
+
+  it.each([true, false])(
+    'is an hour before now today, and goes on with it (now line %s)',
+    async (show_now_line) => {
+      const { card, top } = await opened({ time_grid: { show_now_line } });
+      expect(top()).toBeCloseTo(at(9), 1);
+      // Nothing but the card's own timers.
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
+      await card.settle();
+      expect(top()).toBeGreaterThan(at(9, 18));
+      expect(top()).toBeLessThan(at(9, 21));
+    },
+  );
+
+  it('is just before the first event on another day', async () => {
+    const { card, top } = await opened();
+    await card.click(NEXT);
+    expect(top()).toBeCloseTo(at(13, 45));
+    // A day without one opens at its first hour.
+    await card.click(NEXT);
+    expect(top()).toBe(0);
+  });
+
+  it('counts what stands over the hours and doesn’t stay there, once that is known', async () => {
+    const { card, area, size, top } = await opened();
+    size.over = 120;
+    area().style.setProperty('--calendar-card-pinned-head-height', '120px');
+    await redraw(card);
+    expect(top()).toBeCloseTo(at(9), 1);
+    area().style.removeProperty('--calendar-card-pinned-head-height');
+    card.element._viewHost.gridPinned();
+    expect(top()).toBeCloseTo(at(9) + 120, 1);
+  });
+
+  it('keeps now in view where the area shows less than the hour before it', async () => {
+    const { top } = await opened({}, EVENTS, 60);
+    expect(top()).toBeCloseTo(at(10) - 20, 1);
+  });
+
+  it('stays where someone scrolled it for as long as the day does', async () => {
+    const { card, area, scroll, top } = await opened();
+    area().dispatchEvent(new Event('wheel'));
+    area().scrollTop = 30;
+    // Even before the browser has told of it.
+    await redraw(card);
+    expect(top()).toBe(30);
+    vi.setSystemTime(new Date(2026, 2, 16, 15));
+    await redraw(card);
+    expect(top()).toBe(30);
+    // A long glide after the finger left goes on being theirs.
+    await scroll(60);
+    vi.advanceTimersByTime(1500);
+    area().scrollTop = 90;
+    area().dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(1500);
+    area().scrollTop = 110;
+    area().dispatchEvent(new Event('scroll'));
+    await redraw(card);
+    expect(top()).toBe(110);
+    await card.click(NEXT);
+    await card.click(PREVIOUS);
+    expect(top()).toBeCloseTo(at(14), 0);
+  });
+
+  it('stays there when the day’s first event moves', async () => {
+    const { card, scroll, top } = await opened();
+    await scroll(30);
+    card.element.events = card.element.events.map((event: { summary: string }) =>
+      event.summary === 'Early'
+        ? { ...event, start: { dateTime: new Date(2026, 2, 16, 8, 30).toISOString() } }
+        : event,
+    );
+    await card.settle();
+    expect(top()).toBe(30);
+  });
+
+  it('keeps the hour someone reads as all-day events come over it', async () => {
+    const { card, size, scroll, top } = await opened();
+    await scroll(130);
+    size.over = 88;
+    await redraw(card);
+    expect(top()).toBe(218);
+    // At the very top they are what is read.
+    await scroll(0);
+    size.over = 120;
+    await redraw(card);
+    expect(top()).toBe(0);
+  });
+
+  it('moves nothing under a hand that may move an event, and goes on once it lets go', async () => {
+    const { card, top } = await opened();
+    const was = top();
+    card.element._edits.heldMove = { started: false };
+    vi.setSystemTime(new Date(2026, 2, 16, 11));
+    await redraw(card);
+    expect(top()).toBe(was);
+    card.element._endGesture();
+    await card.settle();
+    expect(top()).toBeCloseTo(at(10), 1);
+  });
+
+  it('leaves the keyboard’s focus in view', async () => {
+    const { card, area, top } = await opened();
+    const early = card.root.querySelector<HTMLElement>('.grid-event')!;
+    early.tabIndex = 0;
+    early.focus();
+    // happy-dom knows no `:focus-visible` in a shadow tree.
+    vi.spyOn(early, 'matches').mockReturnValue(true);
+    const boxed = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return this === early ? new DOMRect(0, 60 - area().scrollTop, 90, 60) : boxed.call(this);
+    });
+    // The browser brings it into view, and no hand did.
+    area().scrollTop = 0;
+    vi.setSystemTime(new Date(2026, 2, 16, 12));
+    await redraw(card);
+    expect(top()).toBe(0);
+    early.blur();
+    await redraw(card);
+    expect(top()).toBeCloseTo(at(11), 1);
+  });
+
+  it('shows now, or the first event, on a card too low for what stands over them', async () => {
+    vi.setSystemTime(new Date(2026, 2, 16, 7, 15));
+    const { card, size, top } = await opened({}, [...EVENTS, [18, 7.1, 8, 'Bus']], 114);
+    expect(top()).toBe(0);
+    size.over = 137;
+    await redraw(card);
+    // The line stands where the hours’ third part ends, however soon after the first hour it is.
+    const line = () => size.over + 15 - top();
+    expect(line()).toBeGreaterThan(8);
+    expect(line()).toBeLessThan(114 - 24);
+    await card.click(NEXT);
+    await card.click(NEXT);
+    expect(size.over + 6 - top()).toBeGreaterThan(8);
+    expect(size.over + 6 - top()).toBeLessThan(114 - 24);
+    // Where it is in view with them, nothing moves.
+    size.visible = 200;
+    await redraw(card);
+    expect(top()).toBe(0);
+  });
+
+  it('keeps the hour through an area that runs out of scroll right after a hand', async () => {
+    const { card, area, size, scroll, top } = await opened();
+    await scroll(300);
+    for (const visible of [800, 900]) {
+      size.visible = visible;
+      card.element._viewHost.gridPinned();
+      area().dispatchEvent(new Event('scroll'));
+      size.visible = 300;
+      await redraw(card);
+      expect(top()).toBe(300);
+    }
+  });
+
+  it('brings the keyboard’s focus back into view, but not where someone scrolled past it', async () => {
+    const { card, area, size, scroll, top } = await opened();
+    const early = card.root.querySelector<HTMLElement>('.grid-event')!;
+    early.tabIndex = 0;
+    // happy-dom knows no `:focus-visible` in a shadow tree.
+    vi.spyOn(early, 'matches').mockReturnValue(true);
+    const boxed = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return this === early
+        ? new DOMRect(0, size.over + 200 - area().scrollTop, 90, 20)
+        : boxed.call(this);
+    });
+    await scroll(180);
+    // Out of view, as where a panel closed: focus shows where it is.
+    early.focus();
+    expect(top()).toBe(180);
+    // Rows come over it and stay at the area’s top.
+    size.over = 60;
+    area().style.setProperty('--calendar-card-pinned-head-height', '60px');
+    await redraw(card);
+    expect(260 - top()).toBeGreaterThanOrEqual(60);
+    const shown = top();
+    await redraw(card);
+    expect(top()).toBe(shown);
+    await scroll(500);
+    await redraw(card);
+    expect(top()).toBe(500);
+    // Given focus anew, it is shown.
+    early.blur();
+    early.focus();
+    expect(260 - top()).toBeGreaterThanOrEqual(60);
+  });
+
+  it('comes back to the hour in another area, and on the page again', async () => {
+    const { card, area, scroll, top } = await opened();
+    await scroll(30);
+    const was = area();
+    const next = was.cloneNode(false) as HTMLElement;
+    next.append(...was.childNodes);
+    was.replaceWith(next);
+    card.element._gridRoom.placeHours();
+    expect(area()).toBe(next);
+    expect(top()).toBe(30);
+    const { parentElement } = card.element;
+    card.element.remove();
+    area().scrollTop = 0;
+    parentElement.append(card.element);
+    card.element._viewHost.gridPinned();
+    expect(top()).toBe(30);
+  });
+
+  it('comes back to the hour after another layout, and after several days', async () => {
+    const { card, area, scroll, top } = await opened();
+    await scroll(30);
+    const layout = (view: string) => card.click(`.view-switcher-segment[data-view="${view}"]`);
+    await layout('agenda');
+    area().scrollTop = 0;
+    expect(card.element._gridRoom.placesHours).toBe(false);
+    await layout('time_grid');
+    expect(top()).toBe(30);
+    for (const days_to_show of [3, 1]) {
+      card.element.setConfig({ entities: ['calendar.anna'], ...day({ days_to_show }) });
+      await card.settle();
+      if (days_to_show > 1) area().scrollTop = 0;
+    }
+    expect(top()).toBe(30);
+  });
+
+  it('opens at what someone read elsewhere, until they scroll or turn to another day', async () => {
+    const { card, scroll, top } = await opened();
+    const room = card.element._gridRoom;
+    expect([room.placesHours, room.hourRead]).toEqual([true, false]);
+    room.bringTo('2026-03-16', 13 * 60);
+    expect(room.hourRead).toBe(true);
+    await redraw(card);
+    expect(top()).toBeCloseTo(at(12, 45), 1);
+    // It doesn't go on with the time.
+    vi.setSystemTime(new Date(2026, 2, 16, 15));
+    await redraw(card);
+    expect(top()).toBeCloseTo(at(12, 45), 1);
+    await scroll(30);
+    expect(room.hourRead).toBe(true);
+    await redraw(card);
+    expect(top()).toBe(30);
+    // For another day than the one that comes, it is nothing.
+    room.bringTo('2026-03-20', 9 * 60);
+    await redraw(card);
+    expect([top(), room.hourRead]).toEqual([at(14), false]);
+  });
+
+  it('comes back where the area ran out of scroll for a moment', async () => {
+    vi.setSystemTime(new Date(2026, 2, 16, 21));
+    const { card, area, size, top } = await opened();
+    expect(top()).toBe(600);
+    size.hours = 850;
+    area().dispatchEvent(new Event('scroll'));
+    size.hours = 900;
+    await redraw(card);
+    expect(top()).toBe(600);
+  });
+
+  it('goes back to now as the card returns to its start', async () => {
+    const { card, scroll, top } = await opened();
+    await scroll(300);
+    card.element._scrollsToStart = true;
+    card.element._bringBack(new Set(['today']), undefined, false);
+    await redraw(card);
+    expect(top()).toBeCloseTo(at(9), 1);
+  });
+
+  it('is the first hour again where several days follow one', async () => {
+    const { card, area, scroll, top } = await opened();
+    const days = async (days_to_show: number) => {
+      card.element.setConfig({ entities: ['calendar.anna'], ...day({ days_to_show }) });
+      await card.settle();
+    };
+    expect(top()).toBeGreaterThan(0);
+    // As Chromium does, which keeps what is in view still while the dates change their height.
+    area().scrollTop -= 16;
+    await days(3);
+    expect(top()).toBe(0);
+    // Theirs from there on.
+    area().scrollTop = 90;
+    await redraw(card);
+    expect(top()).toBe(90);
+    await days(1);
+    await scroll(40);
+    await days(3);
+    expect(top()).toBe(0);
+  });
+
+  it('leaves the days behind an opened one where they were scrolled', async () => {
+    const { card, area, scroll, top } = await opened({ days_to_show: 3 });
+    area().scrollTop = 90;
+    await card.pressDate(17);
+    expect(card.day()).toBe('2026-03-17');
+    await scroll(200);
+    await card.click('.day-way-back');
+    expect(top()).toBe(90);
+  });
+
+  it('brings a focused event back that went out of view as the hours began to scroll', async () => {
+    const { card, area, size, top } = await opened({}, EVENTS, 1000);
+    expect(top()).toBe(0);
+    const early = card.root.querySelector<HTMLElement>('.grid-event')!;
+    early.tabIndex = 0;
+    vi.spyOn(early, 'matches').mockReturnValue(true);
+    const boxed = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    // The rows that come over the hours take it under them in the same moment.
+    let under = 0;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return this === early
+        ? new DOMRect(0, 20 - under - area().scrollTop, 90, 20)
+        : boxed.call(this);
+    });
+    early.focus();
+    size.visible = 300;
+    under = -400;
+    await redraw(card);
+    expect(420 - top()).toBeLessThanOrEqual(290);
+  });
+
+  it('is the first hour over several days, as it was', async () => {
+    const { top } = await opened({ days_to_show: 2 });
+    expect(top()).toBe(0);
+  });
 });
 
 describe('the all-day band’s share', () => {
@@ -97,11 +462,11 @@ describe('the all-day band’s share', () => {
     // A third of 300 px, less 6 around, holds four rows of 22.
     expect(drawn(card)).toBe(4);
     size.visible = 60;
-    card.resized(area);
+    card.resized(area());
     await card.settle();
     expect(drawn(card)).toBe(1);
     size.visible = 900;
-    card.resized(area);
+    card.resized(area());
     await card.settle();
     expect(drawn(card)).toBe(5);
   });
@@ -126,10 +491,10 @@ describe('the all-day band’s share', () => {
     const edits = card.element._edits;
     edits.heldMove = { started: true };
     size.visible = 60;
-    card.resized(area);
+    card.resized(area());
     await card.settle();
     expect(drawn(card)).toBe(4);
-    edits.endMove();
+    card.element._endGesture();
     await card.settle();
     expect(drawn(card)).toBe(1);
   });
@@ -142,5 +507,77 @@ describe('the all-day band’s share', () => {
     );
     await redraw(card);
     expect(card.element._gridRoom._watched).toBeNull();
+  });
+
+  it('counts what grew by itself, and a new day’s rows afresh', async () => {
+    const TOMORROW: DayEvents = FAIRS.map(([, from, to, title]) => [17, from, to, title] as const);
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, [
+      ...FAIRS,
+      ...TOMORROW,
+    ]);
+    layOut(card);
+    let track = 20;
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-allday-band')
+        ? ({ gridTemplateRows: `${track}px ${track}px`, rowGap: '2px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    await redraw(card);
+    expect(drawn(card)).toBe(4);
+    track = 40;
+    card.resized(card.root.querySelector('.grid-allday-band')!);
+    await card.settle();
+    expect(drawn(card)).toBe(2);
+    // The same day keeps its tallest row, another one doesn't, on the page the card opens on too.
+    track = 20;
+    await redraw(card);
+    expect(drawn(card)).toBe(2);
+    vi.setSystemTime(new Date(2026, 2, 17, 0, 5));
+    await redraw(card);
+    expect(drawn(card)).toBe(4);
+  });
+
+  it('keeps the button of a count as more events find room, short band or tall', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, [
+      ...FAIRS,
+      ...FAIRS,
+    ]);
+    const { area, size } = layOut(card, 60);
+    rows();
+    await redraw(card);
+    const more = card.root.querySelector('.grid-more')!;
+    const reads = () => more.textContent!.trim();
+    expect(reads()).toBe('+9');
+    for (const [visible, count] of [
+      [220, '+7'],
+      [300, '+7 more'],
+      [220, '+7'],
+    ] as const) {
+      size.visible = visible;
+      card.resized(area());
+      await card.settle();
+      expect(card.root.querySelector('.grid-more')).toBe(more);
+      expect(reads()).toBe(count);
+    }
+  });
+
+  it('keeps focus on a count whose events go and whose to-dos stay, in the order of the days', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 1 } }), 900, FAIRS);
+    const more = () => card.root.querySelector<HTMLElement>('.grid-more')!;
+    const button = more();
+    button.focus();
+    // As a browser leaves it that takes an element to another place: there still, without focus.
+    card.element._gridRoom.beforeDraw();
+    button.blur();
+    card.element._gridRoom.keepMoreFocus();
+    expect(card.root.activeElement).toBe(button);
+    // Never away from what took it since.
+    const field = document.body.appendChild(document.createElement('input'));
+    card.element._gridRoom.beforeDraw();
+    field.focus();
+    card.element._gridRoom.keepMoreFocus();
+    expect(document.activeElement).toBe(field);
+    field.remove();
   });
 });

@@ -80,6 +80,8 @@ export interface LaneHead {
     /** @param aloud - Whether a screen reader is told, which one of the lane's headers does */
     readonly note: (aloud: boolean) => TemplateResult;
     readonly known: boolean;
+    /** Whether Grid only shades it, and the card's foot says it (`LanesController.settleNotes`). */
+    readonly quiet?: boolean;
   };
 
   /**

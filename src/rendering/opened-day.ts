@@ -45,7 +45,6 @@ import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
 import * as TextDirection from '../utils/text-direction';
-import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -59,12 +58,6 @@ const LEAST_ROOM = 160;
 
 /** The hours a card that grows with its events shows at least, at the height the card gives one. */
 const LEAST_HOURS = 4;
-
-/** What stays over the hour the hours open at, so its label is whole, in pixels. */
-const LEAD_ROOM = 8;
-
-/** What the hours leave above the event or the moment they open at, in minutes. */
-const LEAD_MINUTES = { now: 60, event: 15 } as const;
 
 /** What stays free under a card fitted to the screen, in pixels. */
 const SCREEN_FOOT = 8;
@@ -220,9 +213,6 @@ export class OpenedDayController {
   /** The address of the page the day was opened on. */
   private _at = '';
 
-  /** The day whose hours were last put in place, so a scroll the viewer made is kept. */
-  private _placed: string | null = null;
-
   /** The day's configuration, and what it was worked out from. */
   private _config: {
     readonly config: Types.Config;
@@ -231,8 +221,6 @@ export class OpenedDayController {
     readonly lanes: boolean;
     readonly rows: number | null;
     readonly resolved: Types.Config;
-    /** The minute the day's first timed event starts at, the day's first where it has none. */
-    readonly first: number;
   } | null = null;
 
   //---------------------------------------------------------------------------
@@ -335,7 +323,8 @@ export class OpenedDayController {
     this._broughtTo = null;
     this._asked = this._drawn = key;
     this._at = location.pathname;
-    this._placed = this._returned = null;
+    this._returned = null;
+    this._room.placeAgain();
     this._focus = { day: null, ring: keyboard };
     hearEscape(this._opened);
     this._load(day);
@@ -416,7 +405,7 @@ export class OpenedDayController {
     const day = this.dayDrawn;
     if (!day) return null;
     this._last = day;
-    this._asked = this._drawn = this._held = this._placed = this._focus = this._config = null;
+    this._asked = this._drawn = this._held = this._focus = this._config = null;
     ignoreEscape(this._opened);
     this._unguard?.();
     this._unguard = undefined;
@@ -587,9 +576,9 @@ export class OpenedDayController {
       return memo.resolved;
     }
     const base = this._resolve(config, day, lanes, {});
-    const { hours, first } = this._hoursOf(base, events);
+    const hours = this._hoursOf(base, events);
     const resolved = hours ? this._resolve(config, day, lanes, hours) : base;
-    this._config = { config, day, events, lanes, rows: this._room.rows, resolved, first };
+    this._config = { config, day, events, lanes, rows: this._room.rows, resolved };
     return resolved;
   }
 
@@ -630,17 +619,16 @@ export class OpenedDayController {
   }
 
   /**
-   * The hours that hold the day's every timed event, where one lies outside the configured ones, and
-   * the minute the first of them starts at.
+   * The hours that hold the day's every timed event, where one lies outside the configured ones.
    *
    * @param config - The day's configuration, with the configured hours
    * @param events - The events shown
-   * @returns The hours, whole ones, or null where the configured ones do, and the minute
+   * @returns The hours, whole ones, or null where the configured ones do
    */
   private _hoursOf(
     config: Types.Config,
     events: Types.CalendarEventData[],
-  ): { hours: { start_time: string; end_time: string } | null; first: number } {
+  ): { start_time: string; end_time: string } | null {
     const [day] = EventUtils.groupEventsByDay(
       events,
       config,
@@ -650,7 +638,7 @@ export class OpenedDayController {
       this._host.hass(),
     );
     const timed = day ? GridRender.timedOn(day) : [];
-    if (timed.length === 0) return { hours: null, first: 0 };
+    if (timed.length === 0) return null;
     const band = Grid.resolveBand(
       ViewConfig.resolveTimeGridOption(config, 'start_time'),
       ViewConfig.resolveTimeGridOption(config, 'end_time'),
@@ -659,8 +647,8 @@ export class OpenedDayController {
     const last = Math.ceil(Math.max(...timed.map((event) => event.endMin)) / 60);
     const from = Math.max(0, Math.min(band.startMin, Math.floor(first / 60) * 60));
     const until = Math.min(24 * 60, Math.max(band.endMin, last * 60));
-    if (from === band.startMin && until === band.endMin) return { hours: null, first };
-    return { hours: { start_time: clock(from), end_time: clock(until) }, first };
+    if (from === band.startMin && until === band.endMin) return null;
+    return { start_time: clock(from), end_time: clock(until) };
   }
 
   /**
@@ -909,9 +897,9 @@ export class OpenedDayController {
     if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
-      this._room.fitBand(() => this._drawn!);
+      this._room.fitBand();
       this._growToLeast();
-      this._placeHours();
+      this._room.placeHours();
     }
     this._settleFocus();
   }
@@ -963,35 +951,6 @@ export class OpenedDayController {
     this._host.requestUpdate();
   }
 
-  /**
-   * Puts the hours where the day is worth reading from, once per day: today an hour before now,
-   * any other day at its first timed event. A scroll the viewer made afterwards is kept.
-   */
-  private _placeHours(): void {
-    if (this._placed === this._drawn) return;
-    const area = this._area;
-    const body = area?.querySelector<HTMLElement>('.grid-day-body');
-    const day = this.dayDrawn;
-    if (!area || !body || !day || area.clientHeight <= 0) return;
-    this._placed = this._drawn;
-    if (area.scrollHeight <= area.clientHeight) return;
-    const config = this.dayConfig!;
-    const band = Grid.resolveBand(
-      ViewConfig.resolveTimeGridOption(config, 'start_time'),
-      ViewConfig.resolveTimeGridOption(config, 'end_time'),
-    );
-    const now = new Date();
-    const minute = Zone.sameDay(day, now)
-      ? Grid.minutesFromMidnight(now) - LEAD_MINUTES.now
-      : this._config!.first - LEAD_MINUTES.event;
-    const share = (minute - band.startMin) / (band.endMin - band.startMin);
-    // The rows over the hours stay at the area's top as it scrolls, so the hours move under them.
-    // They are pinned only once measured, and WebKit's scroll anchoring then follows what they
-    // covered, an hour or two on.
-    area.style.setProperty('overflow-anchor', 'none');
-    area.scrollTop = Math.max(0, share * body.offsetHeight - LEAD_ROOM);
-  }
-
   /** Puts focus where the day, or the view it came back to, starts, once that is drawn. */
   private _settleFocus(): void {
     const focus = this._focus;
@@ -1016,10 +975,11 @@ export class OpenedDayController {
     // A year as a list keeps the row that was read, and any year goes to a day never pressed in it.
     const stood = !inYear || (!this._host.yearDrawsDates() && behind?.pressed === true);
     if (area && behind && returned && stood) {
-      // As in `_placeHours`: what is pinned only once measured would take the place along with it.
+      // As in `GridRoom.placeHours`: what is pinned only once measured would take the place along with it.
       area.style.setProperty('overflow-anchor', 'none');
       area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
+      this._room.leaveScroll();
       requestAnimationFrame(() =>
         requestAnimationFrame(() => area.style.removeProperty('overflow-anchor')),
       );

@@ -285,8 +285,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The Day List's end has no line of its own (backlog item 776), and the card's strings say what the
   // filter hides at full size (787).
   222: ['95d138c80916e9df'],
-  // The card's strings name Year's months side by side (backlog item 779).
-  223: ['1df93fa25eb2bcc8'],
+  // The card's strings name Year's months side by side (backlog item 779), and Grid's to-dos hold the
+  // last row of a short band, beside its count (changed default 32).
+  223: ['72811c0941e4348a'],
 };
 
 describe('the kit version', () => {

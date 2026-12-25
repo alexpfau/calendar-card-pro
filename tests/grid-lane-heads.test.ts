@@ -292,9 +292,9 @@ describe('the all-day events of one day in lanes', () => {
       900,
       FAIR,
     );
-    expect(band(card)).toEqual(['2 / span 1 | 1 | Ben, Fair', '1 | 1 | +2 more']);
+    expect(band(card)).toEqual(['2 / span 1 | 1 | Ben, Fair', '1 / span 1 | 1 | Anna, Fair +1']);
     expect(card.root.querySelector('.grid-more')!.getAttribute('aria-label')).toBe(
-      '+2 more, Anna, Monday, March 16',
+      '+1 more, Anna, Monday, March 16',
     );
   });
 
