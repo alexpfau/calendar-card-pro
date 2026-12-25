@@ -17,8 +17,8 @@ import {
   type TodoRuntime,
 } from './kit';
 import { type RowModel, railCounts } from './model';
-import { createSidebarResize } from './resize';
 import { itemSession } from './popover';
+import { createSidebarResize } from './resize';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
