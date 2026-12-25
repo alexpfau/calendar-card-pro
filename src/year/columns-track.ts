@@ -99,6 +99,11 @@ export class Track {
     return [from - beside, to + count - 1 + beside];
   }
 
+  /** Whether a scroll begun here is still on its way. */
+  get glides(): boolean {
+    return this._leads !== undefined;
+  }
+
   /** The month that was first before, while the track scrolls from it. */
   get passing(): number | undefined {
     return this._from;
@@ -162,8 +167,34 @@ export class Track {
     if (month < before || month >= before + count) this._go(month, before);
   }
 
+  /**
+   * Brings a month into view with as few others turned as it takes, for a reader who goes there.
+   *
+   * @param month - The month
+   * @returns Whether the track holds it
+   */
+  bring(month: number): boolean {
+    const { count } = this._laid;
+    const [first, last] = this.ends;
+    if (month < first || month > last) return false;
+    const before = this.first;
+    if (month >= before && month < before + count) return true;
+    this._isRead = true;
+    // A whole year is turned to; of fewer months it comes in from its side.
+    this._go(month < before || count === YEAR ? month : month - count + 1, before);
+    return true;
+  }
+
+  /** The month to keep as the first: none where that is home, which goes on with the days. */
+  private _asFirst(month: number): number | undefined {
+    const { home } = this;
+    const [first, last] = this.ends;
+    const isHome = home >= first && home <= last && this._aligned(month) === this._aligned(home);
+    return isHome ? undefined : month;
+  }
+
   private _go(month: number | undefined, before = this.first): void {
-    this._first = month;
+    this._first = month === undefined ? undefined : this._asFirst(month);
     if (this.first === before) return;
     this._from = before;
     this._glides = true;
@@ -259,7 +290,7 @@ export class Track {
     const near = count === YEAR ? start + Math.round((at - start) / YEAR) * YEAR : at;
     const first = this._aligned(near);
     if (first === this.first) return;
-    this._first = first === this._aligned(this.home) ? undefined : first;
+    this._first = this._asFirst(first);
     this._at = first;
     this._isRead = true;
     this._host.moved();

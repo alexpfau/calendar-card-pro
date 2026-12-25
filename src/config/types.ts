@@ -2884,6 +2884,9 @@ export interface Translations {
   modeDates: string;
   modeMonthColumns: string;
   lineMonthColumns: string;
+  modeMonths: string;
+  /** `{count}` months side by side, by plural form. */
+  modeMonthCount: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
   lineSummary: string;
@@ -2910,6 +2913,8 @@ export interface Translations {
   moreDays: string;
   fewerWeeks: string;
   moreWeeks: string;
+  fewerMonths: string;
+  moreMonths: string;
   /** Under a number the card has no room for: "7 where there is room". */
   whereRoom: string;
   /** The menu's last line, naming the modes left out at this width, `{modes}` joined by commas. */

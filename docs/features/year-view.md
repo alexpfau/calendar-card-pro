@@ -96,7 +96,7 @@ together first, then a month draws fewer of them, two at the least, before the y
 
 ## 👆 Looking Closer
 
-In the twelve rows a day is small, so a press shows what doesn't fit:
+In the twelve rows, and with months side by side, a day is small, so a press shows what doesn't fit:
 
 - **A press on a trip** opens its [details](/features/actions#event-details), and so does one on a
   birthday or a holiday that is alone on its day.
@@ -113,8 +113,9 @@ says; with `add-event`, the day's name at the top of that list adds an event the
 
 ::: details From the Keyboard
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
-the month, and Page Up and Page Down turn a year. Space lists the day, and Enter does what a tap on a
-day does in the other layouts, so it opens the day unless you changed that. Left of the 1st is the
+the month, and Page Up and Page Down turn a year. With [months side by side](#months-side-by-side), up
+and down move by a day, left and right by a month, and the Page keys turn the months you see. Space lists the day, and Enter does what a tap on a
+day does in the other layouts, so it opens the day unless you changed that. Before the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
 hears how much each day holds, and whose it is.
 :::
@@ -173,7 +174,8 @@ year:
 - **As many months as stay readable** stand side by side, at least 150 px each: eight on a card of
   1,280 px, twelve on one of 1,920 px, two on a phone. They begin with this month.
 - **Swipe or scroll sideways** to go on, and it rests on a whole month. ‹ and › turn as many months as
-  you see, and the home button comes back. The months reach from a year before this one to two after it.
+  you see, and the home button comes back. The months reach from a year before this one to two after it,
+  and at either end that arrow is off.
 - **A trip or a break** stands upright over its days at the edge of its month, trips at the same time
   one beside another. Its title is turned to read from top to bottom, and where not even its first
   letters fit, the avatar stands alone.
@@ -182,7 +184,9 @@ year:
   only so much room for them, and "+3" counts the rest.
 - **[`day_tint`](#school-breaks-behind-the-rest)** shades the days here too, with a line at the month's edge.
 
-`months` sets how many you see. With `12` a whole year stands side by side and ‹ and › turn a year:
+The menu beside the heading, which says "8 Months", changes how many you see on this device, with
+**Auto** for as many as stay readable. `months` sets the number for the card. With `12` a whole year
+stands side by side and ‹ and › turn a year:
 
 | Option                          | Type             | Default | Description                                                                                  |
 | ------------------------------- | ---------------- | ------- | -------------------------------------------------------------------------------------------- |

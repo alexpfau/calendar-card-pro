@@ -216,6 +216,40 @@ describe('the track', () => {
     expect([track.first, track.ends[0]]).toEqual([DECEMBER, DECEMBER - 12]);
   });
 
+  it('is at home however it got there, and goes on with the months from there', () => {
+    const later = { ...LAYOUT, start: DECEMBER + 1, now: DECEMBER + 1 };
+    const back: Array<(track: Track) => void> = [
+      (track) => track.turn(-1),
+      (track) => track.show(DECEMBER),
+      (track) => track.bring(DECEMBER),
+      (track) => track.goHome(),
+    ];
+    for (const go of back) {
+      const track = trackOf();
+      track.turn(1);
+      expect(track.away).toBe(true);
+      go(track);
+      expect(track.away).toBe(false);
+      track.lay(later);
+      expect([track.first, track.away]).toEqual([DECEMBER + 1, false]);
+    }
+    const away = trackOf();
+    away.turn(1);
+    away.lay(later);
+    expect(away.first).toBe(DECEMBER + 8);
+  });
+
+  it('brings in a month a key goes to from its side, or the whole year that holds it', () => {
+    const track = trackOf();
+    expect([track.bring(DECEMBER + 7), track.first]).toEqual([true, DECEMBER]);
+    expect([track.bring(DECEMBER + 8), track.first]).toEqual([true, DECEMBER + 1]);
+    expect([track.bring(DECEMBER), track.first, track.isRead]).toEqual([true, DECEMBER, true]);
+    expect([track.bring(DECEMBER - 13), track.bring(DECEMBER + 36)]).toEqual([false, false]);
+    track.lay({ ...LAYOUT, count: 12 });
+    expect([track.bring(DECEMBER + 12), track.first]).toEqual([true, DECEMBER + 12]);
+    expect([track.bring(DECEMBER + 11), track.first]).toEqual([true, DECEMBER]);
+  });
+
   it('counts back from 0 where the months run to the left', () => {
     const track = trackOf({}, true);
     track.place(element);

@@ -234,8 +234,18 @@ export class YearController {
   }
 
   /** Focuses the day under a press on a trip or a mark. */
-  yearFocusUnder(pressed: Element, x: number): void {
-    this._view?.focusUnder(pressed, x);
+  yearFocusUnder(pressed: Element, at: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
+    this._view?.focusUnder(pressed, at);
+  }
+
+  /**
+   * How many months stand side by side in Month Columns, and how many could.
+   *
+   * @param months - The number asked for, as `year.month_columns.months` has it
+   * @returns Both, or undefined before the file is here
+   */
+  yearMonths(months: unknown): { readonly count: number; readonly most: number } | undefined {
+    return this._view?.monthsSideBySide(months);
   }
 
   /** After a render: what the year reads of what was drawn. */
@@ -287,6 +297,7 @@ export class YearController {
       homeConfirming: false,
       // Before the file is here there is no year to turn.
       inert: nav.inert || !this._view,
+      ends: { previous: this._view?.leadsOn(-1) === false, next: this._view?.leadsOn(1) === false },
       onPrevious: () => this.turnYear(-1),
       onHome: () => this._slide(() => this._view?.showDay(new Date())),
       onNext: () => this.turnYear(1),
@@ -300,7 +311,7 @@ export class YearController {
 
   /** Shows the year that holds a day picked. */
   showYearOf(day: Date): void {
-    this._slide(() => this._view?.showDay(day));
+    this._slide(() => this._view?.pickDay(day));
   }
 
   /**

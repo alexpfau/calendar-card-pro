@@ -2311,6 +2311,7 @@ class CalendarCardPro extends LitElement {
           : undefined,
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
+      yearMonths: (months) => this._year.yearMonths(months),
       // A height from a dashboard's slot, its panel or the author, or one written for the events area.
       yearFills: () =>
         CardSize.fillsCard(this.config, 'year', this._holdsSectionsSlot) ||
@@ -9254,7 +9255,7 @@ class CalendarCardPro extends LitElement {
       ranOffEvents = true;
     } else if (this._holdTriggered && !liftedForNothing) {
       if (tapTarget && this._eventHoldRuns) {
-        this._releasePressFocus(tapTarget.element, ev.clientX);
+        this._releasePressFocus(tapTarget.element, ev);
         this._runEventAction(tapTarget.target, 'hold', origin);
       } else if (this._hasHoldAction) {
         Logger.debug('Executing hold action');
@@ -9265,7 +9266,7 @@ class CalendarCardPro extends LitElement {
       if (this._pointerOnLink) {
         // The link's own tap: the browser follows it with the click it derives.
       } else if (tapTarget && this._eventTapRuns) {
-        this._releasePressFocus(tapTarget.element, ev.clientX);
+        this._releasePressFocus(tapTarget.element, ev);
         this._runEventAction(tapTarget.target, 'tap', origin);
       } else if (this._pointerMonthPick) {
         const { element, timestamp } = this._pointerMonthPick;
@@ -9329,12 +9330,12 @@ class CalendarCardPro extends LitElement {
    * press lists the day: the keyboard goes on from there once the details close.
    *
    * @param event - The event's element, where the press is one on an event
-   * @param x - Where on the screen it was, from the left
+   * @param at - Where on the screen it was
    */
-  private _releasePressFocus(event?: EventTarget, x = 0): void {
+  private _releasePressFocus(event?: EventTarget, at?: PointerEvent): void {
     const focused = this.shadowRoot?.activeElement;
     if (focused instanceof HTMLElement) focused.blur();
-    if (event instanceof Element && this._yearDays) this._year.yearFocusUnder(event, x);
+    if (at && event instanceof Element && this._yearDays) this._year.yearFocusUnder(event, at);
   }
 
   /**

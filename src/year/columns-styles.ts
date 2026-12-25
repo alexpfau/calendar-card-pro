@@ -3,6 +3,7 @@
 import { css } from 'lit';
 
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 
 export const columnsStyles = css`
   /* The track is as wide as the card: what comes next shows in the room at its sides. */
@@ -76,11 +77,34 @@ export const columnsStyles = css`
     font-weight: 700;
   }
 
+  .columns-name > .year-month-name {
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    line-height: inherit;
+    vertical-align: top;
+  }
+
+  .columns-name > .year-month-name > b {
+    display: inline;
+    line-height: inherit;
+  }
+
+  .columns-name > .year-unnamed {
+    margin-inline-start: calc(4px * var(--year-scale));
+    padding: 1px calc(4px * var(--year-scale));
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.16);
+    font-size: calc(11px * var(--year-scale));
+    cursor: pointer;
+  }
+
   .columns-name > span {
     color: var(--secondary-text-color);
   }
 
-  .columns-month.current > .columns-name > b {
+  .columns-month.current > .columns-name > b,
+  .columns-month.current > .columns-name > .year-month-name > b {
     margin-inline-start: -0.4em;
     padding: 0.2em 0.4em;
     border-radius: 0.45em;
@@ -93,6 +117,11 @@ export const columnsStyles = css`
   .columns-days {
     position: relative;
     isolation: isolate;
+    cursor: pointer;
+  }
+
+  .columns-items {
+    display: contents;
   }
 
   .columns-day {
@@ -113,6 +142,35 @@ export const columnsStyles = css`
     position: absolute;
     inset: 0;
     z-index: -1;
+  }
+
+  .columns-day:focus {
+    outline: none;
+  }
+
+  /* Over the trips at the month's edge, which would hide a side of it. */
+  .columns-day:focus-visible {
+    z-index: 1;
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .columns-day[data-add-pressed] {
+    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
+  }
+
+  @media (hover: hover) {
+    .columns-day:hover {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+
+    .columns-items > .columns-bar.opens:hover {
+      filter: brightness(0.96);
+    }
+
+    .year.dark .columns-items > .columns-bar.opens:hover {
+      filter: brightness(1.15);
+    }
   }
 
   .columns-day.weekend::before {
@@ -149,12 +207,12 @@ export const columnsStyles = css`
   }
 
   .columns-day.over > *,
-  .columns-days > .over {
+  .columns-items > .over {
     opacity: 0.5;
   }
 
-  .columns-days > span,
-  .columns-days > i {
+  .columns-items > span,
+  .columns-items > i {
     position: absolute;
     display: flex;
     align-items: center;
@@ -172,7 +230,7 @@ export const columnsStyles = css`
   }
 
   /* What is on one day, on its row. */
-  .columns-days > .columns-on {
+  .columns-items > .columns-on {
     --ccp-avatar-size: var(--columns-mark);
     inset-inline-start: var(--columns-date);
     gap: calc(5px * var(--year-scale));
@@ -181,6 +239,12 @@ export const columnsStyles = css`
 
   .columns-on.repeats {
     --ccp-avatar-size: var(--columns-icon);
+  }
+
+  /* Until their shapes are here (icons.ts). */
+  .year-columns[data-icons='waiting'] .columns-on.repeats > .ccp-avatar,
+  .year-columns[data-icons='waiting'] .columns-aside {
+    visibility: hidden;
   }
 
   .columns-on.repeats > .columns-title {
@@ -193,12 +257,12 @@ export const columnsStyles = css`
     flex: none;
   }
 
-  .columns-days > .columns-on.alone {
+  .columns-items > .columns-on.alone {
     inset-inline-start: auto;
   }
 
   /* A trip as Month draws one, upright: opaque, so nothing shows through. */
-  .columns-days > .columns-bar {
+  .columns-items > .columns-bar {
     --ccp-avatar-size: var(--columns-face);
     flex-direction: column;
     justify-content: flex-start;
@@ -245,7 +309,7 @@ export const columnsStyles = css`
     border-end-end-radius: 0;
   }
 
-  .columns-days > .columns-pill {
+  .columns-items > .columns-pill {
     justify-content: center;
     width: var(--columns-bar);
     border: 1px dashed var(--secondary-text-color);
@@ -260,18 +324,18 @@ export const columnsStyles = css`
   }
 
   /* Days a calendar shades: behind them, with a line at the month's near edge. */
-  .columns-days > .columns-shade {
+  .columns-items > .columns-shade {
     inset-inline: 0;
     z-index: -2;
     border-inline-start: 2px solid var(--primary-text-color);
   }
 
-  .columns-days > .columns-shade-name {
+  .columns-items > .columns-shade-name {
     inset-inline-start: var(--columns-date);
     height: var(--columns-row);
   }
 
-  .columns-days > .columns-shade-name.two {
+  .columns-items > .columns-shade-name.two {
     height: calc(2 * var(--columns-row));
   }
 
@@ -285,14 +349,14 @@ export const columnsStyles = css`
   /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
   @media (forced-colors: active) {
     .columns-day.today,
-    .columns-days > .columns-bar {
+    .columns-items > .columns-bar {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
     }
   }
 
   @supports (color: color-mix(in srgb, red, blue)) {
-    .columns-days > .columns-bar {
+    .columns-items > .columns-bar {
       background: color-mix(
         in srgb,
         var(--year-color) var(--year-tint, 24%),
@@ -308,7 +372,7 @@ export const columnsStyles = css`
       color: color-mix(in srgb, var(--year-color) 40%, var(--primary-text-color));
     }
 
-    .columns-days > .columns-shade {
+    .columns-items > .columns-shade {
       border-color: color-mix(in srgb, var(--year-color) 35%, var(--primary-text-color));
       background: color-mix(in srgb, var(--year-color) 13%, transparent);
     }
@@ -351,6 +415,12 @@ export const columnsStyles = css`
     width: auto;
     height: 32px;
     background: linear-gradient(to top, var(--columns-ground), transparent);
+  }
+
+  /* The track ends there. */
+  .date-navigation-segment[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: default;
   }
 
   .columns-says {

@@ -245,8 +245,9 @@ src/
 │   ├── dates-styles.ts           # Its part of Year's stylesheet
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
 │   ├── faces.ts                  # Whose an event is: a face on every one
-│   ├── grid-focus.ts             # The Planner's tab stop, and what a key does there
+│   ├── grid-focus.ts             # The tab stop among a year's days, and what a key does there
 │   ├── grid-keys.ts              # Where each key leads from a day or a month's name
+│   ├── grid-parts.ts             # What both grids share: day names, month names, what a press opens
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
 │   ├── holds.ts                  # How much each day's list holds, counted after the paint

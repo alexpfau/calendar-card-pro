@@ -88,6 +88,10 @@ const beginsOn = ({ start, _source }: CalendarEventData): string => {
   return dateTime ? getLocalDateKey(Zone.parse(dateTime)) : (date ?? '');
 };
 
+/** The calendars a year has still to hear from. */
+const waitingIn = ({ load }: Shown): string[] =>
+  [...load.pending.keys()].filter((id) => !load.answered.has(id));
+
 /** One card's years. */
 export class YearEvents {
   /**
@@ -258,11 +262,17 @@ export class YearEvents {
 
   /** The calendars that have still to answer for the first time, those the year doesn't draw too. */
   get waiting(): ReadonlyArray<string> {
-    return unique(
-      this._onScreen.map(({ load }) =>
-        [...load.pending.keys()].filter((id) => !load.answered.has(id)),
-      ),
-    );
+    return unique(this._onScreen.map(waitingIn));
+  }
+
+  /**
+   * The same of one year.
+   *
+   * @param key - Its window's key
+   * @returns The calendars
+   */
+  waitingFor(key: string): ReadonlyArray<string> {
+    return unique(this._onScreen.filter(({ ask }) => ask.window.key === key).map(waitingIn));
   }
 
   /** The calendars that failed, those the year doesn't draw among them, since a day lists them. */

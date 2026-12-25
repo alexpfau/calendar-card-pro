@@ -63,6 +63,7 @@ export const YEAR = {
     'src/year/faces.ts',
     'src/year/grid-focus.ts',
     'src/year/grid-keys.ts',
+    'src/year/grid-parts.ts',
     'src/year/heading.ts',
     'src/year/heights.ts',
     'src/year/icons.ts',

@@ -55,6 +55,8 @@ export interface ModesHost {
   /** Whether Year is a list of dates here, and whether for want of width. */
   yearDrawsDates(): boolean;
   yearNarrow(): boolean;
+  /** How many months Year has side by side for a number asked for, and could; undefined before it can say. */
+  yearMonths(months: unknown): { readonly count: number; readonly most: number } | undefined;
   config(): Types.Config;
   /** Hands the card the configuration it draws. */
   setShownConfig(config: Types.Config): void;
@@ -239,7 +241,9 @@ export class ModesController {
     const mode = this.modeOf('year');
     // Only the Planner has a width it can't be drawn at.
     const gives = mode === 'planner' && this._host.yearNarrow();
-    return yearOptions(this._authored, gives ? 'dates' : mode);
+    const options = yearOptions(this._authored, gives ? 'dates' : mode);
+    const months = this._activePicks.counts?.month_columns;
+    return months === undefined ? options : { ...options, months };
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
@@ -638,8 +642,15 @@ export class ModesController {
     );
   }
 
-  /** How many days or weeks a mode is drawn with, or would be. */
+  /** The months side by side, drawn now or not. */
+  private get _months(): { readonly count: number; readonly most: number } | undefined {
+    const asked = this._activePicks.counts?.month_columns;
+    return this._host.yearMonths(asked ?? yearOptions(this._authored, 'month_columns').months);
+  }
+
+  /** How many days, weeks or months a mode is drawn with, or would be. */
   private _numberOf(mode: PickableMode): number {
+    if (mode === 'month_columns') return this._months?.count ?? 1;
     if (mode === this._drawnMode && mode !== 'weeks') return this._host.shownColumnCount();
     if (mode !== 'weeks') return Math.max(1, this._fitOf(mode).columns);
     const asked = this._activePicks.counts?.weeks;
@@ -655,16 +666,16 @@ export class ModesController {
   /** The count's line for a mode, or undefined where there is one number to have. */
   private _count(mode: PickableMode): ModeMenu['count'] {
     const { count } = modeRow(mode);
-    if (!count) return undefined;
+    if (!count || !this._hasNumber(mode)) return undefined;
     const words = this._words;
     const value = this._numberOf(mode);
     const asked = this._activePicks.counts?.[mode];
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
-    const least = view === 'month' ? count.least : this._leastDays(view, count.least);
+    const least = count.most === undefined ? this._leastDays(view, count.least) : count.least;
     const more =
       count.most === undefined
         ? value < MOST_DAYS && this._fitOf(mode, value + 1).columns > value
-        : value < count.most;
+        : value < Math.min(count.most, (view === 'year' && this._months?.most) || count.most);
     const fewer = value > least;
     if (!fewer && !more && asked === undefined && this._countHeld !== mode) return undefined;
     return {
@@ -681,6 +692,11 @@ export class ModesController {
       ...(asked !== undefined &&
         asked > value && { room: words.whereRoom.replace('{count}', () => String(asked)) }),
     };
+  }
+
+  /** Whether a mode's number is known: Year says its own once its file is in. */
+  private _hasNumber(mode: PickableMode): boolean {
+    return mode !== 'month_columns' || this._months !== undefined;
   }
 
   /** The fewest days − goes down to: the author's own least, where one is written. */
@@ -700,7 +716,7 @@ export class ModesController {
   private _nameOf(mode: PickableMode): string {
     const words = this._words;
     const { name, counted } = modeRow(mode);
-    if (counted === undefined) return words[name] as string;
+    if (counted === undefined || !this._hasNumber(mode)) return words[name] as string;
     return countedText(
       words[counted] as string,
       this._numberOf(mode),
@@ -712,7 +728,9 @@ export class ModesController {
   private _spoken(mode: PickableMode): string {
     const { name, counted } = modeRow(mode);
     const own = this._words[name] as string;
-    return counted === undefined ? own : `${own}${this._words.separator}${this._nameOf(mode)}`;
+    return counted === undefined || !this._hasNumber(mode)
+      ? own
+      : `${own}${this._words.separator}${this._nameOf(mode)}`;
   }
 
   /** The day a press on Day opens, short: "Thu 10", or the language's own word for today. */
