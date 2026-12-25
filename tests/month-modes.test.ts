@@ -13,6 +13,7 @@ import { declarations } from './helpers/css-declarations';
 import { drawnText as text } from './helpers/drawn-text';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
+import * as CardSize from '../src/rendering/card-size';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { cardStyles } from '../src/rendering/styles';
 import { fitNarrowFirsts } from '../src/utils/month-line-fit';
@@ -435,7 +436,8 @@ describe('the Day List beside the weeks', () => {
     const at = async (card: CardUnderTest, areas: number[]) => {
       const forms: string[] = [];
       for (const area of areas) {
-        heights = beside(area);
+        // Under the area's own 1 px of padding.
+        heights = beside(area + 1);
         card.requestUpdate();
         await settle(card);
         forms.push(`${area}: ${find(card, '.month-beside') ? 'beside' : 'under'}`);
@@ -458,13 +460,15 @@ describe('the Day List beside the weeks', () => {
   });
 
   it('is never taller than the screen, on a dashboard that gives the card no height', async () => {
-    const height = async (month: Record<string, unknown>, rest = {}) =>
-      find(await mount(month, 900, rest), 'ha-card')!.style.height;
-    expect(await height(DAY_LIST)).toBe('min(632px, 100svh - 72px)');
-    expect(await height(DAY_LIST, { card_height: '500px' })).toBe('500px');
+    const written = vi.spyOn(CardSize, 'cardSizeStyle');
+    const height = async (width: number, rest = {}) => {
+      await mount(DAY_LIST, width, rest);
+      return written.mock.results[written.mock.results.length - 1].value.height;
+    };
+    expect(await height(900)).toBe('min(632px, 100svh - 72px)');
+    expect(await height(900, { card_height: '500px' })).toBe('500px');
     // Below the line it is the month's own height again.
-    const card = await mount(DAY_LIST, 400);
-    expect(find(card, 'ha-card')!.style.height).toBe('632px');
+    expect(await height(400)).toBe('632px');
   });
 
   it('lists every day of the weeks under its name, today at the top', async () => {
@@ -532,7 +536,7 @@ describe('the Day List beside the weeks', () => {
     expect(list(card).scrollTop).toBe(700);
 
     // A card that turns no pages has no page to go on with.
-    const still = await mount(DAY_LIST, 900, { toolbar: { show: true, date_navigation: false } });
+    const still = await mount(DAY_LIST, 900, { toolbar: { show: true, navigation: false } });
     expect(find(still, '.month-days-next')).toBeNull();
   });
 

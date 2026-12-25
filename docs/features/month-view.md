@@ -49,14 +49,16 @@ month:
 - **Full Month** is the whole month in six rows, each day with its events.
 - **Weeks** draws the [coming weeks](#the-coming-weeks) the same way, four unless
   `month → weeks → count` says otherwise.
-- **Day List** is a small month with a dot per event, and the events of the day you choose under it,
-  at every width. It is what a [narrow month](#the-narrow-month) draws.
+- **Day List** is a small month with a dot per event and a list of its days. On a wide card the
+  list stands [beside the month](#the-list-beside-the-month); on a narrower one it holds the day
+  you choose, under the weeks, as every [narrow month](#the-narrow-month) does.
 
 Full Month and Weeks need a [wide card](#the-narrow-month). On a narrower one, Full Month draws as
 the Day List, and Weeks as its weeks over the chosen day's list.
 
 A Sections slot, a panel view and full size give the card a height. Where that leaves the weeks less
-than about 420 pixels, room for two events a day, Full Month draws as the Day List too. Where not even
+than about 420 pixels, room for two events a day, Full Month draws as the Day List too, its list
+beside the month where the card is wide. Where not even
 the small month and a line of its list fit, the weeks stand alone and scroll, and a tap on a date
 opens its events in the [Day Panel](#the-day-panel).
 
@@ -456,6 +458,45 @@ list [fades at each edge](/features/layout-appearance#where-more-waits) where mo
 
 The panel "+N more" opens, here or on a wide month, lists a day the same way, without the one-line
 limit.
+
+### The List Beside the Month
+
+With `month → mode: day_list` on a card about 600 pixels wide or more, the list stands beside the
+small month and runs through all six weeks it shows:
+
+```yaml
+view: month
+month:
+  mode: day_list
+```
+
+- **Scroll the list** and the month marks the day you are reading, whose name stays at the top.
+- **Tap a date** and the list goes to that day.
+- **At its end**, "Next: Monday, January 11" turns to the next month and goes on from there. The
+  arrows, a sideways swipe and the home button turn the month as ever, and the list goes along.
+
+`month → scroll` says whether the list runs on:
+
+| Option           | Type   | Default | Description                                                                                                                                 |
+| ---------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month → scroll` | string | `auto`  | `auto`: through every day, on a card tall enough. `on`: on a lower card too. `off`: one day at a time, the one you choose, beside the month |
+
+The card is at most as tall as the screen then, so the list always scrolls inside it.
+
+::: details When the List Goes Under the Month
+
+- **On a low card.** The list needs about 320 pixels of height under the card's title and toolbar.
+  Where a Sections slot, `card_height` or the screen gives less, it goes under the weeks, one day at
+  a time. `scroll: on` keeps it beside them down to about 140 pixels.
+- **On a card just wide enough.** Once the list has gone under the month, it comes back about 30
+  pixels wider than it left, so a card at the line does not change back and forth.
+- **Beside the [to-do sidebar](/features/todos#the-sidebar)**, the calendar's own width
+  counts: three columns need a card of about 870 pixels. The sidebar opens by itself from about 1,200.
+- **From the keyboard**, Tab on a date goes to the day being read, and each day of the list ends in a
+  button back to the month that only the keyboard sees. Escape on another date returns to the
+  marked one.
+
+:::
 
 ::: details More About the Day List
 
