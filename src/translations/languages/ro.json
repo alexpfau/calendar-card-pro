@@ -20,6 +20,8 @@
   "moreEvents": "+{count} în plus",
   "eventCount": "Evenimente: {count}",
   "eventCountOne": "{count} eveniment",
+  "dayEnded": "Încheiate: {count}",
+  "itemCount": "Elemente: {count}",
   "endsToday": "se încheie astăzi",
   "endsTomorrow": "se încheie mâine",
   "dayOfEvent": "Ziua {day} din {days}",

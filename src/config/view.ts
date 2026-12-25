@@ -283,6 +283,11 @@ export const LIST_OVERRIDE_KEYS = [
  */
 export const LIST_ONLY_KEYS = [] as const;
 
+/** What `config/v8/runtime.ts` hands List in its block where it is drawn as Agenda's Summary. */
+export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyArray<
+  keyof Types.SummaryBlock
+>;
+
 /**
  * The shared options a month draws nothing for (`Types.MonthIgnoredSharedKeys`), each kept out of
  * it in `VIEW_SCOPE` too, which `tests/month-registry.test.ts` reconciles.
@@ -654,7 +659,8 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
 
   // Inert as a card-level grid override: the grid never uses the upstream list splitter.
   // All-day multi-day events become spanning banners. Grid's own daily coverage keeps
-  // every timed segment timed before filters and empty-day omission run.
+  // every timed segment timed before filters and empty-day omission run. In List, for its rows
+  // alone: Agenda's Summary has an event on every day it covers (`SUMMARY_IGNORED_KEYS`).
   split_multiday_events: SCOPE_LIST_COLUMN,
 
   // Only grid has an all-day band above an hour axis for a timed event to move into, and month
@@ -1475,6 +1481,22 @@ export function resolveMonthOption<K extends keyof typeof MONTH_DEFAULTS>(
   }
 
   return MONTH_DEFAULTS[key] as unknown as MonthOptionValue<K>;
+}
+
+/** The lines a day of Agenda's Summary may take, in the editor's order; 0 is all of them. */
+export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
+
+/**
+ * How many lines a day takes at most where Agenda is drawn as its Summary: `agenda.summary.lines`,
+ * one where it is unwritten or no number a day can have, 0 for as many as it needs.
+ *
+ * @param config - Configuration, merged or resolved for List
+ * @returns The lines, or undefined where a List is drawn
+ */
+export function summaryLines(config: Types.Config): Types.SummaryLines | undefined {
+  const block = blockValues(config, 'list') as Types.SummaryBlock | undefined;
+  if (block?.mode !== 'summary') return undefined;
+  return SUMMARY_LINES.find((lines) => lines === toValidNumber(block.lines, 0)) ?? 1;
 }
 
 /** The two forms a month draws: its weeks at full width, or the narrow form with a day list. */
@@ -3276,6 +3298,10 @@ function misplacedInBlock(config: Record<string, unknown>, block: ViewBlock): Mi
 
   for (const key of Object.keys(values)) {
     if (ownKeys.has(key)) continue;
+    // Summary's, which v8's configuration names and `runtime.ts` hands on here.
+    if (block === VIEW_BLOCKS.list && (LIST_SUMMARY_KEYS as ReadonlyArray<string>).includes(key)) {
+      continue;
+    }
     // A view's own weather, unless the top-level block written before v6 decides every view's.
     if (key === 'weather' && !readsWeatherAsBefore(config as Pick<Types.Config, 'weather'>)) {
       continue;

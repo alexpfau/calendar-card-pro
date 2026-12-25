@@ -33,6 +33,8 @@
   "moreEvents": "+{count} أخرى",
   "eventCount": "عدد الأحداث: {count}",
   "eventCountOne": "عدد الأحداث: {count}",
+  "dayEnded": "انتهى: {count}",
+  "itemCount": "عدد العناصر: {count}",
   "endsToday": "ينتهي اليوم",
   "endsTomorrow": "ينتهي غدًا",
   "dayOfEvent": "اليوم {day} من {days}",
