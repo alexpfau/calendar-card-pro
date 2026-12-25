@@ -72,9 +72,12 @@ export class Reading {
     const at = this._scrolled?.month;
     const row = rows[months.findIndex(at ? (each) => sameMonth(each, at) : isIn(this.day))];
     if (row && at) top = row.offsetTop - dates + this._scrolled!.share * row.offsetHeight;
-    // Just far enough to have the day's month whole above the fade; a year without it starts at its
-    // top.
-    else if (row) top = row.offsetTop + row.offsetHeight + FADE - area.clientHeight;
+    // Just far enough to have the day's month whole above the fade, or its start where it is higher
+    // than the room; a year without it starts at its top.
+    else if (row) {
+      const whole = row.offsetTop + row.offsetHeight + FADE - area.clientHeight;
+      top = Math.min(whole, row.offsetTop - dates);
+    }
     area.scrollTop = Math.max(0, Math.ceil(top));
     this._put = area.scrollTop;
     this._atDay = at ? undefined : this._put;

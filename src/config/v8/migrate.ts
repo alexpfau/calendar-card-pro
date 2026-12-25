@@ -211,11 +211,14 @@ function agendaModes({ offers }: OldSurface): Mode[] | undefined {
   return list ? ['list', 'summary'] : ['day_cards'];
 }
 
-/** `views` for a written list: the author's order, then the start, To-dos where it is offered. */
+/**
+ * `views` for a written list: the author's order, then the start, To-dos where it is offered. Year,
+ * which v7 had not, is taken by its name from a list somebody has written since.
+ */
 function viewsFor(surface: OldSurface, todos: boolean, first?: View): View[] {
   const named = (surface.listed ?? [])
-    .filter((each) => isView(each) || each === 'todos')
-    .map((each) => NEW_VIEW[each as string]);
+    .filter((each) => isView(each) || each === 'year' || each === 'todos')
+    .map((each) => NEW_VIEW[each as string] ?? 'year');
   const views = [first, ...named, NEW_VIEW[surface.under], todos ? 'todos' : undefined];
   return [...new Set(views)].filter(
     (view): view is View => view !== undefined && (view !== 'todos' || todos),

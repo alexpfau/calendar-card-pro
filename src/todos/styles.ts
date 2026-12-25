@@ -5710,6 +5710,52 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline: auto;
     }
 
+    /* On a Summary day's line it stands at the end, before "+N", which then follows it at the
+       line's gap: as tall as "+N" beside it, whatever size the events' text is. */
+    .summary-line > .todo-entry-date {
+      flex: none;
+      margin-block: 1px;
+      margin-inline-start: auto;
+      min-block-size: max(24px, 1.95em);
+      font-size: max(12px, calc(0.86 * var(--calendar-card-font-size-event)));
+    }
+    .summary-line > .todo-entry-date > .todo-entry-glyph {
+      inline-size: max(14px, 1.17em);
+      block-size: max(14px, 1.17em);
+    }
+    .summary-line > .todo-entry-date + .summary-more {
+      margin-inline-start: 0;
+    }
+    /* What stands in the snippets' place begins the line. */
+    .summary-line > .todo-entry-date + .summary-more[data-instead] {
+      order: -1;
+    }
+    /* What a free day says wraps beside it, inside a word longer than its room. */
+    .summary-line:has(> .todo-entry-date) > .summary-empty {
+      flex: 1;
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+      line-height: max(26px, 1.2em);
+    }
+    /* Over its items the date has both beside it, where it leaves them room. Out of the flow they
+       give its row no height, so the row keeps the taller one's: large events under a small date
+       would lie under them otherwise, and lose their presses. */
+    .summary-day[data-stacked]:has(.todo-entry-date) tr::before {
+      content: '';
+      float: left;
+      inline-size: 0;
+      block-size: calc(2px + max(24px, 1.8em));
+      font-size: calc(0.93 * var(--calendar-card-font-size-event));
+    }
+    .summary-day[data-stacked]:has(.todo-entry-date) .summary-cell {
+      clear: both;
+    }
+    .summary-day[data-stacked] .summary-line > .todo-entry-date:not([data-on-line]) {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+    }
+
     /* A Columns day's overdue entry stands beside its day number, as Grid's does. The card
        writes the entry's offset from its day's start as --calendar-card-todo-entry-inline, and
        how far the entry's bottom stands above its date's as

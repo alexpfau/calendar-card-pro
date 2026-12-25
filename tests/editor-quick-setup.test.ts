@@ -510,7 +510,7 @@ describe('Quick Setup', () => {
       'Colors From the Example: calendar.anna',
       // Every layout the switcher offers, with its own days: a week here is not a week in List.
       // Grid names its hours, on the card's clock: it draws nothing entirely outside them.
-      'Layouts: Grid · 7 days · 7:00 AM–10:00 PM; List · 3 days; Day Cards · 7 days; Month',
+      'Layouts: Grid · 7 days · 7:00 AM–10:00 PM; List · 3 days; Day Cards · 7 days; Month; Year',
       'Title: Our Week',
       'Weather: weather.home',
       // Show Toolbar turns on more than the switcher.

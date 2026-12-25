@@ -114,6 +114,14 @@ describe('the place a year is read at', () => {
     expect(inSight(page)).toContain(10);
   });
 
+  it('is the start of a month that is higher than the room', () => {
+    const page = layOut(200, 608);
+    const reading = new Reading();
+    vi.setSystemTime(new Date(2026, 2, 9));
+    place(reading, page);
+    expect(page.area.scrollTop).toBe(2 * 608);
+  });
+
   it('takes no scroll of the browser’s own for the reader’s', () => {
     const page = layOut(300, 76);
     const reading = new Reading();

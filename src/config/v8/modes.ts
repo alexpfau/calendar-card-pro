@@ -190,6 +190,19 @@ export const MODES = {
       ['13', '24.75', '9', '4.5', '1.5', '.7'],
     ],
   },
+  dates: {
+    layout: 'year',
+    name: 'modeDates',
+    line: 'lineDates',
+    // A month's name over rows, each with its face before it.
+    pictogram: [
+      ['2', '3', '20', '4.5', '2'],
+      ...[10.25, 17.5, 24.75].flatMap((y, at): PictogramRect[] => [
+        ['2', `${y}`, '5', '4.5', '2.25', '.7'],
+        ['10', `${y}`, ['30', '22', '34'][at], '4.5', '2', '.4'],
+      ]),
+    ],
+  },
 } as const satisfies Partial<Record<Mode, ModeRow>>;
 
 /** A mode with a row. */

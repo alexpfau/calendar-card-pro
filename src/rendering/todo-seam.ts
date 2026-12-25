@@ -267,7 +267,8 @@ export interface TodoLeaves {
   /**
    * Today's overdue entry on its date (backlog item 493), as "⊙ N" whose name keeps its words, or
    * `nothing` on any other day: drawn by the card in a part of its own after a List day's date or a
-   * Columns day's header, so its coming and going replaces nothing of the date.
+   * Columns day's header, or on a Summary day's line before "+N", so its coming and going replaces
+   * nothing of the date.
    */
   dated(todos: unknown): unknown;
 }

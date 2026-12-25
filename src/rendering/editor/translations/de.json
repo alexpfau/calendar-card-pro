@@ -1653,5 +1653,6 @@
   "rules.fold.offer": "Diese {count} Einträge geben den Terminen von {name} ein Label oder eine Farbe nach ihren Wörtern. In Regeln zusammenfassen macht daraus einen Eintrag mit je einer Regel: Jeder Termin wird wie jetzt gezeichnet, und Überschrift und Filterpunkt von {name} zeigen dann sein eigenes Aussehen.",
   "rules.fold.button": "In Regeln zusammenfassen",
   "rules.fold.done": "{name} in Regeln zusammengefasst",
-  "rules.kept": "Diese Regel kann die Karte nicht lesen, daher bleibt sie so, wie sie in YAML steht."
+  "rules.kept": "Diese Regel kann die Karte nicht lesen, daher bleibt sie so, wie sie in YAML steht.",
+  "view.option.year.label": "Jahr"
 }
