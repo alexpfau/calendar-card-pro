@@ -5556,7 +5556,7 @@ class CalendarCardPro extends LitElement {
     this._headerUnlaid = false;
     if ((crossed || replanned || outgrew || unlaid) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
-    } else if (shrank) {
+    } else if (shrank && this.hasUpdated) {
       // The thresholds are English's: longer words run out of room before one is crossed.
       this._syncToolbarLabelFit();
     }
