@@ -9445,6 +9445,7 @@ class CalendarCardPro extends LitElement {
   };
 
   private readonly _forgetDropped = (): void => {
+    if (this._dropped === null) return;
     this._dropped = null;
     window.removeEventListener('click', this._droppedClick, true);
     window.removeEventListener('pointerdown', this._forgetDropped, true);
