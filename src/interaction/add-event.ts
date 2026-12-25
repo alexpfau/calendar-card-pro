@@ -27,6 +27,9 @@ const HA_ADD_EVENT_LABEL_KEY = 'ui.components.calendar.event.add';
  */
 export const UNLOCALIZED_ADD_EVENT_NAME = 'Add event';
 
+/** The hour a new event starts at on any day but today, where nothing names one. */
+const NEW_EVENT_HOUR = 9;
+
 //-----------------------------------------------------------------------------
 // CONFIGURATION
 //-----------------------------------------------------------------------------
@@ -88,10 +91,10 @@ export function addEventLabel(hass: Types.Hass | null | undefined): string | und
  * The date a new event starts on, before `newEventTimes` rounds it to the hour.
  *
  * Now, when today is one of the days the card covers, which opens the new event at the
- * current hour. Otherwise the first of those
- * days, at midnight, so a card looking at next month does not offer an event today; Home
- * Assistant's calendar card passes the first day of a week or day view the same way. The
- * days are the page's, whether or not the card draws a row for each of them.
+ * current hour. Otherwise the first of those days, at 9:00, so a card looking at next month does
+ * not offer an event today; Home Assistant's calendar card passes the first day of a week or day
+ * view the same way, at midnight. The days are the page's, whether or not the card draws a row for
+ * each of them.
  *
  * @param windowStart - First day the card covers, at local midnight
  * @param daysToShow - How many days the card covers from there
@@ -107,7 +110,10 @@ export function newEventDate(windowStart: Date, daysToShow: number, now: Date = 
     Zone.date(windowStart) + daysToShow,
   );
 
-  return now >= windowStart && now < windowEnd ? new Date(now) : new Date(windowStart);
+  if (now >= windowStart && now < windowEnd) return new Date(now);
+  const start = new Date(windowStart);
+  Zone.setHours(start, NEW_EVENT_HOUR, 0, 0, 0);
+  return start;
 }
 
 /**
@@ -115,9 +121,8 @@ export function newEventDate(windowStart: Date, daysToShow: number, now: Date = 
  *
  * Where the press landed decides it. A press on a grid's time area names its quarter hour, and
  * the event starts there, an hour long. A press in a grid's all-day band adds an all-day event
- * on that day. Anything else on a day takes the hour it is now, as the add button does: a tap
- * on today opens at the current hour, and a tap on another day at the same clock hour that
- * day, which is a daytime hour whenever someone is adding one.
+ * on that day. Anything else on a day names no time, and takes the one the add button offers: the
+ * current hour today, and 9:00 on any other day.
  *
  * Set as a wall-clock time on the day's own date, so a day on which the clocks change still
  * opens at that time, or at the first one after it where the time does not exist that day.
@@ -125,7 +130,7 @@ export function newEventDate(windowStart: Date, daysToShow: number, now: Date = 
  * @param dayTimestamp - The day, as any moment of it: the views stamp a day with its first
  *   event's display date where it has one
  * @param at - Where on the day: a minute from midnight a grid's time area named, `'all-day'`
- *   for its all-day band, or undefined to take the hour it is now
+ *   for its all-day band, or undefined where nothing named a time
  * @param now - The current moment
  * @returns The span
  */
@@ -141,7 +146,7 @@ export function newEventTimesOn(
   }
   const start = new Date(day);
   if (at === undefined) {
-    Zone.setHours(start, Zone.hours(now), 0, 0, 0);
+    Zone.setHours(start, Zone.sameDay(day, now) ? Zone.hours(now) : NEW_EVENT_HOUR, 0, 0, 0);
   } else {
     Zone.setHours(start, 0, at, 0, 0);
   }

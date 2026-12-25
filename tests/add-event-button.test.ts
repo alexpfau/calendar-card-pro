@@ -237,7 +237,7 @@ describe('newEventDate', () => {
   const start = new Date(2026, 5, 15);
   const at = (day: number, hour = 0, ms = 0) => new Date(2026, 5, day, hour, 0, 0, ms);
 
-  it('offers now while today is one of the days shown, and the first day otherwise', () => {
+  it('offers now while today is one of the days shown, and the first day at 9:00 otherwise', () => {
     expect({
       'first day': AddEvent.newEventDate(start, 2, at(15)),
       'last moment shown': AddEvent.newEventDate(start, 2, new Date(at(17).getTime() - 1)),
@@ -247,9 +247,9 @@ describe('newEventDate', () => {
     }).toEqual({
       'first day': at(15),
       'last moment shown': new Date(at(17).getTime() - 1),
-      'first moment not shown': start,
-      'day after the last': start,
-      'day before the first': start,
+      'first moment not shown': at(15, 9),
+      'day after the last': at(15, 9),
+      'day before the first': at(15, 9),
     });
   });
 });
@@ -637,12 +637,12 @@ describe('pressing the add-event button', () => {
     [
       'the first day, when the days shown end before today',
       { start_date: '2026-06-15', days_to_show: 2 },
-      new Date(2026, 5, 15),
+      new Date(2026, 5, 15, 9),
     ],
     [
       'the first day, when the days shown start after today',
       { start_date: '2026-07-01' },
-      new Date(2026, 6, 1),
+      new Date(2026, 6, 1, 9),
     ],
   ])('starts a new event on %s', async (_name, overrides, expected) => {
     vi.useFakeTimers({ toFake: ['Date'] });

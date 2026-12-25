@@ -1313,7 +1313,7 @@ describe('the date navigation', () => {
     expect(card._newEventDate().getTime()).toBe(NOW.getTime());
 
     await press(card, 'next');
-    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 22).getTime());
+    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 22, 9).getTime());
   });
 
   it('keeps the card off the button role while it holds the navigation', async () => {
