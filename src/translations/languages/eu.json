@@ -81,6 +81,8 @@
   "datePickerPrevious": "Aurrekoa",
   "datePickerNext": "Hurrengoa",
   "datePickerCancel": "Utzi",
+  "tapDate": "Sakatu data bat haren gertaerak ikusteko",
+  "endedCount": "horietatik amaituta: {count}",
   "moreAbove": "Gehiago gorago",
   "moreBelow": "Gehiago beherago",
   "moreLeft": "Gehiago ezkerrean",

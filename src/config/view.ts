@@ -1512,6 +1512,7 @@ export function resolveCardSize(
   view: Types.EffectiveView,
   form: MonthCardForm = 'wide',
 ): CardSize {
+  if (view === 'month' && form === 'narrow') config = smallMonthConfig(config);
   const wide: CardSize = {
     height: toValidCardHeight(resolveViewOption(config, 'card_height', view)) ?? 'auto',
     max: toValidCardMaxHeight(resolveViewOption(config, 'card_max_height', view)) ?? 'none',
@@ -3285,6 +3286,8 @@ function misplacedInBlock(config: Record<string, unknown>, block: ViewBlock): Mi
     if (block === VIEW_BLOCKS.list && (LIST_V8_KEYS as ReadonlyArray<string>).includes(key)) {
       continue;
     }
+    // Month's mode, which v8's configuration names and `runtime.ts` hands on here.
+    if (key === 'mode' && from === 'month') continue;
     // A view's own weather, unless the top-level block written before v6 decides every view's.
     if (key === 'weather' && !readsWeatherAsBefore(config as Pick<Types.Config, 'weather'>)) {
       continue;
@@ -4256,6 +4259,43 @@ export function monthHomeRowsStart(day: Date, firstDayOfWeek: number): Date {
  */
 export function monthStartsAtWeek(config: Types.Config): boolean {
   return resolveMonthOption(config, 'start') === 'week';
+}
+
+/** The modes of Month (`month.mode`). */
+export type MonthMode = 'full_month' | 'weeks' | 'day_list';
+
+/**
+ * The mode a month was asked for. The width and the height can leave it another to draw
+ * (`MonthController.drawnMode`).
+ *
+ * @param config - Configuration holding the `month:` block, merged or resolved for month
+ * @returns The mode
+ */
+export function monthMode(config: Types.Config): MonthMode {
+  if (monthStartsAtWeek(config)) return 'weeks';
+  const block = blockValues(config, 'month') as { mode?: unknown } | undefined;
+  return block?.mode === 'day_list' ? 'day_list' : 'full_month';
+}
+
+/** Each configuration's small month, so a render finds the same object. */
+const smallMonths = new WeakMap<Types.Config, Types.Config>();
+
+/**
+ * A card's configuration for the small month, drawn in place of a mode that did not fit: the Day
+ * List's lines rather than the mode's, on the weeks the mode shows.
+ *
+ * @param config - Merged configuration
+ * @returns The configuration, the same object where the two say the same
+ */
+export function smallMonthConfig(config: Types.Config): Types.Config {
+  const block = blockValues(config, 'month') as { small?: Record<string, unknown> } | undefined;
+  if (!block?.small) return config;
+  let small = smallMonths.get(config);
+  if (!small) {
+    small = { ...config, month: block.small } as Types.Config;
+    smallMonths.set(config, small);
+  }
+  return small;
 }
 
 /**

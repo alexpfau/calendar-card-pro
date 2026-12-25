@@ -81,6 +81,8 @@
   "datePickerPrevious": "Προηγούμενο",
   "datePickerNext": "Επόμενο",
   "datePickerCancel": "Ακύρωση",
+  "tapDate": "Πατήστε μια ημερομηνία για να δείτε τα γεγονότα της",
+  "endedCount": "από αυτά ολοκληρώθηκαν: {count}",
   "moreAbove": "Περισσότερα πιο πάνω",
   "moreBelow": "Περισσότερα πιο κάτω",
   "moreLeft": "Περισσότερα αριστερά",

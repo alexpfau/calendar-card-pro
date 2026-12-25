@@ -496,7 +496,7 @@ describe('the words', () => {
 });
 
 describe("Month's lists of a day", () => {
-  it('name no day, since each shows one day by itself', () => {
+  it('name every day as Columns do, since each shows one day by itself', () => {
     const config = resolveEffectiveConfig(
       buildConfig({ entities: ['calendar.anna'], view: 'month', time_24h: true }),
       'month',
@@ -508,12 +508,12 @@ describe("Month's lists of a day", () => {
       3,
       'en',
     ).flat();
-    expect(found.map((row) => FormatUtils.formatEventTime(row, config, 'en'))).toEqual([
-      '16:00 until Sunday, Dec 13 at 17:00',
-      'All day',
-      'Until 17:00',
-    ]);
-    expect(found.every((row) => row._dayOfEvent === undefined)).toBe(true);
+    // The day keeps its words together, with spaces that do not break.
+    expect(
+      found.map((row) => FormatUtils.formatEventTime(row, config, 'en').replace(/\u00a0/g, ' ')),
+    ).toEqual(['16:00 until Sunday, Dec 13 at 17:00', 'Day 2 of 3', 'Until 17:00 · day 3 of 3']);
+    // None is a short row, so each keeps its event's details.
+    expect(found.map((row) => row._dayOfEvent?.row)).toEqual(['column', 'column', 'column']);
   });
 });
 

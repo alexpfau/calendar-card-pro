@@ -244,9 +244,12 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   203: ['0707f57d85143e54'],
   // The card's strings, which the kit hands over, name what opens a day (backlog item 772).
   204: ['dc65be8f2e8df79d'],
+  // A short month grid's busy days end their last to-do's line with "+N", and the card's strings say
+  // how many of what it counts have ended (backlog item 775).
+  205: ['483beb7c4ccdf782'],
   // A day's rows may be drawn in runs, one in each of List's columns it goes through, the leaves say
   // which event a row draws, and the card's strings gain the words for that (backlog item 768).
-  205: ['f5497e9d39ab2dfe'],
+  206: ['7616830a0c83204b'],
 };
 
 describe('the kit version', () => {

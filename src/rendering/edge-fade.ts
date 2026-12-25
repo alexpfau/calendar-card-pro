@@ -62,7 +62,7 @@ export interface FadePins {
    * How long the fade at its inline start is at most, in a region that rests on whole columns:
    * the room before the first one in view, which what is scrolled into view keeps, and no more.
    */
-  readonly before?: number;
+  readonly lead?: number;
   /**
    * The room what is scrolled into view keeps from the top besides the fade: `top`, unless what
    * scrolls keeps it by a scroll margin of its own.
@@ -80,6 +80,11 @@ export interface FadeOptions {
   readonly small?: boolean;
   /** Whether it does not scroll now, as chips that fit. */
   readonly off?: boolean;
+  /**
+   * How much it keeps at its top, at rest, of what came before, where it rests on whole rows: the
+   * fade there covers no more, and a row comes to rest right under it, so its first line is whole.
+   */
+  readonly before?: number;
   /** Reads what stays in place over it. */
   readonly pins?: (region: HTMLElement) => FadePins;
   /**
@@ -118,12 +123,14 @@ interface Measured {
   readonly pin: Readonly<Record<Side, number>>;
   /** What of it at the top `scroll-padding` keeps clear of. */
   readonly clearTop: number;
+  /** The longest a fade at the top is, and what rests under it stands clear of besides. */
+  readonly before: number | undefined;
   readonly longY: number;
   readonly longX: number;
   /** How far from its inline start nothing is drawn once it has scrolled. */
   readonly cut: number;
   /** How long a fade is at most at its inline start, or Infinity where nothing says. */
-  readonly before: number;
+  readonly lead: number;
   readonly footSays: boolean;
   /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
   readonly barX: number;
@@ -275,8 +282,9 @@ class Region {
       longY,
       longX,
       clearTop: stays.clearTop ?? pin.top,
+      before: this._options.before,
       cut: stays.cut ?? 0,
-      before: stays.before ?? Infinity,
+      lead: stays.lead ?? Infinity,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
@@ -321,12 +329,12 @@ class Region {
     if (m) {
       const y = m.maxY ? Math.min(m.longY, this._roomY) + RING : 0;
       const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
-      const { pin, rtl, before } = m;
+      const { pin, rtl, lead } = m;
       padding = [
-        m.maxY ? m.clearTop + y : 0,
-        pin.right + (rtl ? Math.min(x, before) : x),
+        m.maxY ? m.clearTop + (m.before ?? y) : 0,
+        pin.right + (rtl ? Math.min(x, lead) : x),
         m.maxY ? pin.bottom + y : 0,
-        pin.left + (rtl ? x : Math.min(x, before)),
+        pin.left + (rtl ? x : Math.min(x, lead)),
       ]
         .map(px)
         .join(' ');
@@ -448,8 +456,13 @@ class Region {
           side === 'top' || side === 'bottom'
             ? Math.min(m.longY, this._roomY)
             : Math.min(m.longX, this._roomX);
-        const start = side === (m.rtl ? 'right' : 'left');
-        long[side] = Math.min(wait[side], most, start ? m.before : Infinity);
+        const kept =
+          side === 'top'
+            ? (m.before ?? Infinity)
+            : side === (m.rtl ? 'right' : 'left')
+              ? m.lead
+              : Infinity;
+        long[side] = Math.min(wait[side], most, kept);
       }
     }
     const waiting = SIDES.filter((side) => wait[side] > EDGE_TOLERANCE);

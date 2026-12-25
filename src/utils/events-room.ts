@@ -39,16 +39,41 @@ export function roomHeight(
   return size.max === 'none' ? height : `min(${height}, ${size.max})`;
 }
 
+/** The two heights a form needs of the events area: to be drawn, and to stay once it is. */
+export interface RoomLine {
+  readonly enter: number;
+  readonly stay: number;
+}
+
+/** The line of every form that scrolls inside the card. */
+export const ROOM_LINE: RoomLine = { enter: UI.EVENTS_ROOM_ENTER, stay: UI.EVENTS_ROOM_STAY };
+
+/** Full Month's, in a height a host sets. */
+export const MONTH_ROOM_LINE: RoomLine = { enter: UI.MONTH_ROOM_ENTER, stay: UI.MONTH_ROOM_STAY };
+
 /**
- * Whether a form that scrolls inside the card has the height it needs. It takes a little more to
- * enter than to stay, so a card resting at the line keeps one form.
+ * Whether a form has the height it needs. It takes a little more to enter than to stay, so a card
+ * resting at the line keeps one form.
  *
  * @param roomPx - What the events area could take
  * @param held - Whether the form is drawn now
+ * @param line - The form's line
  * @returns True where it has
  */
-export function hasRoom(roomPx: number, held: boolean): boolean {
-  return roomPx >= (held ? UI.EVENTS_ROOM_STAY : UI.EVENTS_ROOM_ENTER);
+export function hasRoom(roomPx: number, held: boolean, line: RoomLine = ROOM_LINE): boolean {
+  return roomPx >= (held ? line.stay : line.enter);
+}
+
+/**
+ * What a box leaves its content.
+ *
+ * @param box - The box
+ * @param height - Its height, `offsetHeight` or `clientHeight`
+ * @returns The height without its padding
+ */
+export function withoutPadding(box: HTMLElement, height: number): number {
+  const { paddingTop, paddingBottom } = getComputedStyle(box);
+  return height - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
 }
 
 /**
@@ -81,10 +106,7 @@ export class EventsRoom {
   read(card: HTMLElement, area: HTMLElement, height: string | null): number | null {
     if (card.offsetHeight <= 0 || area.offsetWidth <= 0) return null;
     const cardPx = height === null ? card.offsetHeight : this._measure(height);
-    const { paddingTop, paddingBottom } = getComputedStyle(area);
-    const content =
-      area.offsetHeight - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
-    return Math.floor(cardPx - (card.offsetHeight - content));
+    return Math.floor(cardPx - (card.offsetHeight - withoutPadding(area, area.offsetHeight)));
   }
 
   /** Lets go of the element and its observer, as the card leaves the page or needs no room. */

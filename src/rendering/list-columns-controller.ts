@@ -54,8 +54,8 @@ export interface ListColumnsHost {
   /** What this device switched the columns to, or undefined where it follows the card. */
   listColumnsChoice(): boolean | undefined;
   listLaneMode(): ViewConfig.ListLaneMode | null;
-  /** The layout Home Assistant set on the card, if any. */
-  hostLayout(): string | undefined;
+  /** Whether a dashboard's panel gives the card the screen. */
+  inPanelView(): boolean;
   /** The calendar's width, a docked sidebar already off it. */
   calendarPx(): number;
   /** The card's own width. */
@@ -292,9 +292,7 @@ export class ListColumnsController {
   /** The declarations for the card's height where the dashboard's panel gives it the screen. */
   get panelHeight(): string | undefined {
     if (!this.stands || this._host.holdsSectionsSlot()) return undefined;
-    return this._host.hostLayout() === 'panel' && this._size.height === 'auto'
-      ? PANEL_HEIGHT
-      : undefined;
+    return this._host.inPanelView() && this._size.height === 'auto' ? PANEL_HEIGHT : undefined;
   }
 
   /** The card's height and cap while it draws columns. */
@@ -307,7 +305,7 @@ export class ListColumnsController {
 
   /** What the events area keeps clear at its edges while the columns scroll. */
   get pins(): FadePins | undefined {
-    return this.beside ? { before: PAD.start } : undefined;
+    return this.beside ? { lead: PAD.start } : undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -371,7 +369,7 @@ export class ListColumnsController {
 
     const beside = list.classList.contains('beside');
     const size = this._size;
-    const panel = this._host.hostLayout() === 'panel' && size.height === 'auto';
+    const panel = this._host.inPanelView() && size.height === 'auto';
     const given = this._host.holdsSectionsSlot();
     let room = this._room.read(
       card,

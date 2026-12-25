@@ -173,7 +173,7 @@ describe('what a fade leaves alone', () => {
   });
 
   it('is no longer at the start than the room before whole columns', () => {
-    const columns = { axis: 'x', pins: () => ({ before: 8 }) } as const;
+    const columns = { axis: 'x', pins: () => ({ lead: 8 }) } as const;
     const across = { scroll: [900, 300] } as Sizes;
     const element = region(columns, across);
     scrollTo(element, 0, 300);

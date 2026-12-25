@@ -2163,7 +2163,8 @@ export interface DayOfEvent {
  * - `running`: List's first row of an event that began before it. It names the event's end and
  *   the day, and keeps the event's other details.
  * - `later`: every other day in List, a short row: the title, and which day it is.
- * - `column`: a day in Columns, which says which one it is where it would read "All day".
+ * - `column`: a day in Columns, or in a list of one day of a month, which says which one it is where
+ *   it would read "All day".
  */
 export type DayRow = 'start' | 'running' | 'later' | 'column';
 
@@ -2785,6 +2786,12 @@ export interface Translations {
   filterScopeLists: string;
   /** What the card says in place of its days while the filter hides every calendar on it. */
   calendarsHidden: string;
+
+  /** Under a small month too low for its day's list: that a press on a date opens it. */
+  tapDate: string;
+
+  /** In the name of a day's "+N more": how many of what it counts have ended, with `{count}`. */
+  endedCount: string;
   /**
    * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
    * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where
