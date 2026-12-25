@@ -148,11 +148,15 @@ export const columnsStyles = css`
     outline: none;
   }
 
-  /* Over the trips at the month's edge, which would hide a side of it. */
-  .columns-day:focus-visible {
+  /* Over the trips at the month's edge, which would hide a side of it, and in no press's way. */
+  .columns-day:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 0;
     z-index: 1;
     outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
+    pointer-events: none;
   }
 
   .columns-day[data-add-pressed] {

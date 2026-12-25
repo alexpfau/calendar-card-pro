@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CalendarEventData } from '../src/config/types';
 import { askedMonths, fitColumns } from '../src/year/columns-fit';
 import { type ColumnSizes, lanesIn, placeColumn } from '../src/year/columns-place';
+import { columnsStyles } from '../src/year/columns-styles';
 import { Track, type TrackLayout } from '../src/year/columns-track';
 import { monthsHeading } from '../src/year/heading';
 import { yearMonths } from '../src/year/months';
@@ -60,6 +61,15 @@ describe('how many months stand side by side', () => {
   it('grow with the text', () => {
     const large = fit(1278, { scale: 1.5 });
     expect([large.count, large.sizes.row, large.title]).toEqual([5, 36, 17]);
+  });
+});
+
+describe('the ring of a day with focus', () => {
+  it('lies over what stands on the day, and lets a press through to it', () => {
+    const rule = /\.columns-day:focus-visible([^{]*)\{([^}]*)\}/g;
+    const [[, layer, lines], ...others] = [...columnsStyles.cssText.matchAll(rule)];
+    expect([layer.trim(), others]).toEqual(['::after', []]);
+    expect(lines).toMatch(/pointer-events: none/);
   });
 });
 

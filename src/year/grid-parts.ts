@@ -5,6 +5,7 @@
 
 import { html, nothing } from 'lit';
 
+import type { PressedAt } from './grid-focus';
 import type { YearLooks } from './looks';
 import type { YearMonth } from './months';
 import type { MonthPlan } from './plan';
@@ -38,8 +39,14 @@ export interface GridPress {
   focus(ev: FocusEvent): void;
   /** Opens a month in Month, or undefined where that isn't offered. */
   month?(first: Date, keyboard: boolean): void;
-  /** Lists what had no row. */
-  more(events: ReadonlyArray<CalendarEventData>, from: Date, days: number, pill: HTMLElement): void;
+  /** Lists what had no row; `at` is where a press on it was, whose day focus comes back to. */
+  more(
+    events: ReadonlyArray<CalendarEventData>,
+    from: Date,
+    days: number,
+    pill: HTMLElement,
+    at?: PressedAt,
+  ): void;
 }
 
 /** What a grid is read with. */
@@ -178,7 +185,10 @@ export function renderUnnamed(
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
-      press.more(unnamed, first, days, ev.currentTarget as HTMLElement);
+      // The month's name lists them for a key, so focus comes back there.
+      const badge = ev.currentTarget as HTMLElement;
+      const name = badge.closest('[role="rowheader"]')?.querySelector<HTMLElement>('button');
+      press.more(unnamed, first, days, name ?? badge);
     }}
     >+${unnamed.length}</span
   >`;

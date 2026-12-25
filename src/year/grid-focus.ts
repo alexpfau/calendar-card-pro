@@ -3,7 +3,7 @@
  * moving between days, the names of months and pages. What Enter and Space run is the card's.
  */
 
-import { gridMove } from './grid-keys';
+import { gridMove, monthsOn } from './grid-keys';
 import type { YearMonth } from './months';
 import { monthCellOn } from '../rendering/activation';
 import * as Zone from '../utils/zone';
@@ -33,6 +33,9 @@ interface MonthNameElement extends Element {
 
 /** The first and last day in its month that something drawn over the days is on. */
 export type DaysPressed = readonly [from: number, to: number];
+
+/** Where on the screen a press was. */
+export type PressedAt = Pick<MouseEvent, 'clientX' | 'clientY'>;
 
 interface OverDays extends Element {
   calendarCardYearDays?: DaysPressed;
@@ -64,6 +67,49 @@ export class GridFocus {
     return day ? midnight(day) : Zone.at(year, month, 1).getTime();
   }
 
+  /** The day focus was on last, which stays drawn for what opened from it to come back to. */
+  get last(): Date | undefined {
+    return this._day;
+  }
+
+  /** The day that has focus now, or the first of the month whose name has it. */
+  get held(): Date | undefined {
+    const at = this._holding?.at;
+    return at === undefined ? undefined : new Date(at);
+  }
+
+  private get _holding(): { readonly at: number; readonly onName: boolean } | undefined {
+    const root = this._host.area()?.getRootNode();
+    const active = root instanceof ShadowRoot ? root.activeElement : null;
+    if (!active) return undefined;
+    const day = monthCellOn(active);
+    if (day !== undefined) return { at: day, onName: false };
+    const name = (active as MonthNameElement).calendarCardYearMonth;
+    return name === undefined ? undefined : { at: name, onName: true };
+  }
+
+  /**
+   * Has focus stay on what is in sight: from a day whose month has gone out of view it moves to today,
+   * else to the same date of the nearest month there. A key pressed next is meant for what is seen.
+   */
+  keep(): void {
+    const { reach } = this._host;
+    const held = this._holding;
+    if (!reach || !held || this._pending) return;
+    const months = this._host.months();
+    const day = new Date(held.at);
+    if (isIn(months, day)) return;
+    const now = new Date();
+    const [first, last] = [months[0], months[months.length - 1]].map(({ year, month }) =>
+      Zone.at(year, month, 1),
+    );
+    const near = day < first ? first : last;
+    const apart = (Zone.year(near) - Zone.year(day)) * 12 + Zone.month(near) - Zone.month(day);
+    const to = isIn(months, now) ? now : monthsOn(day, apart);
+    reach(to, held.onName);
+    this._focus(held.onName ? this.name(to) : this.cell(to));
+  }
+
   /** A day took focus, on a press too: Tab comes back to it. */
   readonly taken = (ev: FocusEvent): void => {
     const cell = ev.target as HTMLElement;
@@ -73,6 +119,8 @@ export class GridFocus {
       if (other !== cell && other.tabIndex === 0) other.tabIndex = -1;
     cell.tabIndex = 0;
     this._day = new Date(day);
+    // What opened from it gives focus back, whatever the size of the card is by then.
+    if (!isIn(this._host.months(), this._day)) this._host.reach?.(this._day, false);
   };
 
   /** Takes a key on a day or on a month's name. */
@@ -131,14 +179,26 @@ export class GridFocus {
     target?.focus({ preventScroll: this._host.reach !== undefined });
   }
 
+  /** Focuses the day under a point ({@link dayUnder}). */
+  under(pressed: Element, at: PressedAt): void {
+    this._cellUnder(pressed, at)?.focus({ preventScroll: true });
+  }
+
   /**
-   * Focuses the day under a point of what is drawn over a month's days, one of its own: where a title
-   * runs on past them, the nearest.
+   * The day under a point of what is drawn over a month's days, one of its own: where a title runs on
+   * past them, the nearest.
    *
    * @param pressed - What was pressed
    * @param at - Where, on the screen
+   * @returns The day, or undefined where nothing was pressed in a month
    */
-  under(pressed: Element, at: { readonly clientX: number; readonly clientY: number }): void {
+  dayUnder(pressed: Element, at: PressedAt): Date | undefined {
+    const cell = this._cellUnder(pressed, at);
+    const day = cell && monthCellOn(cell);
+    return day === undefined ? undefined : new Date(day);
+  }
+
+  private _cellUnder(pressed: Element, at: PressedAt): HTMLElement | undefined {
     const { upright } = this._host;
     const cells = [...(pressed.closest('[role="row"]')?.querySelectorAll<HTMLElement>(DAYS) ?? [])];
     const [from, to] = (pressed as OverDays).calendarCardYearDays ?? [1, cells.length];
@@ -150,7 +210,7 @@ export class GridFocus {
         : Math.max(left - at.clientX, at.clientX - right, 0);
       if (away < apart) [near, apart] = [cell, away];
     }
-    near?.focus({ preventScroll: true });
+    return near;
   }
 
   /**

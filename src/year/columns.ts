@@ -26,6 +26,7 @@ import {
   type GridWords,
   type MonthName,
   dayName,
+  eachOnce,
   marksOpen,
   monthName,
   renderMonthName,
@@ -59,6 +60,11 @@ const YEAR = 12;
 /** How near the end of the years loaded the months in view come before the next one is asked for. */
 const LEAD = 3;
 
+/** The size of a month's name, and what stands beside it and its "+1" besides their words. */
+const HEAD_TEXT = 14;
+const HEAD_SIDES = 14;
+const BADGE_SIDES = 10;
+
 /** What of the days stays clear below the day brought into view: the fade. */
 const FADES = 32;
 
@@ -70,10 +76,11 @@ export interface ColumnsHost {
   /** `year.month_columns.months` as written, and `year.max_rows`. */
   options(): { readonly months: unknown; readonly maxRows: number };
   widthPx(): number | null;
+  /** The text and the room as another form of the year was last drawn in them. */
+  look(): Omit<Look, 'width'>;
   /** Whether the card has a height the months share, rather than one that follows them. */
   fills(): boolean;
   rightToLeft(): boolean;
-  root(): ShadowRoot | null;
   requestUpdate(): void;
   /** The twelve months of the year that holds today, or of one so many years on. */
   months(turned: number): ReadonlyArray<YearMonth>;
@@ -103,6 +110,8 @@ export interface ColumnsDraw {
   /** Whether a press on an event does anything. */
   readonly tappable: boolean;
   readonly press: GridPress;
+  /** The day focus was on last, whose month stays drawn wherever the track is. */
+  readonly last: Date | undefined;
 }
 
 /** The years on screen, and those to load ahead, by how many on from today's each is. */
@@ -128,6 +137,9 @@ const eventsOf = ({ runs, tints, days }: MonthPlan): CalendarEventData[] => [
 export class YearColumns {
   constructor(private readonly _host: ColumnsHost) {}
 
+  /** The day that has focus, and how many months stood side by side as it was last drawn. */
+  private _held: Date | undefined;
+  private _count: number | undefined;
   private readonly _track = new Track({
     rightToLeft: () => this._host.rightToLeft(),
     moved: () => this._host.requestUpdate(),
@@ -149,6 +161,18 @@ export class YearColumns {
   //---------------------------------------------------------------------------
   // WHERE IT STANDS
   //---------------------------------------------------------------------------
+
+  /**
+   * Has the day that has focus stay in view as another number of months fits.
+   *
+   * @param day - The day, or undefined where focus is elsewhere
+   */
+  hold(day: Date | undefined): void {
+    const { count } = this._lay();
+    if (day && this._count !== undefined && count !== this._count) this._track.bring(numberOf(day));
+    this._held = day;
+    this._count = count;
+  }
 
   /** How many months there are and how wide, with the track laid for them. */
   private _lay(): ColumnsFit {
@@ -307,7 +331,7 @@ export class YearColumns {
   /** Lets go, as the card shows something else; its place is kept for the way back. */
   leave(): void {
     this._track.leave();
-    this._seen = undefined;
+    this._seen = this._look = this._count = undefined;
   }
 
   /** The years leave memory, and what was worked out from them with them. */
@@ -386,7 +410,10 @@ export class YearColumns {
 
     const looks = new YearLooks(config, language, hass);
     const plans = new Map<number, MonthPlan>();
-    for (let at = Math.max(begins, from); at <= Math.min(ends, to); at++) {
+    const last = by.last && numberOf(by.last);
+    const isDrawn = (at: number) => (at >= from && at <= to) || at === last;
+    for (let at = begins; at <= ends; at++) {
+      if (!isDrawn(at)) continue;
       const plan = this._host.plan(this._yearOf(at)).find((each) => monthNumber(each.month) === at);
       if (!plan) continue;
       plans.set(at, plan);
@@ -398,7 +425,20 @@ export class YearColumns {
     const letters = forms[forms.length - 1].names;
     const weekend = getWeekendDays(hass);
     const firstDay = getFirstDayOfWeek(config.first_day_of_week, hass?.locale);
-    const nameOf = sizes.width >= NAMED * sizes.scale ? monthHeadingMonth : monthChoiceLabel;
+    const headWidth = widthsIn(family, HEAD_TEXT * sizes.scale, 700);
+    /** A month's name and its year, as much of both as fits beside a "+1". */
+    const headOf = (first: Date, hasYear: boolean, badge: string) => {
+      const full = monthHeadingMonth(first, language);
+      const short = monthChoiceLabel(first, language);
+      const year = hasYear ? monthHeadingYear(first, language) : '';
+      const long = sizes.width >= NAMED * sizes.scale;
+      const room = sizes.width - (HEAD_SIDES + (badge ? BADGE_SIDES : 0)) * sizes.scale;
+      const ways = [...(long ? [[full, year]] : []), [short, year], ...(long ? [[full, '']] : [])];
+      const [text, beside] = ways.find(
+        (way) => headWidth([...way, badge].filter(Boolean).join(' ')) <= room,
+      ) ?? [short, ''];
+      return { text, year: beside };
+    };
     const { more, separator, sure, stop, tappable, press } = by;
     const read = { looks, language, separator, more, config, sure };
 
@@ -446,7 +486,10 @@ export class YearColumns {
       ];
       const is = { rests: count < YEAR || (at - home) % YEAR === 0, current: day !== null };
       const hasYear = at === begins || own.month === 0 || at === first;
-      const name: MonthName = monthName(own, nameOf(firstOf(own), language), placed);
+      const { unnamed } = monthName(own, '', placed);
+      const badge = unnamed.length ? `+${unnamed.length}` : '';
+      const { text, year } = headOf(firstOf(own), hasYear, badge);
+      const name: MonthName = monthName(own, text, placed);
       return html`<section
         class=${classesOf('columns-month', is)}
         role="row"
@@ -454,12 +497,12 @@ export class YearColumns {
       >
         <div class="columns-name" role="rowheader">
           ${renderMonthName({ press, language, separator, more }, name)}${
-            hasYear ? html` <span>${monthHeadingYear(firstOf(own), language)}</span>` : nothing
+            year ? html` <span>${year}</span>` : nothing
           }${renderUnnamed(by, name)}
         </div>
         <div class="columns-days" role="presentation" style=${`height:${px(own.days * sizes.row)}`}>
           ${
-            at < from || at > to
+            !isDrawn(at)
               ? nothing
               : guard(
                   [
@@ -498,14 +541,7 @@ export class YearColumns {
 
   /** What a first draw goes by, before anything of it can be measured. */
   private _guess(): Look {
-    const host = this._host.root()?.host;
-    return {
-      width: this._host.widthPx() ?? 0,
-      room: null,
-      most: false,
-      scale: 1,
-      family: (host && getComputedStyle(host).fontFamily) || 'sans-serif',
-    };
+    return { ...this._host.look(), width: this._host.widthPx() ?? 0 };
   }
 
   //---------------------------------------------------------------------------
@@ -530,25 +566,26 @@ export class YearColumns {
    * Reads what the months were drawn in, and has the track stand where it should.
    *
    * @param area - The card's events area
+   * @returns Whether it stands there: not where it is drawn once more, in another size
    */
-  updated(area: HTMLElement): void {
+  updated(area: HTMLElement): boolean {
     const whole = area.querySelector<HTMLElement>('.year-columns');
     const track = whole?.querySelector<HTMLElement>('.columns-track');
-    if (!whole || !track || whole.offsetWidth <= 0) return;
+    if (!whole || !track || whole.offsetWidth <= 0) return true;
     showIcons(whole, ['.columns-on.repeats', '.columns-aside']);
     const look = measure(area, whole, this._host.fills());
     const was = this._look;
     if (!was || (Object.keys(look) as Array<keyof Look>).some((key) => look[key] !== was[key])) {
       this._look = look;
       this._host.requestUpdate();
-      return;
+      return false;
     }
     const isNew = track !== this._seen;
     this._seen = track;
     const { sizes, head, scrolls } = this._lay();
     let top = isNew ? this._top : undefined;
     const heights = this._heights(track);
-    if (heights !== this._putFor) this._reveal ??= this._kept;
+    if (heights !== this._putFor) this._reveal ??= this._held ?? this._kept;
     if (this._reveal) {
       // Whole above the fade, with the row under it, which says that there is more.
       const day = Zone.date(this._reveal);
@@ -558,9 +595,10 @@ export class YearColumns {
     this._track.place(track, scrolls ? top : undefined);
     this._putFor = heights;
     this._put = this._track.glides && top !== undefined ? top : track.scrollTop;
-    if (!scrolls) return;
+    if (!scrolls) return true;
     this._kept = this._reveal ?? this._kept;
     this._reveal = undefined;
+    return true;
   }
 
   /** The track as last seen, which is another one after anything else was drawn in its place. */
@@ -676,20 +714,23 @@ function renderEvents(
   };
 
   const renderPill = (pill: PlacedColumn['pills'][number]) => {
+    // An event its calendar leaves out days of is there in pieces.
+    const events = eachOnce(pill.events);
     const list = (ev: MouseEvent) => {
       stopCardGesture(ev);
       const from = new Date(midnight(pill.from));
-      press.more(pill.events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement);
+      press.more(events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement, ev);
     };
     // Two figures don't fit across it, and with the plus not along a single day either.
-    const long = pill.events.length > 9;
+    const long = events.length > 9;
     const short = long && pill.from === pill.to;
     return html`<span
       class=${classesOf('columns-pill', { over: pill.to <= over, long: long && !short })}
       style=${styleMap({ ...across(pill), ...fromEdge(pill.lane) })}
+      .calendarCardYearDays=${onDays(pill)}
       @pointerdown=${stopCardGesture}
       @click=${list}
-      ><span>${short ? '' : '+'}${pill.events.length}</span></span
+      ><span>${short ? '' : '+'}${events.length}</span></span
     >`;
   };
 

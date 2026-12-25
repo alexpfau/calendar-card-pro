@@ -140,7 +140,7 @@ export class YearView {
       widthPx: () => _host.widthPx(),
       fills: () => _host.fills(),
       rightToLeft: () => _host.rightToLeft(),
-      root: () => _host.root(),
+      look: () => this._measured ?? this._guess(null),
       requestUpdate: () => _host.requestUpdate(),
       months: (turned) => this._months(turned),
       plan: (turned) => this._planOf(turned),
@@ -215,6 +215,8 @@ export class YearView {
   /** The day somebody picked, until the year is brought anywhere else. */
   private _picked: Date | undefined;
   private _look: Look | undefined;
+  /** The text and the room as last measured, in whichever form that was. */
+  private _measured: Look | undefined;
   private _heights: PlannerHeights | undefined;
   private readonly _reading = new Reading();
   private _styled: ShadowRoot | undefined;
@@ -662,6 +664,7 @@ export class YearView {
     }
 
     const months = this._months();
+    if (as === 'columns') this._columns.hold(this._focus.held);
     const { shown, ahead, passing } = as === 'columns' ? this._columns.years : HERE;
     const ofYear = (by: number) => (as === 'columns' ? this._months(by) : months);
     const asked = this._ask(shown.map(ofYear), ahead.map(ofYear));
@@ -681,11 +684,11 @@ export class YearView {
       key: this._focus.key,
       focus: this._focus.taken,
       ...(month && { month }),
-      more: (listed, from, days, pill) =>
+      more: (listed, from, days, pill, at) =>
         this._host.listEvents(
           () => this._asPlanned(listed, from),
           says(rangeLabel({ start: from, days }, language, new Date())),
-          from,
+          (at && this._focus.dayUnder(pill, at)) ?? from,
           pill,
         ),
     };
@@ -703,6 +706,7 @@ export class YearView {
           stop,
           tappable,
           press,
+          last: this._focus.last,
         })}
       </div>`;
     }
@@ -981,8 +985,10 @@ export class YearView {
     this._form.seen(area?.querySelector('.year-list') ?? null);
     if (area && this._drawnAs === 'columns') {
       this._pinned(area, 0);
-      this._columns.updated(area);
-      this._focus.settle();
+      if (this._columns.updated(area)) {
+        this._focus.settle();
+        this._focus.keep();
+      }
       const { shown } = this._columns.years;
       for (const [turned, holds] of this._yearHolds) {
         if (shown.includes(turned)) continue;
@@ -1001,6 +1007,11 @@ export class YearView {
     if (area && this._drawnAs === 'dates') {
       this._dates.updated();
       this._pinned(area, this._dates.pinned);
+      const list = area.querySelector<HTMLElement>('.year-list');
+      const was = this._measured;
+      if (list) this._measured = measure(area, list, this._host.fills());
+      // The menu says how many months would fit here.
+      if (was?.scale !== this._measured?.scale) this._host.requestUpdate();
       return;
     }
     // A row that had focus as the Planner came gives it to the heading.
@@ -1008,7 +1019,7 @@ export class YearView {
     const planner = area?.querySelector<HTMLElement>('.year-planner');
     if (!area || !planner || planner.offsetWidth <= 0) return;
     showIcons(planner);
-    const look = measure(area, planner, this._host.fills());
+    const look = (this._measured = measure(area, planner, this._host.fills()));
     const was = this._look;
     if (!was || (Object.keys(look) as Array<keyof Look>).some((key) => look[key] !== was[key])) {
       this._look = look;

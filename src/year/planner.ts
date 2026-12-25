@@ -368,10 +368,11 @@ function renderPill(
   return html`<span
     class=${over ? 'year-pill over' : 'year-pill'}
     style=${styleMap({ bottom, 'inset-inline-start': px(pill.x), width: px(pill.width) })}
+    .calendarCardYearDays=${[pill.from, pill.to] satisfies DaysPressed}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
-      press.more(events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement);
+      press.more(events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement, ev);
     }}
     ><span>${pill.words ? more(count) : `+${count}`}</span>${
       pill.dots

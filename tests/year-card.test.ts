@@ -937,6 +937,12 @@ describe('a press in the Planner', () => {
     await year.settle();
     return opened();
   };
+  /** A click of its own on something that stops the card's gestures. */
+  const tapOn = async (year: Mounted, selector: string) => {
+    const init = { bubbles: true, composed: true, detail: 1 };
+    year.one(selector)!.dispatchEvent(new MouseEvent('click', init));
+    await year.settle();
+  };
   const focused = ({ card }: Mounted) => card.shadowRoot.activeElement as HTMLElement | null;
   const key = async (year: Mounted, name: string) => {
     const init = { key: name, bubbles: true, composed: true, cancelable: true };
@@ -1423,6 +1429,144 @@ describe('a press in the Planner', () => {
       name.click();
       await year.settle();
       expect(year.card.effectiveView).toBe('month');
+    });
+
+    const resize = async (year: Mounted, width: number) => {
+      widthPx = width;
+      for (const observer of [...observers]) observer([{ contentRect: { width } }]);
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+    };
+    const inView = (year: Mounted) =>
+      year.card._year._view._columns.inView.map(({ month }: { month: number }) => month);
+
+    it('moves focus with today as another month begins', async () => {
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 50));
+      const year = await mount(COLUMNS);
+      cell(year, 'December 31, 2026').focus();
+      vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+      year.card.requestUpdate();
+      await year.settle();
+      expect(heading(year)).toBe('Jan – Jun 2027');
+      expect(focused(year)).toBe(cell(year, 'January 1, 2027'));
+      expect(year.all('[role="gridcell"][tabindex="0"]')).toEqual([focused(year)]);
+    });
+
+    it('keeps the day that has focus in view as fewer months fit', async () => {
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get');
+      width.mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('year-columns') ? widthPx : 0;
+      });
+      const year = await mount(COLUMNS);
+      const april = cell(year, 'April 9, 2027');
+      april.focus();
+      await resize(year, 400);
+      expect(inView(year)).toEqual([2, 3]);
+      expect(focused(year)).toBe(april);
+    });
+
+    it('gives a day back what opened from it, wherever the months are by then', async () => {
+      const year = await mount(COLUMNS);
+      const february = cell(year, 'February 12, 2027');
+      february.focus();
+      // As a dialog does that opened from it before the months were turned.
+      february.blur();
+      for (let at = 0; at < 3; at++) await year.press('.date-navigation button:nth-of-type(3)');
+      expect([inView(year).includes(1), february.isConnected]).toEqual([false, true]);
+      february.focus();
+      await year.settle();
+      expect(inView(year)).toContain(1);
+      expect(focused(year)).toBe(february);
+    });
+
+    it('moves focus to a month in sight as somebody scrolls the day away', async () => {
+      const year = await mount(COLUMNS);
+      cell(year, 'December 20, 2026').focus();
+      year.card._year._view._columns._track.turn(2);
+      await year.settle();
+      expect(inView(year)[0]).toBe(11);
+      expect(focused(year)).toBe(cell(year, 'December 20, 2027'));
+    });
+
+    it('counts an event once, however many pieces of it have no room', async () => {
+      const [anna, ben] = PROFILES;
+      const calendars = [{ entity: 'calendar.ben', days_of_week: 'weekdays' }];
+      const all = (summary: string) => ({
+        ...day(summary, '2026-12-01', '2027-01-01'),
+        uid: summary,
+      });
+      answers = (id) =>
+        id === 'calendar.anna' ? [all('A Long'), all('B Other')] : [all('Course')];
+      const year = await mount({
+        profiles: [anna, { ...ben, calendars }],
+        year: { mode: 'month_columns', max_rows: 2 },
+      });
+      const pill = year.one('.columns-month.current .columns-pill')!;
+      expect(pill.textContent!.trim()).toBe('+2');
+      const name = year.one('.columns-month.current .year-month-name')!;
+      expect(name.getAttribute('aria-label')).toMatch(/\+2 more$/);
+      // The list comes back to the day that was pressed, not to the first of those it covers.
+      const under = cell(year, 'December 21, 2026');
+      const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+      box.mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, this === under ? 0 : 500, 150, 20);
+      });
+      pill.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true, detail: 1, clientY: 5 }),
+      );
+      box.mockRestore();
+      await year.settle();
+      const holder = document.createElement('div');
+      render(dialogs[0].params.source.rows(), holder);
+      expect(holder.textContent!.match(/B Other|Course/g)).toHaveLength(2);
+      expect(focused(year)).toBe(under);
+    });
+
+    it('has room for "+1" beside a month’s name, and gives focus back to the name', async () => {
+      const [anna, ben] = PROFILES;
+      const calendars = [{ entity: 'calendar.ben', day_tint: true }];
+      const on = [day('Fair', '2026-12-13', '2026-12-14')];
+      answers = () => on;
+      const at = (months: number) =>
+        mount({
+          profiles: [anna, { ...ben, calendars }],
+          year: { mode: 'month_columns', month_columns: { months } },
+        });
+      const head = (year: Mounted) => year.text('.columns-month.current .columns-name');
+      expect(head(await at(4))).toBe('December 2026+1');
+      const year = await at(8);
+      expect(head(year)).toBe('Dec 2026+1');
+      await tapOn(year, '.columns-month.current .year-unnamed');
+      expect(focused(year)).toBe(year.one('.columns-month.current .year-month-name'));
+    });
+
+    it('says in the menu how many months would fit now, whatever the year is drawn as', async () => {
+      const year = await mount({ year: { mode: 'month_columns' } });
+      const label = () =>
+        year.card._modes
+          .modeMenu()
+          .rows.find(({ mode }: { mode: string }) => mode === 'month_columns').label;
+      expect(label()).toBe('6 Months');
+      year.card._modes.modeMenu().onPick('dates');
+      await year.settle();
+      await resize(year, 400);
+      expect(label()).toBe('2 Months');
+      await resize(year, 1000);
+      expect(label()).toBe('6 Months');
+      // At twice the text fewer fit, before they were ever drawn.
+      const style = window.getComputedStyle;
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+        const real = style(element);
+        return (element as HTMLElement).classList?.contains('year-planner')
+          ? ({ ...real, fontSize: '28px', fontFamily: 'sans-serif' } as CSSStyleDeclaration)
+          : real;
+      });
+      const large = await mount();
+      expect(
+        large.card._modes
+          .modeMenu()
+          .rows.find(({ mode }: { mode: string }) => mode === 'month_columns').label,
+      ).toBe('3 Months');
     });
 
     it('has as many months as the menu’s number asks for, on this device', async () => {
