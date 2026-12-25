@@ -2,9 +2,14 @@
 import { vi } from 'vitest';
 
 import type * as Types from '../../src/config/types';
+import { dayControlOn } from '../../src/rendering/activation';
 import * as EventUtils from '../../src/utils/events';
 import { memoryStorage } from '../memory-storage';
 import '../../src/calendar-card-pro';
+
+/** The card under test, whose private members these tests read by name. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type MountedCard = any;
 
 const ANNA = 'calendar.anna';
 
@@ -42,7 +47,13 @@ class ReportingResizeObserver {
 
 let calls = 0;
 let actions: unknown[] = [];
-let dialogs: Array<{ tag: string; params: any }> = [];
+/** What a dialog was handed, as far as these tests read it. */
+interface DialogParams {
+  [name: string]: unknown;
+  source: { openDay?: () => { name: string; run(keyboard: boolean): void } | undefined };
+}
+
+let dialogs: Array<{ tag: string; params: DialogParams }> = [];
 
 const onAction = (ev: Event) => actions.push((ev as CustomEvent).detail);
 const onDialog = (ev: Event) => {
@@ -122,7 +133,7 @@ export async function cardWithDays(over: Record<string, unknown>, width = 900) {
     ...over,
   };
   const before = ReportingResizeObserver.instances.length;
-  const element = document.createElement('calendar-card-pro-dev') as any;
+  const element = document.createElement('calendar-card-pro-dev') as MountedCard;
   element.setConfig(config);
   element.hass = hass();
   document.body.append(element);
@@ -147,7 +158,7 @@ export async function cardWithDays(over: Record<string, unknown>, width = 900) {
   const date = (day: number): HTMLElement => {
     const wanted = new Date(2026, 2, day).toDateString();
     const found = [...root.querySelectorAll<HTMLElement>('.content-container *')].find((each) => {
-      const at = (each as any).calendarCardMonthCell ?? (each as any).calendarCardDayAdd;
+      const at = dayControlOn(each);
       return at !== undefined && new Date(at).toDateString() === wanted;
     });
     if (!found) throw new Error(`no control for March ${day}`);

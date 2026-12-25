@@ -89,13 +89,13 @@ describe('a press on a day', () => {
     await card.pressDate(19);
     expect(card.day()).toBeNull();
     const params = card.dialogs()[0];
-    const open = params.source.openDay();
+    const open = params.source.openDay!()!;
     expect(open.name).toBe('Open Day');
     open.run(true);
     await card.settle();
     expect(card.day()).toBe('2026-03-19');
     // A day that is open leads no further.
-    expect(params.source.openDay()).toBeUndefined();
+    expect(params.source.openDay!()!).toBeUndefined();
   });
 
   it('takes one tap, and the click and the second tap it still sends reach nothing', async () => {
@@ -135,7 +135,7 @@ describe('a press on a day', () => {
     expect(more.getAttribute('aria-label')).toBe('+1 more, Saturday, March 21');
     await card.click('button.grid-event-overflow-label');
     expect(card.day()).toBeNull();
-    expect(card.dialogs().at(-1).source.openDay).toBeTypeOf('function');
+    expect(card.dialogs().slice(-1)[0].source.openDay).toBeTypeOf('function');
   });
 
   it('does nothing while the card is edited', async () => {

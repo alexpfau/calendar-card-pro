@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 185674 6a3fc800db5b9c2b
+      #adopted 192288 34a57088c7a69e75
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1421,7 +1421,7 @@ todos: policy and lock: dom 1, activity 1
           #comment "?lit$#$"
           <calendar-card-pro-dev in-overlay="" class="">
             #shadow-root
-              #adopted 185674 6a3fc800db5b9c2b
+              #adopted 192288 34a57088c7a69e75
               #adopted 17480 d818a60ac6fa884b
               #comment ""
               #text "\n    "
@@ -2272,7 +2272,7 @@ todos: policy and lock: dom 1, activity 1
                 <div class="content-container">
                   #comment "?lit$#$"
                   #text "\n    "
-                  <div class="grid-container" style="grid-template-columns:max-content repeat(7, minmax(0, 1fr));column-gap:1px;--calendar-card-grid-gap:1px;--calendar-card-grid-now-color:#34d399;--calendar-card-grid-body-height:minmax(calc(15 * min(24px, 48px)), 1fr);min-height:100%;--calendar-card-column-header-gap:8px;--calendar-card-grid-band-top-width:1px;--calendar-card-grid-band-bottom-width:2px;--calendar-card-grid-rule-width:1px;--calendar-card-grid-rule-color:color-mix(in srgb, var(--divider-color) 75%, transparent);--calendar-card-grid-slot-color:transparent;--calendar-card-grid-slot-pct:6.666666666666667%;--calendar-card-grid-hour-pct:6.666666666666667%;--calendar-card-grid-slot-offset:0%;--calendar-card-grid-hour-offset:0%;--calendar-card-grid-weekend:color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
+                  <div class="grid-container takes-hours" style="grid-template-columns:max-content repeat(7, minmax(0, 1fr));column-gap:1px;--calendar-card-grid-gap:1px;--calendar-card-grid-now-color:#34d399;--calendar-card-grid-body-height:minmax(calc(15 * min(24px, 48px)), 1fr);min-height:100%;--calendar-card-column-header-gap:8px;--calendar-card-grid-band-top-width:1px;--calendar-card-grid-band-bottom-width:2px;--calendar-card-grid-rule-width:1px;--calendar-card-grid-rule-color:color-mix(in srgb, var(--divider-color) 75%, transparent);--calendar-card-grid-slot-color:transparent;--calendar-card-grid-slot-pct:6.666666666666667%;--calendar-card-grid-hour-pct:6.666666666666667%;--calendar-card-grid-slot-offset:0%;--calendar-card-grid-hour-offset:0%;--calendar-card-grid-weekend:color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
                     #text "\n      "
                     #comment "?lit$#$"
                     #comment ""
@@ -2306,37 +2306,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "\n    "
-                        <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Add event" aria-describedby="calendar-card-day-2026-06-17">
+                        <div class="column-day-header">
                           #text "\n      "
-                          <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-17">
+                          <div class=" column-date-content with-today-tile day-opens-apart " role="button" tabindex="0" aria-label="Open Day, Wednesday, June 17, 2026">
                             #text "\n        "
                             #comment "?lit$#$"
                             #text "\n        "
                             #comment "?lit$#$"
-                            #text "\n    "
-                            <div class="weekday">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "Wed"
-                              #text "\n    "
-                            #text "\n    "
-                            <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "17"
-                              #text "\n    "
-                            #text "\n    "
                             #comment "?lit$#$"
-                            #text "\n          "
-                            <div class="month">
-                              #text "\n            "
+                            <div class="day-date-words" id="calendar-card-day-2026-06-17">
                               #comment "?lit$#$"
-                              #text "Jun"
+                              #text "\n    "
+                              <div class="weekday">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "Wed"
+                                #text "\n    "
+                              #text "\n    "
+                              <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "17"
+                                #text "\n    "
+                              #text "\n    "
+                              #comment "?lit$#$"
                               #text "\n          "
-                            #text "\n        "
-                            #text "\n    "
+                              <div class="month">
+                                #text "\n            "
+                                #comment "?lit$#$"
+                                #text "Jun"
+                                #text "\n          "
+                              #text "\n        "
+                              #text "\n    "
+                              #comment "?lit$#$"
+                              #text "\n  "
                             #comment "?lit$#$"
-                            #text "\n  "
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              #text "\n    "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n  "
+                            #comment "?"
                             #text "\n      "
                           #text "\n    "
                         #text "\n    "
@@ -2351,37 +2360,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "\n    "
-                        <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Add event" aria-describedby="calendar-card-day-2026-06-18">
+                        <div class="column-day-header">
                           #text "\n      "
-                          <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-18">
+                          <div class=" column-date-content with-today-tile day-opens-apart " role="button" tabindex="0" aria-label="Open Day, Thursday, June 18, 2026">
                             #text "\n        "
                             #comment "?lit$#$"
                             #text "\n        "
                             #comment "?lit$#$"
-                            #text "\n    "
-                            <div class="weekday">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "Thu"
-                              #text "\n    "
-                            #text "\n    "
-                            <div class="day">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "18"
-                              #text "\n    "
-                            #text "\n    "
                             #comment "?lit$#$"
-                            #text "\n          "
-                            <div class="month">
-                              #text "\n            "
+                            <div class="day-date-words" id="calendar-card-day-2026-06-18">
                               #comment "?lit$#$"
-                              #text "Jun"
+                              #text "\n    "
+                              <div class="weekday">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "Thu"
+                                #text "\n    "
+                              #text "\n    "
+                              <div class="day">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "18"
+                                #text "\n    "
+                              #text "\n    "
+                              #comment "?lit$#$"
                               #text "\n          "
-                            #text "\n        "
-                            #text "\n    "
+                              <div class="month">
+                                #text "\n            "
+                                #comment "?lit$#$"
+                                #text "Jun"
+                                #text "\n          "
+                              #text "\n        "
+                              #text "\n    "
+                              #comment "?lit$#$"
+                              #text "\n  "
                             #comment "?lit$#$"
-                            #text "\n  "
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              #text "\n    "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n  "
+                            #comment "?"
                             #text "\n      "
                           #text "\n    "
                         #text "\n    "
@@ -2396,37 +2414,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "\n    "
-                        <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Add event" aria-describedby="calendar-card-day-2026-06-19">
+                        <div class="column-day-header">
                           #text "\n      "
-                          <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-19">
+                          <div class=" column-date-content with-today-tile day-opens-apart " role="button" tabindex="0" aria-label="Open Day, Friday, June 19, 2026">
                             #text "\n        "
                             #comment "?lit$#$"
                             #text "\n        "
                             #comment "?lit$#$"
-                            #text "\n    "
-                            <div class="weekday">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "Fri"
-                              #text "\n    "
-                            #text "\n    "
-                            <div class="day">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "19"
-                              #text "\n    "
-                            #text "\n    "
                             #comment "?lit$#$"
-                            #text "\n          "
-                            <div class="month">
-                              #text "\n            "
+                            <div class="day-date-words" id="calendar-card-day-2026-06-19">
                               #comment "?lit$#$"
-                              #text "Jun"
+                              #text "\n    "
+                              <div class="weekday">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "Fri"
+                                #text "\n    "
+                              #text "\n    "
+                              <div class="day">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "19"
+                                #text "\n    "
+                              #text "\n    "
+                              #comment "?lit$#$"
                               #text "\n          "
-                            #text "\n        "
-                            #text "\n    "
+                              <div class="month">
+                                #text "\n            "
+                                #comment "?lit$#$"
+                                #text "Jun"
+                                #text "\n          "
+                              #text "\n        "
+                              #text "\n    "
+                              #comment "?lit$#$"
+                              #text "\n  "
                             #comment "?lit$#$"
-                            #text "\n  "
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              #text "\n    "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n  "
+                            #comment "?"
                             #text "\n      "
                           #text "\n    "
                         #text "\n    "
@@ -2441,37 +2468,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "\n    "
-                        <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Add event" aria-describedby="calendar-card-day-2026-06-20">
+                        <div class="column-day-header">
                           #text "\n      "
-                          <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-20">
+                          <div class=" column-date-content with-today-tile day-opens-apart " role="button" tabindex="0" aria-label="Open Day, Saturday, June 20, 2026">
                             #text "\n        "
                             #comment "?lit$#$"
                             #text "\n        "
                             #comment "?lit$#$"
-                            #text "\n    "
-                            <div class="weekday">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "Sat"
-                              #text "\n    "
-                            #text "\n    "
-                            <div class="day">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "20"
-                              #text "\n    "
-                            #text "\n    "
                             #comment "?lit$#$"
-                            #text "\n          "
-                            <div class="month">
-                              #text "\n            "
+                            <div class="day-date-words" id="calendar-card-day-2026-06-20">
                               #comment "?lit$#$"
-                              #text "Jun"
+                              #text "\n    "
+                              <div class="weekday">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "Sat"
+                                #text "\n    "
+                              #text "\n    "
+                              <div class="day">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "20"
+                                #text "\n    "
+                              #text "\n    "
+                              #comment "?lit$#$"
                               #text "\n          "
-                            #text "\n        "
-                            #text "\n    "
+                              <div class="month">
+                                #text "\n            "
+                                #comment "?lit$#$"
+                                #text "Jun"
+                                #text "\n          "
+                              #text "\n        "
+                              #text "\n    "
+                              #comment "?lit$#$"
+                              #text "\n  "
                             #comment "?lit$#$"
-                            #text "\n  "
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              #text "\n    "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n  "
+                            #comment "?"
                             #text "\n      "
                           #text "\n    "
                         #text "\n    "
@@ -2486,37 +2522,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "\n    "
-                        <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Add event" aria-describedby="calendar-card-day-2026-06-21">
+                        <div class="column-day-header">
                           #text "\n      "
-                          <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-21">
+                          <div class=" column-date-content with-today-tile day-opens-apart " role="button" tabindex="0" aria-label="Open Day, Sunday, June 21, 2026">
                             #text "\n        "
                             #comment "?lit$#$"
                             #text "\n        "
                             #comment "?lit$#$"
-                            #text "\n    "
-                            <div class="weekday">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "Sun"
-                              #text "\n    "
-                            #text "\n    "
-                            <div class="day">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "21"
-                              #text "\n    "
-                            #text "\n    "
                             #comment "?lit$#$"
-                            #text "\n          "
-                            <div class="month">
-                              #text "\n            "
+                            <div class="day-date-words" id="calendar-card-day-2026-06-21">
                               #comment "?lit$#$"
-                              #text "Jun"
+                              #text "\n    "
+                              <div class="weekday">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "Sun"
+                                #text "\n    "
+                              #text "\n    "
+                              <div class="day">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "21"
+                                #text "\n    "
+                              #text "\n    "
+                              #comment "?lit$#$"
                               #text "\n          "
-                            #text "\n        "
-                            #text "\n    "
+                              <div class="month">
+                                #text "\n            "
+                                #comment "?lit$#$"
+                                #text "Jun"
+                                #text "\n          "
+                              #text "\n        "
+                              #text "\n    "
+                              #comment "?lit$#$"
+                              #text "\n  "
                             #comment "?lit$#$"
-                            #text "\n  "
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              #text "\n    "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n  "
+                            #comment "?"
                             #text "\n      "
                           #text "\n    "
                         #text "\n    "
@@ -2531,37 +2576,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "\n    "
-                        <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Add event" aria-describedby="calendar-card-day-2026-06-22">
+                        <div class="column-day-header">
                           #text "\n      "
-                          <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-22">
+                          <div class=" column-date-content with-today-tile day-opens-apart " role="button" tabindex="0" aria-label="Open Day, Monday, June 22, 2026">
                             #text "\n        "
                             #comment "?lit$#$"
                             #text "\n        "
                             #comment "?lit$#$"
-                            #text "\n    "
-                            <div class="weekday">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "Mon"
-                              #text "\n    "
-                            #text "\n    "
-                            <div class="day">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "22"
-                              #text "\n    "
-                            #text "\n    "
                             #comment "?lit$#$"
-                            #text "\n          "
-                            <div class="month">
-                              #text "\n            "
+                            <div class="day-date-words" id="calendar-card-day-2026-06-22">
                               #comment "?lit$#$"
-                              #text "Jun"
+                              #text "\n    "
+                              <div class="weekday">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "Mon"
+                                #text "\n    "
+                              #text "\n    "
+                              <div class="day">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "22"
+                                #text "\n    "
+                              #text "\n    "
+                              #comment "?lit$#$"
                               #text "\n          "
-                            #text "\n        "
-                            #text "\n    "
+                              <div class="month">
+                                #text "\n            "
+                                #comment "?lit$#$"
+                                #text "Jun"
+                                #text "\n          "
+                              #text "\n        "
+                              #text "\n    "
+                              #comment "?lit$#$"
+                              #text "\n  "
                             #comment "?lit$#$"
-                            #text "\n  "
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              #text "\n    "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n  "
+                            #comment "?"
                             #text "\n      "
                           #text "\n    "
                         #text "\n    "
@@ -2576,37 +2630,46 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "\n    "
-                        <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Add event" aria-describedby="calendar-card-day-2026-06-23">
+                        <div class="column-day-header">
                           #text "\n      "
-                          <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-23">
+                          <div class=" column-date-content with-today-tile day-opens-apart " role="button" tabindex="0" aria-label="Open Day, Tuesday, June 23, 2026">
                             #text "\n        "
                             #comment "?lit$#$"
                             #text "\n        "
                             #comment "?lit$#$"
-                            #text "\n    "
-                            <div class="weekday">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "Tue"
-                              #text "\n    "
-                            #text "\n    "
-                            <div class="day">
-                              #text "\n      "
-                              #comment "?lit$#$"
-                              #text "23"
-                              #text "\n    "
-                            #text "\n    "
                             #comment "?lit$#$"
-                            #text "\n          "
-                            <div class="month">
-                              #text "\n            "
+                            <div class="day-date-words" id="calendar-card-day-2026-06-23">
                               #comment "?lit$#$"
-                              #text "Jun"
+                              #text "\n    "
+                              <div class="weekday">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "Tue"
+                                #text "\n    "
+                              #text "\n    "
+                              <div class="day">
+                                #text "\n      "
+                                #comment "?lit$#$"
+                                #text "23"
+                                #text "\n    "
+                              #text "\n    "
+                              #comment "?lit$#$"
                               #text "\n          "
-                            #text "\n        "
-                            #text "\n    "
+                              <div class="month">
+                                #text "\n            "
+                                #comment "?lit$#$"
+                                #text "Jun"
+                                #text "\n          "
+                              #text "\n        "
+                              #text "\n    "
+                              #comment "?lit$#$"
+                              #text "\n  "
                             #comment "?lit$#$"
-                            #text "\n  "
+                            <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                              #text "\n    "
+                              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                              #text "\n  "
+                            #comment "?"
                             #text "\n      "
                           #text "\n    "
                         #text "\n    "
@@ -3775,16 +3838,16 @@ todos: policy and lock: dom 1, activity 1
     "locale.language": 2,
     "locale.time_format": 31,
     "locale.time_zone": 5,
-    "localize": 34,
-    "states": 48,
-    "states.calendar.anna": 19,
-    "states.calendar.anna.attributes": 19,
+    "localize": 32,
+    "states": 45,
+    "states.calendar.anna": 18,
+    "states.calendar.anna.attributes": 18,
     "states.calendar.anna.attributes.friendly_name": 8,
-    "states.calendar.anna.attributes.supported_features": 11,
-    "states.calendar.ben": 18,
-    "states.calendar.ben.attributes": 18,
+    "states.calendar.anna.attributes.supported_features": 10,
+    "states.calendar.ben": 17,
+    "states.calendar.ben.attributes": 17,
     "states.calendar.ben.attributes.friendly_name": 7,
-    "states.calendar.ben.attributes.supported_features": 11,
+    "states.calendar.ben.attributes.supported_features": 10,
     "themes": 10,
     "themes.darkMode": 10,
     "translationMetadata": 58
@@ -3946,14 +4009,14 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #9 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #9 observe div.grid-head by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #9 observe div.grid-allday-row by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
-    "ResizeObserver #9 observe div.grid-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #9 observe div.grid-container.takes-hours by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #9 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #5 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #5 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #6 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #6 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #7 unobserve div.calendar-card by Region._watch @ src/rendering/edge-fade.ts",
-    "ResizeObserver #7 observe div.grid-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 observe div.grid-container.takes-hours by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #7 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #7 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 disconnect by Region.release @ src/rendering/edge-fade.ts",

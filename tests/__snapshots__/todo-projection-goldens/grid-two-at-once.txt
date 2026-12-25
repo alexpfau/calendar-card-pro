@@ -1501,9 +1501,12 @@
         #text "\n    "
         <div class="event grid-event grid-event-overflow" title="Pick up the parcel" style="--calendar-card-grid-block-top:63.33333333333333%;--calendar-card-grid-block-height:3.3333333333333335%;--calendar-card-grid-block-gap-above:var(--calendar-card-grid-event-gap);inset-inline-start:calc(75% + var(--calendar-card-grid-event-gap));width:calc(25% - var(--calendar-card-grid-event-gap) * 2);">
           #text "\n      "
-          <div class="grid-event-overflow-label">
+          #comment "?lit$#$"
+          <button class="grid-event-overflow-label" type="button" aria-label="+1 more, Thursday, June 18">
+            #text "\n              "
             #comment "?lit$#$"
             #text "+1"
+            #text "\n            "
           #text "\n    "
         #text "\n  "
         #comment ""
@@ -3134,9 +3137,12 @@
         #text "\n    "
         <div class="event grid-event grid-event-overflow" title="Pick up the parcel" style="--calendar-card-grid-block-gap-above: var(--calendar-card-grid-event-gap); --calendar-card-grid-block-height: 3.3333333333333335%; --calendar-card-grid-block-top: 63.33333333333333%; inset-inline-start: calc(75% + var(--calendar-card-grid-event-gap)); width: calc(25% - var(--calendar-card-grid-event-gap) * 2)">
           #text "\n      "
-          <div class="grid-event-overflow-label">
+          #comment "?lit$#$"
+          <button class="grid-event-overflow-label" type="button" aria-label="+1 more, Thursday, June 18">
+            #text "\n              "
             #comment "?lit$#$"
             #text "+1"
+            #text "\n            "
           #text "\n    "
         #text "\n  "
         #comment ""

@@ -17,8 +17,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { pressDaySpace } from './helpers/day-space';
 import { choiceAt, choose } from './helpers/choice';
+import { pressDaySpace } from './helpers/day-space';
 import { dueRow, dueWords } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';

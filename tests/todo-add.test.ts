@@ -12,9 +12,9 @@ import { css, html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { pressDaySpace } from './helpers/day-space';
 import { choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
+import { pressDaySpace } from './helpers/day-space';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
 import { headingDatePicker } from './helpers/heading-date-picker';
 import { dueRow, dueWords } from './helpers/todo-due';

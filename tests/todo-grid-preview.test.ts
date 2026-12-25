@@ -10,8 +10,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pressDaySpace } from './helpers/day-space';
 import { choose } from './helpers/choice';
+import { pressDaySpace } from './helpers/day-space';
 import { pickEventDate } from './helpers/event-date-picker';
 import { layOutGrid, setPlaneHeight } from './helpers/grid-geometry';
 import { dueRow } from './helpers/todo-due';
