@@ -20,6 +20,8 @@ export class FakeHistory {
   trapped = 0;
   /** What adding an entry throws, as Safari does past a hundred of them. */
   refuses = false;
+  /** How many more writes it takes before it refuses the rest, Safari's limit counting both kinds. */
+  takes = Infinity;
   /** How many the browser keeps. */
   keeps = Infinity;
   private _answering = false;
@@ -50,6 +52,11 @@ export class FakeHistory {
     this.index -= 1;
   }
 
+  private _count(): void {
+    if (this.refuses || this.takes <= 0) throw new Error('SecurityError');
+    this.takes -= 1;
+  }
+
   /** A frame on the page goes on, by a link in it. */
   frameGoesOn(): void {
     this._add(this.entries[this.index]);
@@ -62,12 +69,13 @@ export class FakeHistory {
   }
 
   pushState(state: unknown, _title: string, url?: string): void {
-    if (this.refuses) throw new Error('SecurityError');
+    this._count();
     if (this._answering) this.trapped += 1;
     this._add({ state: structuredClone(state), ...this._at(url) });
   }
 
   replaceState(state: unknown, _title: string, url?: string): void {
+    this._count();
     Object.assign(this.entries[this.index], { state: structuredClone(state), ...this._at(url) });
   }
 

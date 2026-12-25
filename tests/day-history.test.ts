@@ -245,7 +245,7 @@ describe('an opened day in the browser’s history', () => {
     expect([day.open, history.entries.length]).toEqual([true, 3]);
 
     // Nothing is left listening for the dialog's step, asked for every 50 ms meanwhile.
-    expect(listeners.filter(([, type]) => type === 'popstate')).toHaveLength(2);
+    expect(listeners).toEqual([]);
     history.back();
     await arrive();
     await day.leave();
@@ -274,13 +274,16 @@ describe('an opened day in the browser’s history', () => {
       await vi.advanceTimersByTimeAsync(5000);
       expect(history.index).toBe(3);
 
-      // The next day takes the entry that stayed, so none are added for nothing.
+      // A day opened now has an entry of its own over the frame's step, so Back closes it first.
       await day.press();
-      expect(history.entries).toHaveLength(4);
+      await back();
+      expect([history.index, day.open]).toEqual([3, false]);
+      await day.press();
+      history.frameGoesOn();
       day.onPage = false;
       page.of.detached(day);
       await vi.advanceTimersByTimeAsync(5000);
-      expect([history.index, day.open]).toEqual([3, false]);
+      expect([history.index, day.open]).toEqual([5, false]);
     });
 
     it('nor one that took the place of a dialog’s, which leaves the history as long', async () => {
@@ -391,6 +394,33 @@ describe('an opened day in the browser’s history', () => {
     await back();
     await arrive();
     expect([history.index, two.open]).toEqual([1, false]);
+  });
+
+  it('marks its entry in the write that adds it, where the browser takes no second one', async () => {
+    const day = (await load()).day();
+    history.takes = 1;
+    await day.press();
+    history.takes = Infinity;
+    expect([history.index, day.open]).toEqual([2, true]);
+    expect(history.state).toHaveProperty(KEY);
+    await back();
+    expect([history.index, day.open]).toEqual([1, false]);
+  });
+
+  it('keeps an entry for the day opened last once many lie under it', async () => {
+    const page = await load();
+    const days = [page.day(), page.day()];
+    await days[0].press();
+    for (let time = 1; time < 30; time += 1) {
+      await days[time % 2].press();
+      await days[(time + 1) % 2].leave();
+    }
+    await days[0].press();
+    await days[1].leave();
+    expect([days[0].open, history.index > 1]).toEqual([true, true]);
+    await back();
+    await arrive();
+    expect([days[0].open, history.index]).toEqual([false, 1]);
   });
 
   it('adds no more entries once many lie under a day, and leaves none of them behind', async () => {
@@ -578,6 +608,48 @@ describe('an opened day in the browser’s history', () => {
       page.of.frameCloses(day);
       await arrive();
       expect(history.index).toBe(1);
+    });
+
+    it('takes no step of a frame back as full size closes, before or after its day', async () => {
+      document.body.append(document.createElement('iframe'));
+      const page = await load();
+      openFull();
+      const day = page.day();
+      day.full = true;
+      // Between full size's entry and the day's: the day's own alone is stepped over.
+      history.frameGoesOn();
+      await day.press();
+      page.of.frameCloses(day);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(3);
+
+      // After Back closed the day in it.
+      history.pushState({}, '', '/home');
+      openFull();
+      const other = page.day();
+      other.full = true;
+      await other.press();
+      await back();
+      page.of.frameKeepsOpen(other, (history.state as { dialogData: unknown }).dialogData);
+      history.frameGoesOn();
+      const at = history.index;
+      page.of.frameCloses(other);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(history.index).toBe(at);
+      expect(history.state).not.toHaveProperty('dialog');
+    });
+
+    it('stays Home Assistant’s dialog where the browser takes no entry for the day', async () => {
+      const page = await load();
+      openFull();
+      const day = page.day();
+      day.full = true;
+      const push = vi.spyOn(history, 'pushState').mockImplementation(() => {
+        throw new Error('SecurityError');
+      });
+      await day.press();
+      push.mockRestore();
+      expect(history.state).toEqual({ dialog: 'calendar-card-pro-dev-overlay', open: true });
     });
 
     it('leaves neither entry to come back to where it is gone without closing them itself', async () => {

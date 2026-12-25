@@ -182,10 +182,11 @@ it is on the page, how its day is shown again and how it is hidden.
   added. Where the history is still that long, or the page's own entries ahead make up the rest, no
   frame has added a step over it. The second proof holds in Chromium alone: WebKit goes on listing an
   entry a frame's step has replaced. A full history no longer grows, so there, and where neither
-  proof holds, only a drawn page without a frame will do. In doubt the entry stays, one Back does
-  nothing, and the next day opened there takes the entry over.
+  proof holds, only a drawn page without a frame will do. In doubt the entry stays, and one Back does
+  nothing. Full size closing is held to the same. A frame inside a closed shadow root can't be seen.
 - **At most eleven entries for days on top of each other** (`MOST_UNDER`), since a browser drops a
-  page's oldest entries for new ones. A day past that opens without one.
+  page's oldest entries for new ones. Past that the top entry stands for the day opened last, and
+  the day it stood for has none.
 - **The browser is heard only in a tab that has had an entry,** which `sessionStorage` notes, since a
   reload on another view leaves entries behind it (`resume`).
 - **`from` on the entry is the page itself,** so the back arrow of a subview opened from a bookmark

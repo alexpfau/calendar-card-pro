@@ -60,13 +60,16 @@ const SETTLE_TIMEOUT = 1500;
 /** A day's entry: its day, and how long the history was once it was added, which is its place. */
 interface Place {
   readonly id: string;
-  readonly at: number;
+  /** Missing where the browser took the entry and not its place, which it learns once added. */
+  readonly at?: number;
 }
 
 /** What an entry says: its day, and the days open under it, the first opened first. */
 interface Mark extends Partial<Place> {
   /** Whose full size the entry stands for: that dialog's own, without a day, or a day's in it. */
   readonly by?: string;
+  /** Whether full size's own entry lies right under its day's. */
+  readonly next?: boolean;
   readonly under: ReadonlyArray<Place>;
 }
 
@@ -113,18 +116,20 @@ const record = (value: unknown): Record<string, unknown> =>
 function markOf(state: unknown): Mark | undefined {
   const mark = record(state)[KEY] ?? record(record(state).dialogData)[KEY];
   if (typeof mark !== 'object' || mark === null) return undefined;
-  const { id, at, by, under } = record(mark);
+  const { by, next, under } = record(mark);
   return {
-    ...(typeof id === 'string' && { id }),
-    ...(typeof at === 'number' && { at }),
+    ...placeOf(mark),
+    ...(next === true && { next }),
     ...(typeof by === 'string' && { by }),
-    under: Array.isArray(under) ? under.flatMap((each) => placeOf(each) ?? []) : [],
+    under: Array.isArray(under)
+      ? under.map(placeOf).filter((each): each is Place => each.id !== undefined)
+      : [],
   };
 }
 
-function placeOf(value: unknown): Place | undefined {
+function placeOf(value: unknown): Partial<Place> {
   const { id, at } = record(value);
-  return typeof id === 'string' && typeof at === 'number' ? { id, at } : undefined;
+  return { ...(typeof id === 'string' && { id }), ...(typeof at === 'number' && { at }) };
 }
 
 const isOurs = (id: string | undefined): boolean => id?.startsWith(BUILD) ?? false;
@@ -150,7 +155,20 @@ function noteEntry(): void {
   }
 }
 
-/** Whether a frame is on the page, which may have added steps of its own to the history. */
+/** Writes what the entry the page is on says, where the browser takes it: it stands without, too. */
+function note(state: unknown): void {
+  try {
+    history.replaceState(state, '');
+  } catch (error) {
+    // Safari takes a hundred writes in ten seconds.
+    Logger.debug('The history took no note', error);
+  }
+}
+
+/**
+ * Whether a frame is on the page, which may have added steps of its own to the history. One inside a
+ * closed shadow root is out of anyone's reach and isn't seen; no card of Home Assistant's has one.
+ */
 const hasFrame = (root: ParentNode): boolean =>
   root.querySelector('iframe') !== null ||
   Array.from(root.querySelectorAll('*')).some(
@@ -235,7 +253,6 @@ export class DayHistory {
    * @param day - The day
    */
   async opened(day: HistoryDay): Promise<void> {
-    this._listen();
     // A page with a day to press is drawn.
     this._page = { path: location.pathname, since: -DRAWN_AFTER };
     this._forget(day);
@@ -251,17 +268,14 @@ export class DayHistory {
     }
     if (this._byDay.get(day) !== entry) return;
     entry.waiting = false;
-    // Past the most, a browser would drop the page's own entries for the card's.
-    if (
-      !day.isConnected() ||
-      location.pathname !== entry.path ||
-      this._chain().length > MOST_UNDER
-    ) {
+    if (!day.isConnected() || location.pathname !== entry.path) {
       this._forget(day);
       return;
     }
     try {
       this._add(day, entry);
+      noteEntry();
+      this._listen();
       this._arrived();
     } catch (error) {
       // Safari takes a hundred entries in ten seconds. The day opens all the same, without Back.
@@ -272,37 +286,47 @@ export class DayHistory {
 
   /** Adds the entry, over the one the page is on. */
   private _add(day: HistoryDay, { id }: Entry): void {
+    for (const [each, { day: held }] of [...this._entries])
+      if (!held.deref()) this._entries.delete(each);
     const state = record(history.state);
-    const current = markOf(state);
-    // An entry left standing in doubt, whose day is gone, takes the new day.
-    if (!day.inFullSize() && isOurs(current?.id) && !this._isAlive(current!.id!)) {
-      history.replaceState({ ...state, [KEY]: { ...current, id } }, '');
-      return;
-    }
-    // Added at the end, whatever was ahead being gone: its place is the history's length then.
-    const place = (at: number): Mark => ({ id, at, under: this._chain() });
     if (day.inFullSize()) {
-      // Home Assistant steps back from any entry marked `dialog`, which would close full size with
-      // the day. One marked `dialogData` it hands to the dialog instead (`frameKeepsOpen`).
-      const own = {
-        by: BUILD,
-        // Home Assistant added this one, so its place is known only where no frame may lie over it.
-        ...(!hasFrame(document) && { at: history.length - (pagesAhead() ?? 0) }),
-        under: [],
-      };
-      history.replaceState({ ...state, dialogData: { [KEY]: own } }, '');
-      history.pushState({}, '');
-      const mark = { ...place(history.length), under: [], by: BUILD };
-      history.replaceState({ dialogData: { [KEY]: mark } }, '');
-      this._frame = new WeakRef(day);
-      noteEntry();
+      this._addInFrame(day, id, state);
       return;
     }
-    const chain = place(0);
+    const under = this._chain();
+    // Past the most, a browser would drop the page's own entries for the card's. The one the page is
+    // on then stands for the day opened last, and the day it stood for has none.
+    if (under.length > MOST_UNDER && this._isProven()) {
+      const lower = this._entries.get(under[under.length - 1].id)?.day.deref();
+      if (lower) this._forget(lower);
+      history.replaceState({ ...state, [KEY]: { ...markOf(state)!, id } }, '');
+      return;
+    }
     const own = { from: location.pathname, ...(state.root ? { root: true } : {}) };
-    history.pushState(own, '');
-    history.replaceState({ ...own, [KEY]: { ...chain, at: history.length } }, '');
-    noteEntry();
+    const mark: Mark = { id, under: under.slice(-MOST_UNDER) };
+    history.pushState({ ...own, [KEY]: mark }, '');
+    // Added at the end, whatever was ahead being gone: its place is the history's length now.
+    note({ ...own, [KEY]: { ...mark, at: history.length } });
+  }
+
+  /** Adds the entry of a day in full size, over that dialog's own. */
+  private _addInFrame(day: HistoryDay, id: string, state: Record<string, unknown>): void {
+    this._frame = new WeakRef(day);
+    // Home Assistant steps back from any entry marked `dialog`, which would close full size with the
+    // day. One marked `dialogData` it hands to the dialog instead (`frameKeepsOpen`). It added this
+    // one itself, so its place is known only where no frame may lie over it.
+    const at = hasFrame(document) ? undefined : history.length - (pagesAhead() ?? 0);
+    const own: Mark = { by: BUILD, at, under: [] };
+    history.replaceState({ ...state, dialogData: { [KEY]: own } }, '');
+    const mark: Mark = { id, by: BUILD, under: [] };
+    try {
+      history.pushState({ dialogData: { [KEY]: mark } }, '');
+    } catch (error) {
+      note(state);
+      throw error;
+    }
+    const place = { at: history.length, next: at === history.length - 1 };
+    note({ dialogData: { [KEY]: { ...mark, ...place } } });
   }
 
   /**
@@ -388,7 +412,7 @@ export class DayHistory {
   /** The days the entry the page is on stands for, the first opened first. */
   private _chain(): Place[] {
     const { id, at, under } = markOf(history.state) ?? { under: [] };
-    return id === undefined || at === undefined ? [] : [...under, { id, at }];
+    return id === undefined ? [] : [...under, { id, at }];
   }
 
   private _arrived(): void {
@@ -543,7 +567,7 @@ export class DayHistory {
    */
   private _stepOver(forward = false): Promise<void> {
     if (this._step) return this._step.done;
-    const { under = [], at = 0 } = markOf(history.state) ?? {};
+    const { under = [], at = NaN } = markOf(history.state) ?? {};
     let steps = -1;
     for (let each = under.length - 1; each >= 0; each -= 1) {
       const { id, at: place } = under[each];
@@ -637,16 +661,17 @@ export class DayHistory {
     this._forget(day);
     if (this._frame?.deref() === day) this._frame = null;
     if (!mark) return;
-    // In doubt the day's entry stays, as any other's, and is passed as the browser comes to it.
-    if (mark.id !== undefined && !this._isProven()) {
-      history.replaceState({ [KEY]: { ...mark, by: undefined } }, '');
+    // In doubt the entry stays, as any other day's that is gone, and is passed as the browser comes
+    // to it.
+    if (!this._isProven()) {
+      note({ [KEY]: { id: `${BUILD}gone`, at: mark.at, under: [] } });
       return;
     }
     // Home Assistant holds a navigation back while the entry says `dialog`, and steps back by itself
     // only for the closing dialog's own name.
-    history.replaceState({ dialog: `${KEY}-closing` }, '');
+    note({ dialog: `${KEY}-closing` });
     this._search = location.search;
-    history.go(mark.id === undefined ? -1 : -2);
+    history.go(mark.next ? -2 : -1);
   }
 }
 
