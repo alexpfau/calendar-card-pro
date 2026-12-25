@@ -241,7 +241,7 @@ export class MonthController {
   private _focusGoes: Element | null = null;
 
   /** The first of the six weeks whose dates the toolbar says, as of when the month was last at rest. */
-  private _weeksSaid: Date | null = null;
+  private _weeksSaid: Paging.PageRange | null = null;
 
   /** Whether the selection was away from the page's own day in the update last made. */
   private _awayDrawn = false;
@@ -1175,15 +1175,16 @@ export class MonthController {
     if (this.namedMonth === null) return null;
     // Asked before the weeks are drawn, where they may have been sent to since.
     this._putRun(this.monthSelectedDay());
-    if (!this._weeksSaid) return null;
-    return { start: this._weeksSaid, days: 7 * ViewConfig.MONTH_ROWS };
+    return this._weeksSaid;
   }
 
   /** Has the toolbar name the weeks a reader's scroll came to rest on, without announcing them. */
   private _sayWeeks(): void {
-    const top = this._run.runTop;
-    if (!this._runsOn || !top || top.getTime() === this._weeksSaid?.getTime()) return;
-    this._weeksSaid = top;
+    const weeks = this._run.weeksInView;
+    if (!this._runsOn || !weeks) return;
+    const said = this._weeksSaid;
+    if (weeks.start.getTime() === said?.start.getTime() && weeks.days === said.days) return;
+    this._weeksSaid = weeks;
     this._host.leaveDatesUnsaid();
   }
 
@@ -1227,8 +1228,10 @@ export class MonthController {
         : chosen !== was?.chosen && chosen === this.headingSelection;
     if (!was || was.page !== page || sent) {
       this._put = { page, chosen, day: at };
-      this._run.putMonth(day);
-      this._weeksSaid = this._run.runTop;
+      // Midnight moves the day read, never weeks someone is looking at.
+      const passed = was?.page === page && chosen === null && was.chosen === null;
+      this._run.putMonth(day, passed);
+      this._weeksSaid = this._run.weeksInView;
     } else {
       was.chosen = chosen;
       was.day = at;
@@ -1496,6 +1499,16 @@ export class MonthController {
     }
     const own = this.monthOwnDay(this._host.pageShown(), now);
     return this.monthSelectedDay(now).getTime() !== own.getTime();
+  }
+
+  /**
+   * The day of the month browsed to that the date picker opens on, as many days in as the one read is
+   * in its own. Null while no month is browsed.
+   */
+  get browsedDay(): Date | null {
+    const browsed = this.namedMonth && this._run.browsedMonth;
+    if (!browsed) return null;
+    return MonthDay.dayInMonth(this.monthSelectedDay(), Zone.year(browsed), Zone.month(browsed));
   }
 
   /** The heading pick belongs to the page only while the page still includes it. */

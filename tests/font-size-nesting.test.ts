@@ -1044,8 +1044,7 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
       dayLists: dayLists.slice(busiest),
       beside: {
         run: {
-          start: rowsStart,
-          count: 14,
+          spans: [{ start: rowsStart, count: 14 }],
           named: rowsStart,
           back: '↑',
           scrolls: true,

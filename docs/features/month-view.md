@@ -556,9 +556,11 @@ month:
   [open the day](/features/actions#opening-a-day) inside the card.
 - **Tap a day's name** in the list to open that day.
 - **Scroll the month** to look ahead or back while the list stays where it is. The heading then names
-  the month of the first week on screen. Tap a date there and the list goes to it, or tap the small
-  button at the month's foot, such as "↑ Fri, Dec 25", to go back to the day you were reading.
-  Scrolling the list on brings the month back too.
+  the month of the top week, by its last day, and changes once more than half of that week has
+  scrolled away. The date picker opens on that month as well. Tap a date there and the list goes to
+  it, or tap the small button at the month's foot, such as "↑ Fri, Dec 25", to go back to the day you
+  were reading. On a low card that button takes the place of the sixth week. Scrolling the list on
+  brings the month back too.
 - **Turn the month** with the arrows, a sideways swipe or the home button, and the list goes along.
 
 `month → scroll` says whether the list runs on:

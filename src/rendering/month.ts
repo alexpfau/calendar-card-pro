@@ -2412,9 +2412,15 @@ function renderNarrowMonth(
     ? run.weeks.map((week) => week.map((day) => day.date))
     : MonthDay.monthRows(rowsStart, page.rows);
   // A run draws days its page doesn't hold, and asks for the to-dos of them all.
-  const runTodos = run && beside.todosOn(run.start, run.count);
-  const todosOf = (date: Date): unknown =>
-    run && runTodos?.[FormatUtils.getCalendarDayDiff(run.start, date)];
+  const runTodos = run?.spans.map(({ start, count }) => beside!.todosOn(start, count));
+  const todosOf = (date: Date): unknown => {
+    const at = run?.spans.findIndex(({ start, count }) => {
+      const day = FormatUtils.getCalendarDayDiff(start, date);
+      return day >= 0 && day < count;
+    });
+    if (at === undefined || at < 0) return undefined;
+    return runTodos![at]?.[FormatUtils.getCalendarDayDiff(run!.spans[at].start, date)];
+  };
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];

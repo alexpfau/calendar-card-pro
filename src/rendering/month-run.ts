@@ -13,6 +13,7 @@ import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
 import { FOLLOW, TRACK_WEEKS, drawnFrom, followWeek } from '../utils/month-follow';
+import type { PageRange } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** What the running month asks of the card. */
@@ -39,9 +40,6 @@ export interface RunDay {
 
 /** What a running month draws. */
 export interface RunView {
-  /** The first of all the days drawn, in the weeks or the list, and how many there are from it. */
-  readonly start: Date;
-  readonly count: number;
   /** The 1st of the month being read, which the heading names and the others stand back from. */
   readonly named: Date;
   /** Which way the day being read lies from the weeks in view, while those are browsed by hand. */
@@ -51,6 +49,8 @@ export interface RunView {
   /** The number of the first week drawn in the track, and the weeks from there. */
   readonly from: number;
   readonly weeks: ReadonlyArray<ReadonlyArray<RunDay>>;
+  /** The days drawn, in the weeks and the list: one span, or two where they are apart. */
+  readonly spans: ReadonlyArray<{ readonly start: Date; readonly count: number }>;
   /** The list's months, each with what it was made from where nothing else changes it. */
   readonly months: ReadonlyArray<{
     readonly first: Date;
@@ -70,17 +70,51 @@ export interface RunPage {
 
 const WEEKS = ViewConfig.MONTH_ROWS;
 
+/** How many of the weeks are in view, where the way back needs the room of one (`styles/month.ts`). */
+const ROWS = '--calendar-card-month-rows';
+
 /** The 1st of the month some months from a day's. */
 const monthFrom = (day: Date, months = 0): Date =>
   Zone.at(Zone.year(day), Zone.month(day) + months, 1);
+
+/**
+ * How many whole weeks have their numbers and marks clear of what stands over the weeks' foot.
+ *
+ * @param box - The weeks' box
+ * @param foot - Where that begins, in the window
+ * @returns The weeks, at least one
+ */
+function rowsOver(box: HTMLElement, foot: number): number {
+  const weeks = [...box.querySelectorAll<HTMLElement>('.month-week')];
+  const week = weeks[0]?.getBoundingClientRect().height;
+  if (!week) return WEEKS;
+  const drawn = Math.max(
+    ...weeks.flatMap((each) => {
+      const { top } = each.getBoundingClientRect();
+      const parts = each.querySelectorAll('.month-narrow-marks, .month-week-number');
+      return [...parts].map((part) => part.getBoundingClientRect().bottom - top);
+    }),
+  );
+  const above = foot - box.getBoundingClientRect().top;
+  const rows = Math.floor((above - drawn - 1) / week) + 1;
+  if (rows >= WEEKS) return WEEKS;
+  // A tinted range's line runs at the very foot of a week, where only the sixth has the way back over it.
+  const whole = box.closest('[data-tints]') ? Math.floor(above / week) : rows;
+  return Math.max(1, Math.min(rows, whole));
+}
 
 export class MonthRun {
   private readonly _track = new MonthTrack(
     () => this._host.renderRoot().querySelector<HTMLElement>('.month-track'),
     WEEKS,
-    (week, rests) => {
-      this._browseTo(week, rests);
+    (at, rests) => {
+      this._shows = null;
+      this._browseTo(at, rests);
       this._browsed(rests);
+    },
+    () => {
+      this._makeRoom();
+      this.veilWeeks();
     },
   );
   private readonly _held: MonthsHeld;
@@ -91,6 +125,11 @@ export class MonthRun {
   private _top: Date | null = null;
   /** The first week in view while someone browses the weeks, which then wait where `_top` is. */
   private _browse: Date | null = null;
+  /** How far a hand has them from there, in weeks, and how many are in view above the way back. */
+  private _part = 0;
+  private _rows = WEEKS;
+  /** The day the keyboard browsed to, which stays in view. */
+  private _shows: Date | null = null;
   private _back?: '↑' | '↓';
   /** The number of the first week drawn, and the month named by then. */
   private _from: number | null = null;
@@ -137,13 +176,24 @@ export class MonthRun {
     return this._browse ?? this._top;
   }
 
-  /** The month of the first week in view, by its last day, while the weeks are browsed. */
+  /** The weeks in view. */
+  get weeksInView(): PageRange | null {
+    const start = this.runTop;
+    return start && { start, days: 7 * (this._browse ? this._rows : WEEKS) };
+  }
+
+  /**
+   * The month of the week on top, by its last day: of two weeks a hand has there, the one the more of
+   * is seen, which is where they would come to rest. Null unless the weeks are browsed.
+   */
   get browsedMonth(): Date | null {
     return this._browse && monthFrom(Dates.addDays(this._browse, 6));
   }
 
-  private _browseTo(week: number, rests: boolean): void {
+  private _browseTo(at: number, rests: boolean): void {
+    const week = Math.round(at);
     const day = this._weekStart(week);
+    this._part = at - week;
     this._browse = rests && day.getTime() === this._top?.getTime() ? null : day;
     this.veilWeeks();
   }
@@ -180,9 +230,11 @@ export class MonthRun {
    * Puts the weeks of a day's month in view, its 1st's week on top: a page turned, Home, a day picked.
    *
    * @param day - Any day of the month
+   * @param stays - Whether weeks someone browses to stay in view, as where only midnight passed
    */
-  putMonth(day: Date): void {
+  putMonth(day: Date, stays = false): void {
     this._top = ViewConfig.monthRowsStart(monthFrom(day), this._host.cardFirstWeekday());
+    if (stays && this._browse && this._browse.getTime() !== this._top.getTime()) return;
     this._browse = null;
     this._reads = false;
   }
@@ -207,8 +259,9 @@ export class MonthRun {
     const browsed = this._browse !== null && !waits;
     if (!waits && this._top) {
       this._browse = null;
+      const week = this._number(day);
       const top = this._number(this._top);
-      const next = followWeek(top, this._number(day), this._number(was), WEEKS);
+      const next = followWeek(top, week, this._number(was), WEEKS);
       if (next !== top || browsed) this._showWeek(next);
     }
     return (
@@ -226,9 +279,12 @@ export class MonthRun {
    */
   showDay(day: Date, browses: boolean): void {
     if (!this._top) return;
-    const top = this._number(this.runTop!);
+    // The day first: near the track's end it is what the weeks are counted from anew.
     const week = this._number(day);
-    const next = Math.min(week, Math.max(top, week - WEEKS + 1));
+    const top = this._number(this.runTop!);
+    this._shows = browses ? day : null;
+    const rows = this._browse ? this._rows : WEEKS;
+    const next = Math.min(week, Math.max(top, week - rows + 1));
     if (next === top) return;
     if (browses) {
       this._browseTo(next, true);
@@ -243,16 +299,32 @@ export class MonthRun {
   }
 
   /**
-   * Keeps the weeks drawn outside the box from a screen reader, which knows nothing of the box. One
-   * that holds focus stays until focus has left it.
+   * Leaves the way back room of its own: it stands over the foot of the last week where nothing is
+   * drawn there, else that week gives way for as long as there is a way back.
+   */
+  private _makeRoom(): void {
+    const root = this._host.renderRoot();
+    const box = root.querySelector<HTMLElement>('.month-track');
+    if (!box) return;
+    const back = root.querySelector('.month-return')?.getBoundingClientRect();
+    this._rows = back?.height ? rowsOver(box, back.top) : WEEKS;
+    if (this._rows < WEEKS) box.style.setProperty(ROWS, String(this._rows));
+    else box.style.removeProperty(ROWS);
+  }
+
+  /**
+   * Keeps the weeks drawn outside the box from a screen reader, which knows nothing of the box: those
+   * of which nothing is in view. One that holds focus stays until focus has left it.
    */
   veilWeeks(): void {
     if (!this.runTop || this._from === null) return;
     const held = this._host.focusedInCard()?.closest('.month-week');
-    const top = this._number(this.runTop) - this._from;
+    const top = this._number(this.runTop) - this._from + (this._browse ? this._part : 0);
+    const rows = this._browse ? this._rows : WEEKS;
     const weeks = this._host.renderRoot().querySelectorAll('.month-track .month-week');
     weeks.forEach((week, index) => {
-      const veiled = (index < top || index >= top + WEEKS) && week !== held;
+      // A hundredth of a week is what the browser rounds by.
+      const veiled = (index + 1 <= top + 0.01 || index >= top + rows - 0.01) && week !== held;
       if (veiled === week.hasAttribute('aria-hidden')) return;
       if (veiled) week.setAttribute('aria-hidden', 'true');
       else week.removeAttribute('aria-hidden');
@@ -317,15 +389,26 @@ export class MonthRun {
     );
     if (only) {
       const months = [{ first: only, days: weeks.flat() }];
-      return { start: page.start, count: drawn * 7, named, scrolls: false, from, weeks, months };
+      const spans = [{ start: page.start, count: drawn * 7 }];
+      return { spans, named, scrolls: false, from, weeks, months };
     }
     const firstWeek = this._weekStart(from);
     const firstMonth = monthFrom(day, -1);
-    const start = firstWeek < firstMonth ? firstWeek : firstMonth;
-    const ends = [this._weekStart(from + drawn), monthFrom(day, 2)];
-    return {
+    const spanOf = (start: Date, end: Date) => ({
       start,
-      count: Math.max(...ends.map((end) => FormatUtils.getCalendarDayDiff(start, end))),
+      count: FormatUtils.getCalendarDayDiff(start, end),
+    });
+    const [weeksEnd, monthsEnd] = [this._weekStart(from + drawn), monthFrom(day, 2)];
+    const apart = weeksEnd < firstMonth || monthsEnd < firstWeek;
+    return {
+      spans: apart
+        ? [spanOf(firstWeek, weeksEnd), spanOf(firstMonth, monthsEnd)]
+        : [
+            spanOf(
+              firstWeek < firstMonth ? firstWeek : firstMonth,
+              weeksEnd > monthsEnd ? weeksEnd : monthsEnd,
+            ),
+          ],
       named,
       back: this._back,
       scrolls: true,
@@ -340,8 +423,8 @@ export class MonthRun {
         );
         const last = FormatUtils.getCalendarDayDiff(page.start, days[count - 1].date);
         const begins = FormatUtils.getCalendarDayDiff(page.start, first);
-        const apart = last < 0 || begins >= page.days.length;
-        return { first, days, ...(apart && { lists: listsOf(first) }) };
+        const beside = last < 0 || begins >= page.days.length;
+        return { first, days, ...(beside && { lists: listsOf(first) }) };
       }),
     };
   }
@@ -355,6 +438,13 @@ export class MonthRun {
    */
   syncRun(day: Date, ready: boolean, rests: boolean): void {
     if (this.runTop) this._track.syncTrack(this._number(this.runTop));
+    this._makeRoom();
+    const shows = this._browse && this._shows;
+    if (shows) {
+      const top = this._browse;
+      this.showDay(shows, true);
+      if (this._browse !== top) this._browsed(true);
+    }
     this.veilWeeks();
     if (ready && this._page && this._hold(day, this._page, rests)) this._host.requestUpdate();
   }

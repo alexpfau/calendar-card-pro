@@ -1622,8 +1622,11 @@ export const monthStyles: CSSResult = css`
     position: relative;
     display: block;
     --calendar-card-month-week-px: var(--calendar-card-month-week, 40px);
-    /* To its six weeks, a pixel up as they are, without the rule over the seventh. */
-    clip-path: inset(0 0 calc(100% - var(--calendar-card-month-week-px) * 6 + 1px));
+    /* To its six weeks, a pixel up as they are, without the rule over the seventh; to five where the
+       way back needs the last one's room (MonthRun._makeRoom). A press goes by the same line. */
+    clip-path: inset(
+      0 0 calc(100% - var(--calendar-card-month-week-px) * var(--calendar-card-month-rows, 6) + 1px)
+    );
   }
 
   /* By hand as well; the weeks come to rest on whole ones by the card (month-track.ts). */
@@ -1645,13 +1648,14 @@ export const monthStyles: CSSResult = css`
     grid-area: 1 / 2;
   }
 
-  /* The way back to the day being read, over the foot of the weeks someone scrolled away from it. */
+  /* The way back to the day being read, at the foot of the weeks someone scrolled away from it: under
+     the last week's marks where there is room, else in that week's place (MonthRun._makeRoom). */
   .month-return {
     grid-area: 1 / 1;
     place-self: end start;
     z-index: 2;
     min-height: 32px;
-    margin: 6px;
+    margin: 0 6px 1px;
     padding-inline: 12px;
     border: 1px solid var(--divider-color);
     border-radius: 16px;
@@ -1661,6 +1665,11 @@ export const monthStyles: CSSResult = css`
     font-size: var(--calendar-card-font-size-time);
     color: var(--primary-text-color);
     cursor: pointer;
+  }
+
+  /* Over the lines of tinted days, two at most, and what whole pixels leave under the weeks. */
+  .month-container[data-tints] + .month-return {
+    margin-block-end: 13px;
   }
 
   .month-return:focus-visible {

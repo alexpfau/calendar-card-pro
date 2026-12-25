@@ -12960,8 +12960,11 @@ class CalendarCardPro extends LitElement {
     const page = this._pages.pageRange(requested, now);
     const opened = this._day.dayAsked;
     const inYear = this._yearDrawn;
+    // Weeks browsed to have no day picked in them.
+    const browsed = opened ? null : this._month.browsedDay;
     const date =
       opened ??
+      browsed ??
       (inYear ? this._year.yearDay : null) ??
       this._month.headingDayOnPage(requested, now) ??
       (view === 'month' || this._pages.carriedDay !== null ? this._pages.dateInView(now) : null) ??
@@ -12983,6 +12986,7 @@ class CalendarCardPro extends LitElement {
     const anchor = originOf(button);
     const params: DatePicker.DatePickerParams = {
       date,
+      ...(browsed && { unselected: true }),
       ...calendar,
       language,
       anchor: anchor && {

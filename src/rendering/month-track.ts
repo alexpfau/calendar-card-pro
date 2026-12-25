@@ -22,8 +22,9 @@ export class MonthTrack {
   private _movedAt = 0;
   private _later?: ReturnType<typeof setTimeout>;
   private _watch: ResizeObserver | null = null;
-  /** Whether a hand scrolls the weeks, and whether a finger is on them. */
+  /** Whether a hand scrolls the weeks, how many weeks down it has them, and whether a finger is on them. */
   private _hand = false;
+  private _at = 0;
   private _touched = false;
   private _resting?: ReturnType<typeof setTimeout>;
   /** What is heard of that box, and goes with it. */
@@ -34,12 +35,14 @@ export class MonthTrack {
   /**
    * @param _find - The box, where one is drawn
    * @param _weeks - How many weeks are in view
-   * @param _browsed - Hears which week a hand scrolled to, and whether the weeks rest there
+   * @param _browsed - Hears how many weeks down a hand has them, and whether they rest there
+   * @param _sized - Hears that the box may have another height
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
     private readonly _weeks: number,
-    private readonly _browsed: (week: number, rests: boolean) => void,
+    private readonly _browsed: (at: number, rests: boolean) => void,
+    private readonly _sized: () => void,
   ) {}
 
   /**
@@ -53,7 +56,10 @@ export class MonthTrack {
       this.leaveTrack();
       this._box = box;
       if (box && typeof ResizeObserver !== 'undefined') {
-        this._watch ??= new ResizeObserver(() => this._measure());
+        this._watch ??= new ResizeObserver(() => {
+          this._measure();
+          this._sized();
+        });
         this._watch.observe(box);
       }
       if (box) {
@@ -68,8 +74,10 @@ export class MonthTrack {
       }
     }
     if (!box) return;
-    if (this._measure() || this._top === null) this._put(top);
-    else if (!this._hand) this.moveTo(top);
+    const measured = this._measure();
+    if (this._hand) return;
+    if (measured || this._top === null) this._put(top);
+    else this.moveTo(top);
   }
 
   private readonly _scrolled = (): void => {
@@ -82,7 +90,8 @@ export class MonthTrack {
       return;
     }
     this._hand = true;
-    this._browsed(Math.round(box.scrollTop / this._week), false);
+    this._at = box.scrollTop / this._week;
+    this._browsed(this._at, false);
     this._rest();
   };
 
@@ -98,7 +107,10 @@ export class MonthTrack {
     }, FOLLOW.rest);
   }
 
-  /** Reads how tall a week is; whether that changed, which puts the weeks where they stood. */
+  /**
+   * Reads how tall a week is; whether that changed, which puts the weeks where they stood, or where a
+   * hand has them, which goes on from there.
+   */
   private _measure(): boolean {
     const box = this._box;
     // Whole pixels, so a week's place is the same number to the card and to the browser.
@@ -108,7 +120,8 @@ export class MonthTrack {
     this._week = week;
     if (week === 0) return false;
     box.style.setProperty(WEEK, `${week}px`);
-    if (this._top !== null) this._put(this._top);
+    if (this._hand) box.scrollTop = this._at * week;
+    else if (this._top !== null) this._put(this._top);
     return true;
   }
 

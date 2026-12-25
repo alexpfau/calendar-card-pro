@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CHORES } from './helpers/dock-month';
+import { headingDatePicker } from './helpers/heading-date-picker';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
@@ -67,6 +68,11 @@ let dayPx: (day: string) => number = () => 100;
 let title = 'Swim';
 /** Whether the card is hidden, as on a tab turned away from, where nothing has a height. */
 let hidden = false;
+/** How tall the weeks' box is, and how far down its week a day's marks end. */
+let trackPx = 600;
+let marksPx = 46;
+/** How far over the box's foot the way back begins. */
+let backPx = 33;
 /** Where each day of the list begins, as last laid out, and what by. */
 let laid: {
   box: Element;
@@ -146,8 +152,6 @@ const HEIGHTS: Array<[selector: string, px: number]> = [
   ['ha-card', 800],
   ['.content-container', 660],
   ['.month-weekdays', 26],
-  ['.month-track', 600],
-  ['.month-week', 100],
   ['.month-container', 626],
   ['.month-days', 600],
   ['.month-day-list-heading', 40],
@@ -158,7 +162,11 @@ const heightOf = (element: HTMLElement) =>
     ? 0
     : element.matches('.month-days-day')
       ? dayPx(element.dataset.day!)
-      : (HEIGHTS.find(([selector]) => element.matches(selector))?.[1] ?? 0);
+      : element.matches('.month-track')
+        ? trackPx
+        : element.matches('.month-week')
+          ? Math.floor(trackPx / 6)
+          : (HEIGHTS.find(([selector]) => element.matches(selector))?.[1] ?? 0);
 
 const GIVEN = ['offsetHeight', 'offsetWidth', 'offsetTop', 'clientHeight', 'scrollHeight'] as const;
 const originals = GIVEN.map(
@@ -190,6 +198,9 @@ beforeEach(() => {
   pushes = undefined;
   dayPx = () => 100;
   hidden = false;
+  trackPx = 600;
+  marksPx = 46;
+  backPx = 33;
   title = 'Swim';
   const define = (name: string, get: (this: HTMLElement) => number) =>
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
@@ -222,6 +233,8 @@ beforeEach(() => {
     return laid.tops.get(this.dataset.day!) ?? 0;
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.matches('.month-narrow-marks')) return { top: 40, bottom: marksPx } as DOMRect;
+    if (this.matches('.month-return')) return { top: trackPx - backPx, height: 32 } as DOMRect;
     const height = heightOf(this as HTMLElement);
     return { top: 0, bottom: height, height, width: height > 0 ? 300 : 0, left: 0 } as DOMRect;
   });
@@ -724,6 +737,102 @@ describe('the weeks browsed by hand', () => {
     finger(under, 'touchend', 1);
     await settle(card, REST);
     expect(track(card).scrollTop % 100).toBe(0);
+  });
+
+  /** The first of the weeks a screen reader finds, and how many there are. */
+  const found = (card: CardUnderTest) => {
+    const weeks = cells(card, '.month-week:not([aria-hidden])');
+    return [keyOf(weeks[0].querySelector('.month-day')!), weeks.length];
+  };
+
+  it('leave the way back a week’s room where their marks reach down to it, and no longer', async () => {
+    const card = await mount();
+    const rows = () => track(card).style.getPropertyValue('--calendar-card-month-rows');
+    await browse(card, 5);
+    expect([rows(), ...found(card)]).toEqual(['', '2026-11-30', 6]);
+    // A card too low for both: 34 px are needed from the marks to the foot of the week.
+    marksPx = 67;
+    for (const heard of widths) heard(900);
+    expect([rows(), ...found(card)]).toEqual(['5', '2026-11-30', 5]);
+    marksPx = 66;
+    for (const heard of widths) heard(900);
+    expect([rows(), ...found(card)]).toEqual(['', '2026-11-30', 6]);
+
+    marksPx = 80;
+    chip(card)!.click();
+    await settle(card, REST);
+    expect([rows(), ...found(card)]).toEqual(['', '2026-10-26', 6]);
+    // A day the keyboard goes on to is never in the week that gives way.
+    for (let week = 0; week < 3; week += 1) await key(card, 'ArrowDown');
+    expect([rows(), ...found(card)]).toEqual(['5', '2026-11-09', 5]);
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-12-09');
+    expect(words($(card, '.toolbar-range-text'))).toBe('Nov 9 – Dec 13');
+    await key(card, 'Escape');
+    await settle(card, REST);
+    expect(words($(card, '.toolbar-range-text'))).toBe('Oct 26 – Dec 6');
+  });
+
+  it('keep the lines at their feet clear of it too, where calendars tint their days', async () => {
+    const rows = async (day_tint: boolean) => {
+      const calendars = [{ entity: 'calendar.anna', day_tint }];
+      const card = await mount({}, 900, { profiles: [{ ...CONFIG.profiles[0], calendars }] });
+      await browse(card, 5);
+      return track(card).style.getPropertyValue('--calendar-card-month-rows');
+    };
+    expect([await rows(false), await rows(true)]).toEqual(['', '']);
+    // Up into the fifth week, under its marks: over the line at its foot.
+    backPx = 110;
+    expect([await rows(false), await rows(true)]).toEqual(['5', '4']);
+  });
+
+  it('are hidden from a screen reader only where nothing of them is in view', async () => {
+    const card = await mount();
+    finger(track(card), 'touchstart', 1);
+    // Two thirds of a week on, the first is still partly there, and so is a seventh.
+    await browse(card, 5.65, 0);
+    expect(found(card)).toEqual(['2026-11-30', 7]);
+    expect(words($(card, '.toolbar-month-text'))).toBe('December 2026');
+    finger(track(card), 'touchend', 1);
+    await settle(card, REST);
+    expect(found(card)).toEqual(['2026-12-07', 6]);
+  });
+
+  it('stay where a hand has them as the card gets another height, and at midnight', async () => {
+    const card = await mount();
+    finger(track(card), 'touchstart', 1);
+    await browse(card, 9.3, 0);
+    const heading = () => words($(card, '.toolbar-month-text'));
+    expect(heading()).toBe('January 2027');
+    const at = track(card).scrollTop / 100;
+    trackPx = 450;
+    for (const heard of widths) heard(900);
+    await settle(card, REST);
+    expect(track(card).scrollTop / 75).toBeCloseTo(at);
+    trackPx = 600;
+    for (const heard of widths) heard(900);
+    expect(track(card).scrollTop / 100).toBeCloseTo(at);
+
+    vi.setSystemTime(new Date('2026-11-18T23:59:59Z'));
+    card.requestUpdate();
+    await settle(card, 2000);
+    expect(track(card).scrollTop / 100).toBeCloseTo(at);
+    expect(heading()).toBe('January 2027');
+    expect(words(chip(card))).toBe('↑ Back to calendar Thu, Nov 19');
+    finger(track(card), 'touchend', 1);
+    await settle(card, REST);
+    expect(track(card).scrollTop / 100).toBe(Math.round(at));
+  });
+
+  it('are the month the date picker opens on, with no day picked in it', async () => {
+    const card = await mount();
+    const opens = () => {
+      const { date, unselected } = headingDatePicker(card as never);
+      return [date.toISOString().slice(0, 10), unselected ?? false];
+    };
+    expect(opens()).toEqual(['2026-11-18', false]);
+    await browse(card, 9);
+    expect(seen(card)[0]).toBe('January 2027');
+    expect(opens()).toEqual(['2027-01-18', true]);
   });
 
   it('go back by the way back, by Escape and with the next scroll of the list', async () => {
