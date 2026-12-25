@@ -488,7 +488,7 @@ describe('the date navigation', () => {
   it('sets the month and the arrows in the heading row, last in the header, under the action row', async () => {
     const card = await mount({
       title: 'Family',
-      toolbar: { ...NAVIGATION_ONLY, add_event: true, reset: true },
+      toolbar: { ...NAVIGATION_ONLY, mode_button: true, add_event: true, reset: true },
     });
     const header = root(card).querySelector('.header-container')!;
 

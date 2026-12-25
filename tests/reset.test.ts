@@ -356,8 +356,12 @@ describe('the reset button', () => {
       ['navigation', { ...COMMANDS_ONLY, navigation: true }, {}],
       ['the view switcher', { ...COMMANDS_ONLY, view_switcher: true }, {}],
       ['the legend', { ...COMMANDS_ONLY, legend: 'menu' }, {}],
-      ['the mode menu', COMMANDS_ONLY, { agenda: { modes: ['list', 'day_cards'] } } as never],
-      ['the lanes of an opened day', COMMANDS_ONLY, { time_grid: {} }],
+      [
+        'the mode menu',
+        { ...COMMANDS_ONLY, mode_button: true },
+        { agenda: { modes: ['list', 'day_cards'] } } as never,
+      ],
+      ['the lanes of an opened day', { ...COMMANDS_ONLY, mode_button: true }, { time_grid: {} }],
       ['an expand tap', COMMANDS_ONLY, { tap_action: { action: 'expand' } }],
       ['an expand hold', COMMANDS_ONLY, { hold_action: { action: 'expand' } }],
     ];
@@ -366,6 +370,15 @@ describe('the reset button', () => {
       const card = await mount({ toolbar, ...LIST_ALONE, ...extra });
       expect(resetButton(card), name).not.toBeNull();
     }
+
+    // Modes a card offers without its button are none a viewer can change, so none to undo.
+    document.body.innerHTML = '';
+    const buttonless = await mount({
+      toolbar: COMMANDS_ONLY,
+      ...LIST_ALONE,
+      ...({ agenda: { modes: ['list', 'day_cards'] } } as never as object),
+    });
+    expect(resetButton(buttonless)).toBeNull();
 
     document.body.innerHTML = '';
     const hidden = await mount({ toolbar: { ...EVERYTHING, show: false } });
