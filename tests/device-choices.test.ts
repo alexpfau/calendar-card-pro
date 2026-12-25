@@ -316,6 +316,7 @@ describe('what a store may hold', () => {
       'listSorts.todo.anna': 'custom',
       'listSorts.todo.home': 'sideways',
       'listSorts.calendar.anna': 'custom',
+      constructor: 'custom',
     });
     expect(chosenTodos(choices, TODO_CHOICE_MEMBERS)).toEqual({
       sidebarMode: 'today',

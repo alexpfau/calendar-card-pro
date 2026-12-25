@@ -83,6 +83,7 @@ import {
 import { countText, fill, laidOut, relativeDay, shortDue } from './text';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import type { TodoPopoverSession } from '../interaction/popover-model';
+import type { FadePins } from '../rendering/edge-fade';
 
 /** How long the sidebar stays held after the last press, keyboard focus or popover (spec §6.6). */
 export const HOLD_IDLE_MS = 5_000;
@@ -403,6 +404,8 @@ export function createSidebar(
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
   /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
   const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
+  /** The tile whose title stands at the scroller's top, there by itself or kept there. */
+  let topTile: HTMLElement | undefined;
   /**
    * Keeps a profile's tiles in step with the scroller: the tile scrolled under its top, whose title
    * stays there, is marked, and only that title takes a ground, so none is drawn where nothing passes
@@ -419,9 +422,11 @@ export function createSidebar(
     const edge = end - (line?.offsetHeight ?? 0);
     const more = scroll.scrollHeight - end > 1;
     let ahead: string | undefined;
+    let under: HTMLElement | undefined;
     for (const tile of scroll.querySelectorAll<HTMLElement>(':scope > [data-tile]')) {
       const top = tile.offsetTop - scroll.scrollTop;
       tile.toggleAttribute('data-pinned', top < 0 && top + tile.offsetHeight > 0);
+      if (scroll.scrollTop > 0 && top <= 0 && top + tile.offsetHeight > 0) under = tile;
       if (line && more && ahead === undefined && tile.offsetTop > edge) {
         const key = tile.dataset.blockKey!;
         if (lines?.querySelector(`[data-ahead="${CSS.escape(key)}"]`)) ahead = key;
@@ -433,7 +438,12 @@ export function createSidebar(
       if (!shown && deepActive() === button) left = button.dataset.ahead;
       button.toggleAttribute('data-shown', shown);
     }
-    scroll.parentElement?.toggleAttribute('data-ahead', ahead !== undefined);
+    const frame = scroll.parentElement;
+    const moved = under !== topTile || frame?.hasAttribute('data-ahead') !== (ahead !== undefined);
+    topTile = under;
+    frame?.toggleAttribute('data-ahead', ahead !== undefined);
+    // The title at the top and the line at the foot never fade, so the fades keep clear of them.
+    if (moved) kit.fade.measure(scroll);
     // A line gone from under the keyboard, its list in view or another nearer, hands its focus on.
     if (left !== undefined) handOn(scroll, left);
   };
@@ -489,16 +499,34 @@ export function createSidebar(
       rowHold.placed(row);
     }
   };
-  const syncScrollCue = () => {
+  const followScroll = () => {
     const scroll = scroller();
     if (!scroll) return;
-    syncTiles(scroll);
+    // Without tiles nothing stays over the rows, so a scroll reads nothing of the layout.
+    if (scroll.hasAttribute('data-tiles') || scroll.parentElement?.hasAttribute('data-ahead')) {
+      syncTiles(scroll);
+    }
     if (stands && stands.place === place) stands.top = scroll.scrollTop;
-    // scrollTop can be fractional even though both heights are rounded to whole pixels.
-    scroll.parentElement?.toggleAttribute(
-      'data-more-below',
-      scroll.scrollHeight - scroll.clientHeight - Math.max(0, scroll.scrollTop) > 1,
-    );
+  };
+  /**
+   * What stays in place over the scroller: a profile's tile's title at its top, and at its foot the
+   * line that names a list further down, which says itself that more waits.
+   *
+   * @param scroll - The scroller
+   * @returns What its fade leaves alone
+   */
+  const pins = (scroll: HTMLElement): FadePins => {
+    const height = (selector: string) =>
+      scroll.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0;
+    const ahead = scroll.parentElement?.hasAttribute('data-ahead');
+    return {
+      top: topTile?.isConnected
+        ? topTile.querySelector<HTMLElement>(':scope > .todo-sb-tile')?.offsetHeight
+        : 0,
+      clearTop: height(':scope > [data-tile] > .todo-sb-tile'),
+      bottom: ahead ? height(':scope > .todo-sb-ahead') : 0,
+      footSays: ahead,
+    };
   };
   /**
    * Keeps the List Switcher's row in step: its pressed avatar in view once it changes or the row's
@@ -527,7 +555,6 @@ export function createSidebar(
         rowHold.placed(row);
       }
       settledRow = now;
-      kit.strip.edges(row);
     }
     if (place === undefined || stands?.place === place) return;
     const top = left?.place === place ? left.top : 0;
@@ -2760,7 +2787,12 @@ export function createSidebar(
         }
         <div class="todo-sb-scroll-frame">
           ${shown && tiled() ? html`${aloneHeader(shown)}${ahead}` : nothing}
-          <div class="todo-sb-scroll" ?data-tiles=${tiled()} @scroll=${syncScrollCue}>
+          <div
+            class="todo-sb-scroll"
+            ?data-tiles=${tiled()}
+            @scroll=${followScroll}
+            ${kit.fade.edges({ axis: 'y', pins, says: '.todo-sidebar' })}
+          >
             ${probes(model, mode)}
             ${
               lists.length
@@ -2880,7 +2912,7 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
-      syncScrollCue();
+      followScroll();
       settle(surface);
       if (modeArrival !== undefined) {
         const side = modeArrival;
@@ -2898,7 +2930,7 @@ export function createSidebar(
       ];
       if (!observer && typeof ResizeObserver === 'function') {
         observer = new ResizeObserver((entries) => {
-          syncScrollCue();
+          followScroll();
           settle(surface);
           if (entries.every(({ target }) => target.matches('.todo-sb-block, .todo-sb-hidden'))) {
             return;

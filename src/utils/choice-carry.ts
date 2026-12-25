@@ -10,7 +10,7 @@
  * of the card with it, so a Reset finds nothing left to come back.
  */
 
-import { isConfigBlock } from './helpers';
+import { hasOwn, isConfigBlock } from './helpers';
 import type { TodoChoice } from './todo-choice';
 import { type ChoiceStorage, configFingerprint } from './view-choice';
 import { migrate } from '../config/migrate';
@@ -111,8 +111,7 @@ const texts = (value: unknown): string[] | undefined =>
 /** A record with the filter's keys from before profiles in the words of the upgrade into them. */
 function translate(old: Records[string], successors: Successors): Records[string] {
   const { hidden, hiddenLists, only, ...rest } = old;
-  const became = (key: string) =>
-    Object.prototype.hasOwnProperty.call(successors, key) ? successors[key] : undefined;
+  const became = (key: string) => (hasOwn(successors, key) ? successors[key] : undefined);
   const now = (keys: unknown) =>
     texts(keys) && [...new Set(texts(keys)!.flatMap((key) => [...(became(key) ?? []), key]))];
   const after = typeof only === 'string' ? (became(only) ?? [only]) : [];
@@ -148,7 +147,7 @@ export function readOld(
   let choices: Record<string, unknown> = {};
   for (const name of lists ? [VIEW_STORE, TODO_STORE] : [VIEW_STORE]) {
     const records = readRecords(storage, name) ?? {};
-    const place = places.find(([key]) => Object.prototype.hasOwnProperty.call(records, key));
+    const place = places.find(([key]) => hasOwn(records, key));
     if (!place) continue;
     found = true;
     choices = { ...choices, ...translate(records[place[0]], place[1]) };

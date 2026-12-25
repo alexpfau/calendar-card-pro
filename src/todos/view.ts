@@ -2361,7 +2361,12 @@ export function createView(
         @click=${kit.menu.closeOnPressOutside}
         @keydown=${sortKeys}
       >
-        <div class="layout-menu-list" role="listbox" aria-label=${s.sortBy}>
+        <div
+          class="layout-menu-list"
+          role="listbox"
+          aria-label=${s.sortBy}
+          ${kit.fade.edges({ axis: 'y' })}
+        >
           ${TODO_SORT_ORDERS.filter((order) => supportsSort(list, order)).map(
             (order) =>
               html`<button
@@ -3076,7 +3081,9 @@ export function createView(
                 aria-label=${session.t().viewTodos}
                 @keydown=${railKeys}
               >
-                ${renderChoices(model, false)}
+                <div class="todo-rail-scroll" ${kit.fade.edges({ axis: 'y', says: '.todo-rail' })}>
+                  ${renderChoices(model, false)}
+                </div>
               </nav>`
             : nothing
         }
@@ -3123,7 +3130,12 @@ export function createView(
                     @pointerdown=${(ev: Event) => ev.stopPropagation()}
                     @click=${kit.menu.closeOnPressOutside}
                   >
-                    <div class="todo-menu-choices">${renderChoices(model, true)}</div>
+                    <div
+                      class="todo-menu-choices"
+                      ${kit.fade.edges({ axis: 'y', says: '.todo-menu' })}
+                    >
+                      ${renderChoices(model, true)}
+                    </div>
                     <span class="layout-menu-surface" aria-hidden="true"></span>
                     <span class="layout-menu-page" aria-hidden="true"></span>
                   </dialog>`
@@ -3146,6 +3158,7 @@ export function createView(
             class="todo-pane-body"
             ?inert=${host.inert()}
             @scroll=${(ev: Event) => scroll.set(destination, (ev.target as HTMLElement).scrollTop)}
+            ${kit.fade.edges({ axis: 'y', says: '.todo-pane' })}
           >
             ${content}
           </div>
@@ -3187,7 +3200,13 @@ export function createView(
         // A copy sent a moment before may still be opening its room, and would push the row on
         // after this is measured: on a draw that sends or lands one, what plays ends first.
         if (copiesAbove(typed.field) !== typed.copies) motion.settle();
-        const pane = scroller.getBoundingClientRect();
+        // The pane less its fades, which its scroll padding keeps clear of (`edge-fade.ts`).
+        const box = scroller.getBoundingClientRect();
+        const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(scroller);
+        const pane = {
+          top: box.top + (parseFloat(scrollPaddingTop) || 0),
+          bottom: box.bottom - (parseFloat(scrollPaddingBottom) || 0),
+        };
         const field = typed.field.getBoundingClientRect();
         const row = typed.field.closest('.todo-add-row')?.getBoundingClientRect() ?? field;
         const needed = field.bottom - pane.bottom;
@@ -3363,10 +3382,13 @@ export function createView(
           anchored = firstFutureHeading(surface, display().now);
           const body = surface.querySelector<HTMLElement>('.todo-pane-body');
           if (anchored && body) {
+            // Clear of the fade the pane has at its top once it has scrolled.
+            kit.fade.measure(body);
             const top =
               anchored.getBoundingClientRect().top -
               body.getBoundingClientRect().top +
-              body.scrollTop;
+              body.scrollTop -
+              (parseFloat(getComputedStyle(body).scrollPaddingTop) || 0);
             body.scrollTop = top;
             scroll.set(destination, body.scrollTop);
           }

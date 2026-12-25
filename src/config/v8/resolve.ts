@@ -201,18 +201,6 @@ export function readStarts(config: Raw, kind: TodoKind): Starts {
   return { start, under, ordered, offered: drawable.filter((view) => ordered.includes(view)) };
 }
 
-/**
- * The members of `views` the card leaves out: each that names no view.
- *
- * @param config - A configuration in v8's shape
- * @returns The members, in the order written
- */
-export function unknownViews(config: Raw): unknown[] {
-  return Array.isArray(config.views)
-    ? (config.views as unknown[]).filter((each) => !VIEW_NAMES.includes(each as View))
-    : [];
-}
-
 /** Below this width a card is a narrow one, where `narrow` says nothing else. */
 export const NARROW_BELOW = 600;
 

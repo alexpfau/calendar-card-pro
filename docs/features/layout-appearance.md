@@ -123,6 +123,28 @@ height: 300px
   only on a card that already holds one, so it can be read and cleared. Choosing **Fixed height**
   or **Maximum height** under **Card Height** clears them in that layout.
 
+### Where More Waits
+
+Whatever scrolls inside the card fades out at each edge where more waits: the events in any layout,
+lanes and days that scroll sideways, the to-do sidebar and the To-dos view, menus and popovers. No
+option turns it on or off.
+
+- **The fade is 32 px long**, 24 px on the rows of small buttons, such as the filter's chips. It
+  shortens as you near that end and is gone once you reach it.
+- **What stays in place never fades**: day headers, the weekday names over a month, the hour axis,
+  the dates beside scrolling lanes.
+- **Only the content pales**, so a see-through card or a theme's background looks as it always does.
+
+::: details High Contrast & Screen Readers
+
+- **With forced colors, more contrast or less transparency** set in your system, a dashed line at the
+  same edges takes the fade's place.
+- **A screen reader** hears where more waits in the description of what scrolls: "More below, More to
+  the right".
+- **From the keyboard**, whatever takes focus scrolls clear of the fade.
+
+:::
+
 ## 🎨 Visual Styling & Colors
 
 These options set the card's background and title, and how strongly each event is tinted and

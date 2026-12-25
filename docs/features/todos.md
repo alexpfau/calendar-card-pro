@@ -617,8 +617,8 @@ toolbar adds the sidebar button, so each viewer can change it, and
   growing if the label needs more room. Only the label and its padding are tappable. Where a
   **+1 more** would hide only one to-do, the to-do shows instead wherever it fits.
 - The sidebar scrolls only where those minimums, and all of Today, don't fit. Overdue stays first,
-  so on a short card Today may then sit below it, a scroll away. The sidebar's bottom edge fades
-  while more rows are below and clears when you reach the end.
+  so on a short card Today may then sit below it, a scroll away. The sidebar
+  [fades at either edge](/features/layout-appearance#where-more-waits) while more rows wait there.
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
   day's **+N more** opens its day: check one off there, or press it for its details. A to-do
   checked off there leaves the panel and the sidebar together once Home Assistant has saved it,

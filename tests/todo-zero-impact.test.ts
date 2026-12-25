@@ -269,11 +269,22 @@
  * place in its tile and the closed row's chevron right to left (backlog item 934) change only the
  * event popover's stylesheet fingerprint.
  *
- * v8 keeps a device's choices in stores of its own, under the configuration in v8's shape
- * (`utils/choice-carry.ts`): the records name the new store, and an older card reads the old one
- * once more, for what it could carry over. A key Full Size never read, such as `overlay.todos`, no
- * longer makes it another card, so those variants record what the plain card does. No line of any
- * card's DOM moved.
+ * The one fade (backlog items 765 and 860) changes these, and nothing else. Every record's card
+ * stylesheet fingerprint, and the event popover's and the Day Panel's where they are drawn. In
+ * `event-popover-open`, one element: the content stands in `.panel-body`, which scrolls inside the
+ * panel's glass. And in every activity record, a resize observer for each scroller drawn, the
+ * events area, the chips' box and each menu's rows, watching it and what it draws directly
+ * (`Region._watch`), before the observers those records already held, which are numbered after
+ * them. happy-dom lays nothing out, so no scroller here has anywhere to scroll: no mask, no
+ * description and no listener is in any record. `reconfigured-from-a-list` takes the fingerprint
+ * by hand.
+ *
+ * v8 keeps a device's choices in one entry of its own (`utils/card-memory.ts`), where v7 had two
+ * stores, and reads v7's while it has nothing on the card: the storage lines name them, and
+ * `choices-then-reset` and `todo-key-stored` show what is written, each choice beside the setting it
+ * was made against. A key Full Size never read, such as `overlay.todos`, no longer makes it another
+ * card, so those variants record what the plain card does. No line of any card's DOM moved.
+ * `reconfigured-from-a-list` takes its two blocks by hand.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -1089,6 +1100,9 @@ afterEach(() => {
  *    - happy-dom keeps `height: 760px` when Lit clears it with `style.height = null`;
  *    - happy-dom drops a `color-mix()` background once it writes a style back in place.
  *
+ * 5. The one fade's observers (`edge-fade.ts`) are left out: each scroller drawn has one of its own,
+ *    so the rebuild makes them again with it. Every other record holds them line for line.
+ *
  * Anything else, an element, a text node, a declaration or an observer, fails it.
  */
 const REBUILT_ONCE = 'reconfigured-from-a-list';
@@ -1182,16 +1196,21 @@ const OBSERVER_LINE = /ResizeObserver #\d+ (?:created|observe|disconnect).* by \
 const STYLE = / style="([^"]*)"/g;
 
 /**
- * A record's lines with each observer of a known role named by it.
+ * A record's lines with each observer of a known role named by it, and without the fade's.
  *
  * @param text - A record
  * @returns Its lines
  */
 const namedObservers = (text: string) =>
-  text.split('\n').map((line) => {
-    const role = OBSERVER_ROLES[OBSERVER_LINE.exec(line)?.[1] ?? ''];
-    return role ? line.replace(/#\d+/, `[${role}]`) : line;
-  });
+  text
+    .split('\n')
+    .filter((line) => !line.includes('@ src/rendering/edge-fade.ts'))
+    .map((line) => {
+      const role = OBSERVER_ROLES[OBSERVER_LINE.exec(line)?.[1] ?? ''];
+      // The comma after a list's line, which the last has not, says nothing of the observer.
+      const bare = line.includes('"ResizeObserver #') ? line.replace(/,$/, '') : line;
+      return role ? bare.replace(/#\d+/, `[${role}]`) : bare;
+    });
 
 /**
  * A record's lines with each activity record written once: equal records merged, and every

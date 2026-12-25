@@ -16,6 +16,7 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { measureEdges } from '../src/rendering/edge-fade';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { modality } from '../src/todos/checkoff';
 import { todoStyles } from '../src/todos/styles';
@@ -235,9 +236,16 @@ async function swipe(card: Card, dx: number, dy = 4, from = '.todo-sb-scroll'): 
   await settle([card]);
 }
 const next = (card: Card) => swipe(card, -70);
-/** The sides of the row that say there are more avatars. */
-const faded = (card: Card) =>
-  ['left', 'right'].filter((side) => $(card, '.todo-sb-switcher')!.hasAttribute(`data-${side}`));
+/** The sides the row fades at, read once a browser would have measured it. */
+const faded = (card: Card) => {
+  const row = $(card, '.todo-sb-switcher')!;
+  measureEdges(row);
+  const mask = row.style.getPropertyValue('mask-image');
+  return [
+    ['left', '#0000 0px'],
+    ['right', '#0000 100%'],
+  ].flatMap(([side, edge]) => (mask.includes(edge) ? [side] : []));
+};
 
 /**
  * Lays the row out as a browser would, 60 px an avatar, which happy-dom does not.

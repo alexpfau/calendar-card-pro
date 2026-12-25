@@ -29,7 +29,7 @@ import {
 import { hashText, outlineOf } from './card-pairing';
 import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
-import { isConfigBlock } from './helpers';
+import { hasOwn, isConfigBlock } from './helpers';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
 import { type ChoiceStorage, ONLY_UNASSIGNED, canonicalJson, deviceStorage } from './view-choice';
 import { type ReadProfile, profileKey, readProfiles, sourceKey } from '../config/profiles';
@@ -218,7 +218,7 @@ export function choosingCard(config: Raw, old?: () => OldKeys): ChoosingCard {
     author(name, { value, against }) {
       const dot = name.indexOf('.');
       const [row, about] = dot < 0 ? [name, ''] : [name.slice(0, dot), name.slice(dot + 1)];
-      const says = Object.prototype.hasOwnProperty.call(TABLE, row) ? TABLE[row] : undefined;
+      const says = hasOwn(TABLE, row) ? TABLE[row] : undefined;
       // A choice only a newer version knows stays as it is.
       return says ? says(card(), about, value) : (against ?? true);
     },
@@ -446,7 +446,9 @@ export function chosenTodos(choices: Choices, members: ChoiceMembers): TodoChoic
   };
   for (const [name, { value }] of Object.entries(choices)) found[name] ??= value;
   return Object.fromEntries(
-    Object.entries(found).filter(([key, value]) => members[key as keyof TodoChoice]?.(value)),
+    Object.entries(found).filter(
+      ([key, value]) => hasOwn(members, key) && members[key as keyof TodoChoice]?.(value),
+    ),
   ) as TodoChoice;
 }
 

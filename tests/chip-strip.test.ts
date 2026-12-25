@@ -1,6 +1,7 @@
 /**
- * The strip the legend's chips scroll in (`rendering/chip-strip.ts`): its fades, the vertical
- * wheel, a mouse drag that toggles nothing, and keyboard focus kept clear of the fade.
+ * The strip the legend's chips scroll in (`rendering/chip-strip.ts`): the vertical wheel, a mouse
+ * drag that toggles nothing, and keyboard focus brought into view. Its fade is every region's
+ * (`edge-fade.test.ts`).
  *
  * happy-dom lays nothing out and never scrolls, so each strip here reports the geometry a browser
  * would through stubbed `scrollWidth` and `clientWidth`, and keeps `scrollLeft` within its range
@@ -10,7 +11,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ChipStrip, syncStripEdges } from '../src/rendering/chip-strip';
+import { ChipStrip } from '../src/rendering/chip-strip';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -53,16 +54,11 @@ function bind(lane: HTMLElement, chips = new ChipStrip()): ChipStrip {
     lane.addEventListener(type, chips.pointerend as EventListener);
   }
   lane.addEventListener('wheel', chips.wheel.handleEvent as EventListener, { passive: false });
-  lane.addEventListener('scroll', chips.scroll.handleEvent, { passive: true });
   lane.addEventListener('focusin', chips.focusin);
   lane
     .querySelector('.legend-chips')!
     .addEventListener('click', chips.click.handleEvent as EventListener, { capture: true });
   return chips;
-}
-
-function edges(lane: HTMLElement): string {
-  return `${lane.hasAttribute('data-left') ? 'left' : '-'} ${lane.hasAttribute('data-right') ? 'right' : '-'}`;
 }
 
 function wheel(target: Element, init: WheelEventInit): WheelEvent {
@@ -100,55 +96,6 @@ function click(target: HTMLElement, detail: number, pointerId = 7): MouseEvent {
   target.dispatchEvent(event);
   return event;
 }
-
-describe('the strip marks a side with more chips beyond it', () => {
-  it('fades the end at the start, both in the middle, the start at the end', () => {
-    const lane = strip();
-    const seen = [0, 150, 300].map((at) => {
-      lane.scrollLeft = at;
-      syncStripEdges(lane);
-      return edges(lane);
-    });
-    expect(seen).toEqual(['- right', 'left right', 'left -']);
-  });
-
-  it('allows a pixel at either end, where Chromium settles a mirrored strip', () => {
-    const lane = strip();
-    lane.scrollLeft = 299;
-    syncStripEdges(lane);
-    expect(edges(lane)).toBe('left -');
-    lane.scrollLeft = 1;
-    syncStripEdges(lane);
-    expect(edges(lane)).toBe('- right');
-  });
-
-  it('mirrors in a right-to-left strip', () => {
-    const lane = strip('rtl');
-    const seen = [0, -150, -299].map((at) => {
-      lane.scrollLeft = at;
-      syncStripEdges(lane);
-      return edges(lane);
-    });
-    expect(seen).toEqual(['left -', 'left right', '- right']);
-  });
-
-  it('clears both from chips that fit', () => {
-    const lane = strip();
-    lane.scrollLeft = 150;
-    syncStripEdges(lane);
-    lane.classList.remove('scrolls');
-    syncStripEdges(lane);
-    expect(lane.hasAttribute('data-left') || lane.hasAttribute('data-right')).toBe(false);
-  });
-
-  it('follows the strip as it scrolls', () => {
-    const lane = strip();
-    bind(lane);
-    lane.scrollLeft = 300;
-    lane.dispatchEvent(new Event('scroll'));
-    expect(edges(lane)).toBe('left -');
-  });
-});
 
 describe('the vertical wheel', () => {
   it('scrolls the strip sideways in reading order, and keeps the page still', () => {

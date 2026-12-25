@@ -18,6 +18,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
+import { measureEdges } from '../src/rendering/edge-fade';
 import { EVENT_POPOVER_TAG, type EventPopover } from '../src/rendering/event-popover';
 import { GAP, placeAt } from '../src/rendering/popover-shell';
 import { SETTLED_CLEAR_MS, TODO_GRACE_MS, modality } from '../src/todos/checkoff';
@@ -398,28 +399,23 @@ describe('the sidebar', () => {
     expect(today.textContent?.includes('Bins out')).toBe(hasRows);
   });
 
-  it('shows the bottom cue only while the sidebar has room to scroll down', async () => {
+  it('fades where it has more to scroll to, at either end, and says so as the sidebar', async () => {
     const card = await mount({ ...CARD, todos: { sidebar: 'open' } }, home());
     const scroll = $(card, '.todo-sb-scroll')!;
-    const frame = scroll.parentElement!;
-    let height = 200;
     Object.defineProperties(scroll, {
-      clientHeight: { get: () => height },
+      clientWidth: { get: () => 250 },
+      clientHeight: { get: () => 200 },
       scrollHeight: { get: () => 300 },
     });
-    const scrolled = () => scroll.dispatchEvent(new Event('scroll'));
-    expect(frame.hasAttribute('data-more-below')).toBe(false);
-    deliverWidth(scroll, 300, height);
-    expect(frame.hasAttribute('data-more-below')).toBe(true);
+    const mask = () => scroll.style.getPropertyValue('mask-image');
+    measureEdges(scroll);
+    expect(mask()).toBe(
+      'linear-gradient(to bottom, #000 calc(100% - 32px), #0000 100%, #000 100%)',
+    );
+    expect($(card, '.todo-sidebar')!.getAttribute('aria-description')).toBe('More below');
     scroll.scrollTop = 99.5;
-    scrolled();
-    expect(frame.hasAttribute('data-more-below')).toBe(false);
-    scroll.scrollTop = 40;
-    scrolled();
-    expect(frame.hasAttribute('data-more-below')).toBe(true);
-    height = 300;
-    deliverWidth(scroll, 300, height);
-    expect(frame.hasAttribute('data-more-below')).toBe(false);
+    scroll.dispatchEvent(new Event('scroll'));
+    expect(mask()).toBe('linear-gradient(to bottom, #000 0px, #0000 0px, #000 32px)');
   });
 
   it('draws a block per list in Lists mode, each list’s open to-dos in due order', async () => {

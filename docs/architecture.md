@@ -127,7 +127,8 @@ src/
 │   ├── toolbar.ts                # Header toolbar and its controls
 │   ├── filter-controller.ts      # The calendar filter's part of the card: what it hides, its memory
 │   ├── legend.ts                 # The calendar filter: its chips, its button and menu
-│   ├── chip-strip.ts             # The filter's chips scrolling sideways: fades, wheel, drag
+│   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
+│   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
@@ -639,6 +640,8 @@ editor still opens and saves v7's shape.
   `setConfig`'s steps and every renderer stay as they are. `layouts.ts` has the table: a mode names
   the view that draws it, and one without a view is read and kept, and drawn by nothing. A new mode
   fills in its own row, and `tests/v8-runtime.test.ts` holds each row to its types, option by option.
+- **`report.ts`** warns about what a configuration gets wrong, from its lines as written, `overlay`'s
+  among them: what the views read holds neither an unknown name nor the place a value stood in.
 
 `tests/v8-oracle.test.ts` compares the result with v7.3's frozen reader over every card in the
 corpus (`scripts/v7-oracle/README.md`), and `tests/v8-by-hand.test.ts` over cards written the way

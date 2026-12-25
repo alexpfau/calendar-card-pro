@@ -13,6 +13,7 @@ import {
   choiceKey,
   readHidden,
   readView,
+  storedChoices,
   writeRaw,
 } from './helpers/device-choice';
 import { configure, migrate } from './helpers/v8-candidate';
@@ -242,6 +243,11 @@ describe('an older card on a dashboard', () => {
 });
 
 describe('what a device keeps for an older card', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
+  });
+
   const RAW: Raw = {
     entities: ['calendar.anna', 'calendar.ben'],
     toolbar: { show: true, view_switcher: true, legend: 'chips' },
@@ -399,6 +405,102 @@ describe('what a device keeps for an older card', () => {
     expect(choices()).not.toEqual([]);
   });
 
+  it('keeps a record’s good members where another is broken', async () => {
+    const key = v7.fingerprint(v7.migrate(RAW).config);
+    const hidden = [`profile:${v7.migrate(RAW).config.profiles[1].id as string}`];
+    const broken = { hidden, view: { toString: null }, only: ['x'], at: { valueOf: null } };
+    localStorage.setItem(
+      VIEW_CHOICE_BEFORE_V8,
+      JSON.stringify({ version: 1, choices: { [key]: broken } }),
+    );
+    const card = await mount(RAW);
+    expect(card.shadowRoot!.textContent).toMatch(/Dentist|Standup/);
+    await written();
+    expect(storedChoices()).toEqual([{ hidden }]);
+  });
+
+  it(
+    'never keeps the card from drawing, whatever the storage holds',
+    { timeout: 60_000 },
+    async () => {
+      const raw = {
+        ...RAW,
+        todo_lists: ['todo.home'],
+        toolbar: { ...(RAW.toolbar as Raw), show: true },
+      };
+      const reads = new Set<string>();
+      const real = localStorage;
+      vi.stubGlobal('localStorage', {
+        getItem: (name: string) => (reads.add(name), real.getItem(name)),
+        removeItem: (name: string) => real.removeItem(name),
+        setItem: (name: string, value: string) => real.setItem(name, value),
+        key: (index: number) => real.key(index),
+        get length() {
+          return real.length;
+        },
+      });
+      document.body.replaceChildren();
+      await mount(raw);
+      // This version’s store and v7’s among them.
+      expect([...reads]).toEqual(expect.arrayContaining([CHOICES_KEY, VIEW_CHOICE_BEFORE_V8]));
+      const { config } = v7.migrate(raw);
+      const keys = [choiceKey(raw), v7.fingerprint(config), v7.fingerprint(raw)];
+      const path = location.pathname;
+      const places = keys.flatMap((key) => [key, JSON.stringify([path, key])]);
+      const junk: unknown[] = [
+        null,
+        'text',
+        3,
+        [],
+        { toString: null },
+        { view: { toString: null }, mode: {}, at: { valueOf: null } },
+        {
+          view: 'constructor',
+          only: 'constructor',
+          hidden: ['constructor', null, { a: 1 }],
+          at: 1,
+        },
+        { hidden: {}, hiddenLists: 'todo.home', surface: [], sidebarOpen: {}, at: 'soon' },
+        {
+          hiddenLists: [{ toString: null }],
+          listSorts: [],
+          sidebarWidth: {},
+          destination: 4,
+          at: 2,
+        },
+      ];
+      const texts = [
+        '',
+        '{',
+        'null',
+        '[]',
+        '7',
+        '{"version":1}',
+        '{"version":1,"choices":[null]}',
+        ...junk.map((entry) =>
+          JSON.stringify({
+            version: 1,
+            choices: { ...Object.fromEntries(places.map((key) => [key, entry])), other: entry },
+          }),
+        ),
+      ];
+      for (const name of reads) {
+        for (const stored of texts) {
+          document.body.replaceChildren();
+          real.clear();
+          real.setItem(name, stored);
+          const card = await mount(raw);
+          expect(card.shadowRoot!.textContent, `${name}: ${stored}`).toMatch(/Dentist|Standup/);
+          // Nor from storing the next choice.
+          card.shadowRoot!.querySelector<HTMLElement>('.legend-chips [data-calendar]')!.click();
+          await card.updateComplete;
+          card._resetToConfiguration();
+          await card.updateComplete;
+        }
+      }
+    },
+  );
+
   it('is never read or written for a card that asks for none of it', async () => {
     store();
     const before = { ...localStorage };
@@ -423,17 +525,15 @@ describe('nothing a storage holds keeps a card from drawing', () => {
   });
   /** Throws for whoever makes text or a number of it. */
   const HOSTILE = { toString: null, valueOf: null };
-  const VALUES = [HOSTILE, [HOSTILE], null, 7, '', 'constructor', '__proto__', true, [], {}];
-  const OLD_MEMBERS = ['view', 'hidden', 'only', 'at', 'surface', 'sidebarOpen', 'sidebarMode'];
-  const OLD_TODOS = [
-    'sidebarList',
-    'hiddenLists',
-    'destination',
-    'listSorts',
-    'add',
-    'sidebarWidth',
+  const NAMES = [
+    'view',
+    'constructor',
+    'mode.agenda',
+    'surface',
+    'filter.profile:anna',
+    'only',
+    'sidebarOpen',
   ];
-  const NAMES = ['view', 'mode.agenda', 'surface', 'filter.profile:anna', 'only', 'sidebarOpen'];
   const TODO_NAMES = [
     'sidebarMode',
     'width./',
@@ -444,20 +544,6 @@ describe('nothing a storage holds keeps a card from drawing', () => {
 
   const all = (names: string[], value: unknown) =>
     Object.fromEntries(names.map((name) => [name, value]));
-
-  /** Every store as v7 wrote it, under both of the card's keys, holding one thing everywhere. */
-  function poisonOld(value: unknown): void {
-    const keys = [v7.fingerprint(RAW), v7.fingerprint(v7.migrate(RAW).config)];
-    const record = all([...OLD_MEMBERS, ...OLD_TODOS], value);
-    for (const [name, wrap] of [
-      ['calendar_card_pro_view_choice', (key: string) => key],
-      ['calendar_card_pro_todo_choice', (key: string) => key],
-      ['calendar_card_pro_sidebar_width', (key: string) => JSON.stringify(['/', key])],
-    ] as const) {
-      const choices = all(keys.map(wrap), record);
-      localStorage.setItem(name, JSON.stringify({ version: 1, choices }));
-    }
-  }
 
   const draws = async () => {
     const card = await mount(RAW);
@@ -474,13 +560,6 @@ describe('nothing a storage holds keeps a card from drawing', () => {
 
   it('and none does without one', async () => {
     await draws();
-  });
-
-  it('whatever v7’s records hold', async () => {
-    for (const value of VALUES) {
-      poisonOld(value);
-      await draws();
-    }
   });
 
   it('whatever a choice, a card’s record, a dashboard or the whole entry is', async () => {

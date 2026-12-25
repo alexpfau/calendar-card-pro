@@ -2028,8 +2028,11 @@ describe('the filter with lists', () => {
       declarations(sheet)
         .filter(({ at, selectors }) => at.length === 0 && selectors.includes(selector))
         .map(({ property, value }) => `${property}: ${value}`);
+    // The rows scroll in the list, which holds every section.
     expect(of(todoSeamStyles.cssText, '.legend-menu-section')).toEqual(
-      of(cardStyles.cssText, '.legend-menu-list'),
+      of(cardStyles.cssText, '.legend-menu-list').filter(
+        (declaration) => !/^(min-height|overflow|overscroll)/.test(declaration),
+      ),
     );
     expect(of(todoSeamStyles.cssText, '.legend-menu-section')).toEqual([
       'display: flex',
@@ -2644,7 +2647,9 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
         .filter((decl) => decl.property.startsWith('overscroll-behavior'))
         .map((decl) => [decl.selectors.join(', '), decl.value]);
     expect(overscroll(todo)).toEqual([
-      [':host([in-overlay]) .todo-rail, :host([in-overlay]) .todo-pane-body', 'contain'],
+      // A menu's rows keep it, as its dialog did when it was what scrolled.
+      ['.todo-menu .todo-menu-choices', 'contain'],
+      [':host([in-overlay]) .todo-rail-scroll, :host([in-overlay]) .todo-pane-body', 'contain'],
       // The inline editor's pill bar scrolls sideways alone (backlog item 847): a swipe past its
       // end goes no further, where it would turn into the browser's back gesture. Up and down
       // still reach the page.

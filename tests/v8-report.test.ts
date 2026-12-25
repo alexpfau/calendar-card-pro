@@ -1,0 +1,190 @@
+/**
+ * What a configuration gets wrong is reported by the path the author wrote it in
+ * (`config/v8/report.ts`), in every shape a card can have, and a card that is right says nothing.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { membersOf } from './helpers/config-types';
+import { ANNA, type Raw } from './helpers/v8-cards';
+import type { Card } from '../scripts/v7-oracle/comparison.mjs';
+import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
+import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';
+import { migrate } from '../src/config/v8/migrate';
+import { reportConfig } from '../src/config/v8/report';
+import type { Layout } from '../src/config/v8/types';
+import * as Logger from '../src/utils/logger';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  deprecation: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+const warnings = () => vi.mocked(Logger.warn).mock.calls.map(([text]) => String(text));
+/** What a card reports, and that `setConfig` says the same. */
+function reported(config: Raw, hasLists = false): string[] {
+  vi.mocked(Logger.warn).mockClear();
+  reportConfig(config, hasLists);
+  const texts = warnings();
+  vi.mocked(Logger.warn).mockClear();
+  const card = document.createElement('calendar-card-pro-dev') as unknown as {
+    setConfig(config: Raw): void;
+  };
+  card.setConfig(config);
+  expect(warnings()).toEqual(texts);
+  return texts;
+}
+const OLD: Raw = { entities: ['calendar.anna'] };
+const V8: Raw = { ...ANNA, config_version: 8 };
+const LISTS: Raw = {
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.home'] }],
+};
+
+beforeEach(() => vi.mocked(Logger.warn).mockClear());
+
+describe('a name nobody knows', () => {
+  it.each<[string, Raw, string, string]>([
+    ['view', { ...OLD, view: 'wrong' }, 'Ignoring "view: "wrong""', 'back to "list"'],
+    ['view, in v8’s shape', { ...V8, view: 'wrong' }, 'Ignoring "view: "wrong""', '"agenda"'],
+    ['view: todos without lists', { ...V8, view: 'todos' }, 'Ignoring "view: "todos""', ''],
+    [
+      'overlay.view',
+      { ...OLD, overlay: { view: 'wrong' } },
+      'Ignoring "overlay.view: "wrong""',
+      'Opening "grid"',
+    ],
+    [
+      'overlay.view, in v8’s shape',
+      { ...V8, overlay: { view: 'todos' } },
+      'Ignoring "overlay.view: "todos""',
+      'Opening "time_grid"',
+    ],
+    ['a mode', { ...V8, agenda: { mode: 'wrong' } }, '"agenda.mode: "wrong""', '"day_cards"'],
+    ['a mode offered', { ...V8, month: { modes: ['weeks', 'x'] } }, 'of month.modes', ': "x"'],
+    [
+      'a mode full size',
+      { ...V8, overlay: { time_grid: { mode: 'week' } } },
+      '"overlay.time_grid.mode: "week""',
+      '',
+    ],
+    ['a view offered', { ...V8, views: ['agenda', 'x'] }, 'left out of views', ': "x"'],
+    [
+      'a view offered full size',
+      { ...V8, overlay: { views: ['x'] } },
+      'left out of overlay.views',
+      '',
+    ],
+    [
+      'a layout offered',
+      { ...OLD, toolbar: { view_switcher_layouts: ['x'] } },
+      'left out of toolbar.view_switcher_layouts',
+      '',
+    ],
+  ])('%s', (_name, config, start, end) => {
+    const texts = reported(config);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain(start);
+    expect(texts[0]).toContain(end);
+  });
+
+  it('is none where a card with lists names its to-dos', () => {
+    const views = ['agenda', 'todos'];
+    expect(reported({ ...V8, ...LISTS, view: 'todos', views, overlay: { views } }, true)).toEqual(
+      [],
+    );
+  });
+});
+
+describe('a value nobody can use', () => {
+  const BAD = 'garbage';
+  it.each<[string, Raw]>([
+    ['event_font_size', { ...OLD, event_font_size: BAD }],
+    ['list.event_font_size', { ...OLD, list: { event_font_size: BAD } }],
+    ['column.event_font_size', { ...OLD, column: { event_font_size: BAD } }],
+    ['overlay.event_font_size', { ...OLD, overlay: { event_font_size: BAD } }],
+    ['overlay.list.event_font_size', { ...OLD, overlay: { list: { event_font_size: BAD } } }],
+    ['agenda.event_font_size', { ...V8, agenda: { event_font_size: BAD } }],
+    ['agenda.list.event_font_size', { ...V8, agenda: { list: { event_font_size: BAD } } }],
+    [
+      'agenda.day_cards.event_font_size',
+      { ...V8, agenda: { day_cards: { event_font_size: BAD } } },
+    ],
+    ['time_grid.event_font_size', { ...V8, time_grid: { event_font_size: BAD } }],
+    ['time_grid.day.event_font_size', { ...V8, time_grid: { day: { event_font_size: BAD } } }],
+    ['month.weeks.event_font_size', { ...V8, month: { weeks: { event_font_size: BAD } } }],
+    [
+      'overlay.agenda.list.event_font_size',
+      { ...V8, overlay: { agenda: { list: { event_font_size: BAD } } } },
+    ],
+    [
+      'agenda.list.weather.date.font_size',
+      { ...V8, agenda: { list: { weather: { date: { font_size: BAD } } } } },
+    ],
+  ])('%s is named as written', (path, config) => {
+    expect(reported(config)).toEqual([expect.stringContaining(`Invalid ${path} "garbage"`)]);
+  });
+
+  it('says nothing about an old line that a new one replaces', () => {
+    const agenda = { list: { event_font_size: '15px' } };
+    expect(reported({ ...ANNA, list: { event_font_size: BAD }, agenda })).toEqual([]);
+    expect(reported({ ...ANNA, list: { event_font_size: '14px' }, agenda })).toEqual([]);
+  });
+});
+
+describe('an option where nothing reads it', () => {
+  it.each<[string, Raw]>([
+    ['list.titel', { ...OLD, list: { titel: 'x' } }],
+    ['list.start_date', { ...OLD, list: { start_date: '2026-01-01' } }],
+    ['overlay.column.titel', { ...OLD, overlay: { column: { titel: 'x' } } }],
+    ['agenda.titel', { ...V8, agenda: { titel: 'x' } }],
+    ['agenda.title', { ...V8, agenda: { title: 'x' } }],
+    ['agenda.list.arrange', { ...V8, agenda: { list: { arrange: 'x' } } }],
+    ['year.dates.max_rows', { ...V8, year: { dates: { max_rows: 3 } } }],
+  ])('%s', (path, config) => {
+    expect(reported(config)).toEqual([expect.stringContaining(`Ignoring "${path}"`)]);
+  });
+
+  it('is none of the options a layout and its modes have', () => {
+    const TYPES = {
+      agenda: ['AgendaBlock', 'AgendaListBlock', 'AgendaSummaryBlock', 'AgendaDayCardsBlock'],
+      time_grid: ['TimeGridBlock', 'TimeGridDayBlock', 'TimeGridDaysBlock'],
+      month: ['MonthBlock', 'MonthModeBlock', 'MonthWeeksBlock', 'MonthDayListBlock'],
+      year: ['YearBlock', 'YearPlannerBlock', 'YearMonthColumnsBlock', 'YearModeBlock'],
+    } satisfies Record<Layout, string[]>;
+    const types = membersOf(['src/config/v8/types.ts'], Object.values(TYPES).flat());
+    const empty = (type: string) =>
+      Object.fromEntries(Object.keys(types[type]).map((key) => [key, null]));
+    let options = 0;
+    for (const layout of LAYOUT_NAMES) {
+      const [own, ...modes] = TYPES[layout];
+      const inside = modesOf(layout).map((mode, i) => [mode, empty(modes[i])] as const);
+      options += inside.reduce((n, [, block]) => n + Object.keys(block).length, 0);
+      const block = { ...empty(own), ...Object.fromEntries(inside) };
+      reportConfig({ ...V8, [layout]: block }, false);
+      expect(warnings(), layout).toEqual([]);
+    }
+    expect(options).toBeGreaterThan(300);
+  });
+});
+
+it('a card that is right says nothing once saved in v8’s shape', { timeout: 60_000 }, () => {
+  const cards = (readCorpus() as { card: Card }[]).map(({ card }) => card as Raw);
+  let quiet = 0;
+  const loud: string[] = [];
+  for (const card of cards) {
+    vi.mocked(Logger.warn).mockClear();
+    reportConfig(card, true);
+    if (warnings().length > 0) continue;
+    quiet += 1;
+    reportConfig(migrate(card) as Raw, true);
+    loud.push(...warnings().map((text) => `${text} in ${JSON.stringify(card)}`));
+  }
+  expect(loud).toEqual([]);
+  expect(quiet).toBeGreaterThan(2000);
+});

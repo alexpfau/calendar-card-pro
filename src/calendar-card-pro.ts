@@ -33,9 +33,9 @@ import * as OverlayConfig from './config/overlay';
 import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
-import { VIEW_NAMES } from './config/v8/layouts';
 import * as UpgradeV8 from './config/v8/migrate';
 import * as OverlayV8 from './config/v8/overlay';
+import { reportConfig } from './config/v8/report';
 import * as ResolveV8 from './config/v8/resolve';
 import * as RuntimeV8 from './config/v8/runtime';
 import * as ShapeV8 from './config/v8/shape';
@@ -62,6 +62,7 @@ import * as CardSize from './rendering/card-size';
 import { openDateFieldPicker } from './rendering/date-field';
 import * as DatePicker from './rendering/date-picker';
 import * as DayPanel from './rendering/day-panel';
+import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
@@ -1833,6 +1834,7 @@ class CalendarCardPro extends LitElement {
       isInitialLoad: () => this.isInitialLoad,
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       listLaneMode: () => this._lanes.listLaneMode,
+      laneDatesEnd: (area) => this._lanes.datesEnd(area),
       listLanesScroll: () => this._lanes.listLanesScroll,
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
@@ -4423,6 +4425,7 @@ class CalendarCardPro extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    speakEdges(this.renderRoot, () => this.effectiveLanguage);
     if (this._futureConfig) {
       if (!this.hasUpdated) this._languageAsked = '';
       this._askLanguage();
@@ -4551,7 +4554,7 @@ class CalendarCardPro extends LitElement {
     this._todos?.release?.(this._todoHost);
     this._grid.stopGridDisclosureObserver();
     this._scroll.stopHeadPinObserver();
-    this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBeyond);
+    this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
     this._lanes.dateColumnObserver = null;
@@ -4674,8 +4677,8 @@ class CalendarCardPro extends LitElement {
       // width threshold moving, so the grid's scale is re-read on every resize rather than
       // only after a re-render.
       this._scheduleGridScaleSync();
-      // And whether more of a list's scrolling lanes lie past the events area's edge.
-      this._lanes.markLanesBeyond();
+      // And whether some of a list's scrolling lanes lie under its dates.
+      this._lanes.markLanesBefore();
       this._lanes.pinLaneNotice();
       // And whether the events area still scrolls up and down.
       this._scroll.syncAreaScrollStop();
@@ -6216,7 +6219,7 @@ class CalendarCardPro extends LitElement {
     this._handFocusFromMenu();
     this._noteStartMenu();
     // Before anything below scrolls an element into view in the area.
-    this._scroll.syncPinnedScrollPadding();
+    if (this._scroll.daysScroll || this._searchRing) this._scroll.measureArea();
     this._syncSearchRing();
     this._todos?.searchUpdated?.(this._todoHost);
     this._syncSearchBody();
@@ -8332,33 +8335,16 @@ class CalendarCardPro extends LitElement {
         },
       });
     }
-    // Reported here, on the value as written, because normalizing is what replaces it.
-    Config.validateFoldedLengths(this.config);
-    Config.validateWeekMarkColors(this.config);
+    // Reported as written, before anything replaced it.
+    if (!this.overlayFrame) reportConfig(written, todos.kind !== 'none');
     Config.normalizeLengthOptions(this.config);
     ViewConfig.validateView(this.config);
-    ViewConfig.validateColumnOverrides(this.config);
     // Reported once per configuration, rather than by every render that leaves them out.
     for (const entry of Config.undrawableToolbarButtons(this.config)) {
       Logger.warn(
         `Toolbar button left out, as it cannot be drawn as written: ${JSON.stringify(entry)}. ` +
           'Each needs an icon; a name and an entity are text, and a tap_action is an action.',
       );
-    }
-    // As written, since the upgrade leaves them out.
-    const unknown = [
-      ['toolbar.view_switcher_layouts', Config.unknownSwitcherViews(written), ViewConfig.VIEWS],
-      ['views', ResolveV8.unknownViews(written), VIEW_NAMES],
-    ] as const;
-    for (const [list, members, names] of unknown) {
-      for (const member of members) {
-        // A card with lists offers To-dos for it; on one without, it names no layout, as before.
-        if (member === 'todos' && todos.kind !== 'none') continue;
-        Logger.warn(
-          `Layout left out of ${list}, as it names none: ${JSON.stringify(member)}. ` +
-            `Expected ${names.map((name) => `"${name}"`).join(', ')}.`,
-        );
-      }
     }
     for (const entry of this.config.entities) {
       const unjudged =
@@ -8895,13 +8881,6 @@ class CalendarCardPro extends LitElement {
     const firstId = typeof first === 'string' ? first : first?.entity;
     const upgraded = this._upgrade.config;
     const config = OverlayV8.composeFullSize(upgraded);
-    const asked = Helpers.isConfigBlock(upgraded.overlay) ? upgraded.overlay.view : undefined;
-    if (asked !== undefined && asked !== config.view) {
-      Logger.warn(
-        `Ignoring "overlay.view: ${JSON.stringify(asked)}": the full-size card opens on a layout, ` +
-          `and on To-dos where the card it opens from shows them. Opening "${config.view as string}".`,
-      );
-    }
     const page = this._pages.pageRequested;
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
     const sameLayout = hasHeadingPick && RuntimeV8.openingView(config) === this.effectiveView;
@@ -9967,6 +9946,7 @@ class CalendarCardPro extends LitElement {
           Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
         ],
       emptyDays === 'unknown',
+      this._scroll.areaPins,
     );
   }
 
@@ -11370,7 +11350,7 @@ class CalendarCardPro extends LitElement {
       if (!anchor?.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
       // out of view, or under its hour axis, which the area's scroll padding keeps it clear of.
-      this._scroll.syncPinnedScrollPadding();
+      this._scroll.measureArea();
       anchor.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       this._openDayPanel(day, anchor, true, true);
       return true;
@@ -12635,7 +12615,6 @@ class CalendarCardPro extends LitElement {
       if (this._storedSidebarWidth !== undefined || this._sidebarWidthTimer !== undefined) {
         clearTimeout(this._sidebarWidthTimer);
         this._sidebarWidthTimer = this._storedSidebarWidth = undefined;
-        this._saveSidebarWidth();
       }
       const shows = this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos;
       // Reset switches the body as a press would, the height held or released with it (spec §7.9).

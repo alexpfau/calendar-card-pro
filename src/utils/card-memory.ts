@@ -36,7 +36,7 @@
  */
 
 import { type KnownCard, type Outline, pairCards } from './card-pairing';
-import { isConfigBlock } from './helpers';
+import { hasOwn, isConfigBlock } from './helpers';
 import { type ChoiceStorage, canonicalJson, deviceStorage } from './view-choice';
 import * as Constants from '../config/constants';
 
@@ -168,7 +168,6 @@ interface Memory {
   readonly at: number;
 }
 
-const has = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
 /** An object with no inherited members, since its keys come from a configuration or an address. */
 const bare = <T>(entries: Iterable<readonly [string, T]>): Record<string, T> =>
   Object.assign(Object.create(null) as Record<string, T>, Object.fromEntries(entries));
@@ -184,7 +183,7 @@ function each<T>(block: unknown, read: (value: unknown) => T | undefined): Recor
 }
 
 function readChoice(value: unknown): KeptChoice | undefined {
-  if (!isConfigBlock(value) || !has(value, 'value')) return undefined;
+  if (!isConfigBlock(value) || !hasOwn(value, 'value')) return undefined;
   const { against, dropped } = value;
   const answers =
     against === undefined ||
@@ -343,7 +342,7 @@ function standingIn(record: CardRecord | undefined): Record<string, KeptChoice> 
  * and no longer knows the card itself. A tab that still shows it as it was asks.
  */
 const became = (memory: Memory, key: string) =>
-  has(memory.cards, key)
+  hasOwn(memory.cards, key)
     ? []
     : Object.entries(memory.cards).filter(([, { earlier }]) => earlier?.includes(key));
 
@@ -366,7 +365,7 @@ export function recall(
   storage: ChoiceStorage | null = deviceStorage(),
 ): Recalled | undefined {
   const memory = load(storage, Date.now());
-  return memory && { known: has(memory.cards, key), choices: standingIn(memory.cards[key]) };
+  return memory && { known: hasOwn(memory.cards, key), choices: standingIn(memory.cards[key]) };
 }
 
 /**
@@ -447,7 +446,7 @@ export function forgetChoices(
 ): boolean {
   const memory = load(storage, now);
   if (!memory || !storage) return false;
-  const keys = has(memory.cards, key) ? [key] : became(memory, key).map(([one]) => one);
+  const keys = hasOwn(memory.cards, key) ? [key] : became(memory, key).map(([one]) => one);
   if (keys.length === 0) return false;
   let found = false;
   for (const one of keys) {
@@ -499,7 +498,7 @@ export function knowsDashboard(
   path: string,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  return has(load(storage, Date.now())?.dashboards ?? {}, path);
+  return hasOwn(load(storage, Date.now())?.dashboards ?? {}, path);
 }
 
 /**
@@ -511,7 +510,7 @@ function knownAsWritten({ cards }: Memory, dashboard: Dashboard | undefined): Ma
   if (dashboard?.by !== Constants.VERSION.CURRENT) return new Map();
   return new Map(
     dashboard.cards
-      .filter(([key]) => !has(cards, key) || cards[key].outline !== undefined)
+      .filter(([key]) => !hasOwn(cards, key) || cards[key].outline !== undefined)
       .map(([key, written]) => [written, key]),
   );
 }
@@ -576,7 +575,7 @@ export function settleDashboard(
   const paired = pairCards(
     (before?.cards ?? []).map(([key]) => remembered(key)),
     stand,
-    (key) => has(memory.cards, key),
+    (key) => hasOwn(memory.cards, key),
   );
   for (const { key, outline, author, older } of stand) {
     const record = memory.cards[key] as CardRecord | undefined;
@@ -587,7 +586,7 @@ export function settleDashboard(
       const choices = carry(from.choices, author, now);
       memory.cards[key] = { ...from, choices, earlier: earlier.slice(0, MAX_EARLIER), seen: now };
     }
-    const first = has(memory.cards, key) ? {} : (older ?? {});
+    const first = hasOwn(memory.cards, key) ? {} : (older ?? {});
     if (outline) memory.cards[key] = { ...changed(memory.cards[key], first, now), outline };
   }
   memory.dashboards[path] = {
