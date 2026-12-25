@@ -284,7 +284,7 @@ export function planDay(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPl
   if (!laid) return { rows: [], moreAlone: false, tight: true };
   for (let count = sizes.length; shown === own && count > own; count -= 1) {
     const more = lay(count);
-    if (more && Math.floor(more.cuts) <= laid.cuts && more.lost < laid.lost + 1) {
+    if (more && more.lost < laid.lost + 1) {
       laid = more;
       break;
     }
