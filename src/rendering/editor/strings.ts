@@ -1834,7 +1834,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'lanes.aliases':
     'people, person, column per person, side by side, family, swimlanes, fixed position',
   min_lane_width: 'Minimum Lane Width',
-  'min_lane_width.helper': 'The default is 112px in List and 40px in Grid.',
+  'min_lane_width.helper':
+    'The default is 112px in List and 40px in Grid, 64px where Grid shows one day.',
   lanes_fallback: 'When Lanes Don’t Fit',
   'lanes_fallback.option.scroll.label': 'Scroll them sideways',
   'lanes_fallback.option.list.label': 'Show the plain list',

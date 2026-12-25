@@ -111,6 +111,44 @@ narrower cards, at the cost of more wrapping.
 The list shows List's own `days_to_show`, not the column layout's; see
 [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
 
+## 📚 Two Rows of Days
+
+A week seldom fits side by side on a tablet. With `arrange: two_rows` the days that don't fit go into a
+second row, so the whole week stays in view without turning a page:
+
+```yaml
+config_version: 8
+view: agenda
+days_to_show: 7
+agenda:
+  mode: day_cards
+  day_cards:
+    arrange: two_rows
+```
+
+At 960 pixels, where one row has room for six days, that week stands in a row of four and one of three. A
+card with room for all seven draws one row.
+
+| Option                         | Type   | Default | Description                                                                                                           |
+| ------------------------------ | ------ | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `agenda → day_cards → arrange` | string | `strip` | `strip` keeps the days in one row. `two_rows` lets them take a second one where the first has no room for all of them |
+
+In the visual editor it is **Rows of Days**, on Day Cards' Size & Spacing under **Narrow Cards**.
+
+::: details More About Two Rows
+
+- **Only a card that grows with its events has them.** With a `card_height`, a `card_max_height`, a `height`
+  or a `max_height`, with a number of rows on a Sections dashboard and at full size, there is one row, which
+  scrolls.
+- **Asking for more days than two rows hold** pages through them: the arrows turn by both rows, and so
+  does the number of days in the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu.
+- **`min_days_to_show` counts the days of both rows.** Where they hold fewer, `min_days_fallback` decides
+  as it does for one row.
+- **With [lanes](#a-row-per-profile)** each row of days has its own names.
+  :::
+
+**→ [Column-Only Options in the configuration reference](/reference/configuration#column-only-options)** — `arrange`.
+
 ## ⚠️ When Even the Fewest Columns Will Not Fit
 
 `min_days_fallback` decides what happens at the very bottom. The default, `list`, gives up
@@ -166,16 +204,18 @@ columns needs; see [Narrow Cards](/features/editor#narrow-cards).
 
 A Sections dashboard can give a card a fixed number of rows. In a very low one Day Cards have little
 room under their dates, so the card shows a list there, with List's own options, and turns back once it is
-taller. With a toolbar and arrows, one or two days side by side need five rows, and three days or more
-need four. There is nothing to set.
+taller. With a toolbar and arrows, a card with room for one or two days side by side needs five rows, and
+a wider one four. There is nothing to set, and the day you were reading stays in view.
 
 Where the toolbar has a [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn), its
 menu says "Needs a taller card: Day Cards".
 
 ::: details When Exactly
 
-- One or two days side by side need 160 pixels under the title and the toolbar, and stay down to 144.
-  Three days or more need 120, and stay down to 104.
+- A card with room for one or two days side by side needs 160 pixels under the title and the toolbar, and
+  keeps Day Cards down to 144. One with room for three or more needs 120, and keeps them down to 104.
+  How many days you ask for changes nothing about it.
+- A `max_height` of the list's or of the days' own doesn't count.
 - The rule holds where something else sets the card's height: a Sections card with a number of rows,
   [full size](/features/header-toolbar#opening-the-card-full-size), and a panel view if the card has a `card_height`.
 - A card that grows with its events always shows Day Cards, and so does one you gave a `card_height`

@@ -6,9 +6,11 @@
  * Only a height a host sets can be too low: a Sections slot, full size, or a panel view for a card
  * with a height of its own. A card that grows with its days, or whose author gave it a height
  * elsewhere, keeps Day Cards at any. Below the line they say less than List does, which stands in
- * for them. Three days or more side by side say more, and have a lower one.
+ * for them. A width with room for three days has a lower one, since three side by side say more: by
+ * its room and not by how many are asked for, so no press of − can take the mode away.
  *
- * It is judged by the room as `FormRoom` reads it, the same whichever of the two is drawn, and never
+ * It is judged by the room as `FormRoom` reads it, the same whichever of the two is drawn, without a
+ * cap either puts on its events area (`max_height`), and never
  * by the width, which only picks the line: when the days are too narrow is `resolveColumnFit`'s to say, and what docks beside
  * them goes by that alone.
  */
@@ -24,8 +26,8 @@ export interface DayCardsFitHost {
   config(): Types.Config;
   /** The width the layout is fitted to. */
   measuredWidthPx(): number | null;
-  /** How many days stand side by side, or would by the width. */
-  dayCardsAcross(): number;
+  /** Whether the width has room for three days side by side, however many are asked for. */
+  roomForThreeDays(held: boolean): boolean;
   /** Whether Day Cards can be drawn or offered here, on screen or in the menu. */
   dayCardsReachable(): boolean;
   effectiveView(): Types.EffectiveView;
@@ -50,6 +52,7 @@ export class DayCardsFit {
   ) {}
 
   private _low = false;
+  private _wide = false;
   /** Whether anything was judged yet: the first time takes the line to enter. */
   private _judged = false;
   private readonly _room = new FormRoom(
@@ -81,6 +84,7 @@ export class DayCardsFit {
     if (view !== 'column' && view !== 'list') return;
     // Nor before the card is measured, as how many days stand side by side picks the line.
     if (host.measuredWidthPx() === null) return;
+    this._wide = host.roomForThreeDays(this._wide);
     const area = host.renderRoot().querySelector<HTMLElement>('.content-container');
     const card = area?.closest<HTMLElement>('ha-card');
     if (!area || !card) return;
@@ -88,6 +92,7 @@ export class DayCardsFit {
       card,
       area,
       given ? null : roomHeight(size, asksForToolbar(config)),
+      true,
     );
     if (roomPx === null) return;
     const held = this._judged && !this._low;
@@ -100,7 +105,7 @@ export class DayCardsFit {
         { held, drawn: view === 'column' },
         [config, host.measuredWidthPx(), host.isExpanded()],
         undefined,
-        host.dayCardsAcross() > 2 ? DAY_CARDS_WIDE_ROOM_LINE : DAY_CARDS_ROOM_LINE,
+        this._wide ? DAY_CARDS_WIDE_ROOM_LINE : DAY_CARDS_ROOM_LINE,
       ),
     );
   }

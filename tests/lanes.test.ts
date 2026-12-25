@@ -365,6 +365,78 @@ describe('fitting a grid that draws lanes', () => {
     expect(ViewConfig.resolveColumnFit('grid', lanes, 1191, seven).columns).toBe(7);
   });
 
+  it('never falls back to the list for its lanes: one day is drawn, and they scroll', () => {
+    const eight = Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`);
+    const card = (time_grid: Types.TimeGridOverrides = {}, days_to_show = 7) =>
+      buildConfig({ view: 'grid', days_to_show, entities: eight, lanes: true, time_grid });
+    const fit = (config: Types.Config, width: number, previous: ViewConfig.ColumnFit | null) =>
+      ViewConfig.resolveColumnFit('grid', config, width, previous);
+    const day = { view: 'grid', columns: 1 };
+    const list = { view: 'list', columns: 0 };
+
+    // Eight lanes of 40px make a day 320px, which this phone has no room for.
+    expect(fit(card(), 366, null)).toEqual(day);
+    expect(fit(card({}, 1), 366, null)).toEqual(day);
+    // A card with no room for a day without lanes either still draws the list, by the same line
+    // and the same band as a grid without lanes.
+    const plain = ViewConfig.computeColumnThresholdPxFor(
+      buildConfig({ view: 'grid', entities: eight }),
+      1,
+      'grid',
+    );
+    expect(fit(card(), plain + 16, null)).toEqual(day);
+    expect(fit(card(), plain + 15, null)).toEqual(list);
+    expect(fit(card(), plain - 16, day as ViewConfig.ColumnFit)).toEqual(day);
+    expect(fit(card(), plain - 17, day as ViewConfig.ColumnFit)).toEqual(list);
+    // An author's own fallback for days stays as it was.
+    expect(fit(card({ min_days_to_show: 2 }), 366, null)).toEqual(list);
+    expect(fit(card({ min_days_to_show: 2, min_days_fallback: 'cramp' }), 366, null)).toEqual({
+      view: 'grid',
+      columns: 2,
+    });
+    // Beside a sidebar such a day keeps no form of its own.
+    expect(ViewConfig.columnFitCrams('grid', card(), 366, day as ViewConfig.ColumnFit)).toBe(true);
+    expect(ViewConfig.columnFitCrams('grid', card(), 480, day as ViewConfig.ColumnFit)).toBe(false);
+  });
+
+  it('draws every lane of one day 64px wide or an author’s width, the last in view cut', () => {
+    const card = (time_grid: Types.TimeGridOverrides = {}) =>
+      buildConfig({ view: 'grid', entities: people, lanes: true, time_grid });
+    const drawn = (width: number | null, lanes: number, config = card()) =>
+      ViewConfig.dayLanesScrollPx(config, width, lanes);
+    // The hour axis, the gutter and the card's padding leave a day the rest.
+    const beside = ViewConfig.computeColumnThresholdPxFor(card(), 1, 'grid') - 4 * 40;
+
+    expect(drawn(beside + 4 * 64, 4)).toBe(0);
+    expect(drawn(beside + 4 * 64 - 1, 4)).toBeGreaterThan(4 * 64 - 1);
+    expect(drawn(null, 4)).toBe(0);
+    expect(drawn(beside + 40, 1)).toBe(0);
+    for (const [room, lanes] of [
+      [283, 5],
+      [283, 8],
+      [320, 15],
+      [448, 8],
+    ]) {
+      const lane = drawn(beside + room, lanes) / lanes;
+      expect(lane).toBeGreaterThanOrEqual(64);
+      // Never a whole number of lanes, which would look like all of them.
+      expect((room / lane) % 1).toBeCloseTo(0.4, 1);
+    }
+    // v7's 40px, which such a card has written for it, while they fit; once they scroll, 64px too.
+    expect(drawn(beside + 160, 4, card({ min_lane_width: 40 }))).toBe(0);
+    expect(drawn(beside + 159, 4, card({ min_lane_width: 40 }))).toBeGreaterThanOrEqual(4 * 64);
+    expect(ViewConfig.dayLanesScrollPx(card({ min_lane_width: 40 }), beside + 160, 4, true)).toBe(
+      drawn(beside + 160, 4),
+    );
+    expect(drawn(beside + 160, 4)).toBeGreaterThan(4 * 64 - 1);
+    expect(drawn(beside + 150, 4, card({ min_lane_width: 30 }))).toBe(0);
+    expect(drawn(beside + 390, 4, card({ min_lane_width: 100 }))).toBeGreaterThanOrEqual(400);
+
+    expect(ViewConfig.dayHoldsLanes(card(), beside + 128)).toBe(true);
+    expect(ViewConfig.dayHoldsLanes(card(), beside + 127)).toBe(false);
+    expect(ViewConfig.dayHoldsLanes(card(), null)).toBe(true);
+  });
+
   it('reads the grid’s own `lanes` and `min_lane_width` over the card’s', () => {
     const own = buildConfig({
       view: 'grid',

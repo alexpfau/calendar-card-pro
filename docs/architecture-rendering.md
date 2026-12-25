@@ -241,7 +241,9 @@ column as on a narrow card, so the row read stays where it was.
   week cannot take the form away, and the row that the switch's own button brings is counted whether
   or not it is there. **Nothing the columns draw may feed what they are measured by**, so the list
   also counts as one width, whatever its columns take (`_write`).
-  The room is read by `form-room.ts` › `FormRoom`, which Day Cards' floor uses too.
+  The room is read by `form-room.ts` › `FormRoom`, which Day Cards' floor uses too
+  (`day-cards-fit.ts` › `DayCardsFit`). What a reader is at, the day, the event, the date or the row of
+  the menu, is noted before List takes their place and given back after (`reading-place.ts`).
 - **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
@@ -289,6 +291,10 @@ layout engine.
   resolves each lane's name, label and accent, and which of a day's events go into it
   (`eventsByLane`). With lanes on, `groupEventsByDay` merges duplicates only within a lane
   (`drawsInLane`), and the fit counts a grid day as wide as its lanes (`ViewConfig.laneFit`).
+  Lanes never send Grid to the list: one day holds them all and scrolls sideways
+  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date, its all-day band and the
+  axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
+  sideways fade (`FadePins.still`).
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column

@@ -432,6 +432,13 @@ export function widthTableRows(ctx: SchemaCtx): WidthTableRow[] {
         : t('width_table.columns', { count: band.columns }),
   }));
 
+  if (bands.lanesScrollBelowPx !== undefined) {
+    rows.push({
+      width: t('width_table.at_least', { width: bands.fallbackBelowPx }),
+      layout: t('fit_summary.lanes_scroll', { layout: t('width_table.columns_one') }),
+    });
+  }
+
   rows.push({
     width: t('width_table.below', { width: bands.fallbackBelowPx }),
     layout:
