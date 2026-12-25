@@ -247,20 +247,25 @@ describe('a press on a day', () => {
     document.body.append(panel);
     await card.settle();
     const rows = panel.shadowRoot!.querySelector('.day-panel-rows')!;
-    const heard: string[] = [];
-    for (const type of ['pointerdown', 'click'])
-      rows.addEventListener(type, () => heard.push(type));
+    let heard = 0;
+    rows.addEventListener('click', () => (heard += 1));
     const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
-    const tap = () => {
-      const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
-      rows.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
-      rows.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
-    };
-    tap();
-    expect(heard).toEqual([]);
+    const press = () =>
+      rows.dispatchEvent(
+        new PointerEvent('pointerdown', { ...at, pointerId: 1, isPrimary: true, button: 0 }),
+      );
+    const click = (detail = 1) => rows.dispatchEvent(new MouseEvent('click', { ...at, detail }));
+    press();
+    click(0);
+    expect(heard).toBe(1);
+    click();
+    expect(heard).toBe(1);
+    // One that scrolled instead sends no click, and leaves the next tap alone.
+    press();
     await vi.advanceTimersByTimeAsync(400);
-    tap();
-    expect(heard).toEqual(['pointerdown', 'click']);
+    press();
+    click();
+    expect(heard).toBe(2);
     panel.remove();
   });
 

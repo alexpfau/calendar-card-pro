@@ -52,7 +52,6 @@ import * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { deepActiveElement } from '../utils/focus';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
-import { guardPress } from '../utils/press-focus';
 import { type RingTarget, isRingTarget, ringTargetOf } from '../utils/search';
 import type { SecondaryText } from '../utils/secondary-date';
 import * as TitleFit from '../utils/title-fit';
@@ -371,6 +370,9 @@ function boxOrigin(rect: DOMRect): Feedback.PressOrigin {
 // ELEMENT
 //-----------------------------------------------------------------------------
 
+/** How long after the panel came up a press is still the second one of a double tap. */
+const DOUBLE_TAP = 300;
+
 /**
  * The day panel. Home Assistant's dialog manager creates it, hands it `hass`, calls `showDialog`
  * before attaching it, and calls `closeDialog` for Back; the shell it shares with the event
@@ -546,18 +548,6 @@ export class DayPanel extends Shell.PopoverShell {
     this._detach = params.source.attach(handle);
     this._wantOpen = true;
     this.requestUpdate();
-  }
-
-  /** Ends the guard against what the press that opened the panel still sends (`_cameUp`). */
-  private _unguard?: () => void;
-
-  /**
-   * Keeps the second tap of a double tap, on a day or on a "+N more", off the row that came up under
-   * the finger.
-   */
-  protected override _cameUp(): void {
-    this._unguard?.();
-    this._unguard = guardPress(this.renderRoot);
   }
 
   /**
@@ -1330,9 +1320,31 @@ export class DayPanel extends Shell.PopoverShell {
     if (!this._turnBack()) this._close();
   };
 
-  /** Where a press begins: on the backdrop, it may close the panel (`_onClick`). */
+  /** Lets the next click through again, where a double tap's was to be refused. */
+  private _allowClick?: () => void;
+
+  /**
+   * Where a press begins: on the backdrop, it may close the panel (`_onClick`). One that begins as the
+   * panel comes up is the second tap of a double tap on a day or a "+N more": its click reaches
+   * nothing, or it would open whichever event came up under the finger.
+   */
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
+    this._allowClick?.();
+    const dialog = this._dialog;
+    if (!dialog || Date.now() - this._openedAt >= DOUBLE_TAP) return;
+    const refuse = (click: MouseEvent): void => {
+      // Assistive technology's click counts no press, and is one of its own.
+      if (click.detail === 0) return;
+      click.preventDefault();
+      click.stopPropagation();
+      this._allowClick?.();
+    };
+    this._allowClick = () => {
+      dialog.removeEventListener('click', refuse, true);
+      this._allowClick = undefined;
+    };
+    dialog.addEventListener('click', refuse, true);
   };
 
   /** A press that starts and ends outside the panel closes it. */
