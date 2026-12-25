@@ -54,6 +54,7 @@
   "widerCard": "Нужна е по-широка карта: {modes}",
   "modeNow": "Режим: {mode}",
   "openFullSize": "Отвори в пълен размер",
+  "openDay": "Отвори деня",
   "moreEvents": "Още +{count}",
   "eventCount": "{count} събития",
   "eventCountOne": "{count} събитие",

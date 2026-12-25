@@ -41,6 +41,7 @@
   "widerCard": "Kræver et bredere kort: {modes}",
   "modeNow": "Tilstand: {mode}",
   "openFullSize": "Åbn i fuld størrelse",
+  "openDay": "Åbn dagen",
   "moreEvents": "+{count} mere",
   "eventCount": "{count} begivenheder",
   "eventCountOne": "{count} begivenhed",

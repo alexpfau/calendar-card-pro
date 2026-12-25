@@ -49,6 +49,7 @@
   "widerCard": "Cal una targeta més ampla: {modes}",
   "modeNow": "Mode: {mode}",
   "openFullSize": "Obre a mida completa",
+  "openDay": "Obre el dia",
   "moreEvents": "+{count} més",
   "eventCount": "{count} esdeveniments",
   "eventCountOne": "{count} esdeveniment",

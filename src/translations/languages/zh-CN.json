@@ -54,6 +54,7 @@
   "widerCard": "需要更宽的卡片：{modes}",
   "modeNow": "模式：{mode}",
   "openFullSize": "放大查看",
+  "openDay": "打开当天",
   "moreEvents": "还有 {count} 项",
   "eventCount": "{count} 项活动",
   "eventCountOne": "{count} 项活动",

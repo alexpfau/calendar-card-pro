@@ -62,6 +62,7 @@
   "widerCard": "Vaatii leveämmän kortin: {modes}",
   "modeNow": "Tila: {mode}",
   "openFullSize": "Avaa täysikokoisena",
+  "openDay": "Avaa päivä",
   "moreEvents": "+{count} lisää",
   "eventCount": "{count} tapahtumaa",
   "eventCountOne": "{count} tapahtuma",

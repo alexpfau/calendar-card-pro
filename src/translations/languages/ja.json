@@ -41,6 +41,7 @@
   "widerCard": "カードの幅が必要：{modes}",
   "modeNow": "モード：{mode}",
   "openFullSize": "拡大表示で開く",
+  "openDay": "この日を開く",
   "moreEvents": "他{count}件",
   "eventCount": "{count}件の予定",
   "eventCountOne": "{count}件の予定",

@@ -49,6 +49,7 @@
   "widerCard": "Wymaga szerszej karty: {modes}",
   "modeNow": "Tryb: {mode}",
   "openFullSize": "Otwórz w pełnym rozmiarze",
+  "openDay": "Otwórz dzień",
   "moreEvents": "+{count} więcej",
   "eventCount": "Wydarzenia: {count}",
   "eventCountOne": "{count} wydarzenie",

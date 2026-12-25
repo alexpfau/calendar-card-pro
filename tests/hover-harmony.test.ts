@@ -120,6 +120,8 @@ function family(value: string): string {
     )
   )
     return 'wash';
+  // Over a day's own tint or tile, which a color would replace (backlog item 772).
+  if (/^calendar-card-wash-(hover|pressed)$/.test(layer ?? '')) return 'wash as an image';
   if (/^(accent|todo-add)-(hover|press)$/.test(layer ?? '')) return 'away from its text';
   if (layer === 'danger-hover' || layer === 'danger-press') return 'own red';
   if (/^var\(--calendar-card-toolbar-fill-(hover|pressed)\)$/.test(v)) return 'fill';
@@ -172,6 +174,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .layout-menu-row:hover | wash',
       'card | .legend-menu-row:hover | wash',
       'card | .legend-menu-action:not(.unavailable):hover | wash',
+      'card | .day-way-back:hover | wash',
       'card | .toolbar-month-button:hover | wash',
       'card | .toolbar-button:active | fill',
       'card | .date-navigation-segment:active | fill',
@@ -181,6 +184,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .layout-menu-row:active | wash',
       'card | .legend-menu-row:active | wash',
       'card | .legend-menu-action:not(.unavailable):active | wash',
+      'card | .day-way-back:active | wash',
       'card | .toolbar-month-button:active | wash',
       // A shown calendar's chip steps its own tint; a hidden one rests on the gray.
       'card | .legend-chip:hover | color-mix(in srgb, var(--calendar-card-legend-color) 34%, transparent)',
@@ -217,8 +221,12 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .grid-day-header:has(> .column-day-header.day-add-button:hover) | wash',
       'card | .grid-more:hover | wash',
       'card | .grid-more:active | wash',
+      'card | button.grid-event-overflow-label:hover | wash',
+      'card | button.grid-event-overflow-label:active | wash',
       'card | .month-more:hover | wash',
       'card | .month-more:active | wash',
+      // A wide month's day while a press on it does something (backlog item 772).
+      'card | :where(.month-container[data-opens]) .month-day:hover | wash as an image',
       // A narrow month's day that is not the selected one: a gray tile in its number's box, the
       // shape of today's tile and the selected mark, not the accent (backlog item 752).
       'card | .month-narrow .month-day:not(.month-selected):hover .month-date > .day | linear-gradient( var(--calendar-card-day-mark-hover), var(--calendar-card-day-mark-hover) )',
@@ -226,6 +234,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .month-day-list-more:hover | wash',
       'card | .month-day-list-more:active | wash',
       'card | .month-day-list-header.day-add-button:hover | wash',
+      // A date that opens its day on a day that adds (backlog item 772).
+      'card | .day-opens-apart:hover | wash as an image',
+      'card | .day-opens-apart:active | wash as an image',
       // The open sidebar button steps over its own fill.
       'seams | .todos-button.pressed:hover | step',
       'seams | .todos-button.pressed:active | step',
@@ -367,6 +378,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'day panel | .day-panel-add:active | wash',
       'day panel | .day-panel-close:hover | wash',
       'day panel | .day-panel-close:active | wash',
+      // Open Day, at the panel's end (backlog item 772).
+      'day panel | .day-panel-open:hover | wash',
+      'day panel | .day-panel-open:active | wash',
       // A popover's cell deepens in the theme's text color; its buttons take the accent's wash
       // over their gray, the color away from the text over the accent's fill, and a destructive
       // one's red.
@@ -919,6 +933,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       '.month-day-list-header.day-add-button:STATE',
       '.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):STATE::after',
       '.grid-day-header:has(> .column-day-header.day-add-button:STATE)',
+      ':where(.month-container[data-opens]) .month-day:STATE',
       '.cell:STATE',
     ];
     expect(hovered.filter((s) => !pressed.has(s) && !elsewhere.includes(s))).toEqual([]);
@@ -1739,14 +1754,14 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
         )
         .map((d) => `${d.selectors.join(', ')} | ${d.property}: ${flat(d.value)}`);
     expect(tokens(false)).toEqual([
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-in: 15ms',
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-out: 15ms',
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-press: 15ms',
+      'ha-card, .day-panel-head, .day-panel-rows, .day-panel-open | --calendar-card-motion-in: 15ms',
+      'ha-card, .day-panel-head, .day-panel-rows, .day-panel-open | --calendar-card-motion-out: 15ms',
+      'ha-card, .day-panel-head, .day-panel-rows, .day-panel-open | --calendar-card-motion-press: 15ms',
     ]);
     expect(tokens(true)).toEqual([
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-in: 0s',
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-out: 0s',
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-press: 0s',
+      'ha-card, .day-panel-head, .day-panel-rows, .day-panel-open | --calendar-card-motion-in: 0s',
+      'ha-card, .day-panel-head, .day-panel-rows, .day-panel-open | --calendar-card-motion-out: 0s',
+      'ha-card, .day-panel-head, .day-panel-rows, .day-panel-open | --calendar-card-motion-press: 0s',
     ]);
   });
 });

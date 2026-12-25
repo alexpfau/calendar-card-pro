@@ -55,7 +55,9 @@ export interface OverlayCard extends HTMLElement {
   overlayFrame?: OverlayFrame;
   setConfig(config: Partial<Types.Config>): void;
   /** Opens the card on a day, as a layout switch carries one; null for its own home. */
-  openOn(day: Date | null, headingDay?: Date): void;
+  openOn(day: Date | null, headingDay?: Date, opened?: boolean): void;
+  /** Goes back from a day opened in the card, and says whether one was open. */
+  leaveOpenedDay?(): boolean;
   /** Fits the card to its width at once, rather than once its width has settled. */
   fitToWidth(widthPx: number): void;
   readonly updateComplete: Promise<boolean>;
@@ -76,6 +78,8 @@ export interface OverlayParams {
    * them: not where a pressed day opened it, which it always does as it is set up.
    */
   choices?: { readonly key: string; readonly read: boolean };
+  /** Whether that day was open on the card, so the overlay's card opens it as well. */
+  opened?: boolean;
   /** The calendars the card's legend hides. */
   hidden: ReadonlyArray<string>;
   /** What the card's Only shows; absent for everyone. */
@@ -208,7 +212,7 @@ export class CardOverlay extends Shell.PopoverShell {
     };
     card.hass = this.hass;
     card.setConfig(params.config as Partial<Types.Config>);
-    card.openOn(params.day, params.headingDay);
+    card.openOn(params.day, params.headingDay, params.opened);
     this._params = params;
     this._card = card;
     this._onClosed = params.closed;
@@ -391,10 +395,13 @@ export class CardOverlay extends Shell.PopoverShell {
   // INPUT
   //---------------------------------------------------------------------------
 
-  /** Escape closes it, once nothing inside it took the key. */
+  /**
+   * Escape closes it, once nothing inside it took the key: a day opened in the card first, whose
+   * key the card does not hear with focus on the frame around it.
+   */
   private readonly _onCancel = (ev: Event): void => {
     ev.preventDefault();
-    this._close();
+    if (!this._card?.leaveOpenedDay?.()) this._close();
   };
 
   /** Where a press begins: on the backdrop, it may close the overlay (`_onClick`). */

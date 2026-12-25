@@ -11,6 +11,7 @@ import type { ModeMenu, ModeMenuRow } from './mode-menu';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import type { SwitcherController } from './switcher-controller';
+import { ENTRY_LABEL_KEYS } from './toolbar';
 import * as Config from '../config/config';
 import type * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
@@ -47,6 +48,9 @@ import * as ViewChoice from '../utils/view-choice';
 
 /** What the modes ask of the card. */
 export interface ModesHost {
+  dayIsOpen(): boolean;
+  /** Whether the opened day draws lanes, or undefined where fewer than two have room. */
+  dayLanes(): boolean | undefined;
   config(): Types.Config;
   /** Hands the card the configuration it draws. */
   setShownConfig(config: Types.Config): void;
@@ -612,13 +616,67 @@ export class ModesController {
     };
   }
 
+  /** Whether the author keeps lanes from viewers. */
+  private get _lanesFixed(): boolean {
+    const block = this._config.time_grid;
+    return isConfigBlock(block) && block.lanes_switch === false;
+  }
+
   /** Grid's switch, where two lanes or more could be drawn and the author leaves it to viewers. */
   private _lanes(): ModeMenu['lanes'] {
     if (this._host.effectiveView() !== 'grid') return undefined;
-    const block = this._config.time_grid;
-    if (isConfigBlock(block) && block.lanes_switch === false) return undefined;
-    if (this._host.gridLanesToHave() < 2) return undefined;
+    if (this._lanesFixed || this._host.gridLanesToHave() < 2) return undefined;
     return { label: this._words.lanes, on: this._host.lanesDrawnIn('grid') };
+  }
+
+  /**
+   * The button over an opened day, whose modes are those of the view behind it: Grid's switch for
+   * lanes alone. A press is this viewer's choice for all of Grid, as it is in Grid.
+   */
+  private _dayMenu(): ModeMenu | undefined {
+    const on = this._host.dayLanes();
+    if (on === undefined || this._lanesFixed) return undefined;
+    const words = this._words;
+    const day = words.modeDay as string;
+    const row = modeRow('day');
+    return {
+      label: on ? `${day} · ${words.lanes}` : day,
+      ...(on && { brief: words.lanes }),
+      pictogram: (on && row.lanes) || row.pictogram,
+      form: 'full',
+      name: words.modeNow.replace('{mode}', () => (on ? day + words.separator + words.lanes : day)),
+      inert: false,
+      alone: false,
+      rows: [],
+      lanes: { label: words.lanes, on },
+      said: '',
+      onPick: () => undefined,
+      onStep: () => undefined,
+      onAuto: () => undefined,
+      onLanes: () =>
+        this._switcher.redraw(
+          () => {
+            this._keep({ ...this._activePicks, lanes: !on });
+            this.settleShown();
+          },
+          { fade: true },
+        ),
+    };
+  }
+
+  /**
+   * What the way back from an opened day calls the view it leads to: the switcher's name for it, or
+   * Grid's number of days, since the day is Grid too.
+   */
+  get layoutName(): string {
+    const view = this._host.effectiveView();
+    if (view === 'grid' && this._host.shownColumnCount() > 1) return this._nameOf('days');
+    return this._words[ENTRY_LABEL_KEYS[LAYOUT_OF[view].layout]];
+  }
+
+  /** Whether this viewer turned lanes on or off; undefined where they did neither or may not. */
+  get lanesPicked(): boolean | undefined {
+    return this._lanesFixed ? undefined : this._activePicks.lanes;
   }
 
   /**
@@ -629,6 +687,7 @@ export class ModesController {
    */
   modeMenu(): ModeMenu | undefined {
     if (!this._card || !this.keepsPicks) return undefined;
+    if (this._host.dayIsOpen()) return this._dayMenu();
     const words = this._words;
     const drawn = this._drawnMode;
     if (drawn === undefined) return undefined;

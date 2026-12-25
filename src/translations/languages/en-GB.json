@@ -41,6 +41,7 @@
   "widerCard": "Needs a wider card: {modes}",
   "modeNow": "Mode: {mode}",
   "openFullSize": "Open full size",
+  "openDay": "Open Day",
   "moreEvents": "+{count} more",
   "eventCount": "{count} events",
   "eventCountOne": "{count} event",

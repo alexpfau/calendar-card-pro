@@ -30,6 +30,11 @@ export interface SwitcherHost {
   headerToolbar(): Toolbar.HeaderToolbar;
   isBeingEdited(): boolean;
   isHidden(): boolean;
+  /** The day opened over the view, or null (`opened-day.ts`), and the ways back from it. */
+  dayAsked(): Date | null;
+  leaveDay(): void;
+  /** Ends it for another view, which opens at it. */
+  carryOpenedDay(day: Date): void;
   /** The layout the dashboard draws and its day columns, whatever editing shows. */
   layoutDrawn(): ViewConfig.ColumnFit;
   setLayoutDrawn(fit: ViewConfig.ColumnFit): void;
@@ -208,6 +213,19 @@ export class SwitcherController {
   }
 
   /**
+   * The layout asked for, and the one the switcher marks: the one drawn, or behind the opened day,
+   * where it offers it, else the one asked for.
+   */
+  private get _markedLayout(): { readonly asked: Layout; readonly marked: Layout } {
+    const view = this._host.isBeingEdited()
+      ? this._host.previewLayout()
+      : this._host.requestedView();
+    const asked = LAYOUT_OF[view].layout;
+    const drawn = LAYOUT_OF[this._host.effectiveView()].layout;
+    return { asked, marked: this.offersLayout(drawn) ? drawn : asked };
+  }
+
+  /**
    * The view switcher, when the card asks for one.
    *
    * It offers the card's own layout and those its list names, every one of them pressable at any
@@ -230,12 +248,7 @@ export class SwitcherController {
       label: translations[Toolbar.ENTRY_LABEL_KEYS[view]],
     }));
 
-    const asked =
-      LAYOUT_OF[
-        this._host.isBeingEdited() ? this._host.previewLayout() : this._host.requestedView()
-      ].layout;
-    const drawn = LAYOUT_OF[this._host.effectiveView()].layout;
-    const layout = this.offersLayout(drawn) ? drawn : asked;
+    const { asked, marked: layout } = this._markedLayout;
     const current = views.find((option) => option.view === layout)?.label ?? '';
     const todos = this._host.showsTodos();
     return {
@@ -286,6 +299,15 @@ export class SwitcherController {
       return;
     }
     if (!this._mayShow(view)) return;
+    // The view behind an opened day, picked again, goes back to it, and any other opens at it.
+    const openedDay = this._host.dayAsked();
+    if (openedDay) {
+      if (view !== 'todos' && LAYOUT_OF[view].layout === this._markedLayout.marked) {
+        this._host.leaveDay();
+        return;
+      }
+      this._host.carryOpenedDay(openedDay);
+    }
     // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
     // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
     // the layout does not animate on top of it.
@@ -303,7 +325,12 @@ export class SwitcherController {
     this._host.noteView(view);
     if (choice === this._host.viewChoice() && view === this._host.layoutDrawn().view) return;
 
-    this.redraw(() => this._host.setViewChoice(choice), { side, dockWas, fade: !fromTodos });
+    this.redraw(() => this._host.setViewChoice(choice), {
+      side,
+      dockWas,
+      fade: !fromTodos,
+      ...(openedDay && { day: openedDay }),
+    });
     Logger.debug(`Switched to ${view}`);
   }
 
@@ -324,11 +351,11 @@ export class SwitcherController {
    *
    * @param change - Makes the change
    * @param motion - Which side the body arrives from, whether it fades in where it changes, and
-   *   whether the sidebar was beside it before
+   *   whether the sidebar was beside it before; and the opened day it leaves, which comes along
    */
   redraw(
     change: () => void,
-    motion: { side?: SwitchSide; dockWas?: boolean; fade: boolean },
+    motion: { side?: SwitchSide; dockWas?: boolean; fade: boolean; day?: Date },
   ): void {
     if (this._host.isBeingEdited()) {
       change();
@@ -341,7 +368,7 @@ export class SwitcherController {
     const headingDay = this._pages.canCarryHeadingDay()
       ? this._month.headingDayOnPage(this._pages.pageRequested, now)
       : null;
-    const carried = headingDay ?? this._pages.dateInView(now);
+    const carried = motion.day ?? headingDay ?? this._pages.dateInView(now);
     const before = this._host.layoutDrawn();
     const config = this._host.config();
     const load = this._pages.instanceIdForPage(this._pages.pageRequested);

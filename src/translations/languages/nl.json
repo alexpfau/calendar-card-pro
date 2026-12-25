@@ -49,6 +49,7 @@
   "widerCard": "Heeft een bredere kaart nodig: {modes}",
   "modeNow": "Modus: {mode}",
   "openFullSize": "Openen op volledige grootte",
+  "openDay": "Dag openen",
   "moreEvents": "+{count} meer",
   "eventCount": "{count} afspraken",
   "eventCountOne": "{count} afspraak",

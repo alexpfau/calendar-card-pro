@@ -242,8 +242,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   202: ['bb70b43654bd1a16'],
   // A row says which day of its trip it is (backlog item 771).
   203: ['0707f57d85143e54'],
+  // The card's strings, which the kit hands over, name what opens a day (backlog item 772).
+  204: ['dc65be8f2e8df79d'],
   // The card's strings name the modes, and the mode menu is a kind of menu (backlog item 763).
-  204: ['72704324bf135b28'],
+  205: ['43cba01e837f3470'],
 };
 
 describe('the kit version', () => {

@@ -41,6 +41,7 @@
   "widerCard": "Necesită un card mai lat: {modes}",
   "modeNow": "Mod: {mode}",
   "openFullSize": "Deschide la dimensiune completă",
+  "openDay": "Deschide ziua",
   "moreEvents": "+{count} în plus",
   "eventCount": "Evenimente: {count}",
   "eventCountOne": "{count} eveniment",

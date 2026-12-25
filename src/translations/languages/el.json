@@ -49,6 +49,7 @@
   "widerCard": "Χρειάζεται πιο φαρδιά κάρτα: {modes}",
   "modeNow": "Λειτουργία: {mode}",
   "openFullSize": "Άνοιγμα σε πλήρες μέγεθος",
+  "openDay": "Άνοιγμα ημέρας",
   "moreEvents": "+{count} ακόμη",
   "eventCount": "{count} γεγονότα",
   "eventCountOne": "{count} γεγονός",

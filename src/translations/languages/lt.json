@@ -49,6 +49,7 @@
   "widerCard": "Reikia platesnės kortelės: {modes}",
   "modeNow": "Režimas: {mode}",
   "openFullSize": "Atidaryti visu dydžiu",
+  "openDay": "Atidaryti dieną",
   "moreEvents": "Dar +{count}",
   "eventCount": "Įvykių: {count}",
   "eventCountOne": "{count} įvykis",

@@ -428,6 +428,70 @@ describe('lanes', () => {
   });
 });
 
+describe('over an opened day', () => {
+  /** Opens tomorrow over whatever the card shows. */
+  const openDay = async (card: CardUnderTest) => {
+    (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(
+      new Date(2026, 10, 19),
+    );
+    await settle(card);
+  };
+  const back = (card: CardUnderTest) => find(card, '.day-way-back')?.textContent?.trim();
+
+  it('holds Grid’s switch for lanes alone, which is kept for all of Grid', async () => {
+    const raw = config({ view: 'month' });
+    const card = await mount(raw);
+    expect(button(card)).toBeNull();
+    await openDay(card);
+    expect([label(card), rows(card), back(card)]).toEqual(['Day', [], 'Month']);
+    expect(find(card, '.mode-count')).toBeNull();
+    await open(card);
+    await press(card, '.mode-switch');
+    expect([label(card), menu(card).open]).toEqual(['Day · Lanes', true]);
+    expect(button(card)!.getAttribute('aria-label')).toBe('Mode: Day, Lanes');
+    expect(stored(raw)!.picks).toEqual({ lanes: true });
+    await press(card, '.day-way-back');
+    expect(button(card)).toBeNull();
+    await press(card, '.view-switcher-segment[data-view="time_grid"]');
+    expect(label(card)).toBe('7 Days · Lanes');
+  });
+
+  it('turns off lanes the card names by itself, and keeps that', async () => {
+    const people = PEOPLE.map((one) => ({ ...one, lane: one.name }));
+    const card = await mount(config({ view: 'month', profiles: people }));
+    await openDay(card);
+    expect(label(card)).toBe('Day · Lanes');
+    await press(card, '.mode-switch');
+    expect(label(card)).toBe('Day');
+    await press(card, '.day-way-back');
+    await openDay(card);
+    expect(label(card)).toBe('Day');
+  });
+
+  it.each([
+    ['the author fixed lanes', { time_grid: { lanes_switch: false } }],
+    ['one lane alone would draw', { profiles: PEOPLE.slice(0, 1) }],
+  ])('is not there where %s', async (_, extra) => {
+    const card = await mount(config({ view: 'month', ...extra }));
+    await openDay(card);
+    expect([back(card), button(card)]).toEqual(['Month', null]);
+  });
+
+  it('names the way back as the switcher does, or by Grid’s days', async () => {
+    const card = await mount(config({ view: 'column' }));
+    await openDay(card);
+    expect(back(card)).toBe('Agenda');
+    // The entry marked goes back to the view, in its mode; another opens at the day.
+    await press(card, '.view-switcher-segment[data-view="agenda"]');
+    expect([back(card), card.effectiveView]).toEqual([undefined, 'column']);
+    await press(card, '.view-switcher-segment[data-view="time_grid"]');
+    await openDay(card);
+    expect(back(card)).toBe('7 Days');
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    expect([back(card), card.effectiveView]).toEqual([undefined, 'month']);
+  });
+});
+
 describe('what a device keeps', () => {
   it('reads a layout kept before the menu existed as Agenda’s mode', async () => {
     const raw = config();

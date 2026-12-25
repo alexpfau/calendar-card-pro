@@ -54,6 +54,7 @@
   "widerCard": "需要更寬的卡片：{modes}",
   "modeNow": "模式：{mode}",
   "openFullSize": "放大檢視",
+  "openDay": "開啟當天",
   "moreEvents": "還有 {count} 項",
   "eventCount": "{count} 項活動",
   "eventCountOne": "{count} 項活動",

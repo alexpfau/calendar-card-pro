@@ -46,6 +46,7 @@
   "widerCard": "Szélesebb kártya kell hozzá: {modes}",
   "modeNow": "Mód: {mode}",
   "openFullSize": "Megnyitás teljes méretben",
+  "openDay": "Nap megnyitása",
   "moreEvents": "+{count} további",
   "eventCount": "{count} esemény",
   "eventCountOne": "{count} esemény",

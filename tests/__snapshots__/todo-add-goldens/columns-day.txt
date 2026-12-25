@@ -26,12 +26,7 @@
   "anchor": {
     "x": 0,
     "y": 0,
-    "rect": {
-      "left": 0,
-      "top": 0,
-      "right": 0,
-      "bottom": 0
-    }
+    "pointerType": "mouse"
   },
   "updated": "[function]",
   "unconfirmed": "[function]",

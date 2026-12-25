@@ -62,6 +62,7 @@
   "widerCard": "Vajab laiemat kaarti: {modes}",
   "modeNow": "Režiim: {mode}",
   "openFullSize": "Ava täissuuruses",
+  "openDay": "Ava päev",
   "moreEvents": "Veel +{count}",
   "eventCount": "{count} sündmust",
   "eventCountOne": "{count} sündmus",

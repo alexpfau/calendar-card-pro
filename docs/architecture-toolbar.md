@@ -216,6 +216,9 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   (`decideStart`). A device's own pick wins, and is then kept even where it is the author's view.
 - **Lanes and the filter.** Grid's days are fitted to the lanes the filter leaves
   (`LanesController.gridLanesFitted`), counted anew once its menu closes, and at once after a chip.
+- **Over an opened day** (`opened-day.ts`) the switcher and the modes read the view behind it
+  (`_layoutHost`), and the menu holds Lanes alone. The day's name comes first there: without room for
+  both on one line the button goes.
 - **The row's width** is shared by `utils/heading-fit.ts`: the date takes its short month first, then
   the button drops "· Lanes", then the date its year, and the mode's pictogram comes last; below that
   the controls stand under the date. Every form is drawn once out of sight and measured

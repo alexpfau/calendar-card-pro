@@ -404,6 +404,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],
+  '.day-way-back > span': 'the name of the view an opened day leads back to, no event text',
+  '.day-facts': 'an opened day’s forecast, week and second date, no event text',
   '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
   '.toolbar-heading .toolbar-legend.scrolls':

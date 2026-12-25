@@ -41,6 +41,7 @@
   "widerCard": "Потрібна ширша картка: {modes}",
   "modeNow": "Режим: {mode}",
   "openFullSize": "Відкрити в повному розмірі",
+  "openDay": "Відкрити день",
   "moreEvents": "Ще +{count}",
   "eventCount": "Подій: {count}",
   "eventCountOne": "{count} подія",

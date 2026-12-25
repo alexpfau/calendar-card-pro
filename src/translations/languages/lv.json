@@ -49,6 +49,7 @@
   "widerCard": "Vajadzīga platāka kartīte: {modes}",
   "modeNow": "Režīms: {mode}",
   "openFullSize": "Atvērt pilnā izmērā",
+  "openDay": "Atvērt dienu",
   "moreEvents": "Vēl +{count}",
   "eventCount": "Notikumu skaits: {count}",
   "eventCountOne": "{count} notikums",

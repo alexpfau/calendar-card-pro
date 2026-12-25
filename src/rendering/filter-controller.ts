@@ -51,7 +51,8 @@ export interface FilterHost {
   configFingerprint(): string | null;
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
-  effectiveView(): Types.EffectiveView;
+  dayIsOpen(): boolean;
+  layoutView(): Types.EffectiveView;
   element(): HTMLElement;
 
   focusedInCard(): Element | null;
@@ -1199,8 +1200,9 @@ export class FilterController {
       // The month beside the chips, which keeps the room of its widest name, follows all of
       // these, as the chips' own width follows the language and the fonts.
       this._host.effectiveLanguage(),
-      // The heading row's inline padding follows the view.
-      this._host.effectiveView(),
+      // The heading row's inline padding follows the view. An opened day's own name stands beside
+      // them, so a fold it causes ends with it.
+      this._host.dayIsOpen() ? 'day' : this._host.layoutView(),
       String(this._host.toolbarFontGeneration()),
       this._host.wantsNavigation() ? 'navigation' : '',
       String(this._host.config().title_font_size ?? ''),
@@ -1608,7 +1610,9 @@ export class FilterController {
    */
   private _legendChipsRoom(lane: HTMLElement): number | null {
     const row = lane.parentElement;
-    const probe = row?.querySelector<HTMLElement>('.toolbar-month-probe');
+    const probes = row?.querySelectorAll<HTMLElement>('.toolbar-month-probe') ?? [];
+    // An opened day's name takes its short form before they fold.
+    const probe = probes[this._host.dayIsOpen() ? probes.length - 1 : 0];
     if (!row || !probe) return null;
     const rowWidth = row.getBoundingClientRect().width;
     const month = probe.getBoundingClientRect().width;

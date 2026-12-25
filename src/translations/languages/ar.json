@@ -54,6 +54,7 @@
   "widerCard": "يحتاج إلى بطاقة أعرض: {modes}",
   "modeNow": "الوضع: {mode}",
   "openFullSize": "فتح بالحجم الكامل",
+  "openDay": "فتح هذا اليوم",
   "moreEvents": "+{count} أخرى",
   "eventCount": "عدد الأحداث: {count}",
   "eventCountOne": "عدد الأحداث: {count}",

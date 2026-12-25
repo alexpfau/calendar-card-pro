@@ -258,6 +258,7 @@ describe('the rewrite', () => {
       'data-month',
       'data-move-origin',
       'data-narrow',
+      'data-opens',
       // Mutes the card's ripple under a press that answers with a wash of its own.
       'data-own-press',
       'data-pinned',

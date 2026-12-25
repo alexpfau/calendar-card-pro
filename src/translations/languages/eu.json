@@ -49,6 +49,7 @@
   "widerCard": "Txartel zabalagoa behar du: {modes}",
   "modeNow": "Modua: {mode}",
   "openFullSize": "Ireki tamaina osoan",
+  "openDay": "Ireki eguna",
   "moreEvents": "+{count} gehiago",
   "eventCount": "{count} gertaera",
   "eventCountOne": "{count} gertaera",

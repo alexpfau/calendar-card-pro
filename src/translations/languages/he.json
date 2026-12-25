@@ -46,6 +46,7 @@
   "widerCard": "דורש כרטיס רחב יותר: {modes}",
   "modeNow": "מצב: {mode}",
   "openFullSize": "פתיחה בגודל מלא",
+  "openDay": "פתיחת היום הזה",
   "moreEvents": "עוד +{count}",
   "eventCount": "{count} אירועים",
   "eventCountOne": "{count} אירוע",

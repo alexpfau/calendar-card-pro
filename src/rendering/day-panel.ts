@@ -27,7 +27,7 @@
  * "Close" and "Back".
  */
 
-import { mdiChevronLeft, mdiClose } from '@mdi/js';
+import { mdiChevronLeft, mdiChevronRight, mdiClose } from '@mdi/js';
 import { PropertyValues, TemplateResult, css, html, nothing, render } from 'lit';
 import { state } from 'lit/decorators.js';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
@@ -38,6 +38,7 @@ import { fadeEdges } from './edge-fade';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import { cardStyles } from './styles';
+import { DAY_LINK_INK } from './styles/opened-day';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
@@ -212,6 +213,12 @@ export interface DayPanelSource {
    * rather than one that leaves (`stacks`).
    */
   dayStacks?(): boolean;
+  /**
+   * The way on from the panel to the day itself, inside the card (backlog item 772), which ends the
+   * panel; undefined where the day is open already or the card has no room for one. `run` is called
+   * once the panel has gone, and told whether a key asked for it.
+   */
+  openDay?(): { readonly name: string; run(keyboard: boolean): void } | undefined;
 }
 
 /**
@@ -410,6 +417,9 @@ export class DayPanel extends Shell.PopoverShell {
   };
   /** Where the day's tap action runs once the panel has gone, its title having been pressed. */
   private _adding?: Feedback.PressOrigin;
+
+  /** The day to open inside the card once the panel has gone (`_onOpenDay`). */
+  private _opensDay?: () => void;
   /** What closes each popover open above the panel from a press in it (`DayPanelStack`). */
   private readonly _stacked = new Set<() => void>();
   /**
@@ -455,6 +465,8 @@ export class DayPanel extends Shell.PopoverShell {
     const source = this._params?.source;
     const picked = this._picked;
     const adding = this._adding;
+    const opensDay = this._opensDay;
+    this._opensDay = undefined;
     this._detach = undefined;
     this._params = undefined;
     this._handle = undefined;
@@ -471,6 +483,7 @@ export class DayPanel extends Shell.PopoverShell {
       setTimeout(() => source.activate(picked.target, picked.origin, picked.gesture));
     }
     if (source && adding) setTimeout(() => source.tapDay?.(adding));
+    if (opensDay) setTimeout(opensDay);
   }
 
   //---------------------------------------------------------------------------
@@ -489,6 +502,7 @@ export class DayPanel extends Shell.PopoverShell {
     if (this._closing) {
       this._picked = undefined;
       this._adding = undefined;
+      this._opensDay = undefined;
       this._closeNow();
     }
     this._closeStacked();
@@ -1000,6 +1014,15 @@ export class DayPanel extends Shell.PopoverShell {
     this._close();
   };
 
+  /** Open Day: the panel goes, and the day opens inside the card. */
+  private readonly _onOpenDay = (ev: MouseEvent): void => {
+    const day = this._params?.source.openDay?.();
+    if (this._closing || !day) return;
+    const keyboard = ev.detail === 0;
+    this._opensDay = () => day.run(keyboard);
+    this._close();
+  };
+
   private readonly _onRowClick = (ev: MouseEvent): void => {
     const hit = this._rowAt(ev);
     if (!hit) return;
@@ -1158,6 +1181,7 @@ export class DayPanel extends Shell.PopoverShell {
     const close = this._named(...CLOSE);
     const dayButton = params.source.dayButton?.();
     const page = this._pages[this._pages.length - 1];
+    const openDay = params.source.openDay?.();
     // Marked with the card's language, which may not be the page's; the add button around it is
     // named in Home Assistant's.
     const language = params.source.language?.() ?? params.language;
@@ -1266,6 +1290,16 @@ export class DayPanel extends Shell.PopoverShell {
           >
             ${params.source.rows()}
           </div>
+          ${
+            openDay
+              ? html`<button type="button" class="day-panel-open" @click=${this._onOpenDay}>
+                  <span lang=${language}>${openDay.name}</span
+                  ><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d=${mdiChevronRight}></path>
+                  </svg>
+                </button>`
+              : nothing
+          }
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
@@ -1395,32 +1429,37 @@ export class DayPanel extends Shell.PopoverShell {
       .day-panel-close:active {
         background-image: linear-gradient(var(--press-wash), var(--press-wash));
       }
-      /* The title's wash fades as the card's do, and in forced colors the title and Close outline
-         their hover and press as the card's controls do (HOVER MOTION in the card's stylesheet,
+      /* The title's and Open Day's washes fade as the card's do, and in forced colors they and Close
+         outline their hover and press as the card's controls do (HOVER MOTION in the card's stylesheet,
          backlog item 732). Close's step is a gradient, which cannot fade. */
-      .day-panel-add {
+      .day-panel-add,
+      .day-panel-open {
         transition-property: background-color, box-shadow;
         transition-duration: var(--calendar-card-motion-out, 15ms);
         transition-timing-function: linear;
       }
       @media (hover: hover) {
-        .day-panel-add:hover {
+        .day-panel-add:hover,
+        .day-panel-open:hover {
           transition-duration: var(--calendar-card-motion-in, 15ms);
         }
       }
-      .day-panel-add:active {
+      .day-panel-add:active,
+      .day-panel-open:active {
         transition-duration: var(--calendar-card-motion-press, 15ms);
       }
       @media (forced-colors: active) {
         @media (hover: hover) {
           .day-panel-add:hover:not(:focus-visible),
-          .day-panel-close:hover:not(:focus-visible) {
+          .day-panel-close:hover:not(:focus-visible),
+          .day-panel-open:hover:not(:focus-visible) {
             outline: 1px dashed Highlight;
             outline-offset: -1px;
           }
         }
         .day-panel-add:active:not(:focus-visible),
-        .day-panel-close:active:not(:focus-visible) {
+        .day-panel-close:active:not(:focus-visible),
+        .day-panel-open:active:not(:focus-visible) {
           outline: 3px double Highlight;
           outline-offset: -3px;
         }
@@ -1441,6 +1480,41 @@ export class DayPanel extends Shell.PopoverShell {
       }
       .day-panel-rows .month-day-table {
         margin: 0;
+      }
+      /* The way on to the day, last in the panel, under a rule that stays put as the rows scroll. */
+      .day-panel-open {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 2px;
+        min-height: 44px;
+        margin: 0 -6px -8px;
+        padding: 0 6px;
+        border: 0;
+        border-top: 1px solid var(--divider-color);
+        background: none;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        color: ${DAY_LINK_INK};
+        text-align: start;
+        cursor: pointer;
+      }
+      .day-panel-open svg {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
+      }
+      .day-panel-open:dir(rtl) svg {
+        transform: scaleX(-1);
+      }
+      @media (hover: hover) {
+        .day-panel-open:hover {
+          background-color: ${EVENT_WASH_HOVER};
+        }
+      }
+      .day-panel-open:active {
+        background-color: ${EVENT_WASH_PRESSED};
       }
     `,
   ];

@@ -41,6 +41,7 @@
   "widerCard": "Necesita una tarjeta más ancha: {modes}",
   "modeNow": "Modo: {mode}",
   "openFullSize": "Abrir a tamaño completo",
+  "openDay": "Abrir el día",
   "moreEvents": "+{count} más",
   "eventCount": "{count} eventos",
   "eventCountOne": "{count} evento",

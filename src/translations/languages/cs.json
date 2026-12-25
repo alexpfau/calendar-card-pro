@@ -41,6 +41,7 @@
   "widerCard": "Potřebuje širší kartu: {modes}",
   "modeNow": "Režim: {mode}",
   "openFullSize": "Otevřít v plné velikosti",
+  "openDay": "Otevřít den",
   "moreEvents": "+{count} navíc",
   "eventCount": "Události: {count}",
   "eventCountOne": "{count} událost",

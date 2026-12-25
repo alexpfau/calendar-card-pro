@@ -49,6 +49,7 @@
   "widerCard": "Braucht eine breitere Karte: {modes}",
   "modeNow": "Modus: {mode}",
   "openFullSize": "In voller Größe öffnen",
+  "openDay": "Tag öffnen",
   "moreEvents": "+{count} mehr",
   "eventCount": "{count} Termine",
   "eventCountOne": "{count} Termin",

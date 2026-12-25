@@ -41,6 +41,7 @@
   "widerCard": "더 넓은 카드 필요: {modes}",
   "modeNow": "모드: {mode}",
   "openFullSize": "크게 열기",
+  "openDay": "이 날 열기",
   "moreEvents": "+{count}개 더",
   "eventCount": "일정 {count}개",
   "eventCountOne": "일정 {count}개",

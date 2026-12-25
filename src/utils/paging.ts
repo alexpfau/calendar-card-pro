@@ -586,6 +586,101 @@ function standaloneMonth(written: string, day: Date, language: string): string {
   return written;
 }
 
+/** The punctuation that closes a weekday in a date, as in "Thursday,". */
+const WEEKDAY_END = /^\p{P}+/u;
+
+/**
+ * Name a day as the toolbar's heading does while the card shows that day alone (backlog item 772):
+ * "**Thursday,** December 10", or in the short form "**Thu,** Dec 10", in the order and the words
+ * the card's language gives a date. The weekday is the run set heavy, as the month is in a month's
+ * heading, with the punctuation that closes it. The year stands in it only where it is not this
+ * one, as in the range beside it (`rangeLabel`).
+ *
+ * @param date - The day
+ * @param language - Card language
+ * @param form - Its weekday and month in full or short
+ * @param now - The current moment, whose year is left out
+ * @returns The heading, in runs
+ */
+export function dayHeadingParts(
+  date: Date,
+  language: string,
+  form: MonthForm,
+  now: Date,
+): MonthHeadingText {
+  const withYear = Zone.year(date) !== Zone.year(now);
+  const format = cachedFormat(`${language}|day-heading|${form}|${withYear}`, language, {
+    weekday: form,
+    month: form,
+    day: 'numeric',
+    ...(withYear && { year: 'numeric' }),
+  });
+  const runs: MonthHeadingPart[] = [];
+  const push = (text: string, month: boolean) => {
+    const last = runs[runs.length - 1];
+    if (!text) return;
+    if (last && last.month === month) last.text += text;
+    else runs.push({ text, month });
+  };
+  const parts = format.formatToParts(utcCalendarDay(date));
+  parts.forEach(({ type, value }, index) => {
+    const end = parts[index - 1]?.type === 'weekday' ? (WEEKDAY_END.exec(value)?.[0] ?? '') : '';
+    push(end, true);
+    push(value.slice(end.length), type === 'weekday');
+  });
+  const first = runs[0];
+  if (first) {
+    const locale = format.resolvedOptions().locale;
+    first.text = first.text.charAt(0).toLocaleUpperCase(locale) + first.text.slice(1);
+  }
+  return runs;
+}
+
+const dayHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();
+
+/**
+ * A day's headings about as wide as any the card's language has, for the toolbar to measure
+ * whether every day fits in full (`calendar-card-pro.ts` › `_syncMonthFit`), so paging from one day
+ * to the next never moves between the two forms. Every weekday in the month with the longest name,
+ * and every month on the weekday with the longest: the browser picks the widest of them.
+ *
+ * @param language - Card language
+ * @param form - Their weekdays and months in full or short
+ * @param now - The current moment
+ * @returns The headings, in that form
+ */
+export function dayHeadings(
+  language: string,
+  form: MonthForm,
+  now: Date,
+): ReadonlyArray<MonthHeadingText> {
+  const key = `${language}|${form}|${Zone.year(now)}`;
+  let headings = dayHeadingSets.get(key);
+  if (!headings) {
+    const year = Zone.year(now);
+    const heading = (date: Date) => dayHeadingParts(date, language, form, now);
+    const longest = (dates: Date[]) =>
+      dates.reduce((best, date) =>
+        monthHeadingText(heading(date)).length > monthHeadingText(heading(best)).length
+          ? date
+          : best,
+      );
+    const month = longest(Array.from({ length: 12 }, (_, index) => Zone.at(year, index, 20)));
+    const week = Array.from({ length: 7 }, (_, index) =>
+      Zone.at(year, Zone.month(month), 20 + index),
+    );
+    const weekday = longest(week);
+    const months = Array.from({ length: 12 }, (_, index) => {
+      const first = Zone.at(year, index, 20);
+      const ahead = (Zone.day(weekday) - Zone.day(first) + 7) % 7;
+      return Zone.at(year, index, 20 + ahead);
+    });
+    headings = [...week, ...months].map(heading);
+    dayHeadingSets.set(key, headings);
+  }
+  return headings;
+}
+
 /** The letters that open a literal, which after a month written as a number are its unit: 月. */
 const MONTH_UNIT = /^\p{L}+/u;
 

@@ -36,8 +36,9 @@ export type HeadPin = 'all' | 'head' | 'none';
  * share; past it the head stays alone while it fits, and the band scrolls under it with the
  * hours. A layout with no band passes `0` for it. Past that nothing stays: a card under a
  * `card_height` can be shorter than its own head, and a pinned head would then cover the whole
- * area and leave nothing to scroll through. An area or a head not yet laid out, at zero, pins
- * nothing.
+ * area and leave nothing to scroll through. An area not yet laid out, or a head without a band, at
+ * zero, pins nothing; a band pins without a head, as an opened day's does, whose date is the
+ * card's heading (backlog item 772).
  *
  * An area that does not scroll is left unpinned although pinning would move nothing: Chrome
  * rasterizes a scroller holding a sticky box apart from the rest, which shifts the anti-aliasing
@@ -57,8 +58,8 @@ export function headPin(
   areaPx: number,
   contentPx: number,
 ): HeadPin {
-  if (headPx <= 0 || areaPx <= 0 || contentPx <= areaPx) return 'none';
+  if (headPx + bandPx <= 0 || areaPx <= 0 || contentPx <= areaPx) return 'none';
   const room = areaPx * HEAD_MAX_SHARE;
   if (headPx + bandPx <= room) return 'all';
-  return bandPx > 0 && headPx <= room ? 'head' : 'none';
+  return bandPx > 0 && headPx > 0 && headPx <= room ? 'head' : 'none';
 }

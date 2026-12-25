@@ -329,6 +329,8 @@ does a change to the card's configuration.
   wider card is left out of the menu, whose last line names it; a pick waits until there is room.
 - **Your place comes along.** Day opens the day in view, today where the card is at home, and the
   menu names it before you press.
+- **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes have room.
+  Turning it on or off there counts for all of Grid.
 - **On a narrow card** the date shortens before the button does. Where no word fits, the button shows
   a pictogram of the mode.
 - **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's

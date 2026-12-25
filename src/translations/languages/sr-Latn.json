@@ -41,6 +41,7 @@
   "widerCard": "Potrebna je šira kartica: {modes}",
   "modeNow": "Režim: {mode}",
   "openFullSize": "Otvori u punoj veličini",
+  "openDay": "Otvori dan",
   "moreEvents": "Još +{count}",
   "eventCount": "{count} događaja",
   "eventCountOne": "{count} događaj",
