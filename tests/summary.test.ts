@@ -1023,25 +1023,25 @@ describe('today’s overdue mark', () => {
     expect(drawn(card, 9)).toEqual(['B 14:00 Dentist', 'A 19:00 Book club', '3 overdue3']);
   });
 
-  it('ends the first line where no "+N" is drawn, and is measured once', async () => {
+  it('ends the last line where no "+N" is drawn, after the day’s last event, and is measured once', async () => {
     layout.line = 250;
-    const card = await mount(
-      { agenda: { mode: 'summary', summary: { lines: 2 } } },
-      EVENING,
-      overdue(3),
-    );
-    const below = () => all(card, '[data-below]').map(words);
+    const lines = (count: number) => ({ agenda: { mode: 'summary', summary: { lines: count } } });
+    const card = await mount(lines(2), EVENING, overdue(3));
     expect(drawn(card, 9)).toEqual(['B 14:00 Dentist', 'A 19:00 Book club', '3 overdue3']);
-    expect(below()).toEqual(['A 19:00 Book club']);
-    // 250 less half a pixel, the snippet, the gap and the mark.
-    const [first] = lineOf(card, 9).querySelectorAll<HTMLElement>('.summary-snippet');
-    expect(Number.parseFloat(first.style.marginInlineEnd)).toBeCloseTo(249.5 - 136 - 12 - 36);
+    const marginsOf = (of: Card) =>
+      [...lineOf(of, 9).querySelectorAll<HTMLElement>('.summary-snippet')].map(
+        ({ style }) => Number.parseFloat(style.marginInlineEnd) || 0,
+      );
+    // The first line is filled up behind its event, 250 less half a pixel and the event's 136.
+    expect(marginsOf(card)).toEqual([113.5, 0]);
     vi.mocked(SummaryFit.planDay).mockClear();
     card.requestUpdate();
     await settle([card]);
     expect(SummaryFit.planDay).not.toHaveBeenCalled();
-    await resize(card, 400);
-    expect(below()).toEqual([]);
+    // On as many lines as it takes, one without room behind its event, 152 wide, is filled as well.
+    const free = await mount(lines(0), EVENING, overdue(3));
+    await resize(free, 190);
+    expect(marginsOf(free)).toEqual([53.5, 37.5]);
   });
 
   it('follows what says that the day is over, which begins the line', async () => {
@@ -1062,6 +1062,21 @@ describe('today’s overdue mark', () => {
     expect(mark(card).style.insetInlineEnd).toBe('');
     await resize(card, 400);
     expect(mark(card).hasAttribute('data-on-line')).toBe(false);
+  });
+
+  it('keeps the date’s row as tall as what stands beside the date', async () => {
+    layout.line = 110;
+    const card = await mount({ event_font_size: '44px' }, EVENING, overdue(3));
+    const css = [...card.shadowRoot.adoptedStyleSheets]
+      .flatMap((sheet: CSSStyleSheet) => [...sheet.cssRules])
+      .map(({ cssText }) => cssText.replace(/\s+/g, ' '));
+    const rule = (selector: string) => css.find((text) => text.startsWith(`${selector} {`)) ?? '';
+    const today = '.summary-day[data-stacked]:has(.todo-entry-date)';
+    // Both are out of the flow, so a strut of their height stands in the row, and the items below it.
+    expect(rule(`${today} tr::before`)).toMatch(
+      /float: left;.*block-size: calc\(2px \+ max\(24px, 1\.8em\)\)/,
+    );
+    expect(rule(`${today} .summary-cell`)).toContain('clear: both');
   });
 
   it('opens the overdue to-dos, not the day', async () => {

@@ -108,24 +108,31 @@ describe('a day on its lines', () => {
     // Beside the mark two don't fit at their least, so one goes and "+N" comes.
     ['the mark in a snippet’s place', [snippet(90), snippet(90)], { line: 240 }, ['0 +']],
     ['the mark and "+N"', [snippet(200), snippet(200)], { line: 240 }, ['0=120 +']],
-    // Without "+N" it ends the first line, and the second one is whole.
-    ['the first of two lines', [snippet(230), snippet(260)], { lines: 2 }, ['0=220', '1']],
-    // With "+N" it ends the last one.
+    // It ends the last line, and the first one keeps its whole room.
+    ['the last of two lines', [snippet(260), snippet(230)], { lines: 2 }, ['0', '1=220']],
     [
       'the last of two lines, with "+N"',
       [snippet(100, 150), snippet(100, 150), snippet(100, 150)],
       { lines: 2 },
       ['0', '1=70 +'],
     ],
-    ['as many lines as it takes', [snippet(230), snippet(260)], { lines: 0 }, ['0=220', '1']],
-    [
-      'a mark on the line of "+N" of its own',
-      [snippet(260), snippet(20, 250)],
-      { lines: 3, beyond: true },
-      ['0', '1', '+'],
-    ],
+    ['a line of its own with "+N"', [snippet(20, 250)], { lines: 2, beyond: true }, ['0', '+']],
   ])('gives the mark its place: %s', (_name, sizes, over, lines) => {
     expect(drawn(sizes, { mark: 30, ...over })).toEqual(lines);
+  });
+
+  it('gives the mark a line of its own where the last one is full and the day may take another', () => {
+    const alone = (sizes: ReadonlyArray<SnippetSize>, lines: number) =>
+      planDay(sizes, room({ mark: 30, lines })).moreAlone;
+    expect(alone([snippet(20, 250)], 2)).toBe(true);
+    expect(alone([snippet(20, 230)], 2)).toBe(false);
+    // As many lines as it takes: nothing is cut for it.
+    expect(planDay([snippet(100), snippet(250)], room({ mark: 30, lines: 0 }))).toEqual({
+      rows: [[{ item: 0 }], [{ item: 1 }]],
+      moreAlone: true,
+      tight: false,
+    });
+    expect(alone([snippet(250), snippet(100)], 0)).toBe(false);
   });
 
   it('says where a snippet has no room for its least, and never cuts a title below that', () => {

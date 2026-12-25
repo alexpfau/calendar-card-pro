@@ -51,8 +51,8 @@ export interface DayRoom {
   readonly moreApart: boolean;
   /**
    * What marks the day, its overdue to-dos' count, 0 without one or where it stands outside the
-   * lines. It stands before "+N", or ends the first line where no "+N" is on them, and is never cut
-   * or left out: the snippets give way to it.
+   * lines. It ends the last line, before "+N" where that is drawn, and is never cut or left out: the
+   * snippets give way to it.
    */
   readonly mark: number;
   /**
@@ -77,7 +77,7 @@ export interface PlacedSnippet {
 export interface DayPlan {
   /** What each line holds; none where not even one snippet fits. */
   readonly rows: ReadonlyArray<ReadonlyArray<PlacedSnippet>>;
-  /** Whether "+N" needs a line of its own after them. */
+  /** Whether "+N" or the day's mark needs a line of its own after them. */
   readonly moreAlone: boolean;
   /** Whether a snippet had no room for its floor, so the day is better laid with less in each. */
   readonly tight: boolean;
@@ -200,16 +200,11 @@ function layRun(
       const last = end === items.length;
       if (!last && line + 1 >= room.lines) continue;
       const stretch = items.slice(start, end);
-      const ends = counts
-        ? last
-          ? room.gap + room.more + markEnd(room)
-          : 0
-        : line === 0
-          ? markEnd(room)
-          : 0;
+      const ends = last ? (counts ? room.gap + room.more : 0) + markEnd(room) : 0;
       let laid = layLine(sizes, stretch, room, ends, leftover);
-      // Where "+N" can't share the last line, it may take one of its own within the limit.
-      const moreAlone = !laid && last && counts && line + 1 < room.lines;
+      // Where "+N" or the mark can't share the last line, they may take one of their own within the
+      // limit.
+      const moreAlone = !laid && ends > 0 && line + 1 < room.lines;
       if (moreAlone) laid = layLine(sizes, stretch, room, 0, leftover);
       if (!laid) continue;
       const rest = last ? { rows: [], cuts: 0, lost: 0, moreAlone } : from(end, line + 1);
@@ -257,22 +252,22 @@ function layAll(sizes: ReadonlyArray<SnippetSize>, room: DayRoom): DayPlan {
   const rows: PlacedSnippet[][] = [];
   let used = 0;
   let tight = false;
-  let line = room.line - markEnd(room);
   sizes.forEach(({ fixed, title, em }, item) => {
     const width = fixed + title;
     const row = rows[rows.length - 1];
-    if (row && used + room.gap + width <= line + SLACK) {
+    if (row && used + room.gap + width <= room.line + SLACK) {
       row.push({ item });
       used += room.gap + width;
       return;
     }
-    if (row) line = room.line;
     const least = Math.min(title, TITLE_ALONE_EM * em);
-    tight ||= fixed + least > line + SLACK;
-    rows.push([width <= line + SLACK ? { item } : { item, title: Math.max(least, line - fixed) }]);
-    used = Math.min(width, line);
+    tight ||= fixed + least > room.line + SLACK;
+    rows.push([
+      width <= room.line + SLACK ? { item } : { item, title: Math.max(least, room.line - fixed) },
+    ]);
+    used = Math.min(width, room.line);
   });
-  return { rows, moreAlone: false, tight };
+  return { rows, moreAlone: used + markEnd(room) > room.line + SLACK, tight };
 }
 
 /**

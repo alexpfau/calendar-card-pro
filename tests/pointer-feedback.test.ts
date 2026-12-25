@@ -228,7 +228,6 @@ describe('the rewrite', () => {
       'data-at',
       // A Summary's line that gives up its trips' days or its times for a title (backlog item 769).
       'data-bare',
-      'data-below',
       'data-block-key',
       'data-can-add',
       // How many avatars overlap in a list avatar's place, for a wrapped title's indent (849).
