@@ -312,6 +312,9 @@
  * fingerprint changes. A card without a toolbar takes the fingerprint alone, and none asks for
  * another day of events. `reconfigured-from-a-list` is merged: its old record, with what the card
  * that had lists changed in between the two trees.
+ *
+ * The marks of a date that opens its day then stood clear of the weather and of the header's top edge:
+ * the stylesheet's fingerprint alone moves.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
