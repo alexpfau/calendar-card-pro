@@ -43,20 +43,24 @@ interface NotedCard {
 /** A dashboard in the note: its address, the cards' type, and the cards in order. */
 type NotedDashboard = readonly [path: string, type: string, cards: ReadonlyArray<NotedCard>];
 
-/** A word an option may take, an entity id, a small number, a size, or a text reduced before. */
+/** The options that hold a person's own text: names, labels, titles, patterns, pictures. */
+const OWN_TEXT =
+  /^(?:name|title|label|avatar|lane|words|remove_location_country|.*(?:_text|_with|_pattern|cklist|owlist))$/;
+
+/** What any other option may say as it stands: a word, an entity id, a small number or a size. */
 const PLAIN =
-  /^(?:[a-z][a-z_-]*|custom:[a-z-]+|(?:calendar|todo)\.\S+|[a-z_]+\.[a-z0-9_]+|\d{0,2}|\d{0,3}(?:\.\d+)?(?:[a-z]{1,3}|%)|~\w+)$/;
+  /^(?:[a-z][a-z_-]*|custom:[a-z-]+|[a-z_]+\.[a-z0-9_]+|\d{0,2}|\d{0,3}(?:\.\d+)?(?:[a-z]{1,3}|%))$/;
 
 /**
  * A configuration, or a part of one, without what could be a secret. An action keeps its kind
  * alone and conditions go altogether, since either may hold a code, and a fingerprint of a code is
- * soon guessed. Any other text but a plain one becomes a fingerprint, whether it is a name, a
- * pattern, a template or an address with a token in it, and still tells two cards apart. A profile
- * gets the id its name gave it, by which choices about it are kept.
+ * soon guessed. A person's own text becomes a fingerprint whatever it says, as does any other but a
+ * plain one, such as a template: it still tells two cards apart. A profile gets the id its name
+ * gave it, by which choices about it are kept.
  *
  * @param value - The configuration or the part
  * @param key - The option it stands under
- * @returns The same, reduced; reducing it again changes nothing
+ * @returns The same, reduced
  */
 export function reduced(value: unknown, key = ''): unknown {
   if (Array.isArray(value)) {
@@ -75,12 +79,13 @@ export function reduced(value: unknown, key = ''): unknown {
       Object.entries(value)
         .filter(([name]) => name !== 'visibility')
         .map(([name, member]) => [
-          /^~?\w+$/.test(name) ? name : fingerprint(name),
+          /^\w+$/.test(name) ? name : fingerprint(name),
           reduced(member, name),
         ]),
     );
   }
-  return typeof value !== 'string' || PLAIN.test(value.trim()) ? value : fingerprint(value);
+  if (typeof value !== 'string' || (PLAIN.test(value) && !OWN_TEXT.test(key))) return value;
+  return fingerprint(value);
 }
 
 const fingerprint = (text: string) => `~${configFingerprint(text)}`;
@@ -95,20 +100,75 @@ function noted(written: Readonly<Record<string, unknown>>): NotedCard {
   };
 }
 
-/** The dashboards in the note's text, none where nothing can be made of it. */
-function dashboardsIn(text: string | null): NotedDashboard[] {
+const isNoted = (one: unknown): one is NotedDashboard =>
+  Array.isArray(one) &&
+  typeof one[0] === 'string' &&
+  typeof one[1] === 'string' &&
+  Array.isArray(one[2]) &&
+  one[2].every(isConfigBlock);
+
+/**
+ * The dashboards in the note's text, none where nothing can be made of it, or undefined where a
+ * newer version wrote it, which is left alone.
+ */
+function dashboardsIn(text: string | null): NotedDashboard[] | undefined {
+  let note: unknown;
   try {
-    const note: unknown = JSON.parse(text ?? 'null');
-    return isConfigBlock(note) && note.version === VERSION && Array.isArray(note.dashboards)
-      ? note.dashboards.filter((one): one is NotedDashboard => Array.isArray(one))
-      : [];
+    note = JSON.parse(text ?? 'null');
   } catch {
-    return [];
+    // Nothing anyone could read.
   }
+  if (!isConfigBlock(note)) return [];
+  if (Number(note.version) > VERSION) return undefined;
+  return note.version === VERSION && Array.isArray(note.dashboards)
+    ? note.dashboards.filter(isNoted)
+    : [];
 }
 
-/** What the page noted last, since every card on a dashboard asks. */
-let latest: unknown;
+const textOf = (dashboards: ReadonlyArray<NotedDashboard>) =>
+  JSON.stringify({ version: VERSION, dashboards });
+
+/**
+ * A dashboard as it goes into the note.
+ *
+ * @returns It alone in a list, an empty one where it is too long by itself, or undefined where it
+ *   is not to be noted
+ */
+function noteOf(views: unknown, path: string, type: string): NotedDashboard[] | undefined {
+  const cards: Array<Record<string, unknown>> = [];
+  const walked = new WeakSet<object>();
+  const collect = (value: unknown): void => {
+    if (isConfigBlock(value) && value.type === type) cards.push(value);
+    else if (typeof value === 'object' && value !== null && !walked.has(value)) {
+      walked.add(value);
+      Object.values(value).forEach(collect);
+    }
+  };
+  collect(views);
+  if (
+    cards.length === 0 ||
+    cards.some(({ config_version }) => Number(config_version) > PROFILES_CONFIG_VERSION)
+  ) {
+    return undefined;
+  }
+  const made: NotedCard[] = [];
+  let length = textOf([[path, type, made]]).length;
+  for (const card of cards) {
+    const one = noted(card);
+    length += JSON.stringify(one).length + 1;
+    if (length > MAX_NOTE_LENGTH) return [];
+    made.push(one);
+  }
+  return [[path, type, made]];
+}
+
+/**
+ * The dashboard this page looked at last, since every card on it asks: what of it goes into the
+ * note, and the note's text once it stood there.
+ */
+let latest:
+  | { readonly config: unknown; readonly own?: ReadonlyArray<NotedDashboard>; text?: string }
+  | undefined;
 
 /** What Home Assistant hands every view of a dashboard, found from a card on it. */
 function lovelaceAround(card: Element): Record<string, unknown> | undefined {
@@ -136,38 +196,24 @@ export function noteDashboard(card: Element): void {
     const lovelace = lovelaceAround(card);
     if (!lovelace || lovelace.editMode !== false) return;
     const { config, urlPath } = lovelace;
-    if (!isConfigBlock(config) || config === latest) return;
-    latest = config;
-
-    const type = `custom:${card.localName}`;
-    const cards: Array<Record<string, unknown>> = [];
-    const collect = (value: unknown): void => {
-      if (isConfigBlock(value) && value.type === type) cards.push(value);
-      else if (typeof value === 'object' && value !== null) Object.values(value).forEach(collect);
-    };
-    collect(config.views);
-    if (
-      cards.length === 0 ||
-      cards.some(({ config_version }) => Number(config_version) > PROFILES_CONFIG_VERSION)
-    ) {
-      return;
-    }
-
+    if (!isConfigBlock(config)) return;
     // The default dashboard has no address.
     const path = typeof urlPath === 'string' ? urlPath : '';
+    const type = `custom:${card.localName}`;
+    if (latest?.config !== config) latest = { config, own: noteOf(config.views, path, type) };
+    if (!latest.own) return;
     const text = localStorage.getItem(DASHBOARD_NOTE_KEY);
-    const others = dashboardsIn(text).filter((one) => one[0] !== path || one[1] !== type);
-    const write = (dashboards: ReadonlyArray<NotedDashboard>) =>
-      JSON.stringify({ version: VERSION, dashboards });
-    let room = MAX_NOTE_LENGTH - write([]).length;
-    const dashboards = [[path, type, cards.map(noted)] as const, ...others].filter((one, at) => {
-      const left = room - JSON.stringify(one).length - 1;
-      // One too long by itself takes no other with it.
-      if (left >= 0 || at > 0) room = left;
-      return left >= 0;
-    });
-    const next = write(dashboards);
+    if (text !== null && text === latest.text) return;
+    const before = dashboardsIn(text);
+    if (!before) return;
+    let room = MAX_NOTE_LENGTH - textOf(latest.own).length;
+    const others = before.filter(
+      (one) =>
+        (one[0] !== path || one[1] !== type) && (room -= JSON.stringify(one).length + 1) >= 0,
+    );
+    const next = textOf([...latest.own, ...others]);
     if (next !== text) localStorage.setItem(DASHBOARD_NOTE_KEY, next);
+    latest.text = next;
   } catch {
     // Full or refused: the note stays as it was, if there is one, and nothing else changes.
   }

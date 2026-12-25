@@ -119,19 +119,22 @@ for a version that can read it. This one reads it only to see whether it would w
   and lists became (`MigrationReceipt.successors`).
 - **What it leaves out.** `reduced` keeps an action's kind and nothing it carries, and no
   visibility condition, since either may hold a code, and a fingerprint of a short code is soon
-  guessed. Any other text becomes a fingerprint, names, titles, patterns, templates and image
-  addresses among them, but for ids, plain lowercase words and sizes. Numbers and switches stay.
-  The keys are fingerprints of whole configurations, actions included, as they are in the device
-  choice's own store.
+  guessed. The options that hold a person's own text (`OWN_TEXT`: names, titles, labels, patterns
+  and pictures) are always fingerprints; a profile's id stays, though its name may have given it.
+  Any other text stays only where it is a plain lowercase word, an entity id or a size, and numbers
+  and switches stay. The keys are fingerprints of whole configurations, actions included, as they
+  are in the device choice's own store.
 - **When.** `_syncNote` arms a timer once the card has drawn (`NOTE_DELAY`), and again when Home
   Assistant configures the card anew, when editing ends, and at the card's next update after
   anything else on the dashboard changed; a card that leaves the page clears it. The first card on
   a dashboard notes all of them.
 - **When not.** A preview, a dashboard being edited, a card at full size, a dashboard whose
   configuration holds no card of this type, as with those a strategy or a template makes, and one
-  on which a newer version saved a card, whose note stays as it was. Nothing is logged where the
-  storage is full or refused.
-- **Size.** Past `MAX_NOTE_LENGTH`, the dashboards not opened for longest go.
+  on which a newer version saved a card, whose note stays as it was. A note a newer version wrote
+  is never touched. Nothing is logged where the storage is full or refused, and the next card to
+  ask tries again.
+- **Size.** Past `MAX_NOTE_LENGTH`, the dashboards not opened for longest go; one too long by
+  itself is left out.
 
 ### Event Cache
 

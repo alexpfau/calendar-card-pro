@@ -120,8 +120,8 @@ choices made on its toolbar and how the cards on a dashboard are set up:
   a dashboard is drawn. It only prepares a later upgrade of the card and changes nothing you see.
   It holds the ids of your calendars, to-do lists and profiles, and settings such as the layout.
   What a button or a tap does is left out except for its kind, such as `navigate`, and so is who
-  sees what. Any other text that is more than a plain word, such as a name, a title, a pattern, a
-  template or an image's address, is stored as a short fingerprint in its place.
+  sees what. Names, titles, labels, patterns, templates and image
+  addresses are stored as short fingerprints in their place.
 
 ### How Search Loads
 

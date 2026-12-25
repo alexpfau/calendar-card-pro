@@ -87,13 +87,15 @@ afterEach(() => {
 describe('when a dashboard is noted', () => {
   it('two seconds after the first draw, once for all its cards', async () => {
     const get = vi.spyOn(localStorage, 'getItem');
-    const asked = () => get.mock.calls.filter(([key]) => key === DASHBOARD_NOTE_KEY).length;
+    const set = vi.spyOn(localStorage, 'setItem');
+    const calls = (one: typeof get | typeof set) =>
+      one.mock.calls.filter(([key]) => key === DASHBOARD_NOTE_KEY).length;
     const other = { ...CARD, title: 'Kitchen' };
     await open([CARD, other]);
     await vi.advanceTimersByTimeAsync(1900);
-    expect(asked()).toBe(0);
+    expect(calls(get)).toBe(0);
     await settle();
-    expect(asked()).toBe(1);
+    expect(calls(set)).toBe(1);
     expect(note()).toEqual([
       ['home', TYPE, [expect.objectContaining({ config: reduced(CARD) }), expect.anything()]],
     ]);
@@ -184,6 +186,51 @@ describe('when a dashboard is noted', () => {
   });
 });
 
+describe('what stood there before', () => {
+  const put = (value: unknown) => localStorage.setItem(DASHBOARD_NOTE_KEY, JSON.stringify(value));
+
+  it('stays as it is where a newer version wrote it', async () => {
+    put({ version: 2, dashboards: { home: 'another shape' } });
+    const before = text();
+    await open([CARD]);
+    await settle();
+    expect(text()).toBe(before);
+  });
+
+  it('goes where nobody could read it, and only that', async () => {
+    const good = ['attic', TYPE, [{ key: '1', config: {} }]];
+    put({ version: 1, dashboards: [[null], ['two', TYPE, 'cards'], ['six', TYPE, [null]], good] });
+    await open([CARD]);
+    await settle();
+    expect(paths()).toEqual(['home', 'attic']);
+    localStorage.setItem(DASHBOARD_NOTE_KEY, '{"version":');
+    await open([structuredClone(CARD)]);
+    await settle();
+    expect(paths()).toEqual(['home']);
+  });
+
+  it('is written again after it was refused, and after someone erased it', async () => {
+    const set = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('no', 'QuotaExceededError');
+    });
+    const [card] = await open([CARD]);
+    const place = card.parentNode as ShadowRoot;
+    const again = async () => {
+      card.remove();
+      place.append(card);
+      await settle();
+    };
+    await settle();
+    set.mockRestore();
+    expect(text()).toBeNull();
+    await again();
+    expect(paths()).toEqual(['home']);
+    localStorage.removeItem(DASHBOARD_NOTE_KEY);
+    await again();
+    expect(paths()).toEqual(['home']);
+  });
+});
+
 describe('a storage that takes nothing', () => {
   const refuse = () => {
     throw new DOMException('no', 'QuotaExceededError');
@@ -244,8 +291,10 @@ describe('what stands in it', () => {
         },
         {
           id: 'anna_2',
-          avatar: '/api/image/serve/1f/512x512?authSig=ey',
-          calendars: ['calendar.a'],
+          name: 'alice',
+          avatar: 'calendar.jpg?token=s3cret',
+          calendars: ['calendar.a', 'calendar.a?token=s3cret'],
+          rules: [{ words: 'therapy', match: 'start', label: ['private'] }],
         },
       ],
       card_mod: { style: { 'a[href*="key=k3y"]': 'ha-card { color: red }' } },
@@ -267,12 +316,17 @@ describe('what stands in it', () => {
           name: fingerprint,
           calendars: [{ entity: 'calendar.b', lane: fingerprint }],
         },
-        { id: 'anna_2', avatar: fingerprint, calendars: ['calendar.a'] },
+        {
+          id: 'anna_2',
+          name: fingerprint,
+          avatar: fingerprint,
+          calendars: ['calendar.a', fingerprint],
+          rules: [{ words: fingerprint, match: 'start', label: [fingerprint] }],
+        },
       ],
       card_mod: { style: expect.anything() },
     });
     expect(Object.entries(kept.card_mod.style)).toEqual([[fingerprint, fingerprint]]);
-    expect(reduced(kept)).toEqual(kept);
     expect((reduced({ title: 'Hall' }) as Config).title).not.toBe(kept.title);
   });
 
@@ -290,6 +344,30 @@ describe('what stands in it', () => {
     const [{ config, was }] = note()[0][2];
     expect(config).toMatchObject({ config_version: 7, profiles: [{ id: 'anna' }] });
     expect(was).toEqual([expect.any(String), { 'calendar.anna': ['profile:anna'] }]);
+  });
+
+  it('finds the cards of a dashboard that holds itself', async () => {
+    const loop: Config = { type: 'vertical-stack', cards: [CARD] };
+    loop.parent = loop;
+    await open([CARD], { noted: [loop] });
+    await settle();
+    expect(paths()).toEqual(['home']);
+  });
+
+  it('reads no more cards of a dashboard once it is too long', async () => {
+    let read = 0;
+    const long = Array.from({ length: 40 }, (_, at) => ({
+      type: TYPE,
+      config_version: 7,
+      get profiles() {
+        read = Math.max(read, at + 1);
+        return [{ id: 'anna', calendars: [`calendar.${'a'.repeat(20_000)}`] }];
+      },
+    }));
+    await open([CARD], { noted: long });
+    await settle();
+    expect(read).toBe(10);
+    expect(paths()).toEqual([]);
   });
 
   it('lets the dashboards not opened for longest go past its size', async () => {
