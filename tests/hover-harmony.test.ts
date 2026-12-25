@@ -219,10 +219,12 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .grid-day-header:has(> .column-day-header.day-add-button:hover) | wash',
       'card | .grid-more:hover | wash',
       'card | .grid-more:active | wash',
+      'card | button.grid-event-overflow-label:hover | wash',
+      'card | button.grid-event-overflow-label:active | wash',
       'card | .month-more:hover | wash',
       'card | .month-more:active | wash',
       // A wide month's day while a press on it does something (backlog item 772).
-      'card | :where(.month-container.month-opens) .month-day:hover | wash as an image',
+      'card | :where(.month-container[data-opens]) .month-day:hover | wash as an image',
       // A narrow month's day that is not the selected one: a gray tile in its number's box, the
       // shape of today's tile and the selected mark, not the accent (backlog item 752).
       'card | .month-narrow .month-day:not(.month-selected):hover .month-date > .day | linear-gradient( var(--calendar-card-day-mark-hover), var(--calendar-card-day-mark-hover) )',
@@ -929,7 +931,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       '.month-day-list-header.day-add-button:STATE',
       '.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):STATE::after',
       '.grid-day-header:has(> .column-day-header.day-add-button:STATE)',
-      ':where(.month-container.month-opens) .month-day:STATE',
+      ':where(.month-container[data-opens]) .month-day:STATE',
       '.cell:STATE',
     ];
     expect(hovered.filter((s) => !pressed.has(s) && !elsewhere.includes(s))).toEqual([]);

@@ -27,6 +27,10 @@
  * the parameters gained `twoDigitHours`, which its times now follow. The one fade (backlog item 765)
  * then put everything in the popover into one box, `.panel-body`, which scrolls inside its frame, and
  * changed nothing else in any record.
+ * A pressed day that opens inside the card (backlog item 772) then moved two openings: a date opens
+ * its day even where a day's tap adds, so List and Columns are pressed beside it, and their anchor is
+ * the pointer's place rather than a button's box. The narrow month's date, once an opening of its
+ * own, opens the day now and has no record.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
@@ -256,12 +260,6 @@ const CASES: ReadonlyArray<Case> = [
     config: { view: 'column', days_to_show: 3, ...ADD },
     width: 900,
     open: pressDaySpace,
-  },
-  {
-    name: 'day-list-header',
-    config: { view: 'month', ...ADD },
-    width: 375,
-    open: pressing('.month-day-list .day-add-button'),
   },
   { name: 'day-panel', config: { view: 'month', ...ADD }, width: 1200, open: fromDayPanel },
   {

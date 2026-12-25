@@ -727,19 +727,19 @@ export const monthStyles: CSSResult = css`
   /* A wide month's day while a press on it does something (backlog item 772): the whole of it, its
      number and its empty space alike. An image, as the press's below, which comes after it at the
      same weight and so shows over it. */
-  .month-container.month-opens .month-day {
+  .month-container[data-opens] .month-day {
     cursor: pointer;
   }
 
   @media (hover: hover) {
-    :where(.month-container.month-opens) .month-day:hover {
+    :where(.month-container[data-opens]) .month-day:hover {
       background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
     }
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
-      :where(.month-container.month-opens) .month-day:hover {
+      :where(.month-container[data-opens]) .month-day:hover {
         background-image: linear-gradient(
           ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX},
           ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX}
@@ -750,7 +750,7 @@ export const monthStyles: CSSResult = css`
 
   @media (forced-colors: active) {
     @media (hover: hover) {
-      :where(.month-container.month-opens) .month-day:hover:not(:focus-visible) {
+      :where(.month-container[data-opens]) .month-day:hover:not(:focus-visible) {
         outline: 1px dashed Highlight;
         outline-offset: -1px;
       }

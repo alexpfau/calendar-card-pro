@@ -865,6 +865,7 @@ function renderDay(
 
   return html`
     <div
+      aria-haspopup=${cell.press?.opens ? nothing : 'dialog'}
       class=${classMap({
         'month-day': true,
         today: isToday,
@@ -877,7 +878,6 @@ function renderDay(
       role="gridcell"
       tabindex=${cell.focused ? '0' : '-1'}
       aria-label=${monthCellName(date, cell.count, language, config) + (cell.todos ?? '')}
-      aria-haspopup=${cell.press?.opens ? nothing : 'dialog'}
       aria-owns=${cell.owns.length > 0 ? cell.owns.join(' ') : nothing}
       aria-current=${isToday ? 'date' : nothing}
       aria-selected=${cell.selected ? 'true' : nothing}
@@ -1713,8 +1713,9 @@ export function renderMonthGroupedEvents(
   // cells' sizes (`MONTH_FLOOR_PROPERTIES`), where no render binds them.
   return html`
     <div
-      class=${options.press ? 'month-container month-opens' : 'month-container'}
+      class="month-container"
       role="grid"
+      ?data-opens=${options.press !== undefined}
       lang=${language}
       aria-label=${page.name}
       style=${styleMap({ ...monthTintProperties(config), ...cellStyle(config), ...page.style })}
