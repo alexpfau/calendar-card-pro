@@ -144,7 +144,7 @@ describe('a day on its lines', () => {
     expect(drawn(two, { line: 290, last: [1] })).toEqual(['0 1=80']);
     // Two of a day keep a line each, though a third would have one if they shared.
     const three = [snippet(100), snippet(100), snippet(190)];
-    expect(drawn(three, { line: 250, lines: 2, last: [2] })).toEqual(['0', '1 +']);
+    expect(drawn(three, { line: 245, lines: 2, last: [2] })).toEqual(['0', '1 +']);
     // With the focus it is one of the day's own.
     const held = { line: 290, last: [1], keep: [1] };
     expect(drawn([snippet(120), snippet(200)], held)).toEqual(['0=100 1=100']);
