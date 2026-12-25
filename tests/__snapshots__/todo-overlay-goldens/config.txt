@@ -16,7 +16,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -42,7 +43,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ]
   },
   "days_to_show": 7,
@@ -69,7 +71,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -96,7 +99,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -125,7 +129,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -156,7 +161,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -186,7 +192,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -211,7 +218,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -239,7 +247,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -268,7 +277,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -297,7 +307,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "todos": true,
     "overlay": false
@@ -324,7 +335,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -350,7 +362,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },
@@ -372,7 +385,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "navigation": true,
     "view_switcher": true,
@@ -430,7 +444,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "navigation": true,
     "view_switcher": true,
@@ -462,7 +477,8 @@ opens in: grid
       "list",
       "column",
       "grid",
-      "month"
+      "month",
+      "year"
     ],
     "overlay": false
   },

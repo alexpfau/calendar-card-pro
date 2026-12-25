@@ -1647,5 +1647,6 @@
   "rules.fold.offer": "Queste {count} voci danno agli eventi di {name} un'etichetta o un colore in base alle loro parole. Unisci in regole le trasforma in una voce con una regola ciascuna: ogni evento appare come ora, e l'intestazione e il punto del filtro di {name} mostrano poi il suo aspetto.",
   "rules.fold.button": "Unisci in regole",
   "rules.fold.done": "{name} unito in regole",
-  "rules.kept": "La scheda non sa leggere questa regola, quindi resta come scritta in YAML."
+  "rules.kept": "La scheda non sa leggere questa regola, quindi resta come scritta in YAML.",
+  "view.option.year.label": "Anno"
 }

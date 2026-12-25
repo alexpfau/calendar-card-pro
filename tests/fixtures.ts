@@ -50,6 +50,11 @@ export function buildConfig(overrides: Partial<Types.Config> = {}): Types.Config
 
   config.entities = Config.normalizeEntities(config.entities);
   Config.normalizeNumericOptions(config);
+  // Unwritten, as in a card's YAML, so the switcher offers every layout: a list in v7's words is one
+  // its author wrote, and Year was none of them.
+  const { view_switcher_layouts: written, ...toolbar } = config.toolbar ?? {};
+  if (overrides.toolbar?.view_switcher_layouts === undefined) config.toolbar = toolbar;
+  else config.toolbar = { ...toolbar, view_switcher_layouts: written };
   return config;
 }
 

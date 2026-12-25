@@ -317,7 +317,7 @@ export class MonthController {
    * Whether the month's form changed while a part of it held focus, so the render drawing the new
    * form gives focus to the cell of the day that part belonged to (`keepMonthFormFocus`).
    */
-  private _monthFormFocus = false;
+  private _monthFormFocus: 'form' | 'page' | null = null;
 
   /** Fits a growing narrow month's list again when the viewport resizes. */
   private readonly _onMonthListViewport = (): void => this.syncMonthListFit();
@@ -813,7 +813,13 @@ export class MonthController {
     }
     if (day === null) return;
     this.monthFocusDay = FormatUtils.getLocalDateKey(day);
-    this._monthFormFocus = true;
+    this._monthFormFocus = 'form';
+  }
+
+  /** Has the month about to be drawn take focus on a day, once its page is, if nothing else has it. */
+  takeFocusOn(day: Date): void {
+    this.monthFocusDay = FormatUtils.getLocalDateKey(day);
+    this._monthFormFocus = 'page';
   }
 
   /**
@@ -823,10 +829,17 @@ export class MonthController {
    */
   keepMonthFormFocus(): void {
     if (!this._monthFormFocus) return;
-    this._monthFormFocus = false;
-    if (this._host.effectiveView() !== 'month' || this.monthFocusDay === null) return;
+    // The month before may hold the day as well, in a cell that is another day's once this one is in.
+    if (this._monthFormFocus === 'page' && this._host.pageRequested() !== this._host.pageShown()) {
+      return;
+    }
+    const cell =
+      this._host.effectiveView() === 'month' && this.monthFocusDay !== null
+        ? this.monthCellFor(Paging.pageStart(this.monthFocusDay))
+        : undefined;
+    this._monthFormFocus = null;
     if (this._host.focusedInCard()) return;
-    this.monthCellFor(Paging.pageStart(this.monthFocusDay))?.focus({ preventScroll: true });
+    cell?.focus({ preventScroll: true });
   }
 
   /**

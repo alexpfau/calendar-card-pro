@@ -1055,7 +1055,7 @@ and the Sidebar Button's line go.
 - A `todos:` block, a `toolbar.todos` line or a `todos` switcher entry written before the first
   list was added goes too: on a card without lists none of them does anything.
 - A `view: todos` written before goes too, and the card opens in the first layout of its switcher.
-- A switcher written out with its four layouts, by unchecking To-dos, stays as written; on a card
+- A switcher written out with every layout, by unchecking To-dos, stays as written; on a card
   without lists it draws what an unwritten one draws.
 - A `todo_lists` that held no list, such as `[]`, comes back as it was only in the editing session
   that saw it; later, removing the last list leaves `todo_lists` out.

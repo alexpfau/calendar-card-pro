@@ -704,53 +704,53 @@ describe('a press on a button', () => {
 //-----------------------------------------------------------------------------
 
 describe("what the buttons cost the switcher's words", () => {
-  /** Add, the switcher and refresh: words from 259 + 36 + 36 = 331px with no button. */
+  /** Add, the switcher and refresh: words from 316 + 36 + 36 = 388px with no button. */
   const ROW: Types.ToolbarConfig = { show: true, navigation: false, reset: false, legend: false };
   const words = (card: CardUnderTest) => root(card).querySelector('.toolbar-button-label') !== null;
 
   it('counts each button as one more icon beside the switcher', async () => {
     const plain = await mount(withButtons([], ROW));
-    await measure(plain, 331);
+    await measure(plain, 388);
     expect(words(plain)).toBe(true);
 
     // Two buttons take 2 × 36 + 2 × 8 = 88px more.
     const card = await mount(withButtons([BACK, DASHBOARD], ROW));
-    await measure(card, 331);
+    await measure(card, 388);
     expect(words(card)).toBe(false);
-    await measure(card, 418);
+    await measure(card, 475);
     expect(words(card)).toBe(false);
-    await measure(card, 419);
+    await measure(card, 476);
     expect(words(card)).toBe(true);
   });
 
   it('counts every button, so the words give way before any control folds', async () => {
-    // Add, four buttons and refresh: words from 259 + 5 × 36 + 4 × 8 + 36 = 507px. Below that the
-    // switcher draws pictograms, and the row holds every control down to 406px.
+    // Add, four buttons and refresh: words from 316 + 5 × 36 + 4 × 8 + 36 = 564px. Below that the
+    // switcher draws pictograms, and the row holds every control down to 440px.
     const card = await mount(withButtons([BACK, DASHBOARD, LAMP, WEATHER], ROW));
-    await measure(card, 507);
+    await measure(card, 564);
     expect([words(card), menuButton(card)]).toEqual([true, null]);
-    await measure(card, 506);
+    await measure(card, 563);
     expect([words(card), menuButton(card)]).toEqual([false, null]);
-    await measure(card, 406);
+    await measure(card, 440);
     expect([words(card), menuButton(card)]).toEqual([false, null]);
-    await measure(card, 405);
+    await measure(card, 439);
     expect(words(card)).toBe(false);
     expect(menuButton(card)).not.toBeNull();
   });
 
   it('counts the magnifier as one more icon at the end, beside refresh', async () => {
-    // Add, the switcher, refresh and the magnifier: words from 259 + 36 + 36 + 8 + 36 = 375px.
+    // Add, the switcher, refresh and the magnifier: words from 316 + 36 + 36 + 8 + 36 = 432px.
     // The date navigation the magnifier needs sits in the heading row, not in this one.
     const card = await mount(withButtons([], { ...ROW, navigation: true, search: true }));
-    await measure(card, 374);
+    await measure(card, 431);
     expect(words(card)).toBe(false);
-    await measure(card, 375);
+    await measure(card, 432);
     expect(words(card)).toBe(true);
   });
 
   it('never draws the words beside a menu, at any width', async () => {
     const card = await mount(withButtons([BACK, DASHBOARD, LAMP, WEATHER], ROW));
-    for (let width = 260; width <= 560; width += 6) {
+    for (let width = 260; width <= 620; width += 6) {
       await measure(card, width);
       expect(words(card) && menuButton(card) !== null, `at ${width}px`).toBe(false);
     }
@@ -779,10 +779,10 @@ describe("what the buttons cost the switcher's words", () => {
 
 /**
  * The filter folded, add, the switcher and refresh, as a shown toolbar draws them by default with
- * the date navigation and reset off; the switcher's three pictograms take 3 × 34 + 2 × 3 = 108px.
+ * the date navigation and reset off; the switcher's four pictograms take 4 × 34 + 2 × 3 = 142px.
  * With three buttons the start group is five controls, which need
- * 34 + 5 × 36 + 4 × 8 + 8 + 108 + 8 + 36 = 406px on one line; three and the menu button, 362px;
- * two and the menu button, 318px; the filter and the menu button, 274px.
+ * 34 + 5 × 36 + 4 × 8 + 8 + 142 + 8 + 36 = 440px on one line; three and the menu button, 396px;
+ * two and the menu button, 352px; the filter and the menu button, 308px.
  */
 const FOLD_ROW: Types.ToolbarConfig = { show: true, navigation: false, reset: false };
 const THREE = [BACK, DASHBOARD, LAMP];
@@ -805,7 +805,7 @@ function startShape(card: CardUnderTest): [number, boolean, number] {
 describe('the start group where the row runs out of room', () => {
   it('draws every control while the row holds them, and no menu', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 406);
+    await measure(card, 440);
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
@@ -825,22 +825,22 @@ describe('the start group where the row runs out of room', () => {
       return startShape(card);
     };
 
-    expect(await at(406)).toEqual([3, true, 0]);
-    expect(await at(405)).toEqual([1, true, 2]);
-    expect(await at(362)).toEqual([1, true, 2]);
-    expect(await at(361)).toEqual([0, true, 3]);
-    expect(await at(318)).toEqual([0, true, 3]);
-    expect(await at(317)).toEqual([0, false, 4]);
-    expect(await at(274)).toEqual([0, false, 4]);
+    expect(await at(440)).toEqual([3, true, 0]);
+    expect(await at(439)).toEqual([1, true, 2]);
+    expect(await at(396)).toEqual([1, true, 2]);
+    expect(await at(395)).toEqual([0, true, 3]);
+    expect(await at(352)).toEqual([0, true, 3]);
+    expect(await at(351)).toEqual([0, false, 4]);
+    expect(await at(308)).toEqual([0, false, 4]);
     // Back by the same thresholds, the last two together.
-    expect(await at(318)).toEqual([0, true, 3]);
-    expect(await at(362)).toEqual([1, true, 2]);
-    expect(await at(406)).toEqual([3, true, 0]);
+    expect(await at(352)).toEqual([0, true, 3]);
+    expect(await at(396)).toEqual([1, true, 2]);
+    expect(await at(440)).toEqual([3, true, 0]);
   });
 
   it('draws the menu button where the folded controls were, after the ones it keeps', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 405);
+    await measure(card, 439);
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
@@ -867,8 +867,8 @@ describe('the start group where the row runs out of room', () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
     await measure(card, 784);
 
-    layout.card = 361;
-    observerOf(card).callback([{ contentRect: { width: 361 } }]);
+    layout.card = 395;
+    observerOf(card).callback([{ contentRect: { width: 395 } }]);
     await card.updateComplete;
 
     expect(startShape(card)).toEqual([0, true, 3]);
@@ -888,10 +888,10 @@ describe('the start group where the row runs out of room', () => {
   });
 
   it('counts the magnifier beside refresh as reset is, and never folds it', async () => {
-    // At 362px refresh alone leaves room for three and the menu; refresh and the magnifier for
+    // At 396px refresh alone leaves room for three and the menu; refresh and the magnifier for
     // two, as reset and refresh do.
     const card = await mount(withButtons(THREE, { ...FOLD_ROW, navigation: true, search: true }));
-    await measure(card, 362);
+    await measure(card, 396);
     expect(startShape(card)).toEqual([0, true, 3]);
 
     await measure(card, 200);
@@ -921,11 +921,11 @@ describe('the start group where the row runs out of room', () => {
   });
 
   it('never folds one control alone into a menu', async () => {
-    // The filter, add and one button need 318px; narrower, add and the button fold together.
+    // The filter, add and one button need 352px; narrower, add and the button fold together.
     const card = await mount(withButtons([BACK], FOLD_ROW));
-    await measure(card, 318);
+    await measure(card, 352);
     expect(startShape(card)).toEqual([1, true, 0]);
-    await measure(card, 317);
+    await measure(card, 351);
     expect(startShape(card)).toEqual([0, false, 2]);
     expect(menuRows(card).map((row) => row.textContent!.trim())).toEqual(['Add event', 'Back']);
 
@@ -944,12 +944,12 @@ describe('the start group where the row runs out of room', () => {
     await measure(noSwitcher, 302);
     expect(startShape(noSwitcher)).toEqual([3, true, 0]);
 
-    // At 362px refresh alone leaves room for three and the menu, reset and refresh for two.
+    // At 396px refresh alone leaves room for three and the menu, reset and refresh for two.
     const withReset = await mount(withButtons(THREE, { ...FOLD_ROW, reset: true }));
-    await measure(withReset, 362);
+    await measure(withReset, 396);
     expect(startShape(withReset)).toEqual([0, true, 3]);
     const without = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(without, 362);
+    await measure(without, 396);
     expect(startShape(without)).toEqual([1, true, 2]);
   });
 
@@ -976,7 +976,7 @@ describe('the start group where the row runs out of room', () => {
 
   it('fold in the editor as on the dashboard, and the menu button opens nothing there', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW), { flag: 'preview' });
-    await measure(card, 344);
+    await measure(card, 378);
     expect(menuButton(card)).not.toBeNull();
 
     pointerClick(menuButton(card)!);
@@ -988,51 +988,51 @@ describe('the start group where the row runs out of room', () => {
 describe('a control that holds focus as it folds', () => {
   it('hands focus to the menu button', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 406);
+    await measure(card, 440);
     customButtons(card)[2].focus();
     expect(root(card).activeElement).toBe(customButtons(card)[2]);
 
-    await measure(card, 405);
+    await measure(card, 439);
 
     expect(root(card).activeElement).toBe(menuButton(card));
   });
 
   it('hands it over from add as well, and leaves a control that stays where it is', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 405);
+    await measure(card, 439);
     const add = root(card).querySelector<HTMLButtonElement>('.toolbar-start > .add-event-button')!;
     add.focus();
 
-    await measure(card, 361);
+    await measure(card, 395);
     expect(root(card).activeElement).toBe(add);
 
-    await measure(card, 317);
+    await measure(card, 351);
     expect(root(card).activeElement).toBe(menuButton(card));
   });
 
   it('hands focus from the menu button to the first control the menu held as it unfolds', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 317);
+    await measure(card, 351);
     expect(startShape(card)).toEqual([0, false, 4]);
     menuButton(card)!.focus();
 
     // Add comes back and the buttons stay in the menu: its button keeps focus.
-    await measure(card, 361);
+    await measure(card, 395);
     expect(startShape(card)).toEqual([0, true, 3]);
     expect(root(card).activeElement).toBe(menuButton(card));
 
     // Every control comes back: the first the menu held, Back, stands where it stood.
-    await measure(card, 406);
+    await measure(card, 440);
     expect(menuButton(card)).toBeNull();
     expect(root(card).activeElement).toBe(customButtons(card)[0]);
   });
 
   it('hands focus to add where the whole menu unfolds at once', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 317);
+    await measure(card, 351);
     menuButton(card)!.focus();
 
-    await measure(card, 406);
+    await measure(card, 440);
     expect(root(card).activeElement).toBe(
       root(card).querySelector('.toolbar-start > .add-event-button'),
     );
@@ -1040,7 +1040,7 @@ describe('a control that holds focus as it folds', () => {
 
   it('moves focus nowhere where the page took it as the menu button went', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 317);
+    await measure(card, 351);
     const button = menuButton(card)!;
     const outside = document.body.appendChild(document.createElement('button'));
     // A browser blurs a focused button as it is removed, and a page's own blur handler may move
@@ -1056,7 +1056,7 @@ describe('a control that holds focus as it folds', () => {
     try {
       button.focus();
 
-      await measure(card, 406);
+      await measure(card, 440);
       expect(menuButton(card)).toBeNull();
       expect(document.activeElement).toBe(outside);
     } finally {
@@ -1066,7 +1066,7 @@ describe('a control that holds focus as it folds', () => {
 
   it('hands nothing on where a configuration edit, not a wider card, took the menu away', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 361);
+    await measure(card, 395);
     expect(startShape(card)).toEqual([0, true, 3]);
     menuButton(card)!.focus();
 
@@ -1078,11 +1078,11 @@ describe('a control that holds focus as it folds', () => {
 
   it('leaves focus that is not on the menu button where it is as the menu unfolds', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 317);
+    await measure(card, 351);
     const filter = root(card).querySelector<HTMLElement>('.toolbar-start > .legend-button')!;
     filter.focus();
 
-    await measure(card, 406);
+    await measure(card, 440);
     expect(root(card).activeElement).toBe(filter);
   });
 
@@ -1128,7 +1128,7 @@ describe('a row that wraps where the arithmetic says it fits', () => {
     // Back and the menu button, the row wraps, and Back follows the others into the menu.
     const card = await mount(withButtons(THREE, FOLD_ROW));
     layout.startCapacity = 3;
-    await measure(card, 405);
+    await measure(card, 439);
     expect(startShape(card)).toEqual([0, true, 3]);
 
     // Another render at the same width keeps it, even with the theme gone: never the other way.
@@ -1140,13 +1140,13 @@ describe('a row that wraps where the arithmetic says it fits', () => {
 
   it('keeps focus on the menu button where the row, unfolded, folds again to fit', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
-    await measure(card, 317);
+    await measure(card, 351);
     expect(startShape(card)).toEqual([0, false, 4]);
     menuButton(card)!.focus();
 
     // The arithmetic gives every control back, and the theme takes three of them away again.
     layout.startCapacity = 3;
-    await measure(card, 406);
+    await measure(card, 440);
     expect(startShape(card)).toEqual([0, true, 3]);
     expect(root(card).activeElement).toBe(menuButton(card));
   });
@@ -1154,7 +1154,7 @@ describe('a row that wraps where the arithmetic says it fits', () => {
   it('folds two at once where nothing was folded, and on until the row fits', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
     layout.startCapacity = 3;
-    await measure(card, 406);
+    await measure(card, 440);
 
     expect(startShape(card)).toEqual([0, true, 3]);
     expect(debugged()).toBe(2);
@@ -1176,14 +1176,14 @@ describe('a row that wraps where the arithmetic says it fits', () => {
   it('brings controls back through a new width alone', async () => {
     const card = await mount(withButtons(THREE, FOLD_ROW));
     layout.startCapacity = 3;
-    await measure(card, 405);
+    await measure(card, 439);
     expect(startShape(card)).toEqual([0, true, 3]);
 
     layout.startCapacity = null;
-    await measure(card, 406);
+    await measure(card, 440);
     expect(startShape(card)).toEqual([3, true, 0]);
     // The width it was recorded at plans afresh too: a new width cleared the record.
-    await measure(card, 405);
+    await measure(card, 439);
     expect(startShape(card)).toEqual([1, true, 2]);
   });
 
@@ -1224,14 +1224,14 @@ describe("the start group's menu", () => {
   ];
 
   /**
-   * A card at 344px, where the filter and add keep their places and the three buttons fold: two
-   * and the menu button need 318px, three 362px.
+   * A card at 378px, where the filter and add keep their places and the three buttons fold: two
+   * and the menu button need 352px, three 396px.
    */
   async function mountFolded(
     buttons: unknown[] = BUTTONS,
     toolbar: Types.ToolbarConfig = ROW,
     overrides: Partial<Types.Config> = {},
-    width = 344,
+    width = 378,
   ): Promise<CardUnderTest> {
     stubLayout();
     const card = await mount(withButtons(buttons, toolbar, overrides));
@@ -1327,8 +1327,8 @@ describe("the start group's menu", () => {
   it('holds add, last to fold, as its first row, which opens the popover under the menu button', async () => {
     const popovers = spyOnPopovers();
     try {
-      // At 300px only the filter stays: add and both buttons fold, add first, as drawn.
-      const card = await mountFolded([BACK, DASHBOARD], ROW, {}, 300);
+      // At 334px only the filter stays: add and both buttons fold, add first, as drawn.
+      const card = await mountFolded([BACK, DASHBOARD], ROW, {}, 334);
       expect(root(card).querySelector('.toolbar-start > .add-event-button')).toBeNull();
       expect(
         rows(card).map((row) => [
@@ -1366,7 +1366,7 @@ describe("the start group's menu", () => {
   it('names its add row in English where Home Assistant has no word for it', async () => {
     stubLayout();
     const card = await mount(withButtons([BACK, DASHBOARD], ROW), { localize: NO_WORDS });
-    await measure(card, 300);
+    await measure(card, 334);
 
     expect(rows(card)[0].textContent!.trim()).toBe('Add event');
     expect(menuButton(card)!.getAttribute('aria-label')).toBe('Menu');
