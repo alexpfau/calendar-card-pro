@@ -2086,8 +2086,8 @@ export function gridDrawsRing(
  * @param openDay - Opens a day's panel from its "+N more" in the all-day band, and from the "+N" of
  *   an overlap in its hours
  * @param scrollDayPx - The width each day keeps while the grid holds its days below
- *   `min_day_width` under `cramp` and the events area scrolls them sideways, `0` while they
- *   fit
+ *   `min_day_width` under `cramp`, or one day holds more lanes than fit (backlog item 773), and
+ *   the events area scrolls them sideways, `0` while they fit
  * @param dayNote - What it draws of an opened day's date, or undefined while none is open
  * @param takesHours - Whether a press or a hold on an hour adds there or runs an action
  * @returns Rendered grid
@@ -2317,6 +2317,7 @@ export function renderGridGroupedEvents(
   // track holds nothing, and scrolls away with the days.
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
+  const acrossLanes = scrolls && gridDays.length === 1 && lanes.length > 1;
 
   // The now indicator, drawn only while the days shown hold today and the time is inside the
   // band: a pill on the axis, a faint line across every day, and today's own line and dot.
@@ -2334,7 +2335,7 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${takesHours ? ' takes-hours' : ''}`}
+      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}`}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,

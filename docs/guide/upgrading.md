@@ -103,6 +103,20 @@ A card with a fixed height, a menu, a popover or the to-do sidebar now
 bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
 the list's foot says the same. There is nothing to set, and no layout moves.
 
+### Grid Keeps Everyone on a Narrow Card
+
+A Grid with [lanes](/features/lanes) turned into a list where one day had no room for every lane, as
+on a phone in a big family. It now stays a Grid: it shows one day with every lane in it, and you
+[swipe sideways to see the rest](/features/lanes#how-narrow-a-lane-may-be).
+
+If you would rather see the list on such a card, set the fewest days Grid may show to two:
+
+```yaml
+time_grid:
+  lanes: true
+  min_days_to_show: 2
+```
+
 ### A Low Card Keeps Its To-do Sidebar Inside
 
 Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and

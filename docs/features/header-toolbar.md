@@ -164,7 +164,9 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   holds wider than the card, scroll sideways and keep scrolling until the end. Once the scroll
   settles, start a new finger swipe past that same edge to turn the page. The swipe that reaches
   the edge never turns the page. In a crammed grid or column card, the new page opens at its first
-  day, and in scrolling list lanes at the first lane.
+  day, and in scrolling list lanes at the first lane. Where one day of a grid
+  [scrolls its lanes](/features/lanes#how-narrow-a-lane-may-be), a swipe over the hours never turns
+  the day; one on the date does.
 - The [To-dos view](/features/todos) takes no swipe: a flick on it, its heading included, leaves
   the calendar behind it on the page it was on.
 - At midnight a paged card stays on its dates while its own days move on.
@@ -349,7 +351,7 @@ edit of the card only the one it is about; see
   what the menu offers where there is one; it doesn't bring the button.
 - **Your place comes along.** Day opens the day in view, today where the card is at home, and the
   menu names it before you press.
-- **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes have room.
+- **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes could be drawn.
   Turning it on or off there counts for all of Grid.
 - **On a narrow card** the date takes its short month first, "Dec 2026", then the button shows a
   pictogram of the mode instead of its name. The year goes only where the two still don't fit.

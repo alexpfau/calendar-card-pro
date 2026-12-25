@@ -269,6 +269,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   214: ['425408d5b925b297'],
   // An event over several days stands once in Agenda's Summary, and says where (backlog item 769).
   215: ['aeb7eaedc85fec6b'],
+  // A day's date stays whole over the lanes that scroll under it (backlog item 773).
+  216: ['cc206bcb281312ac'],
 };
 
 describe('the kit version', () => {
