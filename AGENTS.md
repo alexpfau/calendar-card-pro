@@ -60,12 +60,12 @@ Three further scripts build the documentation site (see _Documenting a change_):
 `docs:dev` (dev server), `docs:build` (static build into `docs/.vitepress/dist/`, the
 command Cloudflare runs), and `docs:preview` (serve the built output).
 
-**The card ships as four bundles, a time-zone engine and a file per language.**
-`rollup.config.mjs` exports an **array of five configs**, so each build emits the files named in
-the table above, `dialogs.js` and `zone.js` (`dialogs-dev.js` and `zone-dev.js` in a dev build).
+**The card ships as five bundles, a time-zone engine and a file per language.**
+`rollup.config.mjs` exports an **array of six configs**, so each build emits the files named in
+the table above, `dialogs.js`, `year.js` and `zone.js` (`dialogs-dev.js`, `year-dev.js` and `zone-dev.js` in a dev build).
 The dialogs are fetched by every card once it has drawn (see _The dialogs' file_ below). The editor is fetched only when
 someone opens it — which keeps it off every dashboard load — `todos.js` only by a card with to-do
-lists (see _The to-do file_ below), and `zone.js` only by a card drawing in a time zone other than
+lists (see _The to-do file_ below), `year.js` only by a card that shows Year (see _Year's file_ below), and `zone.js` only by a card drawing in a time zone other than
 the browser's (see _Time zones_ below). The editor build also writes each editor translation but British English into a file
 of its own, `editor-de.js` and so on (`editor-dev-de.js` in a dev build), and the editor
 fetches only the language it is drawn in. The card build does the same for each card language
@@ -92,12 +92,20 @@ paint waits for. The card imports the types of those modules and never a value, 
 `_showDialog` or `_withDialogs`, which hold a press until the file is there. A dialog may import
 anything of the card's: the build turns such an import into the kit, so **add the name to `cardKit`
 in `src/utils/dialogs-loader.ts`**, or it fails and says which. A new module of the dialogs' own goes
-in `DIALOG_MODULES` (`scripts/dialogs-kit.mjs`). Both files carry a stamp of the dialogs' sources and
+in `DIALOGS.modules` (`scripts/file-kits.mjs`). Both files carry a stamp of the dialogs' sources and
 the card refuses any other file, so there is no kit version to raise. Tests have the dialogs from the
 start (`tests/setup/dialogs.ts`); `tests/dialogs-file.test.ts` takes them away. 🚨 **The dialogs
 extend Lit's element from another file than Lit's**, so a member terser shortened there can land on
 one of Lit's own short names and break every dialog, in production alone. The build reserves those
 names, and `check:bundle` runs the built card and opens every dialog (`scripts/run-built-card.mjs`).
+
+**Year's file.** The layout Year is `year.js`, its sources in `src/year/`. A card fetches it when it
+first shows Year (`src/utils/year-loader.ts` › `loadYear`), never when idle, so a card that doesn't
+show Year loads nothing more. It is built as the dialogs are, by the same functions: a module there
+imports the card's as any module does, **a name it takes goes into `cardKit` in `year-loader.ts`**, and
+a new module of its own into `YEAR.modules` (`scripts/file-kits.mjs`). Both loaders fetch through
+`src/utils/kit-file.ts`. What the card and Year call on each other crosses two files that are shortened
+apart, so those names are never renamed (`YEAR_SOURCES` in `rollup.config.mjs`).
 
 **The to-do file.** Everything a card with to-do lists needs beyond the eager seams lives in
 `todos.js`: its stylesheet, its English strings, the store and the write
@@ -781,7 +789,7 @@ easy to mistake for leftovers. They are not. What each one is:
 | `compact-payloads.mjs`      | build library  | imported by `rollup.config.mjs`      |
 | `extract-release-notes.mjs` | release        | `release.yml`, stdout → release body |
 | `generate-en-gb.mjs`        | generator      | by hand — see below                  |
-| `dialogs-kit.mjs`           | build library  | imported by `rollup.config.mjs`      |
+| `file-kits.mjs`             | build library  | imported by `rollup.config.mjs`      |
 | `run-built-card.mjs`        | gate           | run by `check-bundle.mjs`            |
 | `kit-shape.mjs`             | proof          | by hand — see below                  |
 | `editor-glossary.mjs`       | data           | imported by the i18n gate            |
@@ -1482,8 +1490,8 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    publishable draft release built from code that never went through the release PR.
 7. `.github/workflows/release.yml` builds and creates a **draft** GitHub release. It
    attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, every
-   `calendar-card-pro-<code>.js`, `dialogs.js`, `editor.js`, every `editor-<code>.js`, `todos.js` and
-   `zone.js`, a set
+   `calendar-card-pro-<code>.js`, `dialogs.js`, `editor.js`, every `editor-<code>.js`, `todos.js`,
+   `year.js` and `zone.js`, a set
    `check:bundle` has already asserted. Publish it manually.
 8. **Answer the issues the release resolved.** The merge to `main` closes whichever ones a
    commit message named with a closing keyword, and leaves every other one open — see
@@ -1608,7 +1616,8 @@ and the folder of their own in as many words. If the file layout ever changes ag
 there is no packaging step to lean on. A language file is optional by design: without it the
 editor opens in English, and logs which file it could not load. Both pages say so, and that a
 manual installer needs only the language they use. `todos.js` is optional the same way: only a
-card with to-do lists loads it, and without it those lists say they could not load.
+card with to-do lists loads it, and without it those lists say they could not load. So is `year.js`,
+for a card that shows Year.
 
 **The convenience zip was removed, deliberately, before v4 shipped.** Up to that point the
 release also attached a flat `calendar-card-pro.zip` holding the same two files plus a

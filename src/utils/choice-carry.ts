@@ -10,6 +10,7 @@
  * of the card with it, so a Reset finds nothing left to come back.
  */
 
+import { withoutId } from './card-pairing';
 import { hasOwn, isConfigBlock } from './helpers';
 import type { TodoChoice } from './todo-choice';
 import { type ChoiceStorage, configFingerprint } from './view-choice';
@@ -63,7 +64,8 @@ export type OldChoices = TodoChoice & {
 };
 
 /**
- * What v7 kept a card's choices under.
+ * What v7 kept a card's choices under. It knew no id, so one written into the card since counts for
+ * nothing here either.
  *
  * @param upgrade - The card's upgrade
  * @param written - The configuration as written
@@ -72,8 +74,8 @@ export type OldChoices = TodoChoice & {
 export function keysOf(upgrade: Upgrade, written: Readonly<Record<string, unknown>>): OldKeys {
   const { config, receipt } = upgrade.profiles ?? migrate(written);
   return {
-    profiles: configFingerprint(config),
-    written: configFingerprint(written),
+    profiles: configFingerprint(withoutId(config)),
+    written: configFingerprint(withoutId(written)),
     successors: receipt.successors,
   };
 }
