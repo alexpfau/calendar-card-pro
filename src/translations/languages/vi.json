@@ -66,6 +66,7 @@
   "timeLeft": "còn {duration}",
   "noEvents": "Không có sự kiện",
   "noEventsLoaded": "Không có sự kiện từ các lịch đã tải",
+  "laneEmpty": "Không có gì được lên lịch",
   "yearEmpty": "Không có sự kiện cả ngày hoặc nhiều ngày từ các lịch này",
   "yearEarlier": "Trước đó ({count})",
   "loading": "Đang tải sự kiện...",

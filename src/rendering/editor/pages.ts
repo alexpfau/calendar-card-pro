@@ -572,7 +572,10 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Where each calendar's events sit in a day, before how events that share a time sit
         // beside each other: lanes divide the day first, and overlaps share a lane.
         key: 'heading_lanes',
-        fields: [['layout:lanes', E]],
+        fields: [
+          ['layout:lanes', E],
+          ['layout:time_grid.lane_headers', A],
+        ],
       },
       {
         // How Grid places events that share a time: how an event sits beside the others, before

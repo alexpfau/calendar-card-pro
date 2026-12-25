@@ -115,6 +115,13 @@ export class ScrollController {
   /** The day headers a column view's pin also watches, while a day draws an overdue entry. */
   private _headPinHeaders = new Set<Element>();
 
+  /**
+   * Whether the names of Grid's lanes scroll out of view with their head, which is too tall to stay:
+   * the events then say themselves whose they are. Nothing an event draws changes the head's height
+   * or the hours', so what this turns on never turns it off.
+   */
+  headScrollsAway = false;
+
   get scrollsSideways(): boolean {
     return this._host.listLanesScroll() || this._host.listColumnsScroll() || this.daysScroll;
   }
@@ -243,6 +250,7 @@ export class ScrollController {
     const parts = typeof ResizeObserver === 'undefined' ? null : this._headPinParts();
     if (!parts) {
       this.stopHeadPinObserver();
+      this.headScrollsAway = false;
       return;
     }
     const watched = this._headPinWatched;
@@ -354,6 +362,14 @@ export class ScrollController {
     }
 
     const pin = HeadPin.headPin(headPx, bandPx, area.clientHeight, area.scrollHeight);
+    const away =
+      pin === 'none' &&
+      area.scrollHeight > area.clientHeight &&
+      parts.head.querySelector('.grid-lane-heads') !== null;
+    if (away !== this.headScrollsAway) {
+      this.headScrollsAway = away;
+      this._host.requestUpdate();
+    }
     if (parts.kind === 'grid') {
       if (pin === 'none') parts.head.removeAttribute('data-pinned');
       else parts.head.setAttribute('data-pinned', pin === 'head' ? 'alone' : '');

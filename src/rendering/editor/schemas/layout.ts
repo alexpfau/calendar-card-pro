@@ -347,8 +347,8 @@ const layoutSchema = Helpers.memoizeLast(
     }
 
     // A fixed place in every day per lane, built in every layout and withheld where it has no
-    // effect by `VIEW_SCOPE`. How narrow a lane may be, and what List does once its lanes no
-    // longer fit, only while there are lanes to size; no ceiling, for the reason
+    // effect by `VIEW_SCOPE`. How narrow a lane may be, what List does once its lanes no longer
+    // fit and whether Grid names them, only while there are lanes; no ceiling, for the reason
     // `densityFields` gives.
     schema.push(bool('lanes'));
     if (lanes) {
@@ -359,6 +359,13 @@ const layoutSchema = Helpers.memoizeLast(
         },
         select(language, 'lanes_fallback', ['scroll', 'list']),
       );
+      if (view === 'grid' && blockKey !== undefined) {
+        schema.push(
+          blockScope(blockKey, [
+            select(language, 'lane_headers', ['auto', 'never'], `${blockKey}.lane_headers`),
+          ]),
+        );
+      }
     }
 
     return schema;

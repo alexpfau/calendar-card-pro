@@ -889,10 +889,21 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
           undefined,
           false,
           false,
-          [],
+          heads,
           undefined,
           0,
           opened ? { headed: true, note: html`<div class="day-empty">No events</div>` } : undefined,
+          false,
+          heads.length > 0
+            ? {
+                of: heads.map(LaneRender.laneOfEvent),
+                head: (index) =>
+                  LaneRender.renderGridLaneHeader(
+                    heads[index],
+                    html`<span class="lane-note">Nothing scheduled</span>`,
+                  ),
+              }
+            : undefined,
         )
       : view === 'column'
         ? Render.renderColumnGroupedEvents(
@@ -1412,12 +1423,14 @@ describe('every piece of text is sized by its own option', () => {
       'label-name in now-next-what': ['now_next_font_size'],
       'summary-more in now-next-item': ['now_next_font_size'],
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
-      // initial where it has none, and its name, all in the weekday names' size.
-      'calendar-label in lane-label': ['weekday_font_size'],
+      // initial where it has none, and its name, all in the weekday names' size; under Grid's
+      // dates in the events', the words for a lane that holds nothing with them.
+      'calendar-label in lane-label': ['event_font_size', 'weekday_font_size'],
       // A calendar's label leading a Grid banner's or a Month bar's title, in the title's size.
       'calendar-label in grid-banner-label': ['event_font_size', 'month.cell_event_font_size'],
-      'lane-initial in lane-label': ['weekday_font_size'],
-      'lane-name in lane-header': ['weekday_font_size'],
+      'lane-initial in lane-label': ['event_font_size', 'weekday_font_size'],
+      'lane-name in lane-header': ['event_font_size', 'weekday_font_size'],
+      'lane-note in lane-header': ['event_font_size'],
       'calendar-label in summary': ['event_font_size'],
       // A row of the menu the configuration's own buttons fold into, its name in words: a
       // control, at Home Assistant's control size, which the menu sets for itself as the filter's

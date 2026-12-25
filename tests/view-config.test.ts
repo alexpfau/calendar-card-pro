@@ -486,7 +486,7 @@ describe('resolveEffectiveConfig', () => {
         show_empty_days: true,
         show_location: false,
         show_past_events: true,
-        min_lane_width: 40,
+        min_lane_width: 56,
       });
     });
 

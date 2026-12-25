@@ -74,6 +74,7 @@
   "timeLeft": "dar {duration}",
   "noEvents": "Nėra įvykių",
   "noEventsLoaded": "Nėra įvykių iš įkeltų kalendorių",
+  "laneEmpty": "Nieko nesuplanuota",
   "yearEmpty": "Šiuose kalendoriuose nėra visos dienos ar kelių dienų įvykių",
   "yearEarlier": "Anksčiau ({count})",
   "loading": "Įkeliami kalendoriaus įvykiai...",

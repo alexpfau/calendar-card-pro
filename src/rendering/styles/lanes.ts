@@ -36,7 +36,7 @@ export const laneStyles: CSSResult = css`
 
      With lanes on, each calendar, or each lane an entry's lane names, keeps a fixed place in
      every day: a column beside the dates in list view, a row across the days in column view.
-     Grid view divides its hours instead and draws no header (see Grid view).
+     Grid view divides its hours instead, and names each slice under every date (grid.ts).
 
      A lane's header is its label, the picture, icon or text its events carry, or its initial in
      a circle of its color where it has none, then its name. The name is what a screen reader

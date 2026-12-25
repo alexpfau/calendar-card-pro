@@ -79,6 +79,7 @@
   "timeLeft": "還剩{duration}",
   "noEvents": "沒有活動",
   "noEventsLoaded": "已載入的日曆中沒有活動",
+  "laneEmpty": "沒有安排",
   "yearEmpty": "這些日曆中沒有整天或跨日活動",
   "yearEarlier": "更早（{count}）",
   "loading": "正在加載日曆事件...",

@@ -66,6 +66,7 @@
   "itemCount": "{count} elem",
   "noEvents": "Nincs esemény",
   "noEventsLoaded": "Nincs esemény a betöltött naptárakban",
+  "laneEmpty": "Nincs semmi beütemezve",
   "yearEmpty": "Nincs egész napos vagy többnapos esemény ezekben a naptárakban",
   "yearEarlier": "Korábban ({count})",
   "loading": "Naptárbejegyzések betöltése...",
