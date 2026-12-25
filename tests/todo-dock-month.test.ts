@@ -375,7 +375,9 @@ describe('the month heading beside the sidebar (backlog item 615)', () => {
 
   /** The month the heading names, and whether the row draws it short. */
   const heading = (card: Card) => ({
-    month: $(card, '.toolbar-month-text')?.textContent?.trim(),
+    month: (
+      $(card, '.toolbar-month-text > [aria-hidden]') ?? $(card, '.toolbar-month-text')
+    )?.textContent?.trim(),
     short: $(card, '.toolbar-heading')!.classList.contains('short-month'),
   });
 
