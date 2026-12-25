@@ -125,7 +125,9 @@ the configuration.
   its tab stop; the others open the page starting that day. Where somebody has scrolled the days, the
   row read goes instead (`ReadingPlace`, `_openOnRead`): a view other than Month then stays on the page
   it was read on where that holds the day, so a list scrolled a little takes today off no other view,
-  and a day or a page asked for in the same task wins over it (`aim`). From home with nothing selected the
+  and a day or a page asked for in the same task wins over it (`aim`). Year has no page: it shows the
+  day carried (`YearController.yearToDay`), and gives one only where somebody scrolled or turned it
+  (`yearDayRead`). From home with nothing selected the
   next view opens on its own home; a carry that lands on a view's home is kept for the next
   switch (`PagesController.carriedDay`), as Month keeps it as its selection, so a round trip comes back to it,
   and any page, Home or Reset lets go of it. A carried day is a date, never today's token, so it

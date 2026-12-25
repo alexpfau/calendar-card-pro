@@ -2333,6 +2333,7 @@ class CalendarCardPro extends LitElement {
       ],
       columnRow: () => this._listColumns?.firstRow(),
       columnFirst: (item) => this._listColumns?.columnFirst(item) === true,
+      dayRead: () => (this._yearDrawn ? this._year.yearDayRead : null),
       form: () => `${this.effectiveView} ${ViewConfig.summaryLines(this.config) !== undefined}`,
       aimPlace: () => this._reading.aim(),
       holdPlace: () => this._reading.hold(),
@@ -3787,8 +3788,8 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Opens the view about to be drawn on what is read: a month and a page of weeks at its day, and
-   * any other view on the page it was read on where that holds the day, so that a list scrolled a
+   * Opens the view about to be drawn on what is read: a month, a year and a page of weeks at its day,
+   * and any other view on the page it was read on where that holds the day, so that a list scrolled a
    * little takes today off no other view; else on a page that starts with the day.
    *
    * @param read - What is read
@@ -3800,7 +3801,8 @@ class CalendarCardPro extends LitElement {
       view !== 'month' &&
       !this._pages.turnsByWeek &&
       Paging.rangeContains(this._pages.pageRange(page), at);
-    if (view !== 'year' && !holds) {
+    if (view === 'year') this._year.yearToDay(at);
+    else if (!holds) {
       this._pages.openOnDate(at);
       return;
     }
@@ -10460,9 +10462,22 @@ class CalendarCardPro extends LitElement {
    * @param headingDay - A heading pick to keep, independently of the page's starting day
    * @param opened - Whether that day was open on the card this one opens from, so it is here too,
    *   its way back leading to this card's own view
+   * @param read - What is read on that card, which goes before the day
    */
-  public openOn(day: Date | null, headingDay?: Date, opened = false): void {
+  public openOn(
+    day: Date | null,
+    headingDay?: Date,
+    opened = false,
+    read?: ReadingRow | null,
+  ): void {
+    if (read) {
+      this._reading.arrive(read);
+      this._openOnRead(read);
+      this._reading.aim();
+      return;
+    }
     this._pages.openOnDate(day);
+    if (day && this._layoutView === 'year') this._year.yearToDay(day);
     if (headingDay !== undefined) this._pages.keepHeadingDay(headingDay);
     // A Grid of one day shows it already.
     const alone = this.effectiveView === 'grid' && this._drawnGridDays === 1;
@@ -10565,11 +10580,14 @@ class CalendarCardPro extends LitElement {
           : Paging.pageStart(page)
         : (headingDay ?? this._pages.dateInView());
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos(config);
+    // What somebody scrolled to goes along, unless a day was pressed or is open.
+    const read = dayTimestamp === undefined ? this._reading.row : null;
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       config,
       day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
       ...(headingDay && { headingDay }),
+      ...(read && { read }),
       ...(card && { choices: { card, read: dayTimestamp === undefined } }),
       ...(opened && { opened: true }),
       hidden: [...this._calendarFilter.activeChipChoices],

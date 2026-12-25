@@ -79,6 +79,8 @@ export interface SwitcherHost {
   /** The layout this device picked, or null to follow `view`. */
   viewChoice(): Types.EffectiveView | null;
   setViewChoice(choice: Types.EffectiveView | null): void;
+  /** Has the year that holds a day shown, with the day in view. */
+  yearToDay(day: Date): void;
   /** The view a layout is drawn by on this device; undefined where nothing draws it yet. */
   viewIn(layout: Layout): Types.EffectiveView | undefined;
 }
@@ -419,6 +421,8 @@ export class SwitcherController {
       if (read) this._host.openOnRead(read);
       else {
         this._pages.openOnDate(carried);
+        // The year has no page: it shows the day carried, or its home.
+        if (after.view === 'year') this._host.yearToDay(carried ?? now);
         if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
       }
     } else if (after.columns !== before.columns) {

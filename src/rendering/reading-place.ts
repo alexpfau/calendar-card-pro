@@ -41,6 +41,8 @@ export interface ReadingPlaceHost {
    * days don't stand side by side. A page may be drawn from a later day on, with nothing scrolled.
    */
   columnRow(): Element | null | undefined;
+  /** The day somebody went to in a view with a place of its own, a month or a year; else null. */
+  dayRead(): Date | null;
   focusedInCard(): Element | null;
   /** The view drawn, and which of the modes that draw alike. */
   form(): string;
@@ -192,6 +194,25 @@ export class ReadingPlace {
   get row(): ReadingRow | null {
     const area = this._area;
     return area ? this._read(area) : (this._place?.row ?? null);
+  }
+
+  /**
+   * Takes over what is read on another card, for the first draw of this one: the overlay's.
+   *
+   * @param row - What is read there
+   */
+  arrive(row: ReadingRow): void {
+    this._row = row;
+    this._place = {
+      row,
+      stood: null,
+      form: '',
+      under: 0,
+      share: 0,
+      across: 0,
+      was: null,
+      seen: false,
+    };
   }
 
   /** What was asked for with the place is all there is: a page or a day asked for from here on wins. */
@@ -363,6 +384,8 @@ export class ReadingPlace {
 
   /** What is read in the events area: the row before, unless somebody has scrolled or gone on since. */
   private _read(area: HTMLElement): ReadingRow | null {
+    const went = this._host.dayRead();
+    if (went) return { day: getLocalDateKey(went), page: this._host.pageRequested() };
     // Asked for since the last draw, which the days on screen don't show yet.
     if (this._anchors && !same(this._anchors, this._host.anchors())) return null;
     const left = this._left;

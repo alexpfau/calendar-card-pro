@@ -16,6 +16,8 @@ import type * as Types from '../src/config/types';
 import { tapTargetOn } from '../src/rendering/activation';
 import { eventKey } from '../src/utils/event-key';
 import * as Loader from '../src/utils/todos-loader';
+import { setYearImporter } from '../src/utils/year-loader';
+import * as YearFile from '../src/year/index';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -42,6 +44,10 @@ interface Card extends HTMLElement {
   readonly effectiveView: string;
   readonly updateComplete: Promise<unknown>;
   requestUpdate(): void;
+  openOn(day: Date | null, heading?: Date, opened?: boolean, read?: unknown): void;
+  overlayFrame?: { close(): void; hidden: string[] };
+  _openOverlay(): void;
+  _year: { readonly yearDay?: Date; turnYear(direction: 1 | -1): boolean };
   _pages: {
     readonly pageRequested: string | null;
     readonly pageShown: string | null;
@@ -152,7 +158,11 @@ const EVENTS = Array.from({ length: 200 }, (_, at) => {
   };
 });
 
-async function mount(config: object = {}, lists = false): Promise<Card> {
+async function mount(
+  config: object = {},
+  lists = false,
+  before: (card: Card) => void = () => {},
+): Promise<Card> {
   // What a card before it chose on this device would have it open in another view.
   localStorage.clear();
   const fake = fakeTodoHass({
@@ -190,6 +200,7 @@ async function mount(config: object = {}, lists = false): Promise<Card> {
     },
     callService: () => {},
   } as unknown as Types.Hass;
+  before(card);
   document.body.appendChild(card);
   await settle([card]);
   deliverWidth(card, 1100);
@@ -211,8 +222,8 @@ const press = async (card: Card, selector: string) => {
   card.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await settle([card]);
 };
-/** Presses ‹ (0) or › (-1). */
-const turn = async (card: Card, at: 0 | -1) => {
+/** Presses ‹ (0), ⌂ (1) or › (-1). */
+const turn = async (card: Card, at: 0 | 1 | -1) => {
   const buttons = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.date-navigation-segment')];
   buttons[at < 0 ? buttons.length - 1 : at].click();
   await settle([card]);
@@ -319,6 +330,55 @@ describe('the row read', () => {
     expect(areaOf(card)).toBeNull();
     await show(card, 'list');
     expect(under(card, 'Dec 12 d')).toBe(10);
+  });
+
+  it('takes a year to its day, and comes from the one a year was turned to', async () => {
+    const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);
+    const card = await mount();
+    const year = () => card._year.yearDay!.toDateString();
+    card._pages.goToDay(new Date('2028-08-18T00:00:00'));
+    await settle([card]);
+    const page = card._pages.pageRequested;
+    await show(card, 'year');
+    // The first day of the twelve months that hold it.
+    expect(year()).toBe('Wed Dec 01 2027');
+    // Nobody went anywhere in it, so the page is where it was.
+    await show(card, 'list');
+    expect(card._pages.pageRequested).toBe(page);
+
+    await show(card, 'year');
+    card._year.turnYear(1);
+    await settle([card]);
+    await show(card, 'list');
+    expect(card._pages.pageRequested).toBe('2028-12-01');
+    // From home it is at home again.
+    await turn(card, 1);
+    await show(card, 'year');
+    expect(year()).toBe('Wed Dec 09 2026');
+  });
+
+  it('is first in full size, on the page it was read on, and stays the card’s', async () => {
+    const card = await mount();
+    let params: { day: Date | null; read?: unknown } | undefined;
+    card.addEventListener('show-dialog', (ev) => {
+      params = (ev as CustomEvent<{ dialogParams: typeof params }>).detail.dialogParams;
+    });
+    const open = async () => {
+      card._openOverlay();
+      const { day, read } = params!;
+      const full = await mount({}, false, (made) => {
+        made.overlayFrame = { close: () => {}, hidden: [] };
+        made.openOn(day, undefined, undefined, read);
+      });
+      return full;
+    };
+    expect(areaOf(await open()).scrollTop).toBe(0);
+    scrollTo(card, 'Dec 14 c', 30);
+    const full = await open();
+    expect(full._pages.pageRequested).toBeNull();
+    expect(under(full, 'Dec 14 c')).toBe(0);
+    expect(under(card, 'Dec 14 c')).toBe(30);
   });
 
   it('is found in the card’s own pixels while a dialog growing draws it smaller', async () => {

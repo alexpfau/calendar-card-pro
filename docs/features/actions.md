@@ -858,7 +858,8 @@ tap_action:
 
 - **It opens on the day you pressed,** where the press was on a day, and otherwise where the card
   is. Paged a month ahead, it opens a month ahead, as the layout switcher keeps your place, and on
-  the full month in Month. Calendars hidden with the
+  the full month in Month. A list or grid you scrolled inside the card shows what was at its top
+  first, and is where you left it when you close full size. Calendars hidden with the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars) stay hidden in it. With
   fewer than seven days and a `start_date` relative to the week, such as `start_of_week`, it opens
   on that week's days instead of starting on the one you pressed.
