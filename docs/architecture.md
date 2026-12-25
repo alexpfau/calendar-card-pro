@@ -138,6 +138,7 @@ src/
 │   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menus, switcher and pinned ground under see-through themes
+│   ├── way-back.ts               # The way back from a day or month opened in the card, and Escape
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events
@@ -146,6 +147,7 @@ src/
 │   ├── search-panel.ts           # The search panel: its field, its results, the keyboard
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
+│   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock

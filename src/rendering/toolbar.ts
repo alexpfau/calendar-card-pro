@@ -387,6 +387,8 @@ export interface HeaderToolbar {
   navigation?: DateNavigation;
   /** The mode button before them, where the layout on screen has something to choose. */
   modes?: ModeMenu;
+  /** The way back from what was opened inside the card, before both, where the row has room for it. */
+  wayBack?: TemplateResult;
   /**
    * The calendar filter: chips in the middle of the heading row, or, folded, a button leading the
    * action row.
@@ -1886,12 +1888,14 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
   const chips = drawsLegendChips(toolbar) ? toolbar.legend : undefined;
   const heading = toolbar.heading;
   // One binding before the arrows' own, so a card with nothing to choose draws the row as before.
-  const end = (nav: DateNavigation | undefined) =>
+  const steps = (nav: DateNavigation | undefined) =>
     toolbar.modes
       ? html`${renderModeMenu(toolbar.modes)}${nav ? renderDateNavigation(nav) : nothing}`
       : nav
         ? renderDateNavigation(nav)
         : nothing;
+  const end = (nav: DateNavigation | undefined) =>
+    toolbar.wayBack && !todos ? html`${toolbar.wayBack}${steps(nav)}` : steps(nav);
   const className = [
     'card-toolbar',
     'toolbar-heading',

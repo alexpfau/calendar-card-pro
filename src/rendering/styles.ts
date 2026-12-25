@@ -1476,6 +1476,7 @@ const frameStyles = css`
      while there is a toolbar: none of this costs a card without one anything. Both rows are
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
   .card-toolbar,
+  .day-way-back.in-row,
   .calendars-hidden,
   .fetch-error,
   .lane-failed,
@@ -1493,6 +1494,7 @@ const frameStyles = css`
      accent. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .card-toolbar,
+    .day-way-back.in-row,
     .calendars-hidden,
     .fetch-error,
     .lane-failed,

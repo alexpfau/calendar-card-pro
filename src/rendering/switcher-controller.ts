@@ -32,6 +32,10 @@ export interface SwitcherHost {
   leaveDay(): void;
   /** Ends it for another view, which opens at it. */
   carryOpenedDay(day: Date): void;
+  /** Whether Month is visited out of Year (`opened-month.ts`), the way back, and its end. */
+  monthVisited(): boolean;
+  leaveMonth(): void;
+  forgetMonth(): void;
   /** The layout the dashboard draws and its day columns, whatever editing shows. */
   layoutDrawn(): ViewConfig.ColumnFit;
   setLayoutDrawn(fit: ViewConfig.ColumnFit): void;
@@ -311,6 +315,14 @@ export class SwitcherController {
         return;
       }
       this._host.carryOpenedDay(openedDay);
+    }
+    // A month out of Year is a visit: Year is the way back from it, Month is where it is already,
+    // and any other view ends it, at the date in view. To-dos end it as they show.
+    if (this._host.monthVisited() && view !== 'todos') {
+      const { layout } = LAYOUT_OF[view];
+      if (layout === 'year') this._host.leaveMonth();
+      if (layout === 'year' || layout === 'month') return;
+      this._host.forgetMonth();
     }
     // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
     // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);

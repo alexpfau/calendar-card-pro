@@ -78,7 +78,7 @@ export interface YearHost {
   /** Turns a year, as ‹ and › do. */
   turnYear(by: -1 | 1): boolean;
   /** Opens a month in Month, or undefined where viewers can't go there. */
-  openMonth(): ((first: Date) => void) | undefined;
+  openMonth(): ((first: Date, keyboard: boolean) => void) | undefined;
   /** Shows every calendar the filter hides. */
   showCalendars(): void;
   /** The width the calendar has, in pixels, or null before it is measured. */
@@ -343,6 +343,13 @@ export class YearView {
    */
   controlFor(day: Date): HTMLElement | undefined {
     return this._as === 'dates' ? this._dates.buttonFor(day) : this.cellOf(day);
+  }
+
+  /** The name of a month, as a control of its own, where the year drawn has one. */
+  nameOf(first: Date): HTMLElement | undefined {
+    // Among months side by side it may be out of sight, and what asks for it is about to focus it.
+    if (this._as === 'columns') this._columns.reach(first, true);
+    return this._focus.name(first);
   }
 
   private _go(turned: number, day?: Date): void {

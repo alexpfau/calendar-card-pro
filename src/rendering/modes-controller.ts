@@ -854,12 +854,11 @@ export class ModesController {
   }
 
   /**
-   * What the way back from an opened day calls the view it leads to: the switcher's name for it, or
-   * Grid's number of days, since the day is Grid too.
+   * What the way back from an opened day calls the view it leads to: the switcher's name for it, for
+   * Grid too, whose number of days would read as another mode beside the day's own.
    */
   get layoutName(): string {
     const view = this._host.effectiveView();
-    if (view === 'grid' && this._host.shownColumnCount() > 1) return this._nameOf('days');
     return this._words[ENTRY_LABEL_KEYS[LAYOUT_OF[view].layout]];
   }
 
