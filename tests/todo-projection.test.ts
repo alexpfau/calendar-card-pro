@@ -2100,6 +2100,17 @@ describe('a wide month', () => {
     1: ['Camp  grid-column: 5 / span 3; grid-row: 2" month-item-2026-06-19-0'],
   };
 
+  /**
+   * By capacity, what a short grid draws in a taken event's place: a bar goes on as the pieces the
+   * day's count leaves of it.
+   */
+  const PIECES: Record<number, string[]> = {
+    1: [
+      'Camp  grid-column: 5 / span 2; grid-row: 2" month-item-2026-06-19-0',
+      'Camp  grid-column: 7 / span 1; grid-row: 2" month-item-2026-06-21-0',
+    ],
+  };
+
   it('shows an earlier timed to-do first when all timed tracks are full', async () => {
     const card = await month(3, [
       pushed('early', 'Water basil', { due: '2026-06-18T07:00:00Z' }),
@@ -2111,11 +2122,13 @@ describe('a wide month', () => {
     expect(todo.style.gridRow).toBe('2');
     expect(text($(card, `${title}-1 .month-line-title`))).toBe('Review');
     expect($(card, `${title}-more`)?.getAttribute('aria-label')).toBe(
-      '+5 more, 4 events, 1 to-do, Thursday, June 18',
+      '+4 more, 3 events, 1 to-do, Thursday, June 18',
     );
     expect(cell(card, '2026-06-18').getAttribute('aria-owns')?.split(' ')).toEqual([
       todo.id,
       'month-item-2026-06-18-1',
+      // The last line, which the count ends.
+      'month-item-2026-06-18-2',
       'month-item-2026-06-18-more',
     ]);
   });
@@ -2206,6 +2219,7 @@ describe('a wide month', () => {
     expect(cell(card, '2026-06-18').getAttribute('aria-owns')?.split(' ')).toEqual([
       bar.id,
       todo.id,
+      'month-item-2026-06-18-2',
       'month-item-2026-06-18-more',
     ]);
   });
@@ -2239,8 +2253,12 @@ describe('a wide month', () => {
       await play(plain);
       const without = eventPlaces(plain);
       // Every event the to-dos leave drawn is drawn where it was; one is taken only where a day
-      // with no line left for its to-dos keeps its last for "+N more", counting the two together.
-      expect(withTodos.every((each) => without.includes(each))).toBe(true);
+      // with no line left for its to-dos keeps its last for "+N more", counting the two together. A
+      // short grid's day keeps the event on that line, and ends it in the to-dos' count.
+      expect(
+        withTodos.filter((each) => !without.includes(each)),
+        `capacity ${capacity}`,
+      ).toEqual(PIECES[capacity] ?? []);
       expect(
         without.filter((each) => !withTodos.includes(each)),
         `capacity ${capacity}`,
@@ -2251,11 +2269,8 @@ describe('a wide month', () => {
         );
       }
       if (capacity === 1) {
-        // Saturday's to-do has no line under Camp's bar, so Saturday keeps its one line: the bar,
-        // which spans it, is counted on each of its days, as any bar a day cannot show is.
-        expect(kept).toContain(
-          'month-item-2026-06-20-more +2 more, 1 event, 1 to-do, Saturday, June 20',
-        );
+        // Saturday's to-do has no line under Camp's bar, so the bar ends there in its count.
+        expect(kept).toContain('month-item-2026-06-20-more +1 more, 1 to-do, Saturday, June 20');
       }
       plain.remove();
       lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };

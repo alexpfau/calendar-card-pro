@@ -610,9 +610,7 @@ describe('events in the cells', () => {
     // (63 - 22) / 20 is two lines.
     const week = month(card).querySelectorAll<HTMLElement>('.month-week')[2];
     expect(week.style.gridTemplateRows).toBe('auto repeat(2, auto) minmax(0, 1fr)');
-    expect([...week.querySelectorAll('.month-more')].map((button) => text(button))).toEqual([
-      '+3',
-    ]);
+    expect([...week.querySelectorAll('.month-more')].map((button) => text(button))).toEqual(['+3']);
   });
 });
 
