@@ -5,7 +5,8 @@
  * its configuration, and for each dashboard the cards that stood on it. The second is what lets a
  * card be recognized once an edit has changed its fingerprint (`card-pairing.ts`), and why a card
  * nobody chose anything on has a record as well: without one, an edit of it would look like the
- * arrival of a card resembling its neighbor, and take that one's choices.
+ * arrival of a card resembling its neighbor, and take that one's choices. A device on which nobody
+ * chose anything on any card has no entry at all (`device-choices.ts` › `remember`).
  *
  * **One choice, one setting.** Each choice is kept with the value its author's setting had when it
  * was made ({@link Reference}). Where another value applies now, that choice is dropped, and only

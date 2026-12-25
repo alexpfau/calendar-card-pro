@@ -318,6 +318,16 @@
  *
  * List's days in columns (backlog item 768) change the card's stylesheet fingerprint in every record
  * and nothing else: a list without the option draws, reads and watches what it did.
+ * The closed outline of a list's first date (backlog item 772) changes only the card's stylesheet
+ * fingerprint, in `reconfigured-from-a-list` by hand.
+ *
+ * What a card's configuration gets wrong is reported once it has drawn, not in `setConfig`. Every
+ * card record takes one timer of 0 ms by `CalendarCardPro.updated` for each configuration, which
+ * renumbers the timers after it, `reconfigured-from-a-list` by hand. Nothing drawn moved.
+ *
+ * The editor then gained List's Columns Side by Side and Height in One Column, under a heading of
+ * their own on List's Size & Spacing, which every workspace's search finds. The hidden warm-up form
+ * meets List's group before the toolbar's, so its nodes come in another order.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

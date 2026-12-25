@@ -1023,7 +1023,8 @@ export class CalendarCardProEditor extends LitElement {
     for (const each of this._warmed.keys()) {
       if (/^ha-\S+ /.test(each) && !drawn.has(each)) this._warmed.delete(each);
     }
-    const key = [...keys, ...held].join('\n');
+    // Sorted, since a page that names the same elements in another order needs nothing more.
+    const key = [...keys, ...held].sort().join('\n');
     if (key === this._warmKey) {
       // A render while it is drawn feeds it as a skipped one would.
       this._feedLive(this);

@@ -317,11 +317,11 @@ In the visual editor it is the **Mode Button** chip beside **View Switcher**, un
 Toolbar. It goes on and off with View Switcher until you press it yourself. Full-Size Settings has
 one for the card opened full size, which follows the switcher there.
 
-| Layout     | What the menu offers                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Agenda** | **List**, events in order; **[Summary](/features/summary-view)**, each day in short lines; or **Day Cards**, a column per day |
-| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile                                   |
-| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days                                      |
+| Layout     | What the menu offers                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Agenda** | **List**, events in order; **[Summary](/features/summary-view)**, each day in short lines; or **Day Cards**, a column per day; and **List in Columns** |
+| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile                                                            |
+| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days                                                               |
 
 Below the modes, a line sets how many days or weeks are drawn:
 
@@ -330,15 +330,18 @@ Below the modes, a line sets how many days or weeks are drawn:
 - **A number you asked for is kept** where fewer fit. The menu then says "7 where there is room",
   and the days come back by themselves on a wider card.
 
-Each device remembers its choices: a mode for each layout, a number for each mode, and Lanes for
-Grid. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
+While the list is drawn and has room for two columns or more, the switch **List in Columns** runs its
+days [side by side](/features/list-view#list-in-columns), or down one column again.
+
+Each device remembers its choices: a mode for each layout, a number for each mode, Lanes for Grid
+and List in Columns. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
 edit of the card only the one it is about; see
 [What Each Device Remembers](#what-each-device-remembers).
 
 ::: details More About Modes
 
 - **The button is there only where there is something to choose.** A card too narrow for a second
-  mode has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
+  mode or for columns has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
   is set to Weeks, whose number it then holds. A mode that needs a wider or a taller card is left out
   of the menu, whose last line names it; a pick waits until there is room.
 - **Without it the card stays as you set it:** each layout opens in its own mode, with its own number
@@ -714,7 +717,8 @@ presses it.
 What someone chooses on the card, the layout and
 [how it is drawn](#choosing-how-a-layout-is-drawn), what the filter hides, Only and the
 [to-do sidebar](/features/todos#the-sidebar), is remembered in that browser. Other devices don't
-see it, and your YAML never changes.
+see it, and your YAML never changes. What a search opens to show its result, the To-dos view or the
+sidebar for example, is not a choice: the next time, the card starts where it did.
 
 **Editing the card keeps these choices.** Give the card a new title, add a calendar or change a
 color, and the wall tablet still shows the layout someone picked on it. Only a choice about the
@@ -726,6 +730,7 @@ very setting you change starts over, on every device:
 | a layout's `mode`                                              | the mode picked for that layout              |
 | its days, `days_to_show`, or `month → weeks → count`           | the number asked for there                   |
 | `time_grid → lanes`                                            | Lanes turned on or off in Grid               |
+| `agenda → list → columns`                                      | List in Columns turned on or off             |
 | a profile's [`hidden_by_default`](#starting-a-calendar-hidden) | whether that profile is hidden, no other one |
 | `todos → sidebar`                                              | the sidebar open or closed                   |
 | `todos → sidebar_mode`                                         | Today or Lists                               |
@@ -783,7 +788,7 @@ One press brings back all of these at once:
 - **The days the card opens with,** clearing any Wide Month date mark, as the home button does.
 - **The configured `view`,** from a layout the [view switcher](#switching-between-layouts)
   picked. Where the card is too narrow for it, List stands in for it, as it always does.
-- **The modes, days and lanes** picked in [the mode menu](#choosing-how-a-layout-is-drawn).
+- **The modes, days, lanes and columns** picked in [the mode menu](#choosing-how-a-layout-is-drawn).
 - **Every calendar,** from any the [calendar filter](#showing-hiding-calendars) hid, except one
   that [starts hidden](#starting-a-calendar-hidden), which is hidden again.
 - **A compact card collapsed,** after a tap or hold with the
@@ -955,10 +960,12 @@ toolbar:
   listed, the past's oldest left out first.
 - **Picking an event,** with a press, or with the arrow keys and Enter, pages the card to that day
   in the layout on screen and rings the event in the theme's primary color for two seconds. The
-  [home button](#paging-through-dates) brings the card back, as after any page.
+  [home button](#paging-through-dates) brings the card back, as after any page. Where the page leaves
+  the event out, past a compact card's limit for example, its [day opens](/features/actions#opening-a-day)
+  in the card and the ring is there.
 - **To-dos** are found by their title and their notes, among the upcoming events by due date,
   then those without one and those checked off. Picking one closes search and highlights the
-  to-do in its list or on its calendar day. The To-dos view finds the same as a layout, and an
+  to-do in its list or on its calendar day, or opens its details where the card shows neither. The To-dos view finds the same as a layout, and an
   event picked there returns the card to its layout first. See
   [Searching To-dos](/features/todos#searching-to-dos).
 - **Each result shows who it is for,** as its row does: an event's
@@ -1005,12 +1012,14 @@ calendar answers, the search finds the events the card already holds.
   shows.
 - **A result** shows its calendar's color, its title, and its day, time and location, with what
   you typed marked. The past is set off from the upcoming events by a thin line.
-- **Where the page cannot show a picked event,** the card turns to that day all the same and rings
-  nothing: past a compact card's limit, in a column the card is too narrow for, and for an event
-  that has ended on the days the card opens with while `show_past_events` is off. A pick closes
-  the panel and lines the card up with its pages as the date picker does.
-- Page elsewhere before the result's day has loaded, and nothing is ringed when you come back
-  to it.
+- **Where the page leaves a picked event out,** its day opens over it: past a compact card's limit,
+  in a column the card is too narrow for, on a Saturday a working week leaves out, and for an event
+  that has ended on the days the card opens with while `show_past_events` is off. The way back leads
+  to the layout, on that day's page. The [Day Panel](/features/month-view#the-day-panel) shows it
+  instead where it waits behind a "+N more", and where the page leaves it out on a card too low for a
+  day. A pick closes the panel and lines the card up with its pages as the date picker does.
+- Press a key, click or page elsewhere before the result's day has loaded, and nothing opens or is
+  ringed. Where its calendar fails to load, the line that names it has a **Retry**, with focus on it.
 
 :::
 

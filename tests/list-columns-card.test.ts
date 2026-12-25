@@ -53,7 +53,7 @@ interface CardUnderTest extends HTMLElement {
 //-----------------------------------------------------------------------------
 
 /** The card's sizes, what stands on it but the events area, and how far the page is scrolled. */
-const size = { width: 960, height: 600, chrome: 100, screen: 600, scrolled: 0 };
+const size = { width: 960, height: 600, chrome: 100, button: 0, screen: 600, scrolled: 0 };
 
 const rect = (top: number, height: number, width = 0): DOMRect =>
   ({ top, bottom: top + height, left: 0, right: width, x: 0, y: top, width, height }) as DOMRect;
@@ -104,7 +104,8 @@ function layOut(): () => void {
     if (isArea(this)) {
       // With what the stylesheet has it keep under its content.
       const under = this.closest('.list-in-columns') ? 12 : 1;
-      return size.height - size.chrome + under;
+      const row = this.closest('ha-card')!.querySelector('.mode-button') ? size.button : 0;
+      return size.height - size.chrome - row + under;
     }
     return this.style.position === 'fixed' ? size.screen : 0;
   });
@@ -225,6 +226,15 @@ async function redraw(card: CardUnderTest): Promise<void> {
   await settle(card);
 }
 
+/** Two people side by side. */
+const LANES = {
+  lanes: true,
+  profiles: [
+    { name: 'Anna', calendars: ['calendar.anna'] },
+    { name: 'Ben', calendars: ['calendar.ben'] },
+  ],
+};
+
 const CONFIG = {
   type: 'custom:calendar-card-pro-dev',
   config_version: 8,
@@ -239,6 +249,11 @@ async function mount(
   more: object = {},
 ): Promise<CardUnderTest> {
   localStorage.clear();
+  return mountAgain(list, more);
+}
+
+/** Mounts a card on a device that keeps what was chosen before. */
+async function mountAgain(list: unknown, more: object = {}): Promise<CardUnderTest> {
   EventUtils.clearPageStore();
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({
@@ -275,7 +290,11 @@ function columns(card: CardUnderTest): string[] {
 
 /** What runs the card's columns, if anything does. */
 const controller = (card: CardUnderTest) =>
-  (card as unknown as { _listColumns?: { _layout: { inView: number } | null } })._listColumns;
+  (
+    card as unknown as {
+      _listColumns?: { active: boolean; refit(): void; _layout: { inView: number } | null };
+    }
+  )._listColumns;
 
 const beside = (card: CardUnderTest) => $(card, '.list-columns')!.classList.contains('beside');
 
@@ -306,7 +325,14 @@ const STEP = WIDTH + 16;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
-  Object.assign(size, { width: 960, height: 600, chrome: 100, screen: 600, scrolled: 0 });
+  Object.assign(size, {
+    width: 960,
+    height: 600,
+    chrome: 100,
+    button: 0,
+    screen: 600,
+    scrolled: 0,
+  });
   june = { 17: 4, 18: 3, 19: 2, 20: 3 };
   ben = {};
   trips = [];
@@ -331,8 +357,8 @@ describe('a card without the line', () => {
     expect($(card, '.list-columns')).toBeNull();
     expect(all(card, '.content-container > .day-table')).toHaveLength(4);
     expect($(card, 'ha-card')!.className).not.toMatch(/columns/);
-    // Nothing that runs columns is made for it, so nothing is asked or measured.
-    expect(controller(card)).toBeUndefined();
+    // Only a menu that could offer them asks whether they would fit.
+    expect(controller(card)?.active ?? false).toBe(false);
   });
 
   it('is one again once the line is taken away, a panel’s height with it', async () => {
@@ -352,7 +378,7 @@ describe('a card without the line', () => {
       await settle(card);
       expect($(card, '.list-columns')).toBeNull();
       expect(height()).toBeUndefined();
-      expect(controller(card)).toBeUndefined();
+      expect(controller(card)?.active ?? false).toBe(false);
     }
   });
 
@@ -383,7 +409,174 @@ describe('a card without the line', () => {
     expect($(card, '.list-columns')).toBeNull();
   });
 
+  it.each([
+    ['one column kept', { columns: 1 }, {}],
+    ['no menu', {}, { toolbar: { show: true, view_switcher: false } }],
+    ['no toolbar', {}, { toolbar: undefined }],
+  ])('asks nothing with %s', async (_name, list, more) => {
+    expect(controller(await mount(list, more))).toBeUndefined();
+  });
+
   it('is every card so far', () => expect(DEFAULT_CONFIG.list).toBeUndefined());
+
+  describe('the menu’s switch', () => {
+    const openMenu = async (card: CardUnderTest) => {
+      card.fitToWidth(size.width);
+      await settle(card);
+      $(card, '.mode-button[aria-haspopup]')?.click();
+      await settle(card);
+      return $(card, '.mode-switch');
+    };
+    const flip = async (card: CardUnderTest) => {
+      $(card, '.mode-switch')!.click();
+      await settle(card);
+      return $(card, '.mode-switch')!.getAttribute('aria-checked');
+    };
+    const beside = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
+
+    beforeEach(() => {
+      localStorage.clear();
+      june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    });
+
+    it('draws auto on a card without the line, which draws nothing for it until then', async () => {
+      const card = await mount({});
+      expect((await openMenu(card))?.getAttribute('aria-checked')).toBe('false');
+      expect($(card, '.mode-switch .custom-menu-label')!.textContent).toBe('List in Columns');
+      expect(controller(card)!.active).toBe(false);
+      expect(await flip(card)).toBe('true');
+      expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
+      // Kept on this device, and off again as the card has it.
+      const again = await mountAgain({});
+      again.fitToWidth(size.width);
+      await settle(again);
+      expect(beside(again)).toBe(true);
+      expect(await flip(card)).toBe('false');
+      expect(beside(card)).toBe(false);
+      expect(beside(await mountAgain({}))).toBe(false);
+    });
+
+    it('turns the author’s columns off, and never draws more than they allow', async () => {
+      size.width = 1200;
+      const card = await mount({ columns: 2 });
+      expect((await openMenu(card))?.getAttribute('aria-checked')).toBe('true');
+      const both = columns(card);
+      expect(await flip(card)).toBe('false');
+      expect(beside(card)).toBe(false);
+      expect(await flip(card)).toBe('true');
+      expect(columns(card)).toEqual(both);
+      // What the line says is no pick.
+      expect(
+        localStorage.length === 0 || !/columns/.test(JSON.stringify({ ...localStorage })),
+      ).toBe(true);
+    });
+
+    it('comes and goes with the room alone, as the columns do', async () => {
+      for (const list of [{}, { columns: 'auto' }]) {
+        Object.assign(size, { width: 560, height: 600, screen: 600 });
+        const card = await mount(list);
+        const there = async (sized: Partial<typeof size>) => {
+          Object.assign(size, sized);
+          // As the card hears of its own size, or the probe of the screen's.
+          controller(card)!.refit();
+          await settle(card);
+          const offered = $(card, '.mode-switch') !== null;
+          if ('columns' in list) expect($(card, '.list-columns.beside') !== null).toBe(offered);
+          return offered;
+        };
+        expect(await there({})).toBe(false);
+        expect(await there({ width: 621 })).toBe(false);
+        expect(await there({ width: 622 })).toBe(true);
+        expect(await there({ width: 594 })).toBe(true);
+        expect(await there({ width: 593 })).toBe(false);
+        expect(await there({ width: 960 })).toBe(true);
+        expect(await there({ height: 390, screen: 390 })).toBe(false);
+        expect(await there({ height: 410, screen: 410 })).toBe(false);
+        expect(await there({ height: 420, screen: 420 })).toBe(true);
+        expect(await there({ height: 410, screen: 410 })).toBe(true);
+        card.remove();
+      }
+    });
+
+    it.each([{}, { columns: 'auto' }])(
+      'judges the room with the row its button takes, and settles (%j)',
+      async (list) => {
+        // 335px without the button, 295 with it, on a card that has it for the switch alone.
+        Object.assign(size, { height: 370, screen: 370, chrome: 35, button: 40 });
+        const agenda = { modes: ['list'], list };
+        const card = await mount(undefined, { agenda, views: ['agenda'] });
+        const asked = vi.spyOn(card, 'requestUpdate');
+        await redraw(card);
+        expect($(card, '.mode-button')).toBeNull();
+        expect(asked.mock.calls.length).toBeLessThan(4);
+        // Known by now, so a later look asks for nothing.
+        asked.mockClear();
+        controller(card)!.refit();
+        await settle(card);
+        expect(asked).not.toHaveBeenCalled();
+        Object.assign(size, { height: 400, screen: 400 });
+        controller(card)!.refit();
+        await settle(card);
+        expect($(card, '.mode-button')).not.toBeNull();
+      },
+    );
+
+    it('hears of what grows above the days, and watches no row for it', async () => {
+      const watched: Array<{ element: Element; heard: () => void }> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly heard: () => void) {}
+          observe(element: Element) {
+            watched.push({ element, heard: this.heard });
+          }
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      Object.assign(size, { height: 430, screen: 430 });
+      const card = await mount({}, { card_height: '430px' });
+      expect($(card, '.mode-switch')).not.toBeNull();
+      expect(watched.filter(({ element }) => element.closest('tr'))).toEqual([]);
+      const areaMoved = async () => {
+        for (const { element, heard } of watched) if (element === area(card)) heard();
+        await settle(card);
+      };
+      // A font arrives late and the title takes another line, on a card of the same size.
+      size.chrome += 40;
+      await areaMoved();
+      expect($(card, '.mode-switch')).toBeNull();
+      size.chrome -= 40;
+      await areaMoved();
+      expect($(card, '.mode-switch')).not.toBeNull();
+    });
+
+    it('keeps the page as it was read, and the way back from it', async () => {
+      const card = await mount({ columns: 2, skip_first_events: 1 });
+      await openMenu(card);
+      const home = columns(card);
+      await turn(card, 2);
+      const rest = columns(card);
+      expect(rest).not.toEqual(home);
+      await flip(card);
+      expect(beside(card)).toBe(false);
+      await flip(card);
+      expect(columns(card)).toEqual(rest);
+      await turn(card, 0);
+      expect(columns(card)).toEqual(home);
+    });
+
+    it.each([
+      ['a card too narrow for two', {}, {}, { width: 560 }],
+      ['a card too low for them', {}, {}, { height: 300, screen: 300 }],
+      ['one column asked for', { columns: 1 }, {}, {}],
+      ['lanes', {}, LANES, {}],
+    ])('is not there with %s', async (_name, list, more, sized) => {
+      Object.assign(size, sized);
+      const low = 'height' in sized && { card_height: '300px' };
+      expect(await openMenu(await mount(list, { ...more, ...low }))).toBeNull();
+    });
+  });
 
   it.each([
     ['another layout', { view: 'month' }],
@@ -1445,6 +1638,101 @@ describe('from columns to one and back', () => {
     expect(area(card).scrollLeft).toBe(2 * STEP);
     expect(down(card, '19-0')).toBe(100);
     expect(size.scrolled).toBe(0);
+  });
+
+  it('keeps it as well where a viewer turns the columns off and on', async () => {
+    const down = screen();
+    // Low enough that the row read leaves it on the way up to the toolbar.
+    vi.stubGlobal('innerHeight', 520);
+    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({});
+    card.fitToWidth(size.width);
+    await settle(card);
+    $(card, '.mode-button[aria-haspopup]')!.click();
+    await settle(card);
+    const flip = async () => {
+      $(card, '.mode-switch')!.click();
+      await settle(card);
+    };
+    await flip();
+    await press(card, 'End');
+    // Three fit, so the second day is the first in view.
+    const { scrollLeft } = area(card);
+    expect(scrollLeft).toBeGreaterThan(0);
+    expect(down(card, '18-0')).toBe(100);
+    await flip();
+    expect(beside(card)).toBe(false);
+    expect(down(card, '18-0')).toBe(100);
+    expect(size.scrolled).toBe(9 * 50);
+    // The menu would have gone along, off the screen, with the page beneath it locked.
+    expect($(card, 'dialog.mode-menu')!.hasAttribute('open')).toBe(false);
+    expect(card.shadowRoot!.activeElement?.closest('tr')?.textContent).toContain('18-0');
+    // Back up to the toolbar, to turn them on again.
+    size.scrolled = 0;
+    await flip();
+    expect(area(card).scrollLeft).toBe(scrollLeft);
+  });
+
+  describe('switched off where the page has to scroll', () => {
+    const off = async (more: object = {}) => {
+      screen();
+      june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+      const card = await mount({ columns: 2 }, more);
+      card.fitToWidth(size.width);
+      await settle(card);
+      await press(card, 'End');
+      $(card, '.mode-button[aria-haspopup]')!.click();
+      await settle(card);
+      $(card, '.mode-switch')!.click();
+      await settle(card);
+      expect($(card, 'dialog.mode-menu')!.hasAttribute('open')).toBe(false);
+      return card;
+    };
+
+    it('keeps a second tap on the switch from what came up under it', async () => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      const card = await off();
+      const row = card.shadowRoot!.activeElement!.closest('tr')!;
+      const heard = vi.fn();
+      for (const type of ['pointerdown', 'click']) row.addEventListener(type, heard);
+      const tap = () => {
+        const init = { bubbles: true, composed: true, cancelable: true, detail: 1 };
+        for (const type of ['pointerdown', 'click']) row.dispatchEvent(new MouseEvent(type, init));
+      };
+      now.mockReturnValue(1090);
+      tap();
+      expect(heard).not.toHaveBeenCalled();
+      // A press of its own, later, is heard.
+      now.mockReturnValue(1500);
+      tap();
+      expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives focus to the row read where nothing in it can be pressed', async () => {
+      const none = { action: 'none' };
+      const card = await off({
+        day_tap_action: none,
+        event_tap_action: none,
+        event_hold_action: none,
+      });
+      const { activeElement } = card.shadowRoot!;
+      expect(activeElement?.localName).toBe('tr');
+      expect(activeElement?.textContent).toContain('19-0');
+      // For this once, and no stop of the Tab key's.
+      expect(activeElement?.getAttribute('tabindex')).toBe('-1');
+      activeElement?.dispatchEvent(new FocusEvent('blur'));
+      expect(activeElement?.hasAttribute('tabindex')).toBe(false);
+    });
+  });
+
+  it('is of one width to what lays the card out, however many columns there are', async () => {
+    for (const days of [{ 17: 4 }, { 17: 9, 18: 9, 19: 9, 20: 9 }] as Array<typeof june>) {
+      june = days;
+      const { style } = $(await mount({ columns: 2 }), '.list-columns')!;
+      const end = parseFloat(style.marginInlineEnd);
+      expect(end).toBeLessThan(0);
+      expect(parseFloat(style.width) + end).toBe(size.width - 48);
+    }
   });
 
   it('stands where it was in another width, wherever the browser snapped to', async () => {

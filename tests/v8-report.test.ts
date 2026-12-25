@@ -27,7 +27,7 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 const warnings = () => vi.mocked(Logger.warn).mock.calls.map(([text]) => String(text));
-/** What a card reports, and that `setConfig` says the same. */
+/** What a card reports, and that the card itself says that and no more, once it has drawn. */
 function reported(config: Raw, hasLists = false): string[] {
   vi.mocked(Logger.warn).mockClear();
   reportConfig(config, hasLists);
@@ -35,8 +35,11 @@ function reported(config: Raw, hasLists = false): string[] {
   vi.mocked(Logger.warn).mockClear();
   const card = document.createElement('calendar-card-pro-dev') as unknown as {
     setConfig(config: Raw): void;
+    _report?: () => void;
   };
   card.setConfig(config);
+  expect(warnings()).toEqual([]);
+  card._report!();
   expect(warnings()).toEqual(texts);
   return texts;
 }
@@ -171,6 +174,43 @@ describe('an option where nothing reads it', () => {
     }
     expect(options).toBeGreaterThan(300);
   });
+});
+
+it('is said once the card has drawn its events, and once for each configuration', async () => {
+  vi.useFakeTimers({ now: new Date('2026-06-17T10:00:00Z') });
+  let answer: (events: unknown[]) => void = () => {};
+  const card = document.createElement('calendar-card-pro-dev') as HTMLElement & {
+    setConfig(config: Raw): void;
+    hass: unknown;
+    readonly updateComplete: Promise<boolean>;
+  };
+  const wrong = () => warnings().filter((text) => text.includes('Ignoring "view: "wrong""')).length;
+  try {
+    card.setConfig({ ...OLD, view: 'wrong' });
+    card.hass = {
+      states: {},
+      locale: { language: 'en' },
+      config: { time_zone: 'UTC' },
+      callApi: () => new Promise((resolve) => (answer = resolve)),
+      connection: {
+        subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+    };
+    document.body.append(card);
+    await vi.advanceTimersByTimeAsync(500);
+    expect([wrong(), card.shadowRoot!.querySelector('ha-card') !== null]).toEqual([0, true]);
+    answer([]);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(wrong()).toBe(1);
+    card.setConfig({ ...OLD, view: 'wrong', title: 'Home' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(wrong()).toBe(2);
+  } finally {
+    card.remove();
+    vi.useRealTimers();
+  }
 });
 
 it('a card that is right says nothing once saved in v8’s shape', { timeout: 60_000 }, () => {

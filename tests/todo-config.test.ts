@@ -540,19 +540,22 @@ describe('the card reading its to-do lists', () => {
   it('reports todos in the switcher list only on a card without lists, as it always did', async () => {
     await import('../src/calendar-card-pro');
     const toolbar = { show: true, view_switcher_layouts: ['list', 'todos', 'agenda'] };
-    card({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], toolbar });
+    // As once the card has drawn.
+    const drawn = (config: Record<string, unknown>) =>
+      (card(config) as unknown as { _report?: () => void })._report!();
+    drawn({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], toolbar });
     const withLists = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
     expect(withLists.some((message) => /todos/.test(message))).toBe(false);
     expect(withLists.some((message) => /"agenda"/.test(message))).toBe(true);
 
     vi.mocked(Logger.warn).mockClear();
-    card({ entities: ['calendar.anna'], toolbar });
+    drawn({ entities: ['calendar.anna'], toolbar });
     const without = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
     expect(without.filter((message) => /names none: "todos"/.test(message))).toHaveLength(1);
 
     // The same for v8's own list, which names To-dos on any card.
     vi.mocked(Logger.warn).mockClear();
-    card({ entities: undefined, profiles: [], views: ['agenda', 'todos', 'list'] });
+    drawn({ entities: undefined, profiles: [], views: ['agenda', 'todos', 'list'] });
     const inV8 = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
     expect(inV8.filter((message) => /left out of views/.test(message))).toHaveLength(1);
     expect(inV8.some((message) => /names none: "list"/.test(message))).toBe(true);

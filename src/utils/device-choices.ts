@@ -32,6 +32,7 @@ import { hashText, outlineOf } from './card-pairing';
 import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
 import { hasOwn, isConfigBlock } from './helpers';
+import { columnsLimit } from './list-columns';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
 import { type ChoiceStorage, ONLY_UNASSIGNED, canonicalJson, deviceStorage } from './view-choice';
 import { DEFAULT_CONFIG, toValidNumber } from '../config/config';
@@ -200,6 +201,16 @@ const TABLE: Readonly<Record<string, Row>> = {
       lines.map((line) => line === true),
       lines.find((line) => line !== undefined),
     );
+  },
+  /** List's days in columns, on or off, unless the author keeps one. Any other line is another card. */
+  columns: ({ config }, _about, value) => {
+    const line = nearest(config, { layout: 'agenda', mode: 'list' }, 'columns')?.value;
+    const most = columnsLimit(line);
+    return typeof value !== 'boolean' ||
+      most === 1 ||
+      !offeredModes(config, 'agenda').includes('list')
+      ? undefined
+      : says('agenda.list.columns', most === Infinity ? 'auto' : (most ?? 1), line);
   },
   /**
    * Hidden or shown, by the filter's key: kept only where it differs from the start. A calendar
@@ -434,6 +445,22 @@ const drafting = (draft: Draft): ChoiceStorage => ({
  */
 const settleDraft = (card: ChoosingCard): void => draftOf(card)?.settle();
 
+/**
+ * Whether this device remembers a choice on any card, v7's included. Until it does there is nothing
+ * an edit could lose, so nothing is stored; the first choice brings its dashboard's cards along
+ * ({@link remember}).
+ */
+function remembersAny(storage: ChoiceStorage): boolean {
+  try {
+    return storage.getItem(CARD_MEMORY_STORAGE_KEY) !== null || holdsOld(storage, true);
+  } catch {
+    return false;
+  }
+}
+
+/** Writes down the cards of a dashboard, by the dashboard, for its device's first choice. */
+const firstLooks = new WeakMap<object, () => void>();
+
 const choicesOf = (card: ChoosingCard, storage: ChoiceStorage | null): Choices =>
   chosenOn(card, storage)?.choices ?? {};
 
@@ -476,8 +503,12 @@ function remember(
   settleDraft(card);
   const { choices = {}, older = false } = chosenOn(card, storage) ?? {};
   const patch = { ...(older && choices), ...asChoices(card, values, narrow) };
+  const { around } = card;
+  const first = storage && around && isUnsettled(around) && !remembersAny(storage);
   const taken = choose(card.key, patch, storage);
   if (taken && older) forgetOlder(card, storage);
+  // A press back to the author's setting is no choice, and stores nothing either.
+  if (taken && first && remembersAny(storage)) firstLooks.get(around.cards)?.();
   return taken;
 }
 
@@ -576,8 +607,12 @@ export function chosenLayouts(
   return {
     view: chosenView(made, configAt(card, at)),
     picks:
-      readPicks({ modes: under('mode.'), counts: under('count.'), lanes: made.lanes?.value }) ??
-      NO_PICKS,
+      readPicks({
+        modes: under('mode.'),
+        counts: under('count.'),
+        lanes: made.lanes?.value,
+        columns: made.columns?.value,
+      }) ?? NO_PICKS,
   };
 }
 
@@ -627,7 +662,7 @@ export function rememberView(
 }
 
 /**
- * Remembers what the menu beside the date changed: a mode, a number or Grid's lanes. Agenda's modes
+ * Remembers what the menu beside the date changed: a mode, a number, Grid's lanes or List's columns. Agenda's modes
  * are views of their own, which {@link rememberView} keeps.
  *
  * @param card - The card
@@ -644,7 +679,7 @@ export function rememberPicks(
   at: ChoosingPlace = {},
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  const named = ({ modes, counts, lanes }: Picks): Record<string, unknown> => ({
+  const named = ({ modes, counts, lanes, columns }: Picks): Record<string, unknown> => ({
     ...Object.fromEntries(
       Object.entries(modes ?? {}).flatMap(([layout, mode]) =>
         layout === 'agenda' ? [] : [[`mode.${layout}`, mode]],
@@ -654,6 +689,7 @@ export function rememberPicks(
       Object.entries(counts ?? {}).map(([mode, count]) => [`count.${mode}`, count]),
     ),
     lanes,
+    columns,
   });
   const [before, after] = [named(was), named(now)];
   // Only what this press changed: full size opened on a pressed day has read none of the others.
@@ -1057,6 +1093,12 @@ export function draftAround(
 ): void {
   if (!storage || around.editing) return;
   card.around = around;
+  firstLooks.set(around.cards, () => {
+    if (!isUnsettled(around)) return;
+    settled.add(around.cards);
+    // Nothing was kept for any of its cards, so none has to read its choices again.
+    settleOn(around, upgrade, storage, storage);
+  });
   if (!isUnsettled(around) || drafted.has(around.cards)) return;
   if (knowsCard(card.key, storage) || !knowsDashboard(around.path, storage)) return;
   drafted.add(around.cards);
@@ -1071,7 +1113,7 @@ export function draftAround(
 
 /**
  * Settles the dashboard around a card and writes it down, once for each state of it, with what v7
- * kept for its cards. A look of its own at the storage, not the draft's: another tab may have
+ * kept for its cards. Not on a device that remembers no choice yet ({@link remembersAny}). A look of its own at the storage, not the draft's: another tab may have
  * written since.
  *
  * @param around - The dashboard
@@ -1084,7 +1126,7 @@ export function settleAround(
   upgrade: Upgrade,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  if (!storage || !isUnsettled(around) || around.editing) return false;
+  if (!storage || !isUnsettled(around) || around.editing || !remembersAny(storage)) return false;
   settled.add(around.cards);
   let refused = false;
   const trying = (write: () => void) => {
