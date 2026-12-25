@@ -356,11 +356,20 @@ describe('a card without the line', () => {
     }
   });
 
-  it('is Summary, whatever List says, until a viewer picks List', async () => {
-    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
-    const agenda = { mode: 'summary', modes: ['list', 'summary'], list: { columns: 2 } };
+  it('is Summary, whatever List says of its columns', async () => {
+    const agenda = { mode: 'summary', list: { columns: 2 } };
     const card = await mount(undefined, { agenda });
+    expect($(card, '.summary-day')).not.toBeNull();
+    expect($(card, '.list-columns')).toBeNull();
     expect(controller(card)).toBeUndefined();
+  });
+
+  it('is Day Cards until a viewer picks List', async () => {
+    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const agenda = { mode: 'day_cards', modes: ['list', 'day_cards'], list: { columns: 2 } };
+    const card = await mount(undefined, { agenda });
+    card.fitToWidth(size.width);
+    await settle(card);
     expect($(card, '.list-columns')).toBeNull();
     const pick = async (mode: string) => {
       $(card, '.mode-button[aria-haspopup]')!.click();
@@ -370,11 +379,8 @@ describe('a card without the line', () => {
     };
     await pick('list');
     expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
-    await turn(card, 2);
-    await pick('summary');
+    await pick('day_cards');
     expect($(card, '.list-columns')).toBeNull();
-    await pick('list');
-    expect(beside(card)).toBe(true);
   });
 
   it('is every card so far', () => expect(DEFAULT_CONFIG.list).toBeUndefined());
