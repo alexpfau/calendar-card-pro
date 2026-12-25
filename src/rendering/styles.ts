@@ -911,7 +911,7 @@ const frameStyles = css`
      sets (DAYS THAT ADD AN EVENT). */
   .day-table[data-add-pressed] td.date-column::before,
   .lane-day[data-add-pressed] > .date-column::before,
-  .day-column[data-add-pressed] > .column-day-header.day-add-button::after,
+  .day-column[data-add-pressed] .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed]::before,
   .month-day-list[data-add-pressed] .month-day-list-header.day-add-button::before {
@@ -1047,7 +1047,7 @@ const frameStyles = css`
      below its gray (see Columns' band). */
   .grid-head[data-pinned='alone'],
   .grid-allday-row[data-pinned],
-  .column-grid[data-pinned] > .day-column > .column-day-header::before,
+  .column-grid[data-pinned] > .day-column .column-day-header::before,
   .column-grid.with-lanes[data-pinned] > .lane-band,
   .month-day-list-heading,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
@@ -1057,7 +1057,7 @@ const frameStyles = css`
   @supports (animation-timeline: scroll()) {
     .grid-head[data-pinned='alone'],
     .grid-allday-row[data-pinned],
-    .column-grid[data-pinned] > .day-column > .column-day-header::before,
+    .column-grid[data-pinned] > .day-column .column-day-header::before,
     .column-grid.with-lanes[data-pinned] > .lane-band,
     .month-day-list-heading,
     .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
