@@ -266,6 +266,23 @@ describe('a calendar hidden by itself', () => {
       ['anna'],
     ],
     [
+      'is hidden in both of two places',
+      [cal('anna', 'calendar.anna', SCHOOL), BEN],
+      ['anna', 'ben'],
+      [{ ...cal('anna', 'calendar.anna', SCHOOL), name: 'A' }, BEN],
+      ['anna', 'ben'],
+    ],
+    [
+      'has nowhere to be hidden in a profile the filter leaves out',
+      [ANNA, BEN],
+      ['ben'],
+      [
+        { ...cal('anna', 'calendar.anna', SCHOOL), show_in_legend: false },
+        cal('ben', 'calendar.ben'),
+      ],
+      [],
+    ],
+    [
       'goes along when its profile goes',
       [ANNA, BEN],
       ['ben'],
@@ -285,6 +302,7 @@ describe('a calendar hidden by itself', () => {
   it('goes with it once it left the card', () => {
     const gone = [ANNA, cal('ben', 'calendar.ben')];
     expect(moved([ANNA, BEN], [`source:ben/${SCHOOL}`], gone)).toEqual([]);
+    expect(keptBy({ ...CARD, profiles: gone })).toEqual({});
   });
 
   it('is told apart from its profile, which stays hidden and lets it go', () => {
@@ -508,6 +526,17 @@ describe('a dashboard', () => {
     rememberFilter(choosingCard(edited), ['profile:ben'], [], undefined, storage);
     expect(Object.keys(keptBy(edited)).sort()).toEqual(['filter.profile:ben', 'view']);
     expect(keptBy(CARD)).toEqual({});
+  });
+
+  it('that is drafted is reset for good', () => {
+    const edited = { ...CARD, title: 'Kitchen' };
+    settle([CARD]);
+    rememberView(choosingCard(CARD), 'month', storage);
+    const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
+    draftAround(around, choosingCard(edited), upgrade, storage);
+    expect(resetChoices(choosingCard(edited), '/home', storage)).toBe(true);
+    settleAround(around, upgrade, storage);
+    expect(chosenOn(choosingCard(edited), storage)?.choices).toEqual({});
   });
 
   it('and shows what it was settled to where the storage takes nothing', () => {

@@ -142,7 +142,7 @@ const upToDate = (choice: Choice, is: Reference | true): Choice =>
 /** The same for a card nobody edited, where a new version changed a default. */
 function refreshed(record: CardRecord, author: Author): CardRecord {
   const choices = Object.entries(record.choices).map(([name, choice]): [string, KeptChoice] => {
-    const is = choice.dropped === undefined ? author(name, choice) : undefined;
+    const is = author(name, choice);
     const stands = is !== undefined && unchanged(choice.against, is);
     return [name, stands ? upToDate(choice, is) : choice];
   });
