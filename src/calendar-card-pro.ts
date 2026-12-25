@@ -956,11 +956,19 @@ class CalendarCardPro extends LitElement {
    * @returns What it does; `card` where it is no press on the day
    */
   private _dayPressOn(hit: Activation.DayHit): DayPress {
+    // A day of a year is a few pixels wide, so a press there lists it, whatever a day's press does
+    // elsewhere; the list goes on to the day.
+    if (this._yearDays) return this._isBeingEdited ? 'card' : 'panel';
     const { date, space, hours } = this._dayPresses;
     if (hit.minute !== undefined || hit.allDay) return hours;
     if (hit.date) return date;
     const wholeDay = this.effectiveView === 'month' && !this._month.monthNarrow;
     return wholeDay || space === 'add' || space === 'forward' ? space : 'card';
+  }
+
+  /** Whether what is on screen is a year drawn as a grid of days. */
+  private get _yearDays(): boolean {
+    return this._yearDrawn && this._year.yearHasDays;
   }
 
   /** What a wide month's days show of what a press on them does. */
@@ -2213,6 +2221,21 @@ class CalendarCardPro extends LitElement {
       // A height from a dashboard's slot or the author, or one written for the events area.
       eventsTappable: () => this._eventsActivatable,
       yearToDay: (day) => this._year.yearToDay(day),
+      countDays: (events, start, days) => this._countDays(events, start, days),
+      daysTodosSay: (start, days) =>
+        (this._todosOn(start, days) ?? [])
+          .map((todos) => todoLeaves(todos)?.narrow(todos, []).name ?? '')
+          .join('|'),
+      openEventsPanel: (events, title, from, anchor) =>
+        this._openDayPanel(from, anchor, false, false, { events, title }),
+      monthOpener: () =>
+        this._switcher.switcherLayouts.includes('month') && !this._isBeingEdited
+          ? (first) => {
+              this._switcher.chooseLayout('month');
+              this._pages.goToDay(first);
+              this._month.takeFocusOn(first);
+            }
+          : undefined,
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
       yearFills: () =>
@@ -6115,12 +6138,15 @@ class CalendarCardPro extends LitElement {
    * @param anchor - What the panel opens beside: the day's "+N more" or its cell
    * @param focusRinged - Whether focus starts on the row a search rings, rather than on Close
    * @param returnToAnchor - Whether focus comes back to `anchor` rather than to the day's cell
+   * @param only - The events to list in place of the day's, and what they are called: those of a year
+   *   that had no room over a run of days
    */
   private _openDayPanel(
     day: Date,
     anchor: HTMLElement,
     focusRinged = false,
     returnToAnchor = false,
+    only?: { events: ReadonlyArray<Types.CalendarEventData>; title: string },
   ): void {
     if (this._isBeingEdited) {
       Logger.debug('Not opening a day panel while the card is being edited');
@@ -6135,7 +6161,9 @@ class CalendarCardPro extends LitElement {
       this._todoSetup.kind === 'none' && this.effectiveView === 'month'
         ? null
         : { view: this.effectiveView, anchor, day };
-    if (returnToAnchor) {
+    if (this._yearDays) {
+      (this._year.yearCell(day) ?? anchor).focus({ preventScroll: true });
+    } else if (returnToAnchor) {
       anchor.focus({ preventScroll: true });
     } else {
       this._month.monthFocusDay = FormatUtils.getLocalDateKey(day);
@@ -6149,6 +6177,7 @@ class CalendarCardPro extends LitElement {
     const at = origin && returnToAnchor ? { ...origin, rect: Feedback.wordsBox(anchor) } : origin;
     // Month's presentation, whichever layout it opened from.
     const config = () => this._panelConfig;
+    const todosOf = () => (only ? undefined : this._todosOn(day, 1)?.[0]);
     // Once available, keep the live region for in-flight check-offs even if the last row leaves.
     let showTodoStatus = false;
     const params: DayPanel.DayPanelParams = {
@@ -6158,8 +6187,8 @@ class CalendarCardPro extends LitElement {
         rows: () => {
           const ring = this._searchRing;
           const eligibility = this._panelEligibility(config());
-          const events = this._panelEvents(day, eligibility);
-          const todos = this._todosOn(day, 1)?.[0];
+          const events = only ? [...only.events] : this._panelEvents(day, eligibility);
+          const todos = todosOf();
           // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
           const root = this._todoDays ? this._dayPanel?.root() : null;
@@ -6170,6 +6199,7 @@ class CalendarCardPro extends LitElement {
               ? this._filterEmptied(day, eligibility)
               : undefined;
           if (emptied !== undefined) return emptied;
+          if (this._yearDrawn && events.length === 0 && !todos) return this._yearDayEmpty();
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pages.pageShown
               ? Search.ringRows(events, ring.target).rows
@@ -6210,13 +6240,14 @@ class CalendarCardPro extends LitElement {
               }
             : properties;
         },
-        title: () => MonthRender.monthDayTitle(day, this.effectiveLanguage),
-        secondary: () => MonthRender.monthDaySecondary(day, this.effectiveLanguage, this.config),
+        title: () => only?.title ?? MonthRender.monthDayTitle(day, this.effectiveLanguage),
+        secondary: () =>
+          only ? null : MonthRender.monthDaySecondary(day, this.effectiveLanguage, this.config),
         language: () => this.effectiveLanguage,
         axis: () => this._todoAxis,
         dayLine: () => this._month.monthDayLine,
         head: () => {
-          const todos = this._todosOn(day, 1)?.[0];
+          const todos = todosOf();
           return todoLeaves(todos)?.dated(todos) ?? nothing;
         },
         // The rows' tint, from the configuration they draw with: Month's, which reads month:
@@ -6246,7 +6277,7 @@ class CalendarCardPro extends LitElement {
         stacks: (_target, gesture) => !EventActions.actionLeaves(this._eventPressAction(gesture)),
         holds: () => this._eventHoldRuns || this._hasHoldAction,
         dayButton: () => {
-          const press = this._dayPresses.space;
+          const press = only ? 'card' : this._dayPresses.space;
           return press === 'add' || press === 'forward' ? this._dayRunButton(press) : undefined;
         },
         tapDay: (origin, stack) =>
@@ -6254,7 +6285,7 @@ class CalendarCardPro extends LitElement {
             this._runDayPress(this._dayPresses.space, undefined, origin, day.getTime()),
           ),
         openDay: () =>
-          this._day.dayIsOpen || !this._day.hasRoomForDay
+          only || this._day.dayIsOpen || !this._day.hasRoomForDay
             ? undefined
             : {
                 name: Localize.getTranslations(this.effectiveLanguage).openDay,
@@ -6262,7 +6293,7 @@ class CalendarCardPro extends LitElement {
               },
         dayStacks: () => !EventActions.actionLeaves(this.config.day_tap_action),
       },
-      title: MonthRender.monthDayTitle(day, language),
+      title: only?.title ?? MonthRender.monthDayTitle(day, language),
       anchor: at && { ...at, rect: at.rect ?? anchor.getBoundingClientRect() },
       dark: this._panelsDark(),
       ...this._panelFeedback,
@@ -6292,12 +6323,54 @@ class CalendarCardPro extends LitElement {
     eligibility = this._panelEligibility(this._panelConfig),
   ): Types.CalendarEventData[] {
     return MonthDay.monthDayEvents(
-      this._shownEvents,
+      this._yearDrawn ? this._year.yearEvents() : this._shownEvents,
       eligibility,
       day,
       this.effectiveLanguage,
       this.hass,
     );
+  }
+
+  /** What the list of a day says where a year holds nothing on it, or can't say so yet. */
+  private _yearDayEmpty(): TemplateResult {
+    const words = Localize.getTranslations(this.effectiveLanguage);
+    const text = this._year.yearLoads
+      ? words.loading
+      : this._year.yearFailures.length > 0
+        ? words.noEventsLoaded
+        : words.noEvents;
+    return html`<div class="month-day-list-empty">
+      ${TextDirection.inLanguageDirection(
+        text,
+        TextDirection.languageMark(this.effectiveLanguage, this.hass),
+      )}
+    </div>`;
+  }
+
+  /** What the Day Panel would list on each of a run of days, counted. */
+  private _countDays(
+    events: ReadonlyArray<Types.CalendarEventData>,
+    start: Date,
+    days: number,
+  ): { events: number; todos: number; name: string }[] {
+    const lists = MonthDay.monthDayLists(
+      events,
+      this._panelEligibility(this._panelConfig),
+      start,
+      days,
+      this.effectiveLanguage,
+      this.hass,
+    );
+    const todos = this._todosOn(start, days);
+    return lists.map((listed, at) => {
+      const held = todos?.[at];
+      const leaves = todoLeaves(held);
+      return {
+        events: listed.length,
+        todos: leaves?.count(held) ?? 0,
+        name: leaves?.narrow(held, listed).name ?? '',
+      };
+    });
   }
 
   /**
@@ -8589,7 +8662,9 @@ class CalendarCardPro extends LitElement {
   ): Activation.DayHit | undefined {
     if (!path) return undefined;
     const { date, space, hours } = this._dayPresses;
-    if (date === 'card' && space === 'card' && hours === 'card') return undefined;
+    if (date === 'card' && space === 'card' && hours === 'card' && !this._yearDays) {
+      return undefined;
+    }
     const hit = Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY });
     if (!hit) return undefined;
     // Where the rest of the day adds, the date is its own words alone.
@@ -9298,7 +9373,10 @@ class CalendarCardPro extends LitElement {
     const armed = this._spaceArmedOn;
     this._spaceArmedOn = null;
 
-    const cell = this.effectiveView === 'month' ? Activation.monthCellOn(ev.target) : undefined;
+    const cell =
+      this.effectiveView === 'month' || this._yearDays
+        ? Activation.monthCellOn(ev.target)
+        : undefined;
     if (cell !== undefined) {
       if (armed === null || armed !== ev.target) return;
       ev.preventDefault();
@@ -9379,7 +9457,7 @@ class CalendarCardPro extends LitElement {
         ev.detail === 0,
       );
     } else if (cellHit) {
-      this._month.activateMonthCell(cellHit.timestamp, cellHit.element);
+      this._month.activateMonthCell(cellHit.timestamp, cellHit.element, this._yearDays);
     }
   }
 
@@ -9392,7 +9470,8 @@ class CalendarCardPro extends LitElement {
   private _wideMonthCellAt(
     ev: MouseEvent,
   ): { element: HTMLElement; timestamp: number } | undefined {
-    if (this.effectiveView !== 'month' || this._month.monthNarrow || this._isBeingEdited) return;
+    const hasCells = this._yearDays || (this.effectiveView === 'month' && !this._month.monthNarrow);
+    if (!hasCells || this._isBeingEdited) return;
     const target = ev.composedPath()[0];
     const timestamp = Activation.monthCellOn(target);
     return timestamp === undefined || !(target instanceof HTMLElement)
@@ -11124,6 +11203,9 @@ class CalendarCardPro extends LitElement {
       // Its events are a load of its own, which waits for none of the card's.
       content = this._year.drawYear();
       drawsEventTarget = true;
+      // A year rings nothing: what a search picks is shown on its day, opened over the year.
+      this._searchRingDrawn = this._searchRingOnPage = this._searchRingPending = false;
+      this._searchRingBehindMore = null;
     } else if (this.isInitialLoad) {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
     } else if (this.safeHass && !this.config.entities.length && this._todoSetup.kind === 'none') {
@@ -12683,7 +12765,9 @@ class CalendarCardPro extends LitElement {
    */
   private _filterEmptied(day: Date, config: Types.Config): TemplateResult | undefined {
     if (this._calendarFilter.activeHiddenCalendars.size === 0) return undefined;
-    const events = this.events.filter((event) => !Visibility.entryHidden(event, this._visibility));
+    const events = this._yearDrawn
+      ? this._year.yearEvents(false)
+      : this.events.filter((event) => !Visibility.entryHidden(event, this._visibility));
     const held = MonthDay.monthDayEvents(events, config, day, this.effectiveLanguage, this.hass);
     const text = held.length > 0 ? this._calendarFilter.emptiedText() : undefined;
     return text === undefined
@@ -12990,6 +13074,7 @@ class CalendarCardPro extends LitElement {
     }
     this._month.headingSelection = null;
     this._pages.goToDay(Paging.pageStart(day));
+    if (this._year.yearShown) this._year.yearToDay(Paging.pageStart(day));
     if (this.effectiveView === 'month') {
       // After the page, which lets go of a selection made on another.
       this._month.monthSelection = MonthDay.monthSelectionOf(

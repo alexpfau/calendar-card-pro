@@ -812,6 +812,11 @@ export class MonthController {
       day = key === null ? null : Paging.pageStart(key);
     }
     if (day === null) return;
+    this.takeFocusOn(day);
+  }
+
+  /** Has the month about to be drawn take focus on a day, where its first draw leaves it nowhere. */
+  takeFocusOn(day: Date): void {
     this.monthFocusDay = FormatUtils.getLocalDateKey(day);
     this._monthFormFocus = true;
   }
@@ -823,10 +828,15 @@ export class MonthController {
    */
   keepMonthFormFocus(): void {
     if (!this._monthFormFocus) return;
+    const cell =
+      this._host.effectiveView() === 'month' && this.monthFocusDay !== null
+        ? this.monthCellFor(Paging.pageStart(this.monthFocusDay))
+        : undefined;
+    // A month opened on a day (`takeFocusOn`) may still be on its way.
+    if (cell === null && this._host.pageRequested() !== this._host.pageShown()) return;
     this._monthFormFocus = false;
-    if (this._host.effectiveView() !== 'month' || this.monthFocusDay === null) return;
     if (this._host.focusedInCard()) return;
-    this.monthCellFor(Paging.pageStart(this.monthFocusDay))?.focus({ preventScroll: true });
+    cell?.focus({ preventScroll: true });
   }
 
   /**

@@ -363,9 +363,9 @@ describe('the events of a year', () => {
     const year = await mount();
     const bars = year.all('.year-bar');
     expect(bars.map((bar) => bar.className)).toEqual([
-      'year-bar over',
-      'year-bar after arrows',
-      'year-bar before arrows',
+      'year-bar opens over',
+      'year-bar opens after arrows',
+      'year-bar opens before arrows',
     ]);
     expect(titles(year, '.year-mark .year-title')).toEqual(['Mia']);
     expect(year.all('.year-day .year-icons')).toHaveLength(52);

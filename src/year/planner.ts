@@ -19,11 +19,13 @@ import type {
 } from './place';
 import type { MonthPlan } from './plan';
 import type { WeekdayForm } from './weekdays';
-import type { CalendarEventData } from '../config/types';
+import type { CalendarEventData, Config } from '../config/types';
+import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
-import { monthDayTitle } from '../rendering/month';
+import { monthCellName } from '../rendering/month';
+import { stopCardGesture } from '../rendering/toolbar';
 import type { AvatarData } from '../todos/avatar';
-import { monthChoiceLabel, monthHeadingYear } from '../utils/paging';
+import { monthChoiceLabel, monthHeading, monthHeadingYear } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** The dates over the months, whatever a month has of them. */
@@ -57,6 +59,34 @@ export interface PlannerDraw {
   readonly loading: boolean;
   /** What the year says over its days, where it holds nothing. */
   readonly says?: unknown;
+  /** The configuration its days are named with. */
+  readonly config: Config;
+  /** What each day's list holds, month by month; undefined until it is counted. */
+  readonly holds?: ReadonlyArray<ReadonlyArray<DayHolds>>;
+  /** The day Tab goes to, by its first moment. */
+  readonly stop: number;
+  /** Whether a press on an event does anything. */
+  readonly tappable: boolean;
+  /** What a key and a press on the grid's own parts run. */
+  readonly press: PlannerPress;
+}
+
+/** What a day's list holds. */
+export interface DayHolds {
+  readonly events: number;
+  readonly todos: number;
+  /** Its to-dos as the day's name says them: ", 2 to-dos". */
+  readonly name: string;
+}
+
+/** What the Planner's own parts run. */
+export interface PlannerPress {
+  key(ev: KeyboardEvent): void;
+  focus(ev: FocusEvent): void;
+  /** Opens a month in Month, or undefined where that isn't offered. */
+  month?(first: Date): void;
+  /** Lists what had no row. */
+  more(events: ReadonlyArray<CalendarEventData>, from: Date, days: number, pill: HTMLElement): void;
 }
 
 const px = (value: number) => `${Math.round(value * 10) / 10}px`;
@@ -89,10 +119,12 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
   };
   return html`<div
     class="year-planner"
-    role="table"
+    role="grid"
     aria-label=${draw.name}
     aria-busy=${draw.loading ? 'true' : 'false'}
     style=${styleMap(lines)}
+    @keydown=${draw.press.key}
+    @focusin=${draw.press.focus}
   >
     <div class="year-dates" role="row">
       <span role="columnheader"></span>
@@ -119,7 +151,7 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
         style=${styleMap({ height: `${heights.months[at]}px` })}
       >
         <div class="year-name" role="rowheader">
-          <b>${monthChoiceLabel(first, language)}</b>${
+          ${renderMonthName(draw, first)}${
             at === 0 || month.month === 0
               ? html`<span>${monthHeadingYear(first, language)}</span>`
               : nothing
@@ -131,8 +163,32 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
   </div>`;
 }
 
-/** What a day is read with: its date, and what it holds of the year. */
-function dayName({ plan, language, separator }: PlannerDraw, at: number, day: number): string {
+/** A month's name, which opens the month where viewers can go to Month. */
+function renderMonthName({ press, language }: PlannerDraw, first: Date) {
+  const name = monthChoiceLabel(first, language);
+  if (!press.month) return html`<b>${name}</b>`;
+  return html`<button
+    class="year-month-name"
+    type="button"
+    tabindex="-1"
+    aria-label=${monthHeading(first, language)}
+    .calendarCardYearMonth=${first.getTime()}
+    @pointerdown=${stopCardGesture}
+    @click=${(ev: MouseEvent) => {
+      stopCardGesture(ev);
+      press.month!(first);
+    }}
+  >
+    <b>${name}</b>
+  </button>`;
+}
+
+/** What a day is read with: its date, how much its list holds, and what the year draws of it. */
+function dayName(
+  { plan, language, separator, config, holds }: PlannerDraw,
+  at: number,
+  day: number,
+): string {
   const { month, runs, days } = plan[at];
   const { once, repeats } = days[day - 1];
   const events: CalendarEventData[] = [
@@ -140,8 +196,10 @@ function dayName({ plan, language, separator }: PlannerDraw, at: number, day: nu
     ...once,
     ...repeats,
   ];
+  const listed = holds?.[at]?.[day - 1];
+  const date = Zone.at(month.year, month.month, day);
   return [
-    monthDayTitle(Zone.at(month.year, month.month, day), language),
+    monthCellName(date, listed?.events, language, config) + (listed?.name ?? ''),
     ...events.map(({ summary }) => summary ?? ''),
   ]
     .filter(Boolean)
@@ -168,9 +226,14 @@ function renderDays(draw: PlannerDraw, at: number, today: number | null, over: n
     >`;
     const own = icons.get(day);
     const drawn = own && own.x === undefined ? renderIcons(draw, own, day <= over) : nothing;
+    const midnight = Zone.at(month.year, month.month, day).getTime();
     return html`<div
       class=${classes.filter(Boolean).join(' ')}
-      role="cell"
+      role="gridcell"
+      tabindex=${midnight === draw.stop ? '0' : '-1'}
+      aria-haspopup="dialog"
+      .calendarCardDaySlot=${daySlot(midnight)}
+      .calendarCardMonthCell=${midnight}
       aria-current=${day === today ? 'date' : nothing}
       aria-label=${dayName(draw, at, day)}
     >
@@ -212,13 +275,14 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
   const start = (x: number) => ({ 'inset-inline-start': px(x) });
   return html`<div class="year-items" aria-hidden="true">
     ${bars.map((bar) => renderBar(draw, bar, bar.run.to <= over, bottom(bar.row)))}${pills.map(
-      (pill) => renderPill(draw, pill, pill.to <= over, bottom(rows - 1)),
-    )}${marks.map((mark) => renderMark(draw, mark, mark.day <= over))}${icons.map((each) =>
+      (pill) => renderPill(draw, at, pill, pill.to <= over, bottom(rows - 1)),
+    )}${marks.map((mark) => renderMark(draw, at, mark, mark.day <= over))}${icons.map((each) =>
       each.x === undefined ? nothing : renderIcons(draw, each, each.day <= over),
     )}${names.map(
       ({ text, x, day }) =>
         html`<span
           class=${day <= over ? 'year-repeat over' : 'year-repeat'}
+          .calendarCardDaySlot=${daySlot(midnightOf(draw, at, day))}
           style=${styleMap(start(x))}
           >${text}</span
         >`,
@@ -226,11 +290,22 @@ function renderItems(draw: PlannerDraw, at: number, over: number) {
   </div>`;
 }
 
-function renderBar({ looks }: PlannerDraw, bar: PlacedBar, over: boolean, bottom: string) {
+/** A day's first moment, which it is known by. */
+const midnightOf = ({ plan }: PlannerDraw, at: number, day: number): number =>
+  Zone.at(plan[at].month.year, plan[at].month.month, day).getTime();
+
+function renderBar(
+  { looks, tappable }: PlannerDraw,
+  bar: PlacedBar,
+  over: boolean,
+  bottom: string,
+) {
   const { run, x, width, inside, after, arrows, pad } = bar;
   const look = looks.of(run.event);
+  const tap = eventTapTarget(run.event, look.color, tappable);
   const classes = [
     'year-bar',
+    tap && 'opens',
     run.before && 'before',
     run.after && 'after',
     arrows && 'arrows',
@@ -245,13 +320,17 @@ function renderBar({ looks }: PlannerDraw, bar: PlacedBar, over: boolean, bottom
         width: px(width),
         'padding-inline': px(pad),
       })}
+      .calendarCardEventTap=${tap}
+      .calendarCardDaySlot=${COVERED}
       >${faces(look.faces, bar.faces)}${
         inside ? html`<span class="year-title" dir="auto">${inside.text}</span>` : nothing
       }</span
     >${
       after
         ? html`<span
-            class=${over ? 'year-bar-title over' : 'year-bar-title'}
+            class=${`year-bar-title${tap ? ' opens' : ''}${over ? ' over' : ''}`}
+            .calendarCardEventTap=${tap}
+            .calendarCardDaySlot=${COVERED}
             style=${styleMap({
               ...color,
               'inset-inline-start': px(x + width),
@@ -264,12 +343,25 @@ function renderBar({ looks }: PlannerDraw, bar: PlacedBar, over: boolean, bottom
 }
 
 /** What had no row: how many, over the days it covers, and a dot for each calendar. */
-function renderPill({ looks, more }: PlannerDraw, pill: PlacedPill, over: boolean, bottom: string) {
+function renderPill(
+  draw: PlannerDraw,
+  at: number,
+  pill: PlacedPill,
+  over: boolean,
+  bottom: string,
+) {
+  const { looks, more, press } = draw;
+  const from = new Date(midnightOf(draw, at, pill.from));
   const colors = [...new Set(pill.events.map((event) => looks.of(event).color))].slice(0, DOTS);
   const count = pill.events.length;
   return html`<span
     class=${over ? 'year-pill over' : 'year-pill'}
     style=${styleMap({ bottom, 'inset-inline-start': px(pill.x), width: px(pill.width) })}
+    @pointerdown=${stopCardGesture}
+    @click=${(ev: MouseEvent) => {
+      stopCardGesture(ev);
+      press.more(pill.events, from, pill.to - pill.from + 1, ev.currentTarget as HTMLElement);
+    }}
     ><span>${pill.words ? more(count) : `+${count}`}</span>${
       pill.dots
         ? colors.map((color) => html`<i style=${styleMap({ background: color })}></i>`)
@@ -278,12 +370,20 @@ function renderPill({ looks, more }: PlannerDraw, pill: PlacedPill, over: boolea
   >`;
 }
 
-function renderMark({ looks }: PlannerDraw, mark: PlacedMark, over: boolean) {
-  const { event, x, title } = mark;
+function renderMark(draw: PlannerDraw, at: number, mark: PlacedMark, over: boolean) {
+  const { looks, holds, tappable } = draw;
+  const { event, x, title, day } = mark;
+  const look = looks.of(event);
+  // Alone on its day it opens itself; a day that holds more is listed, as anywhere else on it.
+  const listed = holds?.[at]?.[day - 1];
+  const alone = listed !== undefined && listed.events + listed.todos === 1;
+  const tap = alone ? eventTapTarget(event, look.color, tappable) : undefined;
   return html`<span
     class=${over ? 'year-mark over' : 'year-mark'}
     style=${styleMap({ 'inset-inline-start': px(x) })}
-    >${faces(looks.of(event).faces, mark.faces)}${
+    .calendarCardEventTap=${tap}
+    .calendarCardDaySlot=${tap ? COVERED : daySlot(midnightOf(draw, at, day))}
+    >${faces(look.faces, mark.faces)}${
       title
         ? html`<span
             class="year-title"

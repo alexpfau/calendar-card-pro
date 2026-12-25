@@ -9,7 +9,9 @@ import { guard } from 'lit/directives/guard.js';
 import { YearDates } from './dates';
 import { YearEvents, type YearViewer, isSource } from './events';
 import { type YearHeading, yearHeading } from './heading';
+import { GridFocus } from './grid-focus';
 import { type PlannerHeights, plannerHeights } from './heights';
+import { type CountDays, YearHolds } from './holds';
 import { YearLooks } from './looks';
 import { type YearMonth, yearMonths } from './months';
 import { type IconsAt, type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from './place';
@@ -27,6 +29,7 @@ import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import { withoutPadding } from '../utils/events-room';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
+import { rangeLabel } from '../utils/paging';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import { configEntryHidden } from '../utils/visibility';
 import { getFirstDayOfWeek, getWeekendDays } from '../utils/week';
@@ -48,6 +51,26 @@ export interface YearHost {
   eventsTappable(): boolean;
   /** How a day is drawn as a button, or undefined where a press on one does nothing of its own. */
   dayButtons(): DayAddButtons | undefined;
+  /** Counts what the lists of a run of days hold. */
+  counts: CountDays;
+  /** What the to-dos of a run of days say of themselves, '' on a card without any. */
+  todosSay(start: Date, days: number): string;
+  rightToLeft(): boolean;
+  /** Runs what Enter runs on a day of a grid. */
+  enterDay(day: number, cell: HTMLElement): void;
+  /** Has Space list a day once it is let go. */
+  armDay(cell: HTMLElement): void;
+  /** Lists events beside what stands for them. */
+  listEvents(
+    events: ReadonlyArray<CalendarEventData>,
+    title: string,
+    from: Date,
+    anchor: HTMLElement,
+  ): void;
+  /** Turns a year, as ‹ and › do. */
+  turnYear(by: -1 | 1): boolean;
+  /** Opens a month in Month, or undefined where viewers can't go there. */
+  openMonth(): ((first: Date) => void) | undefined;
   /** Shows every calendar the filter hides. */
   showCalendars(): void;
   /** The width the calendar has, in pixels, or null before it is measured. */
@@ -148,12 +171,25 @@ export class YearView {
     () => {
       this._plan.forget();
       this._placed.forget();
+      this._holds.forget();
     },
   );
   private readonly _dates: YearDates;
   private readonly _form = new WideForm();
   private readonly _plan = new Last<{ plan: MonthPlan[]; rows: number[]; repeats: boolean }>();
   private readonly _placed = new Last<PlacedMonth[]>();
+  private readonly _holds = new YearHolds(
+    (events, start, days) => this._host.counts(events, start, days),
+    () => this._host.requestUpdate(),
+  );
+  private readonly _focus = new GridFocus({
+    area: () => this._area,
+    months: () => this._months(),
+    rightToLeft: () => this._host.rightToLeft(),
+    enter: (day, cell) => this._host.enterDay(day, cell),
+    arm: (cell) => this._host.armDay(cell),
+    turn: (by) => this._host.turnYear(by),
+  });
   /** Whether the year was last drawn as Dates. */
   private _asDates: boolean | undefined;
   /** The configuration as it applies to Year, and what it was made from. */
@@ -282,6 +318,22 @@ export class YearView {
     return this._events.failed.filter((id) => !calendars.has(id));
   }
 
+  /**
+   * Everything the year holds, for the list of a day.
+   *
+   * @param filtered - Whether without what the calendar filter hides
+   * @returns The events, in the calendars' order
+   */
+  everything(filtered = true): CalendarEventData[] {
+    const viewer = this._host.viewer();
+    return this._events.events(filtered ? viewer : { ...viewer, hidden: new Set() });
+  }
+
+  /** A day's cell in the Planner, where focus comes back to. */
+  cellOf(day: Date): HTMLElement | undefined {
+    return this._focus.cell(day);
+  }
+
   /** Asks the calendars that failed again. */
   retry(): void {
     this._events.retry();
@@ -380,7 +432,8 @@ export class YearView {
     const months = this._months();
     const asked = this._ask(months);
     const { loading } = this;
-    const events = this._events.drawn(this._events.events(this._host.viewer()));
+    const all = this._events.events(this._host.viewer());
+    const events = this._events.drawn(all);
     const empty = asked && !loading && events.length === 0;
     const name = this.heading.range;
     const said = this._says(loading, empty, words, says);
@@ -447,6 +500,11 @@ export class YearView {
       weekdays: weekdays.names.map(weekdayWidth),
       more,
     });
+    const { stop } = this._focus;
+    const tappable = this._host.eventsTappable();
+    const month = this._host.openMonth();
+    const holds = this._holds.all;
+    const config = this._host.config();
     const today = new Date();
     const firstDay = getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale);
     const weekend = getWeekendDays(hass);
@@ -466,6 +524,11 @@ export class YearView {
           weekend.join(),
           loading,
           said,
+          holds,
+          stop,
+          tappable,
+          month !== undefined,
+          config,
         ],
         () =>
           renderPlanner({
@@ -484,6 +547,22 @@ export class YearView {
             more,
             loading,
             says: said,
+            config,
+            holds,
+            stop,
+            tappable,
+            press: {
+              key: this._focus.key,
+              focus: this._focus.taken,
+              ...(month && { month }),
+              more: (events, from, days, pill) =>
+                this._host.listEvents(
+                  events,
+                  says(rangeLabel({ start: from, days }, language, today)),
+                  from,
+                  pill,
+                ),
+            },
           }),
       )}
     </div>`;
@@ -626,6 +705,16 @@ export class YearView {
     const { dates, scrolls } = this._heights!;
     this._pinned(area, scrolls ? dates : 0);
     this._reading.place(area, this._months(), dates);
+    this._focus.settle();
+    if (this.loading) return;
+    const months = this._months();
+    const days = months.reduce((sum, each) => sum + each.days, 0);
+    this._holds.read(months, this._events.events(this._host.viewer()), [
+      this._host.config(),
+      this._host.language(),
+      this._host.hass()?.locale,
+      this._host.todosSay(firstOf(months[0]), days),
+    ]);
   }
 
   /** Says how much of the events area what stays at its top takes. */

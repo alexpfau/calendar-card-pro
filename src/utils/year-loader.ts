@@ -56,7 +56,7 @@ import * as Activation from '../rendering/activation';
 import { drawAvatar, profileAvatar, profileById, resolveAvatar } from '../rendering/avatar';
 import { FADE } from '../rendering/edge-fade';
 import { renderHiddenLabelNames, renderLabelRun } from '../rendering/leaves';
-import { monthDayTitle } from '../rendering/month';
+import { monthCellName, monthDayTitle } from '../rendering/month';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
 import {
   buildEventPresentation,
@@ -67,6 +67,8 @@ import {
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
 import { PINNED_GROUND } from '../rendering/styles/pinned';
+import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
+import { stopCardGesture } from '../rendering/toolbar';
 import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
@@ -89,6 +91,9 @@ const cardKit = () => ({
   buildEventPresentation,
   calendarName,
   daySlot: Activation.daySlot,
+  monthCellName,
+  monthCellOn: Activation.monthCellOn,
+  stopCardGesture,
   deepActiveElement,
   drawAvatar,
   eventCountdown,
@@ -111,6 +116,8 @@ const cardKit = () => ({
   verticalScrollerOf,
   FADE,
   PINNED_GROUND,
+  EVENT_WASH_HOVER,
+  WASH_GROUND,
   PINNED_HEAD_HEIGHT_PROPERTY,
   WideEvents,
   WideForm,
