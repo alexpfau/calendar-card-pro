@@ -404,6 +404,26 @@ export const GLOSSARY_TERMS = [
     rejected: {},
   },
   {
+    // The card's mode menu says it already. Never the word for the editor's start page (`overview`),
+    // which Agenda's page leads back to.
+    name: 'summary',
+    sense: 'Agenda’s days in a few short lines each',
+    decided: {
+      de: 'Überblick',
+      et: 'Kokkuvõte',
+      it: 'Riepilogo',
+      ja: '要約',
+      ko: '요약',
+      lt: 'Santrauka',
+      lv: 'Kopsavilkums',
+      nb: 'Sammendrag',
+      pl: 'Podsumowanie',
+      sk: 'Súhrn',
+      sv: 'Överblick',
+    },
+    rejected: {},
+  },
+  {
     name: 'list',
     sense: 'Agenda’s days one under another',
     decided: {

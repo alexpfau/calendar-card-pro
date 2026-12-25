@@ -91,7 +91,7 @@ narrow a column may get, in pixels, `140` by default.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_column_week_list.png" alt="A seven-day column card on a phone, rendered as a list"><br>
 
-That is a seven-day column card that keeps every day (`min_days_to_show: 7`), on a phone too narrow for seven columns, so it renders as a list. Its `column:` block hides locations and tightens the type for narrow columns. Three things change with the layout, all of them defaults rather than anything the card was told to do: the locations reappear, because a `column:` override only applies while the card renders as columns; the empty day disappears, because `show_empty_days` is `false` outside column view; and the trip's later days become [short rows](/features/multi-day-events#how-each-day-is-shown).
+That is a seven-day column card that keeps every day (`min_days_to_show: 7`), on a phone too narrow for seven columns, so it renders as a list. Its `column:` block hides locations and tightens the type for narrow columns. Three things change with the layout, all of them defaults rather than anything the card was told to do: the locations reappear, because a `column:` override only applies while the card renders as columns; the empty day disappears, because `show_empty_days` is `false` outside column view; and the multi-day trip is no longer split across days.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -204,16 +204,16 @@ The block covers the card's dimensions too: the same events laid out side by sid
 
 ## 🔀 Options That Start From a Different Default
 
-Two options mean something different once days sit side by side, so column view starts them from `true` rather than from your top-level value.
+Two options mean something different once days sit side by side, so column view starts them from its own default rather than from yours.
 
 | Option                  | Type    | Default | Column Default |
 | ----------------------- | ------- | ------- | -------------- |
 | `show_empty_days`       | boolean | `false` | `true`         |
-| `split_multiday_events` | boolean | `true`  | `true`         |
+| `split_multiday_events` | boolean | `false` | `true`         |
 
 With both on, the columns are consecutive days, empty or not, and an event spanning three days appears in all three.
 
-These two do **not** inherit the top-level value at all, though `split_multiday_events` starts out the same in both layouts. Setting `show_empty_days: false` at the top level changes the list layout only; column view keeps showing empty days. The way to change it for columns is the block:
+These two do **not** inherit the top-level value at all. Setting `show_empty_days: false` at the top level changes the list layout only; column view keeps showing empty days. The way to change it for columns is the block:
 
 ```yaml
 show_empty_days: false # list view hides them

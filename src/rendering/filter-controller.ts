@@ -19,12 +19,18 @@ import type { SearchSession } from '../interaction/search-session';
 import type { TodoHost, TodoPeopleFilter, TodoRoster, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import * as CalendarNames from '../utils/calendar-names';
+import {
+  CARD_MEMORY_STORAGE_KEY,
+  type Choices,
+  choicesInText,
+  wasEdited,
+} from '../utils/card-memory';
 import { computedPx } from '../utils/content-box';
+import * as DeviceChoices from '../utils/device-choices';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
-import * as TodoChoice from '../utils/todo-choice';
 import * as ToolbarFold from '../utils/toolbar-fold';
 import * as ViewChoice from '../utils/view-choice';
 import * as Visibility from '../utils/visibility';
@@ -48,7 +54,8 @@ export interface FilterHost {
   calendarBodyWidth(cardPx: number): number;
   calendarName(entityId: string): string;
   config(): Types.Config;
-  configFingerprint(): string | null;
+  /** The card as its device's choices see it, or null where it remembers nothing. */
+  choosing(): DeviceChoices.ChoosingCard | null;
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
   dayIsOpen(): boolean;
@@ -69,8 +76,8 @@ export interface FilterHost {
   safeHass(): Types.Hass | null;
   searchSession(): SearchSession | null;
   showsTodos(): boolean;
-  storeTodoChoice(patch: TodoChoice.TodoChoice): boolean;
-  todoChoice(fingerprint: string | null): TodoChoice.TodoChoice;
+  /** Notes whether the storage took a choice, and says it back. */
+  kept(stored: boolean): boolean;
   todoHost(): TodoHost;
   todoRoster(): TodoRoster;
   todos(): TodoRuntime | null | undefined;
@@ -87,9 +94,6 @@ export interface FilterHost {
  */
 export class FilterController {
   constructor(private readonly _host: FilterHost) {}
-
-  /** Whether storage holds the lists this card hides, as `_hiddenMatchesStorage` its calendars. */
-  listsMatchStorage = true;
 
   /**
    * The calendars this device hid with the legend, by entity id; only ever calendars the legend
@@ -124,7 +128,7 @@ export class FilterController {
    * What the filter's Only shows on this device (backlog item 823): a chip's key, the key of Not
    * assigned (`ViewChoice.ONLY_UNASSIGNED`), or null for everyone the chips show. A selection of its
    * own beside `hiddenCalendars`, which it never changes, so leaving it brings the chips back as
-   * they were. Read and written beside them (`ViewChoice.readStoredFilter`), reset with them, and
+   * they were. Read and written beside them (`startFromDevice`), reset with them, and
    * taken up from another card or tab as they are. Read through `onlyActive`, which drops one the
    * card no longer offers.
    */
@@ -192,19 +196,16 @@ export class FilterController {
    * Starts from what this device remembers for a newly set configuration, or from the calendars and
    * lists the configuration starts hidden where it chose nothing, or its storage cannot be read.
    *
-   * @param fingerprint - The configuration's fingerprint
-   * @param hiddenLists - The lists the device's to-do choice hides, or undefined for no choice
+   * @param choices - The device's choices for the card, or undefined where they cannot be read
    */
-  startFromDevice(fingerprint: string, hiddenLists: ReadonlyArray<string> | undefined): void {
-    this.listsMatchStorage = true;
-    const start = this._startHiddenCalendars();
-    const stored = this.wantsLegend
-      ? ViewChoice.readStoredFilter(fingerprint, ViewChoice.deviceStorage(), start)
-      : undefined;
-    this._startHiding([...(stored?.hidden ?? start), ...(hiddenLists ?? this._startHiddenLists())]);
-    this._hiddenMatchesStorage = stored !== undefined;
+  startFromDevice(choices: Choices | undefined): void {
+    const start = this._startHidden();
+    const card = this._host.choosing();
+    const chosen = card && choices && this.wantsLegend;
+    this._startHiding(chosen ? DeviceChoices.chosenHidden(card, choices, start) : start);
+    this._hiddenMatchesStorage = this.wantsLegend && choices !== undefined;
     // What Only shows on this device, read with the chips' choices (backlog item 823).
-    this._only = this.wantsOnly ? (stored?.only ?? null) : null;
+    this._only = this.wantsOnly ? (DeviceChoices.chosenOnly(choices ?? {}) ?? null) : null;
   }
 
   /**
@@ -240,7 +241,7 @@ export class FilterController {
    */
   resetChoices(stored: boolean | undefined): void {
     if (stored !== undefined) this._hiddenMatchesStorage = stored;
-    const start = [...this._startHiddenCalendars(), ...this._startHiddenLists()];
+    const start = this._startHidden();
     // Only goes with the chips' choices (backlog item 823), which the card forgot.
     const leftOnly = this._only !== null;
     this._only = null;
@@ -277,12 +278,11 @@ export class FilterController {
   readonly handleLegendChanged = (ev: Event): void => {
     const detail = (ev as CustomEvent<Legend.LegendChange>).detail;
     if (!detail || detail.source === this._host.element() || !this.wantsLegend) return;
-    if (detail.fingerprint !== this._host.configFingerprint()) return;
+    if (detail.fingerprint !== this._host.choosing()?.key) return;
 
     this._adoptHiddenCalendars(detail.hidden);
     if (detail.only !== undefined) this._adoptOnly(detail.only);
     this._hiddenMatchesStorage = detail.stored;
-    if (detail.listsStored !== undefined) this.listsMatchStorage = detail.listsStored;
   };
 
   /**
@@ -290,39 +290,33 @@ export class FilterController {
    * `handleLegendChanged` does for a card on the same page. A tab that kept its own stale
    * set would write it back on its next press, over a reset made in the other tab.
    *
-   * Only this configuration's hidden set counts: a write that changed another card's choice,
-   * or only the switcher's view, leaves this card as it is (`hiddenCalendarsChange`).
+   * Only this card's own choices count: a write that changed another card's, or only this one's
+   * layout, leaves the filter as it is, and so does one that settled an edit of this card. Read from
+   * the event's own before and after.
    *
    * @param ev - The `storage` event, fired on `window` for another tab's write
    */
   readonly handleStorageChanged = (ev: Event): void => {
-    const fingerprint = this._host.configFingerprint();
     const change = ev as StorageEvent;
-    if (!this.wantsLegend || fingerprint === null) return;
+    const card = this._host.choosing();
+    if (!this.wantsLegend || card === null) return;
+    const { key } = card;
     const storage = ViewChoice.deviceStorage();
     if (storage === null || change.storageArea !== storage) return;
+    // Another tab cleared the storage (`key` null): every choice went with it.
+    const cleared = change.key === null;
+    if (!cleared && (change.key !== CARD_MEMORY_STORAGE_KEY || wasEdited(key))) return;
 
-    // Hidden calendars and hidden lists live under two keys; a write to either keeps the other's.
-    const lists = new Set(this._host.todoSetup().lists);
-    const current = [...this.hiddenCalendars];
-    let hidden: string[] | undefined;
-    if (change.key === TodoChoice.TODO_CHOICE_STORAGE_KEY) {
-      if (lists.size === 0) return;
-      hidden = [...current.filter((id) => !lists.has(id)), ...this._storedHiddenLists()];
-    } else {
-      // Only rides the same entry (backlog item 823).
-      const only = this.wantsOnly ? ViewChoice.onlyChoiceChange(change, fingerprint) : undefined;
-      if (only !== undefined) this._adoptOnly(only.only ?? null);
-      hidden = ViewChoice.hiddenCalendarsChange(change, fingerprint, this._startHiddenCalendars());
-      if (hidden === undefined) return;
-      // Another tab cleared storage (`key` null): its lists went with it.
-      hidden = [
-        ...hidden,
-        ...(change.key === null
-          ? this._storedHiddenLists()
-          : current.filter((id) => lists.has(id))),
-      ];
+    const before = choicesInText(change.oldValue, key);
+    const after = cleared ? {} : choicesInText(change.newValue, key);
+    const only = DeviceChoices.chosenOnly(after);
+    if (this.wantsOnly && (cleared || only !== DeviceChoices.chosenOnly(before))) {
+      this._adoptOnly(only ?? null);
     }
+    const start = this._startHidden();
+    const hidden = DeviceChoices.chosenHidden(card, after, start);
+    const was = new Set(DeviceChoices.chosenHidden(card, before, start));
+    if (!cleared && sameCalendars(was, hidden)) return;
     this._adoptHiddenCalendars(hidden);
     this._hiddenMatchesStorage = true;
   };
@@ -334,25 +328,14 @@ export class FilterController {
    * only, or when the storage cannot be read: neither says anything about this card.
    */
   resyncHiddenCalendars(): void {
-    const fingerprint = this._host.configFingerprint();
-    if (!this.wantsLegend || fingerprint === null || !this._hiddenMatchesStorage) {
-      return;
-    }
-    const stored = ViewChoice.readStoredFilter(
-      fingerprint,
-      ViewChoice.deviceStorage(),
-      this._startHiddenCalendars(),
-    );
-    if (stored === undefined) return;
-    if (this.wantsOnly) this._adoptOnly(stored.only ?? null);
+    const card = this._host.choosing();
+    if (!this.wantsLegend || card === null || !this._hiddenMatchesStorage) return;
+    const chosen = DeviceChoices.chosenOn(card);
+    if (!chosen || chosen.edited) return;
+    const { choices } = chosen;
+    if (this.wantsOnly) this._adoptOnly(DeviceChoices.chosenOnly(choices) ?? null);
 
-    const calendars = this._hideableIds();
-    // Lists storage did not take stay as this card holds them, as the calendars would.
-    const lists = new Set(this._host.todoSetup().lists);
-    const heldLists = this.listsMatchStorage
-      ? this._storedHiddenLists()
-      : [...this.hiddenCalendars].filter((id) => lists.has(id));
-    const next = [...stored.hidden, ...heldLists].filter((id) => calendars.has(id));
+    const next = this._keptHidden(DeviceChoices.chosenHidden(card, choices, this._startHidden()));
     const current = this.hiddenCalendars;
     if (next.length === current.size && next.every((id) => current.has(id))) return;
     this._adoptHiddenCalendars(next);
@@ -686,11 +669,7 @@ export class FilterController {
    */
   get legendDiffersFromStart(): boolean {
     const hidden = this.activeHiddenCalendars;
-    const start = new Set(
-      this._host.isBeingEdited()
-        ? []
-        : [...this._startHiddenCalendars(), ...this._startHiddenLists()],
-    );
+    const start = new Set(this._host.isBeingEdited() ? [] : this._startHidden());
     if (sameCalendars(hidden, [...start])) return false;
     return this._visibleFilterKeys(new Set([...hidden, ...start]), this._splitSources).some(
       (key) => Profiles.keyHidden(hidden, key) !== Profiles.keyHidden(start, key),
@@ -799,11 +778,9 @@ export class FilterController {
     ];
   }
 
-  /** The lists this device hides with the filter, which the to-do choice keeps. */
-  private _storedHiddenLists(): string[] {
-    return (
-      this._host.todoChoice(this._host.configFingerprint()).hiddenLists ?? this._startHiddenLists()
-    );
+  /** Every key the filter starts with hidden: calendars, profiles and lists. */
+  private _startHidden(): string[] {
+    return [...this._startHiddenCalendars(), ...this._startHiddenLists()];
   }
 
   /**
@@ -999,7 +976,7 @@ export class FilterController {
       ...(counted && {
         totalName: translations.filterTotal.replace('{count}', String(counts)),
       }),
-      startsHidden: new Set([...this._startHiddenCalendars(), ...this._startHiddenLists()]),
+      startsHidden: new Set(this._startHidden()),
       hiddenName: translations.filterHidden,
       scopeText: lists.length > 0 ? translations.filterScopeLists : translations.filterScope,
       status: this._status,
@@ -1268,7 +1245,7 @@ export class FilterController {
       id,
     );
     const next = Profiles.withKeysShown(this.hiddenCalendars, [id], !shown, this._splitSources);
-    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`);
+    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`, shown ? [id] : []);
   }
 
   /**
@@ -1279,6 +1256,7 @@ export class FilterController {
    * @param shown - True to show them, false to hide them
    */
   showCalendars(ids: ReadonlyArray<string>, shown: boolean): void {
+    // Every key of a profile's chip comes at once, so none of them was hidden by itself.
     const next = Profiles.withKeysShown(this.hiddenCalendars, ids, shown, this._splitSources);
     this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`);
   }
@@ -1337,9 +1315,14 @@ export class FilterController {
    *
    * @param next - Entity ids of the calendars to hide, each one the legend lists
    * @param message - What changed, for the log
+   * @param pressed - The key whose own chip or row was pressed to hide it: one calendar of a profile
+   *   is hidden by itself, also where that leaves the set the profile's name alone
    */
-  private _hideCalendars(next: ReadonlySet<string>, message: string): void {
-    const fingerprint = this._host.configFingerprint();
+  private _hideCalendars(
+    next: ReadonlySet<string>,
+    message: string,
+    pressed: ReadonlyArray<string> = [],
+  ): void {
     if (this._host.isBeingEdited()) {
       Logger.debug('Not hiding calendars while the card is being edited');
       return;
@@ -1351,9 +1334,6 @@ export class FilterController {
     this._status = '';
     if (leftOnly) {
       this._only = null;
-      if (fingerprint !== null) {
-        ViewChoice.writeOnlyChoice(fingerprint, undefined);
-      }
     }
     this._adoptHiddenCalendars([...next]);
     if (leftOnly) {
@@ -1361,29 +1341,32 @@ export class FilterController {
       this._status = this._shownNow();
       this._onlyChanged();
     }
-    if (fingerprint !== null) {
-      // The configured start is forgotten rather than stored, so a reset and a choice that came
-      // back to it read alike, and a card that starts nothing hidden stores no empty list.
-      // Hidden lists go to the to-do choice, so the legacy set keeps calendars alone.
-      const lists = new Set(this._host.todoSetup().lists);
-      const calendars = new Set([...next].filter((id) => !lists.has(id)));
-      if (lists.size > 0) {
-        // Forgotten at the configured start, as the calendars are; an identity's lists that start
-        // hidden are stored as shown, an empty list, once shown.
-        const hidden = [...next].filter((id) => lists.has(id));
-        this.listsMatchStorage = this._host.storeTodoChoice({
-          hiddenLists: sameCalendars(new Set(hidden), this._startHiddenLists())
-            ? undefined
-            : hidden,
-        });
-      }
-      this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(
-        fingerprint,
-        sameCalendars(calendars, this._startHiddenCalendars()) ? undefined : [...calendars],
-      );
-    }
+    this._remember(pressed);
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);
+  }
+
+  /**
+   * Remembers what the filter shows on this device, the chips' choices and Only in one write. Only
+   * what differs from the configured start is stored, so a reset and a choice that came back to it
+   * read alike.
+   *
+   * @param pressed - The keys hidden just now
+   */
+  private _remember(pressed?: ReadonlyArray<string>): void {
+    const card = this._host.choosing();
+    if (card === null) return;
+    const only = this._only ?? undefined;
+    this._hiddenMatchesStorage = this._host.kept(
+      DeviceChoices.rememberFilter(
+        card,
+        this.hiddenCalendars,
+        this._startHidden(),
+        only,
+        undefined,
+        pressed,
+      ),
+    );
   }
 
   /**
@@ -1395,14 +1378,11 @@ export class FilterController {
    * @param said - Whether the picker's status says what it shows now, after a press there
    */
   setOnly(key: string | null, said = false): void {
-    const fingerprint = this._host.configFingerprint();
     if (this._host.isBeingEdited() || !this.wantsOnly) return;
     if (key === this._only) return;
     this._only = key;
     if (said) this._status = this._shownNow();
-    if (fingerprint !== null) {
-      ViewChoice.writeOnlyChoice(fingerprint, key ?? undefined);
-    }
+    this._remember();
     this._announceHiddenCalendars([...this.hiddenCalendars], this._hiddenMatchesStorage);
     Logger.debug(key === null ? 'Showed everyone' : `Showed only ${key}`);
     this._onlyChanged();
@@ -1461,14 +1441,13 @@ export class FilterController {
    * @param stored - Whether `localStorage` took the change
    */
   private _announceHiddenCalendars(hidden: string[], stored: boolean): void {
-    const fingerprint = this._host.configFingerprint();
-    if (fingerprint === null) return;
+    const card = this._host.choosing();
+    if (card === null) return;
     const change: Legend.LegendChange = {
-      fingerprint,
+      fingerprint: card.key,
       hidden,
       only: this._only,
       stored,
-      ...(this._host.todoSetup().lists.length > 0 && { listsStored: this.listsMatchStorage }),
       source: this._host.element(),
     };
     window.dispatchEvent(new CustomEvent(Legend.LEGEND_CHANGED_EVENT, { detail: change }));

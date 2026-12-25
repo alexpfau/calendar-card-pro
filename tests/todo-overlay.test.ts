@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import '../src/rendering/overlay';
 import { choiceAt } from './helpers/choice';
+import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
 import { templateConnection } from './helpers/template-connection';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -25,7 +26,6 @@ import { OVERLAY_TAG } from '../src/rendering/overlay';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import * as EntityColors from '../src/utils/entity-colors';
 import * as Logger from '../src/utils/logger';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -200,9 +200,7 @@ const subscribed = (at: Home) => [...new Set(at.fake.subscriptions.map((each) =>
 
 /** This device's stored to-do choices, every card's. */
 function stored(): Record<string, unknown>[] {
-  const raw = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{}') as object;
-  const cards = Object.values(raw).find((member) => typeof member === 'object') ?? {};
-  return Object.values(cards) as Record<string, unknown>[];
+  return storedChoices();
 }
 
 describe('the full-size card of a card with lists', () => {
@@ -500,7 +498,7 @@ describe('the full-size card of a card with lists', () => {
     ]);
     at.fake.calls[0].resolve();
     await settle([form, inner]);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('draws no lane for lists only its block writes, on an opener without lists', async () => {
@@ -966,7 +964,7 @@ describe('the full-size card of a card with lists', () => {
     at.fake.calls[0].resolve();
     await settle([form, card]);
     expect(stored()).toEqual([expect.objectContaining({ add: 'todo' })]);
-    const before = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
+    const before = localStorage.getItem(CHOICES_KEY);
 
     const inner = await overlay(card, at);
     expect((last().dialogParams.todos as TodoConfig.OverlayTodos).addMode).toBe('todo');
@@ -987,7 +985,7 @@ describe('the full-size card of a card with lists', () => {
       .click();
     await settle([sheet, inner]);
     expect(at.created).toHaveLength(1);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBe(before);
+    expect(localStorage.getItem(CHOICES_KEY)).toBe(before);
   });
 
   it('hands a draft typed in its add row back to its opener when it closes (backlog item 543)', async () => {

@@ -26,7 +26,7 @@ import type { Layout, View } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
-import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
+import { LIST_V8_KEYS, VIEW_BLOCKS, hasDivergentDefault } from '../view';
 import { VIEWS } from '../views';
 
 /**
@@ -97,6 +97,7 @@ export function viewBlock(
   displayOptions(place).forEach((key) => take(key));
   VIEW_BLOCKS[view]!.onlyKeys.forEach((key) => take(key));
   take('weather');
+  if (view === 'list' && place.mode === 'list') LIST_V8_KEYS.forEach((key) => take(key));
   if (place.mode === 'summary') {
     Object.assign(block, SUMMARY_LEAVES_OUT, { mode: 'summary' });
     take('lines');

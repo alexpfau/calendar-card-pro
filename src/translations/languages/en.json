@@ -15,6 +15,7 @@
   "viewTodos": "To-do",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
+  "modeSummary": "Summary",
   "modeDayCards": "Day Cards",
   "modeDay": "Day",
   "modeSeveral": "Several Days",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one=1 Week|other={count} Weeks",
   "modeDayList": "Day List",
   "lineList": "Events in order",
+  "lineSummary": "Each day in short lines",
   "lineDayCards": "A column per day",
   "lineDay": "One day, hour by hour",
   "lineDays": "Days side by side",
@@ -111,5 +113,7 @@
   "moreAbove": "More above",
   "moreBelow": "More below",
   "moreLeft": "More to the left",
-  "moreRight": "More to the right"
+  "moreRight": "More to the right",
+  "dayContinues": "{day} continues",
+  "listColumns": "List in Columns"
 }

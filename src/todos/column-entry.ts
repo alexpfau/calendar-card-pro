@@ -10,7 +10,7 @@
  * date, where it overlaps nothing.
  */
 
-import { layoutScale, placeDateMark } from './date-line';
+import { type DateButton, fitDateButtons, layoutScale, placeDateMark } from './date-line';
 import type { Session } from './session';
 
 /** The entries Columns draws on its days' headers. */
@@ -146,6 +146,7 @@ export function createColumnEntry(): ColumnEntryParts {
     const state = entries.length > 0 ? stateOf(session) : states.get(session);
     if (!state) return;
     const watched: Element[] = [];
+    const buttons = new Map<Element, DateButton>();
     for (const entry of entries) {
       const day = entry.parentElement;
       const header = day?.querySelector<HTMLElement>('.column-day-header');
@@ -167,6 +168,7 @@ export function createColumnEntry(): ColumnEntryParts {
       const rtl = getComputedStyle(header).direction === 'rtl';
       const found = placeDateMark(cell, date, width, box.height, rtl, laid);
       watched.push(...found.parts);
+      if (found.button !== undefined) buttons.set(date, found.button);
       // Under the date, at the line's start, but never past the room its day has for the entry.
       const inline =
         found.place === 'date'
@@ -183,6 +185,7 @@ export function createColumnEntry(): ColumnEntryParts {
         entry.setAttribute('data-todo-place', found.place);
       }
     }
+    if (root && session.host.calendar().view === 'column') fitDateButtons(root, buttons);
     observe(session, state, watched);
   };
 

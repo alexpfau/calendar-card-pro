@@ -28,6 +28,7 @@
   "viewTodos": "مهام",
   "layout": "التخطيط",
   "layoutCurrent": "التخطيط: {view}",
+  "modeSummary": "ملخص",
   "modeDayCards": "بطاقات الأيام",
   "modeDay": "يوم",
   "modeSeveral": "عدة أيام",
@@ -37,6 +38,7 @@
   "modeWeekCount": "one=أسبوع واحد|two=أسبوعان|few={count} أسابيع|other={count} أسبوعًا",
   "modeDayList": "قائمة اليوم",
   "lineList": "الأحداث بالترتيب",
+  "lineSummary": "كل يوم في أسطر قصيرة",
   "lineDayCards": "عمود لكل يوم",
   "lineDay": "يوم واحد ساعة بساعة",
   "lineDays": "الأيام جنبًا إلى جنب",
@@ -124,5 +126,7 @@
   "moreAbove": "المزيد في الأعلى",
   "moreBelow": "المزيد في الأسفل",
   "moreLeft": "المزيد إلى اليسار",
-  "moreRight": "المزيد إلى اليمين"
+  "moreRight": "المزيد إلى اليمين",
+  "dayContinues": "{day} يتبع",
+  "listColumns": "قائمة في أعمدة"
 }

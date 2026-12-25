@@ -54,6 +54,16 @@ export interface PagesHost {
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
+  /** Turns the page where List's days run in columns; false for any other view. */
+  turnColumns(direction: -1 | 1): boolean;
+  /** Brings List's columns back to the page's first. */
+  columnsToStart(): void;
+  /** Whether List's columns turn whole windows, whose limits count from their first day. */
+  columnsReadWindows(): boolean;
+  /** Puts the column of a day picked first in List's columns. */
+  columnsToDay(day: string): void;
+  /** The day List's columns were scrolled to, or null on their first. */
+  columnsDay(): Date | null;
   searchRing(): { readonly page: string | null } | null;
   setHomeStale(value: boolean): void;
   setSwipeArrival(
@@ -573,6 +583,7 @@ export class PagesController {
       this._month.monthFocusDay = null;
       this._host.requestUpdate();
     }
+    this._host.columnsToStart();
     this.goToPage(null);
     if (!away || this.pageRequested !== null) return;
 
@@ -599,11 +610,20 @@ export class PagesController {
    * the other layouts move.
    *
    * From the page asked for rather than the one shown, so quick presses add up while a page
-   * is still loading.
+   * is still loading. List's columns turn by the days read (`ListColumnsController.turnColumns`).
    *
    * @param direction - `-1` for back, `1` for forward
    */
   turnPage(direction: -1 | 1): void {
+    if (!this._host.turnColumns(direction)) this.turnWholePage(direction);
+  }
+
+  /**
+   * Moves by the page's own days, as `turnPage` does in every view but List's columns.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   */
+  turnWholePage(direction: -1 | 1): void {
     const from = this.pageRange(this.pageRequested);
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
       const month = Paging.majorityMonth(from);
@@ -662,6 +682,7 @@ export class PagesController {
     }
     // The day picked, for a change of width to cut the page again around (`_refitPage`).
     if (weekly) this.carriedDay = this.pageRequested === value ? null : value;
+    this._host.columnsToDay(value);
   }
 
   /**
@@ -816,7 +837,7 @@ export class PagesController {
     ) {
       return Paging.pageStart(this.carriedDay);
     }
-    return page === null ? null : Paging.pageStart(page);
+    return this._host.columnsDay() ?? (page === null ? null : Paging.pageStart(page));
   }
 
   /**
@@ -825,7 +846,9 @@ export class PagesController {
    * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
    * way. Any other view opens on the page starting that day, or on a layout that pages through
    * weeks on the page of its week's window that holds it. A page that draws what home does is
-   * home (`goToPage`), which keeps the day for the next switch (`carriedDay`).
+   * home (`goToPage`), which keeps the day for the next switch (`carriedDay`). List's columns open
+   * on the window the arrows would reach the day in where its limits count from the first day, so
+   * that none counts again from the day.
    *
    * The day is kept as a date, never as today's token, since the page it came from stays on its
    * dates at midnight.
@@ -836,6 +859,10 @@ export class PagesController {
     this._month.monthSelection = null;
     this._month.monthFocusDay = null;
     this.carriedDay = null;
+    if (day !== null && !this.turnsByWeek && this._host.columnsReadWindows()) {
+      this.goToPickedDate(Paging.pageKey(day));
+      return;
+    }
     this.goToPage(
       day !== null && this.turnsByWeek
         ? Paging.weekPageStart(

@@ -69,13 +69,7 @@ function order(
   events: Types.CalendarEventData[],
   entities: Types.Config['entities'] = [ENTITY],
 ): (string | undefined)[] {
-  // Unsplit, so an event over several days keeps the start it is sorted by.
-  const config = buildConfig({
-    entities,
-    days_to_show: 1,
-    show_past_events: true,
-    split_multiday_events: false,
-  });
+  const config = buildConfig({ entities, days_to_show: 1, show_past_events: true });
   return EventUtils.groupEventsByDay(events, config, false, 'en')[0].events.map((e) => e.summary);
 }
 

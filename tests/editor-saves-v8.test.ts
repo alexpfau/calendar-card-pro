@@ -1,7 +1,8 @@
 /**
  * The editor opens every card in v8's shape and writes that shape with the first change: what a card
  * draws is the same after its first save but for the change, on the card and full size, and an Undo
- * gives back the YAML as it was. Opening and closing the editor sends nothing.
+ * gives back the YAML as it was. Opening and closing the editor sends nothing. What a viewer chose
+ * on the card outlasts that save as well.
  *
  * Over the corpus of every card the docs print and the tests configure (`scripts/v7-oracle/`), read
  * through the modules the card reads itself with (`helpers/v8-candidate.ts`).
@@ -11,11 +12,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { V8_HAND } from './helpers/editor-v8-cards';
 import { migrate, read } from './helpers/v8-candidate';
 import { type Raw, omit } from './helpers/v8-cards';
+import { memoryStorage } from './memory-storage';
 import type { Card } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import { generatedCards } from '../scripts/v7-oracle/generated.mjs';
+import { profileKey, readProfiles } from '../src/config/profiles';
+import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';
 import { shapeOf } from '../src/config/v8/shape';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
+import { type Choice, choose, readChoices } from '../src/utils/card-memory';
+import { choosingCard, settleAround } from '../src/utils/device-choices';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -107,6 +113,48 @@ function differences(before: unknown, after: unknown, path = ''): string[] {
   );
 }
 
+/** Everything a viewer can choose on a card, each with the author's setting it answers to. */
+function choicesOn(config: Raw): Record<string, Choice>[] {
+  const profiles = readProfiles(config.profiles);
+  const ids = profiles.map(({ profile }) => profile.id);
+  const lists = profiles.flatMap((one) => one.lists.map(({ entity }) => entity));
+  const keys = [...ids.map((id) => profileKey(id)), ...lists];
+  const candidates: [string, unknown][] = [
+    ...LAYOUT_NAMES.map((layout): [string, unknown] => ['view', layout]),
+    ['surface', 'todos'],
+    ['surface', 'calendar'],
+    ...LAYOUT_NAMES.flatMap((layout) =>
+      modesOf(layout).map((mode): [string, unknown] => [`mode.${layout}`, mode]),
+    ),
+    ...keys.flatMap((key): [string, unknown][] => [
+      [`filter.${key}`, 'hidden'],
+      [`filter.${key}`, 'shown'],
+      ['only', key],
+    ]),
+    ...profiles.flatMap(({ profile, calendars }) =>
+      calendars.map(({ entity }): [string, unknown] => [
+        `filter.source:${entity}`,
+        { in: [profile.id], of: ids },
+      ]),
+    ),
+    ...lists.flatMap((list): [string, unknown][] => [
+      [`listSorts.${list}`, 'alphabetical'],
+      ['sidebarList', `list:${list}`],
+      ['destination', `list:${list}`],
+    ]),
+    ['sidebarOpen', true],
+    ['sidebarMode', 'today'],
+    ['width./home', 320],
+    ['add', 'todo'],
+  ];
+  const { author } = choosingCard(config);
+  return candidates.flatMap(([name, value]) => {
+    const against = author(name, { value });
+    if (!against) return [];
+    return [{ [name]: against === true ? { value } : { value, against } }];
+  });
+}
+
 /** Every twelfth card here; `EDITOR_SAVES_EVERY=1` takes all of them, a minute or two. */
 const EVERY = Number(process.env.EDITOR_SAVES_EVERY ?? 12);
 const CARDS = [
@@ -143,6 +191,45 @@ describe('the first change someone saves', () => {
         }
       }
       expect(wrong).toEqual([]);
+    },
+  );
+
+  it(
+    'leaves everything a viewer chose on the card',
+    { timeout: EVERY === 1 ? 3_600_000 : 120_000 },
+    () => {
+      const lost: unknown[] = [];
+      let made = 0;
+      for (const { card, from } of CARDS) {
+        const asWritten = omit(card as Raw, 'title');
+        const before = migrate(asWritten);
+        // A card is known by its calendars and lists; one with neither has nothing to choose.
+        const held = readProfiles(before.profiles);
+        if (!held.some((one) => one.calendars.length > 0 || one.lists.length > 0)) continue;
+        const editor = open(structuredClone(asWritten));
+        editor.change('card:title', TITLE);
+        const saved = editor.sent[0];
+        for (const choice of choicesOn(before)) {
+          const storage = memoryStorage();
+          const see = (config: Raw, since: number) =>
+            settleAround(
+              { path: 'home', since, editing: false, cards: [config] },
+              (written) => choosingCard(migrate(written)),
+              storage,
+            );
+          see(asWritten, 1);
+          choose(choosingCard(before).key, choice, storage);
+          see(saved, 2);
+          made += 1;
+          const kept = readChoices(choosingCard(migrate(saved)).key, storage);
+          const [name] = Object.keys(choice);
+          if (JSON.stringify(kept[name]?.value) !== JSON.stringify(choice[name].value)) {
+            lost.push({ from, name, choice: choice[name], asWritten, saved });
+          }
+        }
+      }
+      expect(lost).toEqual([]);
+      expect(made).toBeGreaterThan(CARDS.length);
     },
   );
 });

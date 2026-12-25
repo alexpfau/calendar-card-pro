@@ -8,7 +8,7 @@ import type { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
-import { choiceKey } from './helpers/device-choice';
+import { choiceKey, writeHidden, writeRaw } from './helpers/device-choice';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { pickView } from './helpers/pick-view';
 import { memoryStorage } from './memory-storage';
@@ -28,8 +28,8 @@ import {
   GROW_MS,
   shellStyles,
 } from '../src/rendering/popover-shell';
+import { readChoices } from '../src/utils/card-memory';
 import * as EventUtils from '../src/utils/events';
-import * as ViewChoice from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -650,6 +650,22 @@ describe('the toolbar’s Open Full Size button', () => {
     },
   );
 
+  it('in Full Size, carries it into the layout this device last chose there', async () => {
+    const config = {
+      start_date: '2026-11-18',
+      overlay: { view: 'list' as const },
+      toolbar: { ...BASE.toolbar, overlay: true },
+    };
+    writeRaw(choiceKey({ ...BASE, ...config }), 'full.view', 'month');
+    const card = await mount(config);
+    pickHeadingDay(card, '2026-11-29');
+    await card.updateComplete;
+    pointerClick(card.shadowRoot!.querySelector<HTMLButtonElement>('.overlay-button')!);
+    await settle();
+    expect(lastParams().headingDay?.toISOString().slice(0, 10)).toBe('2026-11-29');
+    expect(inner()?.shadowRoot?.querySelector('.month-container')).not.toBeNull();
+  });
+
   it('is off until the toolbar asks for it', async () => {
     const card = await mount();
     expect(card.shadowRoot!.querySelector('.overlay-button')).toBe(null);
@@ -741,16 +757,16 @@ describe('what comes in and what stays out', () => {
     const config = { ...BASE, toolbar: { ...BASE.toolbar, view_switcher: true } };
     // Keyed by the configuration in v8's shape, as the card keys it, and by Ben's profile.
     const fingerprint = choiceKey(config);
-    ViewChoice.writeHiddenCalendars(fingerprint, ['profile:ben']);
+    writeHidden(fingerprint, ['profile:ben']);
     const card = await mount({ toolbar: config.toolbar });
-    const stored = ViewChoice.readStoredFilter(fingerprint, localStorage, []);
+    const stored = readChoices(fingerprint);
     const opened = await open(card);
 
     expect(lastParams().hidden).toEqual(['profile:ben']);
     expect(opened.shadowRoot!.textContent).not.toContain('Football');
 
-    // A layout picked inside is the full size's alone, and kept as its own. Unmeasured, the switcher is collapsed, so the
-    // pick is made from its menu.
+    // A layout picked inside is the full size's alone, and kept as its own. Unmeasured, the switcher
+    // is collapsed, so the pick is made from its menu.
     opened.shadowRoot!.querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
     await settle();
     opened
@@ -758,8 +774,8 @@ describe('what comes in and what stays out', () => {
       .click();
     await settle();
     expect(opened.shadowRoot!.querySelector('.month-container')).not.toBe(null);
-    expect(ViewChoice.readStoredFilter(fingerprint, localStorage, [])).toEqual(stored);
-    expect(ViewChoice.readViewChoice(fingerprint)).toBeUndefined();
+    const { 'full.view': own, ...rest } = readChoices(fingerprint);
+    expect([own.value, rest]).toEqual(['month', stored]);
     expect(card.shadowRoot!.querySelector('.month-container')).toBe(null);
   });
 });

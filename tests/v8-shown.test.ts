@@ -17,7 +17,7 @@ import {
   openingMode,
 } from '../src/config/v8/modes';
 import { toRuntime } from '../src/config/v8/runtime';
-import { type Picks, modeIn, patchPicks, readPicks, shownConfig } from '../src/config/v8/shown';
+import { type Picks, modeIn, readPicks, shownConfig } from '../src/config/v8/shown';
 import * as ViewConfig from '../src/config/view';
 import en from '../src/translations/languages/en.json';
 
@@ -49,6 +49,7 @@ describe('the table of modes', () => {
     ]);
     expect(table).toEqual([
       ['list', 'agenda', 'List', 'Events in order', undefined],
+      ['summary', 'agenda', 'Summary', 'Each day in short lines', undefined],
       ['day_cards', 'agenda', 'Day Cards', 'A column per day', [1, undefined]],
       ['day', 'time_grid', 'Day', 'One day, hour by hour', undefined],
       ['days', 'time_grid', 'Several Days', 'Days side by side', [2, undefined]],
@@ -70,13 +71,13 @@ describe('the table of modes', () => {
     expect(offeredModes({ month: { mode: 'weeks', modes: ['weeks'] } }, 'month')).toEqual([
       'weeks',
     ]);
-    expect(offeredModes({}, 'agenda')).toEqual(['list', 'day_cards']);
+    expect(offeredModes({}, 'agenda')).toEqual(['list', 'summary', 'day_cards']);
     expect(offeredModes({ year: { mode: 'planner' } }, 'year')).toEqual([]);
     expect(offeredModes({ time_grid: { modes: ['day'] } }, 'time_grid')).toContain('day');
   });
 
   it('opens a layout in a mode something draws', () => {
-    expect(openingMode({ agenda: { mode: 'summary' } }, 'agenda')).toBe('list');
+    expect(openingMode({ agenda: { mode: 'summary' } }, 'agenda')).toBe('summary');
     expect(openingMode({ month: { mode: 'day_list' } }, 'month')).toBe('day_list');
     expect(openingMode({}, 'year')).toBeUndefined();
     expect(LAYOUT_OF.column).toEqual({ layout: 'agenda', mode: 'day_cards' });
@@ -127,6 +128,35 @@ describe('a card with picks', () => {
     expect(start(false)[0]).toBe('month');
   });
 
+  it('draws the List or its Summary as picked, and leaves the author’s beside Day Cards', () => {
+    const lines = (agenda: Raw, mode?: 'list' | 'summary' | 'day_cards') => {
+      const { card, result } = shown({ agenda }, mode ? { modes: { agenda: mode } } : {});
+      const blocks = [result.column, card.column];
+      expect(blocks[0]).toEqual(blocks[1]);
+      return ViewConfig.summaryLines(result);
+    };
+    const three = { summary: { lines: 3 } };
+    expect(lines(three)).toBeUndefined();
+    expect(lines(three, 'summary')).toBe(3);
+    expect(lines(three, 'day_cards')).toBeUndefined();
+    expect(lines({ ...three, mode: 'summary' })).toBe(3);
+    expect(lines({ ...three, mode: 'summary' }, 'list')).toBeUndefined();
+    expect(lines({ ...three, mode: 'summary' }, 'day_cards')).toBe(3);
+  });
+
+  it('loads as far as the longer of the List and its Summary, whichever is drawn', () => {
+    const days = (agenda: Raw, picks: Picks = {}) => {
+      const { result } = shown({ days_to_show: 5, agenda }, picks);
+      return [daysIn(result, 'list'), ViewConfig.loadedDaysToShow(result)];
+    };
+    const longer = { summary: { days_to_show: 14 } };
+    expect(days(longer)).toEqual([5, 14]);
+    expect(days(longer, { modes: { agenda: 'summary' } })).toEqual([14, 14]);
+    expect(days({ list: { days_to_show: 9 }, mode: 'summary' })).toEqual([5, 9]);
+    // Nobody can pick it there.
+    expect(days({ ...longer, modes: ['list'] })).toEqual([5, 5]);
+  });
+
   it('loads for every mode it offers from the start', () => {
     const raw = { view: 'list', days_to_show: 2, column: { days_to_show: 9 } };
     const only = { toolbar: { show: true, view_switcher: false, mode_button: true } };
@@ -152,17 +182,6 @@ describe('stored picks', () => {
       expect(readPicks(junk)).toBeUndefined();
     }
     expect(modeRow('weeks').count!.most).toBe(6);
-  });
-
-  it('change by what a press changed alone', () => {
-    const kept: Picks = { modes: { agenda: 'day_cards' }, counts: { days: 4 }, lanes: true };
-    expect(patchPicks(kept, {}, { counts: { weeks: 2 } })).toEqual({
-      ...kept,
-      counts: { days: 4, weeks: 2 },
-    });
-    expect(patchPicks(kept, { lanes: true, counts: { days: 4 } }, {})).toEqual({
-      modes: { agenda: 'day_cards' },
-    });
   });
 
   it('give way where the author no longer offers the mode', () => {

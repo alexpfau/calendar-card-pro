@@ -36,6 +36,7 @@
   "viewTodos": "Ülesanded",
   "layout": "Paigutus",
   "layoutCurrent": "Paigutus: {view}",
+  "modeSummary": "Kokkuvõte",
   "modeDayCards": "Päevakaardid",
   "modeDay": "Päev",
   "modeSeveral": "Mitu päeva",
@@ -45,6 +46,7 @@
   "modeWeekCount": "one=1 nädal|other={count} nädalat",
   "modeDayList": "Päeva loend",
   "lineList": "Sündmused järjest",
+  "lineSummary": "Iga päev lühikeste ridadena",
   "lineDayCards": "Igal päeval oma veerg",
   "lineDay": "Üks päev tundide kaupa",
   "lineDays": "Päevad kõrvuti",
@@ -132,5 +134,7 @@
   "moreAbove": "Üleval on veel",
   "moreBelow": "All on veel",
   "moreLeft": "Vasakul on veel",
-  "moreRight": "Paremal on veel"
+  "moreRight": "Paremal on veel",
+  "dayContinues": "{day} jätkub",
+  "listColumns": "Loetelu veergudes"
 }

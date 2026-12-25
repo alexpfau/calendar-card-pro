@@ -172,13 +172,6 @@ function expectCardColor(
   expect(generateCustomPropertiesObject(config)[property]).toBe(expectedColor);
 }
 
-/**
- * The fixture's event over two days on one row, for the records about something else: they were
- * taken while that was List's default.
- */
-const UNSPLIT = (overrides: Partial<Types.Config> = {}): Types.Config =>
-  buildConfig({ split_multiday_events: false, ...overrides });
-
 describe('list view DOM', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -216,14 +209,14 @@ describe('list view DOM', () => {
   it('renders past events when show_past_events is on', () => {
     // Off by default, so without this the past-event branch is never serialized and
     // the `Past standup` fixture would be silently filtered before reaching the DOM.
-    expect(renderList(EVENTS, UNSPLIT({ show_past_events: true }))).toMatchSnapshot();
+    expect(renderList(EVENTS, buildConfig({ show_past_events: true }))).toMatchSnapshot();
   });
 
   it('renders week numbers and separators when enabled', () => {
     expect(
       renderList(
         EVENTS,
-        UNSPLIT({
+        buildConfig({
           days_to_show: 10,
           show_week_numbers: 'iso',
           week_separator_width: '1px',
@@ -258,10 +251,19 @@ describe('list view DOM', () => {
     expect(drawn.querySelectorAll('.separator').length).toBeGreaterThan(0);
   });
 
-  it('keeps a multi-day event on one row with split_multiday_events off', () => {
-    // On by default since v8.0, so the default configuration above draws the Conference fixture on
-    // both its days; off, it is the one row List drew before.
-    expect(renderList(EVENTS, UNSPLIT())).toMatchSnapshot();
+  it('renders split multi-day events', () => {
+    // `split_multiday_events` decomposes the Conference fixture across days, which is
+    // one of the paths the shared leaf renderers must preserve.
+    //
+    // Until column view arrived this snapshot was byte-identical to the default one,
+    // and the test asserted nothing. Splitting used to live in `processEvents`, on the
+    // fetch path — which this harness deliberately skips (see the file header), so the
+    // fixtures reaching the renderer had never been split whatever the option said.
+    // Column view needs the answer per render rather than per fetch, so the split now
+    // happens in `groupEventsByDay` and this fixture is split for the first time. The
+    // snapshot changing is that gap closing, not the list DOM moving: see the
+    // idempotence test below for why real cards are unaffected.
+    expect(renderList(EVENTS, buildConfig({ split_multiday_events: true }))).toMatchSnapshot();
   });
 
   it('splits idempotently, so the fetch-time pass and the render-time pass agree', () => {
@@ -295,14 +297,16 @@ describe('list view DOM', () => {
 
   it('renders location and end time when enabled', () => {
     expect(
-      renderList(EVENTS, UNSPLIT({ show_location: true, show_end_time: true })),
+      renderList(EVENTS, buildConfig({ show_location: true, show_end_time: true })),
     ).toMatchSnapshot();
   });
 
   it('renders in a non-English language', () => {
     // Weekday and month names come from the translation layer, so this pins the join
     // between rendering and i18n that `check-i18n.mjs` cannot see.
-    expect(renderList(EVENTS, UNSPLIT({ language: 'de' }), { language: 'de' })).toMatchSnapshot();
+    expect(
+      renderList(EVENTS, buildConfig({ language: 'de' }), { language: 'de' }),
+    ).toMatchSnapshot();
   });
 
   // Weather is pinned in its own block because it is drawn by shared leaves, and because it
@@ -313,7 +317,7 @@ describe('list view DOM', () => {
     // `position: 'date'` drives `findDailyForecast` inside `renderDateColumn`
     // (`renderDateWeather` in `leaves.ts`).
     expect(
-      renderList(EVENTS, UNSPLIT({ weather: { entity: 'weather.home', position: 'date' } }), {
+      renderList(EVENTS, buildConfig({ weather: { entity: 'weather.home', position: 'date' } }), {
         weather: WEATHER,
       }),
     ).toMatchSnapshot();
@@ -324,7 +328,7 @@ describe('list view DOM', () => {
     // hourly forecast. Pinned separately so an extraction that fixes one and breaks the
     // other cannot pass.
     expect(
-      renderList(EVENTS, UNSPLIT({ weather: { entity: 'weather.home', position: 'event' } }), {
+      renderList(EVENTS, buildConfig({ weather: { entity: 'weather.home', position: 'event' } }), {
         weather: WEATHER,
       }),
     ).toMatchSnapshot();
@@ -337,7 +341,7 @@ describe('list view DOM', () => {
     expect(
       renderList(
         EVENTS,
-        UNSPLIT({
+        buildConfig({
           weather: {
             entity: 'weather.home',
             position: 'both',
@@ -359,7 +363,7 @@ describe('list view DOM', () => {
     // a reader to notice an absence in 1300 lines of snapshot.
     const out = renderList(
       EVENTS,
-      UNSPLIT({
+      buildConfig({
         weather: {
           entity: 'weather.home',
           position: 'both',
@@ -385,7 +389,7 @@ describe('list view DOM', () => {
     // every other test — and `parseIndicatorPosition` (`leaves.ts`) is only reachable through
     // it. That function is one of the shared leaf renderers, so without this case the gate
     // would be silent on part of the surface it exists to protect. Asserted directly as well as snapshotted, so "renders nothing" cannot pass.
-    const out = renderList(EVENTS, UNSPLIT({ today_indicator: 'dot' }));
+    const out = renderList(EVENTS, buildConfig({ today_indicator: 'dot' }));
 
     expect(out).toContain('today-indicator-container');
     expect(out).toMatchSnapshot();
@@ -397,7 +401,7 @@ describe('list view DOM', () => {
     // distinguishes "the function ran" from "the function ran and its output reached the DOM".
     const out = renderList(
       EVENTS,
-      UNSPLIT({ today_indicator: 'mdi:star', today_indicator_position: '85% 15%' }),
+      buildConfig({ today_indicator: 'mdi:star', today_indicator_position: '85% 15%' }),
     );
 
     expect(out).toContain('today-indicator-container');
@@ -420,7 +424,7 @@ describe('list view DOM', () => {
     // in isolation changes no output at all, while removing both fails 13 of these 18 tests.
     // The redundancy is harmless, but it means a refactor that keeps only one of
     // the two guards is still correct — don't treat dropping one as a regression.
-    const out = renderList(EVENTS, UNSPLIT({ show_countdown: true, show_progress_bar: true }));
+    const out = renderList(EVENTS, buildConfig({ show_countdown: true, show_progress_bar: true }));
 
     expect(out).toContain('progress-bar');
     expect(out).toMatchSnapshot();

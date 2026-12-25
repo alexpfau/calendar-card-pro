@@ -10,7 +10,13 @@
 import { render } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
-import { choiceKey } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  choiceKey,
+  readOnly,
+  storedChoices,
+  writeOnly,
+} from './helpers/device-choice';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -30,13 +36,7 @@ import * as Constants from '../src/config/constants';
 import type { DayPanelParams } from '../src/rendering/day-panel';
 import { LEGEND_CHANGED_EVENT, type LegendChange } from '../src/rendering/legend';
 import { rowShown } from '../src/todos/session';
-import {
-  ONLY_UNASSIGNED,
-  VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
-  readStoredFilter,
-  writeOnlyChoice,
-} from '../src/utils/view-choice';
+import { ONLY_UNASSIGNED, configFingerprint } from '../src/utils/view-choice';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -373,16 +373,13 @@ describe('Only', () => {
     const toolbar = { show: true, legend: 'chips', reset: true };
     const { card } = await cafe({ toolbar }, at);
     await onlyFromMenu(card, 'Maya');
-    const stored = JSON.parse(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)!);
-    expect(Object.values(stored.choices)).toEqual([
-      expect.objectContaining({ only: 'profile:maya' }),
-    ]);
+    expect(storedChoices()).toEqual([expect.objectContaining({ only: 'profile:maya' })]);
     card.remove();
     const again = await cafe({ toolbar }, at);
     expect(await titles(again.card)).toEqual(['Descale the machine', 'Prepare the party']);
     await press(again.card, '.reset-button');
     expect(await titles(again.card)).toHaveLength(JOBS.length + BENS.length);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(storedChoices().some((choices) => 'only' in choices)).toBe(false);
   });
 
   it('starts over under a changed configuration, as the chips do', async () => {
@@ -419,7 +416,7 @@ describe('Only', () => {
           : profile,
       ),
     };
-    writeOnlyChoice(choiceKey({ type: 'custom:calendar-card-pro', ...config }), 'profile:cafe');
+    writeOnly(choiceKey({ type: 'custom:calendar-card-pro', ...config }), 'profile:cafe');
     const card = await mount(config, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([card]);
@@ -575,7 +572,7 @@ describe('Only', () => {
     first.remove();
 
     // A choice left on the device, as another card once wrote it, chooses nothing here.
-    expect(writeOnlyChoice(fingerprint, 'profile:chores')).toBe(true);
+    expect(writeOnly(fingerprint, 'profile:chores')).toBe(true);
     const again = await mount(plain, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([again]);
@@ -777,11 +774,11 @@ describe('the rule for a row', () => {
 describe('Only’s device memory', () => {
   it('keeps Only beside the view and the hidden calendars, and forgets it alone', () => {
     const fingerprint = configFingerprint({ a: 1 });
-    expect(writeOnlyChoice(fingerprint, ONLY_UNASSIGNED)).toBe(true);
-    expect(readStoredFilter(fingerprint)?.only).toBe(ONLY_UNASSIGNED);
-    expect(writeOnlyChoice(fingerprint, undefined)).toBe(true);
-    expect(readStoredFilter(fingerprint)?.only).toBeUndefined();
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(writeOnly(fingerprint, ONLY_UNASSIGNED)).toBe(true);
+    expect(readOnly(fingerprint)).toBe(ONLY_UNASSIGNED);
+    expect(writeOnly(fingerprint, undefined)).toBe(true);
+    expect(readOnly(fingerprint)).toBeUndefined();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 });
 

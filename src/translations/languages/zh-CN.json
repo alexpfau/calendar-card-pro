@@ -28,6 +28,7 @@
   "viewTodos": "待办",
   "layout": "布局",
   "layoutCurrent": "布局：{view}",
+  "modeSummary": "摘要",
   "modeDayCards": "日卡片",
   "modeDay": "日",
   "modeSeveral": "多日",
@@ -37,6 +38,7 @@
   "modeWeekCount": "other={count} 周",
   "modeDayList": "当日列表",
   "lineList": "按顺序显示事件",
+  "lineSummary": "每天以简短几行显示",
   "lineDayCards": "每天一列",
   "lineDay": "一天，按小时显示",
   "lineDays": "多天并排",
@@ -124,5 +126,7 @@
   "moreAbove": "上方还有更多内容",
   "moreBelow": "下方还有更多内容",
   "moreLeft": "左侧还有更多内容",
-  "moreRight": "右侧还有更多内容"
+  "moreRight": "右侧还有更多内容",
+  "dayContinues": "{day}未完",
+  "listColumns": "分列显示列表"
 }
