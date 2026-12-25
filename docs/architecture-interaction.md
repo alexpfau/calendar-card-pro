@@ -69,7 +69,7 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   were already at that edge and are still there (`scroll-edge.ts`, `_touchMove`). A scroll
   container whose days fit counts as resting at both edges. A contact that starts away from an
   edge, or while it is bouncing past one, cannot page. Over one day whose lanes scroll nothing pages
-  from the lanes at all (`SwipeController.swipesFrom`): the day's date, its all-day band and the
+  from the lanes at all (`SwipeController.swipesFrom`): the day's date, a band its lanes share and the
   card's heading do, under `swipe-head`. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
 - **Drawing.** With `day_tap_action: add-event` and a calendar that takes new events

@@ -440,6 +440,10 @@ export class GridEditsController {
       const columns = dayStarts.flatMap((day, column) => (byDay.has(day) ? [column] : []));
       const shownAs = byDay.values().next().value;
       const banners: unknown[] = [];
+      // One day's band is divided among its lanes, once it is open.
+      const root = this._host.renderRoot();
+      const laneBand = root.querySelector('.grid-band-lanes');
+      const inLane = laneBand ? this._host.newLane(shown) : undefined;
       if (shownAs && columns.length) {
         // As the grid lays out a banner: the event's whole span, over each run of its days.
         const event = { ...shownAs, ...(shownAs._gridSource ?? {}) };
@@ -457,6 +461,7 @@ export class GridEditsController {
                 config,
                 language,
                 hass,
+                inLane?.index,
               ),
             );
           }
@@ -466,7 +471,7 @@ export class GridEditsController {
       // Where the days shown hold no all-day event there is no band yet: the render this asks
       // for opens one, and paints the banner into it.
       this._openBandForNew(banners.length > 0);
-      const band = this._host.renderRoot().querySelector('.grid-allday-band');
+      const band = laneBand ?? root.querySelector('.grid-allday-band');
       if (band && banners.length) wanted.set(band, banners);
     } else {
       this._openBandForNew(false);

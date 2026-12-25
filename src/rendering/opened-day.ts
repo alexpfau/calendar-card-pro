@@ -1020,13 +1020,15 @@ export class OpenedDayController {
     const band = area?.querySelector<HTMLElement>('.grid-allday-band');
     if (!area || !band || area.clientHeight <= 0) return;
     const style = getComputedStyle(band);
-    const tracks = style.gridTemplateRows.split(' ').map(computedPx);
+    // One day's lanes lay the band's rows out in a grid of their own.
+    const rowsIn = getComputedStyle(band.querySelector('.grid-band-lanes') ?? band);
+    const tracks = rowsIn.gridTemplateRows.split(' ').map(computedPx);
     const drawn = Math.max(...tracks.filter((track) => track > 0));
     if (!Number.isFinite(drawn)) return;
     const key = `${this._drawn} ${area.clientWidth}`;
     const row = Math.max(drawn, this._bandRow?.key === key ? this._bandRow.px : 0);
     this._bandRow = { key, px: row };
-    const gap = computedPx(style.rowGap);
+    const gap = computedPx(rowsIn.rowGap);
     const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
     const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
     const rows = Math.max(1, fit);

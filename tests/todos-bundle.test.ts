@@ -278,6 +278,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Grid's to-dos leave out what their lane's header shows, and the lists say whether a lane
   // still waits for one (backlog item 773).
   219: ['63c1338c3b26a2f1'],
+  // One day's lanes divide Grid's all-day band, and count their own overdue to-dos (backlog item 773).
+  220: ['59960c387809866b'],
 };
 
 describe('the kit version', () => {

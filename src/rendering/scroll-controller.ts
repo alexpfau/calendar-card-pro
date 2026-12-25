@@ -529,11 +529,18 @@ export class ScrollController {
     // Layout pixels, as the fade is, whatever transform draws the card scaled.
     const pins = { top, clearTop: 0, start: strip?.offsetWidth ?? 0 };
     if (!this.dayLanesScroll) return pins;
-    // A day's date and all-day events stay in place over its lanes (`_holdDayHead`): as much of
-    // them as is pinned where the hours scroll too, else all.
+    // A day's date stays in place over its lanes (`_holdDayHead`), and so do its all-day events where
+    // the lanes share one band: as much of them as is pinned where the hours scroll too, else all.
     const down = area.scrollHeight - area.clientHeight > 1;
-    const head = area.querySelector<HTMLElement>('.grid-allday-row')?.offsetHeight ?? 0;
-    return { ...pins, still: down ? top : head };
+    const row = area.querySelector<HTMLElement>('.grid-allday-row');
+    const names = row?.querySelector('.grid-band-lanes')
+      ? area.querySelector('.grid-lane-heads')
+      : null;
+    const head =
+      row && names
+        ? (names.getBoundingClientRect().top - row.getBoundingClientRect().top) / drawnScale(area)
+        : (row?.offsetHeight ?? 0);
+    return { ...pins, still: down ? Math.min(top, head) : head };
   };
 
   /**

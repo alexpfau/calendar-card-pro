@@ -2935,7 +2935,7 @@ class CalendarCardPro extends LitElement {
    * only the draw knows (`layoutBand`, its rows kept for to-dos included), so `_syncSearchRing`
    * reads it there once drawn (RV1 finding 24).
    */
-  private _searchRingGridDay: { column: number; day: Date } | null = null;
+  private _searchRingGridDay: { column: string; day: Date } | null = null;
 
   /**
    * Whether the render just made holds the event a pick rings in a narrow month's list the card
@@ -11189,7 +11189,17 @@ class CalendarCardPro extends LitElement {
             )
           : -1;
       this._searchRingGridDay =
-        gridColumn < 0 ? null : { column: gridColumn, day: new Date(days[gridColumn].timestamp) };
+        gridColumn < 0
+          ? null
+          : {
+              column: GridRender.ringedMoreColumn(
+                days,
+                gridColumn,
+                this.effectiveConfig,
+                this._lanes.laneHeadings(this._lanes.lanesDrawn),
+              ),
+              day: new Date(days[gridColumn].timestamp),
+            };
       // A timed event only a "+N" strip stands for is no event on screen, so there is no ring to wait
       // for. An all-day event is the band's to judge: its "+N more" hands the ring to the day's panel
       // (`_gridRingMore`).
@@ -11238,7 +11248,12 @@ class CalendarCardPro extends LitElement {
         month ||
         (dayAdd !== undefined && days.length > 0) ||
         (this._eventsActivatable &&
-          Render.drawsEvent(this.effectiveView, days, this.effectiveConfig)) ||
+          Render.drawsEvent(
+            this.effectiveView,
+            days,
+            this.effectiveConfig,
+            this._lanes.laneHeadings(this._lanes.lanesDrawn),
+          )) ||
         Render.drawsMore(
           this.effectiveView,
           days,
@@ -13209,9 +13224,8 @@ class CalendarCardPro extends LitElement {
   private _gridRingMore(): { button: HTMLElement; day: Date } | null {
     const at = this._searchRingGridDay;
     if (!at || this.renderRoot.querySelector('.search-ring')) return null;
-    // Its grid column, after the hour axis (`renderBandMore`).
     const button = [...this.renderRoot.querySelectorAll<HTMLElement>('.grid-more')].find(
-      (each) => each.style.gridColumn === String(at.column + 2),
+      (each) => each.style.gridColumn === at.column,
     );
     return button ? { button, day: at.day } : null;
   }

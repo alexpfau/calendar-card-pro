@@ -121,8 +121,8 @@ time_grid:
 ### Grid Names Its Lanes
 
 A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
-name, and the events in it leave the avatar out. On one day, a lane with nothing on says **Nothing
-scheduled**. To draw it as before:
+name, and the events in it leave the avatar out. On one day, each lane also has its own all-day events,
+to-dos and overdue count, and one with nothing on says **Nothing scheduled**. To draw it as before:
 
 ```yaml
 time_grid:

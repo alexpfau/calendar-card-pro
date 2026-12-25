@@ -126,10 +126,9 @@ profiles:
   [Assignees & Priority](#assignees-priority).
 
 ::: details In a Lane
-In List and Columns, a to-do in a [lane](#in-a-profiles-lane) its profile holds alone leaves its
-avatar to the lane's header, as an event does, and keeps its own label. In a lane several profiles
-share, each to-do keeps its avatar and label. Grid draws no lane header, so its pills and markers
-keep both. Where Grid draws two or more lists' to-dos as one marker, such as **Feed the cat · +1
+A to-do in a [lane](#in-a-profiles-lane) its profile holds alone leaves its avatar to the lane's
+header, as an event does, and keeps its own label. In a lane several profiles share, each to-do keeps
+its avatar and label, and so does one in Grid's all-day band where the lanes share it. Where Grid draws two or more lists' to-dos as one marker, such as **Feed the cat · +1
 more**, the marker carries neither.
 :::
 
@@ -369,7 +368,9 @@ todos:
   headers, the icon and localized count move below the date if the badge cannot fit beside the
   number. Weather does not push the badge sideways. Where the badge shares the weather's
   horizontal space, it sits above the weather, even when the month label is hidden. Wide Month
-  and Grid's all-day band can show **2 overdue** at the top of today.
+  and Grid's all-day band can show **2 overdue** at the top of today. A Grid that shows one day in
+  [lanes](#in-a-profiles-lane) counts them lane by lane instead, beside each name, and the panel lists
+  that lane's. What the lists in no lane hold stays beside the date.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
@@ -525,7 +526,8 @@ profiles:
   there still read as Ben's.
 - In List and Columns the list's to-dos sit among that lane's events, by time. In Grid, a to-do
   with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
-  band, which the lanes share.
+  band, which the lanes share. On one day alone the band is divided too: a to-do with a date alone
+  stands under its lane's name.
 - `lane: false` keeps the profile's lists out of the lanes, and its calendars in a lane of their
   own. Such a list is on no day while the card draws lanes, and nothing counts it there. It stays in
   the sidebar and the To-dos view, and the overdue count on today's date still counts it. In the

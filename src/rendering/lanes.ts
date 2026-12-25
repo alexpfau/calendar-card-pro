@@ -464,20 +464,23 @@ export function renderLaneHeader(
  *
  * @param head - The lane
  * @param note - What stands under its name: that it holds nothing, or nothing
+ * @param overdue - Its lists' overdue count, beside its name, or nothing
  * @returns The header
  */
 export function renderGridLaneHeader(
   head: LaneHead,
   note: TemplateResult | typeof nothing,
+  overdue: unknown = nothing,
 ): TemplateResult {
   const mark = laneMark(head);
+  const beside = overdue === nothing ? note : html`${overdue}${note}`;
   return html`<div
     class=${mark === nothing ? 'lane-header lane-unmarked' : 'lane-header'}
     data-lane=${head.key}
     style=${styleMap({ '--calendar-card-lane-accent': head.accent })}
   >
     ${mark === nothing ? nothing : html`<span class="lane-label" aria-hidden="true">${mark}</span>`}
-    <span class="lane-name" dir="auto">${head.name}</span>${note}
+    <span class="lane-name" dir="auto">${head.name}</span>${beside}
   </div>`;
 }
 
