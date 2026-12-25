@@ -52,6 +52,12 @@ export interface PagesHost {
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
+  /** Turns the page where List's days run in columns; false for any other view. */
+  turnColumns(direction: -1 | 1): boolean;
+  /** Brings List's columns back to the page's first. */
+  columnsToStart(): void;
+  /** The day List's columns were scrolled to, or null on their first. */
+  columnsDay(): Date | null;
   searchRing(): { readonly page: string | null } | null;
   setHomeStale(value: boolean): void;
   setSwipeArrival(
@@ -519,6 +525,7 @@ export class PagesController {
       this._month.monthFocusDay = null;
       this._host.requestUpdate();
     }
+    this._host.columnsToStart();
     this.goToPage(null);
     if (!away || this.pageRequested !== null) return;
 
@@ -545,11 +552,20 @@ export class PagesController {
    * the other layouts move.
    *
    * From the page asked for rather than the one shown, so quick presses add up while a page
-   * is still loading.
+   * is still loading. List's columns turn by the days read (`ListColumnsController.turnColumns`).
    *
    * @param direction - `-1` for back, `1` for forward
    */
   turnPage(direction: -1 | 1): void {
+    if (!this._host.turnColumns(direction)) this.turnWholePage(direction);
+  }
+
+  /**
+   * Moves by the page's own days, as `turnPage` does in every view but List's columns.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   */
+  turnWholePage(direction: -1 | 1): void {
     const from = this.pageRange(this.pageRequested);
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
       const month = Paging.majorityMonth(from);
@@ -727,7 +743,7 @@ export class PagesController {
     ) {
       return Paging.pageStart(this.carriedDay);
     }
-    return page === null ? null : Paging.pageStart(page);
+    return this._host.columnsDay() ?? (page === null ? null : Paging.pageStart(page));
   }
 
   /**

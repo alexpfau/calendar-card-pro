@@ -26,7 +26,7 @@ import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
-import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
+import { LIST_V8_KEYS, VIEW_BLOCKS, hasDivergentDefault } from '../view';
 import { VIEWS } from '../views';
 
 /**
@@ -54,6 +54,7 @@ function blockFor(config: Raw, view: Types.EffectiveView): Record<string, unknow
   displayOptions(place).forEach((key) => take(key));
   VIEW_BLOCKS[view]!.onlyKeys.forEach((key) => take(key));
   take('weather');
+  if (view === 'list') LIST_V8_KEYS.forEach((key) => take(key));
   if (view === 'grid') {
     // One day is a grid of one day, with everything a grid of several reads.
     for (const key of VIEW_BLOCKS.grid!.onlyKeys) {

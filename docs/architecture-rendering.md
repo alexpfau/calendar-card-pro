@@ -189,6 +189,40 @@ place over it.
 - **Left out:** text fields of several lines, which scroll inside a tile of their own; a fade there
   would pale the line being typed and the field around it.
 
+## 📰 List in Columns
+
+`agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
+measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
+where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
+without the option builds none of this and draws what it always has.
+
+- **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
+  columns, which takes a whole line of the flex box, so a day wraps where the plan says and never
+  where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
+  its elements from one plan to another and between one column and several. A day that is divided
+  carries the run it draws (`EventsByDay._part`).
+- **Judged by the room, never by the drawing.** Columns need the one wide line and a floor under the
+  height the events area _could_ have (`utils/events-room.ts`): the height the card is given or
+  wrote, else a month's default and the screen's. A quiet week, or a card the columns made lower,
+  cannot take the form away. Both have a band to stay in.
+- **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
+  as in another, so one reading at the columns' width is enough. Where the plan differs from what was
+  drawn, the days are drawn once more in the same frame. A width measured before is not laid out
+  again until a row at the current one changes.
+- **Three plans, in this order.** Whole days, spread for the lowest card (`spreadDays`); a day
+  running on, still all in view (`fillColumns`); and columns filled to the room, scrolling sideways.
+  A day starts in a column only with its date and two items, or whole.
+- **Sizes are written on elements**, never as custom properties, which every row would inherit and
+  be restyled for.
+- **The events area scrolls**, as it does for lanes, snapping to columns. The place is the first row
+  of the first column in view and the item with focus, held across every plan (`_hold`, `_settle`) and
+  said even for the first column, since WebKit follows a snap point of its own as they move.
+- **Paging** starts the next page at the first day not wholly in view (`nextPageStart`), or inside a
+  day taller than a page, and keeps the way back (`turnColumns`). Where a page opens inside a day is
+  held by the day, never as an offset alone, since home is another day after midnight. A list that
+  puts the latest day first turns whole pages. A layout switch carries the first day in view
+  (`scrolledDay`).
+
 ## 📐 Grid Geometry & Fitting
 
 Grid view splits pure geometry from browser measurement, so the arithmetic is testable without a

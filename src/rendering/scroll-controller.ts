@@ -61,6 +61,9 @@ export interface ScrollHost {
   /** Where List's dates end in the area while its lanes scroll under them, else null. */
   laneDatesEnd(area: HTMLElement): number | null;
   listLanesScroll(): boolean;
+  /** Whether List's columns are more than are in view, and what they keep clear while drawn. */
+  listColumnsScroll(): boolean;
+  listColumnsPins(): FadePins | undefined;
   measuredWidthPx(): number | null;
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -101,7 +104,7 @@ export class ScrollController {
   private _headPinHeaders = new Set<Element>();
 
   get scrollsSideways(): boolean {
-    return this._host.listLanesScroll() || this.daysScroll;
+    return this._host.listLanesScroll() || this._host.listColumnsScroll() || this.daysScroll;
   }
 
   /**
@@ -430,6 +433,8 @@ export class ScrollController {
    * @returns What stays
    */
   readonly areaPins = (area: HTMLElement): FadePins => {
+    const columns = this._host.listColumnsPins();
+    if (columns) return columns;
     const top = computedPx(area.style.getPropertyValue(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY));
     const dates = this._host.laneDatesEnd(area);
     // The room before the dates and the band draws nothing once the lanes have scrolled, so a

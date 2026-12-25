@@ -145,6 +145,8 @@ src/
 │   ├── grid-accessibility.ts     # Full configured names for timed Grid events
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
+│   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
+│   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
@@ -228,6 +230,8 @@ src/
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
     ├── month-day.ts              # A month day's list and the selected day
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at
+    ├── list-columns.ts           # Which day, or part of one, stands in which of List's columns
+    ├── events-room.ts            # How tall the events area could be, whatever it draws now
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
     ├── media.ts                  # Media queries, where a browser may not answer
@@ -270,7 +274,8 @@ src/
 The card renders the same agenda in one of four layouts, and this is the structural fact most
 worth holding on to before changing anything under `rendering/`:
 
-- **`view: list`** stacks days vertically, each day a row. It is the default.
+- **`view: list`** stacks days vertically, each day a row. It is the default. A wide one may run them
+  in columns instead (`agenda.list.columns`), the same rows in the same order.
 - **`view: column`** lays days side by side, one column each.
 - **`view: grid`** positions timed events against a shared hour axis, with all-day events in a
   band above it.

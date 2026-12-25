@@ -9,7 +9,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import type { CalendarEventData } from '../config/types';
+import type { CalendarEventData, DayRun } from '../config/types';
 import type { LabelType } from '../utils/helpers';
 import type { MonthWeekLayout } from '../utils/month-layout';
 
@@ -45,6 +45,8 @@ export interface TodoRows {
   date?(rows: number): TemplateResult;
   /** Whether a gap row sets each row apart from the one before. */
   readonly gap?: boolean;
+  /** The run of the day's rows drawn here, where List's columns divide it; absent for all. */
+  readonly part?: DayRun;
   /** How many to-do rows a fitted Day List draws; the rest are its "+N more"'s. */
   readonly todos?: number;
   /** Events first, then to-dos: the order a Day List's fit measures them in. */
@@ -198,6 +200,12 @@ export interface TodoLeaves {
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
   /** Whether a day drawn in lanes draws any of its to-dos in a lane, by its key (spec §5). */
   inLane(todos: unknown, lane: string, lanes: ReadonlyArray<string>): boolean;
+  /** Which of a List day's events one of its rows draws, or undefined for a to-do's row. */
+  eventAt(
+    todos: unknown,
+    events: ReadonlyArray<CalendarEventData>,
+    row: number,
+  ): number | undefined;
   /** How many rows a day's to-dos take in a Day List. */
   count(todos: unknown): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */

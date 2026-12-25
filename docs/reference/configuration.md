@@ -153,6 +153,14 @@ by hand. When the editor first adopts an older card, it moves these unambiguous 
 into `list:` automatically.
 :::
 
+These two belong in `agenda → list`, the block v8 gives List:
+
+| Option                               | Type             | Default                | Description                                                                                                                                                                                                            |
+| ------------------------------------ | ---------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agenda → list → columns`            | string or number | -                      | How many columns the days may run in, side by side, on a card at least 594px wide: `auto` for as many as fit, each 260 to 400px wide, or `2`, `3` or `4` for that many at most. `1`, or no line, keeps the list in one |
+| `agenda → list → narrow_card_height` | string           | inherits `card_height` | `card_height` while the list has one column; `auto` is its events' own                                                                                                                                                 |
+
+**→ [List in Columns](/features/list-view#list-in-columns)** — `columns` and `narrow_card_height`.
 **→ [Compact Mode & Event Limits](/features/list-view#compact-mode-event-limits)** — the compact options, worked through.
 **→ [Compact & Expanded Heights](/features/list-view#compact-expanded-heights)** — `compact_card_height` and `compact_card_max_height`.
 **→ [Event Order](/features/list-view#event-order)** — `event_order`, for a calendar used as a log.

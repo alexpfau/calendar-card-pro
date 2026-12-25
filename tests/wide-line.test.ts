@@ -58,6 +58,30 @@ describe('the line', () => {
   });
 });
 
+describe('a form that needs more than width', () => {
+  it('is taken away and given back by it alone, at any width that holds it', () => {
+    const form = new WideLine.WideForm();
+    form.fit(600, undefined, false);
+    expect(form.narrow).toBe(true);
+    form.fit(600, undefined, true);
+    expect(form.narrow).toBe(false);
+  });
+
+  it('comes back at 622px once the narrow one was seen', () => {
+    const form = new WideLine.WideForm();
+    form.fit(500);
+    const drawn = document.createElement('div');
+    drawn.checkVisibility = () => true;
+    form.seen(drawn);
+    form.fit(610, undefined, true);
+    expect(form.narrow).toBe(true);
+    form.fit(622, undefined, false);
+    expect(form.narrow).toBe(true);
+    form.fit(622, undefined, true);
+    expect(form.narrow).toBe(false);
+  });
+});
+
 describe('Month’s line', () => {
   const line = (extra: Partial<Types.Config>) =>
     ViewConfig.monthWideLine(buildConfig({ view: 'month', ...extra }));

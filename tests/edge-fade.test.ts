@@ -172,6 +172,23 @@ describe('what a fade leaves alone', () => {
     expect(element.style.getPropertyValue('scroll-padding')).toBe('36px 36px 56px 106px');
   });
 
+  it('is no longer at the start than the room before whole columns', () => {
+    const columns = { axis: 'x', pins: () => ({ before: 8 }) } as const;
+    const across = { scroll: [900, 300] } as Sizes;
+    const element = region(columns, across);
+    scrollTo(element, 0, 300);
+    expect(mask(element)).toBe(
+      'linear-gradient(to right, #000 0px, #0000 0px, #000 8px, ' +
+        '#000 calc(100% - 32px), #0000 100%, #000 100%)',
+    );
+    // A column scrolled to stands right behind it.
+    expect(element.style.getPropertyValue('scroll-padding')).toBe('0px 36px 0px 8px');
+    const rtl = region(columns, { ...across, rtl: true });
+    scrollTo(rtl, 0, -300);
+    expect(mask(rtl)).toContain('#0000 0px, #000 32px, #000 calc(100% - 8px)');
+    expect(rtl.style.getPropertyValue('scroll-padding')).toBe('0px 8px 0px 36px');
+  });
+
   it('never covers a scroll bar', () => {
     const element = region(DOWN, { offset: [312, 300] });
     expect(mask(element)).toMatch(/^linear-gradient\(#000 0 0\), linear-gradient\(to bottom/);

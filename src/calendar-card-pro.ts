@@ -83,6 +83,8 @@ import * as LaneRender from './rendering/lanes';
 import { LanesController, type LanesHost, shownLaneLists } from './rendering/lanes-controller';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
+import { renderListColumns } from './rendering/list-columns';
+import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
@@ -1773,6 +1775,7 @@ class CalendarCardPro extends LitElement {
     SwipeHost &
     GridEditsHost &
     PagesHost &
+    ListColumnsHost &
     FilterHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
@@ -1814,6 +1817,16 @@ class CalendarCardPro extends LitElement {
       isConnected: () => this.isConnected,
       isExpanded: () => this.isExpanded,
       isInitialLoad: () => this.isInitialLoad,
+      calendarPx: () => this._layoutWidth(this.offsetWidth),
+      cardPx: () => this.offsetWidth,
+      columnsDay: () => this._listColumns.scrolledDay(),
+      columnsToStart: () => this._listColumns.toStart(),
+      hostLayout: () => this.layout,
+      listColumnsChoice: () => undefined,
+      listColumnsPins: () => this._listColumns.pins,
+      listColumnsScroll: () => this._listColumns.scrolls,
+      turnColumns: (direction) => this._listColumns.turnColumns(direction),
+      turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       listLaneMode: () => this._lanes.listLaneMode,
       laneDatesEnd: (area) => this._lanes.datesEnd(area),
@@ -2068,6 +2081,8 @@ class CalendarCardPro extends LitElement {
   private readonly _edits = new GridEditsController(this._viewHost, this._grid);
   /** The page shown, the one asked for, and the days each holds. */
   private readonly _pages = new PagesController(this._viewHost, this._month);
+
+  private readonly _listColumns = new ListColumnsController(this._viewHost);
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
@@ -3735,11 +3750,16 @@ class CalendarCardPro extends LitElement {
    * margin let a second measurement at the same width open the sidebar the first kept closed.
    * `sidebarOpens` holds the line with the dock's own hysteresis instead.
    *
+   * A list keeps its columns, where it has any: a sidebar that opens by itself does not take them.
+   *
    * @param view - The layout asked for, or the configured one while the card is being edited
    * @param calendarPx - The calendar column's width
    * @returns Whether it keeps that many days
    */
   private _layoutRoomy(view: Types.EffectiveView, calendarPx: number): boolean {
+    if (view === 'list') {
+      return this._todoSetup.kind !== 'mixed' || this._listColumns.keepsAt(calendarPx);
+    }
     if (view !== 'column' && view !== 'grid') return true;
     const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, calendarPx, null);
     const least = Math.min(
@@ -4536,6 +4556,7 @@ class CalendarCardPro extends LitElement {
     this._todos?.release?.(this._todoHost);
     this._grid.stopGridDisclosureObserver();
     this._scroll.stopHeadPinObserver();
+    this._listColumns.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -4646,6 +4667,7 @@ class CalendarCardPro extends LitElement {
         if (this._month.syncMonthForm(layoutPx) && this.effectiveView === 'month') {
           this.requestUpdate();
         }
+        this._listColumns.refit();
         this._calendarFilter.scheduleLegendFit();
         this._scheduleWidthMeasurement(width);
       }
@@ -6071,6 +6093,7 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
     this._syncVisibilityWatch();
     this._scroll.syncDaysScrollStart();
+    if (calendarShown) this._listColumns.sync();
     this._swipe.syncSwipeArrival();
     this._swipe.syncFormFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
@@ -6738,16 +6761,25 @@ class CalendarCardPro extends LitElement {
               : cap),
       };
     }
+    const { panelHeight } = this._listColumns;
     return {
       ...this._customProperties(),
       ...CardSize.cardSizeStyle(
         this.config,
         this.effectiveView,
-        this._month.monthNarrow ? 'narrow' : 'wide',
+        this._drawnForm,
         this._holdsSectionsSlot,
         !this.isExpanded,
       ),
+      ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
     };
+  }
+
+  /** The form a month draws, or whether List's days stand in columns (`wide`) or in one. */
+  private get _drawnForm(): ViewConfig.MonthCardForm {
+    const narrow =
+      this.effectiveView === 'list' ? !this._listColumns.beside : this._month.monthNarrow;
+    return narrow ? 'narrow' : 'wide';
   }
 
   /**
@@ -7975,6 +8007,7 @@ class CalendarCardPro extends LitElement {
   private _handleKeyDown(ev: KeyboardEvent) {
     if (this._handleEventKeyDown(ev)) return;
     if (this._month.handleMonthKeyDown(ev)) return;
+    if (this._listColumns.handleColumnsKeyDown(ev)) return;
     if (ev.currentTarget != null && ev.target !== ev.currentTarget) return;
 
     if (ev.key === 'Enter' || ev.key === ' ') {
@@ -9575,7 +9608,14 @@ class CalendarCardPro extends LitElement {
       return true;
     }
 
-    if (ViewConfig.compactHeightsApply(this.config, this.effectiveView, this._holdsSectionsSlot)) {
+    if (
+      ViewConfig.compactHeightsApply(
+        this.config,
+        this.effectiveView,
+        this._holdsSectionsSlot,
+        this._drawnForm,
+      )
+    ) {
       return true;
     }
 
@@ -9718,17 +9758,7 @@ class CalendarCardPro extends LitElement {
             this._lanes.laneHeadings(this._lanes.lanesDrawn),
             this._scroll.daysScrollPx,
           )
-        : Render.renderGroupedEvents(
-            days,
-            this.effectiveConfig,
-            this.effectiveLanguage,
-            this.weatherForecasts,
-            this.safeHass,
-            this._eventsActivatable,
-            dayAdd,
-            this._headingMonth(toolbarNow()),
-            this._lanes.lanesInList(),
-          );
+        : this._renderList(days, dayAdd, () => this._headingMonth(toolbarNow()));
     };
 
     if (this._todoSetup.kind === 'todo-only') {
@@ -9874,6 +9904,59 @@ class CalendarCardPro extends LitElement {
         ],
       emptyDays === 'unknown',
       this._scroll.areaPins,
+      this._listColumns.scrolls ? 'scroll' : this._listColumns.beside ? 'beside' : undefined,
+    );
+  }
+
+  /**
+   * List's days: in columns, or measured for them, on a card whose days may run in columns, and as
+   * they always were on every other.
+   *
+   * @param days - The days drawn
+   * @param dayAdd - How to draw each day's button, or undefined for none
+   * @param headingMonth - Answers a day in the month the toolbar's heading names, if any
+   * @returns The list
+   */
+  private _renderList(
+    days: Types.EventsByDay[],
+    dayAdd: Activation.DayAddButtons | undefined,
+    headingMonth: () => Date | undefined,
+  ): TemplateResult {
+    const draw = this._listColumns.draw(days);
+    if (draw) {
+      return renderListColumns(days, draw, {
+        config: this.effectiveConfig,
+        language: this.effectiveLanguage,
+        weatherForecasts: this.weatherForecasts,
+        hass: this.safeHass,
+        eventsTappable: this._eventsActivatable,
+        dayAdd,
+        headingMonth: headingMonth(),
+        openEvent: (event, button) =>
+          this._openEventDetails(
+            event,
+            EventUtils.getEntityAccentColorWithOpacity(
+              event._entityId!,
+              this.config,
+              undefined,
+              event,
+              EntityColors.entityColors(),
+              this.hass,
+            ),
+            originOf(button),
+          ),
+      });
+    }
+    return Render.renderGroupedEvents(
+      days,
+      this.effectiveConfig,
+      this.effectiveLanguage,
+      this.weatherForecasts,
+      this.safeHass,
+      this._eventsActivatable,
+      dayAdd,
+      headingMonth(),
+      this._lanes.lanesInList(),
     );
   }
 

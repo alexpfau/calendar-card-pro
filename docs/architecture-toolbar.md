@@ -106,6 +106,8 @@ the configuration.
   once; the days stay those of `PagesController.pageShown`, dimmed, until the new page's events land, and the
   request generation discards the responses of pages passed by. Storage is under
   [What the Browser Stores](/architecture-data#what-the-browser-stores).
+- **List's columns** turn by what was read rather than by the page's days
+  (`ListColumnsController.turnColumns`; see [List in Columns](/architecture-rendering#list-in-columns)).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the

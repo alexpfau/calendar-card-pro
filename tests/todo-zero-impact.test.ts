@@ -284,6 +284,9 @@
  * once more, for what it could carry over. A key Full Size never read, such as `overlay.todos`, no
  * longer makes it another card, so those variants record what the plain card does. No line of any
  * card's DOM moved.
+ *
+ * List's days in columns (backlog item 768) change the card's stylesheet fingerprint in every record
+ * and nothing else: a list without the option draws, reads and watches what it did.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

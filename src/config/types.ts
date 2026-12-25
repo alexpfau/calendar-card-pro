@@ -383,7 +383,7 @@ export interface Config {
   refresh_on_navigate: boolean;
 
   // List view
-  list?: ListOverrides;
+  list?: ListBlock;
 
   // Column view
   column?: ColumnOverrides;
@@ -682,9 +682,9 @@ export interface SharedViewOverrides {
 /**
  * The `list:` block — every shared override, plus list's own presentation keys.
  *
- * List has no key of its own without a top-level counterpart, so unlike the other two
+ * v7's List has no key of its own without a top-level counterpart, so unlike the other two
  * views it declares no view-only members: everything here is an override of a card-level
- * key. The twelve below are list-only in `VIEW_SCOPE`, which is why no other view can
+ * key. v8's two are {@link ListBlock}'s. The twelve below are list-only in `VIEW_SCOPE`, which is why no other view can
  * override them and why they never entered the shared set.
  */
 export interface ListOverrides extends SharedViewOverrides {
@@ -712,6 +712,19 @@ export interface ListOverrides extends SharedViewOverrides {
   // Lanes side by side: how narrow one may be, and what the list does once they no longer fit.
   min_lane_width?: number;
   lanes_fallback?: LanesFallback;
+}
+
+/** How many columns of days a wide List draws side by side; one where unwritten. */
+export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
+
+/**
+ * List's block as the views read it: its overrides, and the two options only v8's `agenda.list`
+ * writes, which `config/v8/runtime.ts` hands over in it.
+ */
+export interface ListBlock extends ListOverrides {
+  columns?: ListColumns;
+  /** The card's height while it draws one column. */
+  narrow_card_height?: string;
 }
 
 /**
@@ -2276,6 +2289,21 @@ export interface EventsByDay {
    * everything but its leaves (`rendering/todo-seam.ts`). Absent on every other day.
    */
   todos?: unknown;
+  /** The run of the day's rows drawn, where List's columns divide it. Absent on a day drawn whole. */
+  _part?: DayRun;
+}
+
+/** A run of a List day's rows, its to-dos' among them, in one of its columns. */
+export interface DayRun {
+  /** The first row, and the one after the last. */
+  readonly from: number;
+  readonly to: number;
+  /**
+   * What stands in for the day's date where the run starts after its first row: the date `again`,
+   * for the eye alone, since the day's own is read before it; or `opens`, the first the page has
+   * of the day.
+   */
+  readonly date?: 'again' | 'opens';
 }
 
 /**

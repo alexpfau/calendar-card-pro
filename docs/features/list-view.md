@@ -28,9 +28,88 @@ writes when someone picks List. The options only List reads go in its own `list:
 - [`lanes_fallback`](#a-column-per-profile), what a list drawing lanes does once they no
   longer fit.
 
+[`columns`](#list-in-columns) and `narrow_card_height` go in the block v8 gives List, `agenda → list`.
+
 Every other option is shared with the other layouts; see [Choose a Layout](/features/layouts).
 On a card with [to-do lists](/features/todos#on-calendar-days), a day's dated to-dos sit among its
 events, every one of them.
+
+## 📰 List in Columns
+
+On a card at least 594 pixels wide, `columns` runs the days of a list side by side, as a newspaper
+runs its text, instead of down one long column. It is still the list: the same rows in the same
+order, read down one column and on at the top of the next. It suits a wall tablet or a wide
+dashboard, where one column leaves most of the card empty and the end of the week below the screen.
+
+```yaml
+type: custom:calendar-card-pro
+config_version: 8
+profiles:
+  - calendars:
+      - calendar.family
+agenda:
+  list:
+    columns: auto
+```
+
+| Option                               | Type             | Default                | Description                                                                                                                                 |
+| ------------------------------------ | ---------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agenda → list → columns`            | string or number | -                      | `auto` for as many columns as the card is wide enough for, or `2`, `3` or `4` for that many at most. `1`, or no line, keeps the list in one |
+| `agenda → list → narrow_card_height` | string           | inherits `card_height` | The card's height while the list has one column. `auto` lets the card be as tall as its events                                              |
+
+- **While every day fits, each column starts with a new day**, and the days are spread so that the
+  card is as low as it can be.
+- **A day too long for its column goes on at the top of the next**, under its date again, in gray
+  and with a bent line leading to it.
+- **When more days wait than fit side by side, the columns scroll sideways.** The start of the next
+  column shows at the card's edge, and a line at the foot, such as "Fri continues ›", says when the
+  last day in view goes on there.
+- **The arrows turn by what you have read.** › opens at the first day you have not seen in full,
+  and ‹ goes back to where you were. The home button brings you back to today's first column.
+- **`auto` keeps columns from 260 to 400 pixels wide**: two on a tablet held upright, three or more
+  on a wider card.
+
+The card is as tall as its tallest column, and at most about as tall as a
+[month](/features/month-view) or the screen, whichever is less. Set
+[`card_height`](/features/layout-appearance#card-dimensions-scrolling) for a height of your own.
+A Sections dashboard's rows and a Panel view give the card theirs, and the columns fill it.
+
+### When the List Keeps One Column
+
+- **The card is narrower than 594 pixels.** One that a resize made narrower gets its columns back
+  from 622.
+- **The card is too low**, with less than about 320 pixels for its events.
+- **The list draws [lanes](#a-column-per-profile)**, which already set people side by side.
+
+A phone therefore shows the list you know. `narrow_card_height` is for a card that hangs on the wall
+and opens on a phone too: here the tablet fills its screen, and the phone's card is as tall as its
+events:
+
+```yaml
+agenda:
+  list:
+    columns: auto
+    card_height: calc(100dvh - var(--header-height, 56px))
+    narrow_card_height: auto
+```
+
+::: details Keys, Long Events & the To-do Sidebar
+
+- **With the keyboard**, ← and → scroll by a column while the columns have focus, Home and End go to
+  the first and the last, and Enter goes to the first event in view. Tab goes through the events in
+  reading order, and the columns follow.
+- **An event taller than a column**, such as one with a very long description, is cut at the
+  column's foot. **Show all** under it opens its details.
+- **Dates stand at the top of their day** in columns, whatever
+  [`date_vertical_alignment`](/features/layout-appearance#spacing-alignment) says.
+- **[Compact limits](#compact-mode-event-limits)** apply before the columns, so the arrows pass over
+  what they fold away, as in one column.
+- **With [`event_order: latest_first`](#event-order)** the arrows turn by the page's days, as in one
+  column.
+- **The [to-do sidebar](/features/todos)** opens by itself only where the list keeps its columns
+  beside it. Its button opens it at any time.
+
+:::
 
 ## 🏊 A Column per Profile
 
