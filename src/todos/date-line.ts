@@ -7,10 +7,15 @@ const MARK_GAP = 4;
 const EDGE_GAP = 3;
 const MONTH_GAP = 2;
 const WEATHER_GAP = 1;
+/** The gap the date's grid keeps between its tracks (`.column-date-content`). */
+const TRACK_GAP = 6;
+const BUTTON_WIDTH = '--calendar-card-date-button-width';
+const WEATHER_ROOM = '--calendar-card-date-weather-room';
 
 /** The parts of the date whose sizes can affect the overdue target. */
 export const DATE_PARTS =
-  '.column-date-content > :is(.day, .month, .weekday, .weather, .today-indicator-container.inline)';
+  ':is(.column-date-content, .day-date-words) > ' +
+  ':is(.day, .month, .weekday, .weather, .today-indicator-container.inline)';
 
 /**
  * Where a part of the date's line draws its text: its box inside its inline padding, which the
@@ -58,11 +63,44 @@ interface DateLinePlace {
   readonly rise: number;
   /** The parts whose sizes can change without a redraw. */
   readonly parts: readonly Element[];
+  /**
+   * How wide the date's own button is drawn, where the date is one (`day-opens-apart`): as wide as
+   * its number, so that the target over the month stands beside it, not on it; and what that leaves
+   * the weather, whose track ends with the button's. Unset, as its date.
+   */
+  readonly button?: DateButton;
+}
+
+/** How a date's own button is drawn beside the target, in layout pixels. */
+export interface DateButton {
+  readonly width: number;
+  readonly weather: number;
+}
+
+/**
+ * Draws each date's own button as wide as its place asks, and every other as wide as its date.
+ *
+ * @param root - The card's root
+ * @param buttons - The buttons to draw narrower, by their date
+ */
+export function fitDateButtons(root: ParentNode, buttons: ReadonlyMap<Element, DateButton>): void {
+  for (const date of root.querySelectorAll<HTMLElement>('.column-date-content')) {
+    const button = buttons.get(date);
+    const write = (name: string, px: number | undefined) => {
+      const value = px === undefined ? '' : `${px}px`;
+      if (date.style.getPropertyValue(name) === value) return;
+      if (value === '') date.style.removeProperty(name);
+      else date.style.setProperty(name, value);
+    };
+    write(BUTTON_WIDTH, button?.width);
+    write(WEATHER_ROOM, button?.weather);
+  }
 }
 
 /**
  * Fits the overdue target in the slot beside the number, lifting it over weather only where their
- * tracks meet. The weekday spans two tracks; only its text takes up the slot.
+ * tracks meet. The weekday spans two tracks; only its text takes up the slot. Where the date is a
+ * button of its own, the button ends at the number, and the slot is free of it.
  *
  * @param cell - The header's box, in layout pixels
  * @param date - The header's date, `.column-date-content`
@@ -128,9 +166,17 @@ export function placeDateMark(
       return below;
     }
   }
+  const before = month ? laid(month.getBoundingClientRect()) : number;
+  const weatherRoom = Math.max(
+    0,
+    Math.floor((rtl ? before.left - cell.left : cell.right - before.right) - TRACK_GAP),
+  );
   return {
     place: 'date',
     inline,
+    ...(date.classList.contains('day-opens-apart') && {
+      button: { width: Math.round(number.width), weather: weatherRoom },
+    }),
     block: Math.max(0, Math.floor(targetTop - cell.top)),
     rise: Math.ceil(dateBox.bottom - bottom),
     parts,

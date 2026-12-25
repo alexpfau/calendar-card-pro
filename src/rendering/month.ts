@@ -869,14 +869,16 @@ function renderDay(
   const ink = (color: string | undefined) =>
     Leaves.datePartStyle({ color, 'font-weight': weight, opacity });
   const apart = cell.press?.apart === true;
+  // A button of its own holds the whole date, the month a 1st names too.
+  const alone = apart && !showsMonth;
   const number = html`<span
-    class=${`${todayTile ? 'day today-tile' : cell.selected ? 'day month-picked' : 'day'}${apart ? ' day-opens-apart' : ''}`}
+    class=${`${todayTile ? 'day today-tile' : cell.selected ? 'day month-picked' : 'day'}${alone ? ' day-opens-apart' : ''}`}
     style=${cell.selected && !todayTile ? nothing : ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
-    .calendarCardDaySlot=${apart ? Activation.daySlot(date.getTime()) : undefined}
-    .calendarCardDayAdd=${apart ? date.getTime() : undefined}
+    .calendarCardDaySlot=${alone ? Activation.daySlot(date.getTime()) : undefined}
+    .calendarCardDayAdd=${alone ? date.getTime() : undefined}
     >${Zone.date(date)}</span
   >`;
-  const parts = showsMonth
+  const named = showsMonth
     ? firstOfMonthParts(date, language, translations).map((part) =>
         part.day
           ? number
@@ -887,6 +889,17 @@ function renderDay(
             >`,
       )
     : [number];
+  const parts =
+    apart && showsMonth
+      ? [
+          html`<span
+            class="month-date day-opens-apart"
+            .calendarCardDaySlot=${Activation.daySlot(date.getTime())}
+            .calendarCardDayAdd=${date.getTime()}
+            >${named}</span
+          >`,
+        ]
+      : named;
   const secondary = cellSecondary(date, config, language, cell.first === true);
 
   return html`
