@@ -10543,7 +10543,14 @@ class CalendarCardPro extends LitElement {
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
     };
     this._edits.refuseLiftingTouch();
-    this._showDialog(DialogNames.OVERLAY_TAG, params);
+    // A press that waited for the dialogs opens what the filter shows by then, as another tab may
+    // have changed it meanwhile.
+    this._showDialog(DialogNames.OVERLAY_TAG, params, undefined, () => ({
+      ...params,
+      hidden: [...this._calendarFilter.activeChipChoices],
+      only: this._calendarFilter.onlyActive ?? undefined,
+      ...(todos && { todos: this._overlayTodos(config) }),
+    }));
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
 
