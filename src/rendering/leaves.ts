@@ -5,7 +5,6 @@
  * Lit preserves text-node whitespace and DOM snapshots pin it.
  */
 
-import { mdiChevronRight } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -223,8 +222,7 @@ export function dayName(date: Date, language: string): string {
  *   day. While it is one, the id moves from the header to the date inside it, which describes
  *   the button and the day's events alike; on the header it would describe both by the button's
  *   name. Without a name, the button runs another action and the date names it. Where the rest of
- *   the day does something else (`apart`), the button is the date's own box. `marked` draws the
- *   chevron that says the day opens.
+ *   the day does something else (`apart`), the button is the date's own box.
  * @param after What a layout draws after the header and its rule, today's overdue entry on a
  *   card with to-do lists (backlog item 493); in the rule's part, so its coming and going
  *   replaces nothing of the header, a focused add button included. Nothing for none.
@@ -241,7 +239,7 @@ export function renderSharedDayHeader(
   separator?: { width: string; color: string } | null,
   hass?: Types.Hass | null,
   id?: string,
-  dayAdd?: Activation.DayAddButtons & { timestamp: number; marked?: boolean },
+  dayAdd?: Activation.DayAddButtons & { timestamp: number },
   after: unknown = nothing,
   inHeading = false,
 ): TemplateResult {
@@ -329,31 +327,15 @@ export function renderSharedDayHeader(
       >
         ${todayIndicator}
         ${
-          !apart && !dayAdd?.marked
-            ? dateContent
-            : html`${
-                // The date alone describes the day's events, not the button's name around it.
-                apart
-                  ? html`<div class="day-date-words" id=${id ?? nothing}>${dateContent}</div>`
-                  : dateContent
-              }${dayAdd?.marked ? renderOpensMark() : nothing}`
+          // The date alone describes the day's events, not the button's name around it.
+          apart
+            ? html`<div class="day-date-words" id=${id ?? nothing}>${dateContent}</div>`
+            : dateContent
         }
       </div>
     </div>
     ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
   `;
-}
-
-/**
- * The small chevron that says a day's name opens the day, seen before anything is touched, which is
- * when someone at a wall decides (backlog item 772).
- *
- * @returns The mark
- */
-export function renderOpensMark(): TemplateResult {
-  return html`<svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d=${mdiChevronRight}></path>
-  </svg>`;
 }
 
 /**

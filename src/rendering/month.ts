@@ -3182,7 +3182,7 @@ export function renderMonthDayList(
         aria-describedby=${dayAdd.label ? (labelId ?? nothing) : nothing}
         .calendarCardDayAdd=${timestamp}
       >
-        ${dayAdd.name ? html`${alternate}${Leaves.renderOpensMark()}` : alternate}
+        ${alternate}
       </div>`
     : html`<div class="month-day-list-header">${alternate}</div>`;
   const header = headed
