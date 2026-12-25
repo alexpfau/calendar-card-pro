@@ -18,7 +18,8 @@ export interface GridFocusHost {
   enter(day: number, cell: HTMLElement): void;
   /** Has Space list the day once it is let go. */
   arm(cell: HTMLElement): void;
-  turn(by: -1 | 1): boolean;
+  /** Turns to the year of a day, a year on or back. */
+  turn(by: -1 | 1, to: Date): boolean;
 }
 
 /** The name of a month, with the month it opens. */
@@ -80,7 +81,7 @@ export class GridFocus {
     take(ev);
     if ('turn' in move) {
       const to = yearsOn(new Date(at), move.turn);
-      if (!this._host.turn(move.turn)) return;
+      if (!this._host.turn(move.turn, to)) return;
       this._day = to;
       this._pending = true;
     } else if ('name' in move) {
@@ -97,6 +98,23 @@ export class GridFocus {
     if (!cell) return;
     this._pending = false;
     cell.focus();
+  }
+
+  /**
+   * Focuses the day under a point of what is drawn over a month's days.
+   *
+   * @param pressed - What was pressed
+   * @param x - Where, from the screen's left
+   */
+  under(pressed: Element, x: number): void {
+    const cells = [
+      ...(pressed.closest('.year-month')?.querySelectorAll<HTMLElement>('.year-day') ?? []),
+    ];
+    const cell = cells.find((each) => {
+      const { left, right } = each.getBoundingClientRect();
+      return left <= x && x < right;
+    });
+    cell?.focus({ preventScroll: true });
   }
 
   /**

@@ -20,6 +20,8 @@ export type CountDays = (
 const same = (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>) =>
   a.length === b.length && a.every((each, at) => each === b[at]);
 
+const windowOf = ([{ year, month }]: ReadonlyArray<YearMonth>) => [Zone.key(), year, month];
+
 export class YearHolds {
   /** @param _counted - Hears that every month is counted */
   constructor(
@@ -31,8 +33,15 @@ export class YearHolds {
   private _all: DayHolds[][] | undefined;
   private _timer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Month by month, a day after the other; what was counted before until a change is. */
-  get all(): ReadonlyArray<ReadonlyArray<DayHolds>> | undefined {
+  /**
+   * What was counted of a year, month by month, a day after the other; what it was before until a
+   * change is counted. Another year's count goes, and so does one on its way.
+   *
+   * @param months - The year's months
+   * @returns It, or undefined where the year isn't counted
+   */
+  of(months: ReadonlyArray<YearMonth>): ReadonlyArray<ReadonlyArray<DayHolds>> | undefined {
+    if (this._from.length > 0 && !same(windowOf(months), this._from.slice(0, 3))) this.forget();
     return this._all;
   }
 
@@ -48,11 +57,9 @@ export class YearHolds {
     events: ReadonlyArray<CalendarEventData>,
     by: ReadonlyArray<unknown>,
   ): void {
-    const [{ year, month }] = months;
-    const from = [Zone.key(), year, month, ...by, ...events];
+    this.of(months);
+    const from = [...windowOf(months), ...by, ...events];
     if (same(from, this._from)) return;
-    // Another year's numbers say nothing of this one.
-    if (!same(from.slice(0, 3), this._from.slice(0, 3))) this._all = undefined;
     this._from = from;
     clearTimeout(this._timer);
     const counted: DayHolds[][] = [];

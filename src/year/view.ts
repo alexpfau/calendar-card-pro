@@ -54,6 +54,8 @@ export interface YearHost {
   dayButtons(): DayAddButtons | undefined;
   /** Counts what the lists of a run of days hold. */
   counts: CountDays;
+  /** Whether every to-do list has said what it holds; true on a card without any. */
+  todosIn(): boolean;
   /** What the to-dos of a run of days say of themselves, '' on a card without any. */
   todosSay(start: Date, days: number): string;
   rightToLeft(): boolean;
@@ -164,6 +166,12 @@ class Last<T> {
 
 const firstOf = ({ year, month }: YearMonth) => Zone.at(year, month, 1);
 
+/** When an event ends, as its calendar has it. */
+const endOf = ({ end, _source }: CalendarEventData): string | undefined => {
+  const own = _source?.end ?? end;
+  return own.dateTime ?? own.date;
+};
+
 /** One card's Year. */
 export class YearView {
   constructor(private readonly _host: YearHost) {
@@ -194,7 +202,11 @@ export class YearView {
     rightToLeft: () => this._host.rightToLeft(),
     enter: (day, cell) => this._host.enterDay(day, cell),
     arm: (cell) => this._host.armDay(cell),
-    turn: (by) => this._host.turnYear(by),
+    turn: (by, to) => {
+      const turned = this._host.turnYear(by);
+      if (turned) this._reading.bring(to);
+      return turned;
+    },
   });
   /** Whether the year was last drawn as Dates. */
   private _asDates: boolean | undefined;
@@ -261,11 +273,11 @@ export class YearView {
   }
 
   /**
-   * A day is about to open from the year.
+   * A day is about to open over the year.
    *
-   * @param from - What was pressed
+   * @param from - What of the year was pressed, or undefined where it opens from elsewhere
    */
-  opensDay(from: HTMLElement): void {
+  opensDay(from: HTMLElement | undefined): void {
     if (this._asDates) this._dates.opens(from);
   }
 
@@ -337,6 +349,15 @@ export class YearView {
     return this._events.loading;
   }
 
+  /**
+   * Whether everything a day's list can hold is in, those calendars among it that the year doesn't
+   * draw. A failed one has answered.
+   */
+  get complete(): boolean {
+    const { calendars } = this._host.viewer().visibility;
+    return this._events.waiting.every((id) => calendars.has(id)) && this._host.todosIn();
+  }
+
   /** The calendars that failed, that this viewer may know of. */
   get failed(): ReadonlyArray<string> {
     const { calendars } = this._host.viewer().visibility;
@@ -357,6 +378,11 @@ export class YearView {
   /** A day's cell in the Planner, where focus comes back to. */
   cellOf(day: Date): HTMLElement | undefined {
     return this._focus.cell(day);
+  }
+
+  /** Focuses the day of the Planner under a press on something drawn over it. */
+  focusUnder(pressed: Element, x: number): void {
+    this._focus.under(pressed, x);
   }
 
   /** Asks the calendars that failed again. */
@@ -543,7 +569,9 @@ export class YearView {
     const { stop } = this._focus;
     const tappable = this._host.eventsTappable();
     const month = this._host.openMonth();
-    const holds = this._holds.all;
+    const counted = this._holds.of(months);
+    const holds = this.complete ? counted : undefined;
+    const sure = this.failed.length === 0;
     const config = this._host.config();
     const today = new Date();
     const firstDay = getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale);
@@ -565,6 +593,7 @@ export class YearView {
           loading,
           note,
           holds,
+          sure,
           stop,
           tappable,
           month !== undefined,
@@ -589,6 +618,7 @@ export class YearView {
             says: note,
             config,
             holds,
+            sure,
             stop,
             tappable,
             press: {
@@ -632,12 +662,19 @@ export class YearView {
    * listed.
    */
   private _asPlanned(events: ReadonlyArray<CalendarEventData>, on: Date): CalendarEventData[] {
-    const listed = events.map(ringTargetOf);
     const plan = this._plan.last?.plan.find(
       ({ month }) => month.year === Zone.year(on) && month.month === Zone.month(on),
     );
     const now = plan?.runs.map(({ event }) => event) ?? [];
-    return listed.flatMap((target) => now.find((event) => isRingTarget(event, target)) ?? []);
+    if (events.every((event) => now.includes(event))) return [...events];
+    // Each is found once: without ids of their own, two may differ in their end alone.
+    return events.flatMap((event) => {
+      const target = ringTargetOf(event);
+      const at = now.findIndex(
+        (each) => isRingTarget(each, target) && (target.uid || endOf(each) === endOf(event)),
+      );
+      return at < 0 ? [] : now.splice(at, 1);
+    });
   }
 
   private _place(
@@ -746,6 +783,8 @@ export class YearView {
       this._pinned(area, this._dates.pinned);
       return;
     }
+    // A row that had focus as the Planner came gives it to the heading.
+    this._dates.keepFocus();
     const planner = area?.querySelector<HTMLElement>('.year-planner');
     if (!area || !planner || planner.offsetWidth <= 0) return;
     const look = this._measure(area, planner);
@@ -759,7 +798,7 @@ export class YearView {
     this._pinned(area, scrolls ? dates : 0);
     this._reading.place(area, this._months(), dates);
     this._focus.settle();
-    if (this.loading) return;
+    if (!this.complete) return;
     const months = this._months();
     const days = months.reduce((sum, each) => sum + each.days, 0);
     this._holds.read(months, this._events.events(this._host.viewer()), [

@@ -36,13 +36,13 @@ let rowHeight: number;
 
 /** The same events again are the same objects, as a card that is only drawn again has them. */
 let known = new WeakMap<object, CalendarEventData[]>();
-const draw = (events: ReadonlyArray<CalendarEventData>, turned = 0) => {
-  if (!known.has(events)) known.set(events, processEvents([...events], config));
+const draw = (events: ReadonlyArray<CalendarEventData>, turned = 0, by = config) => {
+  if (!known.has(events)) known.set(events, processEvents([...events], by));
   render(
     dates.draw({
       months: yearMonths('current', NOW, turned),
       events: known.get(events)!,
-      config,
+      config: by,
       name: 'A year',
       loading: false,
       failed: false,
@@ -253,6 +253,35 @@ describe('focus', () => {
     expect(active()).toBe(control('2027-02-20'));
   });
 
+  it('goes to a row where none of the old ones is left, else to what says the year is empty', () => {
+    draw(EVENTS);
+    control('2027-02-10')!.focus();
+    draw([event(2027, 6, 1)]);
+    expect(active()).toBe(control('2027-06-01'));
+    draw([]);
+    expect(active()).toBe(area.querySelector('.year-dates-says'));
+  });
+
+  it('leaves what unfolds the past for the first row, once nothing is over', () => {
+    draw([event(2026, 12, 2), ...EVENTS]);
+    area.querySelector<HTMLElement>('.year-earlier')!.focus();
+    draw(EVENTS.slice(2));
+    expect(active()).toBe(control('2027-01-10'));
+  });
+
+  it('is not taken back later from a reader who had left before the row went', async () => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    draw(EVENTS);
+    control('2027-02-10')!.focus();
+    field.focus();
+    draw(without('2027-02-10'));
+    await vi.advanceTimersByTimeAsync(600);
+    field.blur();
+    draw([...without('2027-02-10'), event(2027, 5, 1)]);
+    expect(active()).toBeNull();
+  });
+
   it('is never taken from anything else', async () => {
     const other = document.createElement('button');
     document.body.append(other);
@@ -269,5 +298,72 @@ describe('focus', () => {
     await vi.advanceTimersByTimeAsync(600);
     draw(without('2027-02-10'));
     expect(active()).toBeNull();
+  });
+});
+
+describe('the way back from a day', () => {
+  const rowOf = (title: string) =>
+    [...area.querySelectorAll<HTMLElement>('.year-item')].find(
+      (row) => row.querySelector('.year-item-title')!.textContent === title,
+    )!;
+  /** Opens a row's day, which is drawn in the list's place, and scrolls that. */
+  const open = (title?: string) => {
+    dates.opens(title === undefined ? undefined : rowOf(title));
+    render(null, area);
+    area.scrollTop = 0;
+  };
+  const back = (day: Date) =>
+    dates
+      .buttonFor(day)
+      ?.closest('.year-item')
+      ?.querySelector('.year-item-title')!
+      .textContent!.split(', ')
+      .pop();
+
+  it('leaves the row where it was, whatever came in above it', async () => {
+    draw(EVENTS);
+    await scroll(500);
+    const [title, top] = read();
+    open(title as string);
+    draw([...EVENTS, event(2026, 12, 28), event(2027, 1, 12), event(2027, 1, 13)]);
+    expect(rowOf(title as string).getBoundingClientRect().top).toBe(top);
+    draw(EVENTS);
+    // The same events again are not worked out anew.
+    open(title as string);
+    draw(EVENTS);
+    expect(rowOf(title as string).getBoundingClientRect().top).toBe(top);
+  });
+
+  it('leads to the row pressed, or the next one where that is gone, for one opening', () => {
+    const same = ['A', 'B', 'C', 'D'].map((summary) => ({ ...event(2027, 1, 10), summary }));
+    const day = new Date(2027, 0, 10);
+    draw(same);
+    open('C');
+    draw(same);
+    expect(back(day)).toBe('C');
+    draw(same.filter(({ summary }) => summary !== 'C'));
+    expect(back(day)).toBe('D');
+    // One a search opened knows nothing of it.
+    draw(same);
+    open();
+    draw(same);
+    expect(back(day)).toBe('A');
+  });
+
+  it('leads to a row of the day itself, and to one that only opens another day last', () => {
+    vi.setSystemTime(new Date(2026, 11, 26, 10));
+    const course = { ...event(2026, 12, 24), end: { date: '2026-12-31' }, summary: 'Course' };
+    const weekdays = {
+      ...config,
+      entities: [{ entity: 'calendar.family', days_of_week: 'weekdays' }, 'calendar.halls'],
+    } as Config;
+    const concert = { ...event(2026, 12, 26), summary: 'Concert', _entityId: 'calendar.halls' };
+    const lunch = { ...event(2026, 12, 28), summary: 'Lunch', _entityId: 'calendar.halls' };
+    const backs = () => [26, 28].map((at) => back(new Date(2026, 11, at)));
+    draw([course as CalendarEventData, concert, lunch], 0, weekdays);
+    expect(backs()).toEqual(['Concert', 'Lunch']);
+    draw([course as CalendarEventData, concert], 0, weekdays);
+    expect(titles().map((each) => each!.split(', ')[1])).toEqual(['Course', 'Concert']);
+    expect(backs()).toEqual(['Concert', 'Course']);
   });
 });

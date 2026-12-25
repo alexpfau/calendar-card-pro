@@ -1814,6 +1814,7 @@ class CalendarCardPro extends LitElement {
     ev: PointerEvent,
   ): { path: ReadonlyArray<EventTarget>; lifts: boolean; handedTo?: EventTarget } | undefined {
     const path = this._pathOf(ev);
+    if (path && ev.pointerType === 'touch' && this._yearDays) return this._yearPressPath(ev, path);
     if (!path || ev.pointerType !== 'touch' || this.effectiveView !== 'grid') {
       return path && { path, lifts: true };
     }
@@ -1836,6 +1837,24 @@ class CalendarCardPro extends LitElement {
       `A touch reached an event it is not on; ${targetUnder ? 'reading it from under the finger' : 'it lifts nothing'}`,
     );
     return targetUnder ? { path: own, lifts: true, handedTo: hit.element } : { path, lifts: false };
+  }
+
+  /**
+   * The same in a year, whose days are small and whose short months end in empty space: a finger that
+   * a browser hands to a day near it, but which is on none or on another, is read from where it is.
+   */
+  private _yearPressPath(
+    ev: PointerEvent,
+    path: ReadonlyArray<EventTarget>,
+  ): { path: ReadonlyArray<EventTarget>; lifts: boolean; handedTo?: EventTarget } {
+    const [handedTo] = path;
+    const under =
+      Activation.monthCellOn(handedTo) === undefined
+        ? undefined
+        : Activation.elementUnder(this.renderRoot, { x: ev.clientX, y: ev.clientY });
+    return !under || (handedTo as Node).contains(under)
+      ? { path, lifts: true }
+      : { path: Activation.composedPathOf(under), lifts: true, handedTo };
   }
 
   /**
@@ -2241,6 +2260,8 @@ class CalendarCardPro extends LitElement {
         (this._todosOn(start, days) ?? [])
           .map((todos) => todoLeaves(todos)?.narrow(todos, []).name ?? '')
           .join('|'),
+      todosIn: () =>
+        !this._todoDays || this._todos?.searchTodos?.(this._todoHost).loading === false,
       openEventsPanel: (events, title, from, anchor) =>
         this._openDayPanel(from, anchor, false, false, { events, title }),
       monthOpener: () =>
@@ -2253,10 +2274,11 @@ class CalendarCardPro extends LitElement {
           : undefined,
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
-      // A height from a dashboard's slot or the author, or one written for the events area.
+      // A height from a dashboard's slot, its panel or the author, or one written for the events area.
       yearFills: () =>
         CardSize.fillsCard(this.config, 'year', this._holdsSectionsSlot) ||
-        this.config.height !== 'auto',
+        this.config.height !== 'auto' ||
+        this.layout === 'panel',
       yearOptions: () => this._modes.yearOptions,
       cardPx: () => this.offsetWidth,
       columnsDay: () => this._listColumns?.scrolledDay() ?? null,
@@ -6181,9 +6203,10 @@ class CalendarCardPro extends LitElement {
       this._todoSetup.kind === 'none' && this.effectiveView === 'month'
         ? null
         : { view: this.effectiveView, anchor, day };
-    if (this._yearDays) {
+    // A month's name, which a key pressed, is a stop of its own; the rest belongs to a day.
+    if (this._yearDays && !(anchor instanceof HTMLButtonElement)) {
       (this._year.yearCell(day) ?? anchor).focus({ preventScroll: true });
-    } else if (returnToAnchor) {
+    } else if (returnToAnchor || this._yearDays) {
       anchor.focus({ preventScroll: true });
     } else {
       this._month.monthFocusDay = FormatUtils.getLocalDateKey(day);
@@ -6354,7 +6377,7 @@ class CalendarCardPro extends LitElement {
   /** What the list of a day says where a year holds nothing on it, or can't say so yet. */
   private _yearDayEmpty(): TemplateResult {
     const words = Localize.getTranslations(this.effectiveLanguage);
-    const text = this._year.yearLoads
+    const text = !this._year.yearComplete
       ? words.loading
       : this._year.yearFailures.length > 0
         ? words.noEventsLoaded
@@ -7930,7 +7953,12 @@ class CalendarCardPro extends LitElement {
 
   /** The declarations a view writes for the card's own height. */
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
-    const panelHeight = view === 'list' ? this._listColumns?.panelHeight : undefined;
+    const panelHeight =
+      view === 'list'
+        ? this._listColumns?.panelHeight
+        : view === 'year'
+          ? this._year.yearPanelHeight
+          : undefined;
     const most = view === 'year' ? this._year.yearMost : undefined;
     return {
       ...CardSize.cardSizeStyle(
@@ -8996,7 +9024,7 @@ class CalendarCardPro extends LitElement {
       ranOffEvents = true;
     } else if (this._holdTriggered && !liftedForNothing) {
       if (tapTarget && this._eventHoldRuns) {
-        this._releasePressFocus();
+        this._releasePressFocus(tapTarget.element, ev.clientX);
         this._runEventAction(tapTarget.target, 'hold', origin);
       } else if (this._hasHoldAction) {
         Logger.debug('Executing hold action');
@@ -9007,7 +9035,7 @@ class CalendarCardPro extends LitElement {
       if (this._pointerOnLink) {
         // The link's own tap: the browser follows it with the click it derives.
       } else if (tapTarget && this._eventTapRuns) {
-        this._releasePressFocus();
+        this._releasePressFocus(tapTarget.element, ev.clientX);
         this._runEventAction(tapTarget.target, 'tap', origin);
       } else if (this._pointerMonthPick) {
         const { element, timestamp } = this._pointerMonthPick;
@@ -9066,10 +9094,17 @@ class CalendarCardPro extends LitElement {
    * closed, as though it had been reached from the keyboard. Released before the action runs,
    * since Home Assistant notes the focus as it opens the dialog. The keyboard and assistive
    * technology keep their focus, and with it the ring that shows them where they are.
+   *
+   * A year's trips take no focus of their own, so the day pressed gets it, as it does where the
+   * press lists the day: the keyboard goes on from there once the details close.
+   *
+   * @param event - The event's element, where the press is one on an event
+   * @param x - Where on the screen it was, from the left
    */
-  private _releasePressFocus(): void {
+  private _releasePressFocus(event?: EventTarget, x = 0): void {
     const focused = this.shadowRoot?.activeElement;
     if (focused instanceof HTMLElement) focused.blur();
+    if (event instanceof Element && this._yearDays) this._year.yearFocusUnder(event, x);
   }
 
   /**

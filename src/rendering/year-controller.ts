@@ -7,6 +7,7 @@
 import type { TemplateResult } from 'lit';
 
 import type * as Activation from './activation';
+import { PANEL_HEIGHT } from './columns-fit';
 import * as Render from './render';
 import type * as Toolbar from './toolbar';
 import * as Config from '../config/config';
@@ -35,6 +36,8 @@ export interface YearControllerHost {
     days: number,
   ): { events: number; todos: number; name: string }[];
   daysTodosSay(start: Date, days: number): string;
+  /** Whether every to-do list on the card has answered. */
+  todosIn(): boolean;
   /** Lists events that had no room in a year, beside what stands for them. */
   openEventsPanel(
     events: () => Types.CalendarEventData[],
@@ -46,6 +49,8 @@ export interface YearControllerHost {
   monthOpener(): ((first: Date) => void) | undefined;
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   setSpaceArmedOn(target: EventTarget | null): void;
+  holdsSectionsSlot(): boolean;
+  inPanelView(): boolean;
   /** What the calendar filter hides. */
   hiddenCalendars(): ReadonlySet<string>;
   /** Holds the card's first draw until the file is in. */
@@ -128,6 +133,7 @@ export class YearController {
       connected: () => this._host.isConnected(),
       headed: () => Config.resolveToolbar(this._host.config()).show,
       counts: (events, start, days) => this._host.countDays(events, start, days),
+      todosIn: () => this._host.todosIn(),
       todosSay: (start, days) => this._host.daysTodosSay(start, days),
       rightToLeft: () => this._host.cardRightToLeft(),
       enterDay: (day, cell) => this._host.pressMonthCell(day, cell, true),
@@ -180,6 +186,14 @@ export class YearController {
     return drawnLength(roomHeight(size, Config.asksForToolbar(config)));
   }
 
+  /** The card's height where the dashboard's panel gives it the screen, unless its author wrote one. */
+  get yearPanelHeight(): string | undefined {
+    if (!this._host.inPanelView() || this._host.holdsSectionsSlot()) return undefined;
+    const config = this._host.config();
+    const { height } = ViewConfig.resolveCardSize(config, 'year');
+    return height === 'auto' && config.height === 'auto' ? PANEL_HEIGHT : undefined;
+  }
+
   /** Whether the card is too narrow for twelve rows of days. */
   get yearNarrow(): boolean {
     return this._view?.narrow === true;
@@ -200,9 +214,19 @@ export class YearController {
     return this._view?.everything(filtered) ?? [];
   }
 
+  /** Whether all that a day's list can hold is in. */
+  get yearComplete(): boolean {
+    return this._view?.complete === true;
+  }
+
   /** The cell of a day in a year drawn as a grid, where focus comes back to. */
   yearCell(day: Date): HTMLElement | undefined {
     return this._view?.cellOf(day);
+  }
+
+  /** Focuses the day under a press on a trip or a mark. */
+  yearFocusUnder(pressed: Element, x: number): void {
+    this._view?.focusUnder(pressed, x);
   }
 
   /** After a render: what the year reads of what was drawn. */
@@ -278,9 +302,9 @@ export class YearController {
   /**
    * A day opens over the year.
    *
-   * @param from - What was pressed in it
+   * @param from - What was pressed in it, or undefined where the day opens from elsewhere
    */
-  yearOpensDay(from: HTMLElement): void {
+  yearOpensDay(from: HTMLElement | undefined): void {
     this._view?.opensDay(from);
   }
 
