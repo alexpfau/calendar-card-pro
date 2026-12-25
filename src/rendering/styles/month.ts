@@ -1126,7 +1126,8 @@ export const monthStyles: CSSResult = css`
     opacity: 0.6;
   }
 
-  .month-narrow .month-day.other-month:is(.today, .month-selected) > .month-date {
+  .month-narrow .month-day.other-month.today > .month-date,
+  .month-narrow .month-day.other-month.month-selected > .month-date {
     opacity: 1;
   }
 

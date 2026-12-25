@@ -244,6 +244,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   203: ['0707f57d85143e54'],
   // A short month grid's busy days end their last to-do's line with "+N" (backlog item 775).
   204: ['9e486a88764094b4'],
+  // The Day List beside a small month brings words of its own (backlog item 775).
+  205: ['7c8233909663b41e'],
 };
 
 describe('the kit version', () => {
