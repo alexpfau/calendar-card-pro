@@ -21,7 +21,14 @@
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
 import * as Days from './calendar-days';
-import { HELD, holdsLayoutLines, otherLines, settled } from './layout-lines';
+import {
+  HELD,
+  holdsLayoutLines,
+  monthModeOf,
+  monthOpensIn,
+  otherLines,
+  settled,
+} from './layout-lines';
 import * as Profiles from './profiles';
 import * as Routing from './routing';
 import { gridBand } from './split-review';
@@ -551,13 +558,19 @@ function ownedLines(
 
 /** Whether a page of the editor shows a line, so a story that sets another look replaces it. */
 const isShown = (line: AuditLine): boolean =>
-  line.field !== undefined || line.page !== undefined || line.alsoForFullSize?.field !== undefined;
+  (line.field !== undefined && line.forMode === undefined) ||
+  line.page !== undefined ||
+  (line.alsoForFullSize?.field !== undefined && line.alsoForFullSize.mode === undefined);
+
+/** A mode's line for how it scrolls, which no story sets. */
+const saysScroll = (path: ReadonlyArray<string>): boolean => path[path.length - 1] === 'scroll';
 
 /**
  * What a story built, with the lines of the card no page shows as they were: those of a mode without
- * a page, and those the editor doesn't know. What a layout opens in and offers is the story's to
- * say, and so is a mode it opens, whose lines a page then shows; the review lists each of those that
- * goes ({@link replacements}).
+ * a page, those Month's modes have for themselves, and those the editor doesn't know. What a layout
+ * opens in and offers is the story's to say, and so is a mode it opens, whose own lines would hide
+ * what the story sets there, but for how it scrolls; the review lists each of those that goes
+ * ({@link replacements}).
  *
  * @param opening - The configuration as Quick Setup found it
  * @param built - What the story, the answers and the user's keys make
@@ -585,7 +598,18 @@ function withUnshown(
     ...otherLines(read).map(({ path }) => path.join('.')),
     ...otherLines(full, read).map(({ path }) => ['overlay', ...path].join('.')),
   ]);
-  return lay(kept.filter(({ path }) => !path.includes(HELD) || others.has(path.join('.'))));
+  const ofOpened = (path: ReadonlyArray<string>) => {
+    const [line, opens] =
+      path[0] === 'overlay'
+        ? [path.slice(1), monthOpensIn(full, read)]
+        : [path, monthOpensIn(read)];
+    return monthModeOf(line) === opens && !saysScroll(line);
+  };
+  return lay(
+    kept.filter(
+      ({ path }) => !path.includes(HELD) || (others.has(path.join('.')) && !ofOpened(path)),
+    ),
+  );
 }
 
 /**

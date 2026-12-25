@@ -12,6 +12,7 @@ import * as Helpers from '../../../utils/helpers';
 import { WIDE_LINE } from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
+import { drawn } from '../layout-lines';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
@@ -417,16 +418,16 @@ export const FIT_SUMMARY_WIDTHS: ReadonlyArray<readonly [number, string]> = [
 ];
 
 /**
- * The configuration as the card reads it, every layout's block in place: the one each layout is
- * resolved from, whatever layout the page edits.
+ * The configuration as the card reads it, every layout's block in place, the lines of the mode it
+ * opens in among them: the one each layout is resolved from, whatever layout the page edits.
  *
  * @param ctx - Schema context
  * @returns The merged configuration
  */
 function cardConfig(ctx: SchemaCtx): Types.Config {
-  if (ctx.workspace === 'shared' || ctx.rawConfig === undefined) return ctx.config;
+  if (ctx.rawConfig === undefined) return ctx.config;
   return Config.normalizeLengthOptions(
-    Config.normalizeNumericOptions({ ...Config.DEFAULT_CONFIG, ...ctx.rawConfig }),
+    Config.normalizeNumericOptions({ ...Config.DEFAULT_CONFIG, ...drawn(ctx.rawConfig) }),
   );
 }
 
@@ -507,9 +508,10 @@ export function fitSummary(
  * @returns The table
  */
 export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'width-table' }> {
-  const daysList = ViewConfig.monthMode(ctx.config) === 'day_list';
+  const config = cardConfig(ctx);
+  const daysList = ViewConfig.monthMode(config) === 'day_list';
   // The list stands beside its small month by the one line, which Minimum Day Width leaves alone.
-  const line = daysList ? WIDE_LINE : ViewConfig.monthWideLine(ctx.config);
+  const line = daysList ? WIDE_LINE : ViewConfig.monthWideLine(config);
   const wideFromPx = Math.ceil(line.holdPx);
   return {
     kind: 'width-table',

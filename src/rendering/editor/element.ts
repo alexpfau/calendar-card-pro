@@ -4461,6 +4461,7 @@ export class CalendarCardProEditor extends LitElement {
         onPress: () => this._resetField(field, owner, action, label, heading),
       });
     }
+    const modes = owner.kind === 'card' ? this._modeNotes(field, ctx) : [];
     if (why !== undefined) {
       return this._settingShow(
         field,
@@ -4472,11 +4473,79 @@ export class CalendarCardProEditor extends LitElement {
         actions,
         ctx,
         why,
+        modes,
       );
     }
     // A control with no head row of its own (the overview's) says its facts on the line under it.
-    return { line: ShownView.fieldLine({ notes: [], calendars, actions, facts }) };
+    return { line: ShownView.fieldLine({ notes: [], calendars, modes, actions, facts }) };
   }
+
+  /**
+   * What Month's modes set for themselves of a setting on Month's pages, which shows and edits the
+   * line they share: each says so under it, with a Remove that takes that line alone.
+   *
+   * @param field - The setting
+   * @param ctx - Schema context
+   * @param chip - Whether it is one chip of a group, whose line names it
+   * @returns A note per line, in the YAML's order
+   */
+  private _modeNotes(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    chip = false,
+  ): NonNullable<ShownView.FieldLine['modes']> {
+    if (Workspace.viewForWorkspace(this._workspace) !== 'month') return [];
+    const t = this._t(ctx);
+    const colors = this._cardColors(ctx).specs;
+    // A color drawn inside its mode's control has no line of its own.
+    const isIts = (id: FieldId | undefined): boolean =>
+      id === field.id ||
+      (id !== undefined && colors.get(id)?.value === id && colors.get(id)?.mode === field.id);
+    return this._modeLines(this._rawConfig, this._config!)
+      .filter((line) => isIts(line.field))
+      .map((line) => {
+        const mode = this._monthModeName(line.forMode!, ctx);
+        const own = Audit.anyField(line.field!, ctx.language) ?? field;
+        const label = t('audit.in_layout', {
+          label: fieldLabel(own, ctx.language),
+          layout: mode,
+        });
+        const value = Audit.outsideOptions(own.node, line.value)
+          ? t('value.from_yaml', { value: String(line.value) })
+          : this._auditWord(own, line.value, ctx);
+        const remove = {
+          label: t('reset.remove'),
+          name: t('audit.remove_named', { label }),
+          focus: `remove-mode:${line.text}`,
+          kind: 'remove' as const,
+          resetKeys: line.text,
+          onPress: () => {
+            this._commit(this._string(ctx, 'history.remove', { name: label }), undefined, () =>
+              this._applyReset({ kind: 'path', path: line.path }, []),
+            );
+            this._say(`${this._string(ctx, 'status.removed', { name: label })}.`);
+            this._focusSoon([`[data-field="${field.id}"]`, '.page-title']);
+          },
+        };
+        return {
+          text: chip
+            ? t('summary.pair', { label, value })
+            : t('state.layout_own', { layout: mode, value }),
+          remove,
+        };
+      });
+  }
+
+  /** The lines of Month's modes, read again only once the configuration changes. */
+  private _modeLines = Helpers.memoizeLast(
+    (
+      raw: Readonly<Record<string, unknown>>,
+      config: Readonly<Types.Config>,
+    ): ReadonlyArray<Audit.AuditLine> =>
+      Audit.monthModeLines({ raw, config, entryKeys: [] }).filter(
+        (line) => line.field !== undefined,
+      ),
+  );
 
   /**
    * What one of a to-do list's settings shows besides its control (spec §18.2): Set while its entry
@@ -4638,6 +4707,7 @@ export class CalendarCardProEditor extends LitElement {
     actions: ReadonlyArray<ShownView.LineButton>,
     ctx: SchemaCtx,
     why: Extract<Plan.FieldState, { kind: 'live' }>['why'],
+    modes: ShownView.FieldLine['modes'] = [],
   ): FieldShow {
     const t = this._t(ctx);
     const label = fieldLabel(field, ctx.language);
@@ -4749,7 +4819,7 @@ export class CalendarCardProEditor extends LitElement {
       switchRow: isSwitch,
       describedBy: helper ? helpId : undefined,
       facts: ShownView.spokenFacts(facts, quiet),
-      line: ShownView.fieldLine({ notes: [], calendars, actions: [] }),
+      line: ShownView.fieldLine({ notes: [], calendars, modes, actions: [] }),
     };
   }
 
@@ -6967,7 +7037,7 @@ export class CalendarCardProEditor extends LitElement {
     const lines = Audit.fullSizeLines(this._rawConfig.overlay, this._config!);
     if (lines.length === 0) return nothing;
     return lines.map((line, at) => {
-      const { label, value } = this._fullSizeLineWords(line, line, ctx);
+      const { label, value } = this._fullSizeLineWords(line, { ...line, mode: line.forMode }, ctx);
       const next = lines[at + 1] ?? lines[at - 1];
       return keyed(
         line.text,
@@ -7004,7 +7074,11 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _fullSizeLineWords(
     line: Pick<Audit.AuditLine, 'text' | 'value'>,
-    by: { readonly field?: FieldId; readonly view?: Types.EffectiveView | 'agenda' },
+    by: {
+      readonly field?: FieldId;
+      readonly view?: Types.EffectiveView | 'agenda';
+      readonly mode?: Audit.MonthMode;
+    },
     ctx: SchemaCtx,
   ): { label: string; value: string } {
     const t = this._t(ctx);
@@ -7022,7 +7096,10 @@ export class CalendarCardProEditor extends LitElement {
         ? name
         : t('audit.in_layout', {
             label: name,
-            layout: t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
+            layout:
+              by.mode !== undefined
+                ? this._monthModeName(by.mode, ctx)
+                : t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
           });
     const value =
       field === undefined
@@ -7031,6 +7108,17 @@ export class CalendarCardProEditor extends LitElement {
           ? t('value.from_yaml', { value: String(line.value) })
           : this._auditWord(field, line.value, ctx);
     return { label, value };
+  }
+
+  /**
+   * One of Month's modes by the name its page gives it: "Day List".
+   *
+   * @param mode - The mode
+   * @param ctx - Schema context
+   * @returns Its name
+   */
+  private _monthModeName(mode: Audit.MonthMode, ctx: SchemaCtx): string {
+    return this._string(ctx, `month.start.option.${LayoutLines.START_OF[mode]}.label`);
   }
 
   /**
@@ -8283,17 +8371,21 @@ export class CalendarCardProEditor extends LitElement {
                   this._open({ kind: 'entry', key }, `calendar-link:chips:${kind}:${key}`),
               })),
           };
+    const modes = heading.fields.flatMap(([id]) => {
+      const field = chips.some((chip) => chip.id === id) && pctx.present.fields.get(id);
+      return field ? this._modeNotes(field, ctx, true) : [];
+    });
     const jumped = chips.some(
       ({ id }) => this._jump?.target.kind === 'field' && this._jump.target.id === id,
     );
     return html`${jumped ? this._jumpTo(ctx, group) : group}
       ${
         facts.length === 0
-          ? ShownView.fieldLine({ notes: [], actions, calendars })
-          : calendars === undefined
+          ? ShownView.fieldLine({ notes: [], actions, calendars, modes })
+          : calendars === undefined && modes.length === 0
             ? html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>`
             : html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>
-                ${ShownView.fieldLine({ notes: [], actions: [], calendars })}`
+                ${ShownView.fieldLine({ notes: [], actions: [], calendars, modes })}`
       }
       ${
         absent.length > 0 && view !== undefined
@@ -17525,9 +17617,11 @@ export class CalendarCardProEditor extends LitElement {
         ? undefined
         : group.kind === 'agenda'
           ? t('layouts.agenda')
-          : group.kind === 'layout'
-            ? this._layoutName(ctx)(group.workspace)
-            : undefined;
+          : line.forMode !== undefined
+            ? this._monthModeName(line.forMode, ctx)
+            : group.kind === 'layout'
+              ? this._layoutName(ctx)(group.workspace)
+              : undefined;
     const setting = layout === undefined ? label : t('audit.in_layout', { label, layout });
     const to =
       next === undefined || next === null || next === ''
@@ -18413,8 +18507,11 @@ export class CalendarCardProEditor extends LitElement {
       return this._auditProfileHeldRow(line, group, groupKey, ctx, { open, toggle, yaml });
     }
     if (line.field === undefined) return kept();
-    if (line.forAgenda) {
-      const by = { field: line.field, view: 'agenda' as const };
+    if (line.forAgenda || line.forMode !== undefined) {
+      const by =
+        line.forMode === undefined
+          ? { field: line.field, view: 'agenda' as const }
+          : { field: line.field, view: 'month' as const, mode: line.forMode };
       const { label, value } = this._fullSizeLineWords(line, by, ctx);
       return AuditView.auditRow({
         path: line.text,

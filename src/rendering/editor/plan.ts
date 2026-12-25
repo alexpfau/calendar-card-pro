@@ -798,7 +798,7 @@ function cardCounterpart(
   if (key === undefined) return undefined;
   if (option === 'show_weather') {
     return ViewConfig.showsEventWeatherIn(
-      LayoutLines.drawn(config) as Types.Config,
+      LayoutLines.paged(config) as Types.Config,
       viewForWorkspace(workspace),
     );
   }
