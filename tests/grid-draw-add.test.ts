@@ -412,17 +412,21 @@ describe('drawing a new event in a grid', () => {
     expect(adds(dialogs)).toEqual([]);
   });
 
-  it('keeps the hour under the finger as an all-day event arrives', async () => {
-    const { card, dialogs } = await mount(ADD, false, [EVENTS[0]]);
+  it.each([
+    ['as it moves on', true],
+    ['at the release', false],
+  ])('throws the drawing away where an all-day event moved the hours, %s', async (_, moves) => {
+    const { card, dialogs, hassActions } = await mount(ADD, false, [EVENTS[0]]);
     for (const [index, body] of all(card, '.grid-day-body').entries()) {
       vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => {
         const band = card.shadowRoot!.querySelector('.grid-allday-band') ? 40 : 0;
         return new DOMRect(50 + index * 100, 80 + band, 100, 900);
       });
     }
-    pointer(plane(card, 1), 'pointerdown', X(1), Y(10));
+    const start = plane(card, 1);
+    pointer(start, 'pointerdown', X(1), Y(10));
     hold();
-    pointer(plane(card, 1), 'pointermove', X(1), Y(12));
+    pointer(start, 'pointermove', X(1), Y(12));
     vi.mocked(card.hass.callApi).mockResolvedValue([
       EVENTS[0],
       { summary: 'Fair', start: { date: '2026-06-17' }, end: { date: '2026-06-18' } },
@@ -430,12 +434,50 @@ describe('drawing a new event in a grid', () => {
     await (card as unknown as { updateEvents(mode: string): Promise<void> }).updateEvents('reload');
     await settle();
     await card.updateComplete;
-    pointer(plane(card, 1), 'pointermove', X(1) + 1, Y(12));
-    pointer(plane(card, 1), 'pointerup', X(1) + 1, Y(12));
-    await settle();
-    expect(adds(dialogs)).toEqual([[false, AT(18, 10), AT(18, 12, 15)]]);
-    await card.updateComplete;
     expect(card.shadowRoot!.querySelector('.grid-allday-band')!.textContent).toContain('Fair');
+    if (moves) pointer(start, 'pointermove', X(1) + 1, Y(12));
+    pointer(start, 'pointerup', X(1), Y(12));
+    await settle();
+    expect(adds(dialogs)).toEqual([]);
+    expect(hassActions).toEqual([]);
+    expect(drawn(card)).toEqual([]);
+  });
+
+  it('goes on past a day, though its own banner moves the hours', async () => {
+    const { card, dialogs } = await mount(ADD);
+    for (const [index, body] of all(card, '.grid-day-body').entries()) {
+      vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => {
+        const band = card.shadowRoot!.querySelector('.grid-allday-band');
+        return new DOMRect(50 + index * 100, 80 + (band && newBlock(band) ? 20 : 0), 100, 900);
+      });
+    }
+    const start = plane(card, 0);
+    pointer(start, 'pointerdown', X(0), Y(10));
+    hold();
+    pointer(start, 'pointermove', X(1), Y(12));
+    expect(bodies(card)[0].getBoundingClientRect().top).toBe(100);
+    pointer(start, 'pointermove', X(2), Y(12) + 20);
+    pointer(start, 'pointerup', X(2), Y(12) + 20);
+    await settle();
+    expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(19, 12, 15)]]);
+  });
+
+  it('goes on drawing days in the all-day band as it grows', async () => {
+    const { card, dialogs } = await mount(ADD);
+    let grown = 0;
+    for (const [index, body] of all(card, '.grid-day-body').entries()) {
+      vi.spyOn(body, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(50 + index * 100, 80 + grown, 100, 900 - grown),
+      );
+    }
+    const band = card.shadowRoot!.querySelector('.grid-allday-band')!;
+    pointer(band, 'pointerdown', X(0), 60);
+    hold();
+    grown = 20;
+    pointer(band, 'pointermove', X(1), 60);
+    pointer(band, 'pointerup', X(1), 60);
+    await settle();
+    expect(adds(dialogs)).toEqual([[true, JUNE(17), JUNE(18)]]);
   });
 
   it('throws the drawing away when the card stops showing the days it was drawn on', async () => {

@@ -694,6 +694,12 @@ interface StartMenuDrawn {
   widthPx: number | null;
 }
 
+/** The days a grid shows, and where they stand (`_gridGround`). */
+interface GridGround {
+  readonly days: string;
+  readonly edges: ReadonlyArray<number>;
+}
+
 /**
  * Main Calendar Card Pro custom element.
  */
@@ -1129,12 +1135,8 @@ class CalendarCardPro extends LitElement {
    * running `hold_action` (`_startDraft`).
    */
   private _pointerDraftFrom: GridDraft.DraftAnchor | null = null;
-  /** What a grid drew last, which stays while a press holds an hour or an event (`_heldGrid`). */
-  private _gridDrawn: { page: string | null; content: TemplateResult } | null = null;
-  /** Whether a render came meanwhile, drawn once the press ends (`_endGesture`). */
-  private _gridWaits = false;
-  /** Where the hours lay as the active press began, and how tall they were (`_hoursPlace`). */
-  private _hoursTaken: { top: number; height: number } | null = null;
+  /** Where the grid's days stood as the active press began, if it may draw or move (`_gridGround`). */
+  private _groundTaken: GridGround | null = null;
   /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
   private _dragScrollLeft: number | null = null;
   /** The new event the active press is drawing, if any; see `_startDraft`. */
@@ -6396,7 +6398,6 @@ class CalendarCardPro extends LitElement {
   private _zoneMoved(): void {
     this._endMove();
     if (this._draft) this._endDraft();
-    this._pointerDraftFrom = null;
     this._search?.close();
     // Its day is a midnight of the old zone, and its title, rows and Add all read it.
     this._dayPanel?.close();
@@ -9706,6 +9707,8 @@ class CalendarCardPro extends LitElement {
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
     this._drawPointerFeedback();
+    // Replaced, the element that captured the pointer hears nothing more of it.
+    if (this._pointerCaptureTarget?.isConnected === false) this._dropPress();
     this._syncNewShown();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
@@ -11065,7 +11068,7 @@ class CalendarCardPro extends LitElement {
     this._pointerOnLink = onLink;
     this._pointerDraftFrom = draftFrom ?? null;
     this._move = moveFrom ?? null;
-    this._hoursTaken = this._holdsGrid ? this._hoursPlace() : null;
+    this._groundTaken = draftFrom || moveFrom ? this._gridGround() : null;
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
@@ -11153,53 +11156,57 @@ class CalendarCardPro extends LitElement {
     return Boolean(this._draft || this._move?.started);
   }
 
-  /** Whether the active press may draw a new event, or move the one it is on. */
-  private get _holdsGrid(): boolean {
-    return Boolean(this._pointerDraftFrom || this._move || this._draft);
-  }
-
   /**
-   * What a grid draws: the same as before while a press holds it, unless the page turned, which ends
-   * the press. A press tells the hour by where it lies, so all-day events or to-dos that push the
-   * hours down under it would have it write a time nobody chose.
+   * The days a grid shows, and where they and their hours stand, whatever has been scrolled. An
+   * all-day event is drawn by its day alone, so there the hours don't count.
    *
-   * @param content - What the grid would draw now
-   * @returns What it draws
+   * @returns The days, and each one's edges in viewport pixels
    */
-  private _heldGrid(content: TemplateResult): TemplateResult {
-    const page = this._pageShown;
-    if (this._holdsGrid && this._gridDrawn?.page === page) {
-      this._gridWaits = true;
-      return this._gridDrawn.content;
-    }
-    this._gridDrawn = { page, content };
-    return content;
-  }
-
-  /**
-   * Where a grid's hours lie, whatever has been scrolled, and how tall they are.
-   *
-   * @returns Both, in viewport pixels, or null without hours
-   */
-  private _hoursPlace(): { top: number; height: number } | null {
-    const hours = this.renderRoot.querySelector('.grid-day-body');
-    if (!hours) return null;
-    const { top, height } = hours.getBoundingClientRect();
-    let scrolled = 0;
-    let at: Node | null = hours;
+  private _gridGround(): GridGround {
+    const bodies = [...this.renderRoot.querySelectorAll('.grid-day-body')];
+    let x = 0;
+    let y = 0;
+    let at: Node | null = bodies[0] ?? null;
     while (at) {
-      if (at instanceof Element) scrolled += at.scrollTop;
+      if (at instanceof Element) {
+        x += at.scrollLeft;
+        y += at.scrollTop;
+      }
       at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host ?? null;
     }
-    return { top: top + scrolled, height };
+    const hours = !this._pointerDraftFrom?.allDay;
+    const days = bodies.map((body) => {
+      const slot = Activation.daySlotOn(body);
+      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
+    });
+    const edges = bodies.flatMap((body) => {
+      const { left, width, top, height } = body.getBoundingClientRect();
+      return hours ? [left + x, width, top + y, height] : [left + x, width];
+    });
+    return { days: days.join(), edges };
   }
 
-  /** Whether the hours moved or grew since the press began, though nobody scrolled. */
-  private get _hoursMoved(): boolean {
-    const was = this._hoursTaken;
-    if (!was || this._draft?.anchor.allDay) return false;
-    const now = this._hoursPlace();
-    return !now || Math.abs(now.top - was.top) > 1 || Math.abs(now.height - was.height) > 1;
+  /**
+   * Whether the grid's days, or their hours, are not where the active press found them. A press tells
+   * the day and the hour by where they lie, so all-day events that push the hours down under it, or
+   * midnight, would have it write a time nobody chose.
+   */
+  private get _groundMoved(): boolean {
+    const was = this._groundTaken;
+    if (!was) return false;
+    const now = this._gridGround();
+    return (
+      now.days !== was.days ||
+      now.edges.length !== was.edges.length ||
+      now.edges.some((edge, index) => Math.abs(edge - was.edges[index]) > 0.1)
+    );
+  }
+
+  /** Ends a press that lost its ground, with none of what it would have run, its click included. */
+  private _dropPress(): void {
+    const element = this._pointerHandedTo ?? this._pointerTapTarget?.element ?? null;
+    this._endGesture();
+    this._derivedClick = { element, deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW };
   }
 
   /**
@@ -11224,6 +11231,10 @@ class CalendarCardPro extends LitElement {
   private _startDraft(): void {
     const anchor = this._pointerDraftFrom;
     if (!anchor || this._draft) return;
+    if (this._groundMoved) {
+      this._dropPress();
+      return;
+    }
     this._dropNew();
     this._draft = { anchor, moved: false, under: this._pointerDayHit?.element ?? null };
     this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
@@ -11269,8 +11280,8 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the draft, or the event a press moves, still stands on the days the grid shows, and the
-   * hours where they were; throws it away, and the press with it, where it does not.
+   * Whether the draft, or the event a press moves, still stands on the days the grid shows, where
+   * the press found them; throws it away, and the press with it, where it does not.
    *
    * @returns True while the draft may go on
    */
@@ -11279,11 +11290,11 @@ class CalendarCardPro extends LitElement {
     if (
       (!this._draft || this._drawsNewEvents) &&
       this._draftContext() === this._newShown.context &&
-      !this._hoursMoved
+      !this._groundMoved
     )
       return true;
-    Logger.debug('The days or hours an event was drawn on moved; throwing the press away');
-    this._endGesture();
+    Logger.debug('The days an event was drawn on are gone or moved; throwing the press away');
+    this._dropPress();
     return false;
   }
 
@@ -11344,6 +11355,8 @@ class CalendarCardPro extends LitElement {
     // A pointer moves many times within one quarter hour; only a new span is drawn again.
     if (GridDraft.sameSpan(before, shown.times)) return;
     this._paintNew();
+    // A day or longer, it is a banner, whose own row moves the hours.
+    this._groundTaken = this._gridGround();
   }
 
   /**
@@ -12000,6 +12013,10 @@ class CalendarCardPro extends LitElement {
   private _startMove(): void {
     const move = this._move;
     if (!move || move.started || this._draft) return;
+    if (this._groundMoved) {
+      this._dropPress();
+      return;
+    }
     this._dropNew();
     move.started = true;
     this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
@@ -12618,15 +12635,18 @@ class CalendarCardPro extends LitElement {
     const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
+    const drew = this._drawingPress;
     const scrolled = this._dragScrollLeft;
     this._dragScrollLeft = null;
     if (scrolled !== null && (this._daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
       if (this._move?.started) this._followMove(ev.clientX, ev.clientY);
       else if (this._draft) this._moveDraft(ev.clientX, ev.clientY);
     }
-    const move = this._move?.started && this._draftStillShown() ? this._move : null;
+    // Thrown away, here or by the lines above, it runs nothing else: it was never a tap.
+    if (drew && !this._draftStillShown()) return;
+    const move = this._move?.started ? this._move : null;
     const moved = move ? this._newShown : null;
-    const draft = this._draftStillShown() ? this._draft : null;
+    const draft = this._draft;
     const drawn = draft ? this._newShown : null;
     // Lifted by the hold and let go where it was, on an event whose hold runs nothing: the hold
     // was only there to lift it, so the press ends as a tap, as the same press does in every
@@ -12779,8 +12799,6 @@ class CalendarCardPro extends LitElement {
     this._lifting = null;
     this._endDraft();
     this._endMove();
-    if (this._gridWaits) this.requestUpdate();
-    this._gridWaits = false;
     this._washDay(undefined);
     this._springBackSwipe();
 
@@ -15116,8 +15134,6 @@ class CalendarCardPro extends LitElement {
         Render.drawsMore(this.effectiveView, days, this.effectiveConfig) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
     }
-
-    if (this.effectiveView === 'grid') content = this._heldGrid(content);
 
     const toolbar = toolbarNow();
     const drawnToolbar = this._showsTodos ? this._todosBodyToolbar(toolbar) : toolbar;
