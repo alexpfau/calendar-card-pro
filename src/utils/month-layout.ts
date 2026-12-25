@@ -118,7 +118,7 @@ function instantOf(point: Types.CalendarEventData['start']): number {
  * @param b - Another
  * @returns Negative where `a` goes first
  */
-function compareBars(a: Grid.BannerRun, b: Grid.BannerRun): number {
+export function compareBars(a: Grid.BannerRun, b: Grid.BannerRun): number {
   return (
     a.placement.columnIndex - b.placement.columnIndex ||
     b.placement.span - a.placement.span ||

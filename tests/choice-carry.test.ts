@@ -274,6 +274,23 @@ describe('nothing is lost on the way', () => {
     expect(held(at)).toEqual({ view: 'time_grid' });
   });
 
+  it('one there is no room for among a device’s cards stays where v7 kept it', () => {
+    const at = storage();
+    const seen = Date.now() + 1000;
+    const against = { setting: 'view', value: 'agenda', written: false };
+    const cards = Object.fromEntries(
+      Array.from({ length: MAX_CARDS }, (_, n) => [
+        `card ${n}`,
+        { seen, choices: { view: { value: 'month', against } } },
+      ]),
+    );
+    at.setItem(MEMORY, JSON.stringify({ version: 1, at: 0, cards, dashboards: {} }));
+    v7.store(KEYS.written, { view: 'grid' }, at);
+    settleAround({ path: 'home', since: 1, editing: false, cards: [CARD] }, () => CHOOSING, at);
+    expect(readChoices(CHOOSING.key, at)).toEqual({});
+    expect(chosenOn(CHOOSING, at)?.choices.view?.value).toBe('time_grid');
+  });
+
   it('a choice made in v8 stays when an older one turns up', () => {
     const at = storage();
     v7.store(KEYS.profiles, { view: 'grid' }, at);
