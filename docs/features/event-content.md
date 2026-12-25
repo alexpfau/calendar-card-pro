@@ -1325,8 +1325,8 @@ across the room. They are off by default, and turned on for the whole card with 
 now_next: true
 ```
 
-They stand between the header and the days, in Agenda and in Grid, wherever the days shown include
-today. Page to next week and they are gone; come back and they are there again. Month doesn't draw
+They stand on a tile between the header and the days, in Agenda and in Grid, wherever the days shown
+include today. On a card wide enough to say both without cutting anything, they share one line. Page to next week and they are gone; come back and they are there again. Month doesn't draw
 them.
 
 **Now** says one of these:

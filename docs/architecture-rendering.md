@@ -423,7 +423,12 @@ draws them.
 - **`rendering/now-next.ts` draws them from the card's configuration**, not the view's, so they keep
   their size and colors as the layout changes.
 - **Their size is CSS alone**: container units against the lines' own width, between 1.2 times the
-  event font and the size asked for. Nothing measures, so a resize renders nothing.
+  event font and the size asked for.
+- **One line or two is measured** by `NowNextController.fit`, after every draw and resize and before
+  the paint, so neither is ever seen for the other. The tile is laid out once as wide as its content
+  (`data-one-line="measured"`) and compared with its room. Two lines become one with 8px to spare, and
+  one becomes two as soon as anything would be cut. Until the answer is laid out the lines keep the
+  height they had: a tile that is shorter for a moment would move days scrolled to their end.
 - **No timer of their own.** They change with the boundary timer (`nextEventBoundary`), and in Grid
   with it beside the now line's minute, for an event that begins and ends within one
   (`_wantsNowBoundary`).

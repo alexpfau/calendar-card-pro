@@ -5,14 +5,17 @@
 
 import { type CSSResult, css } from 'lit';
 
-/** The lines, their size and what one gives up where it is tight. */
+/** The tile, its lines, their size and what one gives up where it is tight. */
 export const nowNextStyles: CSSResult = css`
   /* ===== NOW & NEXT =====
    *
    * Between the header and the days, outside what scrolls. The lines are the size the card asks for
    * where there is room, and otherwise a share of its width, never less than a little over its
    * events' own. That is CSS alone: the box is measured by its container units, and nothing in it
-   * changes how wide it is. Without container units (Safari before 16) they keep the least size. */
+   * changes how wide it is. Without container units (Safari before 16) they keep the least size.
+   *
+   * They lie on a tile in the toolbar's own gray, from the header's first control to the days' end.
+   * List's days begin 8px before that. */
   .now-next {
     clear: both;
     container-type: inline-size;
@@ -27,7 +30,11 @@ export const nowNextStyles: CSSResult = css`
   }
 
   .now-next > dl {
+    box-sizing: border-box;
     margin: 0;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: var(--calendar-card-toolbar-fill);
     color: var(--calendar-card-color-event);
     font-size: var(--now-next-least);
     line-height: 1.25;
@@ -52,6 +59,48 @@ export const nowNextStyles: CSSResult = css`
 
   .now-next-line + .now-next-line {
     margin-top: 2px;
+  }
+
+  /* Both on one line where all of it fits whole (now-next-controller.ts), each as wide as what it
+     says. Measured, the tile is as wide as that takes. */
+  .now-next[data-one-line] > dl {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.6em;
+  }
+
+  .now-next[data-one-line='measured'] > dl {
+    width: max-content;
+  }
+
+  .now-next[data-one-line] .now-next-line {
+    flex: none;
+    max-width: 100%;
+    margin-top: 0;
+  }
+
+  .now-next[data-one-line]
+    :is(dd, .now-next-item, .now-next-event, .now-next-what, .now-next-title, .now-next-time) {
+    flex: none;
+  }
+
+  .now-next[data-one-line] .now-next-word::after {
+    content: none;
+  }
+
+  /* What stands beside another is set apart by a hairline in the middle of the gap between them. */
+  .now-next[data-one-line] .now-next-line + .now-next-line,
+  .now-next[data-beside] .now-next-item + .now-next-item {
+    position: relative;
+  }
+
+  .now-next[data-one-line] .now-next-line + .now-next-line::before,
+  .now-next[data-beside] .now-next-item + .now-next-item::before {
+    content: '';
+    position: absolute;
+    inset-block: calc(50% - 0.55em);
+    inset-inline-start: -0.8em;
+    border-inline-start: 1px solid var(--divider-color);
   }
 
   /* Both words take the width of the longer one, which each holds unseen. So what follows them starts
@@ -88,7 +137,7 @@ export const nowNextStyles: CSSResult = css`
     flex: 1 1 5.5em;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 0.5em;
+    gap: 2px 1.6em;
     min-width: 0;
     min-height: calc(1.25em + 6px);
     margin: 0;
@@ -205,5 +254,12 @@ export const nowNextStyles: CSSResult = css`
   .now-next .summary-more {
     margin-inline-start: 0;
     font-size: 0.8em;
+  }
+
+  @media (forced-colors: active) {
+    .now-next > dl {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
   }
 `;

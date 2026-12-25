@@ -8,6 +8,12 @@ import { computedPx } from '../utils/content-box';
 import { SCROLL_ROOM_LINE, hasRoom } from '../utils/events-room';
 import { focusOn } from '../utils/press-focus';
 
+/** How much more room than they take the two lines need to become one, so an edge doesn't flicker. */
+const ONE_LINE_SPARE = 8;
+
+/** On the lines while Now and Next stand on one. */
+const ONE_LINE = 'data-one-line';
+
 /** What the lines ask of the card. */
 export interface NowNextHost {
   focusedInCard(): Element | null;
@@ -24,6 +30,7 @@ export class NowNextController {
   /** What had the focus before a draw: which event or count it was, and which one in the lines. */
   private _had: { readonly of: string; readonly at: number; readonly ring: boolean } | null = null;
   private _low = false;
+  private _oneLine = false;
 
   /** Whether one event in progress is named, and the others are counted. */
   get namesOne(): boolean {
@@ -68,16 +75,52 @@ export class NowNextController {
   }
 
   /**
-   * Whether two events, one under the other, would leave the days of a low card too little: then one
-   * is named. Judged from what the lines and the days take together, which naming one doesn't change.
+   * Lays the lines out for the room they have, before anything is painted: Now and Next on one line
+   * where all of it fits whole, and one of two events named where both would leave the days of a low
+   * card too little. The latter is judged from what the lines and the days take together, which
+   * neither answer changes.
    *
    * @param content - What the lines say
    */
   fit(content: NowNextContent | null | undefined): void {
+    const lines = content && this._host.renderRoot().querySelector<HTMLElement>('.now-next');
+    // As tall as they are until they are laid out anew, so days scrolled to their end stay there.
+    if (lines) lines.style.height = `${lines.offsetHeight}px`;
+    if (lines) this._oneLine = this._fitsOneLine(lines);
     const low = !!content && content.running.length > 1 && this._isLow(content.running.length);
+    if (lines) {
+      lines.toggleAttribute(ONE_LINE, this._oneLine);
+      const [first, second] = lines.querySelectorAll<HTMLElement>('.now-next-item');
+      lines.toggleAttribute('data-beside', !!second && first.offsetTop === second.offsetTop);
+      // WebKit lays a size container out before it restyles what is in it, so the height is let go
+      // only once that has been laid out.
+      void lines.offsetHeight;
+      lines.style.height = '';
+    }
     if (low === this._low) return;
     this._low = low;
     this._host.requestUpdate();
+  }
+
+  /**
+   * Whether Now and Next fit on one line with nothing cut. Leaves them on two.
+   *
+   * @param lines - The lines as drawn
+   */
+  private _fitsOneLine(lines: HTMLElement): boolean {
+    const tile = lines.firstElementChild!;
+    const { width } = tile.getBoundingClientRect();
+    if (width === 0) return this._oneLine;
+    let fits = false;
+    if (tile.childElementCount > 1) {
+      const room = tile.clientWidth;
+      lines.setAttribute(ONE_LINE, 'measured');
+      // In the card's own pixels, on a page drawn larger or smaller.
+      const spare = room * (1 - tile.getBoundingClientRect().width / width);
+      fits = spare >= (this._oneLine ? 0 : ONE_LINE_SPARE);
+    }
+    lines.removeAttribute(ONE_LINE);
+    return fits;
   }
 
   private _isLow(running: number): boolean {
@@ -91,8 +134,9 @@ export class NowNextController {
     const [first, second] = lines.querySelectorAll<HTMLElement>('.now-next-item');
     const em = computedPx(getComputedStyle(word).fontSize);
     const beside = second
-      ? first.offsetTop === second.offsetTop
-      : lines.clientWidth - word.offsetWidth >= em * SIDE_BY_SIDE[running > 2 ? 1 : 0];
+      ? this._oneLine || first.offsetTop === second.offsetTop
+      : word.parentElement!.clientWidth - word.offsetWidth >=
+        em * SIDE_BY_SIDE[running > 2 ? 1 : 0];
     if (beside) return false;
     // Three lines, two of them for what is on.
     const roomPx = area.clientHeight + lines.offsetHeight - 3 * word.offsetHeight;

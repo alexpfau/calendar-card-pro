@@ -250,6 +250,97 @@ describe('Now & Next', () => {
     }
   });
 
+  describe('stands on one line where all of it fits whole', () => {
+    /** A character is 10px, and the tile as wide as its room but while it is measured. */
+    let room = 0;
+    /** What the lines were each time their height was read: how they stood, and the height held. */
+    let read: Array<[string | null, string]> = [];
+    const of = (node: Element) => node.closest<HTMLElement>('.now-next')!;
+    const taken = (node: Element) => textOf(node).length * 10;
+
+    beforeEach(() => {
+      read = [];
+      const { getBoundingClientRect } = Element.prototype;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        if (!this.matches('.now-next > dl')) return getBoundingClientRect.call(this);
+        const width = of(this).dataset.oneLine === 'measured' ? taken(this) : room;
+        return { width } as DOMRect;
+      });
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.now-next > dl') ? room : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!this.matches('.now-next')) return 0;
+        read.push([this.getAttribute('data-one-line'), this.style.height]);
+        return 79;
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const strip = ({ root }: Card) => root.querySelector<HTMLElement>('.now-next')!;
+    const oneLine = (card: Card) => strip(card).getAttribute('data-one-line');
+    const at = async (card: Card, width: number) => {
+      room = width;
+      card.element.requestUpdate();
+      await card.settle();
+      return oneLine(card);
+    };
+
+    it.each([
+      ['one event on', DAY],
+      ['two on', [DAY[0], [16, 9.5, 12, 'Physio'], DAY[1]] as DayEvents],
+    ])(
+      'with 8px to spare to become one, and until something would be cut: %s',
+      async (_, events) => {
+        const card = await mount({}, events);
+        const all = taken(strip(card));
+        expect(await at(card, all + 7)).toBeNull();
+        expect(await at(card, all + 8)).toBe('');
+        expect(await at(card, all)).toBe('');
+        expect(await at(card, all - 1)).toBeNull();
+        expect(await at(card, all + 7)).toBeNull();
+      },
+    );
+
+    it('holds what it was as an event ends and another of its length begins', async () => {
+      const card = await mount({}, [
+        [16, 9, 10.25, 'Physio'],
+        [16, 10.25, 11.5, 'Garden'],
+        [16, 11.5, 12, 'Dinner'],
+      ]);
+      const all = taken(strip(card));
+      await at(card, all + 8);
+      await at(card, all + 2);
+      await pass(card, 16);
+      expect(lines(card)?.[0]).toBe('Now: Garden until 11:30');
+      expect(oneLine(card)).toBe('');
+    });
+
+    it('has nothing to join where only one of them is said', async () => {
+      const card = await mount({}, [DAY[0]]);
+      expect(await at(card, 5000)).toBeNull();
+    });
+
+    it('keeps its height until it is laid out anew, so days scrolled to their end stay', async () => {
+      const card = await mount();
+      for (const [width, stands] of [
+        [5000, ''],
+        [100, null],
+      ] as const) {
+        read = [];
+        await at(card, width);
+        expect(read[read.length - 1]).toEqual([stands, '79px']);
+        expect(strip(card).style.height).toBe('');
+      }
+    });
+  });
+
   it('names two events in progress and counts the rest, whose count opens today', async () => {
     const card = await mount({}, [
       [16, 8, 12, 'Delivery window'],

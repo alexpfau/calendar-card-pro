@@ -351,6 +351,8 @@
  * hand, and Lane Headers is found by every workspace's search.
  *
  * So do one day's all-day items in their lanes, `reconfigured-from-a-list` by hand. Nothing else moved.
+ * Now & Next's tile and its one line (backlog item 785) change only the card's stylesheet
+ * fingerprint: no card here turns the option on.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

@@ -30,7 +30,7 @@ import * as Zone from '../utils/zone';
 const NAMED = 2;
 
 /** The room two events in progress need to stand side by side, in the lines' size: alone, and with "+2 now". */
-export const SIDE_BY_SIDE: readonly [number, number] = [22.5, 26.5];
+export const SIDE_BY_SIDE: readonly [number, number] = [23.6, 27.6];
 
 /** What the card knows of today, for the lines to say. */
 export interface NowNextContent extends NowNext {
