@@ -90,17 +90,20 @@ const UNLOCALIZED_BACK = 'Back';
  *
  * @param opened - What it goes back from
  * @param name - The view it leads to
+ * @param inRow - Whether it stands in the row of the mode button and ‹ ⌂ ›, as a button of its own,
+ *   rather than over the heading
  * @param back - Home Assistant's word for it
  * @returns The button
  */
 export function renderWayBack(
   opened: Opened,
   name: string,
+  inRow: boolean,
   back: string = UNLOCALIZED_BACK,
 ): TemplateResult {
   return html`<button
     type="button"
-    class="day-way-back"
+    class=${inRow ? 'day-way-back in-row' : 'day-way-back'}
     aria-label=${`${back}, ${name}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {

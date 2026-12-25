@@ -61,11 +61,95 @@ export const openedDayStyles: CSSResult = css`
     inset: -4px 0 0;
   }
 
+  /* In the row of the mode button and ‹ ⌂ ›, where the card has the room, it is a button of its own:
+     tinted, since the three beside it are gray and stay in the view it leaves, and set off by a line.
+     28px tall, 4 more than they are, of which the row hears nothing, so a day opened moves no
+     control; a press reaches to 44px, as theirs does. WAY_BACK_AROUND in calendar-card-pro.ts adds
+     up what stands beside its words. */
+  .day-way-back.in-row {
+    align-self: center;
+    justify-content: center;
+    width: auto;
+    max-width: none;
+    height: auto;
+    min-height: 28px;
+    margin-block: -4px;
+    margin-inline: 0 29px;
+    padding-inline: 9px 13px;
+    background: color-mix(in srgb, var(--primary-color) 14%, var(--calendar-card-toolbar-fill));
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .day-way-back.in-row::before {
+    inset: -8px -4px;
+  }
+
+  .day-way-back.in-row::after {
+    content: '';
+    position: absolute;
+    inset-block: calc(50% - 9px);
+    inset-inline-end: -15px;
+    width: 1px;
+    background: color-mix(in srgb, var(--secondary-text-color) 50%, transparent);
+    pointer-events: none;
+  }
+
+  /* Nothing after it to be set off from. */
+  .day-way-back.in-row:last-child {
+    margin-inline-end: 0;
+  }
+
+  .day-way-back.in-row:last-child::after {
+    content: none;
+  }
+
+  .large-controls .day-way-back.in-row {
+    min-height: 36px;
+  }
+
+  @media (hover: hover) {
+    .day-way-back.in-row:hover {
+      background: color-mix(in srgb, var(--primary-color) 22%, var(--calendar-card-toolbar-fill));
+    }
+  }
+
+  .day-way-back.in-row:active {
+    background: color-mix(in srgb, var(--primary-color) 30%, var(--calendar-card-toolbar-fill));
+  }
+
+  /* Without color-mix() the toolbar's gray, ringed in the color it would be tinted with. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .day-way-back.in-row {
+      background: rgba(128, 128, 128, 0.18);
+      box-shadow: inset 0 0 0 1px var(--primary-color);
+    }
+
+    .day-way-back.in-row::after {
+      background: rgba(128, 128, 128, 0.4);
+    }
+
+    @media (hover: hover) {
+      .day-way-back.in-row:hover {
+        background: rgba(128, 128, 128, 0.26);
+      }
+    }
+
+    .day-way-back.in-row:active {
+      background: rgba(128, 128, 128, 0.34);
+    }
+  }
+
   .day-way-back > svg {
     flex: none;
     width: 16px;
     height: 16px;
     fill: currentColor;
+  }
+
+  .day-way-back.in-row > svg {
+    width: 1.07em;
+    height: 1.07em;
   }
 
   .day-way-back:dir(rtl) > svg {
@@ -83,6 +167,24 @@ export const openedDayStyles: CSSResult = css`
   .header-container > .day-way-back {
     clear: both;
     margin-block: calc((1.2em - 32px) / 2 - 6px) calc((1.2em - 32px) / 2 + 6px);
+  }
+
+  /* On a wide card at the end of the title's own line instead, which it shares. */
+  .header-container:has(> .day-way-back.in-row) {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .header-container:has(> .day-way-back.in-row) > :first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .header-container > .day-way-back.in-row {
+    align-self: flex-start;
+    min-height: 32px;
+    margin-block: 0;
   }
 
   /* ----- The day in the heading ----- */

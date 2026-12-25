@@ -46,7 +46,7 @@ export interface YearControllerHost {
     anchor: HTMLElement,
   ): void;
   /** Goes to a month in Month, or undefined where viewers can't. */
-  monthOpener(): ((first: Date) => void) | undefined;
+  monthOpener(): ((first: Date, keyboard: boolean) => void) | undefined;
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   setSpaceArmedOn(target: EventTarget | null): void;
   holdsSectionsSlot(): boolean;
@@ -316,6 +316,11 @@ export class YearController {
    */
   yearControlFor(day: Date): HTMLElement | undefined {
     return this._view?.controlFor(day);
+  }
+
+  /** The name of a month in the year drawn, which opens it, or undefined where it draws none. */
+  yearNameOf(first: Date): HTMLElement | undefined {
+    return this._view?.nameOf(first);
   }
 
   /**

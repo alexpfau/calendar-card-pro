@@ -488,6 +488,19 @@ state on the card and nowhere else.
 - **The browser's Back** closes the day by an entry of its own in the browser's history; see
   [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
 
+**The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
+card measures what it takes (`_wayBackRoom`) and draws it before the mode button, in the heading's
+row, where the date's short form and the mode button in full still fit beside it (`_wayBackInRow`);
+the date is then fitted to what is left (`_headingWidthPx`). A narrower card draws it over the
+heading, in the title's place.
+
+**A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
+`_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
+the scroll place it was opened from, and has a level of its own in the browser's history, under a
+day opened in it. Picking Year in the switcher goes back, picking Month stays, and any other layout,
+a reset, To-do or editing ends it. At full size, where Home Assistant hands a dialog one level at most,
+it has none: Back closes full size, and Escape goes back to the year.
+
 **A view joins** by what its days carry, so the controller knows no view by name:
 
 1. A day slot (`activation.ts` › `daySlot`) on the day, and on what names it either a button

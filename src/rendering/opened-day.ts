@@ -406,6 +406,11 @@ export class OpenedDayController {
     return day;
   }
 
+  /** Closes the day with the month it was opened in, which the browser went back past. */
+  closeDay(): void {
+    this._close();
+  }
+
   /** Lets go of the day drawn. */
   private _close(): Date | null {
     const day = this.dayDrawn;
@@ -823,17 +828,15 @@ export class OpenedDayController {
   }
 
   /**
-   * The way back, on the line above the day: an arrow and the name of the view it leads to.
+   * The way back.
    *
+   * @param inRow - Where it stands (`renderWayBack`)
    * @returns The button, or undefined while no day is open
    */
-  get wayBack(): TemplateResult | undefined {
+  wayBack(inRow: boolean): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
-    return renderWayBack(
-      this._opened,
-      this._host.layoutName(),
-      this._host.haString('ui.common.back'),
-    );
+    const back = this._host.haString('ui.common.back');
+    return renderWayBack(this._opened, this._host.layoutName(), inRow, back);
   }
 
   /**

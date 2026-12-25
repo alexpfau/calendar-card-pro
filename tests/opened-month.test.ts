@@ -1,0 +1,186 @@
+/** A month opened out of Year: a visit with the way back an opened day has (`opened-month.ts`). */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { type FakeHistory, fakeHistory } from './helpers/fake-history';
+import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { setYearImporter } from '../src/utils/year-loader';
+import * as YearFile from '../src/year';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+answerNullForFocusElsewhere();
+beforeEach(() => {
+  startDays();
+  // Wide enough for the year's months to have names.
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(900);
+  const file = { STAMP: 'YEAR_STAMP', install: () => YearFile };
+  setYearImporter((async () => file) as unknown as Parameters<typeof setYearImporter>[0]);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  stopDays();
+});
+
+type Card = Awaited<ReturnType<typeof cardWithDays>>;
+
+const YEAR = {
+  view: 'year',
+  views: ['agenda', 'grid', 'month', 'year'],
+  day_tap_action: { action: 'open-day' },
+};
+/** Of a card of its own, which starts in Agenda and was put in Year on this device. */
+const PICKED = { ...YEAR, view: 'agenda', card_id: 'hall' };
+
+const name = (card: Card, month: string) =>
+  [...card.root.querySelectorAll<HTMLElement>('.year-month-name')].find((each) =>
+    each.getAttribute('aria-label')?.startsWith(month),
+  )!;
+const open = (card: Card, month: string) => card.clickOn(name(card, month));
+const pick = (card: Card, view: string) =>
+  card.clickOn(
+    [...card.root.querySelectorAll<HTMLElement>('.view-switcher-segment')].find(
+      (each) => each.textContent!.trim() === view,
+    )!,
+  );
+const back = (card: Card) => card.root.querySelector('.day-way-back')?.textContent?.trim();
+const focused = (card: Card) => card.root.activeElement?.getAttribute('aria-label');
+/** The heading as it is said, whichever form of the month is drawn. */
+const heading = (card: Card) => card.heading()!.match(/[A-Z][a-z]+ \d{4}$/)?.[0];
+/** What the card shows: the layout marked, its heading and where the way back leads. */
+const shows = (card: Card) => [card.marked(), heading(card), back(card)];
+
+describe('a month opened out of Year', () => {
+  it('is Month with a way back, which leads to the year as it stood', async () => {
+    const card = await cardWithDays(YEAR);
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    area.scrollTop = 120;
+    await open(card, 'June 2026');
+    expect(shows(card)).toEqual(['Month', 'June 2026', 'Year']);
+    expect(card.root.querySelector('.day-way-back')!.getAttribute('aria-label')).toBe('Back, Year');
+    await card.click('.day-way-back');
+    expect([card.marked(), back(card), focused(card)]).toEqual(['Year', undefined, 'June 2026']);
+    expect(card.root.querySelector('.content-container')!.scrollTop).toBe(120);
+    expect(card.element._pages.pageRequested).toBeNull();
+  });
+
+  it('goes back to the month turned to since, in its year', async () => {
+    const card = await cardWithDays(YEAR);
+    await open(card, 'December 2026');
+    await card.click('.date-navigation-segment[aria-label="Next"]');
+    expect(heading(card)).toBe('January 2027');
+    await card.click('.day-way-back');
+    expect([card.marked(), focused(card)]).toEqual(['Year', 'January 2027']);
+  });
+
+  it('is no choice of layout: the device goes on remembering Year', async () => {
+    const card = await cardWithDays(PICKED);
+    await pick(card, 'Year');
+    const kept = JSON.stringify(localStorage);
+    await open(card, 'June 2026');
+    expect([card.marked(), JSON.stringify(localStorage)]).toEqual(['Month', kept]);
+    card.element.remove();
+    const again = await cardWithDays(PICKED);
+    expect([again.marked(), back(again)]).toEqual(['Year', undefined]);
+  });
+
+  it('holds a day, which goes back to it first', async () => {
+    const card = await cardWithDays(YEAR);
+    await open(card, 'March 2026');
+    await card.pressDate(19);
+    expect([card.day(), back(card)]).toEqual(['2026-03-19', 'Month']);
+    await card.key('Escape');
+    expect([card.day(), ...shows(card)]).toEqual([null, 'Month', 'March 2026', 'Year']);
+    await card.key('Escape');
+    expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
+  });
+
+  it('stays where Month is picked, goes back by Year, and ends at any other view', async () => {
+    const card = await cardWithDays({ ...PICKED, view: 'year' });
+    await open(card, 'June 2026');
+    await pick(card, 'Month');
+    expect(shows(card)).toEqual(['Month', 'June 2026', 'Year']);
+    await pick(card, 'Year');
+    expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
+    await open(card, 'June 2026');
+    await pick(card, 'Agenda');
+    expect(shows(card)).toEqual(['Agenda', 'June 2026', undefined]);
+    // Month is a view like any other from here, with nothing to go back to.
+    await pick(card, 'Month');
+    expect(shows(card)).toEqual(['Month', 'June 2026', undefined]);
+  });
+
+  it.each([
+    ['a reset', (card: Card) => card.element._resetToConfiguration()],
+    ['another title', (card: Card) => card.element.setConfig({ ...card.config, title: 'Home' })],
+    ['editing', (card: Card) => void (card.element.editMode = true)],
+    [
+      'the return to the start',
+      (card: Card) => card.element._returnToStart(new Set(['view']), false),
+    ],
+  ])('ends with %s, on the year', async (_name, end) => {
+    const card = await cardWithDays(YEAR);
+    await open(card, 'June 2026');
+    end(card);
+    await card.settle();
+    expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
+    card.element.editMode = false;
+    await card.settle();
+    expect(card.marked()).toBe('Year');
+  });
+});
+
+describe('a month opened out of Year and the browser’s Back', () => {
+  let history: FakeHistory;
+  const step = async (card: Card, steps: number) => {
+    history.go(steps);
+    await vi.advanceTimersByTimeAsync(20);
+    await card.settle();
+  };
+  beforeEach(() => {
+    history = fakeHistory();
+  });
+  afterEach(() => expect(history.trapped).toBe(0));
+
+  it('closes one after the other, and opens them again on Forward', async () => {
+    const card = await cardWithDays(YEAR);
+    const { index } = history;
+    await open(card, 'March 2026');
+    await card.pressDate(19);
+    expect(history.index).toBe(index + 2);
+    await step(card, -1);
+    expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Month', 'Year']);
+    await step(card, -1);
+    expect([card.marked(), back(card)]).toEqual(['Year', undefined]);
+    await step(card, 1);
+    expect(shows(card)).toEqual(['Month', 'March 2026', 'Year']);
+    await step(card, 1);
+    expect([card.day(), back(card)]).toEqual(['2026-03-19', 'Month']);
+    await step(card, -2);
+    expect([card.day(), card.marked(), back(card)]).toEqual([null, 'Year', undefined]);
+  });
+
+  it.each([
+    ['its way back', (card: Card) => card.click('.day-way-back')],
+    ['Escape', (card: Card) => card.key('Escape')],
+    ['another view', (card: Card) => pick(card, 'Agenda')],
+    ['editing', async (card: Card) => void (card.element.editMode = true)],
+  ])('leaves no entry behind by %s', async (_name, leave) => {
+    const card = await cardWithDays(YEAR);
+    const { index } = history;
+    await open(card, 'June 2026');
+    expect(history.index).toBe(index + 1);
+    await leave(card);
+    await card.settle();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(history.index).toBe(index);
+  });
+});

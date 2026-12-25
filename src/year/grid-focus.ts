@@ -92,7 +92,7 @@ export class GridFocus {
       this._day = to;
       this._pending = true;
     } else if ('name' in move) {
-      this._names.find((each) => isMonth(each, move.name))?.focus();
+      this.name(move.name)?.focus();
     } else {
       this.cell(move.to)?.focus();
     }
@@ -137,6 +137,16 @@ export class GridFocus {
   cell(day: Date): HTMLElement | undefined {
     const start = midnight(day);
     return this._cells.find((each) => monthCellOn(each) === start);
+  }
+
+  /**
+   * The name of the month a day is in, where the year drawn holds it.
+   *
+   * @param day - Any moment of the month
+   * @returns The name, or undefined
+   */
+  name(day: Date): HTMLElement | undefined {
+    return this._names.find((each) => isMonth(each, day));
   }
 
   private get _cells(): HTMLElement[] {

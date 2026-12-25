@@ -793,7 +793,7 @@ describe('over an opened day', () => {
     expect([back(card), button(card)]).toEqual(['Month', null]);
   });
 
-  it('names the way back as the switcher does, or by Grid’s days', async () => {
+  it('names the way back as the switcher does, Grid too', async () => {
     const card = await mount(config({ view: 'column' }));
     await openDay(card);
     expect(back(card)).toBe('Agenda');
@@ -802,7 +802,7 @@ describe('over an opened day', () => {
     expect([back(card), card.effectiveView]).toEqual([undefined, 'column']);
     await press(card, '.view-switcher-segment[data-view="time_grid"]');
     await openDay(card);
-    expect(back(card)).toBe('7 Days');
+    expect(back(card)).toBe('Grid');
     await press(card, '.view-switcher-segment[data-view="month"]');
     expect([back(card), card.effectiveView]).toEqual([undefined, 'month']);
   });
