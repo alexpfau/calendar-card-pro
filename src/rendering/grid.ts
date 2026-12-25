@@ -2571,29 +2571,37 @@ export function renderGridGroupedEvents(
     >
       ${item}${more}
     </div>`;
+  const ends = [
+    ...lastRows.map(({ item, column, count, hidden }) => {
+      const day = across ? gridDays[0] : gridDays[column];
+      const { columnIndex, span } = item!.placement;
+      const more = drawMore(day, column, last, count, count - hidden.length, hidden.length, true);
+      const banner = drawBanner(item!, last);
+      return {
+        day,
+        column,
+        end: endRow(columnIndex, span, last, banner, count > 0 ? more : nothing),
+      };
+    }),
+    ...mores.map(({ day, column, row, count, todos: own, item }) => {
+      const more = drawMore(day, column, row, count, own, count - own, item !== undefined);
+      return {
+        day,
+        column,
+        end: endRow(column, 1, row, item ?? nothing, count > 0 ? more : nothing),
+      };
+    }),
+    // In the order they are read, which none leaves as its column comes to hold to-dos alone: one that
+    // moved would lose focus.
+  ].sort((a, b) => a.column - b.column);
   const bandParts = withTodoPart(
-    [
-      ...banners.map((banner) => drawBanner(banner, banner.row)),
-      ...lastRows.map(({ item, column, count, hidden }) => {
-        const day = across ? gridDays[0] : gridDays[column];
-        const { columnIndex, span } = item!.placement;
-        const more = drawMore(day, column, last, count, count - hidden.length, hidden.length, true);
-        return endRow(columnIndex, span, last, drawBanner(item!, last), count > 0 ? more : nothing);
-      }),
-      ...mores.map(({ day, column, row, count, todos: own, item }) => {
-        const more = drawMore(day, column, row, count, own, count - own, item !== undefined);
-        return endRow(column, 1, row, item ?? nothing, count > 0 ? more : nothing);
-      }),
-    ],
+    [...banners.map((banner) => drawBanner(banner, banner.row)), ...ends.map(({ end }) => end)],
     todos?.band,
   );
   // One that stays keeps its element, however many banners come before it, and the panel it opened.
   const bandKeys = [
     ...banners.map((_banner, index) => String(index)),
-    ...[
-      ...lastRows.map(({ column }) => ({ column, day: gridDays[across ? 0 : column] })),
-      ...mores,
-    ].map(
+    ...ends.map(
       ({ day, column }) =>
         `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
     ),

@@ -2680,6 +2680,10 @@ class CalendarCardPro extends LitElement {
     config: () => this.config,
     focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusedInCard: () => this._focusedInCard(),
+    focusLost: () => {
+      const { activeElement, body } = this.ownerDocument;
+      return !activeElement || activeElement === body;
+    },
     followed: () => this._syncClockTimer(),
     heightGiven: () =>
       this._day.dayIsOpen ||

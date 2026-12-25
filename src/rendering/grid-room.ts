@@ -26,6 +26,9 @@ const LEAD_MINUTES = { now: 60, event: 15 } as const;
 /** The share of the hours in view that lead may take, where an hour is tall or the card low. */
 const LEAD_SHARE = 1 / 3;
 
+/** What of the hour the hours open for has to be in view, a line of text. */
+const LINE = 24;
+
 /** What someone scrolls the hours with. */
 const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
 
@@ -56,6 +59,8 @@ export interface GridRoomHost {
   /** Focuses the card itself, where nothing in it is left to focus. */
   focusCard(): void;
   focusedInCard(): Element | null;
+  /** Whether focus fell to the page, as it does from an element that leaves it or moves. */
+  focusLost(): boolean;
   /** Whether the events area has a height its content doesn't decide. */
   heightGiven(): boolean;
   /** Whether what is drawn has to stay, as a press may draw or move an event. */
@@ -96,6 +101,9 @@ export class GridRoom {
 
   /** When someone last had a hand on the hours. */
   private _handledAt = -Infinity;
+
+  /** What had the keyboard's focus in view, until a hand scrolls past it. */
+  private _inView: Element | null = null;
 
   /** Whether the hours go on with the time, which takes a redraw each minute. */
   followsNow = false;
@@ -142,7 +150,11 @@ export class GridRoom {
   keepMoreFocus(): void {
     const more = this._more;
     this._more = null;
-    if (!more || more.button.isConnected || this._host.focusedInCard()) return;
+    if (!more || this._host.focusedInCard()) return;
+    if (more.button.isConnected) {
+      if (this._host.focusLost()) (more.button as HTMLElement).focus({ preventScroll: true });
+      return;
+    }
     const root = this._host.renderRoot();
     const left = [...(root?.querySelectorAll<HTMLElement>('.grid-more') ?? [])];
     const next =
@@ -168,7 +180,6 @@ export class GridRoom {
   /** Lets go of it all, where Grid is no longer what the card draws. */
   rest(): void {
     this.release();
-    this.placeAgain();
   }
 
   /** Lets go of the page, and keeps the hour someone scrolled to: the card may come back to it. */
@@ -272,14 +283,25 @@ export class GridRoom {
   private readonly _scrolled = (): void => {
     const seen = this._seen;
     if (!seen?.area.isConnected || !this._place) return;
-    const top = seen.area.scrollTop;
+    const { area } = seen;
+    const top = area.scrollTop;
+    const most = area.scrollHeight - area.clientHeight;
     const theirs = performance.now() - this._handledAt < HAND_MS;
     if (Math.abs(top - seen.top) <= 1 || !(theirs || this._host.showsPick())) return;
+    // Cut short by an area that has less to scroll, whatever a hand did just before.
+    if (seen.top > most && top >= most - 1) return;
     if (theirs) this._handled();
     seen.top = top;
     // At the very top it is what stands over the hours that is read.
     this._place.minute = top > 0 ? minuteAtTop(seen) : -Infinity;
     this._follow(false);
+    if (this._focusOut()?.out !== 0) this._inView = null;
+  };
+
+  /** Focus that comes to something out of view, as from a panel that closes, brings it into view. */
+  private readonly _focused = (event: Event): void => {
+    this._inView = event.target as Element;
+    this._keepFocusInView();
   };
 
   /** Hears the hands on the events area. */
@@ -288,10 +310,12 @@ export class GridRoom {
     if (was === area) return;
     for (const type of HANDS) was?.removeEventListener(type, this._handled);
     was?.removeEventListener('scroll', this._scrolled);
+    was?.removeEventListener('focusin', this._focused);
     was?.style.removeProperty('overflow-anchor');
     this._heard = area;
     for (const type of HANDS) area?.addEventListener(type, this._handled, { passive: true });
     area?.addEventListener('scroll', this._scrolled, { passive: true });
+    area?.addEventListener('focusin', this._focused);
     // What is put in place here would be moved again by the browser, which keeps still what the rows
     // pinned over the hours cover.
     area?.style.setProperty('overflow-anchor', 'none');
@@ -333,13 +357,15 @@ export class GridRoom {
     const most = area.scrollHeight - clientHeight;
     this._hear(most > 0 ? area : null);
     const [body] = bodies;
-    const box = area.getBoundingClientRect();
     const scale = drawnScale(area);
     const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
     const was = area.scrollTop;
     const seen: HoursSeen = {
       area,
-      from: (body.getBoundingClientRect().top - box.top) / scale - area.clientTop + was,
+      from:
+        (body.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale -
+        area.clientTop +
+        was,
       perMinute,
       startMin: slot.startMin,
       top: was,
@@ -351,11 +377,14 @@ export class GridRoom {
         ? this._opening(body, seen, day, pinned, clientHeight)
         : seen.from + (minute - slot.startMin) * perMinute;
     const top = Math.max(0, Math.min(most, wanted));
-    if (Math.abs(top - was) > 1 && !(same && this._hidesFocus(top - was, box, pinned * scale))) {
+    const shown = this._focusOut();
+    if (Math.abs(top - was) > 1 && !(same && shown?.out === 0 && shown.outAfter(top - was))) {
       area.scrollTop = top;
       seen.top = area.scrollTop;
     }
     this._seen = seen;
+    if (same) this._keepFocusInView();
+    if (this._focusOut()?.out === 0) this._inView = this._host.focusedInCard();
     this._follow(this._place!.minute === null && most > 0 && Zone.sameDay(day, new Date()));
   }
 
@@ -381,23 +410,43 @@ export class GridRoom {
       (today ? LEAD_MINUTES.now : LEAD_MINUTES.event) * seen.perMinute,
       (height - pinned) * LEAD_SHARE,
     );
-    // From the first hour on, what stands over the hours is in view as well.
-    return at > lead && Number.isFinite(at) ? seen.from - pinned + at - lead - LEAD_ROOM : 0;
+    // From the first hour on, what stands over the hours is in view as well, where it leaves room.
+    if (!Number.isFinite(at) || at < 0 || (at <= lead && seen.from + at + LINE <= height)) return 0;
+    return seen.from - pinned + at - lead - LEAD_ROOM;
   }
 
   /**
-   * Whether a scroll would take what has keyboard focus out of view, which the browser brought there.
+   * How far what has the keyboard's focus is out of view, under the rows pinned over the hours or past
+   * the area's end: negative above, positive below, 0 in view.
    *
-   * @param by - How far, in the area's pixels
-   * @param box - The area's box
-   * @param pinned - What is pinned at its top, as drawn
+   * @returns That, and whether it would be after a scroll; null where the hours hold no such focus
    */
-  private _hidesFocus(by: number, box: DOMRect, pinned: number): boolean {
+  private _focusOut(): { out: number; outAfter(by: number): boolean } | null {
+    const area = this._area;
     const focus = this._host.focusedInCard();
-    if (!focus?.matches(':focus-visible') || !this._area?.contains(focus)) return false;
-    if (focus.closest('[data-pinned]')) return false;
-    const { top, bottom } = focus.getBoundingClientRect();
-    const shows = (moved: number) => bottom - moved > box.top + pinned && top - moved < box.bottom;
-    return shows(0) && !shows(by * drawnScale(this._area));
+    if (!area || !focus?.matches(':focus-visible') || !area.contains(focus)) return null;
+    if (focus.closest('[data-pinned]')) return { out: 0, outAfter: () => false };
+    const scale = drawnScale(area);
+    const from = area.getBoundingClientRect().top;
+    const box = focus.getBoundingClientRect();
+    const start = (box.top - from) / scale;
+    const end = (box.bottom - from) / scale;
+    const pinned = computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY));
+    // Half a line of it says which one it is.
+    const part = Math.min(LINE, end - start) / 2;
+    const out = (by: number): number => {
+      if (end - by < pinned + part) return start - by - pinned;
+      return start - by > area.clientHeight - part ? end - by - area.clientHeight : 0;
+    };
+    return { out: out(0), outAfter: (by) => out(by) !== 0 };
+  }
+
+  /** Brings what has the keyboard's focus back where something else than a hand took it from view. */
+  private _keepFocusInView(): void {
+    const seen = this._seen;
+    const shown = this._focusOut();
+    if (!seen || !shown?.out || this._inView !== this._host.focusedInCard()) return;
+    seen.area.scrollTop += shown.out + Math.sign(shown.out) * LEAD_ROOM;
+    seen.top = seen.area.scrollTop;
   }
 }
