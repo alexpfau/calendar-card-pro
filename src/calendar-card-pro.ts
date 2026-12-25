@@ -47,6 +47,7 @@ import * as Back from './interaction/back';
 import * as CalendarChanges from './interaction/calendar-changes';
 import * as Writes from './interaction/calendar-writes';
 import * as DayActions from './interaction/day-actions';
+import { type HistoryDay, dayHistory } from './interaction/day-history';
 import { type DayPress, type DayPresses, dayPresses } from './interaction/day-press';
 import * as EventActions from './interaction/event-actions';
 import * as EventDetails from './interaction/event-details';
@@ -2063,6 +2064,7 @@ class CalendarCardPro extends LitElement {
         }),
       layoutName: () => this._modes.layoutName,
       layoutView: () => this._layoutView,
+      inFullSize: () => this.overlayFrame !== undefined,
       monthHolds: (day) => this._month.monthHolds(day),
       queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
       cardDayKey: (now) => this._dayKey(now),
@@ -2886,6 +2888,12 @@ class CalendarCardPro extends LitElement {
     if (this.overlayFrame) {
       Logger.debug('Going back closes the overlay');
       this.overlayFrame.close();
+      return;
+    }
+
+    const stepped = dayHistory.leaving();
+    if (stepped) {
+      void stepped.then(() => this._goBack(action));
       return;
     }
 
@@ -9767,6 +9775,11 @@ class CalendarCardPro extends LitElement {
     return true;
   }
 
+  /** The card's opened day, to the browser's history, for the full-size dialog it is in. */
+  public get dayInHistory(): HistoryDay {
+    return this._day.inHistory;
+  }
+
   /**
    * Goes back from the opened day, for the full-size dialog, which hears Escape on its frame.
    *
@@ -13814,6 +13827,9 @@ const element = customElements.get('calendar-card-pro-dev');
 if (element) {
   (element as CalendarCardConstructor).getStubConfig = Config.getStubConfig;
 }
+
+// Entries of days opened before a reload may lie behind this page, on any view.
+dayHistory.resume();
 
 window.customCards = window.customCards || [];
 window.customCards.push({
