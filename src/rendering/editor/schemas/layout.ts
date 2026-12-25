@@ -371,7 +371,7 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     ViewConfig.resolveMonthOption(ctx.config, 'start'),
     drawsLanes(ctx),
     // The shared page is built as List's, and has no block to store them in.
-    view === 'list' && ctx.workspace !== 'shared'
+    ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared'
       ? (columnsLimit(ctx.config.list?.columns) ?? 1) > 1
       : undefined,
   );

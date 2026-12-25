@@ -1,6 +1,7 @@
 /**
  * What a device's picks make of a configuration: the mode each layout is drawn in, how many days or
- * weeks of it, and Grid's lanes. The author's configuration stays as it is; what comes out reads as
+ * weeks of it, and Grid's lanes. List's columns are the one pick kept here and applied where they are
+ * measured (`list-columns-controller.ts`), so that the place read stays. The author's configuration stays as it is; what comes out reads as
  * if the author had written the picks, so nothing that draws, pages or loads learns of them.
  *
  * Three things a configuration can't say go along in `_shown`, which nobody writes:
@@ -14,7 +15,7 @@
 import { LAYOUTS, viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
 import { type Raw, kindOf, readStarts } from './resolve';
-import { toRuntime } from './runtime';
+import { placeOf, toRuntime } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import { resolveToolbar } from '../config';
@@ -29,6 +30,8 @@ export interface Picks {
   readonly counts?: Readonly<Partial<Record<PickableMode, number>>>;
   /** Grid's lanes, on or off, in both of its modes. */
   readonly lanes?: boolean;
+  /** List's days in columns, on or off. */
+  readonly columns?: boolean;
 }
 
 /** No pick at all. */
@@ -38,8 +41,9 @@ export const NO_PICKS: Picks = {};
 export const MOST_DAYS = 31;
 
 /** Whether nothing is picked. */
-export const picksNothing = ({ modes, counts, lanes }: Picks): boolean =>
+export const picksNothing = ({ modes, counts, lanes, columns }: Picks): boolean =>
   lanes === undefined &&
+  columns === undefined &&
   Object.keys(modes ?? {}).length === 0 &&
   Object.keys(counts ?? {}).length === 0;
 
@@ -68,6 +72,7 @@ export function readPicks(value: unknown): Picks | undefined {
     ...(modes.length > 0 && { modes: Object.fromEntries(modes) }),
     ...(counts.length > 0 && { counts: Object.fromEntries(counts) }),
     ...(typeof value.lanes === 'boolean' && { lanes: value.lanes }),
+    ...(typeof value.columns === 'boolean' && { columns: value.columns }),
   };
   return picksNothing(picks) ? undefined : picks;
 }
@@ -96,10 +101,11 @@ function patched<T>(
  * @returns What to store
  */
 export function patchPicks(kept: Picks, was: Picks, now: Picks): Picks {
-  const { lanes } = patched<boolean | undefined>(
-    { lanes: kept.lanes },
-    { lanes: was.lanes },
-    { lanes: now.lanes },
+  const switches = ({ lanes, columns }: Picks) => ({ lanes, columns });
+  const { lanes, columns } = patched<boolean | undefined>(
+    switches(kept),
+    switches(was),
+    switches(now),
   );
   const modes = patched(kept.modes, was.modes, now.modes);
   const counts = patched(kept.counts, was.counts, now.counts);
@@ -107,6 +113,7 @@ export function patchPicks(kept: Picks, was: Picks, now: Picks): Picks {
     ...(Object.keys(modes).length > 0 && { modes }),
     ...(Object.keys(counts).length > 0 && { counts }),
     ...(lanes !== undefined && { lanes }),
+    ...(columns !== undefined && { columns }),
   };
 }
 
@@ -151,14 +158,17 @@ const withDays = (card: Types.Config, key: 'column' | 'time_grid', days: number)
   [key]: { ...card[key], days_to_show: days },
 });
 
-/** The modes a card can be brought into: every one offered with a menu, else those it opens in. */
+/**
+ * The modes a card can be brought into: every one offered where it has the mode button, else the one
+ * each of its layouts opens in.
+ */
 export function reachableModes(card: Types.Config, config: Raw): PickableMode[] {
-  const { show, viewSwitcher } = resolveToolbar(card);
+  const { show, viewSwitcher, modeButton } = resolveToolbar(card);
   const { under, offered } = readStarts(config, kindOf(config));
   const layouts = show && viewSwitcher ? offered : [under];
   return layouts.flatMap((layout) => {
     if (layout === 'todos') return [];
-    if (show) return offeredModes(config, layout);
+    if (show && modeButton) return offeredModes(config, layout);
     return openingMode(config, layout) ?? [];
   });
 }
@@ -196,10 +206,20 @@ export function shownConfig({
   const grid = modeIn(config, 'time_grid', picks);
   // A pick waits there for a wider card. A card set to Weeks keeps its weeks, over the day's list.
   const month = narrowMonth ? openingMode(config, 'month') : modeIn(config, 'month', picks);
+  const agenda = modeIn(config, 'agenda', picks);
 
   let drawn = withLanes(config, picks.lanes);
   if (grid !== undefined && grid !== openingMode(config, 'time_grid')) {
     drawn = withLayout(drawn, 'time_grid', { mode: grid });
+  }
+  // The list draws two of Agenda's modes, and its block says which. Day Cards leave it as it is, for
+  // where they have no room.
+  if (
+    agenda !== undefined &&
+    viewOf({ layout: 'agenda', mode: agenda }) === 'list' &&
+    agenda !== placeOf(config, 'list').mode
+  ) {
+    drawn = withLayout(drawn, 'agenda', { mode: agenda });
   }
   if (month !== undefined && month !== openingMode(config, 'month')) {
     drawn = withLayout(drawn, 'month', { mode: month });
@@ -245,8 +265,12 @@ export function shownConfig({
     const card_ = each === config ? card : withBlocks(card, each);
     const days = modes.has('days') ? withLayout(each, 'time_grid', { mode: 'days' }) : each;
     const counted = days === each ? card_ : withBlocks(card, days);
+    // The list's days in each of the two modes it draws, since its block holds one of them.
+    const listed = (['list', 'summary'] as const)
+      .filter((mode) => modes.has(mode) && mode !== placeOf(each, 'list').mode)
+      .map((mode) => daysOf(withBlocks(card, withLayout(each, 'agenda', { mode })), 'list'));
     return {
-      days: ViewConfig.loadedDaysToShow({ ...counted, _shown: { reach } }),
+      days: Math.max(ViewConfig.loadedDaysToShow({ ...counted, _shown: { reach } }), ...listed),
       weeks: ViewConfig.resolveMonthOption(
         withBlocks(card, withLayout(each, 'month', { mode: 'weeks' })),
         'weeks',

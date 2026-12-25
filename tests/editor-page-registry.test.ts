@@ -238,6 +238,7 @@ const APPROVED_MAP: ReadonlyArray<
       'card:toolbar.todos T',
       'card:toolbar.add_event T',
       'card:toolbar.view_switcher T',
+      'card:toolbar.mode_button T',
       'card:toolbar.legend T',
       'card:toolbar.reset T',
       'card:toolbar.refresh T',
@@ -715,6 +716,7 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:overlay.toolbar.todos T',
       'actions:overlay.toolbar.add_event T',
       'actions:overlay.toolbar.view_switcher T',
+      'actions:overlay.toolbar.mode_button T',
       'actions:overlay.toolbar.legend T',
       'actions:overlay.toolbar.reset T',
       'actions:overlay.toolbar.refresh T',
@@ -861,9 +863,11 @@ describe('the page registry places every built field exactly once', () => {
     // Then Show Avatar on a calendar and on a list, and a list's Text Scale (backlog item 821).
     // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
     // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
-    // Then Full Size's Size (backlog item 891), and the List Switcher (904).
-    expect(BUILT.size).toBe(312);
-    expect(PLACED).toHaveLength(312);
+    // Then Full Size's Size (backlog item 891), and the List Switcher (904),
+    // then Mode Button, on both toolbars, and List's columns with
+    // the height a narrower card takes (item 768).
+    expect(BUILT.size).toBe(314);
+    expect(PLACED).toHaveLength(314);
   });
 
   it('has no field built but unplaced', () => {
@@ -1321,6 +1325,7 @@ describe('the registry heads what the builders used to', () => {
       'card:toolbar.todos',
       'card:toolbar.add_event',
       'card:toolbar.view_switcher',
+      'card:toolbar.mode_button',
       'card:toolbar.legend',
       'card:toolbar.reset',
       'card:toolbar.refresh',

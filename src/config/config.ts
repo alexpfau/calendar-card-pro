@@ -258,6 +258,7 @@ export const DEFAULT_CONFIG: Types.Config = {
     add_event: true,
     view_switcher: true,
     view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+    mode_button: 'auto',
     reset: false,
     refresh: true,
     search: true,
@@ -499,6 +500,8 @@ export interface ResolvedToolbar {
    * default. The switcher offers these and the card's own `view` (`switcherOffers`).
    */
   switcherViews: ReadonlyArray<Types.EffectiveView>;
+  /** Whether viewers get the mode button: with the view switcher under `auto` (`mode_button`). */
+  modeButton: boolean;
   reset: boolean;
   refresh: boolean;
   search: boolean;
@@ -546,7 +549,7 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
   const read = (
     key: Exclude<
       keyof Types.ToolbarConfig,
-      'legend' | 'size' | 'buttons' | 'view_switcher_layouts'
+      'legend' | 'size' | 'buttons' | 'view_switcher_layouts' | 'mode_button'
     >,
   ): boolean =>
     typeof block[key] === 'boolean' ? (block[key] as boolean) : (defaults[key] as boolean);
@@ -561,12 +564,15 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
     ? (block.size as Types.ToolbarSize)
     : defaults.size;
 
+  const viewSwitcher = read('view_switcher');
+
   return {
     show: read('show'),
     navigation: read('navigation'),
     addEvent: read('add_event'),
-    viewSwitcher: read('view_switcher'),
+    viewSwitcher,
     switcherViews,
+    modeButton: typeof block.mode_button === 'boolean' ? block.mode_button : viewSwitcher,
     reset: read('reset'),
     refresh: read('refresh'),
     search: read('search'),
@@ -647,7 +653,7 @@ export function switcherEntries(
 
 /**
  * Whether the configuration asks for a toolbar that holds a control: `show` on, with any control
- * on, a switcher that offers two layouts, or a button of its own. Search is not counted: the card
+ * on, a switcher that offers two layouts, the mode button, or a button of its own. Search is not counted: the card
  * draws it only beside the date navigation, which it opens a match's day with, so it never makes
  * a toolbar of its own. The month's default height makes room for the toolbar where this holds
  * (`Sections.cardGridOptions`, `MonthRender.monthCardStyle`).
@@ -671,6 +677,7 @@ export function asksForToolbar(config: Readonly<Types.Config>): boolean {
     toolbar.reset ||
     toolbar.refresh ||
     toolbar.overlay ||
+    toolbar.modeButton ||
     (toolbar.todos && todos.kind === 'mixed') ||
     toolbar.legend !== false ||
     toolbar.buttons.length > 0 ||

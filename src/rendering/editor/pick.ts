@@ -100,6 +100,11 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
       field: 'card:toolbar.view_switcher_layouts',
     },
   ],
+  // The mode button beside the date, and its menu, open the control that turns them on.
+  [
+    '.mode-button, .mode-menu',
+    { page: 'card_header', heading: 'heading_toolbar', field: 'card:toolbar.mode_button' },
+  ],
   // The filter's menu button, its menu and its row of chips open the Calendar Filter chip, under
   // which its form is chosen; a profile's chip or row opens that profile, above.
   [

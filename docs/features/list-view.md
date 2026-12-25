@@ -60,6 +60,11 @@ agenda:
 In the visual editor it is **Columns Side by Side**, on List's Size & Spacing. Cards you add from Home
 Assistant's card picker, or set up with Quick Setup, start with `auto`.
 
+Viewers can turn the columns on and off for their own device, with the switch **List in Columns** in
+[the mode menu](/features/header-toolbar#choosing-how-a-layout-is-drawn). It is there on a card
+without the line too, where it draws `auto`, and never draws more columns than you allow. A written
+`columns: 1` takes the switch away.
+
 - **While every day fits, each column starts with a new day**, and the days are spread so that the
   card is as low as it can be.
 - **A day too long for its column goes on at the top of the next**, under its date again, in gray

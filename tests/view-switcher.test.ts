@@ -873,7 +873,8 @@ describe('narrow cards', () => {
     await press(card, 'column');
     await measure(card, NARROW);
     expect(drawnView(card)).toBe('list');
-    expect(card.shadowRoot!.querySelector('.mode-button')).toBeNull();
+    const modes = [...card.shadowRoot!.querySelectorAll<HTMLElement>('[data-mode]')];
+    expect(modes.map((row) => row.dataset.mode)).toEqual(['list', 'summary']);
     await measure(card, WIDE);
     expect(drawnView(card)).toBe('column');
   });
@@ -1627,6 +1628,7 @@ describe('the resolved toolbar the card reads', () => {
       navigation: false,
       addEvent: false,
       viewSwitcher: true,
+      modeButton: true,
       switcherViews: ['list', 'column', 'grid', 'month'],
       reset: false,
       refresh: false,
@@ -1644,6 +1646,7 @@ describe('the resolved toolbar the card reads', () => {
       navigation: true,
       addEvent: true,
       viewSwitcher: true,
+      modeButton: true,
       switcherViews: ['list', 'column', 'grid', 'month'],
       reset: false,
       refresh: true,

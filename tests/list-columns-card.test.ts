@@ -225,6 +225,15 @@ async function redraw(card: CardUnderTest): Promise<void> {
   await settle(card);
 }
 
+/** Two people side by side. */
+const LANES = {
+  lanes: true,
+  profiles: [
+    { name: 'Anna', calendars: ['calendar.anna'] },
+    { name: 'Ben', calendars: ['calendar.ben'] },
+  ],
+};
+
 const CONFIG = {
   type: 'custom:calendar-card-pro-dev',
   config_version: 8,
@@ -239,6 +248,11 @@ async function mount(
   more: object = {},
 ): Promise<CardUnderTest> {
   localStorage.clear();
+  return mountAgain(list, more);
+}
+
+/** Mounts a card on a device that keeps what was chosen before. */
+async function mountAgain(list: unknown, more: object = {}): Promise<CardUnderTest> {
   EventUtils.clearPageStore();
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({
@@ -384,6 +398,70 @@ describe('a card without the line', () => {
   });
 
   it('is every card so far', () => expect(DEFAULT_CONFIG.list).toBeUndefined());
+
+  describe('the menu’s switch', () => {
+    const openMenu = async (card: CardUnderTest) => {
+      card.fitToWidth(size.width);
+      await settle(card);
+      $(card, '.mode-button[aria-haspopup]')?.click();
+      await settle(card);
+      return $(card, '.mode-switch');
+    };
+    const flip = async (card: CardUnderTest) => {
+      $(card, '.mode-switch')!.click();
+      await settle(card);
+      return $(card, '.mode-switch')!.getAttribute('aria-checked');
+    };
+    const beside = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
+
+    beforeEach(() => {
+      localStorage.clear();
+      june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    });
+
+    it('draws auto on a card without the line, which has made nothing for it until then', async () => {
+      const card = await mount({});
+      expect((await openMenu(card))?.getAttribute('aria-checked')).toBe('false');
+      expect($(card, '.mode-switch .custom-menu-label')!.textContent).toBe('List in Columns');
+      expect(controller(card)).toBeUndefined();
+      expect(await flip(card)).toBe('true');
+      expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
+      // Kept on this device, and off again as the card has it.
+      const again = await mountAgain({});
+      again.fitToWidth(size.width);
+      await settle(again);
+      expect(beside(again)).toBe(true);
+      expect(await flip(card)).toBe('false');
+      expect(beside(card)).toBe(false);
+      expect(beside(await mountAgain({}))).toBe(false);
+    });
+
+    it('turns the author’s columns off, and never draws more than they allow', async () => {
+      size.width = 1200;
+      const card = await mount({ columns: 2 });
+      expect((await openMenu(card))?.getAttribute('aria-checked')).toBe('true');
+      const both = columns(card);
+      expect(await flip(card)).toBe('false');
+      expect(beside(card)).toBe(false);
+      expect(await flip(card)).toBe('true');
+      expect(columns(card)).toEqual(both);
+      // What the line says is no pick.
+      expect(
+        localStorage.length === 0 || !/columns/.test(JSON.stringify({ ...localStorage })),
+      ).toBe(true);
+    });
+
+    it.each([
+      ['a card too narrow for two', {}, {}, { width: 560 }],
+      ['a card too low for them', {}, {}, { height: 300 }],
+      ['one column asked for', { columns: 1 }, {}, {}],
+      ['lanes', {}, LANES, {}],
+    ])('is not there with %s', async (_name, list, more, sized) => {
+      Object.assign(size, sized);
+      const low = 'height' in sized && { card_height: '300px' };
+      expect(await openMenu(await mount(list, { ...more, ...low }))).toBeNull();
+    });
+  });
 
   it.each([
     ['another layout', { view: 'month' }],
@@ -1427,6 +1505,32 @@ describe('from columns to one and back', () => {
     expect(area(card).scrollLeft).toBe(2 * STEP);
     expect(down(card, '19-0')).toBe(100);
     expect(size.scrolled).toBe(0);
+  });
+
+  it('keeps it as well where a viewer turns the columns off and on', async () => {
+    const down = screen();
+    june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+    const card = await mount({});
+    card.fitToWidth(size.width);
+    await settle(card);
+    $(card, '.mode-button[aria-haspopup]')!.click();
+    await settle(card);
+    const flip = async () => {
+      $(card, '.mode-switch')!.click();
+      await settle(card);
+    };
+    await flip();
+    await press(card, 'End');
+    // Three fit, so the second day is the first in view.
+    const { scrollLeft } = area(card);
+    expect(scrollLeft).toBeGreaterThan(0);
+    expect(down(card, '18-0')).toBe(100);
+    await flip();
+    expect(beside(card)).toBe(false);
+    expect(down(card, '18-0')).toBe(100);
+    expect(size.scrolled).toBe(9 * 50);
+    await flip();
+    expect(area(card).scrollLeft).toBe(scrollLeft);
   });
 
   it('stands where it was in another width, wherever the browser snapped to', async () => {

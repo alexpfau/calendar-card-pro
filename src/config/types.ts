@@ -1502,6 +1502,11 @@ export interface ToolbarConfig {
    */
   view_switcher_layouts?: EffectiveView[];
   /**
+   * The mode button beside the date, whose menu holds how a layout is drawn, its days or weeks and
+   * Grid's lanes: `auto`, with the view switcher and never without it, or on or off by itself.
+   */
+  mode_button?: boolean | 'auto';
+  /**
    * A button that brings the card back to its configuration on this device: the days it opens
    * with, `view`, every calendar shown and a compact card collapsed. At the end of the action
    * row; hidden while there is nothing to undo, keeping its room.
@@ -2173,6 +2178,11 @@ export interface CalendarEventData {
    * title instead.
    */
   _privateTitle?: boolean;
+  /**
+   * Set on a row whose event carries a birth or anniversary year the card may say
+   * (`utils/event-age.ts`), by `groupEventsByDay`. Agenda's Summary tells a birthday by it.
+   */
+  _yearKnown?: boolean;
 }
 
 /**
@@ -2771,6 +2781,7 @@ export interface Translations {
    * The modes a layout is drawn in, on the button beside the date and in its menu
    * (`config/v8/modes.ts`), where a phone's heading row has room for a short word alone.
    */
+  modeSummary: string;
   modeDayCards: string;
   modeDay: string;
   /** Grid's mode for more than one day, said before the number: "Several Days, 5 Days". */
@@ -2788,6 +2799,7 @@ export interface Translations {
   modeDayList: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
+  lineSummary: string;
   lineDayCards: string;
   lineDay: string;
   lineDays: string;
@@ -2798,6 +2810,8 @@ export interface Translations {
   lineDayList: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
+  /** The menu's switch for List's days in columns. */
+  listColumns: string;
   /** Before the number of days in the menu, and the button that goes back to the author's. */
   days: string;
   auto: string;

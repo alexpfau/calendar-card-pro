@@ -86,7 +86,11 @@ import { LanesController, type LanesHost, shownLaneLists } from './rendering/lan
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
-import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
+import {
+  ListColumnsController,
+  type ListColumnsHost,
+  columnsWouldFit,
+} from './rendering/list-columns-controller';
 import * as Menu from './rendering/menu';
 import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
@@ -1908,6 +1912,7 @@ class CalendarCardPro extends LitElement {
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
       drawsSidebar: () => this._drawsSidebar,
+      drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
       effectiveLanguage: () => this.effectiveLanguage,
@@ -1959,7 +1964,8 @@ class CalendarCardPro extends LitElement {
       columnsToDay: (day) => this._listColumns?.toDay(day),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
-      listColumnsChoice: () => undefined,
+      listColumnsChoice: () => this._modes.columnsPicked,
+      listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
@@ -1977,7 +1983,7 @@ class CalendarCardPro extends LitElement {
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
       modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
-      noteView: (view) => this._modes.noteView(view),
+      noteView: (view, mode) => this._modes.noteView(view, mode),
       notifyUser: (message, action) => this._notify(message, action),
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
@@ -2049,6 +2055,7 @@ class CalendarCardPro extends LitElement {
         this._viewChoice = choice;
       },
       settleSearchRing: () => this._settleSearchRing(),
+      settleShown: () => this._modes.settleShown(),
       shadowRoot: () => this.shadowRoot,
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,
@@ -7155,10 +7162,20 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Has List's days run in columns where the configuration drawn asks for them. */
+  /** Has List's days run in columns where the configuration drawn or this viewer asks for them. */
   private _runListColumns(): void {
-    if ((columnsLimit(this.config.list?.columns) ?? 1) <= 1) return;
+    if ((columnsLimit(this.config.list?.columns) ?? 1) <= 1 && !this._modes.columnsPicked) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
+  }
+
+  /** Whether List, as it is or once picked, has room for its days in columns. */
+  private get _listColumnsFit(): boolean {
+    const lanes =
+      this.effectiveView === 'list'
+        ? (this._lanes.listLaneMode ?? 'list') !== 'list'
+        : ViewConfig.asksForLanes(this.config, 'list');
+    if (lanes) return false;
+    return this._listColumns ? this._listColumns.fits : columnsWouldFit(this._viewHost);
   }
 
   /** The declarations a view writes for the card's own height. */
@@ -10485,6 +10502,7 @@ class CalendarCardPro extends LitElement {
     dayAdd: Activation.DayAddButtons | undefined,
     headingMonth: () => Date | undefined,
   ): TemplateResult {
+    this._runListColumns();
     const draw = this._listColumns?.draw(days);
     if (draw) {
       return renderListColumns(draw, {

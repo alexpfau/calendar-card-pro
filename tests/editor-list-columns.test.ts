@@ -7,12 +7,12 @@ import { describe, expect, it } from 'vitest';
 import {
   changeField,
   editLayout,
-  lastPages as lastConfig,
+  lastConfig,
   mountEditor,
   openPageOf,
   valueOf,
 } from './helpers/editor-host';
-import { getEntitySuggestion, getStubConfig } from '../src/config/config';
+import { getEntitySuggestion, pickerStarter } from '../src/config/config';
 import {
   buildQuickSetupConfig,
   initialAnswers,
@@ -30,7 +30,7 @@ const card = (list?: object) => ({
   ...(list && { agenda: { list } }),
 });
 const listOf = (editor: Parameters<typeof lastConfig>[0]) =>
-  (lastConfig(editor).agenda as { list?: Record<string, unknown> } | undefined)?.list;
+  (lastConfig(editor)?.agenda as { list?: Record<string, unknown> } | undefined)?.list;
 
 describe('the choice', () => {
   it('is List’s own, with the height once there may be columns', async () => {
@@ -74,15 +74,19 @@ describe('a new card', () => {
   };
 
   it('runs its list in columns, from the card picker', () => {
-    const starter = getStubConfig({ states });
+    const starter = pickerStarter(['calendar.anna']);
     expect(starter.agenda).toEqual({ list: { columns: 'auto' } });
-    const [agenda, hours] = getEntitySuggestion({ states } as never, 'calendar.anna')!;
+    const [agenda, hours] = getEntitySuggestion(
+      { states } as never,
+      'calendar.anna',
+      (key) => key,
+    )!;
     expect(agenda.config.agenda).toEqual({ list: { columns: 'auto' } });
     expect(hours.config.agenda).toBeUndefined();
   });
 
   it('is still one the picker made, as earlier versions wrote it too', () => {
-    const starter = getStubConfig({ states });
+    const starter = pickerStarter(['calendar.anna']);
     const { agenda: _agenda, ...before } = starter;
     for (const written of [starter, { ...before, config_version: 7 }]) {
       expect(startedWith(written)).toEqual(['calendar.anna']);
@@ -98,6 +102,6 @@ describe('a new card', () => {
         Record<string, unknown> | undefined;
     expect(list('simple_agenda')).toEqual({ columns: 'auto' });
     expect(list('birthdays_and_holidays')).toMatchObject({ columns: 'auto' });
-    expect(list('family_wall')?.columns).toBeUndefined();
+    expect(list('family_hub')?.columns).toBeUndefined();
   });
 });

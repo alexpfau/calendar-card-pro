@@ -21,6 +21,7 @@ import {
   dayRowKey,
 } from './list-columns';
 import { asksForToolbar } from '../config/config';
+import { UI } from '../config/constants';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
@@ -44,6 +45,26 @@ const MOST_PASSES = 5;
 
 /** A panel view's height, for a card that wrote none: the screen's under the dashboard's header. */
 const PANEL_HEIGHT = 'calc(100svh - var(--header-height, 56px))';
+
+/**
+ * Whether List has room for two columns, before any are drawn: wide enough, and as far as the page
+ * drawn tells, high enough. Asked by the menu's switch on a card that draws none, which measures
+ * nothing for them otherwise.
+ *
+ * @param host - The card
+ * @returns True where they would fit
+ */
+export function columnsWouldFit(host: ListColumnsHost): boolean {
+  if (!isWideAt(host.calendarPx(), false)) return false;
+  const root = host.renderRoot();
+  const area = root.querySelector<HTMLElement>('.content-container');
+  const card = area?.closest<HTMLElement>('ha-card');
+  if (!area || !card || !area.isConnected) return true;
+  const { height } = ViewConfig.resolveCompactCardSize(host.config());
+  const given = !host.isExpanded() && (host.holdsSectionsSlot() || height !== 'auto');
+  const whole = given ? card.clientHeight : window.innerHeight - UI.SCREEN_CHROME;
+  return hasRoom(whole - Math.max(0, area.offsetTop - card.offsetTop), false);
+}
 
 /** How many widths' rows are remembered: a layout tries three. */
 const MOST_WIDTHS = 6;
@@ -195,32 +216,51 @@ export class ListColumnsController {
   /** The area's width the columns were last laid out in. */
   private _wide = 0;
   private _watch: ResizeObserver | null = null;
+  /** Whether they were on since the card was configured. */
+  private _switchedOn = false;
+  /** Whether the card is wide enough for them and too low. */
+  private _short = false;
   private _watched = new Set<Element>();
 
   //---------------------------------------------------------------------------
   // WHETHER THERE ARE COLUMNS
   //---------------------------------------------------------------------------
 
-  /**
-   * The most columns this card draws now: what the author wrote, or no limit where a viewer
-   * switched them on; 1 where they are off.
-   */
+  /** The most columns the author lets this card draw: no limit where no line says, or for `auto`. */
   get most(): number {
-    const written = Columns.columnsLimit(this._host.config().list?.columns);
-    if (written === 1) return 1;
-    return (this._host.listColumnsChoice() ?? written !== undefined) ? (written ?? Infinity) : 1;
+    return this._written ?? Infinity;
   }
 
-  /** Whether List is drawn, without lanes, which keep one column. */
+  private get _written(): number | undefined {
+    return Columns.columnsLimit(this._host.config().list?.columns);
+  }
+
+  /** Whether they are off: the viewer's choice, else the author's line. */
+  private get _off(): boolean {
+    return !(this._host.listColumnsChoice() ?? this._written !== undefined);
+  }
+
+  /** Whether List is drawn, without lanes, which keep one column, and not as Agenda's Summary. */
   private get _isPlainList(): boolean {
     if (this._host.effectiveView() !== 'list') return false;
+    if (ViewConfig.summaryLines(this._host.config()) !== undefined) return false;
     const lanes = this._host.listLaneMode();
     return lanes === null || lanes === 'list';
   }
 
-  /** Whether the list may run in columns where it is wide enough. */
+  /**
+   * Whether the list may run in columns where it is wide enough. One a viewer switched off again
+   * stays, in one column, so that what they read stays where it is.
+   */
   get active(): boolean {
-    return this._isPlainList && this.most > 1;
+    if (!this._isPlainList || this.most <= 1) return false;
+    if (!this._off) this._switchedOn = true;
+    return this._written !== undefined || this._switchedOn;
+  }
+
+  /** Whether two columns have the room, on or off. */
+  get fits(): boolean {
+    return columnsWouldFit(this._host) && !this._short;
   }
 
   /** Whether the columns stand side by side now. */
@@ -231,7 +271,7 @@ export class ListColumnsController {
   /** Whether they do, or did when another view was laid over the list (`opened-day.ts`). */
   get stands(): boolean {
     if (this.active) return this.beside;
-    return this._stood && this.most > 1 && this._host.dayIsOpen();
+    return this._stood && this.most > 1 && !this._off && this._host.dayIsOpen();
   }
 
   /** Whether what is on the page is about to be drawn again, so that nothing is placed on it yet. */
@@ -254,6 +294,7 @@ export class ListColumnsController {
   keepsAt(besidePx: number): boolean {
     return (
       this.most <= 1 ||
+      this._off ||
       ViewConfig.asksForLanes(this._host.config(), 'list') ||
       !isWideAt(this._host.cardPx(), false) ||
       isWideAt(besidePx, false)
@@ -451,8 +492,14 @@ export class ListColumnsController {
     if (drawn.maxHeight.endsWith('px')) room = Math.min(room, computedPx(drawn.maxHeight));
 
     this._form.fit(this._host.calendarPx(), undefined, hasRoom(room, beside));
-    if (this._form.narrow) {
-      this._form.seen(list);
+    // The menu's switch goes with the room, which only the page drawn could tell (`fits`).
+    const short = this._form.narrow && isWideAt(this._host.calendarPx(), false);
+    if (short !== this._short) {
+      this._short = short;
+      this._host.requestUpdate();
+    }
+    if (this._form.narrow || this._off) {
+      if (this._form.narrow) this._form.seen(list);
       const left = this._layout && this._down(list);
       if (this._width !== null) {
         list.style.width = list.style.height = '';

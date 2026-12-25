@@ -209,7 +209,7 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
     return [];
   }
   const starter = Config.pickerStarter(ids);
-  // As v7 wrote it, whose lists had one column.
+  // As v7 wrote it, whose lists had one column, and with what an upgrade keeps of its look.
   const oneColumn: Record<string, unknown> = { ...starter };
   delete oneColumn.agenda;
   const matches = (expected: Record<string, unknown>) =>
@@ -223,7 +223,7 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
   const shapes = [
     ...(written.config_version === RELEASED_PICKER_VERSION
       ? []
-      : [starter, oneColumn, colorOnCalendars(oneColumn)]),
+      : [starter, oneColumn, { ...oneColumn, config_version: 7 }, colorOnCalendars(oneColumn)]),
     ...(written.config_version === RELEASED_PICKER_VERSION || isWorking(written)
       ? [releasedStarter(oneColumn)]
       : []),
@@ -497,9 +497,11 @@ export function buildQuickSetupConfig(
     desired[key] = block;
   }
 
-  // A new list uses the width it has, unless its people already stand side by side in lanes.
+  // A new card that opens in its list, the layout every card starts in, gives it the width it has,
+  // unless its people already stand side by side in lanes.
+  const { view: first } = Config.DEFAULT_CONFIG;
   const list = Helpers.isConfigBlock(desired.list) ? desired.list : {};
-  if ((shell.view ?? 'list') === 'list' && (list.lanes ?? desired.lanes) !== true) {
+  if ((shell.view ?? first) === first && (list.lanes ?? desired.lanes) !== true) {
     desired.list = { columns: 'auto', ...list };
   }
 

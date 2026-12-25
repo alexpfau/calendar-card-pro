@@ -208,12 +208,19 @@ place over it.
 - **Left out:** text fields of several lines, which scroll inside a tile of their own; a fade there
   would pale the line being typed and the field around it.
 
+While something of a region has scrolled past its top, the region carries `data-scrolled-under`. The
+rule under the day's name over a narrow month's list shows by it, so a list at rest has none. Give
+another line under a fixed heading the same attribute rather than a scroll listener of its own.
+
 ## 📰 List in Columns
 
 `agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
 measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
 where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
-without the option makes no controller and draws what it always has.
+without the option makes no controller and draws what it always has, until its viewer turns the
+menu's switch on. That choice is a pick beside the modes (`Picks.columns`), kept out of the
+configuration drawn: the controller asks for it (`listColumnsChoice`) and lets the days go to one
+column as on a narrow card, so the row read stays where it was.
 
 - **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
   columns, which takes a whole line of the flex box, so a day wraps where the plan says and never
@@ -317,8 +324,13 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   lines hold, in the day's order; among the ways to hold that many, the fewest cut titles, then the
   least taken off them. `planDay` is pure, so a rule is tested without a card.
 - **"+N"** is what the day's panel lists less what the lines draw (`_summaryDays`), so ended events
-  the list leaves out are counted and said. What is on now takes a place before it, and what has the
-  focus keeps its own, or hands it to "+N" where the line has room for nothing.
+  the list leaves out are counted and said.
+- **Who gets a place first** is `placesOf` (`rendering/summary.ts`): a birthday, then the
+  appointment that is on or comes next, then the day's order. It decides what is drawn, never where, so a
+  day's lines read in List's order, but for what runs for more than a week, which stands last and only
+  takes room left over (`DayRoom.last`). A birthday is told by its year (`_yearKnown`), a yearly
+  `rrule` or Google's Birthdays calendar, never by its title. What has the focus keeps its place
+  before all of them, or hands the focus to "+N" where the line has room for nothing.
 - **Under 12em beside the date** the date moves above its items (`data-stacked`). A day with
   no room for a title gives up its trips' days, then its times (`data-bare`).
 

@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 214874 806863db7818a6e4
+      #adopted 215966 ed6e77067ac40960
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -872,6 +872,55 @@ todos: policy and lock: dom 1, activity 1
                         <span class="mode-line">
                           #comment "?lit$#$"
                           #text "Events in order"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      #text "\n            "
+                    #comment ""
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="summary" aria-checked="false">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="16" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="21" y="3" width="20" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.25" width="23" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="28" y="10.25" width="9" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="17.5" width="11" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="16" y="17.5" width="15" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="34" y="17.5" width="12" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="24.75" width="19" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="24" y="24.75" width="15" height="4.5" rx="2">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "Summary"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "Each day in short lines"
                       #text "\n              "
                       #comment "?lit$#$"
                       #text "\n            "
@@ -1839,7 +1888,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 214874 806863db7818a6e4
+      #adopted 215966 ed6e77067ac40960
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2700,6 +2749,55 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n    "
                         <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
                         #text "\n  "
+                      #text "\n            "
+                    #comment ""
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="summary" aria-checked="false">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="16" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="21" y="3" width="20" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.25" width="23" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="28" y="10.25" width="9" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="17.5" width="11" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="16" y="17.5" width="15" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="34" y="17.5" width="12" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="24.75" width="19" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="24" y="24.75" width="15" height="4.5" rx="2">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "Summary"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "Each day in short lines"
+                      #text "\n              "
+                      #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
                     #comment ""

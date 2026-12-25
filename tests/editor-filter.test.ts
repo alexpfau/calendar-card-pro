@@ -427,6 +427,7 @@ describe('editor filter: section headings', () => {
       'show',
       'add_event',
       'view_switcher',
+      'mode_button',
       'legend',
       'reset',
       'refresh',

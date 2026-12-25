@@ -17,7 +17,13 @@
 import type { TemplateResult } from 'lit';
 
 import type { CalendarDay } from './calendar';
-import { DATE_PARTS, layoutScale, placeDateMark } from './date-line';
+import {
+  DATE_PARTS,
+  type DateButton,
+  fitDateButtons,
+  layoutScale,
+  placeDateMark,
+} from './date-line';
 import {
   type Box,
   type GridBandPlan,
@@ -805,6 +811,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     });
     // The overdue entry takes the slot beside today's number, or a second line under the dates.
     const marks = [...root.querySelectorAll<HTMLElement>('.todo-grid-mark')];
+    const buttons = new Map<Element, DateButton>();
     if (marks.length > 0) {
       const place: MarkPlace[] = [];
       const inline: number[] = [];
@@ -833,6 +840,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const rtl = getComputedStyle(header).direction === 'rtl';
         const found = placeDateMark(cell, date, width, box.height, rtl, laid);
         watched.push(...found.parts);
+        if (found.button !== undefined) buttons.set(date, found.button);
         if (found.place === 'date') {
           place[column] = 'date';
           inline[column] = found.inline;
@@ -869,6 +877,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       state.head = NO_HEAD;
       changed = true;
     }
+    fitDateButtons(root, buttons);
     observe(session, state, watched);
     for (const layer of layersIn(session)) layer.removeAttribute('data-stale');
     if (changed) session.host.requestUpdate();

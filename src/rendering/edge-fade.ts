@@ -38,6 +38,12 @@ const RING = 4;
  */
 const EDGE_TOLERANCE = 1;
 
+/**
+ * Set on a region while something of it has scrolled past its top, for a line under what stands over
+ * it, as the day's name over a narrow month's list.
+ */
+const SCROLLED = 'data-scrolled-under';
+
 /** How long after its last scroll a region's description is written, in milliseconds. */
 const SETTLED = 200;
 
@@ -205,6 +211,8 @@ class Region {
   private _scrolled = false;
   private _drawn = '';
   private _padding = '';
+  /** Whether what it holds has scrolled under what is over it ({@link SCROLLED}). */
+  private _under = false;
   /** How long a fade is at most while something focused needs the room (`_onFocus`). */
   private _roomY = Infinity;
   private _roomX = Infinity;
@@ -468,6 +476,11 @@ class Region {
     const waiting = SIDES.filter((side) => wait[side] > EDGE_TOLERANCE);
     this._waiting = waiting.join();
     this._describe(scrolling);
+    const under = waiting.includes('top');
+    if (under !== this._under) {
+      this._under = under;
+      this._element.toggleAttribute(SCROLLED, under);
+    }
 
     const asLine = waiting.length > 0 && drawsLines();
     const drawn = asLine ? `line ${this._waiting}` : SIDES.map((side) => px(long[side])).join();

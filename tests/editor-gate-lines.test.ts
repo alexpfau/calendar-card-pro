@@ -149,9 +149,9 @@ describe('the gate lines’ clauses', () => {
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',
     });
-    // The eighteen clauses, the switch's template and the chip's, and the two whole lines around
+    // The nineteen clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(20);
+    expect(keys).toHaveLength(21);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });
