@@ -67,7 +67,7 @@
   "noEvents": "No hay eventos",
   "noEventsLoaded": "No hay eventos de los calendarios que se cargaron",
   "yearEmpty": "No hay eventos de todo el día ni de varios días de estos calendarios",
-  "yearEarlier": "Antes en este período ({count})",
+  "yearEarlier": "Antes ({count})",
   "loading": "Cargando eventos del calendario...",
   "error": "Error: La entidad del calendario no se encontró o está mal configurada",
   "setup": "Elige un calendario o una lista de tareas en la configuración de la tarjeta.",

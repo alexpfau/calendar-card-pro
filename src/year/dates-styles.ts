@@ -87,8 +87,10 @@ export const datesStyles = css`
   }
 
   .content-container[data-scrolled-under] .year-dates-name {
-    --calendar-card-pinned-color: var(--calendar-card-ground-card);
-    --calendar-card-pinned-ground: var(--calendar-card-ground);
+    --calendar-card-pinned-ground: var(
+      --calendar-card-ground,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
   }
 
   .year-dates-month + .year-dates-month {

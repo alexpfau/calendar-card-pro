@@ -75,7 +75,7 @@
   "noEvents": "Brak wydarzeń",
   "noEventsLoaded": "Brak wydarzeń z wczytanych kalendarzy",
   "yearEmpty": "Brak wydarzeń całodniowych i wielodniowych z tych kalendarzy",
-  "yearEarlier": "Wcześniej w tym okresie ({count})",
+  "yearEarlier": "Wcześniej ({count})",
   "loading": "Ładowanie wydarzeń z kalendarza...",
   "error": "Błąd: encja kalendarza nie została znaleziona lub jest niepoprawnie skonfigurowana",
   "setup": "Wybierz kalendarz lub listę zadań w ustawieniach karty.",

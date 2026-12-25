@@ -75,7 +75,7 @@
   "noEvents": "Ez dago gertaerarik",
   "noEventsLoaded": "Ez dago gertaerarik kargatutako egutegietan",
   "yearEmpty": "Ez dago egun osoko edo hainbat eguneko gertaerarik egutegi hauetan",
-  "yearEarlier": "Lehenago aldi honetan ({count})",
+  "yearEarlier": "Lehenago ({count})",
   "loading": "Egutegiko gertaerak kargatzen...",
   "error": "Errorea: ez da egutegi-entitatea aurkitu edo gaizki konfiguratuta dago",
   "setup": "Aukeratu egutegi bat edo egitekoen zerrenda bat txartelaren ezarpenetan.",

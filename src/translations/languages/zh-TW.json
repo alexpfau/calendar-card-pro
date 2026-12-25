@@ -80,7 +80,7 @@
   "noEvents": "沒有活動",
   "noEventsLoaded": "已載入的日曆中沒有活動",
   "yearEmpty": "這些日曆中沒有整天或跨日活動",
-  "yearEarlier": "此期間的較早活動（{count}）",
+  "yearEarlier": "更早（{count}）",
   "loading": "正在加載日曆事件...",
   "error": "錯誤：找不到日曆實體或配置不正確",
   "setup": "請在卡片設定中選擇日曆或待辦事項列表。",

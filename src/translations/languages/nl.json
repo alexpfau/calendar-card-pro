@@ -75,7 +75,7 @@
   "noEvents": "Geen afspraken",
   "noEventsLoaded": "Geen afspraken uit de geladen kalenders",
   "yearEmpty": "Geen afspraken van een hele dag of meerdere dagen uit deze kalenders",
-  "yearEarlier": "Eerder in deze periode ({count})",
+  "yearEarlier": "Eerder ({count})",
   "loading": "Kalender afspraken laden...",
   "error": "Fout: Kalender niet gevonden of verkeerd geconfigureerd",
   "setup": "Kies een kalender of takenlijst in de kaartinstellingen.",

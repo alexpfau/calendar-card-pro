@@ -75,7 +75,7 @@
   "noEvents": "Keine Termine",
   "noEventsLoaded": "Keine Termine aus den geladenen Kalendern",
   "yearEmpty": "Keine ganztägigen oder mehrtägigen Termine aus diesen Kalendern",
-  "yearEarlier": "Früher in diesem Zeitraum ({count})",
+  "yearEarlier": "Früher ({count})",
   "loading": "Kalendereinträge werden geladen...",
   "error": "Fehler: Kalender-Entität nicht gefunden oder falsch konfiguriert",
   "setup": "Wähle einen Kalender oder eine To-do-Liste in den Karteneinstellungen.",

@@ -67,7 +67,7 @@
   "noEvents": "Nu sunt evenimente",
   "noEventsLoaded": "Nu sunt evenimente din calendarele încărcate",
   "yearEmpty": "Nu sunt evenimente de o zi întreagă sau de mai multe zile din aceste calendare",
-  "yearEarlier": "Mai devreme în această perioadă ({count})",
+  "yearEarlier": "Mai devreme ({count})",
   "loading": "Încărcare evenimente de calendar...",
   "error": "Eroare: Entitatea de calendar nu a fost găsită sau este configurată incorect",
   "setup": "Alegeți un calendar sau o listă de sarcini în setările cardului.",

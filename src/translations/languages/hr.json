@@ -67,7 +67,7 @@
   "noEvents": "Nema događaja",
   "noEventsLoaded": "Nema događaja iz učitanih kalendara",
   "yearEmpty": "Nema cjelodnevnih ni višednevnih događaja iz ovih kalendara",
-  "yearEarlier": "Ranije u ovom razdoblju ({count})",
+  "yearEarlier": "Ranije ({count})",
   "loading": "Učitavanje događaja...",
   "error": "Greška: Kalendar entitet nije pronađen ili je neispravno postavljen",
   "setup": "Odaberite kalendar ili popis obaveza u postavkama kartice.",

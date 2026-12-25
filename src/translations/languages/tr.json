@@ -67,7 +67,7 @@
   "noEvents": "Etkinlik yok",
   "noEventsLoaded": "Yüklenen takvimlerde etkinlik yok",
   "yearEmpty": "Bu takvimlerde tüm gün veya birden çok gün süren etkinlik yok",
-  "yearEarlier": "Bu dönemde daha önce ({count})",
+  "yearEarlier": "Daha önce ({count})",
   "loading": "Takvim etkinlikleri yükleniyor...",
   "error": "Hata: Takvim içeriği bulunamadı veya yanlış yapılandırılmış",
   "setup": "Kart ayarlarından bir takvim veya yapılacaklar listesi seçin.",

@@ -67,7 +67,7 @@
   "noEvents": "Không có sự kiện",
   "noEventsLoaded": "Không có sự kiện từ các lịch đã tải",
   "yearEmpty": "Không có sự kiện cả ngày hoặc nhiều ngày từ các lịch này",
-  "yearEarlier": "Trước đó trong giai đoạn này ({count})",
+  "yearEarlier": "Trước đó ({count})",
   "loading": "Đang tải sự kiện...",
   "error": "Lỗi: Không tìm thấy lịch hoặc cấu hình không đúng",
   "setup": "Trong phần cài đặt thẻ, hãy chọn lịch hoặc danh sách việc cần làm.",

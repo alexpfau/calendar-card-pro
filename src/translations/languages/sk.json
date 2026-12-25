@@ -67,7 +67,7 @@
   "noEvents": "Žiadne udalosti",
   "noEventsLoaded": "Žiadne udalosti z načítaných kalendárov",
   "yearEmpty": "Žiadne celodenné ani viacdňové udalosti z týchto kalendárov",
-  "yearEarlier": "Skôr v tomto období ({count})",
+  "yearEarlier": "Skôr ({count})",
   "loading": "Načítavam udalosti z kalendára...",
   "error": "Chyba: Entita kalendára nebola nájdená alebo je nesprávne nakonfigurovaná",
   "setup": "Vyberte kalendár alebo zoznam úloh v nastaveniach karty.",

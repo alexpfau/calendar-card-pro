@@ -82,6 +82,9 @@ interface Place {
   readonly rows: ReadonlyArray<string>;
   readonly at: number;
   readonly top: number;
+  /** What scrolled it, and where on the screen that began. */
+  readonly scroller: Element | Window | undefined;
+  readonly port: number;
 }
 
 /** What Home Assistant's own bar covers of the page's top, with room to spare. */
@@ -587,7 +590,14 @@ export class YearDates {
     const held = deepActiveElement()?.closest(ROW);
     const focused = held ? rows.indexOf(held as HTMLElement) : -1;
     if (focused > at && topOf(focused) < window.innerHeight) at = focused;
-    return { rows: rows.map((row) => row.dataset.row ?? ''), at, top: topOf(at) - this._portTop() };
+    const port = this._portTop();
+    return {
+      rows: rows.map((row) => row.dataset.row ?? ''),
+      at,
+      top: topOf(at) - port,
+      scroller: this._scroller,
+      port,
+    };
   }
 
   private _remember(): void {
@@ -607,7 +617,9 @@ export class YearDates {
         .reverse()
         .find((key) => rows.has(key));
     const row = left === undefined ? undefined : rows.get(left);
-    if (row) this._scrollBy(row.getBoundingClientRect().top - this._portTop() - place.top);
+    // A list that grew past the card's height scrolls in it from here on, and no more on the page.
+    const port = place.scroller === this._scroller ? this._portTop() : place.port;
+    if (row) this._scrollBy(row.getBoundingClientRect().top - port - place.top);
   }
 
   private _watch(scroller: Element | Window | undefined): void {

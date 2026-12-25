@@ -158,3 +158,17 @@ it('says which day is read once somebody scrolled, and finds the place again lat
   draw(EVENTS);
   expect(read()).toEqual(before);
 });
+
+it('keeps the row in its place on the screen as the list grows past the card and scrolls in it', () => {
+  // Two months of one row each fit the area of 200px, and the page has scrolled past their top.
+  draw([event(2027, 1, 10), event(2027, 2, 10)]);
+  const at = () => {
+    const row = [...area.querySelectorAll('.year-item')].find(
+      (each) => each.querySelector('.year-item-title')!.textContent === '2027-02-10',
+    )!;
+    return row.getBoundingClientRect().top;
+  };
+  expect([area.scrollTop, at()]).toEqual([0, 100]);
+  draw([event(2027, 1, 10), event(2027, 1, 20), event(2027, 1, 28), event(2027, 2, 10)]);
+  expect([area.scrollTop, at()]).toEqual([80, 100]);
+});

@@ -75,7 +75,7 @@
   "noEvents": "Cap esdeveniment",
   "noEventsLoaded": "Cap esdeveniment dels calendaris que s'han carregat",
   "yearEmpty": "Cap esdeveniment de tot el dia o de diversos dies en aquests calendaris",
-  "yearEarlier": "Abans en aquest període ({count})",
+  "yearEarlier": "Abans ({count})",
   "loading": "Carregant esdeveniments...",
   "error": "Error: No s'ha trobat l'entitat del calendari o aquesta està mal configurada",
   "setup": "Tria un calendari o una llista de tasques a la configuració de la targeta.",

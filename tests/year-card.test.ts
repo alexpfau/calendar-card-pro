@@ -489,7 +489,7 @@ describe('a year as a list of dates', () => {
 
   it('folds what is over behind a line that counts it, in the year of today alone', async () => {
     const year = await dates();
-    expect(year.text('.year-earlier')).toBe('Earlier in this window (1)');
+    expect(year.text('.year-earlier')).toBe('Earlier (1)');
     await year.press('.year-earlier');
     expect(year.one('.year-earlier')!.getAttribute('aria-expanded')).toBe('true');
     expect(rows(year)[0]).toBe('Over | Wed, Dec 2');
@@ -516,10 +516,24 @@ describe('a year as a list of dates', () => {
     expect(counted(off)[1]).toBe('Bins | Thu, Dec 10');
   });
 
+  it('takes no more of the page than a month does, unless its height is written or given', async () => {
+    const most = async (more: Record<string, unknown> = {}) =>
+      (await dates(more)).one('ha-card')!.style.maxHeight;
+    expect(await most()).toBe('min(760px, 100svh - 72px)');
+    expect(await most({ toolbar: { show: false } })).toBe('min(632px, 100svh - 72px)');
+    expect(await most({ card_height: '900px' })).toBe('');
+    expect(await most({ card_max_height: '70em' })).toBe('70em');
+    expect(await most({ height: '900px' })).toBe('');
+    expect(await most({ max_height: '1200px' })).toBe('');
+    expect(await most({ year: { mode: 'planner' } })).toBe('');
+    widthPx = 380;
+    expect(await most({ year: { mode: 'planner' } })).toBe('min(760px, 100svh - 72px)');
+  });
+
   it('says that nothing is left where the rest of the year is empty', async () => {
     answers = () => BUSY.slice(0, 1);
     const year = await dates();
-    expect(year.text('.year-list')).toBe('Earlier in this window (1) No events');
+    expect(year.text('.year-list')).toBe('Earlier (1) No events');
   });
 
   it('draws a face where its calendar turns faces off, and both of an event two people share', async () => {
