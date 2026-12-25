@@ -1,7 +1,8 @@
 /**
  * Month's modes in the editor (backlog item 775): its pages show and edit the line all of them
- * share, a line written for one mode is said beside its setting and in Stored Settings, each with a
- * Remove of its own, and Viewers Can Pick writes `month → modes`.
+ * share, a line written for one mode is said beside its setting, a link to it there, and in Stored
+ * Settings with a Remove of its own, and Viewers Can Pick writes `month → modes`. Editing one mode by
+ * itself is `editor-mode-bar.test.ts`'s.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -76,7 +77,7 @@ describe('a setting of Month’s', () => {
       };
       const editor = await on(card(month), SCROLL);
       expect(valueOf(editor, SCROLL)).toBe('on');
-      expect(notes(editor, SCROLL)).toEqual(['Day List Has Its Own: Off Remove']);
+      expect(notes(editor, SCROLL)).toEqual(['Day List: Off']);
       await changeField(editor, SCROLL, 'auto');
       expect(valueOf(editor, SCROLL)).toBe('auto');
       const rest = { mode, weeks: month.weeks, day_list: month.day_list };
@@ -98,35 +99,21 @@ describe('a setting of Month’s', () => {
     expect(lastConfig(editor)!.month).toEqual({ day_list: { scroll: 'on' } });
   });
 
-  it('takes a mode’s own line with its Remove, which one Undo puts back', async () => {
-    const month = { scroll: 'on', day_list: { scroll: 'off', event_gap: '10px' } };
-    const editor = await on(card(month), SCROLL);
-    const remove = setting(editor, SCROLL).querySelector('.field-note button')!;
-    expect(remove.getAttribute('aria-label')).toBe('Remove Scroll Through Dates in Day List');
-    await press(editor, '[data-focus="remove-mode:month.day_list.scroll"]');
-    expect(lastConfig(editor)!.month).toEqual({ scroll: 'on', day_list: { event_gap: '10px' } });
-    expect(notes(editor, SCROLL)).toEqual([]);
-    await press(editor, '[data-focus="undo"]');
-    expect(lastConfig(editor)!.month).toEqual(month);
-  });
-
-  it('says a mode’s own line while its setting is folded, with its Remove', async () => {
+  it('says a mode’s own line while its setting is folded', async () => {
     const month = { day_list: { event_gap: '10px' } };
     const editor = await mountEditor(card(month));
     await editLayout(editor, 'month');
     await goPage(editor, 'size_spacing');
     const toggle = () => $(editor, `button[data-field="${GAP}"]`);
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
-    expect(notes(editor, GAP)).toEqual(['Day List Has Its Own: 10px Remove']);
+    expect(notes(editor, GAP)).toEqual(['Day List: 10px']);
     // Folding and opening draw it once.
     toggle()!.click();
     await editor.updateComplete;
     expect(toggle()).toBeNull();
-    expect(notes(editor, GAP)).toEqual(['Day List Has Its Own: 10px Remove']);
+    expect(notes(editor, GAP)).toEqual(['Day List: 10px']);
     await press(editor, `[data-focus^="fold:"][aria-expanded="true"]`);
-    await press(editor, '[data-focus="remove-mode:month.day_list.event_gap"]');
-    expect(lastConfig(editor)!.month).toBeUndefined();
-    expect(notes(editor, GAP)).toEqual([]);
+    expect(notes(editor, GAP)).toEqual(['Day List: 10px']);
     expect(toggle()).not.toBeNull();
   });
 
@@ -135,8 +122,9 @@ describe('a setting of Month’s', () => {
       card({ weeks: { show_location: false } }),
       'events:show_location' as FieldId,
     );
-    const note = $(editor, '[data-focus="remove-mode:month.weeks.show_location"]')!;
-    expect(text(note.closest('.field-note'))).toBe('Show Location in Weeks: Off Remove');
+    expect(text($(editor, '[data-focus="mode-own:month.weeks.show_location"]'))).toBe(
+      'Show Location in Weeks: Off',
+    );
   });
 
   it('leaves the lines full size has for a mode when Month opens in another', async () => {
@@ -151,7 +139,7 @@ describe('a setting of Month’s', () => {
 });
 
 describe('Stored Settings', () => {
-  it('lists a mode’s own line under Month, by its mode, with Remove alone', async () => {
+  it('lists a mode’s own line under Month, by its mode, with a way to it and Remove', async () => {
     const editor = await mountEditor(
       card({ scroll: 'on', day_list: { scroll: 'off', weather: { position: 'event' } } }),
     );
@@ -164,8 +152,8 @@ describe('Stored Settings', () => {
     expect(row('month.day_list.weather.position')).not.toBeNull();
     await press(editor, '[data-audit="month.day_list.scroll"] button');
     const strip = [...row('month.day_list.scroll')!.querySelectorAll('[data-focus^="strip:"]')];
-    expect(strip.map(text)).toEqual(['Remove']);
-    (strip[0] as HTMLElement).click();
+    expect(strip.map(text)).toEqual(['Open in Which Events', 'Remove']);
+    (strip[1] as HTMLElement).click();
     await editor.updateComplete;
     expect(lastConfig(editor)!.month).toEqual({
       scroll: 'on',
@@ -190,7 +178,7 @@ describe('Stored Settings', () => {
 
   it('reads a bare on or off as the word it is', async () => {
     const editor = await on(card({ scroll: true, day_list: { scroll: false } }), SCROLL);
-    expect(notes(editor, SCROLL)).toEqual(['Day List Has Its Own: Off Remove']);
+    expect(notes(editor, SCROLL)).toEqual(['Day List: Off']);
     await press(editor, '[data-focus="back"]').catch(() => undefined);
     const audit = await mountEditor(card({ scroll: true, day_list: { scroll: false } }));
     await press(audit, '[data-focus="more:audit"]');
@@ -217,7 +205,7 @@ describe('Stored Settings', () => {
       await editLayout(editor, 'month');
       await openPageOf(editor, id);
       expect(notes(editor, id)).toEqual([]);
-      expect($(editor, '[data-focus^="remove-mode:"]')).toBeNull();
+      expect($(editor, '[data-focus^="mode-own:"]')).toBeNull();
     }
   });
 

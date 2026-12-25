@@ -36,6 +36,7 @@ import * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
 import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
+import { noteDialog } from '../utils/open-dialogs';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -1337,6 +1338,55 @@ export abstract class PopoverShell extends LitElement {
   /** The look at the part of the screen in sight once the focus has settled (`_onFocusMove`). */
   private _focusSettling?: ReturnType<typeof setTimeout>;
 
+  /**
+   * The text fields somebody typed in since the panel opened. Only a person's typing says `input`,
+   * so what the panel filled in itself is none.
+   */
+  protected readonly _typed = new Set<HTMLInputElement | HTMLTextAreaElement>();
+
+  /** Takes the panel out of those open on the page (`open-dialogs.ts`). */
+  private _forget?: () => void;
+
+  /**
+   * Tells a card that waits for it, to return to its start, that the panel is open.
+   *
+   * @param dialog - Its modal
+   * @param opener - The card that opened it
+   */
+  private _noteOpen(dialog: HTMLDialogElement, opener: Element): void {
+    this.addEventListener('input', this._onTyped, true);
+    const forget = noteDialog({
+      element: this,
+      opener,
+      isOpen: () => this.isConnected && dialog.open && !this._closing,
+      close: () => this._dismiss(),
+      holdsInput: () => this._holdsInput(),
+    });
+    this._forget = () => {
+      forget();
+      this.removeEventListener('input', this._onTyped, true);
+    };
+  }
+
+  private readonly _onTyped = (ev: Event): void => {
+    const [field] = ev.composedPath();
+    if (
+      field instanceof HTMLTextAreaElement ||
+      (field instanceof HTMLInputElement && !PRESSED_FIELDS.has(field.type))
+    ) {
+      this._typed.add(field);
+    }
+  };
+
+  /**
+   * Whether the panel holds words somebody typed, so that nothing but that person may close it.
+   *
+   * @returns True while a field somebody typed in is still there with something in it
+   */
+  protected _holdsInput(): boolean {
+    return [...this._typed].some((field) => field.isConnected && field.value.trim() !== '');
+  }
+
   /** What the panel is called in the log. */
   protected abstract readonly _logName: string;
 
@@ -1354,6 +1404,11 @@ export abstract class PopoverShell extends LitElement {
 
   /** Where the press was that opened the panel, if anywhere. */
   protected abstract get _anchor(): Model.PopoverAnchor | undefined;
+
+  /** The card that opened the panel. */
+  protected get _opener(): Element | undefined {
+    return undefined;
+  }
 
   /** Drops what the panel showed, once it has closed. */
   protected abstract _clear(): void;
@@ -1446,6 +1501,10 @@ export abstract class PopoverShell extends LitElement {
         Logger.warn(`${this._logName}: could not open`, error);
       }
       dialog.addEventListener('close', this._onDialogClose);
+      this._typed.clear();
+      this._forget?.();
+      const opener = this._opener;
+      if (opener) this._noteOpen(dialog, opener);
       this._guardScroll(dialog.open);
       this._position();
       // The modal opens hidden until it is placed, and a hidden control cannot take focus, so
@@ -1463,6 +1522,7 @@ export abstract class PopoverShell extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._forget?.();
     this._endDrag(false);
     this._guardScroll(false);
     this._watchRoom(false);
@@ -2035,6 +2095,7 @@ export abstract class PopoverShell extends LitElement {
 
   /** Closes the modal, drops what it showed, and stops any way out it was playing. */
   protected _closeNow(): void {
+    this._forget?.();
     // Before the modal closes, so its `close` is never taken for the browser's (`_onDialogClose`).
     this._guardScroll(false);
     this._endDrag(false);

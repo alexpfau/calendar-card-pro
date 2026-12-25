@@ -576,10 +576,11 @@ describe('withholding is not a search filter or a config edit', () => {
         criteria.search,
       ).toEqual([]);
       // A calendar's option tagged with its layouts is one its page draws: some of the card's
-      // layouts apply it, and the tag says which.
+      // layouts apply it, and the tag says which. One only Month applies, which this card never
+      // shows, opens the page with Month added (`editor-search-jump.test.ts`).
       expect(
         onlyIn
-          .filter(({ id }) => id.startsWith('calendar:'))
+          .filter(({ id, tag }) => id.startsWith('calendar:') && tag !== 'Only in Month')
           .filter(({ id }) => !calendarKeys.includes(id.slice(id.indexOf(':') + 1)))
           .map(({ id }) => id),
         criteria.search,

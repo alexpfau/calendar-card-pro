@@ -27,6 +27,13 @@ interface MonthNameElement extends Element {
   calendarCardYearMonth?: number;
 }
 
+/** The first and last day in its month that something drawn over the days is on. */
+export type DaysPressed = readonly [from: number, to: number];
+
+interface OverDays extends Element {
+  calendarCardYearDays?: DaysPressed;
+}
+
 /** A day's first moment, which its cell is known by. */
 const midnight = (day: Date) => Zone.at(Zone.year(day), Zone.month(day), Zone.date(day)).getTime();
 
@@ -101,7 +108,8 @@ export class GridFocus {
   }
 
   /**
-   * Focuses the day under a point of what is drawn over a month's days.
+   * Focuses the day under a point of what is drawn over a month's days, one of its own: where a title
+   * runs on past them, the nearest.
    *
    * @param pressed - What was pressed
    * @param x - Where, from the screen's left
@@ -110,11 +118,14 @@ export class GridFocus {
     const cells = [
       ...(pressed.closest('.year-month')?.querySelectorAll<HTMLElement>('.year-day') ?? []),
     ];
-    const cell = cells.find((each) => {
-      const { left, right } = each.getBoundingClientRect();
-      return left <= x && x < right;
-    });
-    cell?.focus({ preventScroll: true });
+    const [from, to] = (pressed as OverDays).calendarCardYearDays ?? [1, cells.length];
+    let [near, apart] = [undefined as HTMLElement | undefined, Infinity];
+    for (const cell of cells.slice(from - 1, to)) {
+      const { left, right } = cell.getBoundingClientRect();
+      const away = Math.max(left - x, x - right, 0);
+      if (away < apart) [near, apart] = [cell, away];
+    }
+    near?.focus({ preventScroll: true });
   }
 
   /**

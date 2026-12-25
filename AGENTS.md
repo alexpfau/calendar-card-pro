@@ -741,7 +741,7 @@ Three things make the split work, and each constrains new tests:
   or more on every run, measured the way the table is: from a file's start to its end.
 - **A job cannot end before its longest file, and a file's tests run one after another.** So
   a corpus walk too long for one job's share runs in files of its own:
-  `editor-warm-up-corpus-<n>.test.ts` (nine), `editor-reachability-<n>.test.ts` (three),
+  `editor-warm-up-corpus-<n>.test.ts` (twelve), `editor-reachability-<n>.test.ts` (three),
   `editor-field-index-walk-<n>.test.ts` and `editor-field-index-lift-<n>.test.ts` (five each,
   one per workspace, since a check of each needs a workspace whole), identical files that read
   their shard from their own name (`tests/helpers/file-shards.ts`). A width sweep splits the
@@ -2864,11 +2864,20 @@ Columns too. Place a field by the rule above and let Month's split follow;
 `tests/editor-month-day-list.test.ts` holds Month's drawn order and every other scope's to the
 registry's.
 
-**Month's pages edit the line its modes share** (`layout-lines.ts` › `paged`). A line under a mode,
-`month.day_list.event_gap`, decides in that mode alone, so a field never shows its value as its own
-nor writes over it: it stands under the field with a Remove of its own (`_modeNotes`), and in Stored
-Settings under Month (`audit.ts` › `monthModeLines`). Only what a single mode reads, Weeks' count and
-the narrow month's two heights, is that mode's on the page.
+**A layout with modes is edited one mode at a time, by the bar at the top of its topics**
+(`modes.ts` › `BAR_SCOPES`, Month alone so far). In All, a page edits the line the modes share
+(`layout-lines.ts` › `paged`), and a mode's own, `month.day_list.event_gap`, stands under its field as
+a link into that mode. The mode is part of the route, and three rules follow. **Read and write a page
+through the place it is open in** (`SchemaCtx.place`, `element.ts` › `_seen`, `inMode`): `undefined`
+means the open page's, `null` all modes, and a form keeps the place it was drawn for, so a change that
+arrives after the bar was pressed still goes to its own mode. **A mode's page draws only what that mode
+can hold**; what a single mode reads, such as Weeks' count, is that mode's in All as well. **Pages
+without a bar stay as they were, node for node**, so put a new binding only where a bar is drawn.
+
+**The bar is the one thing in the editor that stays in view**, as `.mode-slot`, by `position: sticky`
+where Home Assistant's dialog lets it and by `views/pinned-bar.ts` where it does not: below 900 px the
+editor sits in a pane that could scroll and never does. Whatever scrolls to a setting leaves room for
+it (`focus.ts` › `underBar`, and the `scroll-margin-top` beside `.mode-slot`).
 
 **Month's pages name what Month draws with four terms, and only these:** the **Wide Month** and
 the **Narrow Month**, its two forms; the **Day List** under or beside the narrow weeks; and the **Day Panel**

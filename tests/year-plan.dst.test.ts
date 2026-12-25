@@ -39,10 +39,11 @@ const plan = (
   events: CalendarEventData[],
   more: Partial<Config> = {},
   entities: Array<string | Partial<EntityConfig>> = ['calendar.family', 'calendar.office'],
+  shades = true,
 ) => {
   const config = { ...DEFAULT_CONFIG, entities, ...more } as Config;
   const months = yearMonths('current', NOW);
-  return planYear(months, processEvents(events, config), { config, language: 'en' });
+  return planYear(months, processEvents(events, config), { config, language: 'en', shades });
 };
 /** What each month draws, for the months that draw anything. */
 const drawn = (...given: Parameters<typeof plan>) =>
@@ -175,4 +176,57 @@ it('shows a year whatever the card’s lists leave out', () => {
     '2026-12: 2 Godson',
     '2027-11: 30 Mia',
   ]);
+});
+
+describe('days a calendar shades', () => {
+  const entities = [{ entity: 'calendar.family', day_tint: true }, 'calendar.office'];
+  const tints = (events: CalendarEventData[]) =>
+    plan(events, {}, entities).flatMap(({ month, tints: each }) =>
+      each.map(
+        ({ event, from, to, before, after, stretches }) =>
+          `${month.month + 1}: ${before ? '<' : ''}${from}-${to}${after ? '>' : ''} ${event.summary} ${stretches.map((at) => `${at.from}-${at.to}:${at.place}`).join(' ')}`,
+      ),
+    );
+
+  it('are those of its all-day events, which are neither trips nor marks then', () => {
+    const events = [
+      day('Break', '2026-12-23', 15),
+      day('First day', '2027-01-11'),
+      // The clocks change inside it, in every zone here.
+      day('Spring', '2027-03-08', 28),
+      day('Offsite', '2027-01-11', 2, 'calendar.office'),
+    ];
+    expect(tints(events)).toEqual([
+      '12: 23-31> Break 23-31:0',
+      '1: <1-6 Break 1-6:0',
+      '1: 11-11 First day 11-11:0',
+      '3: 8-31> Spring 8-31:0',
+      '4: <1-4 Spring 1-4:0',
+    ]);
+    expect(drawn(events, {}, entities)).toEqual(['2027-01: 11-12 Offsite']);
+  });
+
+  it('stand on lines of their own where they meet, and never come from a timed event', () => {
+    expect(
+      tints([
+        day('Break', '2027-01-04', 10),
+        day('Holiday', '2027-01-06'),
+        timed('Long', '2027-01-05T00:00:00', '2027-01-08T12:00:00'),
+      ]),
+    ).toEqual(['1: 4-13 Break 4-5:0 6-6:0 7-13:0', '1: 6-6 Holiday 6-6:1']);
+  });
+
+  it('are days as any other where nothing is shaded, as in the list of dates', () => {
+    const events = [day('Break', '2026-12-23', 5), day('First day', '2027-01-11')];
+    const months = plan(events, {}, entities, false);
+    expect(months.flatMap(({ tints: each }) => each)).toEqual([]);
+    expect(drawn(events, {}, entities, false)).toEqual([
+      '2026-12: 23-27 Break',
+      '2027-01: 11 First day',
+    ]);
+  });
+
+  it('don’t step back, however often they come', () => {
+    expect(tints(every('Shift', '2026-12-07', 7, 30))).toHaveLength(30);
+  });
 });

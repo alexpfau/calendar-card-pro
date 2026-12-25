@@ -436,10 +436,11 @@ function analyze(root: Element, declarations: readonly Declaration[], label: str
   const boxes: Box[] = [];
   const reached = new Set<string>();
   const ownBox = new Map<Element, Box>();
-  const prepared = declarations.map((declaration) => {
+  const prepared = declarations.map((declaration, at) => {
     const pseudo = PSEUDO_ELEMENT.exec(declaration.selector);
     const origin = pseudo ? declaration.selector.slice(0, pseudo.index) : declaration.selector;
     return {
+      at,
       declaration,
       origin,
       pseudo: pseudo ? pseudo[1].toLowerCase() : null,
@@ -447,13 +448,21 @@ function analyze(root: Element, declarations: readonly Declaration[], label: str
     };
   });
 
+  // By what the subject must carry, so an element meets only the declarations it may match.
+  const byKey = new Map<string, typeof prepared>();
+  for (const each of prepared) {
+    const key = each.className !== undefined ? `.${each.className}` : (each.type ?? '*');
+    byKey.set(key, [...(byKey.get(key) ?? []), each]);
+  }
+
   for (const element of root.querySelectorAll('*')) {
+    const keys = ['*', element.localName, ...[...element.classList].map((name) => `.${name}`)];
+    const near = [...new Set(keys)].flatMap((key) => byKey.get(key) ?? []);
     const candidates = new Map<string | null, Candidate[]>();
     const push = (pseudo: string | null, candidate: Candidate) =>
       candidates.set(pseudo, [...(candidates.get(pseudo) ?? []), candidate]);
 
-    for (const { declaration, origin, pseudo, className, type } of prepared) {
-      if (className !== undefined && !element.classList.contains(className)) continue;
+    for (const { declaration, origin, pseudo, type } of near.sort((a, b) => a.at - b.at)) {
       if (type !== undefined && element.localName !== type) continue;
       let matches: boolean;
       try {

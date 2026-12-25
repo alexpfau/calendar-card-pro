@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 351 rows, 6427054124c48183, difference 1
-shared · todo_lists: []: 351 rows, 6427054124c48183, difference 1
-shared · todo_lists: null: 351 rows, 6427054124c48183, difference 1
-shared · todo_lists: [calendar.family]: 351 rows, 6427054124c48183, difference 1
-shared · todo_lists: [{ name }]: 351 rows, 6427054124c48183, difference 1
-shared · todos: block: 351 rows, 6427054124c48183, difference 1
-shared · toolbar.todos: 351 rows, 6427054124c48183, difference 1
-shared · overlay.todo_lists: 351 rows, 6427054124c48183, difference 1
-shared · overlay.todos: 351 rows, 6427054124c48183, difference 1
-shared · overlay.toolbar.todos: 351 rows, 6427054124c48183, difference 1
-shared · view: todos: 351 rows, 6427054124c48183, difference 1
-shared · switcher names todos: 351 rows, 58d6d0eba458a563, difference 2
-shared · todos: policy and lock: 351 rows, 6427054124c48183, difference 1
-list · no key: 353 rows, 75efb5846637e089, difference 1
-list · todo_lists: []: 353 rows, 75efb5846637e089, difference 1
-list · todo_lists: null: 353 rows, 75efb5846637e089, difference 1
-list · todo_lists: [calendar.family]: 353 rows, 75efb5846637e089, difference 1
-list · todo_lists: [{ name }]: 353 rows, 75efb5846637e089, difference 1
-list · todos: block: 353 rows, 75efb5846637e089, difference 1
-list · toolbar.todos: 353 rows, 75efb5846637e089, difference 1
-list · overlay.todo_lists: 353 rows, 75efb5846637e089, difference 1
-list · overlay.todos: 353 rows, 75efb5846637e089, difference 1
-list · overlay.toolbar.todos: 353 rows, 75efb5846637e089, difference 1
-list · view: todos: 353 rows, 75efb5846637e089, difference 1
-list · switcher names todos: 353 rows, 25dffc7e745e6550, difference 2
-list · todos: policy and lock: 353 rows, 75efb5846637e089, difference 1
-column · no key: 353 rows, 0147d990c6521ed0, difference 1
-column · todo_lists: []: 353 rows, 0147d990c6521ed0, difference 1
-column · todo_lists: null: 353 rows, 0147d990c6521ed0, difference 1
-column · todo_lists: [calendar.family]: 353 rows, 0147d990c6521ed0, difference 1
-column · todo_lists: [{ name }]: 353 rows, 0147d990c6521ed0, difference 1
-column · todos: block: 353 rows, 0147d990c6521ed0, difference 1
-column · toolbar.todos: 353 rows, 0147d990c6521ed0, difference 1
-column · overlay.todo_lists: 353 rows, 0147d990c6521ed0, difference 1
-column · overlay.todos: 353 rows, 0147d990c6521ed0, difference 1
-column · overlay.toolbar.todos: 353 rows, 0147d990c6521ed0, difference 1
-column · view: todos: 353 rows, 0147d990c6521ed0, difference 1
-column · switcher names todos: 353 rows, c4cb181b5357f6be, difference 2
-column · todos: policy and lock: 353 rows, 0147d990c6521ed0, difference 1
-grid · no key: 351 rows, 2244bbf55f379dbb, difference 1
-grid · todo_lists: []: 351 rows, 2244bbf55f379dbb, difference 1
-grid · todo_lists: null: 351 rows, 2244bbf55f379dbb, difference 1
-grid · todo_lists: [calendar.family]: 351 rows, 2244bbf55f379dbb, difference 1
-grid · todo_lists: [{ name }]: 351 rows, 2244bbf55f379dbb, difference 1
-grid · todos: block: 351 rows, 2244bbf55f379dbb, difference 1
-grid · toolbar.todos: 351 rows, 2244bbf55f379dbb, difference 1
-grid · overlay.todo_lists: 351 rows, 2244bbf55f379dbb, difference 1
-grid · overlay.todos: 351 rows, 2244bbf55f379dbb, difference 1
-grid · overlay.toolbar.todos: 351 rows, 2244bbf55f379dbb, difference 1
-grid · view: todos: 351 rows, 2244bbf55f379dbb, difference 1
-grid · switcher names todos: 351 rows, d3641e3fb46584c1, difference 2
-grid · todos: policy and lock: 351 rows, 2244bbf55f379dbb, difference 1
-month · no key: 347 rows, a3c6c9357e72bc6a, difference 1
-month · todo_lists: []: 347 rows, a3c6c9357e72bc6a, difference 1
-month · todo_lists: null: 347 rows, a3c6c9357e72bc6a, difference 1
-month · todo_lists: [calendar.family]: 347 rows, a3c6c9357e72bc6a, difference 1
-month · todo_lists: [{ name }]: 347 rows, a3c6c9357e72bc6a, difference 1
-month · todos: block: 347 rows, a3c6c9357e72bc6a, difference 1
-month · toolbar.todos: 347 rows, a3c6c9357e72bc6a, difference 1
-month · overlay.todo_lists: 347 rows, a3c6c9357e72bc6a, difference 1
-month · overlay.todos: 347 rows, a3c6c9357e72bc6a, difference 1
-month · overlay.toolbar.todos: 347 rows, a3c6c9357e72bc6a, difference 1
-month · view: todos: 347 rows, a3c6c9357e72bc6a, difference 1
-month · switcher names todos: 347 rows, 6e908385080f3854, difference 2
-month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
+shared · no key: 353 rows, 1b12969c102a081b, difference 1
+shared · todo_lists: []: 353 rows, 1b12969c102a081b, difference 1
+shared · todo_lists: null: 353 rows, 1b12969c102a081b, difference 1
+shared · todo_lists: [calendar.family]: 353 rows, 1b12969c102a081b, difference 1
+shared · todo_lists: [{ name }]: 353 rows, 1b12969c102a081b, difference 1
+shared · todos: block: 353 rows, 1b12969c102a081b, difference 1
+shared · toolbar.todos: 353 rows, 1b12969c102a081b, difference 1
+shared · overlay.todo_lists: 353 rows, 1b12969c102a081b, difference 1
+shared · overlay.todos: 353 rows, 1b12969c102a081b, difference 1
+shared · overlay.toolbar.todos: 353 rows, 1b12969c102a081b, difference 1
+shared · view: todos: 353 rows, 1b12969c102a081b, difference 1
+shared · switcher names todos: 353 rows, 5406efbee8c2daee, difference 2
+shared · todos: policy and lock: 353 rows, 1b12969c102a081b, difference 1
+list · no key: 355 rows, fec9a2748c23e659, difference 1
+list · todo_lists: []: 355 rows, fec9a2748c23e659, difference 1
+list · todo_lists: null: 355 rows, fec9a2748c23e659, difference 1
+list · todo_lists: [calendar.family]: 355 rows, fec9a2748c23e659, difference 1
+list · todo_lists: [{ name }]: 355 rows, fec9a2748c23e659, difference 1
+list · todos: block: 355 rows, fec9a2748c23e659, difference 1
+list · toolbar.todos: 355 rows, fec9a2748c23e659, difference 1
+list · overlay.todo_lists: 355 rows, fec9a2748c23e659, difference 1
+list · overlay.todos: 355 rows, fec9a2748c23e659, difference 1
+list · overlay.toolbar.todos: 355 rows, fec9a2748c23e659, difference 1
+list · view: todos: 355 rows, fec9a2748c23e659, difference 1
+list · switcher names todos: 355 rows, d23efef30cbbcea6, difference 2
+list · todos: policy and lock: 355 rows, fec9a2748c23e659, difference 1
+column · no key: 355 rows, 435494d9a67793ee, difference 1
+column · todo_lists: []: 355 rows, 435494d9a67793ee, difference 1
+column · todo_lists: null: 355 rows, 435494d9a67793ee, difference 1
+column · todo_lists: [calendar.family]: 355 rows, 435494d9a67793ee, difference 1
+column · todo_lists: [{ name }]: 355 rows, 435494d9a67793ee, difference 1
+column · todos: block: 355 rows, 435494d9a67793ee, difference 1
+column · toolbar.todos: 355 rows, 435494d9a67793ee, difference 1
+column · overlay.todo_lists: 355 rows, 435494d9a67793ee, difference 1
+column · overlay.todos: 355 rows, 435494d9a67793ee, difference 1
+column · overlay.toolbar.todos: 355 rows, 435494d9a67793ee, difference 1
+column · view: todos: 355 rows, 435494d9a67793ee, difference 1
+column · switcher names todos: 355 rows, cb7e177bbfe7cd1b, difference 2
+column · todos: policy and lock: 355 rows, 435494d9a67793ee, difference 1
+grid · no key: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · todo_lists: []: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · todo_lists: null: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · todo_lists: [calendar.family]: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · todo_lists: [{ name }]: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · todos: block: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · toolbar.todos: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · overlay.todo_lists: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · overlay.todos: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · overlay.toolbar.todos: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · view: todos: 353 rows, b9f6dbb47c4770e3, difference 1
+grid · switcher names todos: 353 rows, c57d5276fafbcb68, difference 2
+grid · todos: policy and lock: 353 rows, b9f6dbb47c4770e3, difference 1
+month · no key: 349 rows, e2bcea9d561f2ac6, difference 1
+month · todo_lists: []: 349 rows, e2bcea9d561f2ac6, difference 1
+month · todo_lists: null: 349 rows, e2bcea9d561f2ac6, difference 1
+month · todo_lists: [calendar.family]: 349 rows, e2bcea9d561f2ac6, difference 1
+month · todo_lists: [{ name }]: 349 rows, e2bcea9d561f2ac6, difference 1
+month · todos: block: 349 rows, e2bcea9d561f2ac6, difference 1
+month · toolbar.todos: 349 rows, e2bcea9d561f2ac6, difference 1
+month · overlay.todo_lists: 349 rows, e2bcea9d561f2ac6, difference 1
+month · overlay.todos: 349 rows, e2bcea9d561f2ac6, difference 1
+month · overlay.toolbar.todos: 349 rows, e2bcea9d561f2ac6, difference 1
+month · view: todos: 349 rows, e2bcea9d561f2ac6, difference 1
+month · switcher names todos: 349 rows, 3251ff326862f77e, difference 2
+month · todos: policy and lock: 349 rows, e2bcea9d561f2ac6, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Profiles","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"47292da637b7"}
 {"target":{"kind":"overview","block":"starting_layout"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Overview"],"value":"List","text":"a01daa6c83ba"}
@@ -325,6 +325,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":0},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[0].calendars[0].label_image_size","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"ade5f7c643a3"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[0].calendars[0].event_color","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"b59da7e1b1f7"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[0].calendars[0].text_scale","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"d855bafcd8da"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[0].calendars[0].day_tint","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"0ea1f12c073e"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[0].calendars[0].private","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","stored":false,"text":"9e4126c170f9"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[0].calendars[0].days_of_week","crumbs":["Profiles","Anna","Which Events"],"value":"Every day","stored":false,"text":"fe2be8c2877f"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[0].calendars[0].event_type","crumbs":["Profiles","Anna","Which Events"],"value":"Follow the card","stored":false,"text":"87eb2fd50c01"}
@@ -366,6 +367,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":1},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[1].calendars[0].label_image_size","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"5ba3aee8d8a1"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[1].calendars[0].event_color","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"9a39c5d30829"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[1].calendars[0].text_scale","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"8c990bd40c22"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[1].calendars[0].day_tint","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"318d49c95c93"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[1].calendars[0].private","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","stored":false,"text":"0f99c0c6962f"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[1].calendars[0].days_of_week","crumbs":["Profiles","Ben","Which Events"],"value":"Every day","stored":false,"text":"0804284628d5"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[1].calendars[0].event_type","crumbs":["Profiles","Ben","Which Events"],"value":"Follow the card","stored":false,"text":"65dcb69b73e6"}
@@ -677,6 +679,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":0},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[0].calendars[0].label_image_size","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"ade5f7c643a3"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[0].calendars[0].event_color","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"b59da7e1b1f7"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[0].calendars[0].text_scale","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"d855bafcd8da"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[0].calendars[0].day_tint","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"0ea1f12c073e"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[0].calendars[0].private","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","stored":false,"text":"9e4126c170f9"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[0].calendars[0].days_of_week","crumbs":["Profiles","Anna","Which Events"],"value":"Every day","stored":false,"text":"fe2be8c2877f"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[0].calendars[0].event_type","crumbs":["Profiles","Anna","Which Events"],"value":"Follow the card","stored":false,"text":"87eb2fd50c01"}
@@ -719,6 +722,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":1},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[1].calendars[0].label_image_size","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"5ba3aee8d8a1"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[1].calendars[0].event_color","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"9a39c5d30829"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[1].calendars[0].text_scale","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"8c990bd40c22"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[1].calendars[0].day_tint","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"318d49c95c93"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[1].calendars[0].private","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","stored":false,"text":"0f99c0c6962f"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[1].calendars[0].days_of_week","crumbs":["Profiles","Ben","Which Events"],"value":"Every day","stored":false,"text":"0804284628d5"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[1].calendars[0].event_type","crumbs":["Profiles","Ben","Which Events"],"value":"Follow the card","stored":false,"text":"65dcb69b73e6"}
@@ -1031,6 +1035,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":0},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[0].calendars[0].label_image_size","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"ade5f7c643a3"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[0].calendars[0].event_color","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"b59da7e1b1f7"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[0].calendars[0].text_scale","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"d855bafcd8da"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[0].calendars[0].day_tint","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"0ea1f12c073e"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[0].calendars[0].private","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","stored":false,"text":"9e4126c170f9"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[0].calendars[0].days_of_week","crumbs":["Profiles","Anna","Which Events"],"value":"Every day","stored":false,"text":"fe2be8c2877f"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[0].calendars[0].event_type","crumbs":["Profiles","Anna","Which Events"],"value":"Follow the card","stored":false,"text":"87eb2fd50c01"}
@@ -1073,6 +1078,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":1},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[1].calendars[0].label_image_size","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"5ba3aee8d8a1"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[1].calendars[0].event_color","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"9a39c5d30829"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[1].calendars[0].text_scale","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"8c990bd40c22"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[1].calendars[0].day_tint","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"318d49c95c93"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[1].calendars[0].private","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","stored":false,"text":"0f99c0c6962f"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[1].calendars[0].days_of_week","crumbs":["Profiles","Ben","Which Events"],"value":"Every day","stored":false,"text":"0804284628d5"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[1].calendars[0].event_type","crumbs":["Profiles","Ben","Which Events"],"value":"Follow the card","stored":false,"text":"65dcb69b73e6"}
@@ -1385,6 +1391,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":0},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[0].calendars[0].label_image_size","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"ade5f7c643a3"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[0].calendars[0].event_color","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"b59da7e1b1f7"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[0].calendars[0].text_scale","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"d855bafcd8da"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[0].calendars[0].day_tint","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"0ea1f12c073e"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[0].calendars[0].private","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","stored":false,"text":"9e4126c170f9"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[0].calendars[0].days_of_week","crumbs":["Profiles","Anna","Which Events"],"value":"Every day","stored":false,"text":"fe2be8c2877f"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[0].calendars[0].event_type","crumbs":["Profiles","Anna","Which Events"],"value":"Follow the card","stored":false,"text":"87eb2fd50c01"}
@@ -1426,6 +1433,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":1},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[1].calendars[0].label_image_size","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"5ba3aee8d8a1"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[1].calendars[0].event_color","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"9a39c5d30829"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[1].calendars[0].text_scale","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"8c990bd40c22"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[1].calendars[0].day_tint","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"318d49c95c93"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[1].calendars[0].private","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","stored":false,"text":"0f99c0c6962f"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[1].calendars[0].days_of_week","crumbs":["Profiles","Ben","Which Events"],"value":"Every day","stored":false,"text":"0804284628d5"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[1].calendars[0].event_type","crumbs":["Profiles","Ben","Which Events"],"value":"Follow the card","stored":false,"text":"65dcb69b73e6"}
@@ -1737,6 +1745,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":0},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[0].calendars[0].label_image_size","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"bceb55c8bdc2"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[0].calendars[0].event_color","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"b59da7e1b1f7"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[0].calendars[0].text_scale","crumbs":["Profiles","Anna","Name & Look"],"value":"Not Set","stored":false,"text":"d855bafcd8da"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[0].calendars[0].day_tint","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"0ea1f12c073e"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[0].calendars[0].private","crumbs":["Profiles","Anna","Name & Look"],"value":"Off","stored":false,"text":"9e4126c170f9"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[0].calendars[0].days_of_week","crumbs":["Profiles","Anna","Which Events"],"value":"Every day","stored":false,"text":"fe2be8c2877f"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[0].calendars[0].event_type","crumbs":["Profiles","Anna","Which Events"],"value":"Follow the card","stored":false,"text":"87eb2fd50c01"}
@@ -1776,6 +1785,7 @@ month · todos: policy and lock: 347 rows, a3c6c9357e72bc6a, difference 1
 {"target":{"kind":"entry-field","id":"calendar:label_image_size","key":1},"tier":1,"essential":false,"status":{"kind":"gated","by":"calendar:label_type"},"label":"Image Size","yamlPath":"profiles[1].calendars[0].label_image_size","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","tag":"Needs Label Type","needs":"Label Type","stored":false,"text":"4ddf5ccf7b07"}
 {"target":{"kind":"entry-field","id":"calendar:color","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Title Color","yamlPath":"profiles[1].calendars[0].event_color","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"9a39c5d30829"}
 {"target":{"kind":"entry-field","id":"calendar:text_scale","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Text Scale","yamlPath":"profiles[1].calendars[0].text_scale","crumbs":["Profiles","Ben","Name & Look"],"value":"Not Set","stored":false,"text":"8c990bd40c22"}
+{"target":{"kind":"entry-field","id":"calendar:day_tint","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Shade Its Days","yamlPath":"profiles[1].calendars[0].day_tint","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","tag":"Only in Month","stored":false,"text":"318d49c95c93"}
 {"target":{"kind":"entry-field","id":"calendar:private","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Private","yamlPath":"profiles[1].calendars[0].private","crumbs":["Profiles","Ben","Name & Look"],"value":"Off","stored":false,"text":"0f99c0c6962f"}
 {"target":{"kind":"entry-field","id":"calendar:days_of_week","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Days of the Week","yamlPath":"profiles[1].calendars[0].days_of_week","crumbs":["Profiles","Ben","Which Events"],"value":"Every day","stored":false,"text":"0804284628d5"}
 {"target":{"kind":"entry-field","id":"calendar:event_type","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Event Type","yamlPath":"profiles[1].calendars[0].event_type","crumbs":["Profiles","Ben","Which Events"],"value":"Follow the card","stored":false,"text":"65dcb69b73e6"}

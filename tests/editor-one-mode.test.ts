@@ -15,7 +15,6 @@ import type { Card } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import { generatedCards } from '../scripts/v7-oracle/generated.mjs';
 import * as Config from '../src/config/config';
-import * as DayLine from '../src/config/day-line';
 import type * as Types from '../src/config/types';
 import { type Place, appliesToMode, modesOf, viewOf } from '../src/config/v8/layouts';
 import { composeFullSize } from '../src/config/v8/overlay';
@@ -42,7 +41,7 @@ function open(card: Raw) {
     ...Value.dayTapShown(raw),
     ...raw,
   } as unknown as Types.Config;
-  Object.assign(config, DayLine.rootDefaults(LayoutLines.drawn(raw), config));
+  Object.assign(config, LayoutLines.lineDefaultsOf(raw, config));
   const state: WriteState = {
     config,
     pending: {},
@@ -483,5 +482,53 @@ describe('one mode of a layout, edited by itself', () => {
       pending: { title: 'x' } as Record<string, string>,
     }));
     expect(done.pending).toEqual(shared.pending);
+  });
+});
+
+/** On a card with lists the day line brings a date on top and, with a tint, a gap (`day-line.ts`). */
+describe('what the day line brings, on every layout’s page', () => {
+  const lists = {
+    profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.a'] }],
+  };
+  const tinted = { ...lists, event_background_opacity: 20 };
+
+  it.each([
+    ['nothing written', tinted],
+    // An empty line leaves List what is brought, and Month its own default.
+    ['an empty gap for the whole card', { ...tinted, event_gap: null }],
+    ['an empty alignment for the whole card', { ...lists, date_vertical_alignment: null }],
+    // Summary draws no line.
+    ['an Agenda that opens in its Summary', { ...tinted, agenda: { mode: 'summary' } }],
+  ])('is what the card draws: %s', (_, extra) => {
+    for (const [view, layout] of [
+      ['list', 'agenda'],
+      ['column', 'agenda'],
+      ['grid', 'time_grid'],
+      ['month', 'month'],
+    ] as const) {
+      if (view === 'list' && 'agenda' in extra) continue;
+      const card = { ...ANNA, ...extra, view: layout, config_version: 8 };
+      const { state } = open(card);
+      const { merged } = configure(toRuntime(migrate(card)));
+      const drawn = resolveEffectiveConfig(merged, view);
+      const shown = Routing.workspaceConfig(state.config, view);
+      expect([view, merged.date_vertical_alignment]).toEqual([
+        view,
+        state.config.date_vertical_alignment,
+      ]);
+      expect([view, shown.event_gap, shown.date_vertical_alignment]).toEqual([
+        view,
+        drawn.event_gap,
+        drawn.date_vertical_alignment,
+      ]);
+    }
+  });
+
+  it('stays empty as something else is changed', () => {
+    const { state, saved } = open({ ...tinted, event_gap: null, config_version: 8 });
+    expect(saved({ config: { ...state.config, title: 'Home' } })).toMatchObject({
+      title: 'Home',
+      event_gap: null,
+    });
   });
 });

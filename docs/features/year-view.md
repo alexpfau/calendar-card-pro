@@ -58,6 +58,30 @@ year:
 | ---------------- | ---- | ------- | ------------------------------------------------------------------------------------- |
 | `year → sources` | list | -       | The calendars and profiles a year shows, by entity or by profile `id`; all when unset |
 
+### School Breaks Behind the Rest
+
+A break or a holiday says something about its days rather than filling them. `day_tint` on its calendar
+shades those days instead of drawing a bar, so a trip in the summer break has the row to itself:
+
+```yaml
+profiles:
+  - name: School
+    color: '#7b1fa2'
+    avatar: mdi:school
+    calendars:
+      - entity: calendar.school_breaks
+        day_tint: true
+```
+
+- **A light tint of the calendar's color** lies behind the days, with a line at their foot and the name
+  in the first place with room. A press on the name opens its details, and one on the days lists them.
+- **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
+  "+1" under the month's name counts it, and a press on that lists it.
+- **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
+  for two of them.
+- **Only all-day events shade.** [Month view](/features/month-view#shading-the-days-of-a-school-break) does the
+  same; the list of dates shows such an event as any other.
+
 ### Trips at the Same Time
 
 Trips that share a day stand in rows, and the month grows with them. `max_rows` says how far:

@@ -249,7 +249,11 @@ describe('the ink an accent-colored surface is painted in', () => {
     // `--primary-text-color` on purpose: that token is near-black in a light theme and
     // near-white in a dark one, so one declaration darkens the accent on one and lightens
     // it on the other — no media query, and nothing that can read the operating system.
-    const css = cardStyles.cssText;
+    // The names over Month's shaded days mix more of the text in, by rules of their own.
+    const css = cardStyles.cssText.replace(
+      /[^{}]*\.month-tint-(?:name|beside)[^{}]*\{[^{}]*\}/g,
+      '',
+    );
     const declarations = [...css.matchAll(new RegExp(`${ACCENT_INK_PROPERTY}:([^;]+);`, 'g'))].map(
       (match) => match[1].replace(/\s+/g, ' ').trim(),
     );

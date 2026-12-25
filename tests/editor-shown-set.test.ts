@@ -804,42 +804,46 @@ describe('Reset and Remove', () => {
    * corpus: resetting such a field's own line never withholds it. A mode value's can (Card Height
    * leaves with its height), which is why the shortcut stops at these.
    */
-  it('never withholds a field that keeps its control by resetting its own line, over the corpus', () => {
-    let checked = 0;
-    const withheld: string[] = [];
-    for (const state of corpus()) {
-      const raw = state.config as unknown as Record<string, unknown>;
-      const ctx = schemaCtx(state.config, state.workspace, 'en');
-      const present = buildFieldIndex(ctx).fields;
-      for (const field of present.values()) {
-        const appearance = APPEARANCE.get(field.id);
-        if (appearance === undefined || !keepsControl(appearance)) continue;
-        if (!storedAt(raw, field, state.workspace)) continue;
-        const { state: after } = Reset.reset(
-          {
-            config: state.config,
-            pending: {},
-            authoredRootKeys: new Set(Object.keys(raw)),
-            entryKeys: (state.config.entities ?? []).map((_, at) => at),
-            buttonKeys: [],
-          },
-          { kind: 'field', field, workspace: state.workspace },
-        );
-        const stored = toStoredConfig(after.config, after.authoredRootKeys, raw);
-        const config = { ...Config.DEFAULT_CONFIG, ...stored } as unknown as Types.Config;
-        if (!Array.isArray(config.entities)) config.entities = [];
-        checked += 1;
-        const rebuilt = buildFieldIndex(schemaCtx(config, state.workspace, 'en')).fields;
-        if (!rebuilt.has(field.id)) withheld.push(`${state.workspace} ${field.id}`);
+  // Every scope walked, Month's included.
+  it.each(WORKSPACES)(
+    'never withholds a field that keeps its control by resetting its own line, over the corpus in %s',
+    (workspace) => {
+      let checked = 0;
+      const withheld: string[] = [];
+      for (const state of corpus()) {
+        if (state.workspace !== workspace) continue;
+        const raw = state.config as unknown as Record<string, unknown>;
+        const ctx = schemaCtx(state.config, state.workspace, 'en');
+        const present = buildFieldIndex(ctx).fields;
+        for (const field of present.values()) {
+          const appearance = APPEARANCE.get(field.id);
+          if (appearance === undefined || !keepsControl(appearance)) continue;
+          if (!storedAt(raw, field, state.workspace)) continue;
+          const { state: after } = Reset.reset(
+            {
+              config: state.config,
+              pending: {},
+              authoredRootKeys: new Set(Object.keys(raw)),
+              entryKeys: (state.config.entities ?? []).map((_, at) => at),
+              buttonKeys: [],
+            },
+            { kind: 'field', field, workspace: state.workspace },
+          );
+          const stored = toStoredConfig(after.config, after.authoredRootKeys, raw);
+          const config = { ...Config.DEFAULT_CONFIG, ...stored } as unknown as Types.Config;
+          if (!Array.isArray(config.entities)) config.entities = [];
+          checked += 1;
+          const rebuilt = buildFieldIndex(schemaCtx(config, state.workspace, 'en')).fields;
+          if (!rebuilt.has(field.id)) withheld.push(`${state.workspace} ${field.id}`);
+        }
       }
-    }
-    expect(checked).toBeGreaterThan(100);
-    expect(withheld).toEqual([]);
-    // Every scope walked, Month's included.
-    expect(WORKSPACES.length).toBe(5);
-    // Over a second in a full local run; the limit is set for CI's slower runner under load
-    // rather than for a hang.
-  }, 30_000);
+      expect(checked).toBeGreaterThan(20);
+      expect(withheld).toEqual([]);
+      // Over a second in a full local run; the limit is set for CI's slower runner under load
+      // rather than for a hang.
+    },
+    30_000,
+  );
 });
 
 describe('gate lines and stored values not in use', () => {

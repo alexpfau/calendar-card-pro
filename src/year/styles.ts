@@ -127,7 +127,12 @@ export const yearStyles = css`
     white-space: nowrap;
   }
 
+  .year-name > span > .year-unnamed {
+    margin-inline-start: calc(3px * var(--year-scale, 1));
+  }
+
   .year-name > span {
+    white-space: nowrap;
     color: var(--secondary-text-color);
     font-size: calc(11px * var(--year-scale, 1));
   }
@@ -188,7 +193,7 @@ export const yearStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: var(--year-beside, 1px);
     height: var(--year-weekday);
   }
 
@@ -211,6 +216,11 @@ export const yearStyles = css`
     justify-content: center;
   }
 
+  /* Until their shapes are here (icons.ts). */
+  .year-planner[data-icons='waiting'] .year-icons {
+    visibility: hidden;
+  }
+
   .year-items > .year-icons {
     position: absolute;
     top: calc(var(--year-weekday) + var(--year-icons));
@@ -230,6 +240,7 @@ export const yearStyles = css`
     pointer-events: none;
   }
 
+  .year-items > i,
   .year-items > span {
     position: absolute;
     box-sizing: border-box;
@@ -339,6 +350,79 @@ export const yearStyles = css`
     .year-items > .year-bar-title {
       color: color-mix(in srgb, var(--year-color) 40%, var(--primary-text-color));
     }
+  }
+
+  /* Days a calendar shades: behind them, so a weekend, today, a press and the focus ring paint over
+     it, and over the card. Its line is a border, which forced colors keep. */
+  .year-month {
+    isolation: isolate;
+  }
+
+  .year-items > .year-wash {
+    inset-block-start: 0;
+    z-index: -1;
+    border-block-end: var(--year-line, 0) solid var(--primary-text-color);
+  }
+
+  .year-items > .year-wash-name {
+    --ccp-avatar-size: var(--year-bar-face);
+    display: flex;
+    align-items: center;
+    gap: calc(5px * var(--year-scale, 1));
+    height: var(--year-bar);
+    color: var(--primary-text-color);
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .year-items > .year-wash {
+      background-color: color-mix(in srgb, var(--year-color) var(--year-wash), transparent);
+      border-color: color-mix(in srgb, var(--year-color) 35%, var(--primary-text-color));
+    }
+
+    /* Gray words on a wash take more of the text's color, and all of it over two. */
+    .year-day.washed .year-weekday,
+    .year-items > .year-repeat.washed {
+      color: color-mix(in srgb, var(--secondary-text-color) 40%, var(--primary-text-color));
+    }
+
+    .year-day.washed.twice .year-weekday,
+    .year-items > .year-repeat.washed.twice {
+      color: var(--primary-text-color);
+    }
+
+    .year-items > .year-wash.shared {
+      border-color: color-mix(in srgb, var(--year-color) 30%, var(--primary-text-color));
+    }
+
+    .year-items > .year-wash-name:not(.shared) {
+      color: color-mix(in srgb, var(--year-color) 25%, var(--primary-text-color));
+    }
+  }
+
+  /* What is over: its wash is fainter, its faces step back, and its words and line only as far as
+     they are still read. */
+  .year-items > .year-wash.over,
+  .year-items > .year-wash-name.over,
+  .year-items > .year-repeat.washed.over {
+    opacity: 0.85;
+  }
+
+  .year-wash-name.over > .year-faces {
+    opacity: 0.6;
+  }
+
+  .year-items > .year-wash-name.beside {
+    top: calc(var(--year-weekday) + var(--year-icons));
+    height: var(--year-marks);
+  }
+
+  /* Shaded days without room for their name are counted under the month's. */
+  .year-name .year-unnamed {
+    align-self: start;
+    padding: 1px calc(4px * var(--year-scale, 1));
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.16);
+    cursor: pointer;
   }
 
   /* Its end is square, with an arrow, where it goes on in another month. */

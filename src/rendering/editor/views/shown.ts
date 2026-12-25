@@ -75,8 +75,8 @@ export interface FieldLine {
   readonly notes: ReadonlyArray<{ readonly text: string }>;
   /** "Set on Calendars:" with a link per entry. */
   readonly calendars?: { readonly label: string; readonly links: ReadonlyArray<LineButton> };
-  /** What a mode of the layout sets for itself, "Day List Has Its Own: 4px", with its Remove. */
-  readonly modes?: ReadonlyArray<{ readonly text: string; readonly remove: LineButton }>;
+  /** What a mode of the layout sets for itself, "Day List: 4px", a link to the setting there. */
+  readonly modes?: ReadonlyArray<LineButton>;
   /** Reset or Remove, named for what it leaves. */
   readonly actions: ReadonlyArray<LineButton>;
   /** A control without a head row of its own (the overview's): its facts, first. */
@@ -85,8 +85,8 @@ export interface FieldLine {
 
 /**
  * The line under a live field: its facts where it has no head row, with Reset or Remove after Set,
- * a button in plain view named for what it leaves, the modes that have their own, each with its
- * Remove, and the calendars that store their own.
+ * a button in plain view named for what it leaves, the modes that have their own, each a link to it,
+ * and the calendars that store their own.
  *
  * @param line - What it shows
  * @returns The line, or nothing where it has nothing to say
@@ -115,10 +115,9 @@ export function fieldLine(line: FieldLine): TemplateResult | typeof nothing {
               <span>${note.text}</span>
             </p>`,
         ),
-        ...modes.map(
-          ({ text, remove }) =>
-            html`<p class="field-note"><span>${text}</span>${lineButton(remove)}</p>`,
-        ),
+        ...(modes.length > 0
+          ? [html`<p class="field-note mode-own">${modes.map(lineButton)}</p>`]
+          : []),
       ]}
       ${
         line.calendars

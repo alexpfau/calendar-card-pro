@@ -10,8 +10,9 @@
  * comes to v8's answer: a line for the whole card goes into the block of a view that has a default
  * of its own for it, which is the one place where the two orders differ.
  *
- * What nothing draws yet is left out of the blocks and stays at the root untouched (`narrow`,
- * `idle_return`), for the item that builds it to read from here on.
+ * What nothing draws yet is left out of the blocks and stays at the root untouched (`narrow`), for
+ * the item that builds it to read from here on. `idle_return` stays there as well, where
+ * `idle-return.ts` reads it.
  */
 
 import {

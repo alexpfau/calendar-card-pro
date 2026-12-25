@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 222159 fbbff9e7092f1a55
+      #adopted 223781 4dba3666322cf0ef
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1142,7 +1142,6 @@ todos: policy and lock: dom 1, activity 1
                     #comment "?lit$#$"
                     #text "\n        "
                     #comment "?lit$#$"
-                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="weekday">
                       #text "\n      "
@@ -1167,12 +1166,6 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n    "
                     #comment "?lit$#$"
                     #text "\n  "
-                    #comment "?lit$#$"
-                    <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      #text "\n    "
-                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
-                      #text "\n  "
-                    #comment "?"
                     #text "\n      "
                   #text "\n    "
                 #text "\n    "
@@ -1193,7 +1186,6 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n        "
-                    #comment "?lit$#$"
                     #comment "?lit$#$"
                     #text "\n    "
                     <div class="weekday">
@@ -1219,12 +1211,6 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n    "
                     #comment "?lit$#$"
                     #text "\n  "
-                    #comment "?lit$#$"
-                    <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      #text "\n    "
-                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
-                      #text "\n  "
-                    #comment "?"
                     #text "\n      "
                   #text "\n    "
                 #text "\n    "
@@ -1245,7 +1231,6 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n        "
-                    #comment "?lit$#$"
                     #comment "?lit$#$"
                     #text "\n    "
                     <div class="weekday">
@@ -1271,12 +1256,6 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n    "
                     #comment "?lit$#$"
                     #text "\n  "
-                    #comment "?lit$#$"
-                    <svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      #text "\n    "
-                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
-                      #text "\n  "
-                    #comment "?"
                     #text "\n      "
                   #text "\n    "
                 #text "\n    "
@@ -2319,7 +2298,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 222159 fbbff9e7092f1a55
+      #adopted 223781 4dba3666322cf0ef
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "

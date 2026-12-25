@@ -5,7 +5,7 @@
  * arithmetic is `utils/paging.ts`'s.
  */
 
-import type { MonthController } from './month-controller';
+import type { MonthController, PageLoad } from './month-controller';
 import * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
@@ -684,7 +684,7 @@ export class PagesController {
   turnWholePage(direction: -1 | 1): void {
     const from = this.pageRange(this.pageRequested);
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
-      const month = Paging.majorityMonth(from);
+      const month = this._month.namedMonth ?? Paging.majorityMonth(from);
       this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
       return;
     }
@@ -786,24 +786,7 @@ export class PagesController {
       return;
     }
 
-    const month = this._host.effectiveView() === 'month';
-    const first =
-      start !== null && month && this._month.monthStartsAtWeek
-        ? ViewConfig.monthRowsStart(start, this._host.cardFirstWeekday())
-        : start;
-    const page =
-      first === null ||
-      (month
-        ? Paging.pageKey(
-            ViewConfig.monthPageRowsStart(
-              first,
-              this._host.config(),
-              this._host.cardFirstWeekday(),
-            ),
-          ) === Paging.pageKey(this._month.monthRowsStart(null))
-        : Paging.pageKey(first) === Paging.pageKey(this.homePageRange().start))
-        ? null
-        : Paging.pageKey(first);
+    const page = this._pageFrom(start);
     if (page === this.pageRequested) return;
 
     Logger.debug(`Paging to ${page ?? 'home'}`);
@@ -813,12 +796,106 @@ export class PagesController {
   }
 
   /**
+   * The page a day opens on the view on screen, by its key: null where it draws what home does.
+   *
+   * @param start - First day of the page, or null for home
+   */
+  private _pageFrom(start: Date | null): string | null {
+    const month = this._host.effectiveView() === 'month';
+    const first =
+      start !== null && month && this._month.monthStartsAtWeek
+        ? ViewConfig.monthRowsStart(start, this._host.cardFirstWeekday())
+        : start;
+    return first === null ||
+      (month
+        ? Paging.pageKey(
+            ViewConfig.monthPageRowsStart(
+              first,
+              this._host.config(),
+              this._host.cardFirstWeekday(),
+            ),
+          ) === Paging.pageKey(this._month.monthRowsStart(null))
+        : Paging.pageKey(first) === Paging.pageKey(this.homePageRange().start))
+      ? null
+      : Paging.pageKey(first);
+  }
+
+  /**
+   * Makes a page the card's own though nobody turned to it, as a reader has scrolled on into it: what
+   * is selected, what has focus and what is on screen stay, and nothing is dimmed or arrives. Only a
+   * page whose events are at hand, which the ordinary load then draws at once, and so ends any load
+   * still out for the page before.
+   *
+   * @param start - First day of the page
+   * @returns Whether it is the card's page now; not while another is on its way
+   */
+  adoptPage(start: Date): boolean {
+    const page = this._pageFrom(start);
+    if (page === this.pageRequested) return !this.pageLoads;
+    const hass = this._host.hass();
+    if (!hass || this._host.isBeingEdited() || this.pageLoads) return false;
+    const { config, instanceId } = this._loadOf(page);
+    const store = page === null ? 'persistent' : 'page';
+    if (!EventUtils.readEventSnapshot(hass, config, instanceId, store)) return false;
+
+    Logger.debug(`Reading on in ${page ?? 'home'}`);
+    this.pageRequested = page;
+    this.carriedDay = null;
+    this._host.settleSearchRing();
+    // Home after a write while away is due (`EventUtils.expireStoredCalendars`), and so asked again.
+    if (page === null) this._host.setHomeStale(false);
+    this._host.updateEvents('page');
+    this._leaveUnsaid();
+    return this.pageShown === page;
+  }
+
+  /** Set while a page a reader scrolled on into is drawn, whose dates are not said as those of one turned to are. */
+  private _unsaid: object | null = null;
+
+  /** Whether the dates on screen change without anybody having turned the page. */
+  get datesUnsaid(): boolean {
+    return this._unsaid !== null;
+  }
+
+  /**
+   * Leaves the dates of the page just taken over unsaid, and has them heard again from a draw of its
+   * own on, well before anyone turns the page: a reader of the screen may miss a text that changes as
+   * it starts to be heard.
+   */
+  private _leaveUnsaid(): void {
+    const unsaid = (this._unsaid = {});
+    void this._host
+      .cardDrawn()
+      .catch(() => undefined)
+      .then(() => {
+        if (this._unsaid !== unsaid) return;
+        this._unsaid = null;
+        this._host.requestUpdate();
+      });
+  }
+
+  private _loadOf(page: string | null): { config: Types.Config; instanceId: string } {
+    return { config: this.loadConfigForPage(page), instanceId: this.instanceIdForPage(page) };
+  }
+
+  /**
+   * The page that draws a day's month, and how it is loaded and drawn.
+   *
+   * @param day - The month's 1st, by which its page is named
+   */
+  pageLoad(day: Date): PageLoad {
+    const page = this._pageFrom(day);
+    return { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
+  }
+
+  /**
    * Asks for another page without loading it yet.
    *
    * @param page - First day of the page, or null for home
    */
   requestPage(page: string | null): void {
     this.pageRequested = page;
+    this._unsaid = null;
     this.carriedDay = null;
     this._month.headingSelection = null;
     // Another page lists its own day, and keeps a month's tab stop on it. A key or a pick that
