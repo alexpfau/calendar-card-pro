@@ -551,7 +551,8 @@ describe('what the card sets stays on its page', () => {
       weather: { entity: 'weather.home', position: 'date', date: { color: '#ff0000' } },
     });
     await goPage(editor, 'weather');
-    expect(stateWordOf(editor, 'weather:weather.date.color')).toBe('Set');
+    // One line for List and Day Cards, as the upgrade writes it.
+    expect(stateWordOf(editor, 'weather:weather.date.color')).toBe('From Agenda');
     expect($(editor, '[data-setting="weather:weather.date.color"] .field')).not.toBeNull();
     // Its neighbor at its default is folded to its head.
     expect(

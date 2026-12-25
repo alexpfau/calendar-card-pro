@@ -57,6 +57,24 @@ describe('what it is given', () => {
     }
   });
 
+  it('is given back a layout’s block that reads from what it opens in to each mode’s own', () => {
+    const card = {
+      column: { event_font_size: '12px', event_gap: '2px' },
+      list: { event_gap: '2px', event_font_size: '11px', compact_days_to_show: 2 },
+      view: 'column',
+      toolbar: { view_switcher_layouts: ['column'] },
+    };
+    const { agenda } = upgraded(card);
+    expect(Object.keys(agenda)).toEqual([
+      'mode',
+      'modes',
+      'compact_days_to_show',
+      'event_gap',
+      'list',
+      'day_cards',
+    ]);
+  });
+
   it('comes back itself where nothing is old', () => {
     const v8 = frozen({ ...ANNA, config_version: 8, event_font_size: '15px' });
     expect(migrate(v8)).toBe(v8);
@@ -144,10 +162,9 @@ describe('every key has a place', () => {
       expect(placed({ column: { [key]: MARK } })).toEqual([`agenda.day_cards.${key}`]);
       if (!keysOf('ListOverrides').includes(key)) continue;
       const both = placed({ list: { [key]: MARK }, column: { [key]: MARK } });
-      // A forecast stays whole with its own layout.
-      expect(both).toEqual(
-        key === 'weather' ? ['agenda.list.weather', 'agenda.day_cards.weather'] : [`agenda.${key}`],
-      );
+      // A Summary's date is smaller than theirs on purpose, so what they said of it isn't its.
+      const apart = [`agenda.list.${key}`, `agenda.day_cards.${key}`];
+      expect(both).toEqual(key === 'day_font_size' ? apart : [`agenda.${key}`]);
     }
   });
 
@@ -677,9 +694,64 @@ describe('the forecast', () => {
     const weather = { position: 'date', event: { show_temp: false } };
     expect(upgraded(card)).toEqual({
       weather_entity: 'weather.home',
-      agenda: { list: { weather }, day_cards: { weather } },
+      agenda: { weather },
       time_grid: { weather },
     });
+  });
+
+  it('stays each mode’s own where List and Columns differ in any part of it', () => {
+    const [list, column] = ['date', 'both'].map((position) => ({ weather: { position } }));
+    expect(upgraded({ list, column })).toEqual({ agenda: { list, day_cards: column } });
+    expect(upgraded({ list })).toEqual({ agenda: { list } });
+    expect(upgraded({ list, column: { ...list, event_gap: '1px' } })).toEqual({
+      agenda: { ...list, day_cards: { event_gap: '1px' } },
+    });
+  });
+
+  it('of full size is said once as well, unless the card has one for a mode', () => {
+    const date = { weather: { position: 'date', date: { show_high_temp: false } } };
+    const event = { weather: { position: 'event' } };
+    const base = { weather_entity: 'weather.home' };
+    const agendaOf = (list: Raw, column: Raw) => {
+      const card = { ...base, list, column, overlay: { list: event, column: event } };
+      const { agenda, overlay } = upgraded(card);
+      // Either way it draws what v7 drew: full size's own over the card's, part by part.
+      const drawn = composeFullSize(upgraded(card));
+      for (const [mode, own] of [
+        ['list', list],
+        ['day_cards', column],
+      ] as const) {
+        const weather = nearest(drawn, { layout: 'agenda', mode }, 'weather')?.value as Raw;
+        expect(weather.position).toBe('event');
+        expect(weather.date?.show_high_temp).toBe(own.weather?.date?.show_high_temp);
+      }
+      return [agenda, overlay.agenda];
+    };
+    expect(agendaOf(date, date)).toEqual([date, event]);
+    expect(agendaOf({}, {})).toEqual([undefined, event]);
+    const [, apart] = agendaOf(date, {});
+    expect(Object.keys(apart)).not.toContain('weather');
+  });
+
+  it('that full size keeps off is said once, what it would show then with it', () => {
+    const own = { weather: { position: 'event', event: { show_temp: false } } };
+    const { overlay } = upgraded({
+      weather: { entity: 'weather.home', position: 'none' },
+      overlay: { list: own, column: own },
+    });
+    const weather = { position: 'none', event: { show_temp: false } };
+    expect(overlay.agenda).toEqual({ weather });
+  });
+
+  it('is read by List and Day Cards, and by no Summary', () => {
+    const card = upgraded({ weather: { entity: 'weather.home' } });
+    const line = (mode: 'list' | 'summary' | 'day_cards') =>
+      nearest(card, { layout: 'agenda', mode }, 'weather')?.from;
+    expect([line('list'), line('summary'), line('day_cards')]).toEqual([
+      'layout',
+      undefined,
+      'layout',
+    ]);
   });
 
   it("wakes in full size where only the card's older one kept it asleep", () => {
@@ -691,6 +763,6 @@ describe('the forecast', () => {
     const { overlay } = upgraded(card);
     expect(overlay.weather_entity).toBe('weather.lake');
     expect(overlay.month.weather.position).toBe('event');
-    expect(overlay.agenda.list.weather).toEqual({ position: 'none' });
+    expect(overlay.agenda).toEqual({ weather: { position: 'none' } });
   });
 });
