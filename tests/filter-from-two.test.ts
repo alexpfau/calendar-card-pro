@@ -20,6 +20,7 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { settle } from './helpers/zero-impact';
+import { overlayConfig } from '../src/config/overlay';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -178,6 +179,27 @@ describe('where the filter is drawn', () => {
     });
     expect(await drawn(anna(), ben(), mia)).toEqual({ button: true, chips: 3 });
     expect(await drawn(anna(), ben({ todo_lists: [CHORES] }))).toEqual({ button: true, chips: 2 });
+  });
+
+  it('by the same rule at full size, where what its opener hides stays in reach', async () => {
+    const opened = async (profiles: unknown[], hidden: string[] = []) => {
+      const opener = await mount(profiles, 'chips');
+      const full = document.createElement('calendar-card-pro-dev') as Card & {
+        overlayFrame?: unknown;
+      };
+      full.overlayFrame = { close() {}, hidden };
+      full.setConfig(
+        overlayConfig((opener as unknown as { config: Record<string, unknown> }).config),
+      );
+      full.hass = opener.hass;
+      document.body.append(full);
+      await settle([full]);
+      return form(full);
+    };
+    expect(await opened([anna()])).toEqual(NONE);
+    expect(await opened([anna()], ['profile:anna'])).toEqual(BUTTON);
+    expect(await opened([both()])).toEqual(BUTTON);
+    expect(await opened([anna(), ben()])).toEqual({ button: false, chips: 2 });
   });
 
   it('on a card of two plain lists as well', async () => {
