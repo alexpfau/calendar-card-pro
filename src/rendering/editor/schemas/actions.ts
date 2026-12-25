@@ -260,9 +260,7 @@ const actionsSchema = Helpers.memoizeLast(
  * @returns The panel's schema
  */
 export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
-  const fullSize = Config.resolveToolbar(
-    fullSizeToolbarConfig(ctx.config.toolbar, ctx.config.overlay),
-  );
+  const fullSize = Config.resolveToolbar(fullSizeToolbarConfig(ctx.config));
   return actionsSchema(
     ctx.language,
     Synthetic.eventOpensDetails(ctx.config),

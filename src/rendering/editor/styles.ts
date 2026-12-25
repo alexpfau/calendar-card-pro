@@ -95,22 +95,6 @@ export default css`
     line-height: 1.4;
   }
 
-  .grid-reconciliation {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-bottom: 16px;
-    padding: 12px;
-    border-inline-start: 3px solid var(--primary-color);
-    border-radius: 4px;
-    background: var(--secondary-background-color);
-    line-height: 1.4;
-  }
-
-  .grid-reconciliation .text-button {
-    align-self: flex-start;
-  }
-
   .misplaced-options {
     display: flex;
     flex-direction: column;
@@ -2839,21 +2823,6 @@ export default css`
   .drag-spacer {
     flex: none;
     width: 40px;
-  }
-
-  .profiles-upgrade {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 4px 0 8px;
-    color: var(--secondary-text-color);
-    font-size: 14px;
-    --mdc-icon-size: 18px;
-  }
-
-  .profiles-upgrade .icon {
-    flex: none;
-    fill: currentcolor;
   }
 
   .ccp-avatar.profile-avatar {

@@ -28,7 +28,7 @@ import {
   helperOf,
   keysOf,
   labelOf,
-  lastConfig,
+  lastPages as lastConfig,
   lineOf,
   mountEditor,
   openPageOf,
@@ -536,14 +536,14 @@ describe('what the card sets stays on its page', () => {
     await openPageOf(editor, 'content:filter_duplicates_mode');
     const id = 'content:filter_duplicates_mode';
     // A line of the head itself, under the name, so it is read with its own row.
-    expect(factsOf(editor, id)).toEqual(['Set', 'Columns Has Its Own: Off']);
+    expect(factsOf(editor, id)).toEqual(['Set', 'Day Cards Has Its Own: Off']);
     // Reset follows Set, before the layout's own line.
     const line = lineOf(editor, id)!;
     expect(
       [...line.children].map(
         (each) => each.getAttribute('data-focus') ?? each.textContent?.replace(/\s+/g, ' ').trim(),
       ),
-    ).toEqual(['Set', `reset:${id}`, 'Columns Has Its Own: Off']);
+    ).toEqual(['Set', `reset:${id}`, 'Day Cards Has Its Own: Off']);
   });
 
   it('draws a value held at a nested path', async () => {
@@ -820,7 +820,6 @@ describe('Reset and Remove', () => {
             config: state.config,
             pending: {},
             authoredRootKeys: new Set(Object.keys(raw)),
-            gridResetKeys: new Set(),
             entryKeys: (state.config.entities ?? []).map((_, at) => at),
             buttonKeys: [],
           },
@@ -1091,8 +1090,10 @@ describe('the preferences in the overview header’s ⋯ menu', () => {
     const editor = await mount({ event_font_size: '30px' });
     await togglePref(editor, 'yaml');
     await openPageOf(editor, 'events:event_font_size');
-    expect(helperOf(editor, 'events:event_font_size')).toMatch(/^YAML: list\.event_font_size\b/);
-    expect(helperOf(editor, 'events:show_time')).toMatch(/^YAML: list\.show_time/);
+    expect(helperOf(editor, 'events:event_font_size')).toMatch(
+      /^YAML: agenda\.list\.event_font_size\b/,
+    );
+    expect(helperOf(editor, 'events:show_time')).toMatch(/^YAML: agenda\.list\.show_time/);
   });
 });
 

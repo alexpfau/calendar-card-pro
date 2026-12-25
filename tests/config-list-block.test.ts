@@ -1,23 +1,12 @@
 /**
- * The v5 `list:` block, and the one-way migration that fills it.
- *
- * Three separate contracts share this file because they only make sense together:
- * the block is a peer of `column:` and `time_grid:` in the registry, the top level is
- * now a shared base rather than list's storage, and the editor records how an owner
- * chooses to interpret an older configuration.
- *
- * 🚨 The migration is deliberately asymmetric and the asymmetry is the whole safety
- * argument, so it is asserted from both sides here. A key that is list-only by
- * `VIEW_SCOPE` moves on any card, because no other view reads it either way. A key whose
- * column or grid default *diverges* from the top-level one moves only after the owner
- * chooses to keep it with List. Column adoption leaves those roots in place so it
- * does not discard values the user is already seeing.
+ * The List view's block in the editor's and the resolvers' words: a peer of `column:` and
+ * `time_grid:` in the registry, over a top level that is a shared base rather than List's storage.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { CURRENT_CONFIG_VERSION, DEFAULT_CONFIG } from '../src/config/config';
+import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Value from '../src/rendering/editor/value';
@@ -28,18 +17,6 @@ const LIST_ONLY = Object.keys(ViewConfig.VIEW_SCOPE).filter((key) => {
   const scope = ViewConfig.VIEW_SCOPE[key];
   return scope !== undefined && scope.size === 1 && scope.has('list');
 });
-
-/**
- * Keys a registered view gives a different default from the top level, among the views a
- * versionless card could have been written for: Month came after the v5 format.
- */
-const DIVERGENT = [
-  ...new Set(
-    Object.entries(ViewConfig.VIEW_BLOCKS)
-      .filter(([view]) => view !== 'month')
-      .flatMap(([, block]) => Object.keys(block.defaultOverrides)),
-  ),
-];
 
 /**
  * The registry entry, asserted present rather than assumed.
@@ -184,131 +161,6 @@ describe('empty_day_color is overridable per view', () => {
     } as unknown as Partial<Types.Config>);
 
     expect(ViewConfig.resolveEffectiveConfig(config, 'column').empty_day_color).toBe('#222222');
-  });
-});
-
-describe('the migration relocates an old configuration', () => {
-  function migrate(
-    stored: Record<string, unknown>,
-    mode: Value.ListMigrationMode,
-    authored: Record<string, unknown> = stored,
-  ): Record<string, unknown> {
-    return Value.migrateListConfig(stored, authored, mode).config;
-  }
-
-  it('moves a list-only key on a card displaying any view', () => {
-    const moved = migrate(
-      { entities: ['calendar.anna'], today_indicator_position: 'left' },
-      'shared-root',
-    );
-
-    expect(moved).toEqual({
-      config_version: CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-      list: { today_indicator_position: 'left' },
-    });
-  });
-
-  it('moves a divergent key only when the user keeps the List appearance', () => {
-    const stored = { entities: ['calendar.anna'], event_font_size: '18px' };
-
-    expect(migrate(stored, 'keep-list')).toEqual({
-      config_version: CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-      list: { event_font_size: '18px' },
-    });
-  });
-
-  it('leaves a divergent key at the top level when it is declared shared', () => {
-    expect(migrate({ event_font_size: '18px' }, 'shared-root')).toEqual({
-      config_version: CURRENT_CONFIG_VERSION,
-      event_font_size: '18px',
-    });
-
-    // The list-only half still moves, because no other view reads it either way.
-    expect(migrate({ today_indicator_position: 'left' }, 'shared-root')).toEqual({
-      config_version: CURRENT_CONFIG_VERSION,
-      list: { today_indicator_position: 'left' },
-    });
-  });
-
-  it('keeps an existing block entry, which is the newer answer of the two', () => {
-    expect(
-      migrate({ event_font_size: '18px', list: { event_font_size: '22px' } }, 'keep-list'),
-    ).toEqual({
-      config_version: CURRENT_CONFIG_VERSION,
-      list: { event_font_size: '22px' },
-    });
-  });
-
-  it('stamps a configuration that needs nothing moved without changing its values', () => {
-    const stored = { entities: ['calendar.anna'], days_to_show: 7, column: { columns: 3 } };
-
-    expect(migrate(stored, 'shared-root')).toEqual({
-      ...stored,
-      config_version: CURRENT_CONFIG_VERSION,
-    });
-  });
-
-  it('covers every relocatable key and nothing else', () => {
-    // Reconciled against the two sets rather than spot-checked, so a key leaving either
-    // one fails here instead of quietly narrowing what the migration reaches.
-    const listCard = migrate(
-      Object.fromEntries([...LIST_ONLY, ...DIVERGENT].map((key) => [key, 'x'])),
-      'keep-list',
-    );
-
-    expect(Object.keys(listCard).sort()).toEqual(['config_version', 'list']);
-    expect(new Set(Object.keys(listCard.list as object))).toEqual(
-      new Set([...LIST_ONLY, ...DIVERGENT]),
-    );
-  });
-
-  it('reads default-valued authorship from the raw configuration before stripping', () => {
-    const authored = {
-      show_past_events: DEFAULT_CONFIG.show_past_events,
-      compact_events_complete_days: DEFAULT_CONFIG.compact_events_complete_days,
-    };
-    const migrated = migrate({}, 'keep-list', authored);
-
-    expect(migrated.list).toEqual(authored);
-  });
-
-  it('counts the defaults of the layouts a versionless card could have been written for', () => {
-    // A card without config_version predates Month, so Month's own defaults say nothing about
-    // what its root values meant; counted, they would move a root value Column and Grid still
-    // read into list:, out of their reach.
-    const earlier = [
-      ...Object.keys(ViewConfig.COLUMN_DEFAULT_OVERRIDES),
-      ...Object.keys(ViewConfig.TIME_GRID_DEFAULT_OVERRIDES),
-    ];
-    expect(Value.listRelocationKeys().divergent).toEqual([...new Set(earlier)].sort());
-    const monthOnly = Object.keys(ViewConfig.MONTH_DEFAULT_OVERRIDES).filter(
-      (key) => !earlier.includes(key),
-    );
-    expect(monthOnly).toEqual(
-      expect.arrayContaining([
-        'day_font_size',
-        'weekday_font_size',
-        'week_number_font_size',
-        'vertical_line_width',
-      ]),
-    );
-    expect(Value.ambiguousRootKeys(Object.fromEntries(monthOnly.map((key) => [key, 'x'])))).toEqual(
-      [],
-    );
-  });
-
-  it('derives ambiguity from authored divergent root presence only', () => {
-    expect(Value.ambiguousRootKeys({ event_font_size: '18px', title: 'Example' })).toEqual([
-      'event_font_size',
-    ]);
-    expect(
-      Value.ambiguousRootKeys({
-        list: { event_font_size: '18px' },
-        today_indicator_position: 'left',
-      }),
-    ).toEqual([]);
   });
 });
 

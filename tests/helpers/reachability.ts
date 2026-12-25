@@ -14,7 +14,7 @@ import { setTimeout as nodeTimeout } from 'node:timers/promises';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { type MountedEditor, mountEditor, offeredOn, unfoldAll } from './editor-host';
+import { type MountedEditor, mountEditor, offeredOn, savedAs, unfoldAll } from './editor-host';
 import { shardIndices, shardOf } from './file-shards';
 import * as Config from '../../src/config/config';
 import type * as Types from '../../src/config/types';
@@ -29,6 +29,7 @@ import { type CorpusState, corpus } from '../../src/rendering/editor/gates';
 import type { HaFormSchema } from '../../src/rendering/editor/ha-form';
 import { TOPIC_PAGES, placementOf } from '../../src/rendering/editor/pages';
 import { leavesKeptOut } from '../../src/rendering/editor/plan';
+import { toWorking } from '../../src/rendering/editor/profiles';
 import { type EditorWorkspace, WORKSPACES } from '../../src/rendering/editor/workspace';
 
 /** The files the walk is split into, `<REACH_PREFIX>-<n>.test.ts`. */
@@ -77,10 +78,9 @@ export const reachShardStates = (shard: number): number[] =>
 export function presentFields({ workspace, state }: ScopedState): IndexedField[] {
   const config = state.config as Types.Config;
   const ctx = schemaCtx(config, workspace, 'en');
+  const held = toWorking(savedAs(config));
   return [...buildFieldIndex(ctx).fields.values()].filter(
-    (field) =>
-      !leavesKeptOut(field.id, config as unknown as Record<string, unknown>, workspace) &&
-      offeredOn(config, field.id),
+    (field) => !leavesKeptOut(field.id, held, workspace) && offeredOn(config, field.id),
   );
 }
 
@@ -215,8 +215,8 @@ export function reachShard(url: string): void {
         }
         fields += present.length;
 
-        // As stored by a card the visual editor wrote: at the current configuration version.
-        editor.setConfig({ ...config, config_version: Config.CURRENT_CONFIG_VERSION });
+        // As stored by a card the visual editor wrote.
+        editor.setConfig(savedAs(config));
         await editor.updateComplete;
         // Back to the overview, as Back would take a user there; the loop below opens each page
         // itself, a topic from the state's layout row.
