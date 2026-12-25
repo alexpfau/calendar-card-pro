@@ -50,10 +50,10 @@ import {
   modesOf,
   viewOf,
 } from '../../config/v8/layouts';
+import { openingMode } from '../../config/v8/modes';
 import { composeFullSize } from '../../config/v8/overlay';
 import { type Raw, isWritten, layoutModes, narrowStart, nearest } from '../../config/v8/resolve';
 import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
-import { openingMode } from '../../config/v8/modes';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import {
