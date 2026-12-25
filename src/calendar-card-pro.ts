@@ -1899,6 +1899,7 @@ class CalendarCardPro extends LitElement {
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
       drawsSidebar: () => this._drawsSidebar,
+      drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
       effectiveLanguage: () => this.effectiveLanguage,
