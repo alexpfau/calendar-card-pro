@@ -364,17 +364,8 @@ export class LanesController {
   private _laneAnswered(head: LaneRender.LaneHead): boolean {
     if (this._host.calendarsFailed(head.entityIds)) return false;
     if (this._host.todoSetup().kind === 'none') return true;
-    const drawn = this._host.todos()?.chrome?.(this._host.todoHost()).lists;
-    const lists = this._host.effectiveConfig().todo_lists;
-    return (
-      drawn !== undefined &&
-      (Array.isArray(lists) ? lists : []).every(
-        (list) =>
-          typeof list === 'string' ||
-          list.lane !== head.key ||
-          drawn.some(({ id, ready }) => id === list.entity && ready),
-      )
-    );
+    const chrome = this._host.todos()?.chrome?.(this._host.todoHost());
+    return chrome?.laneWaits?.(head.key) === false;
   }
 
   /**

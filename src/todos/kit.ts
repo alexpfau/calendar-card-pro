@@ -588,17 +588,22 @@ export interface TodoChrome {
    * the entity `home-assistant` reads its icon from, the list or its linked calendar. A lane of a
    * list's own heads itself with them (`rendering/lanes.ts` › `laneHeads`, backlog item 494).
    * Whether it can take a new to-do, which decides whether a press in a lane of its own adds one
-   * (`calendar-card-pro.ts` › `_tapsAddTodoIn`, backlog item 503). Whether its to-dos are here,
-   * without which its lane is never said to hold nothing.
+   * (`calendar-card-pro.ts` › `_tapsAddTodoIn`, backlog item 503).
    */
   lists?: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
     readonly color: string;
     readonly canAdd?: boolean;
-    readonly ready?: boolean;
     readonly label?: { readonly members: TodoListLabel; readonly entity: string };
   }>;
+  /**
+   * Whether a list drawn in a lane has yet to answer, or can't: the lane is then never said to hold
+   * nothing (backlog item 773).
+   *
+   * @param lane - The lane's key
+   */
+  laneWaits?(lane: string): boolean;
 }
 
 /** A press on the calendar that opens the add form (spec §10.3). */

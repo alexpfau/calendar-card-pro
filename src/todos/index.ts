@@ -266,14 +266,23 @@ export function install(kit: TodoKit): TodoRuntime {
           : '',
         addText: strings.addTodo,
         ...(sidebar && { sidebarDiffers: sidebar.differs() }),
-        lists: model.lists.map(({ id, name, color, label, labelFrom, can, status }) => ({
+        lists: model.lists.map(({ id, name, color, label, labelFrom, can }) => ({
           id,
           name,
           color,
           canAdd: can.add,
-          ready: status === 'ready',
           ...(label && { label: { members: label, entity: labelFrom ?? id } }),
         })),
+        laneWaits: (lane) =>
+          session
+            .lists()
+            .some(
+              ({ entity, show_in_calendar: onDays }) =>
+                onDays &&
+                !hidden.has(entity) &&
+                session.laneOf(entity) === lane &&
+                model.lists.some(({ id, status }) => id === entity && status !== 'ready'),
+            ),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
           sortDiffers: view.sortDiffers(),

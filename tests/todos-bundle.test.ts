@@ -273,7 +273,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   216: ['cc206bcb281312ac'],
   // Grid's to-dos leave out what their lane's header shows, and a list says whether its to-dos are
   // here (backlog item 773).
-  217: ['1f97b05905f1bf10'],
+  217: ['3ea7c8c132408e5d'],
 };
 
 describe('the kit version', () => {
