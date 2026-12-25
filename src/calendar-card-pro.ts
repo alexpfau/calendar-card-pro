@@ -9242,14 +9242,19 @@ class CalendarCardPro extends LitElement {
    */
   private _takeViewChoice(choices: Choices | null): void {
     const of = this._layoutsOf;
-    const kept = of && choices && DeviceChoices.chosenLayouts(of.card, choices, of);
+    const kept =
+      of && choices && DeviceChoices.chosenLayouts(of.card, choices, this._layoutsAt(of));
     const picked = this._modes.startFromDevice(kept, this._settledWidth);
     this._viewChoice = picked !== undefined && picked !== this.config.view ? picked : null;
   }
 
   /** Where a layout is chosen now, for the setting of the author's that it answers to. */
   private _layoutsAt({ full }: { readonly full: boolean }): DeviceChoices.ChoosingPlace {
-    return { full, narrow: !full && this._modes.startsNarrow };
+    return {
+      full,
+      narrow: !full && this._modes.startsNarrow,
+      modes: this._modes.keepsPicks,
+    };
   }
 
   /**

@@ -491,6 +491,11 @@ export interface ChoosingPlace {
   readonly full?: boolean;
   /** On a card narrow enough to start as `narrow` says. */
   readonly narrow?: boolean;
+  /**
+   * False where nothing on the card could change a mode, a number or lanes, as without the mode
+   * button: a layout then opens as its author has it. What was chosen stays, for the button's return.
+   */
+  readonly modes?: boolean;
 }
 
 /** The choices made in a place, by their own names. */
@@ -552,7 +557,8 @@ export function chosenLayouts(
   choices: Choices,
   at: ChoosingPlace = {},
 ): ChosenLayouts {
-  const made = madeAt(choices, at);
+  const all = madeAt(choices, at);
+  const made: Choices = at.modes === false ? { ...(all.view && { view: all.view }) } : all;
   const under = (row: string) =>
     Object.fromEntries(
       Object.entries(made).flatMap(([name, { value }]) =>
@@ -602,7 +608,7 @@ export function rememberView(
     card,
     {
       view: layout === under && !twoStarts ? undefined : layout,
-      ...(layout === 'agenda' && { [`mode.${layout}`]: mode }),
+      ...(layout === 'agenda' && at.modes !== false && { [`mode.${layout}`]: mode }),
     },
     at,
     storage,

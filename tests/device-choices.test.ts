@@ -457,6 +457,23 @@ describe('choosing', () => {
     expect([kept(), read()]).toEqual([{}, undefined]);
   });
 
+  it('of a mode shows nowhere without the mode button, and is there again with it', () => {
+    const off = { modes: false };
+    rememberView(card, 'column', {}, storage);
+    rememberPicks(card, {}, { counts: { days: 4 }, lanes: true }, {}, storage);
+    const all = kept();
+    expect(chosenLayouts(card, keptBy(CARD), off)).toEqual({ view: undefined, picks: {} });
+    for (const view of ['month', 'list'] as const) rememberView(card, view, off, storage);
+    expect(kept()).toEqual(all);
+    rememberView(card, 'month', off, storage);
+    expect(chosenLayouts(card, keptBy(CARD), off)).toEqual({ view: 'month', picks: {} });
+    rememberView(card, 'list', off, storage);
+    expect(chosenLayouts(card, keptBy(CARD))).toEqual({
+      view: 'column',
+      picks: { modes: { agenda: 'day_cards' }, counts: { days: 4 }, lanes: true },
+    });
+  });
+
   it('Agenda’s mode is its view’s to keep, and nothing pressed is nothing written', () => {
     expect(rememberPicks(card, {}, { modes: { agenda: 'day_cards' } }, {}, storage)).toBe(true);
     expect(storage.length).toBe(0);
