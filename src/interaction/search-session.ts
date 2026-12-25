@@ -2,16 +2,11 @@
  * The card's side of a search: the year-wide load behind it, the rows the search panel finds
  * among, and the source the panel reads while it is open (`SearchSource`).
  *
- * The load asks every calendar once, as the panel opens, through the card's own `fetchEvents`
- * without its live subscriptions: plain REST, one request per calendar, each bounded by the same
- * 30 seconds, so no subscription is leased or disturbed. It is kept in memory for this card alone,
- * never in `localStorage` or the page store, and later openings reuse it until a calendar is
- * written to (the write generation), the events of one of its calendars really change live
- * (`LiveCalendars.eventChanges`, which a new subscription's first push does not count), the
- * card's refresh interval passes, or the day moves on; a calendar that failed is asked again at
- * the next opening. A write or a live change while the panel is open loads the year again at
- * once (`calendarsChanged`), the term and the result the keyboard is on kept. Typing asks
- * nothing: every term is matched against what is in memory.
+ * The load asks every calendar once, as the panel opens, and is kept in memory (`wide-events.ts`).
+ * Later openings reuse it while it still describes the calendars and until the day moves on; a
+ * calendar that failed is asked again at the next opening. A write or a live change while the panel
+ * is open loads the year again at once (`calendarsChanged`), the term and the result the keyboard is
+ * on kept. Typing asks nothing: every term is matched against what is in memory.
  *
  * Until a calendar answers, its rows are the events the card already holds. Every event goes
  * through the card's own matching (`processEvents`) and grouping (`groupEventsByDay`), in the view
@@ -25,6 +20,7 @@
  */
 
 import * as EventDetails from './event-details';
+import { WideEvents } from './wide-events';
 import * as Profiles from '../config/profiles';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
@@ -35,7 +31,6 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import { stripHtmlTags } from '../utils/format';
 import { calendarsThenOwners, eventOwners } from '../utils/label-names';
-import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
 import { isPrivate } from '../utils/private-events';
@@ -108,23 +103,6 @@ export interface SearchEvents {
   gone(): void;
 }
 
-/** The year-wide load, and what it has heard so far. */
-interface WideLoad {
-  window: Search.SearchWindow;
-  /** The calendars it asks, each once, in the order configured. */
-  ids: string;
-  startedAt: number;
-  /** The write generation, and its calendars' real live changes, when it started. */
-  writeGeneration: number;
-  liveChanges: number;
-  /** Each calendar that answered, with its events as Home Assistant returned them. */
-  answered: Map<string, Types.CalendarEventData[]>;
-  failed: Set<string>;
-  pending: Set<string>;
-  /** Bumped as each calendar answers. */
-  version: number;
-}
-
 //-----------------------------------------------------------------------------
 // SESSION
 //-----------------------------------------------------------------------------
@@ -152,7 +130,7 @@ function withOwnIds(rows: Search.SearchRow[]): Search.SearchRow[] {
 
 /** One card's search: its year-wide load, and the panel open on it, if any. */
 export class SearchSession implements SearchSource {
-  private _load: WideLoad | null = null;
+  private readonly _load = new WideEvents(() => this._panel?.changed());
   private _panel: SearchPanelHandle | null = null;
   private _rows?: { key: unknown[]; rows: Search.SearchRow[] };
   /** The to-dos the panel last read (`todosChanged`). */
@@ -187,13 +165,9 @@ export class SearchSession implements SearchSource {
     if (!hass || host.todosOnly) return;
 
     const load = this._load;
-    if (load && this._current(load, host, now)) {
-      if (load.failed.size > 0 && load.pending.size === 0) {
-        this._fetch(load, [...load.failed], hass, host.config);
-      }
-      return;
-    }
-    this._start(host, hass, now);
+    const ask = { hass, config: host.config, window: Search.searchWindow(new Date(now)) };
+    if (!load.isCurrent(ask, now)) load.load(ask, now);
+    else if (load.failed.size > 0 && load.pending.size === 0) load.ask([...load.failed], ask);
   }
 
   /**
@@ -227,11 +201,13 @@ export class SearchSession implements SearchSource {
    */
   calendarsChanged(now: number = Date.now()): void {
     const load = this._load;
-    if (!this._panel || !load) return;
-    const host = this._host();
-    if (!host.hass || host.todosOnly || this._current(load, host, now)) return;
+    if (!this._panel || !load.window) return;
+    const { hass, config, todosOnly } = this._host();
+    if (!hass || todosOnly) return;
+    const ask = { hass, config, window: Search.searchWindow(new Date(now)) };
+    if (load.isCurrent(ask, now)) return;
     Logger.debug('Search: a calendar changed while the panel is open; loading the year again');
-    this._start(host, host.hass, now);
+    load.load(ask, now);
     this._panel.changed();
   }
 
@@ -259,81 +235,6 @@ export class SearchSession implements SearchSource {
     }
   }
 
-  /**
-   * Whether a load still describes the calendars: the same day and calendars, no write since it
-   * started, no real change to its calendars' events live, and within the refresh interval.
-   *
-   * @param load - The load
-   * @param host - What the card holds now
-   * @param now - The current moment, in epoch milliseconds
-   * @returns True while it can be trusted
-   */
-  private _current(load: WideLoad, host: SearchHost, now: number): boolean {
-    const ids = EventUtils.calendarEntityIds(host.config.entities);
-    return (
-      load.window.key === Search.searchWindow(new Date(now)).key &&
-      load.ids === ids.join('\u0000') &&
-      load.writeGeneration === EventUtils.currentWriteGeneration() &&
-      load.liveChanges === LiveCalendars.eventChanges(ids) &&
-      now - load.startedAt < EventUtils.getCacheDuration(host.config)
-    );
-  }
-
-  /**
-   * Starts a new load of every calendar, superseding any before it, whose answers are dropped.
-   *
-   * @param host - What the card holds now
-   * @param hass - Home Assistant
-   * @param now - The current moment, in epoch milliseconds
-   */
-  private _start(host: SearchHost, hass: Types.Hass, now: number): void {
-    const ids = EventUtils.calendarEntityIds(host.config.entities);
-    const next: WideLoad = {
-      window: Search.searchWindow(new Date(now)),
-      ids: ids.join('\u0000'),
-      startedAt: now,
-      writeGeneration: EventUtils.currentWriteGeneration(),
-      liveChanges: LiveCalendars.eventChanges(ids),
-      answered: new Map(),
-      failed: new Set(),
-      pending: new Set(),
-      version: 0,
-    };
-    this._load = next;
-    this._rows = undefined;
-    this._fetch(next, ids, hass, host.config);
-  }
-
-  /**
-   * Asks calendars for the load's whole window, each answer heard as it comes.
-   *
-   * @param load - The load they belong to
-   * @param ids - The calendars to ask
-   * @param hass - Home Assistant
-   * @param config - The card's configuration
-   */
-  private _fetch(load: WideLoad, ids: string[], hass: Types.Hass, config: Types.Config): void {
-    for (const id of ids) {
-      load.pending.add(id);
-      load.failed.delete(id);
-    }
-    const entities = config.entities
-      .map((entry) => (typeof entry === 'string' ? { entity: entry } : entry))
-      .filter((entry) => ids.includes(entry.entity)) as Types.EntityConfig[];
-    Logger.debug(
-      `Search: loading ${ids.length} calendar(s) from ${load.window.key} for ${load.window.days} days`,
-    );
-    // No `live`: plain requests, which neither lease nor disturb a live subscription.
-    void EventUtils.fetchEvents(hass, entities, load.window, (entityId, events) => {
-      if (this._load !== load) return;
-      load.pending.delete(entityId);
-      if (events) load.answered.set(entityId, events);
-      else load.failed.add(entityId);
-      load.version += 1;
-      this._panel?.changed();
-    });
-  }
-
   /** Closes the panel open on this card, if one is. */
   close(): void {
     this._panel?.close();
@@ -346,13 +247,13 @@ export class SearchSession implements SearchSource {
   get loading(): boolean {
     const host = this._host();
     if (host.todos?.()?.loading) return true;
-    return !host.todosOnly && (this._load?.pending.size ?? 0) > 0;
+    return !host.todosOnly && this._load.pending.size > 0;
   }
 
   get failed(): ReadonlyArray<string> {
     const host = this._host();
     if (host.todosOnly) return [];
-    return [...(this._load?.failed ?? [])]
+    return [...this._load.failed]
       .filter((id) => !host.visibility.calendars.has(id))
       .map((id) => host.failedNameOf(id));
   }
@@ -416,8 +317,7 @@ export class SearchSession implements SearchSource {
     const today = FormatUtils.getLocalDateKey(new Date(now));
     const key: unknown[] = [
       host.held,
-      load,
-      load?.version,
+      load.version,
       host.config,
       host.viewConfig,
       host.view,
@@ -439,8 +339,8 @@ export class SearchSession implements SearchSource {
     if (memo && memo.key.every((part, index) => part === key[index])) return memo.rows;
 
     const loaded = (entityId: string | undefined): boolean =>
-      load !== null && (load.answered.has(entityId ?? '') || load.failed.has(entityId ?? ''));
-    const answered = load ? [...load.answered.values()].flat() : [];
+      load.answered.has(entityId ?? '') || load.failed.has(entityId ?? '');
+    const answered = [...load.answered.values()].flat();
     const events = [
       ...host.held.filter((event) => !loaded(event._entityId)),
       ...(answered.length > 0 ? EventUtils.processEvents(answered, host.config) : []),
@@ -452,7 +352,7 @@ export class SearchSession implements SearchSource {
 
     let rows: Search.SearchRow[] = [];
     if (events.length > 0) {
-      const window = load?.window ?? Search.searchWindow(new Date(now));
+      const window = load.window ?? Search.searchWindow(new Date(now));
       const grouping = Search.searchGroupingConfig(host.viewConfig, window, host.view);
       const days = Search.drawnIn(
         EventUtils.groupEventsByDay(events, grouping, true, host.language, host.view, host.hass),
