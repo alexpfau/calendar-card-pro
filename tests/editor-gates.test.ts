@@ -323,7 +323,7 @@ const LAYOUT_WEATHER = [
 const WEATHER_BY_DAY = LAYOUT_WEATHER.filter((id) => id.startsWith('weather:weather.date.'));
 
 /** What each workspace's universe lacks, pinned by value. */
-const LACKS: Readonly<Record<EditorWorkspace, ReadonlyArray<FieldId>>> = {
+const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<FieldId>>> = {
   shared: [
     ...LIST_ONLY,
     ...COLUMN_ONLY,

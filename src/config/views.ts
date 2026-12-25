@@ -11,12 +11,15 @@ import type * as Types from './types';
 
 const ORDERED = ['list', 'column', 'grid', 'month'] as const;
 
-/** Every view, in order. */
-export const VIEWS: ReadonlyArray<Types.EffectiveView> = ORDERED;
+/** Every view with a block of its own, in order. */
+export const VIEWS: ReadonlyArray<Types.BlockView> = ORDERED;
+
+/** The same and Year, which has none: what can be on screen, in the switcher's order. */
+export const DRAWN_VIEWS: ReadonlyArray<Types.EffectiveView> = [...ORDERED, 'year'];
 
 type AssertNever<T extends never> = T;
 
 /** A view the list leaves out fails here, at compile time, naming it. */
 export type _AssertEveryViewListed = AssertNever<
-  Exclude<Types.EffectiveView, (typeof ORDERED)[number]>
+  Exclude<Types.BlockView, (typeof ORDERED)[number]>
 >;
