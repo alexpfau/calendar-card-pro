@@ -45,6 +45,7 @@ import type { TodoKind } from '../config/todo-config';
 import type * as Types from '../config/types';
 import { LAYOUT_NAMES, viewOf } from '../config/v8/layouts';
 import { type Raw, type Starts, kindOf, layoutModes, readStarts } from '../config/v8/resolve';
+import { placeOf } from '../config/v8/runtime';
 import type { Layout, Mode } from '../config/v8/types';
 import { VIEWS } from '../config/views';
 import { isTodoListId } from '../todos/id';
@@ -380,13 +381,15 @@ function remember(card: ChoosingCard, values: Values, storage: ChoiceStorage | n
 // THE LAYOUT
 //-----------------------------------------------------------------------------
 
-/** The layout and mode each of the views drawn today stands for. */
-const DRAWN: Readonly<Record<Types.EffectiveView, { layout: Layout; mode?: Mode }>> = {
-  list: { layout: 'agenda', mode: 'list' },
-  column: { layout: 'agenda', mode: 'day_cards' },
-  grid: { layout: 'time_grid' },
-  month: { layout: 'month' },
-};
+/**
+ * The layout a view stands for on a card, and the mode picked with it: undefined where the layout
+ * opens in it. Agenda's alone, since no other layout has modes in views of their own.
+ */
+function pickOf(config: Raw, view: Types.EffectiveView): { layout: Layout; mode?: Mode } {
+  const { layout, mode } = placeOf(config, view);
+  const picked = layout === 'agenda' && mode !== layoutModes(config, layout).opens;
+  return picked ? { layout, mode } : { layout };
+}
 
 /**
  * The view a device's choices come to: the layout it picked, else the card's, in the mode it picked
@@ -415,15 +418,13 @@ export function rememberView(
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
   const { config } = card;
-  const { layout, mode } = DRAWN[view];
+  const { layout, mode } = pickOf(config, view);
   const { under } = readStarts(config, kindOf(config));
   return remember(
     card,
     {
       view: layout === under ? undefined : layout,
-      ...(mode && {
-        [`mode.${layout}`]: mode === layoutModes(config, layout).opens ? undefined : mode,
-      }),
+      ...(layout === 'agenda' && { [`mode.${layout}`]: mode }),
     },
     storage,
   );
@@ -663,9 +664,9 @@ export function olderChoices(
     only,
   };
   if (drawn) {
-    const { layout, mode } = DRAWN[drawn];
+    const { layout, mode } = pickOf(config, drawn);
     if (layout !== under) values.view = layout;
-    if (mode && mode !== layoutModes(config, layout).opens) values[`mode.${layout}`] = mode;
+    if (mode) values[`mode.${layout}`] = mode;
   }
   for (const [path, width] of widths) values[widthName(path)] = width;
   const choices = Object.entries(asChoices(card, values)).filter(

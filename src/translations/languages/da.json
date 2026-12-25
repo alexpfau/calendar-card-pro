@@ -20,6 +20,8 @@
   "moreEvents": "+{count} mere",
   "eventCount": "{count} begivenheder",
   "eventCountOne": "{count} begivenhed",
+  "dayEnded": "Afsluttet: {count}",
+  "itemCount": "{count} punkter",
   "endsToday": "slutter i dag",
   "endsTomorrow": "slutter i morgen",
   "dayOfEvent": "Dag {day} af {days}",

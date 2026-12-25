@@ -541,7 +541,7 @@ function shownInterval(
  * @param event A row
  * @returns The row's place and the event's end, or null
  */
-function splitTimedRow(
+export function splitTimedRow(
   event: Types.CalendarEventData,
 ): { row: 'first' | 'last'; end: Date } | null {
   if (!event._splitFromTimedEvent || !event.start.dateTime || !event.end.dateTime) return null;
@@ -1286,7 +1286,7 @@ export function capitalizeFirstLetter(text: string): string {
  * @param text The line
  * @returns The line, capitalized where it opens on a word
  */
-function capitalizeLine(text: string): string {
+export function capitalizeLine(text: string): string {
   const reading = clockReading12h();
   reading.lastIndex = 0;
   const opens = reading.exec(text)?.index === 0;

@@ -625,6 +625,9 @@ const CLOSE_ALONE = '__close_alone';
 /** Marks a variant that draws an opened day: its way back, what follows its name, and its note. */
 const OPENED_DAY = '__opened_day';
 
+/** Marks a variant List draws as Agenda's Summary (backlog item 769). */
+const SUMMARY = '__summary';
+
 const VARIANTS: Array<[string, Record<string, unknown>]> = [
   ['base', {}],
   // Today's date on the tile and drawn larger, a past day's smaller: the header's struts, which
@@ -639,6 +642,9 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
     },
   ],
   ['no time', { show_time: false }],
+  // Each day in one line of snippets, its "+N" filled in as the card fills it once it has measured
+  // them. The other views draw their days as ever.
+  ["Agenda's Summary", { [SUMMARY]: true }],
   // One all-day band row, which the 18th's two all-day events give to Grid's "+N more".
   ['one band row', { time_grid: { allday_band_max_rows: 1 } }],
   // One calendar drawn larger: its events write their scaled sizes on themselves, and a wide
@@ -880,6 +886,12 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
               undefined,
               undefined,
               heads.length > 0 ? { heads, scrolls: false } : undefined,
+              (config as unknown as Record<string, unknown>)[SUMMARY]
+                ? {
+                    beyond: ({ events }) => ({ count: events[0]?._isEmptyDay ? 0 : 1, ended: 0 }),
+                    more: () => undefined,
+                  }
+                : undefined,
             );
   const container = document.createElement('div');
   litRender(
@@ -912,6 +924,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
     ),
     container,
   );
+  for (const more of container.querySelectorAll('.summary-more')) more.textContent = '+1';
   return container;
 }
 
@@ -1297,6 +1310,14 @@ describe('every piece of text is sized by its own option', () => {
       'allday-title-pill in event-title': ['event_font_size'],
       // A calendar's label inside an all-day title pill, in the pill's size, which is the title's.
       'calendar-label in pill-labels': ['event_font_size'],
+      // A Summary's snippet: its faces and its title in the title's size, its time and its trip's
+      // day in the time's, each sized on its own, and "+N" in the title's.
+      'calendar-label in month-line-label': ['event_font_size'],
+      'summary-clock in month-line-time': ['time_font_size'],
+      'now-indicator in month-line-time': ['time_font_size'],
+      'summary-day-of in event': ['time_font_size'],
+      'summary-more in summary-line': ['event_font_size'],
+      'summary-empty in summary-line': ['event_font_size'],
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
       // initial where it has none, and its name, all in the weekday names' size.
       'calendar-label in lane-label': ['weekday_font_size'],
@@ -1323,6 +1344,10 @@ describe('every piece of text is sized by its own option', () => {
       'card-header in toolbar-identity': ['--ha-font-size-m', 'title_font_size'],
       'day in column-date-content': ['day_font_size'],
       'day in date-column': ['day_font_size'],
+      // A Summary's date, the same parts on one line.
+      'day in summary-date': ['day_font_size'],
+      'month in summary-date': ['month_font_size'],
+      'weekday in summary-date': ['weekday_font_size'],
       // A month cell's date takes the day's size, as a list's date does, and so does the strut
       // the date line is as tall as and the probe the card reads that line from.
       'day in month-date': ['day_font_size'],
@@ -1382,7 +1407,8 @@ describe('every piece of text is sized by its own option', () => {
       // A month line's title and its time, each in its own option, side by side as a list row's:
       // the month's cell sizes, which the wide month writes on itself.
       'month-line-time in event': ['month.cell_time_font_size'],
-      'month-line-title in event': ['month.cell_event_font_size'],
+      // A Summary's snippet has the same parts, in the card's own sizes.
+      'month-line-title in event': ['event_font_size', 'month.cell_event_font_size'],
       // "+N more" in the cells' title size and the secondary ink, so it reads as a line of the day.
       'month-more in month-week': ['month.cell_event_font_size'],
       // The month's name on List's month separator: on the plain rule, and in the week row beside

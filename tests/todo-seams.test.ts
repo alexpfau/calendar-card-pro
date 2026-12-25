@@ -2212,6 +2212,11 @@ describe('the renderers’ and the popover’s seams', () => {
             <td class="event">${mark(layout, todos)}</td>
           </tr>`,
     ],
+    // The day's snippets, then one marking its to-dos.
+    summary: (todos, snippets) => [
+      ...snippets.events.map((_event, index) => snippets.event(index)),
+      mark('summary', todos),
+    ],
     inLane: (_todos, lane, lanes) => lane === lanes[0],
     count: () => 1,
     more: () => '',

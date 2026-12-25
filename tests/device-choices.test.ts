@@ -339,6 +339,15 @@ describe('choosing', () => {
     expect(chosenView(keptBy(CARD), CARD)).toBe('month');
   });
 
+  it('back to the Summary a card opens in is no choice, though the view is List’s', () => {
+    const summary = { ...CARD, agenda: { mode: 'summary' } };
+    const own = choosingCard(summary);
+    rememberView(own, 'column', storage);
+    expect(chosenView(keptBy(summary), summary)).toBe('column');
+    rememberView(own, 'list', storage);
+    expect(keptBy(summary)).toEqual({});
+  });
+
   it('the filter keeps what differs from how the card starts', () => {
     const start = startsHidden(CARD);
     expect(start).toEqual(['profile:mia']);
