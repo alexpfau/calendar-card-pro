@@ -124,5 +124,10 @@
   "moreLeft": "왼쪽에 더 있음",
   "moreRight": "오른쪽에 더 있음",
   "dayContinues": "{day} 계속",
-  "listColumns": "목록을 열로 표시"
+  "listColumns": "목록을 열로 표시",
+  "comingNext": "다음",
+  "freeUntil": "{time}까지 비어 있음",
+  "freeToday": "오늘 비어 있음",
+  "moreNow": "지금 +{count}개",
+  "calendarUnavailable": "{name} 사용할 수 없음"
 }

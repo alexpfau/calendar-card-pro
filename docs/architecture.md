@@ -151,6 +151,9 @@ src/
 │   ├── grid-accessibility.ts     # Full configured names for timed Grid events
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"
 │   ├── summary.ts                # Agenda's Summary: a day's snippets and "+N" beside List's date
+│   ├── now-next.ts               # Now & Next: the two lines above today's days
+│   ├── now-next-controller.ts    # Their focus as events come and go, and how many a low card names
+│   ├── event-line.ts             # What a Summary's snippet and Now & Next share: faces, clock, words
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
@@ -180,6 +183,7 @@ src/
 │       ├── month.ts              # Month, wide and narrow, and its day list
 │       ├── mode-menu.ts          # The mode button and its menu
 │       ├── summary.ts            # Agenda's Summary: its date, its lines and "+N"
+│       ├── now-next.ts           # Now & Next: its size and what a line gives up
 │       ├── day-press.ts          # A day that answers a tap: its button and its wash, in every view
 │       ├── opened-day.ts         # The way back from an opened day, and the marks of a date that opens
 │       └── wash.ts               # The washes and the focus ring, as values other sheets write
@@ -262,6 +266,7 @@ src/
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
     ├── heading-fit.ts            # How the date and the mode button share the heading row
+    ├── now-next.ts               # What is on now, and what comes next
     ├── summary-days.ts           # The days of a Summary that List leaves out: those that are over
     ├── summary-fit.ts            # What a Summary day's lines hold, and where a cut title ends
     ├── month-day.ts              # A month day's list and the selected day

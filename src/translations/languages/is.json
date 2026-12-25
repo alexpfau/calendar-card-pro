@@ -132,5 +132,10 @@
   "moreLeft": "Meira til vinstri",
   "moreRight": "Meira til hægri",
   "dayContinues": "{day} heldur áfram",
-  "listColumns": "Listi í dálkum"
+  "listColumns": "Listi í dálkum",
+  "comingNext": "Næst",
+  "freeUntil": "laust til {time}",
+  "freeToday": "laust í dag",
+  "moreNow": "+{count} núna",
+  "calendarUnavailable": "ekki tiltækt: {name}"
 }

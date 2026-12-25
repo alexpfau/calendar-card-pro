@@ -145,5 +145,10 @@
   "moreLeft": "Vasakul on veel",
   "moreRight": "Paremal on veel",
   "dayContinues": "{day} jätkub",
-  "listColumns": "Loetelu veergudes"
+  "listColumns": "Loetelu veergudes",
+  "comingNext": "Järgmine",
+  "freeUntil": "vaba kuni {time}",
+  "freeToday": "täna vaba",
+  "moreNow": "+{count} nüüd",
+  "calendarUnavailable": "{name} pole saadaval"
 }

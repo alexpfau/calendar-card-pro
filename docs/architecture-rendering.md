@@ -380,6 +380,37 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
 - **Under 12em beside the date** the date moves above its items (`data-stacked`). A day with
   no room for a title gives up its trips' days, then its times (`data-bare`).
 
+## ⏭️ Now & Next
+
+Two lines between the header and the days, outside what scrolls (`now_next`). `_nowNext` decides
+whether they stand there: today has to be among the days drawn, or be the day opened, and Month never
+draws them.
+
+- **`utils/now-next.ts` decides what is on and what comes next**, from today's list and the later
+  days'. Both come from `MonthDay.monthDayLists` under the view's own configuration, so the lines
+  name what the days below draw, duplicates and private titles included. The later days are asked
+  only once today has nothing left to begin. An event `Dates.reachesFullDay` calls a full day, asked
+  of the whole event rather than of one day's part, is never on.
+- **"Free" needs every calendar.** With one that failed, Now names it; while one has yet to answer
+  (`_pagePartial`), Now says nothing.
+- **`rendering/now-next.ts` draws them from the card's configuration**, not the view's, so they keep
+  their size and colors as the layout changes.
+- **Their size is CSS alone**: container units against the lines' own width, between 1.2 times the
+  event font and the size asked for. Nothing measures, so a resize renders nothing.
+- **No timer of their own.** They change with the boundary timer (`nextEventBoundary`), and in Grid
+  with it beside the now line's minute, for an event that begins and ends within one
+  (`_wantsNowBoundary`).
+- **`NowNextController` keeps what a draw would lose.** Focus stays with its event, wherever that is
+  named next, else goes to what stands in its place, else to the card. Where the card's height is
+  set and two events one under the other would leave the days too little, one is named and the
+  others are counted. That is judged from what the lines and the days take together, which the
+  answer doesn't change.
+- **The header's binding holds both** (`above` in `rendering/render.ts`), so the lines come and go
+  with paging while the toolbar keeps its elements and the focus. A card without the option hands it
+  `undefined` and draws the nodes it always did.
+- **A Summary leaves out of its first places what the lines already name** (`placesOf`'s
+  `shownAbove`).
+
 ## 🔎 An Opened Day
 
 `OpenedDayController` (`opened-day.ts`) lays one day of Grid over the view it was opened from. That

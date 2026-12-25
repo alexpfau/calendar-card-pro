@@ -132,5 +132,10 @@
   "moreLeft": "Ещё слева",
   "moreRight": "Ещё справа",
   "dayContinues": "{day}: продолжение",
-  "listColumns": "Список в столбцах"
+  "listColumns": "Список в столбцах",
+  "comingNext": "Далее",
+  "freeUntil": "свободно до {time}",
+  "freeToday": "сегодня свободно",
+  "moreNow": "+{count} сейчас",
+  "calendarUnavailable": "недоступно: {name}"
 }

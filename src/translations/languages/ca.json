@@ -132,5 +132,10 @@
   "moreLeft": "Més a l'esquerra",
   "moreRight": "Més a la dreta",
   "dayContinues": "{day} continua",
-  "listColumns": "Llista en columnes"
+  "listColumns": "Llista en columnes",
+  "comingNext": "Després",
+  "freeUntil": "lliure fins a les {time}",
+  "freeToday": "lliure avui",
+  "moreNow": "+{count} ara",
+  "calendarUnavailable": "no disponible: {name}"
 }

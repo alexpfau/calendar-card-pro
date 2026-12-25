@@ -124,5 +124,10 @@
   "moreLeft": "Solda devamı var",
   "moreRight": "Sağda devamı var",
   "dayContinues": "{day} devam ediyor",
-  "listColumns": "Sütunlu liste"
+  "listColumns": "Sütunlu liste",
+  "comingNext": "Sırada",
+  "freeUntil": "{time} saatine kadar boş",
+  "freeToday": "bugün boş",
+  "moreNow": "+{count} şimdi",
+  "calendarUnavailable": "kullanım dışı: {name}"
 }

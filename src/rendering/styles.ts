@@ -23,6 +23,7 @@ import { listDateWashStyles, listStyles, listWashStyles } from './styles/list';
 import { listColumnsStyles } from './styles/list-columns';
 import { modeMenuStyles } from './styles/mode-menu';
 import { monthOverlayStyles, monthStyles } from './styles/month';
+import { nowNextStyles } from './styles/now-next';
 import { openedDayStyles } from './styles/opened-day';
 import { PINNED_GROUND, pinnedGroundStyles } from './styles/pinned';
 import { summaryStyles } from './styles/summary';
@@ -416,6 +417,15 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
         props['--calendar-card-week-number-fill-source'] = weekNumberBackground;
       }
     }
+  }
+
+  // As a length, since the strip measures it against its own width, where a keyword such as
+  // large would be no size at all.
+  if (config.now_next_font_size) {
+    props['--calendar-card-font-size-now-next'] = ViewConfig.scaleFontSize(
+      config.now_next_font_size,
+      1,
+    );
   }
 
   if (config.title_color) {
@@ -1467,7 +1477,8 @@ const frameStyles = css`
   .card-toolbar,
   .calendars-hidden,
   .fetch-error,
-  .summary-line {
+  .summary-line,
+  .now-next {
     ${TOOLBAR_FILLS}
     ${TOOLBAR_SELECTED}
   }
@@ -1482,7 +1493,8 @@ const frameStyles = css`
     .card-toolbar,
     .calendars-hidden,
     .fetch-error,
-    .summary-line {
+    .summary-line,
+    .now-next {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
@@ -3517,7 +3529,8 @@ const contentStyles = css`
    * --calendar-card-grid-now-color: so the pill, its line and its dot are the green a list row
    * writes "Now" in, in every tier below. The reads keep the default as a fallback for a card
    * that sets no custom properties at all. */
-  .event-now {
+  .event-now,
+  .now-next {
     --calendar-card-now-ink: color-mix(
       in srgb,
       var(--calendar-card-now-color, #34d399) 30%,
@@ -3538,7 +3551,8 @@ const contentStyles = css`
      in the theme's text color, a step stronger than the secondary color a time takes by default,
      and its "Now" label says the rest. */
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .event-now {
+    .event-now,
+    .now-next {
       --calendar-card-now-ink: var(--primary-text-color);
     }
 
@@ -3551,7 +3565,8 @@ const contentStyles = css`
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
-    .event-now {
+    .event-now,
+    .now-next {
       --calendar-card-now-ink: color-mix(
         in oklab,
         var(--calendar-card-now-color, #34d399) 45%,
@@ -3571,7 +3586,8 @@ const contentStyles = css`
   /* Gated as the all-day badge's relative-color tier is (#731, #742). */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
-    .event-now {
+    .event-now,
+    .now-next {
       --calendar-card-now-ink: oklab(
         from
           color-mix(
@@ -6857,6 +6873,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   gridStyles,
   monthStyles,
   summaryStyles,
+  nowNextStyles,
   openedDayStyles,
   pinnedGroundStyles,
 ];

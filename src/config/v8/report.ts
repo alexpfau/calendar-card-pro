@@ -18,7 +18,7 @@ import {
 } from './layouts';
 import type { Raw } from './resolve';
 import { shapeOf, splitLines } from './shape';
-import type { Layout, Mode } from './types';
+import { type Layout, type Mode, V8_KEYS } from './types';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import {
@@ -109,10 +109,14 @@ function reportLayout(layout: Layout, block: Raw, where: string): void {
 /** Reports what the card, or its `overlay`, gets wrong. */
 function reportLines(raw: Raw, prefix: string, isOld: boolean, hasLists: boolean): void {
   const { added, rest } = splitLines(raw);
-  const merged = mergeConfig(
-    DEFAULT_CONFIG as unknown as Record<string, unknown>,
-    withoutReplaced(rest, added),
-  ) as unknown as Types.Config;
+  // An option of the whole card is read as it stands, whether v7 knew it or not.
+  const whole = Object.entries(added).filter(
+    ([key]) => hasOwn(V8_KEYS.root, key) && hasOwn(DEFAULT_CONFIG, key),
+  );
+  const merged = mergeConfig(DEFAULT_CONFIG as unknown as Record<string, unknown>, {
+    ...withoutReplaced(rest, added),
+    ...Object.fromEntries(whole),
+  }) as unknown as Types.Config;
   validateFoldedLengths(merged, prefix);
   validateWeekMarkColors(merged, prefix);
   validateColumnOverrides(merged, prefix);
