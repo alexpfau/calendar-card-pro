@@ -266,11 +266,12 @@ export function install(kit: TodoKit): TodoRuntime {
           : '',
         addText: strings.addTodo,
         ...(sidebar && { sidebarDiffers: sidebar.differs() }),
-        lists: model.lists.map(({ id, name, color, label, labelFrom, can }) => ({
+        lists: model.lists.map(({ id, name, color, label, labelFrom, can, status }) => ({
           id,
           name,
           color,
           canAdd: can.add,
+          ready: status === 'ready',
           ...(label && { label: { members: label, entity: labelFrom ?? id } }),
         })),
         ...(view && {

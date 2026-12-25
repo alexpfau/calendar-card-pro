@@ -989,12 +989,23 @@ function renderTimedEvent(
   dayLabelId?: string,
   nowMin: number | null = null,
   lane?: { readonly key: string; readonly name?: string },
+  header?: LaneRender.LaneOfEvent,
 ): TemplateResult {
   const presentation = Presentation.buildEventPresentation(event, config, language, hass);
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
+  const drawn = header
+    ? Presentation.withoutLaneLabel(
+        presentation,
+        header.label,
+        event._matchedConfig?.label_type,
+        header.avatarProfile,
+        event._matchedConfig?._ownerId,
+        event,
+      )
+    : presentation;
   const contentParts = gridTimedEventContentParts(
     event,
-    presentation.contentParts,
+    drawn.contentParts,
     config,
     language,
     hass,
@@ -2090,6 +2101,7 @@ export function gridDrawsRing(
  *   the events area scrolls them sideways, `0` while they fit
  * @param dayNote - What it draws of an opened day's date, or undefined while none is open
  * @param takesHours - Whether a press or a hold on an hour adds there or runs an action
+ * @param named - How its lanes are named under each date, or undefined where they are not
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -2111,6 +2123,7 @@ export function renderGridGroupedEvents(
   scrollDayPx = 0,
   dayNote?: DayNote,
   takesHours = false,
+  named?: NamedLanes,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2160,6 +2173,7 @@ export function renderGridGroupedEvents(
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
+    ...(named && { laneHeads: named.of }),
     scaled: TextScale.scalerFor(config),
     place: (column, minute, lane) => {
       const day = gridDays[column];
@@ -2396,8 +2410,8 @@ export function renderGridGroupedEvents(
       <div class="grid-head">
         ${dayNote?.headed ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
-          gridDays.map((day, index) =>
-            dayNote?.headed
+          gridDays.map((day, index) => {
+            const header = dayNote?.headed
               ? renderUndated(day, dayNote.note, dayLabelIds[index], language)
               : renderDayHeader(
                   day,
@@ -2409,8 +2423,19 @@ export function renderGridGroupedEvents(
                   dayLabelIds[index],
                   dayAdd,
                   dayNote?.note,
-                ),
-          ),
+                );
+            return named
+              ? renderNamedDay(header, day, index, lanes, (lane, at) =>
+                  // One day alone says which lanes it leaves free, unless it says it is empty itself.
+                  named.head(
+                    at,
+                    gridDays.length === 1 &&
+                      (dayNote?.note ?? nothing) === nothing &&
+                      !laneHolds(day, lane, lanes),
+                  ),
+                )
+              : header;
+          }),
           todos?.head,
         )}
       </div>
@@ -2506,6 +2531,7 @@ export function renderGridGroupedEvents(
           index === gridDays.length - 1,
           index === 0 && pillShown,
           openDay,
+          named?.of,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -2656,6 +2682,69 @@ function renderDayHeader(
       )}
     </div>
   `;
+}
+
+/**
+ * A day's header over the names of its lanes, each over its own slice of the hours (backlog item
+ * 773). The names stand at the foot, so they share one line whatever each day's date draws.
+ *
+ * @param header - The day's date
+ * @param day - The day
+ * @param columnIndex - Its column, from 0
+ * @param lanes - The lanes, in order
+ * @param head - Draws a lane's name, by its place
+ * @returns The header cell
+ */
+function renderNamedDay(
+  header: TemplateResult,
+  day: Types.EventsByDay,
+  columnIndex: number,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+  head: (lane: LaneRender.LaneHead, index: number) => TemplateResult,
+): TemplateResult {
+  return html`<div
+    class="grid-day-named"
+    style=${styleMap({ gridColumn: String(columnIndex + 2), gridRow: '2' })}
+  >
+    ${header}
+    <div
+      class="grid-lane-heads"
+      style=${styleMap({ gridTemplateColumns: `repeat(${lanes.length}, minmax(0, 1fr))` })}
+      .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
+    >
+      ${lanes.map(head)}
+    </div>
+  </div>`;
+}
+
+/** Whether a day holds anything in a lane, a to-do as much as an event. */
+function laneHolds(
+  day: Types.EventsByDay,
+  lane: LaneRender.LaneHead,
+  lanes: ReadonlyArray<LaneRender.LaneHead>,
+): boolean {
+  return (
+    day.events.some((event) => !event._isEmptyDay && Lanes.eventLaneKey(event) === lane.key) ||
+    (todoLeavesOf([day])?.inLane(
+      day.todos,
+      lane.key,
+      lanes.map(({ key }) => key),
+    ) ??
+      false)
+  );
+}
+
+/** How Grid names its lanes under each date (`lane_headers`, backlog item 773). */
+export interface NamedLanes {
+  /** What each lane's header shows, by place, which an event in the lane then leaves out. */
+  readonly of: ReadonlyArray<LaneRender.LaneOfEvent>;
+  /**
+   * A lane's name, by place.
+   *
+   * @param index - The lane's place
+   * @param empty - Whether the day drawn holds nothing in it
+   */
+  head(index: number, empty: boolean): TemplateResult;
 }
 
 /** What Grid draws of an opened day's date (backlog item 772). */
@@ -2871,6 +2960,7 @@ function renderDayBody(
   lastDay = false,
   fromPill = false,
   openDay?: (date: Date, button: HTMLElement) => void,
+  ofLane?: ReadonlyArray<LaneRender.LaneOfEvent>,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2960,6 +3050,7 @@ function renderDayBody(
                   dayLabelId,
                   nowMin,
                   lane,
+                  lane && ofLane?.[lanes.findIndex(({ key }) => key === lane.key)],
                 )
               : nothing;
           },

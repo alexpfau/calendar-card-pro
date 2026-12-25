@@ -489,10 +489,10 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [oneOf('layout:narrow_fit', 'fewer', 'cramp')],
     kind: 'mode-value',
   },
-  // How narrow a lane may be, and what List does once its lanes no longer fit, while the layout
-  // draws lanes.
+  // How narrow a lane may be, what List does once its lanes no longer fit, and whether Grid names
+  // them, while the layout draws lanes.
   min_lane_width: {
-    fields: ['layout:min_lane_width', 'layout:lanes_fallback'],
+    fields: ['layout:min_lane_width', 'layout:lanes_fallback', 'layout:time_grid.lane_headers'],
     requires: [on('layout:lanes')],
     kind: 'gate',
   },

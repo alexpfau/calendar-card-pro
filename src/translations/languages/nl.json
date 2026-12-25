@@ -67,6 +67,7 @@
   "timeLeft": "nog {duration}",
   "noEvents": "Geen afspraken",
   "noEventsLoaded": "Geen afspraken uit de geladen kalenders",
+  "laneEmpty": "Niets gepland",
   "loading": "Kalender afspraken laden...",
   "error": "Fout: Kalender niet gevonden of verkeerd geconfigureerd",
   "setup": "Kies een kalender of takenlijst in de kaartinstellingen.",

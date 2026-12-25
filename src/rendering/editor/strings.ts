@@ -1674,6 +1674,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Where not all banners fit, the last row shows “+N more”.',
   // Not "Overlapping Events", the heading it sits under: a heading repeating its first field reads
   // as a stutter.
+  'time_grid.lane_headers': 'Lane Headers',
+  'time_grid.lane_headers.helper': 'Each lane’s avatar and name under the date.',
+  'time_grid.lane_headers.option.auto.label': 'Always show',
+  'time_grid.lane_headers.option.never.label': 'Never show',
   'time_grid.overlap_layout': 'Arrangement',
   'time_grid.overlap_layout.helper':
     'Stacked draws an event over a longer one it starts inside; Side by Side splits the column.',

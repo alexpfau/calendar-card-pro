@@ -34,7 +34,7 @@ import {
   planGridBand,
   samePlan,
 } from './grid-plan';
-import type { TodoKit } from './kit';
+import type { LaneLabel, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
 import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
@@ -87,6 +87,12 @@ interface Timed {
  * it, or, where the number and the month alone leave it no room, on a second line under the dates.
  */
 type MarkPlace = 'date' | 'below';
+
+/** The lane a to-do is in while its header is drawn, and the label the header shows alone. */
+interface LaneHead {
+  readonly lane: string;
+  readonly label?: LaneLabel;
+}
 
 /** The day headers' marks, as last measured. */
 interface Head {
@@ -239,7 +245,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /**
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
-   * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
+   * event's calendar label leads its title. In a lane whose header is drawn, what the header shows is
+   * left out, as an event there leaves it out.
    */
   const face = (
     session: Session,
@@ -247,18 +254,21 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     labeled: boolean,
     extra?: string,
     single = true,
+    head?: LaneHead,
   ) => {
     // An assigned shared to-do's faces take its list's label (backlog item 817, decision D11); a
     // collapsed marker, which names its first to-do for several, keeps the label rule.
     const who =
       single && drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
     // The faces take the avatar's place, and the list's own label follows either.
-    const unassigned = labeled ? listAvatar(session, todo.list.id) : undefined;
-    const head = who.length
+    const unassigned = labeled
+      ? listAvatar(session, todo.list.id, { lane: head?.lane })
+      : undefined;
+    const avatar = who.length
       ? (slotAvatar(session, who, todo.list.id, unassigned) ?? nothing)
       : (unassigned ?? nothing);
-    const own = labeled ? session.label(todo.list) : nothing;
-    const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
+    const own = labeled ? session.label(todo.list, head?.label) : nothing;
+    const label = avatar === nothing ? own : own === nothing ? avatar : html`${avatar}${own}`;
     const priority = single ? priorityShown(todo.list, todo.row) : undefined;
     // No status mark: an overdue to-do says so in its title's ink, one due earlier today by its
     // place on the hours (decision A33).
@@ -275,10 +285,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * its list's avatar, or the faces in its place, and its list's label, whose tags, icons and
    * pictures give way and whose words the card leaves be (A24).
    */
-  const givesWay = (session: Session, todo: DayTodo, labeled: boolean) =>
+  const givesWay = (session: Session, todo: DayTodo, labeled: boolean, lane?: string) =>
     (drawsPeople(session.model()) && assigneesShown(session, todo.list, todo.row).length > 0) ||
     (labeled &&
-      (listAvatar(session, todo.list.id) !== undefined ||
+      (listAvatar(session, todo.list.id, { lane }) !== undefined ||
         labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).length > 0));
 
   const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
@@ -424,6 +434,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   ) => {
     const { session } = day;
     const first = todos.get(placed.ids[0])!;
+    const lane = input.lanes[first.lane];
+    const head = input.laneHeads && lane ? { lane, ...input.laneHeads[first.lane] } : undefined;
     // A collapsed marker is its first to-do's box, as its probe measured it.
     const style = `--calendar-card-todo-ring: ${first.todo.list.ring}${scaledText(first.todo, input)}`;
     if (placed.ids.length === 1) {
@@ -440,14 +452,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         data-add-draft=${first.todo.row.adding ? '' : nothing}
         aria-hidden=${first.todo.row.adding ? 'true' : nothing}
         ?inert=${first.todo.row.adding}
-        data-gives-way=${givesWay(session, first.todo, input.showLabels) ? '' : nothing}
+        data-gives-way=${givesWay(session, first.todo, input.showLabels, head?.lane) ? '' : nothing}
         @pointerdown=${ringDown}
         @pointermove=${ringHover}
         @pointerleave=${ringHover}
         @click=${(ev: MouseEvent) => pressOne(session, first.todo, ev)}
         .calendarCardDaySlot=${COVERED}
       >
-        ${face(session, first.todo, input.showLabels)}
+        ${face(session, first.todo, input.showLabels, undefined, true, head)}
       </button>`;
     }
     // "Title · +1 more" (spec §4.4), opening the day's Day Panel.
@@ -472,14 +484,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
       data-todo-day=${day.key}
       data-todo-focus="grid"
-      data-gives-way=${givesWay(session, first.todo, labeled) ? '' : nothing}
+      data-gives-way=${givesWay(session, first.todo, labeled, head?.lane) ? '' : nothing}
       @click=${(ev: MouseEvent) => {
         ev.stopPropagation();
         if (!session.host.inert()) session.host.openDay(day.date, ev.currentTarget as HTMLElement);
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(session, first.todo, labeled, ` · ${more}`, false)}
+      ${face(session, first.todo, labeled, ` · ${more}`, false, head)}
     </button>`;
   };
 
@@ -746,9 +758,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       scale === 1
         ? box
         : new DOMRect(box.x / scale, box.y / scale, box.width / scale, box.height / scale);
-    const headers = [...(container.querySelector('.grid-head')?.children ?? [])].filter((element) =>
-      element.classList.contains('grid-day-header'),
-    );
+    const headers = [...container.querySelectorAll('.grid-head .grid-day-header')];
     const watched: Element[] = [];
     let changed = false;
     state.days.forEach((day, column) => {

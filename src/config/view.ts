@@ -230,6 +230,7 @@ export const TIME_GRID_ONLY_KEYS = [
   'show_now_line',
   'max_simultaneous_events',
   'overlap_layout',
+  'lane_headers',
   'allday_band_max_rows',
   'axis_width',
   'show_axis_labels',
@@ -1089,6 +1090,7 @@ export const TIME_GRID_DEFAULTS = {
   show_now_line: true,
   max_simultaneous_events: 3,
   overlap_layout: 'cascade',
+  lane_headers: 'auto',
   allday_band_max_rows: 3,
   axis_width: 'max-content',
   show_axis_labels: true,
@@ -1273,6 +1275,10 @@ export function normalizeTimeGridValue(
 
   if (key === 'overlap_layout') {
     return value === 'cascade' || value === 'columns' ? value : fallback;
+  }
+
+  if (key === 'lane_headers') {
+    return value === 'never' ? value : fallback;
   }
 
   if (typeof fallback === 'boolean') {

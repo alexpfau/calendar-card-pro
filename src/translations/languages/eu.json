@@ -67,6 +67,7 @@
   "timeLeft": "Amaitzeko: {duration}",
   "noEvents": "Ez dago gertaerarik",
   "noEventsLoaded": "Ez dago gertaerarik kargatutako egutegietan",
+  "laneEmpty": "Ez dago ezer programatuta",
   "loading": "Egutegiko gertaerak kargatzen...",
   "error": "Errorea: ez da egutegi-entitatea aurkitu edo gaizki konfiguratuta dago",
   "setup": "Aukeratu egutegi bat edo egitekoen zerrenda bat txartelaren ezarpenetan.",

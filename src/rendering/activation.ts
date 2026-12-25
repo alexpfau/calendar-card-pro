@@ -497,7 +497,14 @@ export function findDayHit(
         ? element
         : element.parentElement?.parentElement?.querySelector(':scope > .grid-head');
     if (!container) return undefined;
-    const found = dayInColumnAt(container.children, point, slot.among === 'children');
+    const days =
+      slot.among === 'children'
+        ? container.children
+        : // A day whose lanes are named stands over their names in a box of its own.
+          Array.from(container.children, (each) =>
+            each.matches('.grid-day-named') ? (each.firstElementChild ?? each) : each,
+          );
+    const found = dayInColumnAt(days, point, slot.among === 'children');
     return found && slot.allDay ? { ...found, allDay: true } : found;
   }
   return undefined;

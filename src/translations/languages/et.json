@@ -80,6 +80,7 @@
   "timeLeft": "veel {duration}",
   "noEvents": "Sündmusi pole",
   "noEventsLoaded": "Laaditud kalendrites sündmusi pole",
+  "laneEmpty": "Midagi pole ajastatud",
   "loading": "Kalendrisündmuste laadimine...",
   "error": "Viga: kalendri entiteeti ei leitud või see on valesti seadistatud",
   "setup": "Vali kaardi seadetes kalender või ülesannete loend.",

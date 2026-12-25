@@ -59,6 +59,7 @@
   "timeLeft": "{duration} att",
   "noEvents": "Ingen hendingar",
   "noEventsLoaded": "Ingen hendingar frå kalendrane som vart lasta",
+  "laneEmpty": "Ingenting planlagt",
   "loading": "Lastar kalenderhendingar...",
   "error": "Feil: Kalendereininga vart ikkje funnen eller er ikkje konfigurert riktig",
   "setup": "Vel ein kalender eller ei gjeremålsliste i kortinnstillingane.",

@@ -67,6 +67,7 @@
   "timeLeft": "jeszcze {duration}",
   "noEvents": "Brak wydarzeń",
   "noEventsLoaded": "Brak wydarzeń z wczytanych kalendarzy",
+  "laneEmpty": "Nic nie zaplanowano",
   "loading": "Ładowanie wydarzeń z kalendarza...",
   "error": "Błąd: encja kalendarza nie została znaleziona lub jest niepoprawnie skonfigurowana",
   "setup": "Wybierz kalendarz lub listę zadań w ustawieniach karty.",

@@ -59,6 +59,7 @@
   "timeLeft": "il reste {duration}",
   "noEvents": "Aucun événement",
   "noEventsLoaded": "Aucun événement dans les calendriers chargés",
+  "laneEmpty": "Aucune tâche programmée",
   "loading": "Chargement des événements...",
   "error": "Erreur: Entité de calendrier introuvable ou mal configurée",
   "setup": "Choisissez un calendrier ou une liste de tâches dans les paramètres de la carte.",

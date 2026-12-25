@@ -173,6 +173,7 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
         name: 'allday_band_max_rows',
         selector: { number: { min: 1, max: 10, step: 1, mode: 'box' } },
       },
+      select(language, 'lane_headers', ['auto', 'never'], `${blockKey}.lane_headers`),
       select(language, 'overlap_layout', ['cascade', 'columns'], `${blockKey}.overlap_layout`),
       {
         name: 'max_simultaneous_events',

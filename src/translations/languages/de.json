@@ -67,6 +67,7 @@
   "timeLeft": "noch {duration}",
   "noEvents": "Keine Termine",
   "noEventsLoaded": "Keine Termine aus den geladenen Kalendern",
+  "laneEmpty": "Nichts geplant",
   "loading": "Kalendereinträge werden geladen...",
   "error": "Fehler: Kalender-Entität nicht gefunden oder falsch konfiguriert",
   "setup": "Wähle einen Kalender oder eine To-do-Liste in den Karteneinstellungen.",

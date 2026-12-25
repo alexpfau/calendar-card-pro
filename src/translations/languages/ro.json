@@ -59,6 +59,7 @@
   "timeLeft": "încă {duration}",
   "noEvents": "Nu sunt evenimente",
   "noEventsLoaded": "Nu sunt evenimente din calendarele încărcate",
+  "laneEmpty": "Nimic programat",
   "loading": "Încărcare evenimente de calendar...",
   "error": "Eroare: Entitatea de calendar nu a fost găsită sau este configurată incorect",
   "setup": "Alegeți un calendar sau o listă de sarcini în setările cardului.",
