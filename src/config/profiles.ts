@@ -355,6 +355,133 @@ export function profileLane(
   }
 }
 
+/** What a viewer's visibility conditions hide of a card ({@link seeProfiles}). */
+interface Seen {
+  /** What is left of each profile they hide a part of. */
+  readonly profiles: ReadonlyMap<string, Types.Profile>;
+  /** Whether they hide an entry, or a list by its id. */
+  readonly hides: (source: Types.EntityConfig | string) => boolean;
+}
+
+/** By the projection every configuration of a card shares, whichever layout resolved it. */
+const seenOf = new WeakMap<object, Seen>();
+
+/**
+ * Notes what this viewer sees of each profile, before the card draws. A profile without a name of
+ * its own goes by its first calendar's, and takes its icon and color from it, which must not name a
+ * calendar hidden from them.
+ *
+ * @param config - The card's configuration, its entries normalized
+ * @param hides - Whether the conditions hide an entry, or a list by its id; undefined where they
+ *   hide nothing
+ */
+export function seeProfiles(
+  config: Pick<Types.Config, '_profiles' | 'entities'>,
+  hides?: (source: Types.EntityConfig | string) => boolean,
+): void {
+  const projection = config._profiles;
+  if (!projection) return;
+  seenOf.delete(projection);
+  if (!hides) return;
+  const profiles = new Map<string, Types.Profile>();
+  for (const profile of projection.profiles) {
+    const calendars = profile.calendars.filter((entity) => {
+      const own = config.entities.filter(
+        (entry) =>
+          typeof entry !== 'string' && entry.entity === entity && entry._ownerId === profile.id,
+      );
+      return own.length === 0 || own.some((entry) => !hides(entry));
+    });
+    const lists = profile.lists.filter((list) => !hides(list));
+    if (calendars.length + lists.length < profile.calendars.length + profile.lists.length) {
+      profiles.set(profile.id, { ...profile, calendars, lists });
+    }
+  }
+  seenOf.set(projection, { profiles, hides });
+}
+
+/**
+ * What a memo of the profiles' names and faces is keyed by, beside the configuration.
+ *
+ * @param config - The card's configuration
+ * @returns What {@link seeProfiles} last noted, or undefined where the viewer sees everything
+ */
+export function seenKey(config: Pick<Types.Config, '_profiles'>): object | undefined {
+  return config._profiles && seenOf.get(config._profiles);
+}
+
+/** A profile with only what this viewer sees of it. */
+function asSeen(profile: Types.Profile, config: Pick<Types.Config, '_profiles'>): Types.Profile {
+  return (config._profiles && seenOf.get(config._profiles)?.profiles.get(profile.id)) ?? profile;
+}
+
+/**
+ * The card's entries without those hidden from this viewer, whose `name` is hidden with them.
+ *
+ * @param config - The card's configuration
+ * @returns The entries they see; the configuration's own list where nothing is hidden
+ */
+export function seenEntries(
+  config: Pick<Types.Config, 'entities' | '_profiles'>,
+): Types.Config['entities'] {
+  const seen = config._profiles && seenOf.get(config._profiles);
+  if (!seen) return config.entities;
+  return config.entities.filter((entry) => typeof entry === 'string' || !seen.hides(entry));
+}
+
+/**
+ * Whether a profile could only go by what is hidden from this viewer: it has no name or person of
+ * its own, and they see none of its calendars and lists.
+ *
+ * @param profile - The profile
+ * @param config - The card's configuration
+ * @returns True where it must not be named
+ */
+export function isUnnamable(
+  profile: Types.Profile,
+  config: Pick<Types.Config, '_profiles'>,
+): boolean {
+  const { name, person, calendars, lists } = asSeen(profile, config);
+  const holds = profile.calendars.length + profile.lists.length > 0;
+  return holds && name === undefined && person === undefined && !calendars.length && !lists.length;
+}
+
+/**
+ * The calendar or list a profile's icon and color are read from: the first this viewer sees.
+ *
+ * @param profile - The profile
+ * @param config - The card's configuration
+ * @returns Its entity id, or undefined for a profile with none
+ */
+export function firstSourceOf(
+  profile: Types.Profile,
+  config: Pick<Types.Config, '_profiles'>,
+): string | undefined {
+  const seen = asSeen(profile, config);
+  if (seen === profile) return config._profiles?.firstSource[profile.id];
+  return seen.calendars[0] ?? seen.lists[0];
+}
+
+/**
+ * The card's lists with the look their profiles give them, read from what this viewer sees.
+ *
+ * @param projection - The card's profiles
+ * @param config - The card's configuration
+ * @returns The same lists, each look naming its profile's first source they see
+ */
+export function listsAsSeen(
+  projection: Types.ProfileProjection,
+  config: Pick<Types.Config, '_profiles'>,
+): Types.ProfileProjection['lists'] {
+  const byId = new Map(projection.profiles.map((profile) => [profile.id, profile]));
+  return Object.fromEntries(
+    Object.entries(projection.lists).map(([list, { owner, look }]) => {
+      const entity = firstSourceOf(byId.get(owner)!, config) ?? list;
+      return [list, { owner, look: { ...look, entity } }];
+    }),
+  );
+}
+
 /**
  * The name a profile goes by: as written, else its Home Assistant person's, else its first
  * calendar's (as the card names it: written on it, else Home Assistant's, else its entity id),
@@ -385,6 +512,7 @@ export function profileName(
 /**
  * {@link profileName}, a child's name read from the card's own entries and lists: the first
  * non-blank `name` written on the profile's own entries of the calendar, else on any, or a list's.
+ * Only what this viewer sees names it ({@link seeProfiles}).
  *
  * @param profile - The profile
  * @param config - The card's configuration, its entries normalized
@@ -393,12 +521,12 @@ export function profileName(
  */
 export function profileNameOn(
   profile: Types.Profile,
-  config: Pick<Types.Config, 'entities' | 'todo_lists'>,
+  config: Pick<Types.Config, 'entities' | 'todo_lists' | '_profiles'>,
   hass?: Pick<Types.Hass, 'states'> | null,
 ): string {
-  return profileName(profile, hass, (entity) => {
+  return profileName(asSeen(profile, config), hass, (entity) => {
     // Its own entries first: two profiles holding one calendar may each name it.
-    const entries = (config.entities ?? []).filter(
+    const entries = (seenEntries(config) ?? []).filter(
       (entry): entry is Types.EntityConfig => typeof entry !== 'string' && entry.entity === entity,
     );
     for (const entry of [
