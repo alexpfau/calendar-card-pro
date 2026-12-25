@@ -17,8 +17,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { spyOnPopovers } from './popover-spy';
 import type * as Types from '../src/config/types';
 import { SearchSession } from '../src/interaction/search-session';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as EventUtils from '../src/utils/events';
 import * as Logger from '../src/utils/logger';
 import { configFingerprint, writeHiddenCalendars } from '../src/utils/view-choice';
@@ -99,6 +102,8 @@ interface CardUnderTest extends HTMLElement {
   hidden: boolean;
   readonly updateComplete: Promise<boolean>;
   handleAction(action: Types.ActionConfig): void;
+  readonly events: Types.CalendarEventData[];
+  _openEventDetails(event: Types.CalendarEventData, color: string | undefined): void;
   _writableCalendars: string[];
   _searchHost(): ConstructorParameters<typeof SearchSession>[0] extends () => infer H ? H : never;
   _differsFromConfiguration: boolean;
@@ -556,6 +561,61 @@ describe('judging again', () => {
     expect(
       vi.mocked(Logger.warn).mock.calls.filter((call) => String(call[0]).includes('visibility')),
     ).toEqual([]);
+  });
+});
+
+describe('an event open as a condition hides it', () => {
+  answerNullForFocusElsewhere();
+
+  /** Opens an event on a card, as Home Assistant's dialog manager would. */
+  const open = async (card: CardUnderTest, title: string) => {
+    const { opened, stop } = spyOnPopovers();
+    card._openEventDetails(
+      card.events.find((event) => event.summary === title)!,
+      undefined,
+    );
+    stop();
+    const popover = document.createElement(EVENT_POPOVER_TAG) as HTMLElement & {
+      hass: Types.Hass;
+      showDialog(params: unknown): void;
+      updateComplete: Promise<boolean>;
+    };
+    popover.hass = card.hass;
+    popover.showDialog(opened.mock.calls[0][0]);
+    document.body.append(popover);
+    const closed = vi.fn();
+    popover.addEventListener('dialog-closed', closed);
+    await popover.updateComplete;
+    return { popover, closed };
+  };
+  const atWork = { entities: [{ entity: ANNA, visibility: AT_WORK } as never, BEN, FAMILY] };
+
+  it('closes, and stays open for a change that hides nothing of it', async () => {
+    const card = await mount(atWork);
+    const { popover, closed } = await open(card, 'Dentist');
+    expect(popover.shadowRoot!.textContent).toContain('Dentist');
+
+    // What hides nothing of it leaves it open.
+    card.hass = makeHass({ user: 'u-ben' });
+    await settle(card);
+    expect(closed).not.toHaveBeenCalled();
+
+    card.hass = makeHass({ vacation: 'on' });
+    await settle(card);
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+    // Gone once it has played its way out.
+    await vi.waitFor(() => expect(popover.shadowRoot!.textContent).not.toContain('Dentist'));
+    expect(popover.shadowRoot!.querySelector('dialog')?.open).not.toBe(true);
+  });
+
+  it('leaves another calendar’s open', async () => {
+    const card = await mount(atWork);
+    const { popover, closed } = await open(card, 'Football');
+    card.hass = makeHass({ vacation: 'on' });
+    await settle(card);
+    expect(titles(card)).not.toContain('Dentist');
+    expect(closed).not.toHaveBeenCalled();
+    expect(popover.shadowRoot!.textContent).toContain('Football');
   });
 });
 

@@ -1636,7 +1636,31 @@ class CalendarCardPro extends LitElement {
       ...permissions,
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
+      watch: (close) => this._watchOpenEvent(event, close),
     };
+  }
+
+  /** Closes the popover of each event open now, where a visibility condition hides that event. */
+  private readonly _openEvents = new Set<() => void>();
+
+  /**
+   * Closes an event's popover once a visibility condition hides it from this viewer, or a calendar
+   * it was merged from.
+   *
+   * @param event - The event
+   * @param close - Closes its popover
+   * @returns Stops watching, once the popover has closed
+   */
+  private _watchOpenEvent(event: Types.CalendarEventData, close: () => void): () => void {
+    const held = event._mergedFrom?.map(({ entityId, config }) => ({
+      _entityId: entityId,
+      _matchedConfig: config,
+    })) ?? [event];
+    const check = () => {
+      if (held.some((each) => Visibility.entryHidden(each, this._visibility))) close();
+    };
+    this._openEvents.add(check);
+    return () => this._openEvents.delete(check);
   }
 
   /**
@@ -9620,7 +9644,10 @@ class CalendarCardPro extends LitElement {
     // While the To-dos view shows, nothing of the calendar body is laid out to measure: its fits
     // wait, and the card fits its width once on the way back (spec §8.2, §8.5).
     const calendarShown = !this._showsTodos;
-    if (this._visibilityChanged) this._search?.visibilityChanged();
+    if (this._visibilityChanged) {
+      this._search?.visibilityChanged();
+      for (const check of [...this._openEvents]) check();
+    }
     // A lane a condition now hides or shows changes how wide a day must be, without the card
     // changing width: the same measurement is fitted again, inside its hysteresis band. The
     // card's own, which beside a docked sidebar is wider than the layout's.

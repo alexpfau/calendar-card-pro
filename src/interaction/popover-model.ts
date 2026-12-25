@@ -281,6 +281,14 @@ export interface PopoverParams {
    * @returns What the popover calls once it has closed
    */
   attach?: (close: () => void) => () => void;
+  /**
+   * Called as the popover opens on an event, which it must not go on showing once a visibility
+   * condition hides it from this viewer.
+   *
+   * @param close - Closes the popover, as `attach`'s does
+   * @returns What the popover calls once it has closed
+   */
+  watch?: (close: () => void) => () => void;
 }
 
 /** The repeat rule as the popover edits it. */
