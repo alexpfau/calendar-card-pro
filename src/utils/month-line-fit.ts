@@ -186,14 +186,15 @@ export function fitMonthLineLabels(root: ParentNode): void {
 
 /**
  * Stacks a narrow month's 1sts, the short month over the number, where "Jan 1" is wider than its
- * day; side by side everywhere else. Each keeps a pixel of its day clear at either end.
+ * day; side by side everywhere else. A month draws both of its 1sts one way, and each keeps a pixel
+ * of its day clear at either end.
  *
  * @param root - The card's root
  */
 export function fitNarrowFirsts(root: ParentNode): void {
   const firsts = Array.from(root.querySelectorAll<HTMLElement>('.month-narrow .day.month-first'));
   for (const first of firsts) first.removeAttribute(STACKED);
-  const wide = firsts.filter((first) => {
+  const wide = firsts.some((first) => {
     const day = first.closest<HTMLElement>('.month-day');
     if (!day || day.offsetWidth <= 0) return false;
     const { paddingLeft, paddingRight } = getComputedStyle(first);
@@ -201,5 +202,5 @@ export function fitNarrowFirsts(root: ParentNode): void {
       first.offsetWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
     return text > day.offsetWidth - 2;
   });
-  for (const first of wide) first.setAttribute(STACKED, '');
+  if (wide) for (const first of firsts) first.setAttribute(STACKED, '');
 }

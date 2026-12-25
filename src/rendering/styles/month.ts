@@ -419,6 +419,7 @@ export const monthStyles: CSSResult = css`
 
   .month-container:not(.month-narrow) .month-date > .day.today-tile,
   .month-date > .day.month-picked {
+    flex: none;
     width: 1.5em;
     height: 1.5em;
     margin-block: -0.15em;
@@ -461,6 +462,20 @@ export const monthStyles: CSSResult = css`
     color: var(--calendar-card-week-number-color);
     opacity: 0.55;
     pointer-events: none;
+  }
+
+  /* A second calendar's date starts in the same corner, so it makes room for a week number there and
+     for today's overdue mark, and draws the widest of its forms that fits what is left. */
+  .month-week:has(> .month-week-number) > .month-date:nth-child(2) > .secondary-date,
+  .month-week:has(> .todo-month-mark) > .month-day.today + .month-date > .secondary-date {
+    margin-inline-start: 1.8em;
+  }
+
+  .month-week:has(> .month-week-number):has(> .todo-month-mark)
+    > .month-day.today:first-child
+    + .month-date
+    > .secondary-date {
+    margin-inline-start: 3.6em;
   }
 
   /* A bar is Grid's banner, set on a line: a line's padding and margin, so it is as tall as a line

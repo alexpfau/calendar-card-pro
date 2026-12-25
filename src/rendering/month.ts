@@ -1954,9 +1954,9 @@ function renderNarrowDay(
   // the number does.
   const translations = Localize.getTranslations(language);
   const first = Zone.date(date) === 1 && config.show_month;
-  const dashboard = TextDirection.dashboardDirection(hass);
+  const dashboard = first ? TextDirection.dashboardDirection(hass) : undefined;
   const direction = languageDirection(language);
-  const firstDir = first && dashboard && direction !== dashboard ? direction : undefined;
+  const firstDir = dashboard && direction !== dashboard ? direction : undefined;
   const monthInk =
     todayTile || selected
       ? 'inherit'

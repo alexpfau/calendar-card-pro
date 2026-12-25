@@ -66,17 +66,31 @@
     #comment "?lit$#$"
     #comment ""
     <div class="month-week" role="row">
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
       #comment ""
       <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 1, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day">
+          <span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em); opacity: null;">
             #comment "?lit$#$"
-            #text "1"
+            <span class="month-first-over">
+              #comment "?lit$#$"
+              #text "Jun"
+            #comment "?lit$#$"
+            #comment ""
+            <span class="month-date-month">
+              #comment "?lit$#$"
+              #text "Jun "
+            #comment ""
+            #comment ""
+            <span class="month-first-day">
+              #comment "?lit$#$"
+              #text "1"
+            #comment ""
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -161,13 +175,13 @@
           #comment "?lit$#$"
         #text "\n  "
       #comment ""
-      #text "\n        "
+      #text "\n    "
     #comment ""
     #comment ""
     <div class="month-week" role="row">
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
       #comment ""
       <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 8, 2026, No events" aria-selected="false">
@@ -260,13 +274,13 @@
           #comment "?lit$#$"
         #text "\n  "
       #comment ""
-      #text "\n        "
+      #text "\n    "
     #comment ""
     #comment ""
     <div class="month-week" role="row">
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
       #comment ""
       <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 15, 2026, 1 event" aria-selected="false">
@@ -407,13 +421,13 @@
           #comment ""
         #text "\n  "
       #comment ""
-      #text "\n        "
+      #text "\n    "
     #comment ""
     #comment ""
     <div class="month-week" role="row">
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
       #comment ""
       <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, June 22, 2026, No events" aria-selected="false">
@@ -509,13 +523,13 @@
           #comment "?lit$#$"
         #text "\n  "
       #comment ""
-      #text "\n        "
+      #text "\n    "
     #comment ""
     #comment ""
     <div class="month-week" role="row">
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
       #comment ""
       <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Monday, June 29, 2026, No events" aria-selected="false">
@@ -547,9 +561,23 @@
       <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Wednesday, July 1, 2026, No events" aria-selected="false">
         #text "\n    "
         <span class="month-date">
-          <span class="day">
+          <span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em); opacity: null;">
             #comment "?lit$#$"
-            #text "1"
+            <span class="month-first-over">
+              #comment "?lit$#$"
+              #text "Jul"
+            #comment "?lit$#$"
+            #comment ""
+            <span class="month-date-month">
+              #comment "?lit$#$"
+              #text "Jul "
+            #comment ""
+            #comment ""
+            <span class="month-first-day">
+              #comment "?lit$#$"
+              #text "1"
+            #comment ""
+            #comment "?"
         #text "\n    "
         #comment "?lit$#$"
         <span class="month-narrow-marks" aria-hidden="true">
@@ -608,13 +636,13 @@
           #comment "?lit$#$"
         #text "\n  "
       #comment ""
-      #text "\n        "
+      #text "\n    "
     #comment ""
     #comment ""
     <div class="month-week" role="row">
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
-      #text "\n          "
+      #text "\n      "
       #comment "?lit$#$"
       #comment ""
       <div role="gridcell" class=" month-day other-month " tabindex="-1" aria-label="Monday, July 6, 2026, No events" aria-selected="false">
@@ -707,10 +735,11 @@
           #comment "?lit$#$"
         #text "\n  "
       #comment ""
-      #text "\n        "
+      #text "\n    "
     #comment ""
     #text "\n    "
   #text "\n    "
+  #comment "?lit$#$"
   #comment "?lit$#$"
   <div class="month-day-list" style="--calendar-card-description-max-lines: 1; --calendar-card-title-max-lines: 1; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-time-max-lines: 1; --calendar-card-location-max-lines: 1; --calendar-card-title-display: -webkit-box; --calendar-card-time-display: -webkit-box; --calendar-card-title-overflow: hidden; --calendar-card-time-overflow: hidden; --calendar-card-location-overflow: hidden; --calendar-card-description-overflow: hidden; --calendar-card-title-ink-room: 0.375em; --calendar-card-time-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-summary-end-margin: 0.2em; --calendar-card-title-end-margin: 2px; --calendar-card-weather-event-max-lines: 1; --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-month-list-min: 72px;">
     #text "\n    "
@@ -1211,5 +1240,6 @@
       #text "+3 more"
       #text "\n    "
     #text "\n  "
+  #comment "?"
   #text "\n  "
 # lists that project nothing: the same, its style attributes read as declarations
