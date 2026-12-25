@@ -103,6 +103,13 @@ A card with a fixed height, a menu, a popover or the to-do sidebar now
 bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
 the list's foot says the same. There is nothing to set, and no layout moves.
 
+### A Low Card Keeps Its To-do Sidebar Inside
+
+Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and
+nothing scrolled to the rest: up to six rows on a Sections dashboard, or a small `card_height` or
+`card_max_height`. The sidebar and the calendar now end inside the card, and each scrolls. The sidebar shows
+fewer to-dos at once there. Every taller card, and every card that grows with its events, stays as it was.
+
 ### List & Day Cards Share One Entry
 
 The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
