@@ -694,6 +694,8 @@ class CalendarCardPro extends LitElement {
     loaded: LoadedWindow | null;
     /** The day and first weekday a month's rows, or a clamp against a month's load, read. */
     dayKey: string;
+    /** Whether a list stands in for Day Cards the height is too low for. */
+    standsIn: boolean;
     /** How the list draws its lanes (`_lanes.listLaneMode`), whose `list` draws it without them. */
     laneMode: ViewConfig.ListLaneMode | null;
     /** Whether a month is drawn small (`MonthController.monthNarrow`). */
@@ -4303,6 +4305,9 @@ class CalendarCardPro extends LitElement {
     const laneMode = this._lanes.listLaneMode;
     // A month drawn small reads what `day_list:` says of it, whichever mode it was asked for.
     const small = view === 'month' && this._month.monthNarrow;
+    // A low card's list in place of Day Cards has its date at the top of a day, where it shows: in the
+    // middle of a full day it would be below the card.
+    const standsIn = view === 'list' && this.requestedView === 'column' && this._dayCards.low;
     const cache = this._effectiveConfigCache;
 
     if (
@@ -4311,6 +4316,7 @@ class CalendarCardPro extends LitElement {
       cache.view === view &&
       cache.loaded === loaded &&
       cache.dayKey === dayKey &&
+      cache.standsIn === standsIn &&
       cache.laneMode === laneMode &&
       cache.small === small
     ) {
@@ -4325,11 +4331,16 @@ class CalendarCardPro extends LitElement {
       resolved = { ...resolved, days_to_show: room };
     }
 
+    if (standsIn && resolved.date_vertical_alignment === 'middle') {
+      resolved = { ...resolved, date_vertical_alignment: 'top' };
+    }
+
     this._effectiveConfigCache = {
       config,
       view,
       loaded,
       dayKey,
+      standsIn,
       laneMode,
       small,
       resolved,

@@ -178,6 +178,8 @@ menu says "Needs a taller card: Day Cards".
   [full size](/features/header-toolbar#opening-the-card-full-size), and a panel view if the card has a `card_height`.
 - A card that grows with its events always shows Day Cards, and so does one you gave a `card_height`
   yourself anywhere else.
+- The list has its dates at the top of each day instead of the middle, so a low card shows them. Only
+  `date_vertical_alignment: bottom` stays as set.
 - `min_days_fallback: cramp` is about narrow cards and doesn't change this.
   :::
 

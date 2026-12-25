@@ -30,6 +30,7 @@ interface CardUnderTest extends HTMLElement {
   updateEvents(force?: boolean): Promise<void>;
   updateComplete: Promise<boolean>;
   readonly effectiveView: string;
+  readonly effectiveConfig: Types.Config;
 }
 
 type Heard = (entries: Array<{ contentRect: { width: number } }>) => void;
@@ -181,6 +182,21 @@ describe('Day Cards in a height a host sets', () => {
     expect(drawn).toEqual(['200: column', '144: column', '143: list', '159: list', '160: column']);
     // A first draw needs what a return does.
     expect((await mount(150)).effectiveView).toBe('list');
+  });
+
+  it('leave the date at the top of a day, where a low card shows it', async () => {
+    const date = async (mode: string, rest = {}) => {
+      const card = await mount(120, { ...SLOT, ...rest }, 'grid', { mode });
+      expect(card.effectiveView).toBe('list');
+      const low = card.effectiveConfig.date_vertical_alignment;
+      await setArea(card, 200);
+      return [low, card.effectiveConfig.date_vertical_alignment];
+    };
+    expect(await date('day_cards')).toEqual(['top', 'middle']);
+    const bottom = { agenda: { mode: 'day_cards', list: { date_vertical_alignment: 'bottom' } } };
+    expect((await date('day_cards', bottom))[0]).toBe('bottom');
+    // A List card in the same height keeps its own.
+    expect(await date('list')).toEqual(['middle', 'middle']);
   });
 
   it('are left out of the menu with what they need', async () => {
