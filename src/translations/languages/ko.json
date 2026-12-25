@@ -89,6 +89,7 @@
   "hideAll": "모두 숨기기",
   "filterScope": "이 기기의 모든 레이아웃에서 캘린더를 숨깁니다.",
   "filterScopeLists": "이 기기의 모든 레이아웃에서 캘린더와 할 일 목록을 숨깁니다.",
+  "filterScopeFullSize": "이 창에서만 적용됩니다. 크게 보기를 닫으면 이 선택은 사라집니다.",
   "calendarsHidden": "필터로 인해 모든 캘린더가 숨겨져 있습니다.",
   "filterProfiles": "프로필",
   "filterSources": "{name}: 캘린더 및 목록",

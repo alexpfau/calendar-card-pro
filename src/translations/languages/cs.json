@@ -89,6 +89,7 @@
   "hideAll": "Skrýt všechny",
   "filterScope": "Skrývá kalendáře ve všech rozloženích na tomto zařízení.",
   "filterScopeLists": "Skrývá kalendáře a seznamy úkolů ve všech rozloženích na tomto zařízení.",
+  "filterScopeFullSize": "Jen v tomto okně. Zavřením plné velikosti se tyto volby zahodí.",
   "calendarsHidden": "Filtr skrývá všechny kalendáře.",
   "filterProfiles": "Profily",
   "filterSources": "{name}: kalendáře a seznamy",

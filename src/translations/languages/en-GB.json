@@ -89,6 +89,7 @@
   "hideAll": "Hide all",
   "filterScope": "Hides calendars in every layout, on this device.",
   "filterScopeLists": "Hides calendars and to-do lists in every layout, on this device.",
+  "filterScopeFullSize": "In this dialog only. Closing full size discards these choices.",
   "calendarsHidden": "Every calendar is hidden by the filter.",
   "filterProfiles": "Profiles",
   "filterSources": "{name}: calendars and lists",

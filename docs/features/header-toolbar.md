@@ -762,7 +762,8 @@ very setting you change starts over, on every device:
 | `todos → sidebar_width`                                        | the sidebar's width                          |
 | `todos → default_sort`                                         | each list's order                            |
 
-The full-size card's own choices answer the same way to what you set under `overlay`. A layout picked
+[Full size](/features/actions#opening-the-card-full-size) remembers a layout of its own, beside the
+card's. What is chosen there answers the same way to what you set under `overlay`. A layout picked
 on a card narrow enough to start as `narrow` says answers to that start and not to `view`.
 
 A calendar hidden by itself, inside its profile, stays hidden when you move it to another profile. A

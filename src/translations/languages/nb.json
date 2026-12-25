@@ -89,6 +89,7 @@
   "hideAll": "Skjul alle",
   "filterScope": "Skjuler kalendere i alle layouter på denne enheten.",
   "filterScopeLists": "Skjuler kalendere og gjøremålslister i alle layouter på denne enheten.",
+  "filterScopeFullSize": "Bare i dette vinduet. Når full størrelse lukkes, forkastes disse valgene.",
   "calendarsHidden": "Alle kalendere er skjult av filteret.",
   "filterProfiles": "Profiler",
   "filterSources": "{name}: kalendere og lister",

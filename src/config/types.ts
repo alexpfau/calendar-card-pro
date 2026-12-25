@@ -2961,6 +2961,7 @@ export interface Translations {
    */
   filterScope: string;
   filterScopeLists: string;
+  filterScopeFullSize: string;
   /** What the card says in place of its days while the filter hides every calendar on it. */
   calendarsHidden: string;
 
