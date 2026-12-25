@@ -240,8 +240,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The to-do surfaces fade through the card's one fade, and the strip marks no sides of its own
   // (backlog item 765).
   202: ['bb70b43654bd1a16'],
+  // A row says which day of its trip it is (backlog item 771).
+  203: ['0707f57d85143e54'],
   // The card's strings, which the kit hands over, name what opens a day (backlog item 772).
-  203: ['7224e93db682e9ca'],
+  204: ['dc65be8f2e8df79d'],
 };
 
 describe('the kit version', () => {

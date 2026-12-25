@@ -71,7 +71,11 @@ const ben = (look: Look = {}) => ({
 });
 const OFF = { show_avatar: false };
 
-async function mount(config: Look, items: object = {}): Promise<ShadowRoot> {
+async function mount(
+  config: Look,
+  items: object = {},
+  payload: object = PAYLOAD,
+): Promise<ShadowRoot> {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(FROZEN_NOW);
   const card = await mountStory(
@@ -81,7 +85,7 @@ async function mount(config: Look, items: object = {}): Promise<ShadowRoot> {
       event_tap_action: { action: 'details' },
       ...config,
     },
-    { payload: PAYLOAD as never, states: STATES as never, todoItems: items as never },
+    { payload: payload as never, states: STATES as never, todoItems: items as never },
   );
   await settle(card);
   return shadow(card);
@@ -109,6 +113,30 @@ function names(root: ParentNode, title: string): string[] {
 }
 
 const VIEWS = ['list', 'column', 'grid', 'month'] as const;
+
+describe.each(['list', 'column'] as const)('a trip over several days, in %s', (view) => {
+  it('says on every day whose it is and which of its days that is', async () => {
+    const trip = { summary: 'Camp', start: { date: '2026-06-17' }, end: { date: '2026-06-20' } };
+    for (const look of [OFF, {}, { ...OFF, label: '🏕️ Ben' }]) {
+      const root = await mount(
+        {
+          view,
+          days_to_show: 3,
+          split_multiday_events: true,
+          profiles: [annaAlone(look), ben(look)],
+        },
+        {},
+        { 'calendar.ben': [trip] },
+      );
+      const rows = names(root, 'Camp');
+      expect(rows).toHaveLength(3);
+      for (const row of rows) expect(row.match(/Ben/g)).toHaveLength(1);
+      expect(rows[1]).toMatch(/Camp,? Day 2 of 3$/);
+      expect(rows[2]).toMatch(/Camp,? Day 3 of 3$/);
+      document.body.replaceChildren();
+    }
+  });
+});
 
 describe.each(VIEWS)('whose an event is, in %s', (view) => {
   it('is said where neither a face nor a label is drawn', async () => {

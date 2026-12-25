@@ -1163,7 +1163,7 @@
   "month.show_single_allday_time": "Mostra orario per gli eventi di tutto il giorno",
   "month.show_single_allday_time.helper": "Il mese divide un evento di tutto il giorno su più giorni nei suoi giorni, quindi questa impostazione vale per ciascuno.",
   "show_multiday_allday_time": "Mostra orario per gli eventi di tutto il giorno su più giorni",
-  "show_multiday_allday_time.helper": "La loro riga dell’orario recita «Tutto il giorno, fino a …» e contiene la data di fine.",
+  "show_multiday_allday_time.helper": "La loro riga dell’orario recita «Tutto il giorno, fino a …» o, in un giorno successivo, «Giorno 2 di 3».",
   "time_two_digit_hours": "Ore sempre a due cifre",
   "time_font_size": "Dimensione font orario",
   "time_color": "Colore orario",

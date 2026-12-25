@@ -2261,7 +2261,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Month splits a multi-day all-day event into its days, so this covers each of them.',
   show_multiday_allday_time: 'Show Time For Multi-Day All-Day Events',
   'show_multiday_allday_time.helper':
-    'Their time row reads “All day, until …” and carries the end date.',
+    'Their time row reads “All day, until …” or, on a later day, “Day 2 of 3”.',
   time_two_digit_hours: 'Pad Hours To Two Digits',
   time_font_size: 'Time Font Size',
   time_color: 'Time Color',

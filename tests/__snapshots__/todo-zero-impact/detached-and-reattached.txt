@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 192288 34a57088c7a69e75
+      #adopted 193410 74a275268b47e4c1
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1068,6 +1068,8 @@ todos: policy and lock: dom 1, activity 1
               <div class="grid-day-plane">
                 #text "\n        "
                 #comment "?lit$#$"
+                #text "\n        "
+                #comment "?lit$#$"
                 #comment ""
                 #text "\n    "
                 #comment "?lit$#$"
@@ -1323,6 +1325,8 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #text "\n      "
               <div class="grid-day-plane">
+                #text "\n        "
+                #comment "?lit$#$"
                 #text "\n        "
                 #comment "?lit$#$"
                 #comment ""
@@ -1768,6 +1772,8 @@ todos: policy and lock: dom 1, activity 1
                 #comment "?lit$#$"
                 #text "\n        "
                 #comment "?lit$#$"
+                #text "\n        "
+                #comment "?lit$#$"
                 #text "\n      "
               #text "\n      "
               #comment "?lit$#$"
@@ -1798,7 +1804,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 192288 34a57088c7a69e75
+      #adopted 193410 74a275268b47e4c1
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "

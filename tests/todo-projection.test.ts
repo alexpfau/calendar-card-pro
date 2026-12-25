@@ -690,7 +690,12 @@ describe('List', () => {
   });
 
   it('adds a day only to-dos are on while folded, no farther than its events reach, counted among compact_days_to_show', async () => {
-    const card = await mount({ view: 'list', days_to_show: 14, compact_days_to_show: 4 });
+    const card = await mount({
+      view: 'list',
+      days_to_show: 14,
+      compact_days_to_show: 4,
+      split_multiday_events: false,
+    });
     // Tuesday the 23rd holds no event, only Chores' "Renew the car insurance": after Wednesday,
     // Thursday and Friday the fourth day holding a row, ahead of the 24th's Market, which it takes
     // the place of.
@@ -861,6 +866,7 @@ describe('List', () => {
       {
         view: 'list',
         days_to_show: 4,
+        split_multiday_events: false,
         lanes: true,
         entities: [
           { entity: ANNA, lane: 'Family' },
@@ -4498,12 +4504,48 @@ function VIEWS_DRAWN(
   return (['list', 'column', 'grid', 'month'] as const).filter((view) => draws(raw, view));
 }
 
+describe('a day of a trip among to-dos', () => {
+  it('stands among them like any event, and takes a place of the limit', async () => {
+    // Camp runs Friday to Sunday; Saturday holds Shopping's Bread besides, and nothing else.
+    const lanes = { todo_lists: [CHORES, { entity: SHOPPING, show_in_calendar: true }] };
+    const card = await mount({ view: 'list', days_to_show: 5, ...lanes });
+    const saturday = dayOf(card, '2026-06-20')!;
+    expect(rowsOf(saturday).sort()).toEqual(['Camp', '○ Bread'].sort());
+    expect(text(saturday.querySelector('.event .time'))).toBe('Day 2 of 3');
+    expect(text(dayOf(card, '2026-06-19')!)).toContain('All day, until Sunday, Jun 21');
+    const rows = ['2026-06-17', '2026-06-18', '2026-06-19'].flatMap((day) =>
+      rowsOf(dayOf(card, day)!),
+    ).length;
+    card.remove();
+
+    // Saturday's first row is the last the limit has a place for.
+    const limited = await mount({
+      view: 'list',
+      days_to_show: 5,
+      compact_events_to_show: rows + 1,
+      ...lanes,
+    });
+    expect(rowsOf(dayOf(limited, '2026-06-20')!)).toHaveLength(1);
+    expect(dayOf(limited, '2026-06-21')).toBeNull();
+  });
+});
+
 describe('the records of each layout', () => {
+  // List's hold the fixture's trip on one row, as they were taken; what a trip on every day it
+  // covers draws beside to-dos is `a day of a trip among to-dos`.
   it.each([
-    ['list', { view: 'list', days_to_show: 7 }, 400],
-    ['list-latest-first', { view: 'list', days_to_show: 7, event_order: 'latest_first' }, 400],
+    ['list', { view: 'list', days_to_show: 7, split_multiday_events: false }, 400],
+    [
+      'list-latest-first',
+      { view: 'list', days_to_show: 7, event_order: 'latest_first', split_multiday_events: false },
+      400,
+    ],
     ['columns', { ...COLUMNS, days_to_show: 4 }, 900],
-    ['list-lanes', { view: 'list', days_to_show: 4, lanes: true }, 900],
+    [
+      'list-lanes',
+      { view: 'list', days_to_show: 4, lanes: true, split_multiday_events: false },
+      900,
+    ],
     ['columns-lanes', { ...COLUMNS, days_to_show: 3, lanes: true }, 1200],
     ['month-wide', { view: 'month' }, 1200],
     ['month-narrow-day-list', { view: 'month' }, 375],

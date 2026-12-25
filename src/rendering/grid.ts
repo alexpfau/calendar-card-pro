@@ -1224,7 +1224,7 @@ function gridTimedEventContentParts(
   const wholePast = Presentation.isEventPast(whole);
   // Time left is this block's own, drawn while it is the block under way, as its bar is; it
   // counts to the whole event's end all the same (`EventUtils.runningEventEnd`).
-  const countdown = Presentation.eventCountdown(whole, config, language, wholePast);
+  const countdown = Presentation.eventCountdown(whole, config, language);
   const timeLeft = countdown === null ? Presentation.eventTimeLeft(event, config, language) : null;
   const countdownStr = countdown ?? timeLeft;
   const counted = {

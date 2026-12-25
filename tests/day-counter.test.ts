@@ -4,6 +4,9 @@
  * bar (#281). The counter is the bar's form on such an event, so it has no option of its own.
  * Such an event is never marked "Now" either, bar or no bar.
  *
+ * List's rows here are unsplit ones. A day of a split event names itself in its time, bar or no
+ * bar, and then not here as well: `trip-rows.test.ts`.
+ *
  * The bar is off by default, so every case turns it on. A "draws no bar" assertion is satisfied
  * by a harness that never draws one, so each is paired with a control the same harness draws a
  * bar for: an event shorter than a day. A counter assertion is paired with the bar turned off.
@@ -84,6 +87,7 @@ function rows(
     start_date: '2026-11-12',
     days_to_show: 3,
     show_progress_bar: true,
+    split_multiday_events: false,
     ...overrides,
   });
   const effective = resolveEffectiveConfig(config, view);
@@ -170,9 +174,9 @@ describe('the day a row stands for', () => {
     expect(
       found.filter((r) => r.summary === 'Ski trip').map((r) => [r.date, r.dayOfEvent]),
     ).toEqual([
-      ['2026-11-11', { day: 1, days: 3 }],
-      ['2026-11-12', { day: 2, days: 3 }],
-      ['2026-11-13', { day: 3, days: 3 }],
+      ['2026-11-11', { day: 1, days: 3, row: 'column' }],
+      ['2026-11-12', { day: 2, days: 3, row: 'column' }],
+      ['2026-11-13', { day: 3, days: 3, row: 'column' }],
     ]);
     expect(
       found.filter((r) => r.summary === 'Design conference').map((r) => r.dayOfEvent?.day),
@@ -229,6 +233,7 @@ describe('the day a row stands for', () => {
     expect(row(rows([COURSE], viewOnly, 'column'), 'Spanish course').dayOfEvent).toEqual({
       day: 12,
       days: 45,
+      row: 'column',
     });
   });
 });
@@ -292,7 +297,8 @@ describe('the place the countdown and the bar take', () => {
 
   it('names a later day of a running event rather than counting down to it', () => {
     const later = row(rows([COURSE], on, 'column'), 'Spanish course', '2026-11-13');
-    expect(later.parts.dayCounter).toBe('Day 13 of 45');
+    expect(later.parts.eventTime).toBe('Day 13 of 45');
+    expect(later.parts.dayCounter).toBeNull();
     expect(later.parts.countdownStr).toBeNull();
 
     const control = row(
@@ -394,7 +400,7 @@ describe('the drawn row', () => {
   it('folds it into the time text where the countdown folds, as in column view', () => {
     const { place, bars, container } = drawn(
       COURSE,
-      {},
+      { column: { split_multiday_events: false } },
       { countdownPlacement: 'text', progressPlacement: 'row' },
       'column',
     );
@@ -441,6 +447,7 @@ describe('the drawn card', () => {
       entities: ['calendar.anna'],
       days_to_show: 3,
       show_progress_bar: true,
+      split_multiday_events: false,
       ...config,
     });
     card.hass = {
@@ -462,8 +469,9 @@ describe('the drawn card', () => {
     );
 
   it.each(['list', 'column'] as const)('draws the counter in %s view', async (view) => {
-    const card = await mount({ view, start_date: '2026-11-12' }, [COURSE]);
-    expect(counters(card)[0]).toBe('Day 12 of 45');
+    const whole = { column: { split_multiday_events: false } };
+    const card = await mount({ view, start_date: '2026-11-12', ...whole }, [COURSE]);
+    expect(counters(card)).toEqual(['Day 12 of 45']);
   });
 
   it.each(['list', 'column'] as const)(
@@ -490,7 +498,7 @@ describe('the drawn card', () => {
     const base = { view: 'column', start_date: '2026-11-12', show_countdown: 'once_per_day' };
 
     const counted = await mount(base, [ART, CONFERENCE]);
-    expect(counters(counted)).toEqual(['Day 12 of 45', 'Day 13 of 45', 'Day 14 of 45']);
+    expect(counted.shadowRoot!.textContent).toMatch(/Day 12 of 45[^]*Day 13 of 45[^]*Day 14 of 45/);
     expect(countdowns(counted)).toEqual(['tomorrow', 'in 2 days']);
     document.body.replaceChildren();
 
