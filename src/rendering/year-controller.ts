@@ -6,6 +6,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import type * as Activation from './activation';
 import * as Render from './render';
 import type * as Toolbar from './toolbar';
 import * as Config from '../config/config';
@@ -23,6 +24,8 @@ export interface YearControllerHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   effectiveLanguage(): string;
+  eventsTappable(): boolean;
+  dayAddButtons(): Activation.DayAddButtons | undefined;
   /** What the calendar filter hides. */
   hiddenCalendars(): ReadonlySet<string>;
   /** Holds the card's first draw until the file is in. */
@@ -100,6 +103,8 @@ export class YearController {
       hass: () => this._host.safeHass(),
       language: () => this._host.effectiveLanguage(),
       viewer: () => ({ hidden: this._host.hiddenCalendars(), visibility: this._host.visibility() }),
+      eventsTappable: () => this._host.eventsTappable(),
+      dayButtons: () => this._host.dayAddButtons(),
       connected: () => this._host.isConnected(),
       headed: () => Config.resolveToolbar(this._host.config()).show,
       showCalendars: () => this._host.showEveryCalendar(),
@@ -127,6 +132,16 @@ export class YearController {
       language,
       hass,
     );
+  }
+
+  /** Whether the year is a list of dates here, for its mode or for want of width. */
+  get yearDrawsDates(): boolean {
+    return this._view?.drawsDates === true;
+  }
+
+  /** Whether the card is too narrow for twelve rows of days. */
+  get yearNarrow(): boolean {
+    return this._view?.narrow === true;
   }
 
   /** After a render: what the year reads of what was drawn. */
@@ -192,6 +207,11 @@ export class YearController {
   /** Shows the year that holds a day picked. */
   showYearOf(day: Date): void {
     this._slide(() => this._view?.showDay(day));
+  }
+
+  /** Has the year that holds a day shown, with the day in view, as on the way back from a day. */
+  yearToDay(day: Date): void {
+    this._view?.showDay(day);
   }
 
   /**

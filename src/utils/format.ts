@@ -450,6 +450,19 @@ export function formatEventDuration(
 }
 
 /**
+ * How many days an event runs, as Dates writes it after them: "lasts 15 days". The number and its
+ * unit are the browser's, as a duration's are, inside the card's `lasts` phrase.
+ *
+ * @param days Its days, as the day counter counts them
+ * @param language Language code
+ * @returns The text, or null where the browser cannot write it
+ */
+export function formatLasts(days: number, language: string): string | null {
+  const text = formatDurationParts({ days, hours: 0, minutes: 0 }, language);
+  return text ? Localize.getTranslations(language).lasts.replace('{duration}', () => text) : null;
+}
+
+/**
  * How long is left until an instant, as `show_time_left` writes it: "47 min left", "1 hr, 15 min
  * left", "2 days, 3 hr left". The duration is the browser's words, as `show_duration` writes one,
  * inside the card's `timeLeft` phrase, which is the only part that needs translating.

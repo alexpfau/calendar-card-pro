@@ -51,6 +51,9 @@ export const YEAR = {
   name: 'YEAR',
   modules: [
     'src/year/index.ts',
+    'src/year/dates.ts',
+    'src/year/dates-rows.ts',
+    'src/year/dates-styles.ts',
     'src/year/events.ts',
     'src/year/faces.ts',
     'src/year/heading.ts',

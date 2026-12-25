@@ -2154,6 +2154,10 @@ class CalendarCardPro extends LitElement {
       panelsDark: () => this._panelsDark(),
       showEveryCalendar: () => this._calendarFilter.setAllCalendars(true),
       // A height from a dashboard's slot or the author, or one written for the events area.
+      eventsTappable: () => this._eventsActivatable,
+      yearToDay: (day) => this._year.yearToDay(day),
+      yearDrawsDates: () => this._year.yearDrawsDates,
+      yearNarrow: () => this._year.yearNarrow,
       yearFills: () =>
         CardSize.fillsCard(this.config, 'year', this._holdsSectionsSlot) ||
         this.config.height !== 'auto',
