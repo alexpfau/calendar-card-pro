@@ -116,5 +116,10 @@
   "moreLeft": "Mere til venstre",
   "moreRight": "Mere til højre",
   "dayContinues": "{day} fortsætter",
-  "listColumns": "Liste i kolonner"
+  "listColumns": "Liste i kolonner",
+  "comingNext": "Næste",
+  "freeUntil": "fri indtil {time}",
+  "freeToday": "fri i dag",
+  "moreNow": "+{count} nu",
+  "calendarUnavailable": "utilgængelig: {name}"
 }

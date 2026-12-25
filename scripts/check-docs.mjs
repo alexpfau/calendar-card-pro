@@ -336,6 +336,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // absent leaves `entityAccentColor` on the first-listed calendar's color, exactly as a
   // merged row rendered before the feature. There is nothing to fall back to.
   ['duplicate_accent_color', '-'],
+  // rendering/now-next.ts `renderNowNext` — absent leaves `--now-next-size`, `event_font_size`
+  // scaled by 1.5.
+  ['now_next_font_size', '1.5 × `event_font_size`'],
   // config/secondary-calendars.ts `secondaryCalendarNamed` — absent, or any value it does not
   // take, names no calendar, and every caller then hands back what it was given: no second date.
   ['secondary_calendar', '-'],

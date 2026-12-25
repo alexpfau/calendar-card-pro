@@ -116,5 +116,10 @@
   "moreLeft": "Još levo",
   "moreRight": "Još desno",
   "dayContinues": "{day} se nastavlja",
-  "listColumns": "Lista u kolonama"
+  "listColumns": "Lista u kolonama",
+  "comingNext": "Sledi",
+  "freeUntil": "slobodno do {time}",
+  "freeToday": "danas slobodno",
+  "moreNow": "+{count} sada",
+  "calendarUnavailable": "nedostupno: {name}"
 }

@@ -116,5 +116,10 @@
   "moreLeft": "Mai multe la stânga",
   "moreRight": "Mai multe la dreapta",
   "dayContinues": "{day} continuă",
-  "listColumns": "Listă pe coloane"
+  "listColumns": "Listă pe coloane",
+  "comingNext": "Urmează",
+  "freeUntil": "liber până la {time}",
+  "freeToday": "liber azi",
+  "moreNow": "+{count} acum",
+  "calendarUnavailable": "indisponibil: {name}"
 }

@@ -282,8 +282,8 @@ a lane is recognized at a glance.
   calendar's label instead, or its initials in a circle of its color, the same letters its chip
   shows: **SB** for Shifts & Bookings.
 - In grid view, an event with no room for any of its title, such as a quarter hour in a narrow
-  slice, shows its label alone, down to 10px, unless the lane's header already does. A text label too wide even then is cut short with
-  "…", or left out beside a picture or an icon where not even its first letter fits. Where
+  slice, shows its label alone, down to 10px, unless the lane's header already does. A text label too
+  wide even then is cut short with "…", or left out beside a picture or an icon where not even its first letter fits. Where
   nothing fits, the block stays empty. Its title is still read out with it, and a tap opens it
   as always.
 - A screen reader hears whose each event is before its title. A lane named otherwise, such as one

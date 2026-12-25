@@ -464,6 +464,11 @@ export const GATES: Readonly<Record<string, Gate>> = {
     needsKey: 'gate.needs.event_details',
     whenKey: 'gate.when.event_details',
   },
+  now_next: {
+    fields: ['card:now_next_font_size'],
+    requires: [on('card:now_next')],
+    kind: 'gate',
+  },
   fixed_date: {
     fields: ['content:start_date_fixed'],
     requires: [oneOf('content:start_date_mode', 'fixed')],

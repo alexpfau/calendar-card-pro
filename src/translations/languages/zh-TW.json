@@ -129,5 +129,10 @@
   "moreLeft": "左側還有更多內容",
   "moreRight": "右側還有更多內容",
   "dayContinues": "{day}未完",
-  "listColumns": "分欄顯示列表"
+  "listColumns": "分欄顯示列表",
+  "comingNext": "接下來",
+  "freeUntil": "空閒至 {time}",
+  "freeToday": "今天空閒",
+  "moreNow": "現在還有 {count} 項",
+  "calendarUnavailable": "{name} 無法使用"
 }

@@ -436,8 +436,8 @@ beside it: a card from 720 to 865 pixels wide draws the narrow form while the si
 the wide form once it closes.
 
 - **Choosing a day:** a tap selects it, and a tap on the day already selected
-  [opens it](/features/actions#opening-a-day), as its name over the list does. On another day, a
-  double tap only selects it. The month opens with its `start_date` selected, or today
+  [opens it](/features/actions#opening-a-day), as its name over the list does. A double tap does
+  both at once. The month opens with its `start_date` selected, or today
   for Tomorrow, Start of Week or no `start_date`. Paging to another month selects today where the
   heading's month holds it, and otherwise the 1st, and the home and
   [reset](/features/header-toolbar#resetting-the-card) buttons go back to the day the month

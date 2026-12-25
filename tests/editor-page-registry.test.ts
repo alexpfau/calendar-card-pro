@@ -262,6 +262,7 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['button:icon B', 'button:name B', 'button:entity B', 'button:tap_action B'],
   ],
+  ['Card & Header', 'Now & Next', '', ['card:now_next A', 'card:now_next_font_size A']],
   // The whole card's answers to a first setup's questions, in the order of the page's name, the
   // card's conventions and its language last.
   [
@@ -878,8 +879,9 @@ describe('the page registry places every built field exactly once', () => {
     // then Mode Button, on both toolbars.
     // Then the modes of Month viewers can pick (backlog item 775).
     // Then List's columns with the height it takes in one (item 768).
-    expect(BUILT.size).toBe(317);
-    expect(PLACED).toHaveLength(317);
+    // Then Now & Next and its font size (backlog item 785), and the names of Grid's lanes (773).
+    expect(BUILT.size).toBe(319);
+    expect(PLACED).toHaveLength(319);
   });
 
   it('has no field built but unplaced', () => {

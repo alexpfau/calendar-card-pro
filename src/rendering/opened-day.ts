@@ -25,6 +25,7 @@ import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import * as Toolbar from './toolbar';
+import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
@@ -282,17 +283,21 @@ export class OpenedDayController {
     return this._asked !== this._drawn;
   }
 
+  /** Whether the card's height is set from outside: by a dashboard's slot or a `card_height`. */
+  get heightIsSet(): boolean {
+    return (
+      this._host.holdsSectionsSlot() ||
+      ViewConfig.resolveCardSize(this._host.config(), this._host.layoutView()).height !== 'auto'
+    );
+  }
+
   /**
-   * Whether a day can be opened here: a card whose height is set from outside, a dashboard's slot or
-   * a `card_height`, and leaves the days less than {@link LEAST_ROOM} shows it in the Day Panel. A
+   * Whether a day can be opened here: a card whose height is set from outside and leaves the days less than {@link LEAST_ROOM} shows it in the Day Panel. A
    * card that grows with its events grows to what a day needs (`_growToLeast`).
    */
   get hasRoomForDay(): boolean {
-    const set =
-      this._host.holdsSectionsSlot() ||
-      ViewConfig.resolveCardSize(this._host.config(), this._host.layoutView()).height !== 'auto';
     const room = this._area?.clientHeight ?? 0;
-    return this.dayIsOpen || !set || room === 0 || room >= LEAST_ROOM;
+    return this.dayIsOpen || !this.heightIsSet || room === 0 || room >= LEAST_ROOM;
   }
 
   //---------------------------------------------------------------------------
@@ -356,7 +361,10 @@ export class OpenedDayController {
     if (OPENED.push(this) === 1) window.addEventListener('keydown', onPageKey);
     this._load(day);
     this._unguard?.();
-    if (!keyboard) this._unguard = guardPress(this._host.renderRoot());
+    if (!keyboard) {
+      const within = this._month.doubleTapped ? TIMING.DOUBLE_PRESS : undefined;
+      this._unguard = guardPress(this._host.renderRoot(), within);
+    }
     this._host.queueArrival();
     this._host.requestUpdate();
     Logger.debug(`Opened ${key} over ${this._host.layoutView()}`);

@@ -33,7 +33,7 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 
 | Page                           | What it holds                                                                                                                                                                                                                                |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Card & Header**              | The title and the card's background, the toolbar and your own toolbar buttons                                                                                                                                                                |
+| **Card & Header**              | The title and the card's background, the toolbar, your own toolbar buttons and Now & Next                                                                                                                                                    |
 | **Events, Weather & Language** | The whole card's answers to a first setup's questions: Start Date, Event Type and Hide The Card When Empty, the Weather Entity, then First Day of Week, Time Format and Language; see [Events, Weather & Language](#events-weather-language) |
 | **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
 

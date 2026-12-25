@@ -1972,6 +1972,8 @@ describe('editor: the panel set', () => {
       // The month's name on its rule is held back until a month rule is drawn, and its color
       // and size until it is on.
       buildConfig({ month_separator_width: '1px', month_separator_label: true }),
+      // The size of Now & Next is held back until it is on.
+      buildConfig({ now_next: true }),
       // The all-day treatment select is only built once a position is chosen, so nothing
       // else in this sweep reaches it -- the same shape as compact_events_to_show above.
       buildConfig({ allday_badge: 'time' }),
@@ -2912,7 +2914,7 @@ describe('editor: the Card & Header panel', () => {
    * controls. The heading over them is the registry's.
    */
   it('closes the panel with the toolbar', () => {
-    const head = ['title', 'title_font_size', 'title_color', 'background_color'];
+    const head = ['title', 'title_font_size', 'title_color', 'background_color', 'now_next'];
     for (const view of VIEWS) {
       expect(namesIn(buildConfig({ view })), `${view} view`).toEqual([...head, 'toolbar', 'show']);
       expect(

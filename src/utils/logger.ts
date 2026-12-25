@@ -209,7 +209,8 @@ export function warn(message: string, ...data: unknown[]): void {
 }
 
 /**
- * Log a configuration deprecation notice
+ * Log a configuration deprecation notice, or another problem with a configuration that its author
+ * has to see: at every log level, the released card's included
  */
 export function deprecation(message: string, ...data: unknown[]): void {
   const [formattedMsg, styleArg] = formatLogMessage(message, LOG_STYLES.warn);

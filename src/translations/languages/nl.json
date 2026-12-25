@@ -124,5 +124,10 @@
   "moreLeft": "Meer links",
   "moreRight": "Meer rechts",
   "dayContinues": "{day} gaat verder",
-  "listColumns": "Lijst in kolommen"
+  "listColumns": "Lijst in kolommen",
+  "comingNext": "Daarna",
+  "freeUntil": "vrij tot {time}",
+  "freeToday": "vandaag vrij",
+  "moreNow": "+{count} nu",
+  "calendarUnavailable": "{name} niet beschikbaar"
 }

@@ -260,6 +260,12 @@ listed under [Older Configurations](/features/people#older-configurations). What
 a card you already have, such as a new to-do that starts without a date, is under _Changes to
 Existing Cards_ in the [release notes](/RELEASE_NOTES#calendar-card-pro-v720).
 
+### Conditions Belong on the Profile
+
+If you move a card from `entities` to `profiles` by hand, move each calendar's `visibility` to its
+profile. `visibility` written on a calendar inside a profile does nothing, and the calendar is shown.
+The visual editor moves it for you; see [Who Sees a Profile](/features/people#who-sees-a-profile).
+
 ### The Editor Writes the New Format
 
 The first change you make to an older card in the visual editor writes its calendars and lists under
