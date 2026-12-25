@@ -5814,13 +5814,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-block-size: 28px;
     }
 
-    /* Where the arrow stands on the weekday's line, today's count takes its place. */
-    .grid-head:has(> .todo-grid-mark):has(.column-date-content .weather)
-      .grid-day-header.today
-      .day-opens-mark {
-      display: none;
-    }
-
     /* A pinned header stays where it is as the events scroll under it, so the entry does too, on
        its date's line (head-pin.ts writes the header's height on the events area). */
     .column-grid[data-pinned] > .day-column > .todo-entry-date {

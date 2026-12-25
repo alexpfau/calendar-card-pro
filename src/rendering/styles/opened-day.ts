@@ -1,6 +1,6 @@
 /**
  * An opened day (backlog item 772): the way back over the heading, what follows the day's name in
- * it, and the marks a date that opens its day carries.
+ * it, and what a date that opens its day answers a pointer and the keyboard with.
  */
 
 import { type CSSResult, css } from 'lit';
@@ -145,57 +145,8 @@ export const openedDayStyles: CSSResult = css`
 
   /* ----- A date that opens its day ----- */
 
-  .day-opens-mark {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-    color: var(--secondary-text-color);
-    pointer-events: none;
-  }
-
-  .day-opens-mark:dir(rtl) {
-    transform: scaleX(-1);
-  }
-
-  /* On a day header's own grid: beside its month, on its capitals, or beside its number where it
-     shows no month. */
-  .column-date-content > .day-opens-mark {
-    grid-area: month;
-    justify-self: end;
-    align-self: baseline;
-    margin-block-end: -4px;
-    margin-inline-end: -16px;
-  }
-
-  /* Beside weather, over it on the weekday's line, in every header of the row alike: a week of
-     narrow columns has no width to give, and the temperature keeps its distance from the next day. */
-  .grid-head:has(.column-date-content .weather) .day-opens-mark {
-    grid-area: 1 / 3;
-    justify-self: start;
-    align-self: center;
-    margin: -4px 0;
-  }
-
   .day-date-words {
     display: contents;
-  }
-
-  /* After the day's name over a narrow month's list, on the name's line. */
-  .month-day-list-header > .day-opens-mark {
-    width: 20px;
-    height: 20px;
-  }
-
-  .month-day-list-header.day-add-button:has(> .day-opens-mark) {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  .month-day-list-header:has(> .day-opens-mark) > .month-day-list-date {
-    flex: 0 1 auto;
-    min-width: 0;
   }
 
   /* Where the rest of the day adds an event, the date's own box is what opens it. At rest it looks
@@ -229,12 +180,6 @@ export const openedDayStyles: CSSResult = css`
     box-sizing: border-box;
     width: var(--calendar-card-date-button-width, max-content);
     max-width: 100%;
-  }
-
-  /* The chevron hangs past the month, inside the date's box. */
-  .grid-head:not(:has(.column-date-content .weather))
-    .column-date-content.day-opens-apart:has(> .day-opens-mark) {
-    padding-inline-end: 16px;
   }
 
   /* A header stands at the top edge of the area it scrolls in, which would cut the focus ring over
