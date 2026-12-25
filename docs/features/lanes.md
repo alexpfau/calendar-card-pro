@@ -305,7 +305,8 @@ time_grid:
   too narrow for every day shows fewer days, as grid view always does on a narrow card. At the
   default 40px, four lanes make a day 160px, and seven days need 1,207px at the default spacing,
   or 1,223px for a card that opens at that width.
-- **One day in grid view** always shows every lane, each `64` wide, or the `min_lane_width` you set.
+- **One day in grid view** always shows every lane, each at least `64` wide, or the
+  `min_lane_width` you set as long as they all fit. A card from before v8 keeps v7's 40px.
   Lanes that don't fit wait at the side under a fade: swipe over the hours, use Shift with a mouse
   wheel, or Tab to an event in one of them. The date, the all-day events and the hours stay where
   they are. A swipe over the lanes stops at the last one; to change the day, swipe on its date or

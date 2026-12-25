@@ -3917,7 +3917,7 @@ export function laneFit(
   return { count, width: effective.min_lane_width + room };
 }
 
-/** The narrowest lane of one day alone, in pixels, unless `min_lane_width` says otherwise. */
+/** The narrowest lane of one day alone, in pixels (`dayLanePx`). */
 const DAY_LANE_PX = 64;
 
 /** How much of the first lane out of view shows, as a share of one, so that it reads as more. */
@@ -3929,16 +3929,28 @@ function gridDayRoomPx(config: Types.Config, widthPx: number): number {
   return widthPx - COLUMN_CARD_PADDING_PX - dayColumnViewOverheadPx(config, 'grid', gutter);
 }
 
-/** The narrowest lane of one day alone: an author's `min_lane_width`, else {@link DAY_LANE_PX}. */
-function dayLanePx(config: Types.Config): number {
+/**
+ * The narrowest lanes of one day alone. They fit side by side at an author's `min_lane_width`, else
+ * at {@link DAY_LANE_PX}; once they scroll, or in a day opened in place, none is narrower than that.
+ * A card from before v8 has v7's 40px written for it as it is read (`v8/migrate.ts`).
+ *
+ * @param config - Merged configuration
+ * @param opened - Whether the day was opened in place
+ * @returns The width they fit at, and the least they are drawn at where they scroll
+ */
+function dayLanePx(config: Types.Config, opened: boolean): { fits: number; scrolls: number } {
   const own = blockValues(config, 'grid');
-  return own && Helpers.hasOwn(own, 'min_lane_width')
-    ? resolveEffectiveConfig(config, 'grid').min_lane_width
-    : DAY_LANE_PX;
+  const fits =
+    own && Helpers.hasOwn(own, 'min_lane_width')
+      ? resolveEffectiveConfig(config, 'grid').min_lane_width
+      : DAY_LANE_PX;
+  const scrolls = Math.max(DAY_LANE_PX, fits);
+  return { fits: opened ? scrolls : fits, scrolls };
 }
 
 /**
- * Whether one day has room for lanes at all: two of them side by side. Any more scroll into view.
+ * Whether a day opened in place has room for lanes at all: two of them side by side. Any more
+ * scroll into view.
  *
  * @param config - Merged configuration
  * @param widthPx - The width the day is drawn in, `null` before the first measurement
@@ -3946,7 +3958,9 @@ function dayLanePx(config: Types.Config): number {
  */
 export function dayHoldsLanes(config: Types.Config, widthPx: number | null): boolean {
   return (
-    widthPx === null || widthPx <= 0 || gridDayRoomPx(config, widthPx) >= 2 * dayLanePx(config)
+    widthPx === null ||
+    widthPx <= 0 ||
+    gridDayRoomPx(config, widthPx) >= 2 * dayLanePx(config, true).fits
   );
 }
 
@@ -3960,19 +3974,21 @@ export function dayHoldsLanes(config: Types.Config, widthPx: number | null): boo
  * @param config - Merged configuration
  * @param widthPx - The width the day is drawn in, `null` before the first measurement
  * @param lanes - How many lanes it draws
+ * @param opened - Whether the day was opened in place
  * @returns The day's width in pixels, or `0`
  */
 export function dayLanesScrollPx(
   config: Types.Config,
   widthPx: number | null,
   lanes: number,
+  opened = false,
 ): number {
   if (lanes < 2 || widthPx === null || widthPx <= 0) return 0;
   const room = gridDayRoomPx(config, widthPx);
-  const least = dayLanePx(config);
-  if (lanes * least <= room) return 0;
-  const whole = Math.max(1, Math.floor(room / least - LANE_PEEK));
-  return Math.round(lanes * Math.max(least, room / (whole + LANE_PEEK)));
+  const { fits, scrolls } = dayLanePx(config, opened);
+  if (lanes * fits <= room) return 0;
+  const whole = Math.max(1, Math.floor(room / scrolls - LANE_PEEK));
+  return Math.round(lanes * Math.max(scrolls, room / (whole + LANE_PEEK)));
 }
 
 /**
@@ -5005,7 +5021,9 @@ export function describeColumnLayoutBands(
   if (lanesMayScroll(config, view)) {
     const beside = computeColumnThresholdPxFor(config, 1, view) - resolveMinDayWidth(config, view);
     const plainPx = Math.ceil(ownDayWidth(config, view) + beside + VIEW_SWITCH_HYSTERESIS_PX / 2);
-    const lanesPx = Math.ceil(laneFit(config, view)!.count * dayLanePx(config) + beside);
+    const lanesPx = Math.ceil(
+      laneFit(config, view)!.count * dayLanePx(config, false).fits + beside,
+    );
     const scrolls = lanesPx > plainPx;
     bands[bands.length - 1] = { columns: 1, minWidthPx: scrolls ? lanesPx : plainPx };
     return {

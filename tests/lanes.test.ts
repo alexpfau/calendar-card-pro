@@ -422,7 +422,12 @@ describe('fitting a grid that draws lanes', () => {
       // Never a whole number of lanes, which would look like all of them.
       expect((room / lane) % 1).toBeCloseTo(0.4, 1);
     }
+    // v7's 40px, which such a card has written for it, while they fit; once they scroll, 64px too.
     expect(drawn(beside + 160, 4, card({ min_lane_width: 40 }))).toBe(0);
+    expect(drawn(beside + 159, 4, card({ min_lane_width: 40 }))).toBeGreaterThanOrEqual(4 * 64);
+    expect(ViewConfig.dayLanesScrollPx(card({ min_lane_width: 40 }), beside + 160, 4, true)).toBe(
+      drawn(beside + 160, 4),
+    );
     expect(drawn(beside + 160, 4)).toBeGreaterThan(4 * 64 - 1);
     expect(drawn(beside + 150, 4, card({ min_lane_width: 30 }))).toBe(0);
     expect(drawn(beside + 390, 4, card({ min_lane_width: 100 }))).toBeGreaterThanOrEqual(400);

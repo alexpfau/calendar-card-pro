@@ -970,8 +970,9 @@ describe('where a swipe pages nothing at all', () => {
     expect(range(card)).toBe(home);
     expect(area.scrollLeft).toBe(100);
 
-    // With room for every lane the whole card swipes again.
-    await measure(card, 900);
+    // With room for every lane at v7's 40px, which this card from before v8 keeps, the whole card
+    // swipes again.
+    await measure(card, 410);
     expect(haCard(card).classList.contains('days-scroll')).toBe(false);
     expect(haCard(card).classList.contains('swipe-paging')).toBe(true);
   });
@@ -1419,7 +1420,7 @@ describe('the motion of a swipe', () => {
 
   it('fades nothing for a pick the width still draws as List, nor where less motion is asked', async () => {
     const card = await mount(SWITCHER);
-    await measure(card, 400);
+    await measure(card, 410);
     await pick(card, 'column');
     expect(card.effectiveView).toBe('list');
     expect(asked).toEqual([]);

@@ -155,7 +155,7 @@ export class ScrollController {
     if (view !== 'grid' && view !== 'column') return 0;
     if (this._host.dayIsOpen()) {
       const lanes = this._host.lanesDrawn().length;
-      return ViewConfig.dayLanesScrollPx(this._host.effectiveConfig(), width, lanes);
+      return ViewConfig.dayLanesScrollPx(this._host.effectiveConfig(), width, lanes, true);
     }
     const config = this._host.fitConfig();
     const columns = this._host.shownColumnCount();
