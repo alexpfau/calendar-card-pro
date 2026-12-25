@@ -31,7 +31,7 @@ const NOT_FROM_THE_CARD: ReadonlyArray<string> = [
 ];
 
 /** What of the card's frame is the card's alone. */
-const CARD_FRAME = ['views', 'narrow', 'config_version', 'card_id', ...LAYOUT_NAMES];
+const CARD_FRAME = ['views', 'narrow', 'config_version', 'card_id', 'idle_return', ...LAYOUT_NAMES];
 
 /** What {@link stripLayout} takes out: a line, by its key, its value and its block. */
 type Gone = (key: string, value: unknown, at: Raw) => boolean;

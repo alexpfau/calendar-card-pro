@@ -10,7 +10,8 @@
  * of its own for it, which is the one place where the two orders differ.
  *
  * What nothing draws yet is left out of the blocks and stays at the root untouched (`narrow`,
- * `idle_return`, `year`), for the item that builds it to read from here on.
+ * `year`), for the item that builds it to read from here on. `idle_return` stays there as well, where
+ * `idle-return.ts` reads it.
  */
 
 import {

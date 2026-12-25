@@ -951,6 +951,13 @@ export class MonthController {
   }
 
   /** Follows the list beside the weeks to the day selected, after every update. */
+  /** Has the weeks and the lists that scroll stand at their day again, wherever a reader left them. */
+  monthToStart(): void {
+    this._weekShown = null;
+    this._monthListScrolledDay = null;
+    this._days.toStart();
+  }
+
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
     if (!drawn) {

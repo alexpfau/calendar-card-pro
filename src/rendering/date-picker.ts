@@ -40,6 +40,8 @@ export interface DatePickerCalendar {
 
 /** The date in view and the card's date conventions, captured when the picker opens. */
 export interface DatePickerParams extends DatePickerCalendar {
+  /** The card that opens it (`utils/open-dialogs.ts`). */
+  opener?: Element;
   anchor?: PopoverAnchor;
   /** The activating control when it differs from the anchor used for positioning. */
   openerRect?: DOMRectReadOnly;
@@ -66,6 +68,10 @@ export class DatePicker extends Shell.PopoverShell {
   protected readonly _logName = 'Date picker';
   protected readonly _panelWidth = WIDTH;
   protected override readonly _pagingKeysFirst = false;
+
+  protected get _opener(): Element | undefined {
+    return this._params?.opener;
+  }
 
   protected get _anchor(): PopoverAnchor | undefined {
     return this._params?.anchor;

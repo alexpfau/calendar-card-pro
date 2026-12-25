@@ -18,6 +18,7 @@ import * as Constants from '../src/config/constants';
 import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
+import { dayHistory } from '../src/interaction/day-history';
 import { measureEdges } from '../src/rendering/edge-fade';
 import { CardOverlay, MAX_WIDTH, OVERLAY_TAG, type OverlayParams } from '../src/rendering/overlay';
 import {
@@ -31,6 +32,7 @@ import {
 } from '../src/rendering/popover-shell';
 import { readChoices } from '../src/utils/card-memory';
 import * as EventUtils from '../src/utils/events';
+import { dialogsAbove } from '../src/utils/open-dialogs';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -1001,6 +1003,18 @@ describe('closing the overlay', () => {
     history.replaceState(null, '', here);
     await settle();
     expect(closed).toBe(1);
+  });
+
+  it('takes a day opened in it along where the card returns to its start', async () => {
+    const card = await mount();
+    const opened = await open(card);
+    (opened as unknown as { _day: { openDay(day: Date): void } })._day.openDay(new Date(NOW));
+    await settle();
+    const closes = vi.spyOn(dayHistory, 'frameCloses');
+    const [above] = dialogsAbove(card);
+    expect(above.close()).toBe(true);
+    await settle();
+    expect([closes.mock.calls.length, closed, above.isOpen()]).toEqual([1, 1, false]);
   });
 
   it('closes for `back` inside it, rather than leaving the page', async () => {

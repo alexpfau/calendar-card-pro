@@ -43,6 +43,7 @@ import {
   deviceStorage,
 } from './view-choice';
 import { DEFAULT_CONFIG, toValidNumber } from '../config/config';
+import type { ReturnPart } from '../config/idle-return';
 import {
   type ReadProfile,
   SOURCE_PREFIX,
@@ -164,7 +165,7 @@ const isLayout = (value: unknown): value is Layout =>
  * one that answers to none and still names something here, undefined for one nobody can make here,
  * whether what it names is gone or it never was one.
  */
-const TABLE: Readonly<Record<string, Row>> = {
+const TABLE = {
   /** The layout the switcher picked. */
   view: ({ opens, starts }, _about, value) =>
     isLayout(value) && starts.offered.includes(value)
@@ -266,6 +267,28 @@ const TABLE: Readonly<Record<string, Row>> = {
   /** The add form's mode. */
   add: ({ kind }, _about, value) =>
     kind !== 'none' && (value === 'event' || value === 'todo') ? true : undefined,
+} satisfies Record<string, Row>;
+
+/**
+ * The part of a return to the start (`idle_return.to`) each choice goes back with, or none for what
+ * only the toolbar's Reset clears: a width somebody dragged, a list's order and the add form's mode.
+ */
+const PARTS: Readonly<Record<keyof typeof TABLE, 'view' | 'calendars' | undefined>> = {
+  view: 'view',
+  surface: 'view',
+  mode: 'view',
+  count: 'view',
+  lanes: 'view',
+  columns: 'view',
+  filter: 'calendars',
+  only: 'calendars',
+  sidebarOpen: 'view',
+  sidebarMode: 'view',
+  width: undefined,
+  listSorts: undefined,
+  sidebarList: 'view',
+  destination: 'view',
+  add: undefined,
 };
 
 const holdsList = ({ profiles }: Read, id: string) =>
@@ -361,7 +384,7 @@ export function choosingCard(config: Raw, old?: () => OldKeys): ChoosingCard {
       const own = place === FULL ? name.slice(FULL.length) : name;
       const dot = own.indexOf('.');
       const [row, about] = dot < 0 ? [own, ''] : [own.slice(0, dot), own.slice(dot + 1)];
-      const says = hasOwn(TABLE, row) ? TABLE[row] : undefined;
+      const says = hasOwn(TABLE, row) ? (TABLE as Readonly<Record<string, Row>>)[row] : undefined;
       // A choice only a newer version knows stays as it is.
       if (!says) return against ?? true;
       const answer = says(readAt(place), about, value);
@@ -421,7 +444,16 @@ export function chosenOn(
   const draft = stored.known ? undefined : draftOf(card);
   const recalled = (draft && recall(card.key, drafting(draft))) ?? stored;
   const older = saysSomething(card, recalled) ? undefined : olderChoices(card, storage);
-  return { choices: older ?? recalled.choices, older: older !== undefined, edited };
+  const choices = older ?? recalled.choices;
+  const without = leftOut.get(card.key);
+  const goes = without && goesWith(without);
+  return {
+    choices: goes
+      ? Object.fromEntries(Object.entries(choices).filter(([name]) => !goes(name)))
+      : choices,
+    older: older !== undefined,
+    edited,
+  };
 }
 
 /**
@@ -510,6 +542,8 @@ function remember(
   storage: ChoiceStorage | null,
   narrow = false,
 ): boolean {
+  // Somebody chooses: the card is no preview, and what it did without must not come back.
+  forgetLeftOut(card, storage);
   settleDraft(card);
   const { choices = {}, older = false } = chosenOn(card, storage) ?? {};
   const patch = { ...(older && choices), ...asChoices(card, values, narrow) };
@@ -962,6 +996,76 @@ export function resetChoices(
   // A card nobody chose anything on has nothing to forget.
   const left = chosenOn(card, storage);
   return left !== undefined && !Object.keys(left.choices).some(goes);
+}
+
+//-----------------------------------------------------------------------------
+// A RETURN TO THE START
+//-----------------------------------------------------------------------------
+
+/** Whether a choice goes back with one of the parts; full size's own go with `view`, all of them. */
+const goesWith =
+  (parts: ReadonlySet<ReturnPart>) =>
+  (name: string): boolean => {
+    if (name.startsWith(FULL)) return parts.has('view');
+    const row = name.split('.', 1)[0];
+    const part = hasOwn(PARTS, row) ? PARTS[row as keyof typeof PARTS] : undefined;
+    return part !== undefined && parts.has(part);
+  };
+
+/** The parts of a card this page does without, before they may be forgotten ({@link leaveOut}). */
+const leftOut = new Map<string, ReadonlySet<ReturnPart>>();
+
+/**
+ * Has a card do without its choices on this page, without a word to the storage: a card a reload
+ * brings back to its start draws so at once, while only a moment later does it know whether it is a
+ * preview, which must forget nothing. {@link forgetLeftOut} does then, or the next choice.
+ *
+ * @param card - The card
+ * @param parts - What starts over
+ */
+export function leaveOut(card: ChoosingCard, parts: ReadonlySet<ReturnPart>): void {
+  leftOut.set(card.key, parts);
+}
+
+/** Whether a card does without choices that are still to be forgotten. */
+export const leavesOut = (card: ChoosingCard): boolean => leftOut.has(card.key);
+
+/**
+ * Forgets what a card did without until now, if it did.
+ *
+ * @param card - The card
+ * @param storage - Where choices are kept
+ */
+export function forgetLeftOut(
+  card: ChoosingCard,
+  storage: ChoiceStorage | null = deviceStorage(),
+): void {
+  const parts = leftOut.get(card.key);
+  if (parts) returnChoices(card, parts, storage);
+}
+
+/**
+ * Forgets what a device chose on a card as far as it goes back with some parts, and nothing else.
+ *
+ * @param card - The card
+ * @param parts - What starts over
+ * @param storage - Where choices are kept
+ * @returns Whether the storage holds none of it now
+ */
+export function returnChoices(
+  card: ChoosingCard,
+  parts: ReadonlySet<ReturnPart>,
+  storage: ChoiceStorage | null = deviceStorage(),
+): boolean {
+  leftOut.delete(card.key);
+  const goes = goesWith(parts);
+  const chosen = chosenOn(card, storage);
+  if (!chosen || !Object.keys(chosen.choices).some(goes)) return true;
+  settleDraft(card);
+  // What v7 kept is one record, of which the rest stays.
+  if (chosen.older) carryOlder(card, storage);
+  forgetChoices(card.key, goes, storage);
+  return !Object.keys(chosenOn(card, storage)?.choices ?? {}).some(goes);
 }
 
 //-----------------------------------------------------------------------------

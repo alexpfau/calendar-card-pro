@@ -29,6 +29,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
+import * as IdleReturn from './config/idle-return';
 import * as OverlayConfig from './config/overlay';
 import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
@@ -83,6 +84,7 @@ import {
   needsIdentityStyles,
   syncIdentityStyles,
 } from './rendering/identity-styles';
+import { IdleReturnController } from './rendering/idle-return-controller';
 import * as LaneRender from './rendering/lanes';
 import { LanesController, type LanesHost, shownLaneLists } from './rendering/lanes-controller';
 import { isCssWideKeyword } from './rendering/leaves';
@@ -135,7 +137,7 @@ import { type Choices, wasEdited } from './utils/card-memory';
 import { keysOf } from './utils/choice-carry';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
-import { dashboardAround } from './utils/dashboard-around';
+import { type DashboardAround, dashboardAround } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
 import * as DeviceChoices from './utils/device-choices';
 import * as DialogsLoader from './utils/dialogs-loader';
@@ -393,6 +395,9 @@ interface StartMenuDrawn {
   config: Types.Config;
   widthPx: number | null;
 }
+
+/** All that can return to its start. */
+const EVERY_PART: ReadonlySet<IdleReturn.ReturnPart> = new Set(IdleReturn.RETURN_PARTS);
 
 /** How long after it was put on the page a card looks at the dashboard around it, once drawn. */
 const SETTLE_DELAY = 1000;
@@ -1520,7 +1525,11 @@ class CalendarCardPro extends LitElement {
         (showDialog as Event & { detail?: unknown }).detail = {
           dialogTag: tag,
           dialogImport: () => customElements.whenDefined(tag),
-          dialogParams,
+          // Not listed, so nobody who copies or prints what a dialog opens with walks the whole card.
+          dialogParams: Object.defineProperty(dialogParams, 'opener', {
+            value: this,
+            configurable: true,
+          }),
         };
         this.dispatchEvent(showDialog);
       },
@@ -2545,6 +2554,23 @@ class CalendarCardPro extends LitElement {
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
+  /** When the card goes back to its start by itself (`idle_return`). */
+  private readonly _idleReturn = new IdleReturnController({
+    returningCard: () => this,
+    hass: () => this.hass,
+    isBeingEdited: () => this._isBeingEdited,
+    answerFor: (key) => this._coreConditions.answer(key, this.hass),
+    bodyMoves: () => this._swipe.swipeMotion?.playState === 'running',
+    menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
+    shutMenus: () => Menu.closeMenus(this.renderRoot),
+    dashboardSeen: () => dashboardAround(this, this.given?.config),
+    returnCard: (parts, reload) => this._returnToStart(parts, reload),
+  });
+
+  /** Has the card's clock run, where it returns to its start by itself. */
+  private _watchIdle(): void {
+    if (this._choosing !== null) this._idleReturn.watchCard(this._choosing.key);
+  }
 
   /** List's days in columns, on a card that asks for them; every other has nothing of them. */
   private _listColumns?: ListColumnsController;
@@ -5136,6 +5162,7 @@ class CalendarCardPro extends LitElement {
     this._stopZoneWatch ??= Zone.onChange(() => this.requestUpdate());
     this._day.dayAttached();
     this._carryPendingChoice();
+    this._watchIdle();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(DialogNames.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
@@ -5231,6 +5258,7 @@ class CalendarCardPro extends LitElement {
   private _stopCard(): void {
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
+    this._idleReturn.leaveCard();
     this._day.dayDetached();
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
     // focus gave it is given up here (`focusCardItself`).
@@ -5848,7 +5876,13 @@ class CalendarCardPro extends LitElement {
           ]
         : [];
 
-    this._coreConditions.sync(this.hass, Visibility.entriesCoreConditions(entities));
+    const questions = new Map(Visibility.entriesCoreConditions(entities));
+    if (this.isConnected && !this._isBeingEdited) {
+      for (const { key, condition } of this._idleReturn.returnQuestions) {
+        questions.set(key, condition);
+      }
+    }
+    this._coreConditions.sync(this.hass, questions);
 
     const queries = new Set(Visibility.entriesMediaQueries(entities));
     for (const [query, stop] of this._visibilityQueries) {
@@ -6741,6 +6775,10 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._readSourcelessChoices();
+    this._idleReturn.returnOnReload(this.hasUpdated);
+    if ((changedProps.has('editMode') || changedProps.has('preview')) && !this._isBeingEdited) {
+      this._idleReturn.somebodyThere();
+    }
     if (this._isBeingEdited) this._day.dropDay();
     this._day.settleDay();
     if (changedProps.has('hass') || changedProps.has('config')) this._settlePictures();
@@ -7103,6 +7141,8 @@ class CalendarCardPro extends LitElement {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
       this._reading.give();
+      // Before the height is judged, which opens Day Cards on the day in view.
+      this._scrollToStart();
       this._dayCards.judge();
       this._month.syncMonthCapacity();
     }
@@ -7220,6 +7260,9 @@ class CalendarCardPro extends LitElement {
     Menu.repositionMenus(this.renderRoot);
     Toolbar.paintSelectedView(this.renderRoot);
     this._syncDockRadius();
+
+    this._scrollToStart();
+    this._scrollsToStart = false;
 
     // Last, as an editor that hears it may configure the card there and then.
     if (this.isConnected && this._saidEdited !== this._isBeingEdited) {
@@ -9526,6 +9569,8 @@ class CalendarCardPro extends LitElement {
     // it there until the next resize. Only seed from a fit that a real
     // measurement produced — the optimistic pre-measurement answer must not.
     const replaced = this._syncDeviceChoice();
+    this._idleReturn.readReturn(this.overlayFrame ? undefined : this._upgrade.config.idle_return);
+    if (this.isConnected) this._watchIdle();
     this._modes.settleShown();
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
@@ -9817,7 +9862,21 @@ class CalendarCardPro extends LitElement {
     // Whoever asked reads the choices next.
     if (around) DeviceChoices.draftAround(around, card, upgradeWritten);
     const unsettled = around !== undefined && DeviceChoices.isUnsettled(around);
-    if (!unsettled && !this._showsOlder) return;
+    if (unsettled || this._showsOlder || DeviceChoices.leavesOut(card)) {
+      this._settleSoon(card, around);
+    }
+  }
+
+  /**
+   * Writes down what the first look at the card left for later, once it has drawn.
+   *
+   * @param card - The card
+   * @param around - The dashboard around it, where it stands on one that is to be settled
+   */
+  private _settleSoon(
+    card: DeviceChoices.ChoosingCard,
+    around: DashboardAround | undefined = card.around,
+  ): void {
     clearTimeout(this._settleTimer);
     this._settleTimer = setTimeout(() => {
       this._settleTimer = undefined;
@@ -9828,6 +9887,7 @@ class CalendarCardPro extends LitElement {
       this._showsOlder = false;
       if (around) DeviceChoices.settleAround(around, upgradeWritten);
       DeviceChoices.carryOlder(card);
+      DeviceChoices.forgetLeftOut(card);
     }, SETTLE_DELAY);
   }
 
@@ -13944,15 +14004,6 @@ class CalendarCardPro extends LitElement {
     if (!this._canReset) return;
 
     Logger.debug('Resetting to the configuration');
-    // What the days were, to fade them in where Reset brings back another layout, page or body.
-    const was = {
-      view: this._effectiveView,
-      page: this._pages.pageRequested,
-      day: this._day.dropDay(),
-      todos: this._todosShown,
-      dock: this._drawsSidebar,
-      sidebar: this._drawsSidebar && this._todos?.chrome?.(this._todoHost).sidebarDiffers,
-    };
     let forgotten: boolean | undefined;
     if (this._choosing !== null) {
       // The to-do choices go with it: the body, sidebar and list sort orders, and the sidebar's
@@ -13968,8 +14019,73 @@ class CalendarCardPro extends LitElement {
         clearTimeout(this._sidebarWidthTimer);
         this._sidebarWidthTimer = this._storedSidebarWidth = undefined;
       }
+      this._todoSurfaces.get('view')?.resetSorts?.();
+    }
+    this._bringBack(EVERY_PART, forgotten);
+    // The check belongs to the button; a card reset by its action alone has none to show it.
+    if (this._wantsReset) this._confirmReset();
+  }
+
+  /**
+   * Brings parts of the card back to their start, in what is on screen: what the device chose is
+   * forgotten by then, or left out. Reset brings back all of it and more, `idle_return` the parts
+   * its author names.
+   *
+   * @param parts - Which
+   * @param forgotten - Whether `localStorage` took it, or undefined where nothing was stored
+   */
+  private _bringBack(
+    parts: ReadonlySet<IdleReturn.ReturnPart>,
+    forgotten: boolean | undefined,
+  ): void {
+    // What the days were, to fade them in where another layout, page or body comes back.
+    const was = {
+      view: this._effectiveView,
+      page: this._pages.pageRequested,
+      day: parts.has('view') ? this._day.dropDay() : null,
+      todos: this._todosShown,
+      dock: this._drawsSidebar,
+      sidebar: this._drawsSidebar && this._todos?.chrome?.(this._todoHost).sidebarDiffers,
+    };
+    if (parts.has('view')) this._bringViewBack();
+    if (parts.has('calendars')) this._calendarFilter.resetChoices(forgotten);
+    if (parts.has('today')) {
+      this._month.headingSelection = null;
+      this._month.monthSelection = null;
+      this._month.monthFocusDay = null;
+      this._pages.carriedDay = null;
+      this._pages.goToPage(null);
+      // Where the opened day stays, it is home's.
+      if (this._day.dayIsOpen) this._day.showDay(this._pages.dayForOneDay());
+    }
+    // The body switches without the motion a press makes, so the one drawn anew fades in here:
+    // another body, or the calendar on another layout or page. The calendars shown again alone do
+    // not.
+    if (
+      this._todosShown !== was.todos ||
+      (!this._todosShown &&
+        (this._effectiveView !== was.view ||
+          this._pages.pageRequested !== was.page ||
+          was.day !== null ||
+          this._drawsSidebar !== was.dock ||
+          (parts.has('view') && was.sidebar)))
+    ) {
+      this._swipe.queueBodyArrival(
+        undefined,
+        this._todosShown || was.todos || was.sidebar ? undefined : was.dock,
+      );
+    }
+    this.requestUpdate();
+  }
+
+  /**
+   * The layout, its mode, count and switches as the configuration starts them, the to-dos' body and
+   * sidebar with them, and a compact card folded. The day opened has gone already.
+   */
+  private _bringViewBack(): void {
+    if (this._todoSetup.kind !== 'none') {
       const shows = this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos;
-      // Reset switches the body as a press would, the height held or released with it (spec §7.9).
+      // The body switches as a press would switch it, the height held or released with it (spec §7.9).
       if (shows && !this._todosShown) this._holdTodoHeight();
       if (!shows) {
         this._todoHold = null;
@@ -13978,14 +14094,13 @@ class CalendarCardPro extends LitElement {
       this._todosShown = shows;
       this._storedSidebar = undefined;
       // The author's mode, held, so neither the opener's nor a write storage refused brings back
-      // the one Reset took away.
+      // the one just taken away.
       this._heldSidebarMode = this._todoSetup.sidebarMode;
       this._heldSidebarList = null;
       this._sidebarDecided = false;
       // The sidebar's mode starts over with it, the author's again (spec §6.3).
       this._todoSurfaces.get('sidebar')?.dispose();
       this._todoSurfaces.delete('sidebar');
-      this._todoSurfaces.get('view')?.resetSorts?.();
     }
 
     if (this._viewChoiceShows) {
@@ -13999,38 +14114,58 @@ class CalendarCardPro extends LitElement {
       this._effectiveView = fit.view;
       this._columnCount = fit.columns;
     }
-    // After the pick goes, so the dock is decided for the layout Reset brings back, and that
-    // layout fitted to the width the dock leaves it (spec §6.2).
+    // After the pick goes, so the dock is decided for the layout that comes back, and that layout
+    // fitted to the width the dock leaves it (spec §6.2).
     if (this._todoSetup.kind !== 'none') this._reconcileDock();
-
-    this._calendarFilter.resetChoices(forgotten);
-
     this.isExpanded = false;
-    this._month.headingSelection = null;
-    this._month.monthSelection = null;
-    this._month.monthFocusDay = null;
-    this._pages.carriedDay = null;
-    this._pages.goToPage(null);
-    // Reset switches the body without the motion a press makes, so the body it draws anew fades
-    // in here: another body, or the calendar on another layout or page. The calendars it shows
-    // again alone do not.
-    if (
-      this._todosShown !== was.todos ||
-      (!this._todosShown &&
-        (this._effectiveView !== was.view ||
-          this._pages.pageRequested !== was.page ||
-          was.day !== null ||
-          this._drawsSidebar !== was.dock ||
-          was.sidebar))
-    ) {
-      this._swipe.queueBodyArrival(
-        undefined,
-        this._todosShown || was.todos || was.sidebar ? undefined : was.dock,
-      );
+  }
+
+  /**
+   * Brings the parts `idle_return` names back, once nobody touched the card for long enough or its
+   * page was loaded anew (`IdleReturnController`). What the device chose goes with them, and nothing
+   * else it keeps.
+   *
+   * @param parts - Which
+   * @param reload - Whether it is a reload, before the first draw: what was chosen is left out at
+   *   once, and forgotten when the dashboard is settled, since a preview may only be told then
+   */
+  private _returnToStart(parts: ReadonlySet<IdleReturn.ReturnPart>, reload: boolean): void {
+    const card = this._choosing;
+    if (card === null) return;
+    let forgotten: boolean | undefined;
+    if (reload) {
+      DeviceChoices.leaveOut(card, parts);
+      this._settleSoon(card);
+    } else forgotten = this._kept(DeviceChoices.returnChoices(card, parts));
+    if (parts.has('view')) {
+      // Its page, which it reads as it is made.
+      this._todoSurfaces.get('view')?.dispose();
+      this._todoSurfaces.delete('view');
     }
-    // The check belongs to the button; a card reset by its action alone has none to show it.
-    if (this._wantsReset) this._confirmReset();
-    this.requestUpdate();
+    this._bringBack(parts, forgotten);
+    if (parts.has('today')) {
+      this._month.monthToStart();
+      this._scrollsToStart = true;
+    }
+  }
+
+  /** Whether everything that scrolls in the card goes back to its start with the next draw. */
+  private _scrollsToStart = false;
+
+  /**
+   * Scrolls everything in the card back to where it starts, after a return drew it: a wall left
+   * scrolled would hide today. The month's weeks and lists stand at their day by themselves
+   * (`MonthController.monthToStart`).
+   */
+  private _scrollToStart(): void {
+    if (!this._scrollsToStart) return;
+    this._listColumns?.toStart();
+    for (const element of this.renderRoot.querySelectorAll<HTMLElement>(
+      ':not(.month-weeks):not(.month-days)',
+    )) {
+      if (element.scrollTop !== 0) element.scrollTop = 0;
+      if (element.scrollLeft !== 0) element.scrollLeft = 0;
+    }
   }
 
   /**
