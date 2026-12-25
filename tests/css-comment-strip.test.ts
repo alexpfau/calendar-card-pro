@@ -279,7 +279,8 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(361_000);
+    expect(saved).toBeLessThan(363_000);
+    // The notes on the way back in the toolbar's row move it to 363,000: the reading went to 361,328.
     // The notes on Month's tinted days, their line and their names (backlog item 781) move it to
     // 361,000.
     // The notes on Grid's lanes that scroll and the names under its dates (backlog item 773) move

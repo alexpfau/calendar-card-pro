@@ -157,7 +157,7 @@ import { lanesOn } from './utils/lanes';
 import { columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
-import { mediaMatches } from './utils/media';
+import { mediaMatches, prefersReducedMotion } from './utils/media';
 import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import { isOnNow, nowAndNext } from './utils/now-next';
@@ -2337,6 +2337,15 @@ class CalendarCardPro extends LitElement {
       columnsToDay: (day) => this._listColumns?.toDay(day),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
+      daysToStart: (smooth) => {
+        if (this.effectiveView === 'month' || this._yearDrawn) return;
+        this.renderRoot.querySelector('.content-container')?.scrollTo?.({
+          top: 0,
+          // Lanes that scroll are people, not days.
+          ...(this._scroll.daysScroll && { left: 0 }),
+          behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'instant',
+        });
+      },
       listColumnsChoice: () => this._modes.columnsPicked,
       roomForThreeDays: (held) =>
         ViewConfig.hasRoomForDays('column', this._widthConfig, this._measuredWidthPx, 3, held),

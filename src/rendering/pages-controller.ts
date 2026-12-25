@@ -60,6 +60,8 @@ export interface PagesHost {
   turnColumns(direction: -1 | 1): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
+  /** Scrolls the days to where they start, a month and a year aside, which find their day alone. */
+  daysToStart(smooth: boolean): void;
   /** Whether List's columns turn whole windows, whose limits count from their first day. */
   columnsReadWindows(): boolean;
   /** Puts the column of a day picked first in List's columns. */
@@ -623,8 +625,8 @@ export class PagesController {
 
   /**
    * Goes home from a press on the home button, and shows that it did for `HOME_CONFIRMATION`.
-   * A press with the card already home, or while it is being edited, moves nothing and shows
-   * nothing.
+   * A press with the card already home scrolls its days back to where they start, and shows
+   * nothing else; while the card is being edited it does nothing.
    */
   private _pressHome(): void {
     const away = this.pageRequested !== null;
@@ -642,6 +644,7 @@ export class PagesController {
       this._host.requestUpdate();
     }
     this._host.columnsToStart();
+    if (!this._host.isBeingEdited()) this._host.daysToStart(!away);
     this.goToPage(null);
     if (!away || this.pageRequested !== null) return;
 
