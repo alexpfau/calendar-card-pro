@@ -6,6 +6,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as v7 from './fixtures/v7-oracle/reader.mjs';
 import {
   type MountedEditor,
   changeField,
@@ -15,6 +16,7 @@ import {
   reportsOf,
 } from './helpers/editor-host';
 import { memoryStorage } from './memory-storage';
+import { upgrade } from '../src/config/v8/migrate';
 import {
   buildQuickSetupConfig,
   initialAnswers,
@@ -22,7 +24,8 @@ import {
 } from '../src/rendering/editor/quick-setup';
 import { CARD_MEMORY_STORAGE_KEY, choose, readChoices } from '../src/utils/card-memory';
 import { type KnownCard, outlineOf, pairCards } from '../src/utils/card-pairing';
-import { choosingCard, keyOf, settleAround } from '../src/utils/device-choices';
+import { keysOf } from '../src/utils/choice-carry';
+import { choosingCard, chosenOn, keyOf, settleAround } from '../src/utils/device-choices';
 
 // `tests/setup/card-id.ts` leaves the id out for every other file.
 vi.unmock('../src/rendering/editor/card-id');
@@ -166,6 +169,59 @@ describe('the id as evidence', () => {
     const now = [titled('1', 'x'), titled(undefined, 'y')].map(known);
     const pairs = pairCards([forgotten, known(titled(undefined, 'b'))], now);
     expect([...pairs]).toEqual([[now[1].key, known(titled(undefined, 'b')).key]]);
+  });
+});
+
+describe('what a device chose with v7.3', () => {
+  /** A card as v7.3 read it, in its own format or in the one before. */
+  const V73: Config = {
+    type: 'custom:calendar-card-pro',
+    config_version: 7,
+    view: 'list',
+    profiles: CARD.profiles,
+    toolbar: { show: true, view_switcher: true, legend: 'chips' },
+  };
+  const V71: Config = { type: V73.type, entities: ['calendar.anna', 'calendar.ben'], view: 'list' };
+  const asCard = (written: Config) => {
+    const upgraded = upgrade(written);
+    return choosingCard(upgraded.config as Config, () => keysOf(upgraded, written));
+  };
+  const show = (cards: Config[]) =>
+    settleAround({ path: 'home', since: (since += 1), editing: false, cards }, asCard, storage);
+  const has = (written: Config) => {
+    const { view, ...rest } = chosenOn(asCard(written), storage)?.choices ?? {};
+    return [view?.value, Object.keys(rest).filter((name) => name.startsWith('filter.'))];
+  };
+
+  it.each([
+    ['its own format', V73, (config: Config) => v7.migrate(config).config, 'profile:ben'],
+    ['an older one', V71, (config: Config) => v7.migrate(config).config, 'profile:ben'],
+    ['an older one, by v7.1', V71, (config: Config) => config, 'calendar.ben'],
+  ])('is found by a card that took an id since, written in %s', (_what, card, key, ben) => {
+    v7.store(v7.fingerprint(key(card)), { view: 'month', hidden: [ben] }, storage);
+    const expected = has(card);
+    expect(expected[0]).toBe('month');
+    expect(expected[1]).toHaveLength(1);
+    expect(has({ ...card, card_id: 'a1' })).toEqual(expected);
+    show([{ ...card, card_id: 'a1' }]);
+    expect(has({ ...card, card_id: 'a1' }), 'and once it is moved to the new store').toEqual(
+      expected,
+    );
+  });
+
+  it('stays through the editor’s first save, once this version has shown the card', async () => {
+    v7.store(
+      v7.fingerprint(v7.migrate(V73).config),
+      { view: 'month', hidden: ['profile:ben'] },
+      storage,
+    );
+    show([V73]);
+    const editor = await mountEditor(structuredClone(V73));
+    await changeField(editor, 'card:title', 'Hall');
+    const saved = lastConfig(editor)!;
+    expect(saved).toMatchObject({ config_version: 8, card_id: expect.any(String) });
+    show([saved]);
+    expect(has(saved)).toEqual(['month', ['filter.profile:ben']]);
   });
 });
 
