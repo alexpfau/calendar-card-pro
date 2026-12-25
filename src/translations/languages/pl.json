@@ -123,5 +123,10 @@
   "moreLeft": "Więcej po lewej",
   "moreRight": "Więcej po prawej",
   "dayContinues": "{day}: ciąg dalszy",
-  "listColumns": "Lista w kolumnach"
+  "listColumns": "Lista w kolumnach",
+  "comingNext": "Potem",
+  "freeUntil": "wolne do {time}",
+  "freeToday": "dziś wolne",
+  "moreNow": "+{count} teraz",
+  "calendarUnavailable": "niedostępne: {name}"
 }

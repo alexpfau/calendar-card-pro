@@ -259,8 +259,6 @@ interface RootKeys {
   toolbar?: Omit<Types.ToolbarConfig, 'view_switcher_layouts'>;
   todos?: Omit<Types.TodosConfig, 'view_in'> | null;
   narrow?: NarrowStart;
-  now_next?: unknown;
-  now_next_font_size?: string;
   idle_return?: IdleReturn;
 }
 

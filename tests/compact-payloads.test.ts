@@ -1358,6 +1358,7 @@ describe('the template whitespace gate', () => {
         'lines',
         'month-date-month',
         'month-first',
+        'now-next-words',
         'time-part',
         'todo-mark-room-month',
         'todo-notes',

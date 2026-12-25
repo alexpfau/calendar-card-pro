@@ -44,6 +44,7 @@ import { LAYOUT_OF, modeRow } from '../src/config/v8/modes';
 import * as ViewConfig from '../src/config/view';
 import * as LaneRender from '../src/rendering/lanes';
 import * as MonthRender from '../src/rendering/month';
+import { renderNowNext } from '../src/rendering/now-next';
 import * as Render from '../src/rendering/render';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 import * as Toolbar from '../src/rendering/toolbar';
@@ -632,6 +633,7 @@ const SUMMARY = '__summary';
 
 const VARIANTS: Array<[string, Record<string, unknown>]> = [
   ['base', {}],
+  ['Now & Next', { now_next: true }],
   // Today's date on the tile and drawn larger, a past day's smaller: the header's struts, which
   // carry the largest scaled sizes in column and grid view, are only drawn while a scale is set,
   // and the tile's copy only with the tile.
@@ -824,6 +826,26 @@ function corpusConfig(view: (typeof VIEWS)[number], variant: Record<string, unkn
   return config;
 }
 
+/** Now & Next with three events in progress, so it counts one, and an event to come. */
+function nowNext(config: Types.Config) {
+  const [first] = EVENTS.filter(({ start }) => start.dateTime);
+  const at = (from: number, to: number) => ({
+    ...first,
+    start: { dateTime: new Date(FROZEN_NOW.getTime() + from * 3_600_000).toISOString() },
+    end: { dateTime: new Date(FROZEN_NOW.getTime() + to * 3_600_000).toISOString() },
+  });
+  return renderNowNext(
+    {
+      running: [at(-1, 1), at(-2, 1), at(-1, 2)],
+      next: at(2, 3),
+      now: FROZEN_NOW,
+      failed: [],
+      waits: false,
+    },
+    { config, language: 'en', eventsTappable: false, more: () => undefined },
+  );
+}
+
 /** Render one view of the card, title included, the way the host does. */
 function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLElement {
   // Month draws the six weeks of the month the card starts in, Mondays first, as the card hands
@@ -923,6 +945,8 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
       undefined,
       undefined,
       opened ? html`<button class="day-way-back"><span>Month</span></button>` : undefined,
+      undefined,
+      config.now_next ? nowNext(config) : undefined,
     ),
     container,
   );
@@ -1372,6 +1396,14 @@ describe('every piece of text is sized by its own option', () => {
       'summary-day-of in event': ['time_font_size'],
       'summary-more in summary-line': ['event_font_size'],
       'summary-empty in summary-line': ['event_font_size'],
+      // Now & Next: its words, an event's title and time, whose it is read out, and "+N now", all
+      // in its one size.
+      'dt in now-next': ['now_next_font_size'],
+      'now-next-now in now-next': ['now_next_font_size'],
+      'now-next-title in now-next-what': ['now_next_font_size'],
+      'now-next-time in event': ['now_next_font_size'],
+      'label-name in now-next-what': ['now_next_font_size'],
+      'summary-more in now-next-last': ['now_next_font_size'],
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
       // initial where it has none, and its name, all in the weekday names' size.
       'calendar-label in lane-label': ['weekday_font_size'],

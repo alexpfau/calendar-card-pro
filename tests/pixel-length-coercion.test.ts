@@ -487,6 +487,7 @@ describe('length options whose default cannot mark them', () => {
     expect(NAMED).toEqual(
       expect.arrayContaining([
         'title_font_size',
+        'now_next_font_size',
         'progress_bar_width',
         'progress_bar_height',
         'height',
@@ -505,9 +506,9 @@ describe('length options whose default cannot mark them', () => {
   it.each(NAMED)('leaves an already-valid value for %s alone', (key) => {
     // The over-reach control for the named set: these accept units and keywords that the
     // pixel-defaulted options never see, and a percentage is the documented way to write
-    // `progress_bar_width` in column view. `title_font_size` is a font size, which `auto`
-    // and `none` are not — it folds those by its own rule — so it gets a font-size keyword.
-    const keywords = key === 'title_font_size' ? ['large', 'smaller'] : ['auto', 'none'];
+    // `progress_bar_width` in column view. A font size is another kind: `auto` and
+    // `none` are none, and fold by its own rule, so it gets a font-size keyword.
+    const keywords = key.endsWith('_font_size') ? ['large', 'smaller'] : ['auto', 'none'];
     for (const value of ['24px', '2em', '80%', ...keywords, 'calc(1px + 2px)']) {
       expect(Config.coercePixelLength(key, value)).toBe(value);
     }

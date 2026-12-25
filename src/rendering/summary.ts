@@ -13,17 +13,16 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import * as EventLine from './event-line';
 import { eventNames } from './grid-accessibility';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
-import * as PrivateLock from './private-lock';
 import * as TextScale from './text-scale';
 import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import * as Types from '../config/types';
 import * as Localize from '../translations/localize';
 import * as Dates from '../utils/dates';
-import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Paging from '../utils/paging';
@@ -37,6 +36,8 @@ export interface SummaryDays {
    * limit or a skip takes away is no part of it, as List doesn't show that either.
    */
   ended(day: Types.EventsByDay): number;
+  /** Whether Now & Next, above the days, already says an event that is on. */
+  shownAbove?(event: Types.CalendarEventData): boolean;
   /** Opens the day's panel from its "+N". */
   more(date: Date, button: HTMLElement): void;
 }
@@ -98,15 +99,7 @@ function snippetTime(
   hass?: Types.Hass | null,
 ): string | null {
   if (!event.start.dateTime || !event.end.dateTime) return null;
-  const reading = (date: Date) =>
-    FormatUtils.isolateClockReadings(
-      FormatUtils.formatTime(
-        date,
-        FormatUtils.resolveTimeFormat24h(config, hass),
-        config.time_two_digit_hours,
-        language,
-      ),
-    );
+  const reading = (date: Date) => EventLine.clockReading(date, config, language, hass);
   const split = FormatUtils.splitTimedRow(event);
   if (split?.row !== 'last') return reading(Zone.parse(event.start.dateTime));
   return Localize.getTranslations(language).untilTime.replace('{time}', () => reading(split.end));
@@ -178,22 +171,12 @@ function renderSnippet(
   const unseen = once?.at === 'away' || once?.at === 'later';
   const isPast = once ? Presentation.isEventPast(wholeOf(event)) : presentation.isPastEvent;
   const names = Presentation.lineNames(event, presentation);
-  const label = Leaves.renderLabelRun(
-    parts,
-    event._matchedConfig,
+  const { labels, titleColor } = EventLine.lineLabels(
+    event,
+    presentation,
     hass,
     names !== undefined || tap !== undefined,
   );
-  // As a Month line's: a calendar's own title color, and a private event's lock last in its labels.
-  const ownColor = event._matchedConfig?.color;
-  const titleColor =
-    !pill && ownColor && !EntityColors.isAccentTextSentinel(ownColor)
-      ? { color: ownColor }
-      : undefined;
-  const lock = event._privateTitle
-    ? PrivateLock.renderRowLock(titleColor?.color ?? (pill ? undefined : EVENT_INK))
-    : nothing;
-  const labels = lock === nothing ? label : label === nothing ? lock : [label, lock];
   const said = tap && {
     all:
       pill && !counter ? FormatUtils.capitalizeLine(Localize.getTranslations(language).allDay) : '',
@@ -216,7 +199,7 @@ function renderSnippet(
     style=${styleMap({
       '--calendar-card-event-accent-bar-color': presentation.entityAccentColor,
       ...(pill && { '--calendar-card-event-accent': pill.accent }),
-      ...(pill?.inheritsText && { '--badge-source': EVENT_INK }),
+      ...(pill?.inheritsText && { '--badge-source': EventLine.EVENT_INK }),
       ...(!pill &&
         presentation.entityAccentBackgroundColor && {
           backgroundColor: presentation.entityAccentBackgroundColor,
@@ -228,7 +211,10 @@ function renderSnippet(
     tabindex=${tap ? '0' : nothing}
     aria-label=${
       said
-        ? spoken([said.all, parts.nowLabel, time, event.summary, counter, ...said.owners], language)
+        ? EventLine.spokenLine(
+            [said.all, parts.nowLabel, time, event.summary, counter, ...said.owners],
+            language,
+          )
         : nothing
     }
     aria-describedby=${tap ? dayLabelId : nothing}
@@ -252,14 +238,15 @@ function renderSnippet(
             }${time === null ? nothing : html`<span class="summary-clock">${time}</span>`}</span
           >`
     }
-    <span class="month-line-title" dir="auto" style=${titleColor ? styleMap(titleColor) : nothing}
+    <span
+      class="month-line-title"
+      dir="auto"
+      style=${titleColor ? styleMap({ color: titleColor }) : nothing}
       >${event.summary ?? ''}</span
     >
     ${counter === null ? nothing : html`<span class="summary-day-of">${counter}</span>`}
   </div>`;
 }
-
-const EVENT_INK = 'var(--calendar-card-color-event)';
 
 /**
  * How each day of a page writes its date. A month is named on its first day drawn, the page's first
@@ -376,18 +363,22 @@ function isAppointment(event: Types.CalendarEventData): boolean {
  * is on or comes next, then the day's other events and to-dos in their order, which begins with its
  * trips and the bins. What runs for more than a week takes room those leave.
  *
+ * Where Now & Next says what is on, the appointment that comes next keeps the place.
+ *
  * @param events - The day's events as they are drawn, those of more than a week last
  * @param hass - Home Assistant, whose registry names Google's Birthdays calendar
+ * @param shownAbove - Whether Now & Next says an event
  * @returns The order
  */
 export function placesOf(
   events: ReadonlyArray<Types.CalendarEventData>,
   hass?: Types.Hass | null,
+  shownAbove?: SummaryDays['shownAbove'],
 ): SummaryOrder {
   let next = -1;
   let starts = Infinity;
   events.forEach((event, at) => {
-    if (!isAppointment(event) || Presentation.isEventPast(event)) return;
+    if (!isAppointment(event) || Presentation.isEventPast(event) || shownAbove?.(event)) return;
     const start = Zone.parse(event.start.dateTime!).getTime();
     if (start < starts) [next, starts] = [at, start];
   });
@@ -398,19 +389,11 @@ export function placesOf(
   };
 }
 
-/** What a snippet's name says, in the order it shows it, each part isolated for direction. */
-function spoken(words: ReadonlyArray<string | null | undefined>, language: string): string {
-  return words
-    .filter((word): word is string => typeof word === 'string' && word.trim() !== '')
-    .map((word) => `\u2068${word.trim()}\u2069`)
-    .join(Localize.getTranslations(language).separator);
-}
-
 /** What a day's "+N" says, in the card's language. */
 function wordsOf(
   day: Types.EventsByDay,
   items: number,
-  events: ReadonlyArray<Types.CalendarEventData>,
+  order: SummaryOrder,
   ended: number,
   language: string,
   hass?: Types.Hass | null,
@@ -427,7 +410,7 @@ function wordsOf(
   return {
     day: day.timestamp,
     items,
-    order: placesOf(events, hass),
+    order,
     ended,
     // Left to right in either direction, so "+3" never reads "3+".
     text: (count, as) => (as === 'more' ? `\u2066+${count}\u2069` : said(KEYS[as], count)),
@@ -485,7 +468,14 @@ export function renderSummaryCell(
       class="summary-line"
       role="group"
       aria-labelledby=${dayLabelId}
-      .calendarCardSummary=${wordsOf(day, count, events, ended, language, hass)}
+      .calendarCardSummary=${wordsOf(
+        day,
+        count,
+        placesOf(events, hass, summary.shownAbove),
+        ended,
+        language,
+        hass,
+      )}
     >
       ${
         leaves

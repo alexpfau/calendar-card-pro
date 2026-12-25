@@ -123,5 +123,10 @@
   "moreLeft": "Gehiago ezkerrean",
   "moreRight": "Gehiago eskuinean",
   "dayContinues": "{day}: jarraitzen du",
-  "listColumns": "Zerrenda zutabeetan"
+  "listColumns": "Zerrenda zutabeetan",
+  "comingNext": "Gero",
+  "freeUntil": "{time} arte libre",
+  "freeToday": "gaur libre",
+  "moreNow": "+{count} orain",
+  "calendarUnavailable": "ez dago erabilgarri: {name}"
 }

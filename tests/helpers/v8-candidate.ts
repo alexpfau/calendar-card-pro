@@ -19,7 +19,7 @@ import { composeFullSize } from '../../src/config/v8/overlay';
 import { layoutModes, readStarts } from '../../src/config/v8/resolve';
 import { toRuntime } from '../../src/config/v8/runtime';
 import { shapeOf } from '../../src/config/v8/shape';
-import type { View as ViewV8 } from '../../src/config/v8/types';
+import { V8_KEYS, type View as ViewV8 } from '../../src/config/v8/types';
 import * as View from '../../src/config/view';
 import { VIEWS } from '../../src/config/views';
 import { TODO_CHOICE_MEMBERS } from '../../src/todos/choice';
@@ -211,7 +211,11 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
     },
     card: Object.fromEntries(
       Object.entries(merged).filter(
-        ([key]) => !ELSEWHERE.has(key) && !VIEWS.some((view) => OPTIONS[view].includes(key)),
+        ([key, value]) =>
+          !ELSEWHERE.has(key) &&
+          !VIEWS.some((view) => OPTIONS[view].includes(key)) &&
+          // An option only v8 has is no answer of v7's while it stands at its default.
+          !(key in V8_KEYS.root && value === Config.DEFAULT_CONFIG[key as keyof Types.Config]),
       ),
     ),
     toolbar,

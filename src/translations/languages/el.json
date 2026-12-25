@@ -123,5 +123,10 @@
   "moreLeft": "Περισσότερα αριστερά",
   "moreRight": "Περισσότερα δεξιά",
   "dayContinues": "{day}: συνεχίζεται",
-  "listColumns": "Λίστα σε στήλες"
+  "listColumns": "Λίστα σε στήλες",
+  "comingNext": "Μετά",
+  "freeUntil": "ελεύθερα έως {time}",
+  "freeToday": "ελεύθερα σήμερα",
+  "moreNow": "+{count} τώρα",
+  "calendarUnavailable": "μη διαθέσιμο: {name}"
 }
