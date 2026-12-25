@@ -104,6 +104,7 @@
   "hideAll": "Peida kõik",
   "filterScope": "Peidab kalendreid kõigis paigutustes selles seadmes.",
   "filterScopeLists": "Peidab kalendreid ja ülesannete loendeid kõigis paigutustes selles seadmes.",
+  "filterScopeFullSize": "Ainult selles aknas. Täissuuruse sulgemisel need valikud kaovad.",
   "calendarsHidden": "Filter peidab kõik kalendrid.",
   "filterProfiles": "Profiilid",
   "filterSources": "{name}: kalendrid ja loendid",

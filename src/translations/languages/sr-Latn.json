@@ -83,6 +83,7 @@
   "hideAll": "Sakrij sve",
   "filterScope": "Skriva kalendare u svim rasporedima na ovom uređaju.",
   "filterScopeLists": "Skriva kalendare i liste obaveza u svim rasporedima na ovom uređaju.",
+  "filterScopeFullSize": "Samo u ovom prozoru. Zatvaranjem pune veličine ovi izbori se odbacuju.",
   "calendarsHidden": "Filter skriva sve kalendare.",
   "filterProfiles": "Profili",
   "filterSources": "{name}: kalendari i liste",

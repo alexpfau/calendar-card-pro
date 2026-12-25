@@ -83,6 +83,7 @@
   "hideAll": "Ocultar todos",
   "filterScope": "Oculta calendarios en todos los diseños, en este dispositivo.",
   "filterScopeLists": "Oculta calendarios y listas de tareas en todos los diseños, en este dispositivo.",
+  "filterScopeFullSize": "Solo en esta ventana. Al cerrar el tamaño completo se descartan estas opciones.",
   "calendarsHidden": "El filtro oculta todos los calendarios.",
   "filterProfiles": "Perfiles",
   "filterSources": "{name}: calendarios y listas",

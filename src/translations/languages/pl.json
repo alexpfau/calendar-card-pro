@@ -91,6 +91,7 @@
   "hideAll": "Ukryj wszystkie",
   "filterScope": "Ukrywa kalendarze we wszystkich układach na tym urządzeniu.",
   "filterScopeLists": "Ukrywa kalendarze i listy zadań we wszystkich układach na tym urządzeniu.",
+  "filterScopeFullSize": "Tylko w tym oknie. Zamknięcie pełnego rozmiaru odrzuca te wybory.",
   "calendarsHidden": "Filtr ukrywa wszystkie kalendarze.",
   "filterProfiles": "Profile",
   "filterSources": "{name}: kalendarze i listy",

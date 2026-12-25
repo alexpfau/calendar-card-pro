@@ -83,6 +83,7 @@
   "hideAll": "Nascondi tutti",
   "filterScope": "Nasconde calendari in tutti i layout, su questo dispositivo.",
   "filterScopeLists": "Nasconde calendari e liste di attività in tutti i layout, su questo dispositivo.",
+  "filterScopeFullSize": "Solo in questa finestra. Chiudendo la dimensione intera queste scelte vengono scartate.",
   "calendarsHidden": "Il filtro nasconde tutti i calendari.",
   "filterProfiles": "Profili",
   "filterSources": "{name}: calendari e liste",

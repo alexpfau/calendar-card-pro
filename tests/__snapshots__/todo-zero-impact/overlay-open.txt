@@ -2034,7 +2034,7 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n      "
                         <p class="legend-menu-scope" id="legend-scope">
                           #comment "?lit$#$"
-                          #text "Hides calendars in every layout, on this device."
+                          #text "In this dialog only. Closing full size discards these choices."
                         #text "\n      "
                         <span class="legend-menu-status" role="status">
                           #comment "?lit$#$"

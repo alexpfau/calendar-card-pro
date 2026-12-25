@@ -83,6 +83,7 @@
   "hideAll": "Ascunde toate",
   "filterScope": "Ascunde calendare în toate aspectele, pe acest dispozitiv.",
   "filterScopeLists": "Ascunde calendare și liste de sarcini în toate aspectele, pe acest dispozitiv.",
+  "filterScopeFullSize": "Doar în această fereastră. La închiderea dimensiunii complete, aceste alegeri se pierd.",
   "calendarsHidden": "Filtrul ascunde toate calendarele.",
   "filterProfiles": "Profiluri",
   "filterSources": "{name}: calendare și liste",

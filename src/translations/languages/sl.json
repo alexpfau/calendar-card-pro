@@ -83,6 +83,7 @@
   "hideAll": "Skrij vse",
   "filterScope": "Skriva koledarje v vseh postavitvah v tej napravi.",
   "filterScopeLists": "Skriva koledarje in sezname opravil v vseh postavitvah v tej napravi.",
+  "filterScopeFullSize": "Samo v tem oknu. Ob zapiranju polne velikosti se te izbire zavržejo.",
   "calendarsHidden": "Filter skriva vse koledarje.",
   "filterProfiles": "Profili",
   "filterSources": "{name}: koledarji in seznami",

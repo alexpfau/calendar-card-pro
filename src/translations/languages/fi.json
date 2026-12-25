@@ -104,6 +104,7 @@
   "hideAll": "Piilota kaikki",
   "filterScope": "Piilottaa kalentereita kaikissa asetteluissa tällä laitteella.",
   "filterScopeLists": "Piilottaa kalentereita ja tehtävälistoja kaikissa asetteluissa tällä laitteella.",
+  "filterScopeFullSize": "Vain tässä ikkunassa. Täysikokoisen näkymän sulkeminen hylkää nämä valinnat.",
   "calendarsHidden": "Suodatin piilottaa kaikki kalenterit.",
   "filterProfiles": "Profiilit",
   "filterSources": "{name}: kalenterit ja luettelot",

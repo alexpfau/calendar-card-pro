@@ -60,6 +60,12 @@ overlay:
     action: add-event
 ```
 
+### Full Size Opens the Way You Left It
+
+[Full size](/features/actions#opening-the-card-full-size) opens again in the layout last picked there
+on that device, with its number of days and its lanes. Before, it always opened as `overlay` says. It
+still does on a day you press, and on a device where nobody picked anything.
+
 ### Every "+N" Opens the Day Panel
 
 The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as every "+N more" does.
