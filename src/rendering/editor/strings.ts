@@ -468,7 +468,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.empty_or_today': 'Show Empty Days or Show Today When Empty is on',
   'gate.when.forecast_by_day': 'the forecast shows in the day header',
   'gate.when.forecast_by_event': 'the forecast shows beside events',
-  'gate.when.return_after': 'Return After is a minute or more',
+  'gate.when.return_after': 'Return After is a whole number of minutes, at least 1',
   'gate.when.event_details': 'tapping or holding an event shows its details',
   'gate.when.no_event_actions': 'both event actions are set to Nothing',
   'gate.when.events_limit': 'Compact Mode limits the events',
@@ -2526,7 +2526,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'idle_return.minutes.aliases':
     'idle, inactivity, timeout, wall tablet, shared screen, kiosk, start over, reset by itself',
   'idle_return.minutes.helper':
-    'How long nobody touches the card before it goes back to how you set it up. A reload starts it over too.',
+    'How long nobody touches the card before it goes back to how you set it up, in whole minutes. A reload starts it over too.',
   'idle_return.to': 'What Returns',
   'idle_return.to.helper':
     'View is the layout, how it is drawn and the sidebar. Date is the days the card opens with. Filter is the calendars shown.',
@@ -2534,6 +2534,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'idle_return.to.option.today.label': 'Date',
   'idle_return.to.option.calendars.label': 'Filter',
   'idle_return.to.kept': 'One Has to Return',
+  'idle_return.to.none': 'Nothing goes back until you check one.',
   'idle_return.devices': 'On Which Devices',
   'idle_return.devices.helper':
     'A user means every device signed in as that user, a phone included. A second condition, such as screen size, narrows it.',
@@ -2543,6 +2544,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'idle_return.devices.phones':
     'With Every Device, phones that show this card go back to the start too.',
   'idle_return.devices.no_condition': 'Nothing starts over until you add a condition.',
+  'idle_return.devices.no_limit':
+    'These conditions leave no device out, so every device goes back to the start, phones included.',
   'idle_return.devices.mark':
     'Home Assistant marks a condition that isn’t met on the device you are editing on. The wall may differ.',
   refresh_interval: 'Refresh Interval',

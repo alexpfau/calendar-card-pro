@@ -10,6 +10,7 @@
 import type { FieldId } from './field-index';
 import { RETURN_PARTS, readIdleReturn } from '../../config/idle-return';
 import * as Helpers from '../../utils/helpers';
+import { restrictsNothing } from '../../utils/visibility';
 
 export const RETURN_MINUTES_FIELD: FieldId = 'actions:idle_return.minutes';
 export const RETURN_PARTS_FIELD: FieldId = 'actions:idle_return.to';
@@ -50,21 +51,47 @@ export function devicesPicked(devices: unknown, some: boolean): ReturnDevices | 
  * The lines under On Which Devices, by string key.
  *
  * @param devices - `idle_return.devices` as stored
- * @param some - Whether Only Some was picked and has no condition yet
+ * @param state - Whether Only Some was picked and has no condition yet; whether Home Assistant's
+ *   own editor shows the conditions, which marks those not met; and whether any part returns, since
+ *   where none does no device goes back
  * @returns The keys, in order
  */
-export function devicesNotes(devices: unknown, some: boolean): string[] {
-  const phones = 'idle_return.devices.phones';
-  switch (devicesPicked(devices, some)) {
+export function devicesNotes(
+  devices: unknown,
+  state: { readonly some: boolean; readonly marks: boolean; readonly returns: boolean },
+): string[] {
+  const phones = state.returns ? ['idle_return.devices.phones'] : [];
+  switch (devicesPicked(devices, state.some)) {
     case 'all':
-      return [phones];
+      return phones;
     case 'some':
-      return holdsConditions(devices)
-        ? ['idle_return.devices.mark']
-        : ['idle_return.devices.no_condition'];
+      if (!holdsConditions(devices)) return ['idle_return.devices.no_condition'];
+      if (restrictsNothing(Array.isArray(devices) ? devices : [devices])) {
+        return state.returns ? ['idle_return.devices.no_limit'] : [];
+      }
+      return state.marks ? ['idle_return.devices.mark'] : [];
     default:
-      return ['idle_return.devices.unpicked', phones];
+      return ['idle_return.devices.unpicked', ...phones];
   }
+}
+
+/** What Returns as the card reads it: all three where nothing is written, one alone as a list. */
+export function namedParts(to: unknown): ReadonlyArray<unknown> {
+  return to === undefined || to === null ? RETURN_PARTS : Array.isArray(to) ? to : [to];
+}
+
+/** Whether an entry of What Returns is a part the card knows. */
+export const isPart = (each: unknown): boolean =>
+  (RETURN_PARTS as ReadonlyArray<unknown>).includes(each);
+
+/**
+ * The entries of What Returns the card does not know, which it passes over.
+ *
+ * @param to - `idle_return.to` as stored
+ * @returns The entries
+ */
+export function unknownParts(to: unknown): unknown[] {
+  return namedParts(to).filter((each) => !isPart(each));
 }
 
 /**
@@ -76,20 +103,24 @@ export function devicesNotes(devices: unknown, some: boolean): string[] {
  */
 export function idleReturnFormBlock(block: unknown): Record<string, unknown> {
   const written = Helpers.isConfigBlock(block) ? block : {};
-  const { to } = written;
-  const named = to === undefined || to === null ? RETURN_PARTS : Array.isArray(to) ? to : [to];
+  const named = namedParts(written.to);
   return { ...written, to: RETURN_PARTS.filter((part) => named.includes(part)) };
 }
 
 /**
- * The list a click on one of What Returns' checkboxes writes, in the order they are offered.
+ * The list a click on one of What Returns' checkboxes writes: in the order they are offered, or,
+ * where it names something the card does not know, as written but for the part clicked.
  *
- * @param parts - The parts checked
+ * @param to - `idle_return.to` as stored
  * @param part - The one clicked
  * @returns The list
  */
-export function partsAfter(parts: ReadonlyArray<unknown>, part: string): string[] {
-  return RETURN_PARTS.filter((each) => (each === part) !== parts.includes(each));
+export function partsAfter(to: unknown, part: string): unknown[] {
+  const named = namedParts(to);
+  if (unknownParts(to).length === 0) {
+    return RETURN_PARTS.filter((each) => (each === part) !== named.includes(each));
+  }
+  return named.includes(part) ? named.filter((each) => each !== part) : [...named, part];
 }
 
 /**
@@ -111,6 +142,7 @@ export function stripIdleReturn(
       (key !== 'to' ||
         !Array.isArray(value) ||
         !RETURN_PARTS.every((part) => value.includes(part)) ||
+        !value.every(isPart) ||
         holds(key, value)),
   );
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;

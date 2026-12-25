@@ -2056,6 +2056,8 @@ export class CalendarCardProEditor extends LitElement {
       todoListKeys: config ? [...this._todoListState().keys] : [],
       ruleKeys: [...this._ruleKeys].map(([entry, keys]) => [entry, [...keys]] as const),
       ruleLabelModes: [...this._ruleLabelModes],
+      returnSome: this._returnSome,
+      returnConditions: structuredClone(this._returnConditions),
     };
   }
 
@@ -2143,6 +2145,8 @@ export class CalendarCardProEditor extends LitElement {
     this._todoListKeys = [...(snapshot.todoListKeys ?? [])];
     this._ruleKeys = new Map((snapshot.ruleKeys ?? []).map(([entry, keys]) => [entry, [...keys]]));
     this._ruleLabelModes = new Map(snapshot.ruleLabelModes);
+    this._returnSome = snapshot.returnSome === true;
+    this._returnConditions = snapshot.returnConditions;
     this._status = undefined;
     this._entryNotice = undefined;
     this._splitDone = undefined;
@@ -6061,8 +6065,14 @@ export class CalendarCardProEditor extends LitElement {
       this._writeYamlPrepared((raw) => ({ ...raw, todo_lists: lists }));
       return;
     }
+    const devices = this._idleReturn.devices;
     this._config = state.config;
     this._report(this._config);
+    // A reset choice of devices is neither answer again, with nothing left to bring back.
+    if (devices !== undefined && this._idleReturn.devices === undefined) {
+      this._returnSome = false;
+      this._returnConditions = undefined;
+    }
   }
 
   /**
@@ -7359,6 +7369,25 @@ export class CalendarCardProEditor extends LitElement {
     // On Which Devices, once Only Some holds conditions.
     if (field.node.name === 'devices' && IdleReturn.holdsConditions(value)) {
       return this._conditionCount(ctx, Array.isArray(value) ? value.length : 1);
+    }
+    // What Returns, in the order the parts are offered, then what the card passes over.
+    if (field.node.name === 'to' && 'select' in selector) {
+      const named = IdleReturn.namedParts(value);
+      const words = [
+        ...RETURN_PARTS.filter((part) => named.includes(part)).map((part) =>
+          this._string(ctx, `idle_return.to.option.${part}.label`),
+        ),
+        ...IdleReturn.unknownParts(value).map((each) =>
+          this._string(ctx, 'value.from_yaml', { value: String(each) }),
+        ),
+      ];
+      return words.length > 0
+        ? words.join(Summary.SUMMARY_SEPARATOR)
+        : this._string(ctx, 'value.nothing');
+    }
+    // `some` is the answer's name here and nothing the card reads.
+    if (field.node.name === 'devices' && value === 'some') {
+      return this._string(ctx, 'value.from_yaml', { value });
     }
     if ('entity' in selector && typeof value === 'string' && value !== '') {
       return Entities.entityDisplayName(value, this.hass);
@@ -8846,6 +8875,8 @@ export class CalendarCardProEditor extends LitElement {
     show?: FieldShow,
   ): TemplateResult {
     const { to: parts } = this._idleReturn as { to: string[] };
+    const to = this._storedReturn.to;
+    const unknown = IdleReturn.unknownParts(to);
     const name = fieldLabel(field, ctx.language);
     return ChipsView.qualifier({
       qualifies: field.id,
@@ -8862,8 +8893,21 @@ export class CalendarCardProEditor extends LitElement {
             ? this._string(ctx, 'idle_return.to.kept')
             : undefined,
       })),
+      notes: [
+        ...(unknown.length > 0
+          ? [
+              {
+                id: 'idle-return-to-unknown',
+                text: this._string(ctx, 'value.from_yaml', { value: unknown.join(', ') }),
+              },
+            ]
+          : []),
+        ...(parts.length === 0
+          ? [{ id: 'idle-return-to-none', text: this._string(ctx, 'idle_return.to.none') }]
+          : []),
+      ],
       line: show?.line,
-      onPick: (part) => this._writeReturn(field, ctx, IdleReturn.partsAfter(parts, part)),
+      onPick: (part) => this._writeReturn(field, ctx, IdleReturn.partsAfter(to, part)),
     });
   }
 
@@ -8882,7 +8926,7 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
     show?: FieldShow,
   ): TemplateResult {
-    const { devices } = this._idleReturn as { devices?: unknown };
+    const { devices, to } = this._idleReturn as { devices?: unknown; to: string[] };
     const picked = IdleReturn.devicesPicked(devices, this._returnSome);
     const name = fieldLabel(field, ctx.language);
     const answers = ChipsView.qualifier({
@@ -8897,38 +8941,55 @@ export class CalendarCardProEditor extends LitElement {
         checked: picked === each,
       })),
       notes: [
-        ...(Audit.outsideOptions(field.node, devices)
-          ? [{ text: this._string(ctx, 'value.from_yaml', { value: String(devices) }) }]
+        ...(devices === 'some' || Audit.outsideOptions(field.node, devices)
+          ? [this._string(ctx, 'value.from_yaml', { value: String(devices) })]
           : []),
-        ...IdleReturn.devicesNotes(devices, this._returnSome).map((key) => ({
-          text: this._string(ctx, key),
-        })),
-      ],
+        ...IdleReturn.devicesNotes(devices, {
+          some: this._returnSome,
+          marks:
+            this._conditionsEditorUsable() &&
+            this._conditionsFor('idle_return', 'idle_return', devices) !== undefined,
+          returns: to.length > 0,
+        }).map((key) => this._string(ctx, key)),
+      ].map((text, at) => ({ id: `idle-return-devices-note-${at}`, text })),
       line: show?.line,
       onPick: (next) => {
         if (next === picked) return;
-        // What Only Some held comes back with it, as long as the editor is open.
-        if (next === 'all') this._returnConditions = devices;
-        const back = IdleReturn.holdsConditions(this._returnConditions)
-          ? this._returnConditions
-          : undefined;
-        this._writeReturn(field, ctx, next === 'all' ? next : back, next === 'some' && !back);
+        // What Only Some held comes back with it, until something else is written or it is reset.
+        if (next === 'all') {
+          const held = IdleReturn.holdsConditions(devices) ? devices : undefined;
+          this._writeReturn(field, ctx, next, { some: false, held });
+        } else {
+          const back = this._returnConditions;
+          this._writeReturn(field, ctx, back, { some: back === undefined });
+        }
       },
     });
-    if (picked !== 'some') return answers;
+    // One template whichever is picked, so the answer pressed keeps its radio and its focus.
     return html`${answers}
-    ${this._renderConditions(
-      ctx,
-      {
-        key: 'idle_return',
-        id: 'idle_return',
-        focus: 'idle-return-devices',
-        label: name,
-        written: devices,
-        schema: Subforms.IDLE_RETURN_DEVICES_SCHEMA,
-      },
-      (next) => this._writeReturn(field, ctx, next, next === undefined),
-    )}`;
+    ${
+      picked === 'some'
+        ? this._renderConditions(
+            ctx,
+            {
+              key: 'idle_return',
+              id: 'idle_return',
+              focus: 'idle-return-devices',
+              label: name,
+              read: () => this._storedReturn.devices,
+              schema: Subforms.IDLE_RETURN_DEVICES_SCHEMA,
+            },
+            (next) => {
+              // An editor drawn while Only Some held nothing, heard once it is no longer picked.
+              if (
+                IdleReturn.devicesPicked(this._storedReturn.devices, this._returnSome) === 'some'
+              ) {
+                this._writeReturn(field, ctx, next, { some: next === undefined });
+              }
+            },
+          )
+        : nothing
+    }`;
   }
 
   /**
@@ -8944,6 +9005,12 @@ export class CalendarCardProEditor extends LitElement {
       : this._string(ctx, 'profiles.flow.review.conditions', { count });
   }
 
+  /** `idle_return` as stored. */
+  private get _storedReturn(): Record<string, unknown> {
+    const { idle_return: stored } = this._rawConfig;
+    return Helpers.isConfigBlock(stored) ? stored : {};
+  }
+
   /** `idle_return` as its controls show it. */
   private get _idleReturn(): Record<string, unknown> {
     return IdleReturn.idleReturnFormBlock(this._rawConfig.idle_return);
@@ -8956,27 +9023,35 @@ export class CalendarCardProEditor extends LitElement {
   private _returnConditions: unknown;
 
   /**
-   * Writes one line of `idle_return`, one undo step.
+   * Writes one line of `idle_return`, one undo step. The setting stays open, as any does once
+   * edited, even where its line goes because it says what the card does without one.
    *
    * @param field - The field
    * @param ctx - Schema context
    * @param value - Its value, or undefined for no line
-   * @param some - Whether Only Some stays picked where that leaves no condition
+   * @param devices - For On Which Devices, what the YAML can't say: whether Only Some stays picked
+   *   without a condition, and the conditions it held before Every Device. Part of the step
    */
   private _writeReturn(
     field: IndexedField,
     ctx: SchemaCtx,
     value: unknown,
-    some = this._returnSome,
+    devices?: { readonly some: boolean; readonly held?: unknown },
   ): void {
     this._commit(
       this._string(ctx, 'history.change', { setting: fieldLabel(field, ctx.language) }),
       undefined,
-      () =>
-        this._writeFieldValue(WriteFrames.CARD_OWNER, field.id, value, ctx.workspace ?? ctx.view),
+      () => {
+        if (devices !== undefined) {
+          this._returnSome = devices.some;
+          this._returnConditions = devices.held;
+        }
+        this._writeFieldValue(WriteFrames.CARD_OWNER, field.id, value, ctx.workspace ?? ctx.view);
+      },
       `field:${field.id}`,
     );
-    this._returnSome = some;
+    const added = this._addedKey(field.id, CARD);
+    if (!this._added.has(added)) this._added = new Set([...this._added, added]);
   }
 
   /**
@@ -13635,8 +13710,9 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param ctx - Schema context
    * @param of - What holds them: the key what it last sent is kept by (`_conditionsFor`), the entity
-   *   it answers for there, its `data-focus` key and its name; its conditions as written; the YAML
-   *   box's one-field schema; and the entity a condition may read, where there is just one
+   *   it answers for there, its `data-focus` key and its name; reads its conditions as they are
+   *   written now; the YAML box's one-field schema; and the entity a condition may read, where there
+   *   is just one
    * @param onChange - They changed: the list, or undefined for none
    * @returns The control
    */
@@ -13647,19 +13723,26 @@ export class CalendarCardProEditor extends LitElement {
       readonly id: string;
       readonly focus: string;
       readonly label: string;
-      readonly written: unknown;
+      readonly read: () => unknown;
       readonly schema: ReadonlyArray<HaFormSchema>;
       readonly entity?: string;
     },
     onChange: (next: ReadonlyArray<unknown> | undefined) => void,
   ): TemplateResult {
-    const { key, id, focus, label, written, schema, entity } = of;
+    const { key, id, focus, label, read, schema, entity } = of;
+    const written = read();
     // Undefined where something in the list, at any depth, is not a condition: only the YAML box
     // shows that as written (`editableConditions`).
     const conditions = this._conditionsFor(key, id, written);
+    // What this control last showed or sent, as an `OwnedFrame` keeps its form's: one heard late
+    // writes only while that still stands, never over a choice made since.
+    let baseline = written;
     const write = (next: ReadonlyArray<unknown> | undefined) => {
-      if (!Value.deepEqual(next, written)) onChange(next);
+      if (Value.deepEqual(next, baseline)) return;
+      onChange(next);
+      baseline = read();
     };
+    const stands = () => Value.deepEqual(read(), baseline);
     if (conditions !== undefined && this._conditionsEditorUsable()) {
       return html`<div
         class="field entity-visibility"
@@ -13682,7 +13765,7 @@ export class CalendarCardProEditor extends LitElement {
               // Home Assistant's editor sends the whole list, empty once the last condition
               // goes; anything else is not its change.
               const sent: unknown = (event.detail as { value?: unknown } | undefined)?.value;
-              if (!Array.isArray(sent)) return;
+              if (!Array.isArray(sent) || !stands()) return;
               this._emittedConditions.set(key, { entityId: id, conditions: sent });
               write(sent.length > 0 ? sent : undefined);
             }}
@@ -13702,6 +13785,7 @@ export class CalendarCardProEditor extends LitElement {
       (value) => {
         // One condition typed alone is a list of one, as the card reads it; only an empty
         // box clears them, and a value no condition reads leaves what is written.
+        if (!stands()) return;
         const typed = value[name];
         if (typed === undefined || typed === null || typed === '') return write(undefined);
         const list: unknown[] = Array.isArray(typed) ? typed : [typed];
@@ -13731,7 +13815,7 @@ export class CalendarCardProEditor extends LitElement {
         id,
         focus: 'profile-visibility',
         label,
-        written: Profiles.headOf(this._rawConfig, id).visibility,
+        read: () => Profiles.headOf(this._rawConfig, id).visibility,
         schema: Subforms.PROFILE_VISIBILITY_SCHEMA,
         entity:
           profile.calendars.length + profile.lists.length === 1
@@ -18956,7 +19040,11 @@ export class CalendarCardProEditor extends LitElement {
         value: word(each.value),
       }),
     );
-    const editing = this._auditEdit?.line.text === line.text;
+    // Return to Start's other two are nowhere to change before there are minutes to go by.
+    const waits =
+      line.inactive !== undefined &&
+      (field.id === IdleReturn.RETURN_PARTS_FIELD || field.id === IdleReturn.RETURN_DEVICES_FIELD);
+    const editing = !waits && this._auditEdit?.line.text === line.text;
     const owner: PlanOwner = entry === undefined ? CARD : { kind: 'entry', key: entry };
     const appearance = Plan.appearanceOf(field.id) ?? 'add';
     const verb = open
@@ -19049,18 +19137,29 @@ export class CalendarCardProEditor extends LitElement {
         open,
         onToggle: toggle,
         actions: [
-          action(
-            'change',
-            t('audit.change_here'),
-            t('audit.change_named', { label: named }),
-            change,
-          ),
-          action(
-            'open',
-            t('audit.open_in', { page }),
-            t('audit.open_named', { label: named, page }),
-            go,
-          ),
+          ...(waits
+            ? [
+                this._goToReturnAfter(
+                  labelOf(IdleReturn.RETURN_MINUTES_FIELD),
+                  stripKey,
+                  group,
+                  ctx,
+                ),
+              ]
+            : [
+                action(
+                  'change',
+                  t('audit.change_here'),
+                  t('audit.change_named', { label: named }),
+                  change,
+                ),
+                action(
+                  'open',
+                  t('audit.open_in', { page }),
+                  t('audit.open_named', { label: named, page }),
+                  go,
+                ),
+              ]),
           action(
             'reset',
             verb === 'remove' ? t('reset.remove') : t('reset.reset'),
@@ -19085,6 +19184,41 @@ export class CalendarCardProEditor extends LitElement {
           : this._renderEntryField(field, entry, entryData!, ctx)
         : undefined,
     });
+  }
+
+  /**
+   * What a stored line of Return to Start offers in place of Change Here while the card has no
+   * minutes to go by: Return After, on its page.
+   *
+   * @param label - Return After's label
+   * @param stripKey - The row's strip
+   * @param group - The row's group
+   * @param ctx - Schema context
+   * @returns The action
+   */
+  private _goToReturnAfter(
+    label: string,
+    stripKey: string,
+    group: Audit.AuditGroup,
+    ctx: SchemaCtx,
+  ): CalendarView.StripAction {
+    const name = this._string(ctx, 'audit.go_to', { name: label });
+    const id = IdleReturn.RETURN_MINUTES_FIELD;
+    return {
+      id: 'open',
+      label: name,
+      name,
+      onPress: () => {
+        this._openStrip = undefined;
+        this._openResult(
+          { target: { kind: 'field', id, page: 'taps_refresh' }, label },
+          `more:${stripKey}`,
+          false,
+          undefined,
+          group.workspace,
+        );
+      },
+    };
   }
 
   /**

@@ -155,7 +155,10 @@ export interface QualifierModel {
  * @returns The line
  */
 export function qualifier(model: QualifierModel): TemplateResult {
-  const described = (model.notes ?? []).flatMap((note) => note.id ?? []).join(' ');
+  const described = [
+    ...(model.named?.describedBy === undefined ? [] : [model.named.describedBy]),
+    ...(model.notes ?? []).flatMap((note) => note.id ?? []),
+  ].join(' ');
   const name = model.qualifies.replace(/\W/g, '-');
   return html`<fieldset
     class="qualifier"
@@ -163,7 +166,7 @@ export function qualifier(model: QualifierModel): TemplateResult {
     data-field=${model.field ?? nothing}
     data-composed=${model.field === undefined ? nothing : model.kind === 'radio' ? 'chips' : 'layouts'}
     tabindex="-1"
-    aria-describedby=${described || (model.named?.describedBy ?? nothing)}
+    aria-describedby=${described || nothing}
   >
     <legend class=${model.named ? 'visually-hidden' : 'label'}>
       ${model.legend}${model.words ? html`<span class="state-words"> · ${model.words}</span>` : nothing}

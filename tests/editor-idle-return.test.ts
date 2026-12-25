@@ -59,6 +59,8 @@ const lines = (editor: EditorElement) =>
 const stored = (editor: EditorElement) => lastConfig(editor)?.idle_return;
 const conditions = (editor: EditorElement) =>
   root(editor).querySelector<HTMLElement & { conditions: unknown }>(EDITOR);
+const setConfig = (editor: EditorElement, idle: unknown) =>
+  (editor as unknown as { setConfig(config: unknown): void }).setConfig(card(idle));
 const press = async (editor: EditorElement, selector: string) => {
   root(editor).querySelector<HTMLElement>(selector)!.click();
   await editor.updateComplete;
@@ -77,7 +79,7 @@ describe('Return to Start', () => {
     const folded = root(editor).querySelector(`button[data-field="${MINUTES}"]`)!;
     expect(text(folded)).toBe('Return AfterOff');
     expect(text(heading(editor))).toContain(
-      'Appears once Return After is a minute or more: What Returns, On Which Devices.',
+      'Appears once Return After is a whole number of minutes, at least 1: What Returns, On Which Devices.',
     );
     await changeField(editor, MINUTES, 5);
     expect(stored(editor)).toEqual({ minutes: 5 });
@@ -149,6 +151,75 @@ describe('Return to Start', () => {
     expect(lines(editor)).toEqual(['wall (From YAML)', UNPICKED, PHONES]);
   });
 
+  it('keeps an entry it does not know as one of its parts is checked or cleared', async () => {
+    const editor = await on({ minutes: 5, devices: 'all', to: ['today', 'future'] }, PARTS);
+    const to = () => (stored(editor) as { to?: unknown }).to;
+    const check = (part: string) => press(editor, `[data-field="${PARTS}"] [data-value="${part}"]`);
+    expect(text(setting(editor, PARTS))).toContain('future (From YAML)');
+    await check('view');
+    expect(to()).toEqual(['today', 'future', 'view']);
+    await check('calendars');
+    // All three, and still no list the card would read the same without.
+    expect(to()).toEqual(['today', 'future', 'view', 'calendars']);
+    await check('today');
+    expect(to()).toEqual(['future', 'view', 'calendars']);
+  });
+
+  it.each([[[]], [['future']]])('says that nothing goes back for `to: %j`', async (to) => {
+    const editor = await on({ minutes: 5, devices: 'all', to }, PARTS);
+    expect(readIdleReturn({ minutes: 5, devices: 'all', to })).toBe('to');
+    const parts = setting(editor, PARTS)!;
+    expect(text(parts)).toContain('Nothing goes back until you check one.');
+    // No device goes back, so nothing is said of phones.
+    expect(lines(editor)).toEqual([]);
+    await press(editor, `[data-field="${PARTS}"] [data-value="view"]`);
+    expect(text(parts)).not.toContain('Nothing goes back');
+    expect(lines(editor)).toEqual([PHONES]);
+  });
+
+  it('keeps focus and stays open as an answer changes what is drawn', async () => {
+    const editor = await on({ minutes: 5, to: ['today', 'calendars'], devices: 'all' }, PARTS);
+    const input = (id: FieldId, value: string) =>
+      root(editor).querySelector<HTMLInputElement>(`[data-field="${id}"] [data-value="${value}"]`);
+    // The line goes, since it says what the card does without one; the setting stays.
+    const view = input(PARTS, 'view')!;
+    view.click();
+    await editor.updateComplete;
+    expect(stored(editor)).toEqual({ minutes: 5, devices: 'all' });
+    expect(input(PARTS, 'view')).toBe(view);
+    const some = input(DEVICES, 'some')!;
+    some.click();
+    await editor.updateComplete;
+    expect(root(editor).querySelector('[data-focus="idle-return-devices"]')).not.toBeNull();
+    expect(input(DEVICES, 'some')).toBe(some);
+  });
+
+  it('describes the answers by what they mean now', async () => {
+    const editor = await on({ minutes: 5 }, DEVICES);
+    const described = () =>
+      root(editor)
+        .querySelector(`fieldset[data-field="${DEVICES}"]`)!
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => text(root(editor).getElementById(id)));
+    expect(described().slice(-2)).toEqual([UNPICKED, PHONES]);
+    await changeField(editor, DEVICES, 'all');
+    expect(described().slice(-1)).toEqual([PHONES]);
+    expect(described()).not.toContain(UNPICKED);
+  });
+
+  it('reads `devices: some` as the YAML it is, not as Only Some', async () => {
+    const editor = await on({ minutes: 5, devices: 'some' }, DEVICES);
+    expect(readIdleReturn({ minutes: 5, devices: 'some' })).toBe('devices');
+    expect(valueOf(editor, DEVICES)).toBeUndefined();
+    expect(lines(editor)).toEqual(['some (From YAML)', UNPICKED, PHONES]);
+    const audit = await mountEditor(card({ minutes: 5, devices: 'some' }));
+    await press(audit, '[data-focus="more:audit"]');
+    expect(text(root(audit).querySelector('[data-audit="idle_return.devices"]'))).toContain(
+      'some (From YAML)',
+    );
+  });
+
   it('is on a card with lists alone too', async () => {
     const editor = await mountEditor({
       ...card({ minutes: 5 }),
@@ -176,6 +247,59 @@ describe('Only Some', () => {
     await type(USER);
     expect(stored(editor)).toEqual({ minutes: 5, devices: [USER] });
     expect(typeof readIdleReturn(stored(editor))).toBe('object');
+  });
+
+  it('says so where its conditions leave no device out, phones included', async () => {
+    const all =
+      'These conditions leave no device out, so every device goes back to the start, phones included.';
+    const off = { ...USER, enabled: false };
+    for (const devices of [
+      [off],
+      { condition: 'and', conditions: [] },
+      [{ condition: 'or', conditions: [USER, { condition: 'and' }] }],
+      [{ condition: 'not', conditions: [{ condition: 'not', conditions: [off] }] }],
+    ]) {
+      const editor = await on({ minutes: 5, devices }, DEVICES);
+      expect([valueOf(editor, DEVICES), lines(editor)], JSON.stringify(devices)).toEqual([
+        'some',
+        [all],
+      ]);
+    }
+    // One that restricts, and one only Home Assistant can judge. A YAML box marks neither.
+    for (const devices of [
+      [off, WIDE],
+      [{ condition: 'or', conditions: [] }],
+      [{ condition: 'and', enabled: '{{ false }}' }],
+    ]) {
+      const editor = await on({ minutes: 5, devices }, DEVICES);
+      expect(lines(editor), JSON.stringify(devices)).toEqual([]);
+    }
+  });
+
+  it('hears nothing from a YAML box drawn before another choice', async () => {
+    const editor = await on({ minutes: 5 }, DEVICES);
+    await changeField(editor, DEVICES, 'some');
+    const box = root(editor).querySelector('[data-focus="idle-return-devices"] ha-form')!;
+    const type = () =>
+      box.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { devices: USER } } }));
+    await changeField(editor, DEVICES, 'all');
+    type();
+    expect(stored(editor)).toEqual({ minutes: 5, devices: 'all' });
+    // Back to neither, which holds as little as Only Some did when the box was drawn.
+    await press(editor, '[data-focus="undo"]');
+    await changeField(editor, DEVICES, 'all');
+    await press(editor, `[data-focus="reset:${DEVICES}"]`);
+    type();
+    expect(stored(editor)).toEqual({ minutes: 5 });
+
+    // The same box, with other conditions on their way to it.
+    const other = await on({ minutes: 5, devices: [WIDE] }, DEVICES);
+    const shown = root(other).querySelector('[data-focus="idle-return-devices"] ha-form')!;
+    setConfig(other, { minutes: 5, devices: [{ condition: 'user', users: ['b2d4'] }] });
+    shown.dispatchEvent(
+      new CustomEvent('value-changed', { detail: { value: { devices: [USER] } } }),
+    );
+    expect(stored(other)).toBeUndefined();
   });
 
   it('hands Home Assistant’s editor the conditions, and stays picked as the last one goes', async () => {
@@ -218,6 +342,110 @@ describe('Only Some', () => {
     await press(editor, `[data-focus="reset:${DEVICES}"]`);
     expect(stored(editor)).toEqual({ minutes: 5 });
     expect([valueOf(editor, DEVICES), lines(editor)]).toEqual([undefined, [UNPICKED, PHONES]]);
+  });
+
+  it('brings back no conditions a reset or a newer list has replaced', async () => {
+    const editor = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    await changeField(editor, DEVICES, 'all');
+    await press(editor, '[data-focus="undo"]');
+    const send = async (value: unknown) => {
+      conditions(editor)!.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+      await editor.updateComplete;
+    };
+    await send([WIDE]);
+    await press(editor, `[data-focus="reset:${DEVICES}"]`);
+    await changeField(editor, DEVICES, 'some');
+    expect([stored(editor), conditions(editor)!.conditions]).toEqual([{ minutes: 5 }, []]);
+
+    const reset = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    await changeField(reset, DEVICES, 'all');
+    await press(reset, `[data-focus="reset:${DEVICES}"]`);
+    await changeField(reset, DEVICES, 'some');
+    expect([stored(reset), conditions(reset)!.conditions]).toEqual([{ minutes: 5 }, []]);
+  });
+
+  it('takes the answer back with the step that made it', async () => {
+    const editor = await on({ minutes: 5 }, DEVICES);
+    await changeField(editor, DEVICES, 'all');
+    await changeField(editor, MINUTES, 6);
+    await changeField(editor, DEVICES, 'some');
+    expect(valueOf(editor, DEVICES)).toBe('some');
+    await press(editor, '[data-focus="undo"]');
+    expect(valueOf(editor, DEVICES)).toBe('all');
+    await press(editor, '[data-focus="redo"]');
+    expect(valueOf(editor, DEVICES)).toBe('some');
+    for (let n = 0; n < 3; n++) await press(editor, '[data-focus="undo"]');
+    expect([stored(editor), valueOf(editor, DEVICES)]).toEqual([{ minutes: 5 }, undefined]);
+
+    // Back at Every Device, the conditions it replaced are there to bring back again.
+    const again = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    await changeField(again, DEVICES, 'all');
+    await changeField(again, DEVICES, 'some');
+    await press(again, '[data-focus="undo"]');
+    await changeField(again, DEVICES, 'some');
+    expect(stored(again)).toEqual({ minutes: 5, devices: [USER] });
+
+    // The last condition cleared, taken back, then reset: neither answer.
+    const cleared = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    conditions(cleared)!.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [] } }));
+    await cleared.updateComplete;
+    await press(cleared, '[data-focus="undo"]');
+    await press(cleared, `[data-focus="reset:${DEVICES}"]`);
+    expect([stored(cleared), valueOf(cleared, DEVICES)]).toEqual([{ minutes: 5 }, undefined]);
+  });
+
+  it('hears nothing from an editor drawn before a later choice, a reset or an outside change', async () => {
+    const late = (element: Element) =>
+      element.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [WIDE] } }));
+    const editor = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    const old = conditions(editor)!;
+    await changeField(editor, DEVICES, 'all');
+    late(old);
+    expect(stored(editor)).toEqual({ minutes: 5, devices: 'all' });
+    await press(editor, `[data-focus="reset:${DEVICES}"]`);
+    late(old);
+    expect(stored(editor)).toEqual({ minutes: 5 });
+
+    const outside = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    const before = conditions(outside)!;
+    setConfig(outside, { minutes: 9, devices: 'all' });
+    late(before);
+    await outside.updateComplete;
+    expect(stored(outside)).toBeUndefined();
+
+    // The same editor, with other conditions on their way to it.
+    const other = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    const shown = conditions(other)!;
+    setConfig(other, { minutes: 5, devices: [{ condition: 'user', users: ['b2d4'] }] });
+    late(shown);
+    expect(stored(other)).toBeUndefined();
+
+    // Two changes in a row before the editor is drawn again are both its own.
+    const quick = await on({ minutes: 5, devices: [USER] }, DEVICES);
+    const live = conditions(quick)!;
+    late(live);
+    live.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [WIDE, USER] } }));
+    expect(stored(quick)).toEqual({ minutes: 5, devices: [WIDE, USER] });
+  });
+
+  it('offers Return After, not Change Here, in Stored Settings while there are no minutes', async () => {
+    const editor = await mountEditor(card({ devices: 'all', to: ['today'] }));
+    await press(editor, '[data-focus="more:audit"]');
+    for (const path of ['idle_return.devices', 'idle_return.to']) {
+      const row = () => root(editor).querySelector<HTMLElement>(`[data-audit="${path}"]`)!;
+      expect(text(row())).toContain('Not in Use until Return After is a whole number of minutes');
+      await press(editor, `[data-focus="${CSS.escape(`more:audit:${path}`)}"]`);
+      const names = [...row().querySelectorAll('button')].slice(1).map(text);
+      expect(names, path).toEqual(['Go to Return After', 'Reset']);
+    }
+    const go = [...root(editor).querySelectorAll<HTMLElement>('[data-audit] button')].find(
+      (button) => text(button) === 'Go to Return After',
+    )!;
+    go.click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    expect(setting(editor, MINUTES)).not.toBeNull();
+    expect(lastConfig(editor)).toBeUndefined();
   });
 
   it('is counted in Stored Settings', async () => {

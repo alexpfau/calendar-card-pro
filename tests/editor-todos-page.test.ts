@@ -1095,7 +1095,7 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     await goPage(editor, 'taps_refresh');
     expect(gateLines(editor)).toEqual([
       'Appears once the card has a calendar: Day Tap Action, Event Tap Action, Event Hold Action, Open Links in Events, Allow Editing Events, Allow Deleting Events.',
-      'Appears once Return After is a minute or more: What Returns, On Which Devices.',
+      'Appears once Return After is a whole number of minutes, at least 1: What Returns, On Which Devices.',
       'Appears once the card has a calendar: Refresh.',
     ]);
     // How the card answers the pointer stays, its to-dos answering it too, and so does Minute Steps:

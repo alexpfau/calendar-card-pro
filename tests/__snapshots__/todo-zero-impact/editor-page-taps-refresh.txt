@@ -771,17 +771,17 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-actions_idle_return_minutes" hidden="">
                 #comment "?lit$#$"
-                #text "How long nobody touches the card before it goes back to how you set it up. A reload starts it over too."
+                #text "How long nobody touches the card before it goes back to how you set it up, in whole minutes. A reload starts it over too."
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting-gated" tabindex="-1" role="group" data-field="actions:idle_return.to" aria-label="Appears once Return After is a minute or more: What Returns, On Which Devices.">
+            <div class="setting-gated" tabindex="-1" role="group" data-field="actions:idle_return.to" aria-label="Appears once Return After is a whole number of minutes, at least 1: What Returns, On Which Devices.">
               #text "\n    "
               #comment "?lit$#$"
               #text "\n    "
               <span class="setting-gated-when">
                 #comment "?lit$#$"
-                #text "Appears once Return After is a minute or more: What Returns, On Which Devices."
+                #text "Appears once Return After is a whole number of minutes, at least 1: What Returns, On Which Devices."
               #text "\n  "
             #comment ""
             #text " "

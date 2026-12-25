@@ -146,7 +146,7 @@ describe('the gate lines’ clauses', () => {
       'gate.when.no_event_actions': 'both event actions are set to Nothing',
       'gate.when.on': '{label} is on',
       'gate.when.pressed': '{part} is pressed',
-      'gate.when.return_after': 'Return After is a minute or more',
+      'gate.when.return_after': 'Return After is a whole number of minutes, at least 1',
       'gate.when.weather_entity': 'a Weather Entity is chosen',
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',

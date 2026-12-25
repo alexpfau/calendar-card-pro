@@ -799,7 +799,11 @@ function composedForm(editor: EditorElement, control: Element): FormElement {
         const { data, field } = composedFieldOf(editor, control);
         const name = field.node.name;
         if (kind === 'chips') {
-          const checked = control.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+          // Read off each radio: happy-dom keeps what a `:checked` query found once, whatever is
+          // checked since.
+          const checked = [
+            ...control.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+          ].find((radio) => radio.checked);
           return withValue({}, field.dataPath, name, checked?.value);
         }
         if (kind === 'layouts') {
