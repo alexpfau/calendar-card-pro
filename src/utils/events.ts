@@ -1550,7 +1550,7 @@ function allDayExpiryInstant(endDate: Date, configured: unknown): Date {
  * @param entityConfig The calendar's own settings, where it has any
  * @returns The days that calendar's events may land on, or `undefined` for every day
  */
-function resolveDaysOfWeek(
+export function resolveDaysOfWeek(
   entityConfig: Types.EntityConfig | undefined,
 ): Types.DaysOfWeekFilter | undefined {
   const configured = entityConfig?.days_of_week;
@@ -1571,7 +1571,7 @@ function resolveDaysOfWeek(
  * @param hass Home Assistant, whose country and language decide which days are the weekend
  * @returns True when the row may stay
  */
-function dayPassesWeekFilter(
+export function dayPassesWeekFilter(
   displayDate: Date,
   filter: Types.DaysOfWeekFilter,
   hass?: FormatUtils.WeekendSource | null,

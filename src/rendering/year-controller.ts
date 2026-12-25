@@ -231,9 +231,9 @@ export class YearController {
   /**
    * A day opens over the year.
    *
-   * @param from - What was pressed in it
+   * @param from - What was pressed in it, or undefined where the day opens from elsewhere
    */
-  yearOpensDay(from: HTMLElement): void {
+  yearOpensDay(from: HTMLElement | undefined): void {
     this._view?.opensDay(from);
   }
 
