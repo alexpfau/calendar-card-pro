@@ -792,28 +792,55 @@ describe('the first save in v8, before this device came back', () => {
     }
   });
 
-  it('keeps the note of a dashboard not opened yet, and none once v7’s choices are all found', async () => {
-    const [kitchen, hall] = [V7, { ...V7, title: 'Kitchen', days_to_show: 9 }];
-    storeBeforeV8(kitchen, CHOICE);
-    storeBeforeV8(hall, { view: 'grid', hidden: [] });
-    note([kitchen], 'kitchen');
-    const { dashboards } = JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!);
-    note([hall], 'hall');
-    const both = JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!);
-    both.dashboards.push(...dashboards);
-    localStorage.setItem(DASHBOARD_NOTE_KEY, JSON.stringify(both));
+  it('tells apart by an id alone what the note says the same of', () => {
+    // It leaves out where a tap leads.
+    const other = { ...V7, tap_action: { action: 'url', url_path: '/b' } };
+    storeBeforeV8(V7, CHOICE);
+    note([other, V7]);
+    const cards = open([
+      { ...other, card_id: 'a1' },
+      { ...V7, card_id: 'b2' },
+    ]);
+    expect(cards.map(shows)).toEqual([
+      ['list', []],
+      ['month', [BEN]],
+    ]);
+  });
+
+  describe('keeps the rest of the note', () => {
+    const KITCHEN = { ...V7, title: 'Kitchen', days_to_show: 9 };
     const noted = () =>
       JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY) ?? '{"dashboards":[]}').dashboards.map(
         ([path]: [string]) => path,
       );
-    expect(noted()).toEqual(['hall', 'kitchen']);
-    const edited = { ...migrate(kitchen), title: 'Den' };
-    expect(shows(open([edited], { path: 'kitchen' })[0])).toEqual(['month', [BEN]]);
-    await settle();
-    expect(noted()).toEqual(['hall']);
-    expect(shows(open([{ ...migrate(hall), title: 'Den' }], { path: 'hall' })[0])[0]).toBe('grid');
-    await settle();
-    expect(noted()).toEqual([]);
+    const openEdited = async (card: Config, path: string) => {
+      const [edited] = open([{ ...migrate(card), title: 'Den' }], { path });
+      const shown = shows(edited);
+      await settle();
+      return shown;
+    };
+    beforeEach(() => {
+      storeBeforeV8(V7, CHOICE);
+      note([KITCHEN], 'kitchen');
+      const { dashboards } = JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!);
+      note([V7], 'hall');
+      const both = JSON.parse(localStorage.getItem(DASHBOARD_NOTE_KEY)!);
+      both.dashboards.push(...dashboards);
+      localStorage.setItem(DASHBOARD_NOTE_KEY, JSON.stringify(both));
+    });
+
+    it('for a dashboard not opened yet', async () => {
+      storeBeforeV8(KITCHEN, { view: 'grid', hidden: [] });
+      expect(await openEdited(V7, 'hall')).toEqual(['month', [BEN]]);
+      expect(noted()).toEqual(['kitchen']);
+      expect(await openEdited(KITCHEN, 'kitchen')).toEqual(['grid', []]);
+      expect(noted()).toEqual([]);
+    });
+
+    it('but not once v7’s choices are all found', async () => {
+      await openEdited(V7, 'hall');
+      expect(noted()).toEqual([]);
+    });
   });
 
   it('leaves no note, and reads none, where nobody ever chose anything', async () => {

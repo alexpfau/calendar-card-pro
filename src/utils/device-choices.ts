@@ -1101,8 +1101,7 @@ const notedOf = (
 
 /**
  * The same from where v7.3 left the dashboard, if it noted it: settled as it was then, with what v7
- * kept for its cards, and then as it is. A card nobody edited since, but for the id it may have
- * taken, stands for itself in both.
+ * kept for its cards, and then as it is. A card nobody edited since stands for itself in both.
  */
 function settleFrom(
   around: DashboardAround,
@@ -1112,7 +1111,7 @@ function settleFrom(
 ): ReturnType<typeof settleOn> {
   const noted = notedOf(around, storage);
   if (!noted) return settleOn(around, upgrade, storage, target);
-  const unedited = new Map(around.cards.map((one) => [configFingerprint(withoutId(one)), one]));
+  const unedited = new Map(around.cards.map((one) => [configFingerprint(one), one]));
   const notes = new Map<Raw, NotedCard>();
   const cards = noted.map((note) => {
     const same = unedited.get(note.key) ?? (note.was && unedited.get(note.was[0]));
