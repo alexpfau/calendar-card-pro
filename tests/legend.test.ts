@@ -492,8 +492,9 @@ function stubLayout(): void {
     if (classes.contains('toolbar-heading')) return box(0, rowEnd);
     if (classes.contains('toolbar-month')) return box(monthStart, monthStart + layout.probe);
     if (classes.contains('toolbar-month-probe')) {
-      // The month in full, then short, then short without its year.
-      const form = [...this.parentElement!.children].indexOf(this);
+      // The date in full, then short, then short without its year, which a day's name has none of.
+      const forms = [...this.parentElement!.children].map((probe) => probe.textContent);
+      const form = forms.indexOf(this.textContent);
       return box(monthStart, monthStart + layout.probe * (1 - form / 4));
     }
     if (classes.contains('date-navigation')) return box(arrowsStart, arrowsStart + arrows);
