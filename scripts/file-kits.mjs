@@ -49,7 +49,7 @@ export const DIALOGS = {
 export const YEAR = {
   file: 'year.js',
   name: 'YEAR',
-  modules: ['src/year/index.ts', 'src/year/months.ts'],
+  modules: ['src/year/index.ts', 'src/year/events.ts', 'src/year/months.ts', 'src/year/plan.ts'],
   inBoth: [],
   kit: 'src/utils/year-loader.ts',
   opens: '`loadYear`',

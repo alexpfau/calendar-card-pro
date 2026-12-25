@@ -2229,9 +2229,7 @@ function main() {
 
     if (variant && (file === variant.dialogs || file === variant.year)) {
       checkHandedFile(file, code, ast);
-      // Year has no class yet, so nothing in it could be renamed.
-      if (variant.label === 'production' && file === variant.dialogs)
-        renamedLines.push(checkRenamedMembers(file, ast));
+      if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast));
       continue;
     }
 
