@@ -89,6 +89,7 @@
   "hideAll": "Skjul alle",
   "filterScope": "Skjuler kalendrar i alle layoutar på denne eininga.",
   "filterScopeLists": "Skjuler kalendrar og gjeremålslister i alle layoutar på denne eininga.",
+  "filterScopeFullSize": "Berre i dette vindauget. Når full storleik blir lukka, blir desse vala forkasta.",
   "calendarsHidden": "Alle kalendrar er skjulte av filteret.",
   "filterProfiles": "Profilar",
   "filterSources": "{name}: kalendrar og lister",
@@ -116,7 +117,6 @@
   "datePickerNext": "Neste",
   "datePickerCancel": "Avbryt",
   "tapDate": "Trykk på ein dato for å sjå hendingane",
-  "nextDay": "Neste: {day}",
   "backToMonth": "Tilbake til kalenderen",
   "dayList": "Dagar",
   "endedCount": "av dei avslutta: {count}",
@@ -130,5 +130,7 @@
   "freeUntil": "ledig til {time}",
   "freeToday": "ledig i dag",
   "moreNow": "+{count} no",
-  "calendarUnavailable": "utilgjengeleg: {name}"
+  "calendarUnavailable": "utilgjengeleg: {name}",
+  "laneUnavailable": "Utilgjengeleg",
+  "laneUnavailableSpoken": "kalenderen er utilgjengeleg"
 }

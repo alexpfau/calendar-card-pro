@@ -102,6 +102,7 @@
   "hideAll": "隱藏全部",
   "filterScope": "在此裝置的所有版面配置中隱藏日曆。",
   "filterScopeLists": "在此裝置的所有版面配置中隱藏日曆和待辦事項列表。",
+  "filterScopeFullSize": "僅在此視窗中有效。關閉放大檢視後，這些選擇將會捨棄。",
   "calendarsHidden": "所有日曆都已被篩選器隱藏。",
   "filterProfiles": "個人檔案",
   "filterSources": "{name}：日曆和清單",
@@ -129,7 +130,6 @@
   "datePickerNext": "下一個",
   "datePickerCancel": "取消",
   "tapDate": "點一下日期即可查看活動",
-  "nextDay": "下一天：{day}",
   "backToMonth": "返回行事曆",
   "dayList": "日期",
   "endedCount": "其中{count}個已結束",
@@ -143,5 +143,7 @@
   "freeUntil": "空閒至 {time}",
   "freeToday": "今天空閒",
   "moreNow": "現在還有 {count} 項",
-  "calendarUnavailable": "{name} 無法使用"
+  "calendarUnavailable": "{name} 無法使用",
+  "laneUnavailable": "無法使用",
+  "laneUnavailableSpoken": "日曆無法使用"
 }

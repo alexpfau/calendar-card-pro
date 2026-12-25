@@ -685,6 +685,7 @@ export class PagesController {
     const from = this.pageRange(this.pageRequested);
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
       const month = this._month.namedMonth ?? Paging.majorityMonth(from);
+      this._month.leaveReading();
       this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
       return;
     }
@@ -845,7 +846,7 @@ export class PagesController {
     // Home after a write while away is due (`EventUtils.expireStoredCalendars`), and so asked again.
     if (page === null) this._host.setHomeStale(false);
     this._host.updateEvents('page');
-    this._leaveUnsaid();
+    this.leaveUnsaid();
     return this.pageShown === page;
   }
 
@@ -858,12 +859,13 @@ export class PagesController {
   }
 
   /**
-   * Leaves the dates of the page just taken over unsaid, and has them heard again from a draw of its
+   * Leaves the dates a reader scrolled to unsaid as they are drawn, and has them heard again from a draw of its
    * own on, well before anyone turns the page: a reader of the screen may miss a text that changes as
    * it starts to be heard.
    */
-  private _leaveUnsaid(): void {
+  leaveUnsaid(): void {
     const unsaid = (this._unsaid = {});
+    this._host.requestUpdate();
     void this._host
       .cardDrawn()
       .catch(() => undefined)
@@ -977,13 +979,7 @@ export class PagesController {
   dateInView(now: Date = new Date()): Date | null {
     const page = this.pageRequested;
     if (this._host.effectiveView() === 'month') {
-      const selected = MonthDay.selectionOnPage(
-        this._month.monthSelection,
-        page,
-        this._month.monthRowsStart(page, now),
-        now,
-        this._month.monthPageDays,
-      );
+      const selected = this._month.selectedDayOn(page, now);
       if (selected !== null) return selected;
       return page === null ? null : this._month.monthOwnDay(page, now);
     }

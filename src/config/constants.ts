@@ -242,6 +242,9 @@ export const TIMING = {
    */
   HOME_CONFIRMATION: 1000,
 
+  /** How long after its last scroll the list beside a month counts as at rest. */
+  READING_SETTLED: 200,
+
   /** How long the heading's month slides in once a reader moved into another month. */
   MONTH_SLIDE: 200,
 
