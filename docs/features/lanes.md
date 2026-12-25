@@ -307,8 +307,9 @@ time_grid:
   or 1,223px for a card that opens at that width.
 - A `min_lane_width` at the top level sets list view's; grid view keeps its own 40px unless
   `time_grid:` sets another.
-- The calendar filter never changes this: hiding a lane leaves the card's width as it was, and
-  the other lanes widen into its room.
+- In grid view, hiding someone with the calendar filter leaves fewer lanes, so more of the card's
+  days fit and come back, once the filter's menu closes. In list and column view the filter never
+  changes this: the other lanes widen into the hidden one's room.
 
 ::: details Edge Cases
 

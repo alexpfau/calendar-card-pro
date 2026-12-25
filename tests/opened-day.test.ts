@@ -632,7 +632,7 @@ describe('what an opened day shows', () => {
   it('keeps its date row, with the way back over it, on a card without a heading', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false }, ...OPENS });
     await card.pressDate(19);
-    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('List');
+    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('Agenda');
     expect(card.root.querySelector('.grid-day-header .day')!.textContent!.trim()).toBe('19');
     expect(card.focused()).toMatch(/day-way-back/);
   });

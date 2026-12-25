@@ -4132,12 +4132,16 @@ describe('the toolbar layout', () => {
     expect(declared('.view-switcher-segment', 'padding')).toBe(
       `0 ${Constants.UI.TOOLBAR_SWITCHER_SEGMENT_PADDING}px`,
     );
-    // All four views need what List, Columns and Grid needed before Month, 248px, and Month's
-    // segment as the stylesheet draws it, so leaving Month out gives back exactly the 248px.
+    // The row's inset and the gap either side of the switcher, its track's own padding, each word
+    // and its segment's padding, and 3px to spare.
+    const words = Object.values(Constants.UI.TOOLBAR_SWITCHER_WORD_WIDTH);
     expect(Constants.UI.TOOLBAR_SWITCHER_LABEL_MIN_WIDTH).toBe(
-      248 +
-        Constants.UI.TOOLBAR_SWITCHER_WORD_WIDTH.month +
-        2 * Constants.UI.TOOLBAR_SWITCHER_SEGMENT_PADDING,
+      Constants.UI.TOOLBAR_ROW_INSET.month +
+        2 * Constants.UI.TOOLBAR_COMMAND_GAP +
+        2 * parseFloat(declared('.view-switcher', 'padding')!) +
+        words.reduce((sum, word) => sum + word, 0) +
+        words.length * 2 * Constants.UI.TOOLBAR_SWITCHER_SEGMENT_PADDING +
+        3,
     );
     for (const gap of [
       declared('.card-toolbar.toolbar-actions', 'gap'),
@@ -4305,7 +4309,9 @@ describe('the toolbar layout', () => {
       const enlarged = RULES.flatMap((rule) => rule.selectors).filter((s) => s.includes(L));
       expect(
         enlarged.every((s) =>
-          /\.(date-navigation|legend-chip|toolbar-legend|toolbar-heading-end)/.test(s),
+          /\.(date-navigation|mode-control|mode-button|legend-chip|toolbar-legend|toolbar-heading-end)/.test(
+            s,
+          ),
         ),
       ).toBe(true);
     });

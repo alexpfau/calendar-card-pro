@@ -50,7 +50,13 @@ import * as Constants from '../config/constants';
 import { DAY_AXIS_EVENT_SIZE, dayRowsClasses, eventSizeLength } from '../config/day-line';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { intlCache, intlLocales, intlSpeaks, utcCalendarDay } from '../translations/intl-locales';
+import {
+  intlCache,
+  intlLocales,
+  intlSpeaks,
+  pluralCategory,
+  utcCalendarDay,
+} from '../translations/intl-locales';
 import { languageDirection } from '../translations/language-codes';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
@@ -489,7 +495,6 @@ const firstOfMonthFormats = intlCache<string, Intl.DateTimeFormat | null>();
 const fullDateFormats = intlCache<string, Intl.DateTimeFormat>();
 const shorterTitleFormats = intlCache<string, ReadonlyArray<Intl.DateTimeFormat>>();
 const backTitleFormats = intlCache<string, Intl.DateTimeFormat>();
-const pluralRules = intlCache<string, Intl.PluralRules | null>();
 const weekdayFormats = intlCache<string, Intl.DateTimeFormat | null>();
 
 /**
@@ -581,18 +586,7 @@ function firstOfMonthParts(
 export function eventCountText(count: number, language: string): string {
   const translations = Localize.getTranslations(language);
   if (count === 0) return translations.noEvents;
-  let rules = pluralRules.get(language);
-  if (rules === undefined) {
-    try {
-      rules = intlSpeaks(Intl.PluralRules, language)
-        ? new Intl.PluralRules(intlLocales(language))
-        : null;
-    } catch {
-      rules = null;
-    }
-    pluralRules.set(language, rules);
-  }
-  const one = rules ? rules.select(count) === 'one' : count === 1;
+  const one = pluralCategory(count, language) === 'one';
   return (one ? translations.eventCountOne : translations.eventCount).replace('{count}', () =>
     String(count),
   );

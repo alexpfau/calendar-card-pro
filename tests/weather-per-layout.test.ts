@@ -496,13 +496,13 @@ describe('forecast subscriptions follow the views the card can show', () => {
     const opened = conn.subs.length;
 
     for (const view of ['grid', 'month', 'column', 'list'] as const) {
-      card._chooseView(view);
+      card._switcher.chooseLayout(view);
       await card.updateComplete;
       await flush();
       expect(card.effectiveView, view).toBe(view);
     }
     // Columns, then too narrow for one of them: List stands in, and comes back out.
-    card._chooseView('column');
+    card._switcher.chooseLayout('column');
     await card.updateComplete;
     await resize(card, 150);
     expect(card.effectiveView).toBe('list');

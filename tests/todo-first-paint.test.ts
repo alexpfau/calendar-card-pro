@@ -94,6 +94,12 @@ function shows(card: Card) {
   };
 }
 
+/** Lays a card out before its first draw, as Home Assistant does; happy-dom gives nothing a box. */
+function layOut(card: Card): void {
+  card.style.width = '1200px';
+  card.getBoundingClientRect = () => new DOMRect(0, 0, 1200, 0);
+}
+
 /** A card that records what it shows after each of its updates. */
 function recorded(
   at: ReturnType<typeof home>,
@@ -108,8 +114,7 @@ function recorded(
   };
   card.setConfig(CARD);
   if (withHass) card.hass = at.hass;
-  // Laid out before its first draw, as Home Assistant lays a card out.
-  card.style.width = '1200px';
+  layOut(card);
   return { card, frames };
 }
 
@@ -187,7 +192,7 @@ it.each([true, false])(
     const card = document.createElement('calendar-card-pro-dev') as Card;
     card.setConfig(only ? { ...CARD, entities: [] } : CARD);
     card.hass = at.hass;
-    card.style.width = '1200px';
+    layOut(card);
     document.body.appendChild(card);
     await settle([]);
     await vi.advanceTimersByTimeAsync(9_999);

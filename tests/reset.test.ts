@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { choiceKey } from './helpers/device-choice';
+import { LIST_ALONE, pickView } from './helpers/pick-view';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
@@ -266,16 +267,7 @@ async function pressNext(card: CardUnderTest): Promise<void> {
 }
 
 async function pressView(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
-  // Whichever form the switcher draws: a card not measured draws it collapsed, a menu of views.
-  const segment = root(card).querySelector<HTMLButtonElement>(
-    `.view-switcher-segment[data-view="${view}"]`,
-  );
-  if (segment) {
-    segment.click();
-  } else {
-    root(card).querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
-    root(card).querySelector<HTMLButtonElement>(`.layout-menu-row[data-view="${view}"]`)!.click();
-  }
+  await pickView(card, view);
   await settle(card);
 }
 
@@ -356,7 +348,7 @@ describe('the reset button', () => {
   });
 
   it('is drawn only on a card with something it could undo', async () => {
-    const nothingToUndo = await mount({ toolbar: COMMANDS_ONLY });
+    const nothingToUndo = await mount({ toolbar: COMMANDS_ONLY, ...LIST_ALONE });
     expect(resetButton(nothingToUndo)).toBeNull();
     expect(root(nothingToUndo).querySelector('.refresh-button')).not.toBeNull();
 
@@ -364,12 +356,14 @@ describe('the reset button', () => {
       ['navigation', { ...COMMANDS_ONLY, navigation: true }, {}],
       ['the view switcher', { ...COMMANDS_ONLY, view_switcher: true }, {}],
       ['the legend', { ...COMMANDS_ONLY, legend: 'menu' }, {}],
+      ['the mode menu', COMMANDS_ONLY, { agenda: { modes: ['list', 'day_cards'] } } as never],
+      ['the lanes of an opened day', COMMANDS_ONLY, { time_grid: {} }],
       ['an expand tap', COMMANDS_ONLY, { tap_action: { action: 'expand' } }],
       ['an expand hold', COMMANDS_ONLY, { hold_action: { action: 'expand' } }],
     ];
     for (const [name, toolbar, extra] of reasons) {
       document.body.innerHTML = '';
-      const card = await mount({ toolbar, ...extra });
+      const card = await mount({ toolbar, ...LIST_ALONE, ...extra });
       expect(resetButton(card), name).not.toBeNull();
     }
 
@@ -381,14 +375,14 @@ describe('the reset button', () => {
   it('is drawn for the legend in either form, without navigation or the switcher', async () => {
     for (const legend of ['menu', 'chips'] as const) {
       document.body.innerHTML = '';
-      const card = await mount({ toolbar: { ...COMMANDS_ONLY, legend } });
+      const card = await mount({ toolbar: { ...COMMANDS_ONLY, legend }, ...LIST_ALONE });
       expect(resetButton(card), legend).not.toBeNull();
       expect(root(card).querySelector('.date-navigation'), legend).toBeNull();
       expect(root(card).querySelector('.view-switcher'), legend).toBeNull();
     }
 
     document.body.innerHTML = '';
-    const noLegend = await mount({ toolbar: COMMANDS_ONLY });
+    const noLegend = await mount({ toolbar: COMMANDS_ONLY, ...LIST_ALONE });
     expect(resetButton(noLegend)).toBeNull();
   });
 
@@ -396,6 +390,7 @@ describe('the reset button', () => {
     // Every calendar left out of the filter leaves the legend nothing to hide, so the card has
     // nothing for a reset to undo, exactly as with `legend: false` above.
     const allOut = await mount({
+      ...LIST_ALONE,
       toolbar: { ...COMMANDS_ONLY, legend: 'chips' },
       entities: [
         { entity: ANNA, show_in_legend: false },

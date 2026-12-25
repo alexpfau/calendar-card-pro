@@ -278,6 +278,12 @@ export const TIMING = {
   WIDTH_SETTLE_DELAY: 100,
 
   /**
+   * How long after the last press on − or + in the mode menu the days asked for are loaded, in
+   * milliseconds, so a few quick presses ask for their last number once.
+   */
+  COUNT_LOAD_DELAY: 250,
+
+  /**
    * How often the grid view repaints its now line, in milliseconds.
    *
    * A minute, because that is the resolution the line is drawn at — anything finer
@@ -353,38 +359,33 @@ export const UI = {
   ARRIVAL_OPACITY: 0.25,
 
   /**
-   * Card width, in CSS pixels, from which the view switcher names its views in words rather than
-   * pictograms, with no command beside it in the action row. "List", "Columns" and "Grid" need a
-   * card of 242px, and the switcher showed them in words from 248px; German needs 274px, Italian
-   * 300px and Lithuanian 330px. Month adds its segment, its word and the segment's padding, 69px
-   * in English (`TOOLBAR_SWITCHER_WORD_WIDTH`, `TOOLBAR_SWITCHER_SEGMENT_PADDING`), so all four
-   * take 248px and that, and need 311px; German 343px, Italian 363px and Lithuanian 401px.
-   * Measured in Roboto at the segment's 14px medium, from the switcher's padding, its segments' and
-   * the row's inset and gaps, which `stylesheet.test.ts` reconciles. Measured in English, so the
-   * switcher shows its words wherever they fit there: a language whose words do not fit draws them
-   * once, finds the row overflowing and keeps the pictograms until the card is wider
-   * (`_syncToolbarLabelFit`), all before anything is painted.
+   * Card width, in CSS pixels, from which the view switcher names its entries in words rather than
+   * pictograms, with no command beside it in the action row: 3px more than "Agenda", "Grid" and
+   * "Month" need in English, from the switcher's padding, its segments' and the row's inset and
+   * gaps, which `stylesheet.test.ts` reconciles. German needs 291px, Italian 306px and Slovak 335px.
+   * Measured in Roboto at the segment's 14px medium, in English, so the switcher shows its words
+   * wherever they fit there: a language whose words do not fit draws them once, finds the row
+   * overflowing and keeps the pictograms until the card is wider (`_syncToolbarLabelFit`), all
+   * before anything is painted.
    */
-  TOOLBAR_SWITCHER_LABEL_MIN_WIDTH: 317,
+  TOOLBAR_SWITCHER_LABEL_MIN_WIDTH: 259,
 
   /**
-   * Each view's word in English, in CSS pixels at the segment's font, rounded up, and the padding
-   * on either side of a segment drawn as words, the stylesheet's. A switcher offering fewer views
+   * Each entry's word in English, in CSS pixels at the segment's font, rounded up, and the padding
+   * on either side of a segment drawn as words, the stylesheet's. A switcher offering fewer entries
    * shows its words from a narrower card by the segments it leaves out
    * (`utils/toolbar-fold.ts` › `switcherLabelWidth`).
    */
-  TOOLBAR_SWITCHER_WORD_WIDTH: { list: 23, column: 56, grid: 26, month: 41 },
+  TOOLBAR_SWITCHER_WORD_WIDTH: { agenda: 49, time_grid: 26, month: 41 },
   TOOLBAR_SWITCHER_SEGMENT_PADDING: 14,
 
   /**
-   * "To-dos" in English at the segment's font, for a card with to-do lists whose switcher offers
-   * them beside the layouts; added to the words' width as a layout's word is
-   * (`utils/toolbar-fold.ts` › `switcherLabelWidth`). Measured in Roboto Medium 14 in Chromium
-   * 151 at 43.32px, rounded up as the layouts' words are; the same measurement gives 23, 56, 26
-   * and 41 for those. German "Aufgaben" measures 60.42px, Italian "Attività" 44.78px and
-   * Lithuanian "Užduotys" 57.72px, which the live fit handles (`_syncToolbarLabelFit`).
+   * "To-do" in English at the segment's font, for a card with to-do lists whose switcher offers it
+   * beside the layouts; added to the words' width as a layout's word is
+   * (`utils/toolbar-fold.ts` › `switcherLabelWidth`). It measures 35.5px, and the longest,
+   * Vietnamese "Việc cần làm", 80.5px, which the live fit handles (`_syncToolbarLabelFit`).
    */
-  TOOLBAR_SWITCHER_TODOS_WORD_WIDTH: 44,
+  TOOLBAR_SWITCHER_TODOS_WORD_WIDTH: 36,
 
   /**
    * The collapsed switcher with the To-dos segment beside its layout pill on one track, at most:
