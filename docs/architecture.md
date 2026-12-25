@@ -621,8 +621,9 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
 ### v8's Configuration
 
 v8.0's YAML takes the card's shape: a block per layout (`agenda`, `time_grid`, `month`, `year`)
-holding a block per mode, and the nearest value written wins. `config/v8/` reads it, and nothing in
-the card calls it yet.
+holding a block per mode, and the nearest value written wins. `setConfig` reads every card through
+`config/v8/`, an older one upgraded in memory, once per configuration; the card never writes one. The
+editor still opens and saves v7's shape.
 
 - **`shape.ts`** tells a v8 card, an older one and one holding lines of both apart, by its keys as
   well as its number. The keys come from `types.ts` › `V8_KEYS`, which `tests/v8-shape.test.ts`
@@ -638,6 +639,8 @@ the card calls it yet.
   `setConfig`'s steps and every renderer stay as they are. `layouts.ts` has the table: a mode names
   the view that draws it, and one without a view is read and kept, and drawn by nothing. A new mode
   fills in its own row, and `tests/v8-runtime.test.ts` holds each row to its types, option by option.
+- **`report.ts`** warns about what a configuration gets wrong, from its lines as written, `overlay`'s
+  among them: what the views read holds neither an unknown name nor the place a value stood in.
 
 `tests/v8-oracle.test.ts` compares the result with v7.3's frozen reader over every card in the
 corpus (`scripts/v7-oracle/README.md`), and `tests/v8-by-hand.test.ts` over cards written the way

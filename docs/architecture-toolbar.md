@@ -147,8 +147,8 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   `view` and answers none where that comes to fewer than two, as one layout draws no switcher. A
   layout left off the list leaves the load too, which is how a card avoids Month's six weeks.
   Neither option ever writes the other: the list never turns the switcher off.
-- **Per configuration.** `utils/view-choice.ts` stores the choice under a fingerprint of the raw
-  configuration, so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
+- **Per configuration.** `utils/view-choice.ts` stores the choice under a fingerprint of the
+  configuration in v8's shape (`choice-carry.ts` › `keyOf`), so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
   never deleted on edit, since no card learns which configuration it replaced.
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
   layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and List

@@ -181,10 +181,11 @@ describe('the card element fills nested blocks on setConfig', () => {
 
   it('keeps the weather defaults a partial block does not mention', () => {
     const config = configure({ entities: ['calendar.a'], weather: { entity: 'weather.home' } });
+    const weather = ViewConfig.resolveViewWeather(config, 'list');
 
-    expect(config.weather?.entity).toBe('weather.home');
-    expect(config.weather?.position).toBe(Config.DEFAULT_CONFIG.weather?.position);
-    expect(config.weather?.event?.icon_size).toBe(Config.DEFAULT_CONFIG.weather?.event?.icon_size);
+    expect(weather?.entity).toBe('weather.home');
+    expect(weather?.position).toBe(Config.DEFAULT_CONFIG.weather?.position);
+    expect(weather?.event?.icon_size).toBe(Config.DEFAULT_CONFIG.weather?.event?.icon_size);
   });
 
   it('still replaces the calendar list rather than merging it', () => {

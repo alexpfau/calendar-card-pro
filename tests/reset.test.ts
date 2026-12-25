@@ -14,13 +14,12 @@ import { mdiCheck, mdiRefresh, mdiUndoVariant } from '@mdi/js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { choiceKey } from './helpers/device-choice';
 import * as Constants from '../src/config/constants';
-import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import {
   VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
   readHiddenCalendars,
   readViewChoice,
   writeHiddenCalendars,
@@ -180,11 +179,9 @@ function configFor(overrides: Partial<Types.Config> = {}): Types.Config {
   return buildConfig({ ...BASE, ...overrides });
 }
 
-/** What the card keys its device's choices by: its configuration's profile shape. */
+/** What the card keys its device's choices by: its configuration in v8's shape. */
 function fingerprintFor(overrides: Partial<Types.Config> = {}): string {
-  return configFingerprint(
-    migrate(configFor(overrides) as unknown as Record<string, unknown>).config,
-  );
+  return choiceKey(configFor(overrides));
 }
 
 /** Let the load, and the renders after it, finish. */

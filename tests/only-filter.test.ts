@@ -10,6 +10,7 @@
 import { render } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { choiceKey } from './helpers/device-choice';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -418,10 +419,7 @@ describe('Only', () => {
           : profile,
       ),
     };
-    writeOnlyChoice(
-      configFingerprint({ type: 'custom:calendar-card-pro', ...config }),
-      'profile:cafe',
-    );
+    writeOnlyChoice(choiceKey({ type: 'custom:calendar-card-pro', ...config }), 'profile:cafe');
     const card = await mount(config, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([card]);

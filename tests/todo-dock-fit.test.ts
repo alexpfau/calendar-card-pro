@@ -13,17 +13,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { choiceKey } from './helpers/device-choice';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
-import { migrate } from '../src/config/migrate';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { HOLD_MS } from '../src/todos/drag';
 import { todoStyles } from '../src/todos/styles';
 import { readSidebarWidth } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
-import { configFingerprint, writeViewChoice } from '../src/utils/view-choice';
+import { writeViewChoice } from '../src/utils/view-choice';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -141,16 +141,15 @@ async function resizeKey(card: Card, key: string, shiftKey = false) {
   await settle([card]);
 }
 
-/** The fingerprint a card keys its device's choices by: its configuration's profile shape's. */
-const cardFingerprint = (config: unknown): string =>
-  configFingerprint(migrate(config as Record<string, unknown>).config);
+/** The fingerprint a card keys its device's choices by: its configuration in v8's shape's. */
+const cardFingerprint = (config: unknown): string => choiceKey(config);
 
 describe('the sidebar width', () => {
   it('does not activate storage or render a divider on a card without lists', async () => {
     const card = await mount({ view: 'list', todos: { sidebar_width: 340 } }, home());
     await widen([card], 1040);
     expect(divider(card)).toBeNull();
-    expect(recorder.storageCalls).not.toContain('getItem calendar_card_pro_sidebar_width');
+    expect(recorder.storageCalls).not.toContain('getItem calendar_card_pro_sidebar_width_v8');
   });
 
   it('uses the YAML default, previews mouse moves, snaps to the baseline, and resets', async () => {
@@ -291,8 +290,13 @@ describe('the sidebar width', () => {
       history.replaceState(null, '', path);
       await widen([same], 600);
       expect(divider(same)).toBeNull();
+      const calls = recorder.storageCalls.length;
       same.shadowRoot!.querySelector<HTMLElement>('.reset-button')!.click();
       await settle([same]);
+      const writes = recorder.storageCalls
+        .slice(calls)
+        .filter((call) => /^(set|remove)Item calendar_card_pro_sidebar_width/.test(call));
+      expect(writes).toHaveLength(1);
       await widen([same], 1040);
       expect(displayedWidth(same)).toBe('310px');
       expect(readSidebarWidth(JSON.stringify([path, cardFingerprint(config)]))).toBeUndefined();
@@ -1016,7 +1020,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     const layout = { ...plain, todo_lists: [CHORES] };
     // This device picked List; the editor's preview draws the configured Columns.
     writeViewChoice(
-      configFingerprint({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }),
+      choiceKey({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }),
       'list',
     );
     const card = await mount(layout, hass);
@@ -1149,7 +1153,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     const layout = { ...KEEPS_EVERY_DAY, view: 'grid', todo_lists: [CHORES] };
     // This device picked Columns; the preview draws the configured Grid.
     writeViewChoice(
-      configFingerprint({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }),
+      choiceKey({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }),
       'column',
     );
     const card = document.createElement('calendar-card-pro-dev') as Card & {
