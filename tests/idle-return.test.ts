@@ -380,12 +380,29 @@ describe('never under somebody', () => {
       return query === ':focus-visible' ? visible : matches.call(this, query);
     });
     const card = await left(returning({}));
-    focusOn(card, () => document.createElement('button'));
+    const button = focusOn(card, () => document.createElement('button'));
+    touch(button, 'keydown');
     await minutes(60);
     expect(shows(card)).toEqual(AWAY);
     visible = false;
     await minutes(5);
     expect(shows(card)).toEqual(START);
+  });
+
+  it('not for focus Safari shows after a tap, as a script put it there', async () => {
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, query) {
+      return query === ':focus-visible' || matches.call(this, query);
+    });
+    for (const press of ['pointerdown', 'touchstart']) {
+      loadPageAnew();
+      const card = await left(returning({}));
+      touch(card, 'keydown');
+      touch(card, press, { pointerType: 'touch', touches: [] });
+      focusOn(card, () => document.createElement('button'));
+      await minutes(5);
+      expect(shows(card)).toEqual(START);
+    }
   });
 
   it('while the keyboard is in something the card opened, for as long as it is there', async () => {
@@ -402,6 +419,7 @@ describe('never under somebody', () => {
     const close = vi.fn(() => true);
     noteDialog({ element, opener: card, isOpen: () => true, close, holdsInput: () => false });
     button.focus();
+    touch(button, 'keydown');
     await minutes(60);
     expect([shows(card), close.mock.calls.length]).toEqual([AWAY, 0]);
     visible = false;

@@ -144,6 +144,11 @@ export class IdleReturnController {
   /** Whether a mouse button or a pen is held, and whether a finger is. */
   private _pressed = false;
   private _touched = false;
+  /**
+   * Whether somebody last used the page by a key. Safari shows focus wherever a script puts it, as a
+   * dialog does after a tap as well, so what it says of focus is not enough.
+   */
+  private _byKey = false;
   /** The fields of the card somebody typed in. */
   private readonly _typedIn = new Set<HTMLInputElement | HTMLTextAreaElement>();
   /** Whether the card was just loaded with its page, and has not been drawn. */
@@ -333,7 +338,7 @@ export class IdleReturnController {
     const focused = this._focusedIn(above);
     // A field somebody touched and left takes the keyboard's focus for as long as it is there.
     const left = takesWords(focused);
-    if (focused && !left && isFocusVisible(focused)) return 'busy';
+    if (this._byKey && focused && !left && isFocusVisible(focused)) return 'busy';
     if (above.length > 0 || left || this._host.menuStandsOpen()) return 'open';
     return this._host.bodyMoves() ? 'moving' : undefined;
   }
@@ -369,6 +374,9 @@ export class IdleReturnController {
   }
 
   private readonly _onInput = (ev: Event): void => {
+    // Wherever it is: Tab comes into the card from beside it.
+    if (ev.type === 'keydown') this._byKey = true;
+    else if (ev.type === 'pointerdown' || ev.type === 'touchstart') this._byKey = false;
     const ours = this._isOurs(ev);
     const held = this._pressed || this._touched;
     if (ev.type === 'pointerup' || ev.type === 'pointercancel') this._pressed = false;
