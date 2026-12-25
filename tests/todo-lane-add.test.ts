@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { choiceAt, choose } from './helpers/choice';
 import { pressDaySpace } from './helpers/day-space';
+import { CHOICES_KEY } from './helpers/device-choice';
 import { dueRow, dueWords } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -27,7 +28,6 @@ import type * as Types from '../src/config/types';
 import type * as PopoverModel from '../src/interaction/popover-model';
 import { calendarList, laneList } from '../src/todos/add';
 import type { Model } from '../src/todos/model';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -215,7 +215,7 @@ const listOf = (root: ShadowRoot) => {
     : { chosen: text(root.querySelector('.cell.calendar .field-value')), offered: [] };
 };
 
-const stored = () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
+const stored = () => localStorage.getItem(CHOICES_KEY);
 
 describe('a press in a list’s own lane', () => {
   it('opens the add form in To-do mode on the lane’s first list, due on the day pressed', async () => {

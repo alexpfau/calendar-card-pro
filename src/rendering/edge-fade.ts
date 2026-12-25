@@ -38,6 +38,12 @@ const RING = 4;
  */
 const EDGE_TOLERANCE = 1;
 
+/**
+ * Set on a region while something of it has scrolled past its top, for a line under what stands over
+ * it, as the day's name over a narrow month's list.
+ */
+const SCROLLED = 'data-scrolled-under';
+
 /** How long after its last scroll a region's description is written, in milliseconds. */
 const SETTLED = 200;
 
@@ -58,6 +64,11 @@ export interface FadePins {
    * room before what stays there, which what scrolls would otherwise show in.
    */
   readonly cut?: number;
+  /**
+   * How long the fade at its inline start is at most, in a region that rests on whole columns:
+   * the room before the first one in view, which what is scrolled into view keeps, and no more.
+   */
+  readonly lead?: number;
   /**
    * The room what is scrolled into view keeps from the top besides the fade: `top`, unless what
    * scrolls keeps it by a scroll margin of its own.
@@ -124,6 +135,8 @@ interface Measured {
   readonly longX: number;
   /** How far from its inline start nothing is drawn once it has scrolled. */
   readonly cut: number;
+  /** How long a fade is at most at its inline start, or Infinity where nothing says. */
+  readonly lead: number;
   readonly footSays: boolean;
   /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
   readonly barX: number;
@@ -198,6 +211,8 @@ class Region {
   private _scrolled = false;
   private _drawn = '';
   private _padding = '';
+  /** Whether what it holds has scrolled under what is over it ({@link SCROLLED}). */
+  private _under = false;
   /** How long a fade is at most while something focused needs the room (`_onFocus`). */
   private _roomY = Infinity;
   private _roomX = Infinity;
@@ -277,6 +292,7 @@ class Region {
       clearTop: stays.clearTop ?? pin.top,
       before: this._options.before,
       cut: stays.cut ?? 0,
+      lead: stays.lead ?? Infinity,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
@@ -321,12 +337,12 @@ class Region {
     if (m) {
       const y = m.maxY ? Math.min(m.longY, this._roomY) + RING : 0;
       const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
-      const { pin } = m;
+      const { pin, rtl, lead } = m;
       padding = [
         m.maxY ? m.clearTop + (m.before ?? y) : 0,
-        pin.right + x,
+        pin.right + (rtl ? Math.min(x, lead) : x),
         m.maxY ? pin.bottom + y : 0,
-        pin.left + x,
+        pin.left + (rtl ? x : Math.min(x, lead)),
       ]
         .map(px)
         .join(' ');
@@ -448,13 +464,23 @@ class Region {
           side === 'top' || side === 'bottom'
             ? Math.min(m.longY, this._roomY)
             : Math.min(m.longX, this._roomX);
-        const kept = side === 'top' ? (m.before ?? Infinity) : Infinity;
+        const kept =
+          side === 'top'
+            ? (m.before ?? Infinity)
+            : side === (m.rtl ? 'right' : 'left')
+              ? m.lead
+              : Infinity;
         long[side] = Math.min(wait[side], most, kept);
       }
     }
     const waiting = SIDES.filter((side) => wait[side] > EDGE_TOLERANCE);
     this._waiting = waiting.join();
     this._describe(scrolling);
+    const under = waiting.includes('top');
+    if (under !== this._under) {
+      this._under = under;
+      this._element.toggleAttribute(SCROLLED, under);
+    }
 
     const asLine = waiting.length > 0 && drawsLines();
     const drawn = asLine ? `line ${this._waiting}` : SIDES.map((side) => px(long[side])).join();

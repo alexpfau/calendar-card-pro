@@ -335,8 +335,37 @@ const othersIn = ({ items }, names) =>
     }),
   );
 
+/**
+ * What a memory comes to on the card: what the filter hides, whether as chosen or as the card
+ * starts, of what the card holds and where it draws a filter, and To-dos only where it offers it. How a reader stores that
+ * is its own affair, and so is what it keeps of a choice the card has nothing for.
+ */
+function drawnFrom(raw, { kind, start: opens, switcher, sources: { profiles } }) {
+  const offersTodos = kind === 'mixed' && (opens === 'todos' || switcher.includes('todos'));
+  const inFilter = profiles.filter(({ show_in_legend }) => show_in_legend !== false);
+  const held = (of) => ({
+    units: of.map(({ id }) => `profile:${id}`),
+    lists: of.flatMap(({ lists }) => lists),
+  });
+  const start = held(inFilter.filter(({ hidden_by_default }) => hidden_by_default === true));
+  const { legend } = v7.remembers(v7.configure(raw));
+  const all = legend ? Object.values(held(inFilter)).flat() : [];
+  return ({
+    hidden = start.units,
+    todos: { hiddenLists = start.lists, ...todos } = {},
+    ...memory
+  }) => ({
+    ...memory,
+    todos: { ...todos, surface: offersTodos ? todos.surface : undefined },
+    // The card reads the two as one.
+    hidden: all.filter((key) => hidden.includes(key) || hiddenLists.includes(key)),
+  });
+}
+
 /** Every way a candidate's memory of a card differs from v7.3's. */
 function* memoryFaults(candidate, raw, config, was) {
+  const drawn = drawnFrom(raw, was.card);
+  const alike = (a, b) => same(drawn(a), drawn(b));
   const texts = (storage) => canonical(Object.fromEntries(storage.items));
   const all = devices(raw, was);
   for (const [device, storage] of Object.entries(all)) {
@@ -352,7 +381,7 @@ function* memoryFaults(candidate, raw, config, was) {
     });
     const load = (when, card, path) => {
       const [a, b] = [v7.remember(raw, mine, { path }), candidate.remember(card, theirs, { path })];
-      return same(a, b) ? undefined : fault(when, a, b);
+      return alike(a, b) ? undefined : fault(when, a, b);
     };
     const expected = v7.remember(raw, makeStorage(storage.items), { path: HERE });
     const faults = [
@@ -377,7 +406,7 @@ function* memoryFaults(candidate, raw, config, was) {
       const standing = [...once.items].filter(([name]) => !storage.items.has(name));
       const later = makeStorage(new Map([...all[CHOSE_AGAIN].items, ...standing]));
       const kept = candidate.remember(raw, later, { path: HERE });
-      if (!same(expected, kept)) yield fault('a choice stored before', expected, kept);
+      if (!alike(expected, kept)) yield fault('a choice stored before', expected, kept);
     }
     const names = [...storage.items.keys()];
     const others = othersIn(storage, names);
@@ -389,7 +418,7 @@ function* memoryFaults(candidate, raw, config, was) {
     candidate.remember(raw, cut, { path: HERE });
     for (const state of cut.states) {
       const found = candidate.remember(raw, makeStorage(state), { path: HERE });
-      if (same(expected, found)) continue;
+      if (alike(expected, found)) continue;
       yield fault('a load cut short', expected, found);
       break;
     }
@@ -397,14 +426,14 @@ function* memoryFaults(candidate, raw, config, was) {
     const full = makeStorage(storage.items, { full: true });
     candidate.remember(raw, full, { path: HERE });
     const found = candidate.remember(raw, makeStorage(full.items), { path: HERE });
-    if (!same(expected, found)) yield fault('a full storage', expected, found);
+    if (!alike(expected, found)) yield fault('a full storage', expected, found);
 
     // The editor's preview draws the card as written, and moves nothing.
     const preview = makeStorage(storage.items);
-    const drawn = candidate.remember(raw, preview, { path: HERE, preview: true });
+    const shown = candidate.remember(raw, preview, { path: HERE, preview: true });
     if (texts(preview) !== texts(storage))
       yield fault("the editor's preview", 'untouched', 'moved');
-    if (!same(drawn, {})) yield fault('what the preview draws', {}, drawn);
+    if (!same(shown, {})) yield fault('what the preview draws', {}, shown);
 
     if (!candidate.forget) continue;
     // Nothing comes back, and a sidebar on another page keeps its width.
@@ -412,7 +441,7 @@ function* memoryFaults(candidate, raw, config, was) {
     candidate.forget(raw, theirs, { path: HERE });
     for (const path of [HERE, THERE]) {
       const [a, b] = [v7.remember(raw, mine, { path }), candidate.remember(raw, theirs, { path })];
-      if (!same(a, b)) yield fault('after a Reset', a, b);
+      if (!alike(a, b)) yield fault('after a Reset', a, b);
     }
     if (othersIn(theirs, names) !== others) {
       yield fault("another card's choices after a Reset", 'kept', 'changed');

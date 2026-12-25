@@ -90,9 +90,6 @@ function drawn(
     .filter((event) => !event._isEmptyDay);
 }
 
-/** One row for an event over several days, so a row stands for an event. */
-const WHOLE = { split_multiday_events: false };
-
 describe('filter_duplicates: ignore_location', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -155,7 +152,7 @@ describe('filter_duplicates: ignore_location', () => {
       holiday(TICINO, 'Ticino', 'Holidays', '2026-06-18', '2026-06-21'),
     ];
 
-    expect(drawn(pair, DUPLICATES_IGNORE_LOCATION, WHOLE)).toHaveLength(2);
+    expect(drawn(pair, DUPLICATES_IGNORE_LOCATION)).toHaveLength(2);
   });
 
   it('still keeps an all-day pair apart that shares its end but not its start', () => {
@@ -164,7 +161,7 @@ describe('filter_duplicates: ignore_location', () => {
       holiday(TICINO, 'Ticino', 'Holidays', '2026-06-20', '2026-06-21'),
     ];
 
-    expect(drawn(pair, DUPLICATES_IGNORE_LOCATION, WHOLE)).toHaveLength(2);
+    expect(drawn(pair, DUPLICATES_IGNORE_LOCATION)).toHaveLength(2);
   });
 
   it('still keeps a timed pair apart that differs in start or in end', () => {

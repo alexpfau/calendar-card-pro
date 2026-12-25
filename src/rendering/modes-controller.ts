@@ -31,21 +31,19 @@ import {
   NO_PICKS,
   type Picks,
   modeIn,
-  patchPicks,
   picksNothing,
   reachableModes,
-  readPicks,
   shownConfig,
 } from '../config/v8/shown';
 import type { Layout } from '../config/v8/types';
 import * as ViewConfig from '../config/view';
 import { countedText, intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
+import type { ChosenLayouts } from '../utils/device-choices';
 import { isConfigBlock } from '../utils/helpers';
 import { laneUniverse } from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
-import * as ViewChoice from '../utils/view-choice';
 
 /** What the modes ask of the card. */
 export interface ModesHost {
@@ -56,14 +54,14 @@ export interface ModesHost {
   /** Hands the card the configuration it draws. */
   setShownConfig(config: Types.Config): void;
   cardWidthPx(): number | null;
-  /** What this card's choices are kept under, or null where nothing may be kept. */
-  choiceKey(): string | null;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
   /** How many lanes Grid would draw for this viewer, whoever the filter hides. */
   gridLanesToHave(): number;
   isBeingEdited(): boolean;
+  /** Remembers what a press in the menu changed, where the card remembers anything. */
+  keepPicks(was: Picks, picks: Picks): void;
   /** Whether the layout on screen draws lanes now. */
   lanesDrawnIn(view: Types.EffectiveView): boolean;
   measuredWidthPx(): number | null;
@@ -136,25 +134,29 @@ export class ModesController {
   /**
    * Starts from what this device keeps for a configuration, and from the width where it is known.
    *
-   * @param key - What its choices are kept under, or null to read none
+   * @param kept - What it keeps about the layouts, or null where it is not asked
    * @param cardPx - The card's width, or null before it is measured
    * @returns The layout the device picked, where the card still offers it; it wins over a narrow
    *   start
    */
-  startFromDevice(key: string | null, cardPx: number | null): Types.EffectiveView | undefined {
+  startFromDevice(
+    kept: ChosenLayouts | null,
+    cardPx: number | null,
+  ): Types.EffectiveView | undefined {
     this._start = 'open';
-    const stored = key === null ? undefined : ViewChoice.readViewChoice(key);
-    const offered = stored !== undefined && this.offersView(stored) ? stored : undefined;
-    this._picks = NO_PICKS;
-    // Without the button nothing here could undo a mode: a layout picked opens in the author's.
-    const picks = this.keepsPicks;
-    const view = picks || offered === undefined ? offered : this.viewIn(LAYOUT_OF[offered].layout);
-    if (picks && key !== null) {
-      this._picks = readPicks(ViewChoice.readStoredPicks(key)) ?? NO_PICKS;
-    }
-    // A choice from before the menu names Agenda's mode with the layout alone.
+    const stored = kept?.view;
+    const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
+    this._picks = kept?.picks ?? NO_PICKS;
+    // A choice from before the menu names Agenda's mode with the layout alone. Where the mode the card
+    // opens in is drawn by the same view, it is that one.
     const { layout, mode } = view ? LAYOUT_OF[view] : {};
-    if (picks && layout && mode && this._picks.modes?.[layout] === undefined) {
+    if (
+      this.keepsPicks &&
+      layout &&
+      mode &&
+      this._picks.modes?.[layout] === undefined &&
+      viewOf({ layout, mode: openingMode(this._authored, layout)! }) !== view
+    ) {
       this._picks = this._withMode(layout, mode, this._picks);
     }
     this._previewPicks = NO_PICKS;
@@ -302,9 +304,16 @@ export class ModesController {
     return !picksNothing(this._picks) || (this._start === 'picked' && this._narrow !== undefined);
   }
 
-  /** Whether a layout picked on this device is kept even where the card opens in it. */
-  get keepsEveryView(): boolean {
-    return this._narrow !== undefined;
+  /**
+   * Whether the author's start for this card is `narrow`'s: it started so, or a layout picked on this
+   * device stands in for it at that width.
+   */
+  get startsNarrow(): boolean {
+    const px = this._host.cardWidthPx();
+    return (
+      this._start === 'narrow' ||
+      (this._start === 'picked' && px !== null && px < (this._narrow?.below ?? 0))
+    );
   }
 
   /** Forgets every pick and lets the width decide the start again, for a reset. */
@@ -351,10 +360,22 @@ export class ModesController {
    * Notes the mode a view is, for the way back to its layout from another.
    *
    * @param view - The view picked
+   * @param picked - The mode it was picked as; without one, the mode the layout is in where the view
+   *   draws it
+   * @returns Whether the layout is in another mode than it was
    */
-  noteView(view: Types.EffectiveView): void {
+  noteView(view: Types.EffectiveView, picked?: PickableMode): boolean {
     const { layout, mode } = LAYOUT_OF[view];
-    if (mode !== undefined) this._keep(this._withMode(layout, mode));
+    if (mode === undefined) return false;
+    const was = modeIn(this._authored, layout, this._activePicks);
+    const now = picked ?? (this.viewIn(layout) === view ? was : undefined) ?? mode;
+    this._keep(this._withMode(layout, now));
+    return now !== was;
+  }
+
+  /** The mode a view's layout is in here, whether this device picked it or the author did. */
+  modeOf(view: Types.EffectiveView): PickableMode | undefined {
+    return modeIn(this._authored, LAYOUT_OF[view].layout, this._activePicks);
   }
 
   private _withMode(layout: Layout, mode: PickableMode, picks: Picks = this._activePicks): Picks {
@@ -372,11 +393,7 @@ export class ModesController {
     }
     const was = this._picks;
     this._picks = picksNothing(picks) ? NO_PICKS : picks;
-    const key = this._host.choiceKey();
-    if (key === null) return;
-    // Only what this press changed, since a full size opened on a pressed day read none of it.
-    const kept = patchPicks(readPicks(ViewChoice.readStoredPicks(key)) ?? NO_PICKS, was, picks);
-    ViewChoice.writePicks(key, picksNothing(kept) ? undefined : kept);
+    this._host.keepPicks(was, picks);
   }
 
   /** Takes picks and draws them, keeping the date in view. */
@@ -396,10 +413,10 @@ export class ModesController {
   private _pickMode(mode: PickableMode): void {
     const { layout } = modeRow(mode);
     const view = viewOf({ layout, mode })!;
-    // Agenda's modes are views of their own. The one drawn may stand in for one this device asked
-    // for; a press on it asks for it.
+    // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
+    // device asked for; a press on it asks for it.
     if (LAYOUT_OF[view].mode !== undefined) {
-      this._switcher.chooseLayout(view);
+      this._switcher.chooseLayout(view, undefined, mode);
       this._say();
     } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
   }
@@ -460,6 +477,9 @@ export class ModesController {
   private get _drawnMode(): PickableMode | undefined {
     const view = this._host.effectiveView();
     const { layout, mode } = LAYOUT_OF[view];
+    if (view === 'list' && ViewConfig.summaryLines(this._host.config()) !== undefined) {
+      return 'summary';
+    }
     if (mode !== undefined) return mode;
     if (view === 'grid') return modeIn(this._authored, layout, this._activePicks);
     return this._month.drawnMode;

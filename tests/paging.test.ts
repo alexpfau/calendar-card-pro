@@ -381,7 +381,7 @@ describe('the month heading', () => {
       'Dez 2026',
       'Déc 2026',
       'Joulu 2026',
-      'Dez de 2026',
+      'Dez 2026',
     ]);
     expect([short('de', 9), short('de', 6)]).toEqual(['Sep 2026', 'Jun 2026']);
     // The order stays the language's, and a month inside the heading its small letter.
@@ -390,6 +390,10 @@ describe('the month heading', () => {
       '2026. g. dec',
       '2026 abe',
     ]);
+    // A word joining the two goes with the full name; the year's own word stays with the year.
+    expect(short('ca', 12)).toBe('Des 2026');
+    expect(Paging.monthHeading(day(2026, 12, 1), 'pt')).toBe('Dezembro de 2026');
+    expect(short('hr', 12)).toBe('Pro 2026.');
     // A language whose short form counts the month names it, in the order of its full one.
     expect([short('bg', 12), short('lt', 12), short('sk', 12)]).toEqual([
       'Дек 2026 г.',

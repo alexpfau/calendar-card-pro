@@ -304,6 +304,8 @@ export interface MonthHeading {
   short: boolean;
   /** The heading in full, which assistive technology hears while a shorter form is drawn. */
   spoken?: string;
+  /** True beside the mode button's pictogram, where the row's spacing closes up. */
+  tight?: boolean;
   /** True where even the shortest leaves the controls beside it no room, which then stand below. */
   wraps?: boolean;
   /** Every month in its shorter forms, measured as {@link full} is, beside a mode button. */
@@ -1852,6 +1854,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     heading?.short ? 'short-month' : '',
     // Neither fits beside the other at their shortest (`HeadingFit`).
     heading?.wraps ? 'wraps' : '',
+    heading?.tight && toolbar.navigation ? 'tight' : '',
     toolbar.large ? 'large-controls' : '',
   ]
     .filter((cls) => cls !== '')

@@ -36,6 +36,7 @@
   "viewTodos": "Tehtävät",
   "layout": "Asettelu",
   "layoutCurrent": "Asettelu: {view}",
+  "modeSummary": "Yhteenveto",
   "modeDayCards": "Päiväkortit",
   "modeDay": "Päivä",
   "modeSeveral": "Useita päiviä",
@@ -45,6 +46,7 @@
   "modeWeekCount": "one=1 viikko|other={count} viikkoa",
   "modeDayList": "Päivälista",
   "lineList": "Tapahtumat järjestyksessä",
+  "lineSummary": "Jokainen päivä lyhyinä riveinä",
   "lineDayCards": "Sarake päivää kohti",
   "lineDay": "Yksi päivä tunti tunnilta",
   "lineDays": "Päivät vierekkäin",
@@ -132,5 +134,7 @@
   "moreAbove": "Lisää ylempänä",
   "moreBelow": "Lisää alempana",
   "moreLeft": "Lisää vasemmalla",
-  "moreRight": "Lisää oikealla"
+  "moreRight": "Lisää oikealla",
+  "dayContinues": "{day} jatkuu",
+  "listColumns": "Lista sarakkeissa"
 }

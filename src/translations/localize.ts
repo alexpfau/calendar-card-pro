@@ -36,6 +36,8 @@ export type CardTranslations = Types.Translations &
     moreBelow: string;
     moreLeft: string;
     moreRight: string;
+    dayContinues: string;
+    listColumns: string;
   };
 
 /**

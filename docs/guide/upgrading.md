@@ -20,6 +20,16 @@ turn such a card back but your own copy of its YAML, so keep one before you edit
 2. Copy everything into a file.
 3. To go back, install v7 again and paste the card's old YAML in the same editor.
 
+### Editing a Card No Longer Resets Every Device
+
+Until v7, any edit of a card brought every device back to how the card was set up. Now each device
+keeps the layout, hidden calendars and other choices made on it, and an edit takes only the choice
+about the setting you changed; see
+[What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). To bring a device
+back, turn on the [reset button](/features/header-toolbar#resetting-the-card), `toolbar → reset`, and
+press it there. Choices made with v7 come along, unless you edit the card before the device has shown
+it with v8.
+
 ### A Tap on a Day Opens It
 
 In every layout, a tap on a day's date, and in a wide month anywhere on the day, shows
@@ -53,27 +63,14 @@ The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as e
 The panel lists the whole day, events that are over included, and ends in **Open Day**, except on a
 card whose height leaves no room for a day.
 
-### A List Shows a Trip on Every Day It Covers
+### A Trip on Each of Its Days Says Which Day It Is
 
-An event over several days had one row in a List, on its first day in view. It now has a row on
-every day, and [later days are short](/features/multi-day-events#how-each-day-is-shown): the title
-and "Day 2 of 3". The card grows by a row for each of those days, and each counts toward
-[an event limit and a skip](/features/multi-day-events#limits-count-every-day). To keep one row:
-
-```yaml
-split_multiday_events: false
-```
-
-The same line in the list's own block, `list:` or v8's `agenda → list`, does it too. A card or a
-calendar that already writes it for the list stays as it is. Three more things
-change on a card that shows a trip on each of its days:
-
-- **`show_end_time: false` now holds for a trip.** The day it begins reads "16:00". In one row, a
-  List names the end whatever the option says: "16:00 until Sunday, Dec 13 at 17:00".
-- **`show_multiday_allday_time` covers every day of an all-day trip.** It used to be
-  `show_single_allday_time` where a trip was split. A card that hides only the second now shows the
-  day on each row; write `show_multiday_allday_time: false` as well to hide it.
-- **Columns name the day.** "All day" becomes "Day 2 of 3", and the last day "Until 17:00 · day 3 of 3".
+Where a card shows a long event on every day it covers, as Columns do by default and a List does with
+`split_multiday_events: true`, [each day now says which one it is](/features/multi-day-events#how-each-day-is-shown),
+"Day 2 of 3" in place of "All day", and in a List the later days are short, without the location,
+description or countdown. To hide the time row on the days of an all-day trip, write
+`show_multiday_allday_time: false`, where `show_single_allday_time` did it before. A List without that
+line shows a long event once, as it did.
 
 ### Week Numbers No Longer Make the Month Narrow Sooner
 
@@ -122,7 +119,8 @@ toolbar:
 
 Where a heading shortens its month, on a narrow card or in the
 [month's name in a list](/features/layout-appearance#naming-the-month-on-its-rule), it now uses the short name the
-days carry: "Dez 2026" in German rather than "Dez. 2026". There is nothing to set.
+days carry: "Dez 2026" in German rather than "Dez. 2026", and in Portuguese rather than "Dez. de 2026".
+There is nothing to set.
 
 ### The Calendar Filter Needs Something to Choose
 

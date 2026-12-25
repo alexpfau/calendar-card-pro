@@ -15,6 +15,7 @@
   "viewTodos": "Sarcini",
   "layout": "Aspect",
   "layoutCurrent": "Aspect: {view}",
+  "modeSummary": "Rezumat",
   "modeDayCards": "Carduri pe zile",
   "modeDay": "Zi",
   "modeSeveral": "Mai multe zile",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one=1 săptămână|few={count} săptămâni|other={count} de săptămâni",
   "modeDayList": "Lista zilei",
   "lineList": "Evenimente în ordine",
+  "lineSummary": "Fiecare zi în rânduri scurte",
   "lineDayCards": "O coloană pe zi",
   "lineDay": "O zi, oră cu oră",
   "lineDays": "Zile alăturate",
@@ -111,5 +113,7 @@
   "moreAbove": "Mai multe mai sus",
   "moreBelow": "Mai multe mai jos",
   "moreLeft": "Mai multe la stânga",
-  "moreRight": "Mai multe la dreapta"
+  "moreRight": "Mai multe la dreapta",
+  "dayContinues": "{day} continuă",
+  "listColumns": "Listă pe coloane"
 }

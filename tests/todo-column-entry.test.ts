@@ -229,6 +229,24 @@ describe.each([
     expect(entryOf(card)).toEqual({ place: 'date', inline: '44px', rise: '15px' });
   });
 
+  it('sits there on a card whose tap adds an event, today’s own button ending at its number', async () => {
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, day_tap_action: { action: 'add-event' } });
+    expect(entryOf(card)).toEqual({ place: 'date', inline: '44px', rise: '15px' });
+    const width = '--calendar-card-date-button-width';
+    const narrowed = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>('.column-date-content.day-opens-apart'),
+    ].filter((date) => date.style.getPropertyValue(width) !== '');
+    expect(narrowed.map((date) => date.style.getPropertyValue(width))).toEqual(['40px']);
+
+    // As wide as its date again once nothing stands over the month.
+    setColumnWidth(60);
+    card.requestUpdate();
+    await settle([card]);
+    expect(entryOf(card)?.place).toBe('below');
+    expect(narrowed[0].style.getPropertyValue(width)).toBe('');
+  });
+
   it('sits at the end of the day number and above the month even with weather', async () => {
     setColumnWeatherWidth(40);
     unlayOut = layOutColumns();

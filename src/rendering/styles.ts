@@ -1,6 +1,6 @@
 /**
  * The card's stylesheet and the custom properties its configuration writes: the rules every view
- * shares, and the order in which each view's own (`styles/list.ts`, `styles/column.ts`,
+ * shares, and the order in which each view's own (`styles/list.ts`, `styles/list-columns.ts`, `styles/column.ts`,
  * `styles/lanes.ts`, `styles/grid.ts`, `styles/month.ts`, and `styles/day-press.ts` for a day that
  * answers a tap) join them (`cardStyles`).
  */
@@ -20,6 +20,7 @@ import { dayButtonStyles, dayPressStyles } from './styles/day-press';
 import { gridDraftStyles, gridStyles } from './styles/grid';
 import { laneReachStyles, laneStyles } from './styles/lanes';
 import { listDateWashStyles, listStyles, listWashStyles } from './styles/list';
+import { listColumnsStyles } from './styles/list-columns';
 import { modeMenuStyles } from './styles/mode-menu';
 import { monthOverlayStyles, monthStyles } from './styles/month';
 import { openedDayStyles } from './styles/opened-day';
@@ -1327,6 +1328,7 @@ const frameStyles = css`
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
+    justify-items: start;
   }
 
   /* Holds the button and the input that lends it the picker, so the input covers the button
@@ -6882,6 +6884,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   gridDraftStyles,
   dayButtonStyles,
   loadingStyles,
+  listColumnsStyles,
   columnStyles,
   laneStyles,
   gridStyles,

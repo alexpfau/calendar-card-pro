@@ -365,14 +365,15 @@ describe('resolveEffectiveConfig', () => {
       expect(resolveViewOption(blocked, 'show_empty_days', 'column')).toBe(false);
     });
 
-    it('defaults split_multiday_events to true in column view and in list view', () => {
-      // A multi-day event that is not split appears on the day it starts and nowhere else, so
-      // every later day it covers reads as free. Column view's own default stays beside the
-      // card's, since a line for the whole card does not reach it (below).
+    it('defaults split_multiday_events to true in column view and false in list view', () => {
+      // The second divergent default, and the one with a visible failure mode: a
+      // multi-day event that is not split appears in the column of the day it starts
+      // and nowhere else, so every later day it covers reads as free. In a grid that
+      // is a lie the layout invites — the empty column is right there next to it.
       const config = buildConfig({});
 
-      expect(config.split_multiday_events).toBe(true);
-      expect(resolveEffectiveConfig(config, 'list').split_multiday_events).toBe(true);
+      expect(config.split_multiday_events).toBe(false);
+      expect(resolveEffectiveConfig(config, 'list').split_multiday_events).toBe(false);
       expect(resolveEffectiveConfig(config, 'column').split_multiday_events).toBe(true);
     });
 
@@ -387,7 +388,7 @@ describe('resolveEffectiveConfig', () => {
       const config = buildConfig({ column: { split_multiday_events: false } });
 
       expect(resolveEffectiveConfig(config, 'column').split_multiday_events).toBe(false);
-      expect(resolveEffectiveConfig(config, 'list').split_multiday_events).toBe(true);
+      expect(resolveEffectiveConfig(config, 'list').split_multiday_events).toBe(false);
     });
 
     // A default that no block can reach is unconditional, not a default.

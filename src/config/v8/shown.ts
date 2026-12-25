@@ -14,7 +14,7 @@
 import { LAYOUTS, viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
 import { type Raw, kindOf, readStarts } from './resolve';
-import { toRuntime } from './runtime';
+import { placeOf, toRuntime } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import { resolveToolbar } from '../config';
@@ -70,44 +70,6 @@ export function readPicks(value: unknown): Picks | undefined {
     ...(typeof value.lanes === 'boolean' && { lanes: value.lanes }),
   };
   return picksNothing(picks) ? undefined : picks;
-}
-
-/** One group of picks with what changed from `was` to `now` laid over it. */
-function patched<T>(
-  kept: Readonly<Partial<Record<string, T>>> = {},
-  was: Readonly<Partial<Record<string, T>>> = {},
-  now: Readonly<Partial<Record<string, T>>> = {},
-): Partial<Record<string, T>> {
-  const next = { ...kept };
-  for (const key of Object.keys({ ...was, ...now })) {
-    if (was[key] === now[key]) continue;
-    if (now[key] === undefined) delete next[key];
-    else next[key] = now[key];
-  }
-  return next;
-}
-
-/**
- * Stored picks with one change to them.
- *
- * @param kept - The picks as stored
- * @param was - The card's before the change
- * @param now - The card's after it
- * @returns What to store
- */
-export function patchPicks(kept: Picks, was: Picks, now: Picks): Picks {
-  const { lanes } = patched<boolean | undefined>(
-    { lanes: kept.lanes },
-    { lanes: was.lanes },
-    { lanes: now.lanes },
-  );
-  const modes = patched(kept.modes, was.modes, now.modes);
-  const counts = patched(kept.counts, was.counts, now.counts);
-  return {
-    ...(Object.keys(modes).length > 0 && { modes }),
-    ...(Object.keys(counts).length > 0 && { counts }),
-    ...(lanes !== undefined && { lanes }),
-  };
 }
 
 /** The mode a layout is drawn in: the device's, where the card still offers it, else the author's. */
@@ -199,10 +161,20 @@ export function shownConfig({
   const grid = modeIn(config, 'time_grid', picks);
   // A pick waits there for a wider card. A card set to Weeks keeps its weeks, over the day's list.
   const month = narrowMonth ? openingMode(config, 'month') : modeIn(config, 'month', picks);
+  const agenda = modeIn(config, 'agenda', picks);
 
   let drawn = withLanes(config, picks.lanes);
   if (grid !== undefined && grid !== openingMode(config, 'time_grid')) {
     drawn = withLayout(drawn, 'time_grid', { mode: grid });
+  }
+  // The list draws two of Agenda's modes, and its block says which. Day Cards leave it as it is, for
+  // where they have no room.
+  if (
+    agenda !== undefined &&
+    viewOf({ layout: 'agenda', mode: agenda }) === 'list' &&
+    agenda !== placeOf(config, 'list').mode
+  ) {
+    drawn = withLayout(drawn, 'agenda', { mode: agenda });
   }
   if (month !== undefined && month !== openingMode(config, 'month')) {
     drawn = withLayout(drawn, 'month', { mode: month });
@@ -248,8 +220,12 @@ export function shownConfig({
     const card_ = each === config ? card : withBlocks(card, each);
     const days = modes.has('days') ? withLayout(each, 'time_grid', { mode: 'days' }) : each;
     const counted = days === each ? card_ : withBlocks(card, days);
+    // The list's days in each of the two modes it draws, since its block holds one of them.
+    const listed = (['list', 'summary'] as const)
+      .filter((mode) => modes.has(mode) && mode !== placeOf(each, 'list').mode)
+      .map((mode) => daysOf(withBlocks(card, withLayout(each, 'agenda', { mode })), 'list'));
     return {
-      days: ViewConfig.loadedDaysToShow({ ...counted, _shown: { reach } }),
+      days: Math.max(ViewConfig.loadedDaysToShow({ ...counted, _shown: { reach } }), ...listed),
       weeks: ViewConfig.resolveMonthOption(
         withBlocks(card, withLayout(each, 'month', { mode: 'weeks' })),
         'weeks',

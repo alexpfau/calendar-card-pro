@@ -820,8 +820,8 @@ export interface DayAddButtons {
    * each is named by its day.
    */
   readonly label?: string;
-  /** The buttons' accessible name where they open their day, which it names. */
-  readonly name?: (timestamp: number) => string;
+  /** The buttons' accessible name where they open their day, which it names, or says as `said`. */
+  readonly name?: (timestamp: number, said?: string) => string;
   /**
    * Whether the rest of the day does something else when pressed, adding an event there, so the
    * date alone opens it and is bounded where the two meet (backlog item 772).

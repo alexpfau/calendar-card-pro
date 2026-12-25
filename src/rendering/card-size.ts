@@ -54,7 +54,7 @@ export function fillsCard(
  *
  * @param config - Merged configuration
  * @param view - The layout drawn
- * @param monthForm - The form a month draws
+ * @param form - The form a month draws, or a List whose days may run in columns
  * @param holdsSlot - Whether a Sections dashboard gives the card a slot of its own
  * @param compact - Whether a List card is drawn compact, folded rather than expanded
  * @param monthBeside - Whether a month draws its Day List beside its weeks
@@ -63,18 +63,18 @@ export function fillsCard(
 export function cardSizeStyle(
   config: Types.Config,
   view: Types.EffectiveView,
-  monthForm: ViewConfig.MonthCardForm,
+  form: ViewConfig.MonthCardForm,
   holdsSlot: boolean,
   compact = false,
   monthBeside = false,
 ): Record<string, string> {
   if (holdsSlot) return view === 'month' ? {} : { ...FILL_CARD };
-  if (view === 'month') return monthCardStyle(config, monthForm, monthBeside);
+  if (view === 'month') return monthCardStyle(config, form, monthBeside);
 
   const { height, max } =
     compact && ViewConfig.viewAppliesCompactLimits(view)
-      ? ViewConfig.resolveCompactCardSize(config)
-      : ViewConfig.resolveCardSize(config, view);
+      ? ViewConfig.resolveCompactCardSize(config, form)
+      : ViewConfig.resolveCardSize(config, view, form);
   return {
     ...(height === 'auto' ? {} : { height, ...FILL_CARD }),
     ...(max === 'none' ? {} : { 'max-height': max }),

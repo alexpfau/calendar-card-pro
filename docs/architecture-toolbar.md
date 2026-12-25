@@ -106,6 +106,8 @@ the configuration.
   once; the days stay those of `PagesController.pageShown`, dimmed, until the new page's events land, and the
   request generation discards the responses of pages passed by. Storage is under
   [What the Browser Stores](/architecture-data#what-the-browser-stores).
+- **List's columns** turn by what was read rather than by the page's days
+  (`ListColumnsController.turnColumns`; see [List in Columns](/architecture-rendering#list-in-columns)).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
@@ -153,9 +155,9 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   `view` and answers none where that comes to fewer than two, as one layout draws no switcher. A
   layout left off the list leaves the load too, which is how a card avoids Month's six weeks.
   Neither option ever writes the other: the list never turns the switcher off.
-- **Per configuration.** `utils/view-choice.ts` stores the choice under a fingerprint of the
-  configuration in v8's shape (`choice-carry.ts` › `keyOf`), so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
-  never deleted on edit, since no card learns which configuration it replaced.
+- **Kept across an edit.** The layout and its mode are two choices of the device
+  (`utils/device-choices.ts` › `rememberView`), each forgotten when the author changes the setting it
+  answers to and by no other edit; see [Choices Across an Edit](/architecture-data#choices-across-an-edit).
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
   layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and Agenda
   is marked, so the bar never says one layout over another (backlog item 663). The pick is held
@@ -198,6 +200,9 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   how it is counted and within what limits, and its pictogram, with lanes too. **A new mode joins by a row there**, its strings, and its view in
   `layouts.ts`; the menu, the button, the count, what is kept and what is loaded follow. A mode
   without a row is read and kept, and offered to nobody.
+- **List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
+  them changes the configuration and not the view: `SwitcherController.chooseLayout` takes the mode
+  as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines`.
 - **Picks are configuration.** `config/v8/shown.ts` lays what a device picked over the author's
   configuration in v8's shape, before `toRuntime` makes the views' blocks of it, so everything
   downstream reads a card as if its author had written the pick. The card's `config` is that result
@@ -213,10 +218,11 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   whole month aside, and the most days a view draws at once.
   Fewer days than the author's are the author's days with fewer in view, as on a narrow card, and
   Day is one of them; more days are a longer `days_to_show`.
-- **Kept** in the switcher's record (`utils/view-choice.ts` › `picks`): a mode per layout, the number
-  asked for per mode, never the number drawn, and the lanes. A mode equal to the author's is not
-  kept. Full Size has a record of its own (`fullSizeKey`). While the card is edited picks go to the
-  preview's own set, which is kept nowhere.
+- **Kept** as choices of the device (`utils/device-choices.ts`), each on its own: `mode.` and a
+  layout, `count.` and a mode for the number asked for, never the number drawn, and `lanes`. A mode
+  equal to the author's is not kept. While the card is edited picks go to the preview's own set,
+  which is kept nowhere. See
+  [Choices Across an Edit](/architecture-data#choices-across-an-edit).
 - **`narrow`** starts a card narrower than its `below` elsewhere, once, at the first width measured
   (`decideStart`). A device's own pick wins, and is then kept even where it is the author's view.
 - **The first frame** already names the right mode: a card with a toolbar takes its first width before
@@ -233,7 +239,9 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   both on one line the button goes.
 - **The row's width** is shared by `utils/heading-fit.ts`: the date takes its short month first, then
   the button drops "· Lanes" and then its name for the mode's pictogram, and the date's year goes last; below that
-  the controls stand under the date. Every form is drawn once out of sight and measured
+  the controls stand under the date. Beside the pictogram the row's spacing closes up by `HEADING_TIGHT`.
+  The year's widest month decides every step but the last, so paging moves no control; each month keeps
+  its year as long as it fits itself. Every form is drawn once out of sight and measured
   (`_syncMonthFit`).
 - **The menu** is one of the toolbar's (`menu.ts`), a `menu` of `menuitemradio` rows, a group with
   Auto, fewer and more, and `menuitemcheckbox` switches. A press keeps it open unless it holds modes
@@ -252,9 +260,9 @@ controller's.
 - **Display only.** `_shownEvents` is `events` without the hidden calendars, a set replaced rather
   than mutated. Grouping, counts and the now-boundary timer read it; the cache, the page store, the
   request identity and the failure notice stay on `events`, so a press fetches nothing.
-- **Synced.** The set shares the switcher's `view-choice.ts` entry. Cards on one page follow
-  `LEGEND_CHANGED_EVENT`, other tabs the `storage` event (`hiddenCalendarsChange`). The switcher's
-  view is not synced, and is written as a patch of its own half so a stale tab cannot overwrite it.
+- **Synced.** Cards on one page follow `LEGEND_CHANGED_EVENT`, other tabs the `storage` event
+  (`handleStorageChanged`). The switcher's view is not synced, and each choice is stored by its own
+  name, so a press on the filter never writes a layout.
 - **Only what it lists can hide.** A stored set and an announced one pass through
   `legendCalendarIds`, which leaves out a calendar with `show_in_legend: false`, and a press comes
   only from a chip or row it drew, or from the menu's Show all and Hide all, which act on that same
@@ -268,10 +276,10 @@ controller's.
   focus on. Fewer than two chips are always `folded`, and one profile's menu lists its members
   directly (`directRows` in `legend.ts`), which `hiddenNames` names alike.
 - **Nothing stored is the configured start.** A device that has chosen nothing hides the
-  calendars `startHiddenCalendarIds` names (`hidden_by_default`), so the stored entry tells no
-  `hidden` (the start) from an empty one (every calendar shown). `_hideCalendars` forgets the
-  entry whenever the set is the start, so a card that starts nothing hidden never stores an empty
-  list, and reset and every reader pass the start in (`_startHiddenCalendars`).
+  calendars `startHiddenCalendarIds` names (`hidden_by_default`). Only what differs from the start is
+  stored, one choice for each key, `hidden` or `shown` (`rememberFilter`), so a profile added later
+  starts as its author wrote it, and one whose start is edited loses its own choice alone. Every
+  reader passes the start in (`_startHidden`).
 - **Chips fit, scroll or fold by measurement.** `syncLegendFit` reads the chips after a render
   and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
   while the first three and their gaps fit the strip scroll in it (`_legendStrip`,
@@ -295,7 +303,7 @@ controller's.
   toolbar, the row's label signature and `legendMenuMayStayOpen` all ask it, never `folded`.
 - **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
   `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `hiddenCalendars`, which it never
-  changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
+  changes; it is a choice of its own, `only`, written with the chips' in one go, travels in
   `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists on every
   card with two or more profiles (`wantsOnly`, backlog item 782), its buttons only where the menu
   lists two or offers Not assigned, and `onlyActive`

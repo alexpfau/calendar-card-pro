@@ -16,19 +16,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { choiceKey } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  choiceKey,
+  forgetAll,
+  readHidden,
+  writeHidden,
+  writeView,
+} from './helpers/device-choice';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
-import {
-  type ChoiceStorage,
-  VIEW_CHOICE_STORAGE_KEY,
-  forgetChoice,
-  hiddenCalendarsChange,
-  readHiddenCalendars,
-  readStoredFilter,
-  writeHiddenCalendars,
-  writeViewChoice,
-} from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -152,12 +149,12 @@ async function press(card: CardUnderTest, id: string): Promise<void> {
 
 /** Makes a write as another tab would, and delivers the event a browser sends this one. */
 function inAnotherTab(write: () => void): void {
-  const oldValue = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
+  const oldValue = localStorage.getItem(CHOICES_KEY);
   write();
-  const newValue = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
+  const newValue = localStorage.getItem(CHOICES_KEY);
   window.dispatchEvent(
     new StorageEvent('storage', {
-      key: VIEW_CHOICE_STORAGE_KEY,
+      key: CHOICES_KEY,
       oldValue,
       newValue,
       storageArea: localStorage,
@@ -187,40 +184,40 @@ afterEach(() => {
 describe('a card and the same card in another tab', () => {
   /** The reported case: the other tab's reset, then a press here. */
   it('keeps a reset made in another tab when a calendar is hidden here next', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
+    writeHidden(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
     expect(hiddenOn(card)).toEqual([ANNA_KEY]);
 
-    inAnotherTab(() => forgetChoice(FINGERPRINT));
+    inAnotherTab(() => forgetAll(FINGERPRINT));
     await settle(card);
     expect(hiddenOn(card)).toEqual([]);
     expect(titles(card)).toContain('Dentist');
 
     await press(card, BEN_KEY);
-    expect(readHiddenCalendars(FINGERPRINT)).toEqual([BEN_KEY]);
+    expect(readHidden(FINGERPRINT)).toEqual([BEN_KEY]);
     expect(callApi).toHaveBeenCalledTimes(2);
   });
 
   it('hides a calendar another tab hides, and shows it when that tab does', async () => {
     const card = await mount();
 
-    inAnotherTab(() => writeHiddenCalendars(FINGERPRINT, [BEN_KEY]));
+    inAnotherTab(() => writeHidden(FINGERPRINT, [BEN_KEY]));
     await settle(card);
     expect(hiddenOn(card)).toEqual([BEN_KEY]);
     expect(titles(card)).not.toContain('Football');
 
-    inAnotherTab(() => writeHiddenCalendars(FINGERPRINT, []));
+    inAnotherTab(() => writeHidden(FINGERPRINT, []));
     await settle(card);
     expect(hiddenOn(card)).toEqual([]);
   });
 
   it('ignores a write for another configuration, the view alone, or another storage', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
+    writeHidden(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
 
-    inAnotherTab(() => writeHiddenCalendars('another-card', [ANNA_KEY, BEN_KEY]));
-    inAnotherTab(() => writeViewChoice(FINGERPRINT, 'column'));
-    localStorage.removeItem(VIEW_CHOICE_STORAGE_KEY);
+    inAnotherTab(() => writeHidden('another-card', [ANNA_KEY, BEN_KEY]));
+    inAnotherTab(() => writeView(FINGERPRINT, 'column'));
+    localStorage.removeItem(CHOICES_KEY);
     window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: sessionStorage }));
     await settle(card);
 
@@ -228,7 +225,7 @@ describe('a card and the same card in another tab', () => {
   });
 
   it('shows every calendar when another tab clears the storage', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
+    writeHidden(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
 
     localStorage.clear();
@@ -239,24 +236,24 @@ describe('a card and the same card in another tab', () => {
   });
 
   it('catches up when attached again, having heard nothing while detached', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
+    writeHidden(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
     card.remove();
 
-    inAnotherTab(() => forgetChoice(FINGERPRINT));
+    inAnotherTab(() => forgetAll(FINGERPRINT));
     document.body.appendChild(card);
     await settle(card);
     expect(hiddenOn(card)).toEqual([]);
 
     await press(card, BEN_KEY);
-    expect(readHiddenCalendars(FINGERPRINT)).toEqual([BEN_KEY]);
+    expect(readHidden(FINGERPRINT)).toEqual([BEN_KEY]);
   });
 
   it('catches up when its tab comes back, for a write no event reached', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
+    writeHidden(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
 
-    forgetChoice(FINGERPRINT);
+    forgetAll(FINGERPRINT);
     await settle(card);
     expect(hiddenOn(card)).toEqual([ANNA_KEY]);
 
@@ -293,9 +290,9 @@ describe('a card and the same card in another tab', () => {
     // Once the storage takes a press again, both catch up with it again.
     vi.stubGlobal('localStorage', real);
     await press(first, BEN_KEY);
-    expect(readHiddenCalendars(FINGERPRINT)).toEqual([ANNA_KEY, BEN_KEY]);
+    expect(readHidden(FINGERPRINT)).toEqual([ANNA_KEY, BEN_KEY]);
     second.remove();
-    inAnotherTab(() => forgetChoice(FINGERPRINT));
+    inAnotherTab(() => forgetAll(FINGERPRINT));
     document.body.appendChild(second);
     await settle(second);
     expect(hiddenOn(second)).toEqual([]);
@@ -316,100 +313,12 @@ describe('a card and the same card in another tab', () => {
 
     await press(card, ANNA_KEY);
     expect(hiddenOn(card)).toEqual([ANNA_KEY]);
-    expect(readHiddenCalendars(FINGERPRINT)).toEqual([]);
+    expect(readHidden(FINGERPRINT)).toEqual([]);
 
     card.remove();
     document.body.appendChild(card);
     document.dispatchEvent(new Event('visibilitychange'));
     await settle(card);
     expect(hiddenOn(card)).toEqual([ANNA_KEY]);
-  });
-});
-
-describe('reading another tab’s write', () => {
-  const entry = (choices: Record<string, { view?: string; hidden?: string[] }>) =>
-    JSON.stringify({
-      version: 1,
-      choices: Object.fromEntries(
-        Object.entries(choices).map(([fingerprint, choice]) => [fingerprint, { ...choice, at: 1 }]),
-      ),
-    });
-
-  it('names the set now hidden when this configuration’s set changed', () => {
-    const change = (oldValue: string | null, newValue: string | null) =>
-      hiddenCalendarsChange({ key: VIEW_CHOICE_STORAGE_KEY, oldValue, newValue }, 'card');
-
-    expect(change(null, entry({ card: { hidden: [ANNA] } }))).toEqual([ANNA]);
-    expect(change(entry({ card: { hidden: [ANNA] } }), entry({ card: { hidden: [BEN] } }))).toEqual(
-      [BEN],
-    );
-    expect(change(entry({ card: { hidden: [ANNA] } }), null)).toEqual([]);
-    expect(change(entry({ card: { hidden: [ANNA] } }), entry({ card: { view: 'grid' } }))).toEqual(
-      [],
-    );
-  });
-
-  it('names nothing when this configuration’s set did not change', () => {
-    const change = (oldValue: string | null, newValue: string | null) =>
-      hiddenCalendarsChange({ key: VIEW_CHOICE_STORAGE_KEY, oldValue, newValue }, 'card');
-
-    expect(change(null, entry({ other: { hidden: [ANNA] } }))).toBeUndefined();
-    expect(
-      change(
-        entry({ card: { hidden: [ANNA] } }),
-        entry({ card: { hidden: [ANNA], view: 'grid' } }),
-      ),
-    ).toBeUndefined();
-    expect(
-      change(entry({ card: { hidden: [ANNA, BEN] } }), entry({ card: { hidden: [BEN, ANNA] } })),
-    ).toBeUndefined();
-    expect(hiddenCalendarsChange({ key: 'other', oldValue: null, newValue: '1' }, 'card')).toBe(
-      undefined,
-    );
-  });
-
-  it('reads a cleared storage as every calendar shown', () => {
-    expect(hiddenCalendarsChange({ key: null, oldValue: null, newValue: null }, 'card')).toEqual(
-      [],
-    );
-  });
-});
-
-describe('what the storage holds, and whether it took a write', () => {
-  const refusing: ChoiceStorage = {
-    getItem: () => null,
-    setItem: () => {
-      throw new DOMException('full', 'QuotaExceededError');
-    },
-    removeItem: () => {
-      throw new DOMException('denied', 'SecurityError');
-    },
-  };
-
-  const unreadable: ChoiceStorage = {
-    getItem: () => {
-      throw new DOMException('denied', 'SecurityError');
-    },
-    setItem: () => {},
-    removeItem: () => {},
-  };
-
-  it('tells an unreadable storage from one holding nothing', () => {
-    expect(readStoredFilter('card', null)?.hidden).toBeUndefined();
-    expect(readStoredFilter('card', unreadable)?.hidden).toBeUndefined();
-    expect(readStoredFilter('card', localStorage)?.hidden).toEqual([]);
-
-    writeHiddenCalendars('card', [ANNA], localStorage);
-    expect(readStoredFilter('card', localStorage)?.hidden).toEqual([ANNA]);
-  });
-
-  it('reports whether a write was kept', () => {
-    expect(writeHiddenCalendars('card', [ANNA], localStorage)).toBe(true);
-    expect(forgetChoice('card', localStorage)).toBe(true);
-    expect(forgetChoice('card', localStorage)).toBe(true);
-
-    expect(writeHiddenCalendars('card', [ANNA], refusing)).toBe(false);
-    expect(writeHiddenCalendars('card', [ANNA], null)).toBe(false);
-    expect(forgetChoice('card', null)).toBe(false);
   });
 });
