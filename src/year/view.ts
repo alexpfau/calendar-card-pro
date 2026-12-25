@@ -140,6 +140,9 @@ export class YearView {
       widthPx: () => _host.widthPx(),
       fills: () => _host.fills(),
       rightToLeft: () => _host.rightToLeft(),
+      rested: () => {
+        if (this._drawnAs === 'columns') this._columnsFocus.keep();
+      },
       look: () => this._measured ?? this._guess(null),
       requestUpdate: () => _host.requestUpdate(),
       months: (turned) => this._months(turned),
@@ -204,6 +207,8 @@ export class YearView {
       return to;
     },
     reach: (day, onName) => this._columns.reach(day, onName),
+    sight: () => this._columns.sight,
+    came: () => this._columns.restSoon(),
   });
   /** What the year was last drawn as. */
   private _drawnAs: YearForm | undefined;
@@ -1007,7 +1012,7 @@ export class YearView {
     if (area && this._drawnAs === 'dates') {
       this._dates.updated();
       this._pinned(area, this._dates.pinned);
-      const list = area.querySelector<HTMLElement>('.year-list');
+      const list = area.querySelector<HTMLElement>('.year-list, .year-size');
       const was = this._measured;
       if (list) this._measured = measure(area, list, this._host.fills());
       // The menu says how many months would fit here.
