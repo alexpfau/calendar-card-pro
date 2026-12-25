@@ -816,10 +816,11 @@ export const laneStyles: CSSResult = css`
     inset-inline-end: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
     inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
     box-sizing: border-box;
-    background-color: var(--calendar-card-pinned-color, transparent);
-    background-image:
-      linear-gradient(var(--calendar-card-lane-band), var(--calendar-card-lane-band)),
-      var(--calendar-card-pinned-ground, none);
+    ${PINNED_GROUND}
+    background-image: linear-gradient(
+      var(--calendar-card-lane-band),
+      var(--calendar-card-lane-band)
+    );
     pointer-events: none;
   }
 

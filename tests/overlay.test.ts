@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { declarations } from './helpers/css-declarations';
 import { choiceKey, writeHidden, writeRaw } from './helpers/device-choice';
+import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { pickView } from './helpers/pick-view';
 import { memoryStorage } from './memory-storage';
@@ -1166,28 +1167,22 @@ describe('how the overlay opens and closes', () => {
     expect(fills.index).toBeGreaterThan(docks.index);
   });
 
-  it('is solid under a theme that makes its cards see-through (backlog item 928)', () => {
-    const sheet = declarations((CardOverlay.styles as CSSResult).cssText);
-    const of = (selector: string, property: string) =>
-      sheet.filter((d) => d.selectors.includes(selector) && d.property === property).pop()?.value;
-    // The theme's card color over the page's over the system's, behind the card.
-    expect(of('.frame::before', 'background')).toBe(
-      'linear-gradient(var(--calendar-card-ground-window, transparent) 0 0), ' +
-        'linear-gradient(var(--calendar-card-ground-page, transparent) 0 0), Canvas',
+  it('is solid from edge to edge under a theme that makes its cards see-through (backlog item 928)', async () => {
+    fakeCanvas();
+    let background = 'rgba(0, 0, 0, 0)';
+    computesBackground(
+      (element) => element.classList.contains('frame'),
+      () => ({ background, page: 'rgb(1, 2, 3)' }),
     );
-    expect(of('.frame::before', '--calendar-card-ground-page')).toBe(
-      'var(--primary-background-color)',
-    );
-    expect(of('.frame::before', 'z-index')).toBe('-1');
-    expect(of('.frame', 'isolation')).toBe('isolate');
-    // The frame keeps its own background, and the layer stays clear of its rounded edge, so an
-    // opaque theme's window is drawn as it was; edge to edge there is no edge to keep clear of.
-    expect(of('.frame', 'background')).toBe(of('.frame::after', 'background'));
-    expect(of('.frame::before', 'inset')).toBe('var(--overlay-solid-inset, 1px)');
-    expect(of('dialog[data-screen] .frame', '--overlay-solid-inset')).toBe('0px');
-    // Only there does the window keep clear of a notch, and draws that band as the card is drawn.
-    expect(of('.frame::after', 'display')).toBe('var(--overlay-band, none)');
-    expect(of('dialog[data-screen] .frame', '--overlay-band')).toBe('block');
+    const element = await openFrom();
+    const frame = element.shadowRoot!.querySelector<HTMLElement>('.frame')!;
+    // On the frame itself, so no edge of it is left out.
+    expect(frame.style.backgroundColor).toBe('rgb(1, 2, 3)');
+
+    // Another theme while it is open: an opaque one leaves the window to the stylesheet.
+    background = 'rgb(255, 255, 255)';
+    element.hass = { ...element.hass!, themes: { darkMode: false } } as Types.Hass;
+    await vi.waitFor(() => expect(frame.style.backgroundColor).toBe(''));
   });
 
   it('marks the dialog of an opener with lists, and no other', async () => {

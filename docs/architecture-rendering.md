@@ -222,21 +222,22 @@ fixed heading the same attribute rather than a scroll listener of its own.
 ### The Ground Under Pinned Rows
 
 What stays while the events area scrolls has to hide what passes under it, and a theme made for a
-wallpaper makes the card's background see-through. So `styles/pinned.ts` gives everything pinned one
-opaque ground: the card's color, over the theme's `--primary-background-color`, over the system's
-`Canvas`, as `surface.ts` lays the menus. An opaque card shows the first alone and looks as it would
-without the other two.
+wallpaper makes the card's background see-through. So everything pinned stands on one opaque color
+(`styles/pinned.ts`): the one the card is painted in, over the theme's `--primary-background-color`
+where that is see-through, as the menus are (`surface.ts`).
 
-- **Only once something is under it.** The two attributes above switch it on, so a see-through card at
-  rest shows no solid strip. In the list beside a small month, `month-days.ts` marks the one day whose
-  name stays over its rows.
+- **Read off the card, once.** The scroller reads `ha-card`'s painted background as something first
+  scrolls under what stays, and writes it as `--calendar-card-ground` (`edge-fade.ts`): a card-mod rule
+  counts as a theme does, and a gradient or an image counts as clear. It reads again when the card
+  redraws and once `ha-card` has faded into another color, and never on a scroll.
+- **Only while something is under it.** The two attributes above switch it on, so a see-through card at
+  rest shows no solid strip. They count from the first pixel, where a fade allows one. In the list
+  beside a small month, `month-days.ts` marks the one day whose name stays over its rows.
 - **A new pinned box** paints `PINNED_GROUND` and is added to the rule that sets
   `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
-- **A theme's background that is no color**, a gradient above all, would void the whole ground.
-  `registerGroundColors` registers the two theme colors as colors, so such a value counts as clear and
-  the page's color shows.
-- **Full size** lays the same layers under the whole window (`overlay.ts`), and what is pinned in its
-  card has the window's coat in its ground too, so nothing stands out inside it.
+- **Full size** takes such a color on the window itself (`layWindow`) and hands it on as
+  `--calendar-card-ground-under`, which the card's own ground then lies over, so nothing stands out
+  inside it. An opaque theme's window is left to the stylesheet.
 
 ## 📰 List in Columns
 

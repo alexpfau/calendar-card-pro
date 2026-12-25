@@ -21,6 +21,7 @@ import { noChange } from 'lit';
 import { AsyncDirective } from 'lit/async-directive.js';
 import { type DirectiveResult, type ElementPart, directive } from 'lit/directive.js';
 
+import { cardGround, setSurfaceColor } from './surface';
 import * as Localize from '../translations/localize';
 
 /** How long a fade is where content scrolls, in CSS pixels. */
@@ -47,6 +48,9 @@ const SCROLLED = 'data-scrolled-under';
 
 /** Set on a region while something of it has scrolled past its start, under what stays there. */
 const SCROLLED_BESIDE = 'data-scrolled-beside';
+
+/** The color what stays in place stands on, written on the region (`styles/pinned.ts`). */
+const GROUND = '--calendar-card-ground';
 
 /** How long after its last scroll a region's description is written, in milliseconds. */
 const SETTLED = 200;
@@ -219,6 +223,8 @@ class Region {
   private _under = false;
   /** Whether it has scrolled under what stays at its start ({@link SCROLLED_BESIDE}). */
   private _beside = false;
+  /** The card whose color the ground under what stays has, while there is one (`_ground`). */
+  private _card: HTMLElement | null = null;
   /** How long a fade is at most while something focused needs the room (`_onFocus`). */
   private _roomY = Infinity;
   private _roomX = Infinity;
@@ -310,6 +316,8 @@ class Region {
     // The line stands where the region does, which may have moved.
     this._drawn = '';
     this._draw();
+    // A theme changed since redraws the card, which measures this.
+    this._ground();
   }
 
   /** Stops watching it, as it leaves the page. A return measures it anew (`update`). */
@@ -319,6 +327,7 @@ class Region {
     clearTimeout(this._settling);
     this._settling = undefined;
     this._listen(false);
+    this._followCard(false);
     this._drawLine(null, []);
     this._drawn = '';
   }
@@ -482,16 +491,19 @@ class Region {
     const waiting = SIDES.filter((side) => wait[side] > EDGE_TOLERANCE);
     this._waiting = waiting.join();
     this._describe(scrolling);
-    const under = waiting.includes('top');
+    // Under what stays from the first pixel on, where a fade allows one; never for a rubber band.
+    const { scrollTop, scrollLeft } = this._element;
+    const under = !!m?.maxY && scrollTop > 0;
     if (under !== this._under) {
       this._under = under;
       this._element.toggleAttribute(SCROLLED, under);
     }
-    const beside = waiting.includes(m?.rtl ? 'right' : 'left');
+    const beside = !!m?.maxX && (m.rtl ? -scrollLeft : scrollLeft) > 0;
     if (beside !== this._beside) {
       this._beside = beside;
       this._element.toggleAttribute(SCROLLED_BESIDE, beside);
     }
+    this._followCard(under || beside);
 
     const asLine = waiting.length > 0 && drawsLines();
     const drawn = asLine ? `line ${this._waiting}` : SIDES.map((side) => px(long[side])).join();
@@ -500,6 +512,26 @@ class Region {
     this._mask(asLine ? null : m, long, wait);
     this._drawLine(asLine ? m : null, waiting);
   }
+
+  /**
+   * Has what stays in place stand on the card's color while something is scrolled under it, read as
+   * that begins and once the card has faded into another, as with a theme.
+   */
+  private _followCard(on: boolean): void {
+    if (!this._options.pins || on === !!this._card) return;
+    this._card?.removeEventListener('transitionend', this._ground);
+    this._card = on ? this._element.closest<HTMLElement>('ha-card') : null;
+    this._card?.addEventListener('transitionend', this._ground);
+    this._ground();
+  }
+
+  /** Writes that color, on the region (`styles/pinned.ts`). */
+  private readonly _ground = (ev?: Event): void => {
+    const card = this._card;
+    if (card && (!ev || ev.target === card)) {
+      setSurfaceColor(this._element, GROUND, cardGround(card));
+    }
+  };
 
   /** Masks the region, or takes its mask away where no edge fades. */
   private _mask(m: Measured | null, long: Record<Side, number>, wait: Record<Side, number>): void {

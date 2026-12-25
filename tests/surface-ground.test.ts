@@ -1,34 +1,171 @@
+import { html, render } from 'lit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { registerGroundColors } from '../src/rendering/surface';
+import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
+import { fadeEdges, measureEdges } from '../src/rendering/edge-fade';
+import { cardGround, layWindow } from '../src/rendering/surface';
 
-afterEach(() => vi.unstubAllGlobals());
+/**
+ * The one opaque color under what stays in place on a see-through card, and under the card opened
+ * full size (backlog item 928). Read off what the card paints, so a gradient, an image, a card-mod
+ * rule and a browser that cannot register a custom property all come out alike.
+ */
 
-describe('the colors the ground under pinned rows is laid from', () => {
-  it('are registered as colors, so a gradient in one leaves the ground standing', () => {
-    const registerProperty = vi.fn();
-    vi.stubGlobal('CSS', { registerProperty });
-    registerGroundColors();
-    expect(registerProperty.mock.calls.map(([definition]) => definition)).toEqual(
-      ['card', 'page', 'window']
-        .map((layer) => `--calendar-card-ground-${layer}`)
-        .map((name) => ({
-          name,
-          syntax: '<color>',
-          inherits: true,
-          initialValue: 'transparent',
-        })),
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+const GRADIENT = 'linear-gradient(90deg, rgba(255, 255, 255, 0.3), rgba(0, 0, 0, 0.3))';
+const PAGE = 'rgb(200, 100, 0)';
+
+describe('the color a see-through card is drawn in', () => {
+  const box = document.createElement('div');
+  const colorOf = (computed: Parameters<typeof computesBackground>[1]) => {
+    vi.restoreAllMocks();
+    fakeCanvas();
+    computesBackground((element) => element === box, computed);
+    return cardGround(box);
+  };
+
+  it('is what the card paints over the theme’s page color, whatever paints it', () => {
+    expect(colorOf(() => ({ background: 'rgba(0, 0, 0, 0.5)', page: PAGE }))).toBe(
+      'rgb(100, 50, 0)',
     );
+    // No color of its own: the page's, under a gradient or an image that is see-through or not.
+    for (const image of [GRADIENT, 'linear-gradient(rgb(1, 1, 1), rgb(9, 9, 9))', 'url("a.png")'])
+      expect(
+        colorOf(() => ({ background: 'rgba(0, 0, 0, 0)', image, page: PAGE })),
+        image,
+      ).toBe(PAGE);
+    // The page see-through too, or no color: over white under dark text, black under light.
+    const clear = { background: 'rgba(0, 0, 0, 0)' };
+    expect(colorOf(() => clear)).toBe('rgb(255, 255, 255)');
+    expect(colorOf(() => ({ ...clear, page: GRADIENT, ink: 'rgb(240, 240, 240)' }))).toBe(
+      'rgb(0, 0, 0)',
+    );
+    // Full size, the card lies on the window's own color.
+    expect(colorOf(() => ({ ...clear, page: PAGE, under: 'rgb(4, 5, 6)' }))).toBe('rgb(4, 5, 6)');
   });
 
-  it('are left as they are where they are registered already, or cannot be', () => {
-    const registerProperty = vi.fn(() => {
-      throw new DOMException('already registered', 'InvalidModificationError');
+  it('is the card’s own on an opaque one, read off it without a canvas', () => {
+    expect(colorOf(() => ({ background: 'rgb(205, 151, 95)', page: PAGE }))).toBe(
+      'rgb(205, 151, 95)',
+    );
+    expect(document.createElement).not.toHaveBeenCalled();
+  });
+});
+
+describe('the window of a card opened full size', () => {
+  it('takes the color itself, and only where the theme is see-through', () => {
+    fakeCanvas();
+    const frame = document.createElement('div');
+    let background = 'rgba(0, 0, 0, 0.5)';
+    let image = 'none';
+    computesBackground(
+      (element) => element === frame,
+      () => ({ background, image, page: PAGE }),
+    );
+    const laid = () => [
+      frame.style.backgroundColor,
+      frame.style.getPropertyValue('--calendar-card-ground-under'),
+    ];
+    layWindow(frame);
+    expect(laid()).toEqual(['rgb(100, 50, 0)', 'rgb(100, 50, 0)']);
+    background = 'rgb(255, 255, 255)';
+    layWindow(frame);
+    expect(laid()).toEqual(['', '']);
+    // A gradient stays as it is painted: over the page's color where it is see-through.
+    background = 'rgba(0, 0, 0, 0)';
+    image = GRADIENT;
+    layWindow(frame);
+    expect(laid()).toEqual([PAGE, PAGE]);
+    image = 'linear-gradient(rgb(1, 1, 1), rgb(9, 9, 9))';
+    layWindow(frame);
+    expect(laid()).toEqual(['', '']);
+  });
+});
+
+describe('the scroller of a card', () => {
+  /** A card whose events area scrolls both ways, with what stays in it. */
+  const card = () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(
+      html`<ha-card
+        ><div class="area" ${fadeEdges({ axis: 'both', pins: () => ({ top: 40 }) })}></div
+      ></ha-card>`,
+      host,
+    );
+    const area = host.querySelector<HTMLElement>('.area')!;
+    for (const [name, value] of Object.entries({
+      clientWidth: 300,
+      clientHeight: 300,
+      scrollWidth: 900,
+      scrollHeight: 900,
+    }))
+      Object.defineProperty(area, name, { value });
+    measureEdges(area);
+    const scroll = (top: number, left = 0) => {
+      area.scrollTop = top;
+      area.scrollLeft = left;
+      area.dispatchEvent(new Event('scroll'));
+    };
+    return { box: host.querySelector('ha-card')!, area, scroll };
+  };
+
+  it('reads the color as something first scrolls under, and as the card fades into another', () => {
+    fakeCanvas();
+    let background = 'rgb(205, 151, 95)';
+    const { box, area, scroll } = card();
+    computesBackground(
+      (element) => element === box,
+      () => ({ background }),
+    );
+    const reads = () =>
+      vi.mocked(window.getComputedStyle).mock.calls.filter(([element]) => element === box).length;
+    const ground = () => area.style.getPropertyValue('--calendar-card-ground');
+    expect([ground(), reads()]).toEqual(['', 0]);
+    scroll(1);
+    expect(ground()).toBe('rgb(205, 151, 95)');
+    // Never again while it scrolls on, either way.
+    const once = reads();
+    scroll(40);
+    scroll(200, 80);
+    expect(reads()).toBe(once);
+    // A theme or a card-mod rule changed under it.
+    background = 'rgb(20, 60, 90)';
+    box.dispatchEvent(new Event('transitionend', { bubbles: true }));
+    expect(ground()).toBe('rgb(20, 60, 90)');
+    background = 'rgb(7, 8, 9)';
+    measureEdges(area);
+    expect(ground()).toBe('rgb(7, 8, 9)');
+    // Back at rest it listens no more.
+    scroll(0);
+    background = 'rgb(1, 1, 1)';
+    box.dispatchEvent(new Event('transitionend', { bubbles: true }));
+    expect(ground()).toBe('rgb(7, 8, 9)');
+  });
+
+  it('counts anything scrolled as under, from the first pixel, and no rubber band', () => {
+    const { area, scroll } = card();
+    const marks = () => ['under', 'beside'].map((at) => area.hasAttribute(`data-scrolled-${at}`));
+    const seen = [0, 1, 2, 1, 0, -30].map((at) => {
+      scroll(at);
+      return marks()[0];
     });
-    vi.stubGlobal('CSS', { registerProperty });
-    expect(registerGroundColors).not.toThrow();
-    expect(registerProperty).toHaveBeenCalledTimes(3);
-    vi.stubGlobal('CSS', undefined);
-    expect(registerGroundColors).not.toThrow();
+    expect(seen).toEqual([false, true, true, true, false, false]);
+    const across = [0, 1, 0, -30].map((at) => {
+      scroll(0, at);
+      return marks()[1];
+    });
+    expect(across).toEqual([false, true, false, false]);
+    area.style.direction = 'rtl';
+    measureEdges(area);
+    const mirrored = [0, -1, 0, 30].map((at) => {
+      scroll(0, at);
+      return marks()[1];
+    });
+    expect(mirrored).toEqual([false, true, false, false]);
   });
 });

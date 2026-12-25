@@ -103,7 +103,6 @@ import type * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import type { SummaryDays } from './rendering/summary';
 import { SummaryController, type SummaryHost } from './rendering/summary-controller';
-import { registerGroundColors } from './rendering/surface';
 import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
 import { SwitcherController, type SwitcherHost } from './rendering/switcher-controller';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
@@ -13720,8 +13719,6 @@ const element = customElements.get('calendar-card-pro-dev');
 if (element) {
   (element as CalendarCardConstructor).getStubConfig = Config.getStubConfig;
 }
-
-registerGroundColors();
 
 window.customCards = window.customCards || [];
 window.customCards.push({

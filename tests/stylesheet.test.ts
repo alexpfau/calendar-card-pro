@@ -2113,52 +2113,22 @@ describe('card stylesheet', () => {
   });
 
   /** What a pinned box paints under its content (`styles/pinned.ts`). */
-  const ground = (selector: string) => [
-    declared(selector, 'background-color'),
-    declared(selector, 'background-image'),
-  ];
-  const GROUND = [
-    'var(--calendar-card-pinned-color, transparent)',
-    'var(--calendar-card-pinned-ground, none)',
-  ];
+  const ground = (selector: string) => declared(selector, 'background-color');
+  const GROUND = 'var(--calendar-card-pinned-ground, transparent)';
 
   describe('the ground under what stays while the rest scrolls (backlog item 928)', () => {
     const flat = (value: string) => value.replace(/\s+/g, ' ');
-
-    it('is opaque under any theme: the card’s color over the page’s over the system’s', () => {
-      expect(flat(declared('ha-card', '--calendar-card-ground'))).toBe(
-        'linear-gradient(var(--calendar-card-ground-card, transparent) 0 0), ' +
-          'linear-gradient(var(--calendar-card-ground-page, transparent) 0 0), ' +
-          'linear-gradient(Canvas 0 0)',
-      );
-      // The first is the color the card itself is painted in, so an opaque card shows no other.
-      expect(
-        flat(declared('ha-card', '--calendar-card-ground-card')).replace(/\( | \)/g, '|'),
-      ).toBe(
-        flat(declared('ha-card', 'background'))
-          .replace(/^var\(/, 'var|')
-          .replace(/\)$/, '|'),
-      );
-      expect(declared('ha-card', '--calendar-card-ground-page')).toBe(
-        'var(--primary-background-color)',
-      );
-      // Full size, the card lies over the window's coat of the same colors, and so does its ground.
-      expect(flat(declared(':host([in-overlay]) ha-card', '--calendar-card-ground'))).toBe(
-        'linear-gradient(var(--calendar-card-ground-card, transparent) 0 0), ' +
-          'linear-gradient(var(--calendar-card-ground-window, transparent) 0 0), ' +
-          'linear-gradient(var(--calendar-card-ground-page, transparent) 0 0), ' +
-          'linear-gradient(Canvas 0 0)',
-      );
-      // Forced colors draw no gradient.
-      expect(CSS).toMatch(
-        /@media \(forced-colors: active\) \{\s*ha-card,\s*:host\(\[in-overlay\]\) ha-card \{\s*--calendar-card-ground-card: Canvas;\s*--calendar-card-ground: none;/,
-      );
-    });
 
     it('goes on under each pinned box only once something has scrolled under it', () => {
       // At rest a see-through card shows no solid strip. By value: a box missing here is one what
       // scrolls shows through.
       const rule = RULES.find((r) => r.body.includes('--calendar-card-pinned-ground:'))!;
+      // The color the scroller read off the card (edge-fade.ts), or the card's own until then: one
+      // color, so nothing in it can void another layer or repeat a size list.
+      expect(flat(rule.body)).toContain(
+        '--calendar-card-pinned-ground: var( --calendar-card-ground, ' +
+          'var(--calendar-card-background-color, var(--card-background-color)) );',
+      );
       const under = '.content-container[data-scrolled-under] ';
       const beside = '.content-container[data-scrolled-beside] ';
       expect(rule.selectors.map(flat)).toEqual([
@@ -2179,7 +2149,7 @@ describe('card stylesheet', () => {
         `${beside}.lane-day > .date-column`,
       ]);
       // And each of them paints it, or what it draws around itself does.
-      const paints = RULES.filter((r) => /--calendar-card-pinned-ground, none/.test(r.body))
+      const paints = RULES.filter((r) => /--calendar-card-pinned-ground, transparent/.test(r.body))
         .flatMap((r) => r.selectors)
         .map(flat);
       expect(paints.filter((s) => !/:hover|data-add-pressed/.test(s))).toEqual([
@@ -2480,9 +2450,9 @@ describe('card stylesheet', () => {
       // On the band's box while it is pinned, which grounds the head's rows too, and on the head only
       // where it is pinned alone.
       for (const pinned of ['.grid-allday-row[data-pinned]', ".grid-head[data-pinned='alone']"]) {
-        expect(ground(pinned), pinned).toEqual(GROUND);
+        expect(ground(pinned), pinned).toBe(GROUND);
       }
-      expect(ground('.grid-head[data-pinned]')).toEqual(['', '']);
+      expect(ground('.grid-head[data-pinned]')).toBe('');
 
       // What scrolls under the pinned rows comes into view below them, by the height the card
       // writes: the hours, and the band while the head is pinned alone. Nothing pinned takes the
@@ -2512,7 +2482,7 @@ describe('card stylesheet', () => {
       expect(declared('.column-grid[data-pinned] > .day-column', 'align-self')).toBe('stretch');
       // Ground under the header's content, and its wash laid back over the ground: the layer every
       // day-add header paints its wash on (THE DAY'S WASH), pinned or not.
-      expect(ground(`${header}::before`)).toEqual(GROUND);
+      expect(ground(`${header}::before`)).toBe(GROUND);
       expect(declared(`${header}::before`, 'z-index')).toBe('-1');
       expect(declared(`${header}::after`, 'background-color')).toBe('');
       const layer = '.column-day-header.day-add-button::after';
@@ -2550,7 +2520,7 @@ describe('card stylesheet', () => {
       const names = '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]';
       expect(declared(names, 'position')).toBe('sticky');
       expect(declared(names, 'top')).toBe('0');
-      expect(ground(names)).toEqual(GROUND);
+      expect(ground(names)).toBe(GROUND);
       // A narrow month's weeks and list scroll as one, so nothing there sticks: every pinned
       // month rule names the wide form only, but for the list beside the weeks, a scroller of its own.
       const monthPins = RULES.flatMap((rule) => rule.selectors).filter(
@@ -2672,7 +2642,7 @@ describe('card stylesheet', () => {
       const band = '.column-grid.with-lanes[data-pinned] > .lane-band';
       expect(declared(band, 'position')).toBe('sticky');
       expect(declared(band, 'top')).toBe('0');
-      expect(ground(band)).toEqual(GROUND);
+      expect(ground(band)).toBe(GROUND);
       // The gray, with its rounded top corners, over that ground.
       expect(declared(`${band}::before`, 'background-color')).toBe(
         'var(--calendar-card-lane-band)',
@@ -2711,7 +2681,7 @@ describe('card stylesheet', () => {
       expect(declared(`${header}::before`, 'background')).toBe('none');
       // The corner is the band's gray on the same ground, not the card's background alone.
       const corner = '.column-grid.with-lanes > .lane-corner';
-      expect(ground(corner)).toEqual(GROUND);
+      expect(ground(corner)).toBe(GROUND);
       expect(declared(`${corner}::before`, 'background-color')).toBe(
         'var(--calendar-card-lane-band)',
       );
@@ -2724,7 +2694,7 @@ describe('card stylesheet', () => {
         '0',
         '3',
       ]);
-      expect(ground(heads)).toEqual(GROUND);
+      expect(ground(heads)).toBe(GROUND);
       expect(declared('.lane-matrix > .lane-week-number', 'top')).toBe('');
       expect(
         declared('.lane-matrix > .lane-heads[data-pinned] + .lane-week-number', 'z-index'),

@@ -217,13 +217,18 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'border-inline-end-color': 'transparent',
       'background-color': 'transparent',
       'background-image':
-        'linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)), linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)), var(--calendar-card-pinned-ground, none)',
+        'linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)), linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)), linear-gradient(var(--calendar-card-pinned-ground, transparent) 0 0)',
       'background-origin': 'border-box',
       'background-repeat': 'no-repeat',
       'background-size':
         'calc(100% - 1px) calc( 100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below) ), 1px calc(100% - var(--calendar-card-day-wash-above)), calc(0.5 * (var(--calendar-card-lane-gap) + 1px)) calc(100% - var(--calendar-card-day-wash-above))',
       'background-position': 'left top, right bottom, right bottom',
     };
+    // As many layers as places and sizes: a layer more takes the first one's, and washes the whole
+    // date in the ground's color.
+    const entries = (value: string) => value.split(/,(?![^(]*(?:\([^)]*\)[^(]*)*\))/).length;
+    const layers = strip['background-image'].split('linear-gradient(').length - 1;
+    expect([layers, entries(strip['background-position'])]).toEqual([3, 3]);
     const hoveredBlock = block(hovered, ['@media (hover: hover)']);
     expect({
       ...hoveredBlock,
@@ -261,7 +266,7 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'inset-inline-start': 'auto',
       'inline-size': 'calc(0.5 * (var(--calendar-card-lane-gap) + 1px))',
       'border-inline-end-color': 'var(--calendar-card-lane-head-rule)',
-      'background-color': 'var(--calendar-card-pinned-color, transparent)',
+      'background-color': 'var(--calendar-card-pinned-ground, transparent)',
       'background-image': 'none',
     };
     expect(block(hovered, [FORCED, '@media (hover: hover)'])).toEqual(atRest);
@@ -349,12 +354,13 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         'rgba(128, 128, 128, 0.16)',
       ],
     ]);
-    // The scrolling lane date's ground is a color under its image, so where a wash takes the
-    // image's place it still lies over the card's color.
-    expect(block('.lane-matrix-scrolls > .lane-day > .date-column')).toMatchObject({
-      'background-color': 'var(--calendar-card-pinned-color, transparent)',
-      'background-image': 'var(--calendar-card-pinned-ground, none)',
-    });
+    // The scrolling lane date's ground is a color, so the image lies over it whatever its order.
+    expect(block('.lane-matrix-scrolls > .lane-day > .date-column')['background-color']).toBe(
+      'var(--calendar-card-pinned-ground, transparent)',
+    );
+    expect(block('.lane-matrix-scrolls > .lane-day > .date-column')['background-image']).toBe(
+      undefined,
+    );
   });
 
   it('stands Grid’s wash on the line under the dates, from the day’s column box', () => {

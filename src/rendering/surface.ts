@@ -42,36 +42,15 @@ const UNREADABLE_IMAGE =
  */
 const SURFACE_VALUE = '--calendar-card-surface-value';
 
-/** The colors the ground under what stays in place is laid from (`styles/pinned.ts`). */
-const GROUND_COLORS = [
-  '--calendar-card-ground-card',
-  '--calendar-card-ground-page',
-  '--calendar-card-ground-window',
-];
+/** What the card opened full size lies on: the window's opaque color, on a see-through theme alone. */
+const GROUND_UNDER = '--calendar-card-ground-under';
+
+/** What a solid window has its color in: its own background, and what the card reads. */
+const WINDOW = ['background-color', GROUND_UNDER];
 
 //-----------------------------------------------------------------------------
 // SURFACE
 //-----------------------------------------------------------------------------
-
-/**
- * Tells the browser that the ground's layers are colors, so a theme's background that is none, as a
- * gradient, leaves its layer clear. Unregistered, as in a browser that cannot be told, it voids the
- * whole ground. Once per page: a second card's file finds them registered.
- */
-export function registerGroundColors(): void {
-  for (const name of GROUND_COLORS) {
-    try {
-      CSS.registerProperty({
-        name,
-        syntax: '<color>',
-        inherits: true,
-        initialValue: 'transparent',
-      });
-    } catch {
-      // Registered already, or not to be registered here.
-    }
-  }
-}
 
 /**
  * The color a surface is painted, where the stylesheet's would let what is under it show
@@ -187,6 +166,54 @@ export function opaqueSurfaceColor(doc: Document, colors: SurfaceColors): string
     return undefined;
   }
   return opaqueSurface(color, readColor(context, colors.page()), readColor(context, colors.ink));
+}
+
+/**
+ * The opaque color a box is given where its own background is see-through: that background, however
+ * it was set, over what the box lies on. An image or a gradient in it counts as clear, but for a
+ * gradient that is opaque throughout and `asPainted`, which hides what is under it by itself.
+ *
+ * @param box - The box
+ * @param asPainted - Whether its background stays as it is, over the color
+ * @returns The color, or undefined where the box is opaque
+ */
+function solidUnder(box: Element, asPainted = false): string | undefined {
+  const style = getComputedStyle(box);
+  // How a browser writes an opaque sRGB color, which every theme but a see-through one has.
+  if (style.backgroundColor.startsWith('rgb(')) return undefined;
+  return opaqueSurfaceColor(box.ownerDocument, {
+    background: style.backgroundColor,
+    image: asPainted ? style.backgroundImage : '',
+    ink: style.color,
+    page: () =>
+      style.getPropertyValue(GROUND_UNDER) || style.getPropertyValue('--primary-background-color'),
+  });
+}
+
+/**
+ * Makes the full-size window solid where the theme makes its cards see-through, or the dashboard
+ * shows through it and its text runs through the card's (backlog item 928): the theme's card
+ * background over its page color, on the frame itself, so it reaches the frame's edge and corners
+ * exactly. The card lies on it, and so does what is pinned in the card. An opaque theme's window is
+ * left to the stylesheet.
+ *
+ * @param frame - The window's frame
+ */
+export function layWindow(frame: HTMLElement): void {
+  for (const property of WINDOW) setSurfaceColor(frame, property, undefined);
+  const solid = solidUnder(frame, true);
+  for (const property of WINDOW) setSurfaceColor(frame, property, solid);
+}
+
+/**
+ * The opaque color the card is drawn in, for what stays in place over its scrolling events
+ * (`styles/pinned.ts`): the color it paints, a card-mod rule's included.
+ *
+ * @param card - The `ha-card`
+ * @returns The color
+ */
+export function cardGround(card: Element): string {
+  return solidUnder(card) ?? getComputedStyle(card).backgroundColor;
 }
 
 /**
