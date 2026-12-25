@@ -4,18 +4,22 @@
  */
 
 import { type TemplateResult, html } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 
 import { YearDates } from './dates';
 import { YearEvents, type YearViewer, isSource } from './events';
 import { type YearHeading, yearHeading } from './heading';
 import { type PlannerHeights, plannerHeights } from './heights';
+import { YearLooks } from './looks';
 import { type YearMonth, yearMonths } from './months';
+import { type IconsAt, type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from './place';
+import { type MonthPlan, planYear } from './plan';
 import { renderPlanner } from './planner';
 import { Reading } from './reading';
 import { yearStyles } from './styles';
 import { fittingForm, weekdayForms } from './weekdays';
 import { entryFiltered } from '../config/profiles';
-import type { Config, Hass } from '../config/types';
+import type { CalendarEventData, Config, Hass } from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
 import type { DayAddButtons } from '../rendering/activation';
 import { renderCalendarsHidden } from '../rendering/render';
@@ -83,12 +87,51 @@ const WIDTH_UNMEASURED = 0.6;
 
 let pen: CanvasRenderingContext2D | null | undefined;
 
-/** Measures texts as the browser would draw them on one line. */
-function widthsIn(font: string, size: number): (text: string) => number {
+/** Measures texts as the browser would draw them on one line, each once. */
+function widthsIn(font: string, size: number, weight = 400): (text: string) => number {
   pen ??= document.createElement('canvas').getContext?.('2d') ?? null;
-  if (!pen) return (text) => text.length * size * WIDTH_UNMEASURED;
-  pen.font = `${size}px ${font}`;
-  return (text) => pen!.measureText(text).width;
+  const known = new Map<string, number>();
+  return (text) => {
+    let width = known.get(text);
+    if (width === undefined) {
+      if (pen) pen.font = `${weight} ${size}px ${font}`;
+      // Up, so a title given just its own width is never cut.
+      width = pen ? Math.ceil(pen.measureText(text).width) : text.length * size * WIDTH_UNMEASURED;
+      known.set(text, width);
+    }
+    return width;
+  };
+}
+
+/** From which width of a day the icon of what repeats stands beside its weekday, at any size. */
+const DAY_FOR_ICON = 36;
+
+/** The same with the weekday in fewer letters, where no line is left under it. */
+const DAY_FOR_LETTER = 24;
+
+/** That icon's size, and that of the name of what repeats. */
+const ICON = 14;
+const NAME_SIZE = 12;
+
+const sameItems = (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>) =>
+  a.length === b.length && a.every((each, at) => each === b[at]);
+
+/** What was worked out last, given again as long as it comes from the same things. */
+class Last<T> {
+  private _from: ReadonlyArray<unknown> | undefined;
+  private _value: T | undefined;
+
+  of(from: ReadonlyArray<unknown>, make: () => T): T {
+    if (!this._from || !sameItems(this._from, from)) {
+      this._value = make();
+      this._from = from;
+    }
+    return this._value!;
+  }
+
+  forget(): void {
+    this._from = this._value = undefined;
+  }
 }
 
 const firstOf = ({ year, month }: YearMonth) => Zone.at(year, month, 1);
@@ -99,9 +142,18 @@ export class YearView {
     this._dates = new YearDates(_host);
   }
 
-  private readonly _events = new YearEvents(() => this._host.requestUpdate());
+  private readonly _events = new YearEvents(
+    () => this._host.requestUpdate(),
+    // What was worked out from the years goes with them.
+    () => {
+      this._plan.forget();
+      this._placed.forget();
+    },
+  );
   private readonly _dates: YearDates;
   private readonly _form = new WideForm();
+  private readonly _plan = new Last<{ plan: MonthPlan[]; rows: number[]; repeats: boolean }>();
+  private readonly _placed = new Last<PlacedMonth[]>();
   /** Whether the year was last drawn as Dates. */
   private _asDates: boolean | undefined;
   /** The configuration as it applies to Year, and what it was made from. */
@@ -328,54 +380,173 @@ export class YearView {
     const months = this._months();
     const asked = this._ask(months);
     const { loading } = this;
-    const events = this._events.events(this._host.viewer());
-    const drawn = this._events.drawn(events);
-    const empty = asked && !loading && drawn.length === 0;
+    const events = this._events.drawn(this._events.events(this._host.viewer()));
+    const empty = asked && !loading && events.length === 0;
     const name = this.heading.range;
     const said = this._says(loading, empty, words, says);
     if (asDates) {
       const failed = this.failed.length > 0;
       const config = this._config;
       return html`<div class=${this._host.dark() ? 'year dark' : 'year'}>
-        ${this._dates.draw({ months, events: drawn, config, name, loading, failed, says: said })}
+        ${this._dates.draw({ months, events, config, name, loading, failed, says: said })}
       </div>`;
     }
+    const { plan, rows, repeats } = this._planned(months, events);
     const look = this._look ?? this._guess(width);
-    this._heights = plannerHeights({
+    const { scale } = look;
+    const day = (look.width - NAMES * scale) / 31;
+    const beside = day >= DAY_FOR_ICON * scale;
+    const heights = (this._heights = plannerHeights({
       ...look,
-      rows: months.map(() => 1),
+      rows,
       maxRows: this._host.options().maxRows,
-    });
-    const day = (look.width - NAMES * look.scale) / 31;
-    const small = this._heights.size.weekday <= 12 * look.scale ? 10 : 11;
-    const weekdaySize = small * look.scale;
+      iconLine: repeats && !beside,
+    }));
+    const { size } = heights;
+    const under = size.icons > 0;
+    const icons: IconsAt =
+      beside || !repeats
+        ? 'beside'
+        : under
+          ? 'below'
+          : day >= DAY_FOR_LETTER * scale
+            ? 'beside'
+            : 'line';
+    const weekdaySize = size.letters;
     const figures = widthsIn(look.family, 100)('00') / 100;
     const dateSize = Math.max(
       DATE_SIZE.least,
-      Math.min(DATE_SIZE.most * look.scale, (day - SIDES) / figures),
+      Math.min(DATE_SIZE.most * scale, (day - SIDES) / figures),
     );
+    const taken = !beside && repeats && icons === 'beside' ? ICON * scale : 0;
+    const weekdayWidth = widthsIn(look.family, weekdaySize);
+    const weekdays = fittingForm(
+      weekdayForms(words.daysOfWeek, language),
+      // Beside an icon in a narrow day only the margins are left.
+      taken > 0 ? day - taken - 2 : day - SIDES,
+      day - taken - 1,
+      weekdayWidth,
+    );
+    const looks = new YearLooks(this._host.config(), language, hass);
+    for (const event of events) looks.of(event);
+    const more = (count: number) => words.moreEvents.replace('{count}', () => String(count));
+    // Nothing round is wider than its day, whatever the text's size: what stands on touching days
+    // stays apart.
+    const within = (px: number, less = 1) => Math.max(1, Math.min(px, Math.floor(day - less)));
+    const sizes: PlaceSizes = {
+      day,
+      scale,
+      face: within(size.face),
+      barFace: within(size.barFace, 3),
+      icon: within(ICON * scale),
+      icons,
+    };
+    const placed = this._place(plan, heights, looks, {
+      ...sizes,
+      family: look.family,
+      weekdays: weekdays.names.map(weekdayWidth),
+      more,
+    });
+    const today = new Date();
+    const firstDay = getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale);
+    const weekend = getWeekendDays(hass);
     return html`<div
       class=${this._host.dark() ? 'year dark' : 'year'}
       style=${`--year-scale:${look.scale};--year-weekday-size:${weekdaySize}px;--year-date-size:${dateSize.toFixed(1)}px`}
     >
-      ${renderPlanner({
-        months,
-        heights: this._heights,
-        weekdays: fittingForm(
-          weekdayForms(words.daysOfWeek, language),
-          day - SIDES,
-          day - 1,
-          widthsIn(look.family, weekdaySize),
-        ),
-        firstDay: getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale),
-        weekend: getWeekendDays(hass),
-        today: new Date(),
-        language,
-        name,
-        loading,
-        says: said,
-      })}
+      ${guard(
+        // A state that changes elsewhere draws no day again.
+        [
+          placed,
+          looks.said,
+          getLocalDateKey(today),
+          language,
+          name,
+          firstDay,
+          weekend.join(),
+          loading,
+          said,
+        ],
+        () =>
+          renderPlanner({
+            plan,
+            placed,
+            looks,
+            heights,
+            sizes,
+            weekdays,
+            firstDay,
+            weekend,
+            today,
+            language,
+            name,
+            separator: words.separator,
+            more,
+            loading,
+            says: said,
+          }),
+      )}
     </div>`;
+  }
+
+  /** What of the year is drawn where, worked out again only where its events or their words changed. */
+  private _planned(months: ReadonlyArray<YearMonth>, events: ReadonlyArray<CalendarEventData>) {
+    const config = this._host.config();
+    const language = this._host.language();
+    const hass = this._host.hass();
+    const [{ year, month }] = months;
+    return this._plan.of(
+      [Zone.key(), year, month, config, language, hass?.config, hass?.locale, ...events],
+      () => {
+        const plan = planYear(months, events, { config, language, hass });
+        return {
+          plan,
+          rows: plan.map(({ runs }) => rowsOf(runs)),
+          repeats: plan.some(({ days }) => days.some((day) => day.repeats.length > 0)),
+        };
+      },
+    );
+  }
+
+  private _place(
+    plan: ReadonlyArray<MonthPlan>,
+    { size, months, rows }: PlannerHeights,
+    looks: YearLooks,
+    {
+      family,
+      weekdays,
+      more,
+      ...sizes
+    }: PlaceSizes & {
+      family: string;
+      weekdays: ReadonlyArray<number>;
+      more: (count: number) => string;
+    },
+  ): PlacedMonth[] {
+    const said = looks.said;
+    return this._placed.of(
+      [
+        plan,
+        said,
+        rows,
+        family,
+        more(0),
+        ...months,
+        ...weekdays,
+        ...Object.values(size),
+        ...Object.values(sizes),
+      ],
+      () => {
+        const words = {
+          title: widthsIn(family, size.title, 500),
+          name: widthsIn(family, NAME_SIZE * sizes.scale),
+          weekday: (weekday: number) => weekdays[weekday],
+          faces: (event: CalendarEventData) => looks.of(event).faces.length,
+          more,
+        };
+        return plan.map((month) => placeMonth(month, rows, sizes, words));
+      },
+    );
   }
 
   /** What the year says over its days: that it is empty, or which one is on its way. */

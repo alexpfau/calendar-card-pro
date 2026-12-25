@@ -232,10 +232,12 @@ src/
 │   ├── dates-rows.ts             # Which rows it has, under which month
 │   ├── dates-styles.ts           # Its part of Year's stylesheet
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
-│   ├── faces.ts                  # Whose an event is, on every one of Year's
+│   ├── faces.ts                  # Whose an event is: a face on every one
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
+│   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
+│   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
 │   ├── plan.ts                   # A year's runs of days, what happens once and what repeats
 │   ├── planner.ts                # The Planner: a row per month, a column per date
 │   ├── reading.ts                # Where a reader is in the Planner, found again as it is drawn anew
@@ -563,7 +565,12 @@ Year finds the other layouts where they were.
 
 The view measures the card once it has drawn and draws again only when the width, the text size or the
 room changed. A month's height comes from the room alone (`year/heights.ts`), never from its events, so
-nothing moves as they arrive.
+nothing moves as they arrive, but for a month with trips at the same time, which gets more rows.
+
+A draw goes through three steps, each kept until what it comes from changes: what is drawn where
+(`plan.ts`, from the events), where it stands (`place.ts`, from the plan, the sizes and the words'
+widths measured on a canvas), and the template (`planner.ts`, under Lit's `guard`). So a state that
+changes elsewhere draws none of a year's days again.
 
 ### The To-do File
 

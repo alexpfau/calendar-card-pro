@@ -4,6 +4,7 @@
  */
 
 import { css, html, nothing } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -16,19 +17,22 @@ import {
   reachesFullDay,
   startOfDay,
 } from './dates';
-import { isAccentTextSentinel } from './entity-colors';
+import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
   calendarEntityIds,
   entryOf,
   getCacheDuration,
+  getEntityAccentColorWithOpacity,
   groupEventsByDay,
   processEvents,
+  resolveEntityLabel,
 } from './events';
 import { withoutPadding } from './events-room';
 import { deepActiveElement } from './focus';
 import { formatLasts } from './format';
 import { resolveBannerRuns } from './grid';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
+import { isGlyphLabel, resolveLabelType } from './helpers';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
@@ -75,6 +79,7 @@ import type * as YearFile from '../year/index';
  */
 const cardKit = () => ({
   css,
+  guard,
   html,
   nothing,
   styleMap,
@@ -113,11 +118,13 @@ const cardKit = () => ({
   compareBars,
   configEntryHidden,
   daysInMonth,
+  entityColors,
   entryFiltered,
   entryHidden,
   entryOf,
   fullDaySpan,
   getCacheDuration,
+  getEntityAccentColorWithOpacity,
   getFirstDayOfWeek,
   getLocalDateKey,
   getTranslations,
@@ -125,6 +132,7 @@ const cardKit = () => ({
   groupEventsByDay,
   inLanguageDirection,
   intlLocales,
+  isGlyphLabel,
   languageMark,
   monthChoiceLabel,
   monthDayTitle,
@@ -135,6 +143,8 @@ const cardKit = () => ({
   reachesFullDay,
   renderCalendarsHidden,
   resolveBannerRuns,
+  resolveEntityLabel,
+  resolveLabelType,
   todayTileFill,
   todayTileInk,
   withoutPadding,

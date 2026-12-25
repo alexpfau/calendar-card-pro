@@ -11,6 +11,7 @@ import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
+import * as Planner from '../src/year/planner';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -329,6 +330,101 @@ describe('what a year says of its calendars', () => {
     expect(year.text('.calendars-hidden p')).toBe('Every calendar is hidden by the filter.');
     await year.press('.calendars-hidden-show');
     expect(names(year)).toHaveLength(12);
+  });
+});
+
+describe('the events of a year', () => {
+  const day = (summary: string, from: string, to: string) => ({
+    summary,
+    start: { date: from },
+    end: { date: to },
+  });
+  const weekly = Array.from({ length: 52 }, (_, at) => {
+    const on = (add: number) =>
+      new Date(Date.UTC(2026, 11, 3 + at * 7 + add)).toISOString().slice(0, 10);
+    return day('Bins', on(0), on(1));
+  });
+  const YEAR = [
+    day('Lake', '2026-12-05', '2026-12-08'),
+    day('Break', '2026-12-23', '2027-01-07'),
+    day('Mia', '2026-12-09', '2026-12-10'),
+    {
+      summary: 'Dentist',
+      start: { dateTime: '2026-12-09T14:00:00Z' },
+      end: { dateTime: '2026-12-09T15:00:00Z' },
+    },
+    ...weekly,
+  ];
+  const titles = ({ all }: Mounted, selector: string) =>
+    all(selector).map((each) => each.textContent!.trim());
+
+  it('are trips over their days, marks on theirs and small icons for what repeats', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : []);
+    const year = await mount();
+    const bars = year.all('.year-bar');
+    expect(bars.map((bar) => bar.className)).toEqual([
+      'year-bar over',
+      'year-bar after arrows',
+      'year-bar before arrows',
+    ]);
+    expect(titles(year, '.year-mark .year-title')).toEqual(['Mia']);
+    expect(year.all('.year-day .year-icons')).toHaveLength(52);
+    // Once a month, and nowhere twice.
+    const months = year.all('.year-month').map((month) => month.querySelectorAll('.year-repeat'));
+    expect(months.every((each) => each.length <= 1)).toBe(true);
+    expect(year.all('.year-repeat').length).toBeGreaterThan(9);
+    // A day is read with what it holds; a year draws no appointment.
+    expect(year.one('.year-day.today')!.getAttribute('aria-label')).toBe(
+      'Wednesday, December 9, 2026, Mia',
+    );
+    expect(year.text('.year-planner')).not.toContain('Dentist');
+  });
+
+  it('draw no day again for a state that has nothing to do with them', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : []);
+    const year = await mount();
+    const render = vi.spyOn(Planner, 'renderPlanner');
+    year.card.requestUpdate();
+    await year.settle();
+    expect(render).not.toHaveBeenCalled();
+    // A day later the first of its events is over, so it is.
+    vi.setSystemTime(new Date(2026, 11, 10, 10));
+    year.card.requestUpdate();
+    await year.settle();
+    expect(render).toHaveBeenCalled();
+    render.mockRestore();
+  });
+
+  it('have the color of the rule that gave it, on two calendars at once too', async () => {
+    const trips = [day('Red', '2027-01-04', '2027-01-07'), day('Blue', '2027-01-11', '2027-01-14')];
+    answers = () => trips;
+    const [anna, ben] = PROFILES;
+    const rules = ['Red', 'Blue'].map((words) => ({ words, color: words.toLowerCase() }));
+    const calendars = [{ entity: 'calendar.anna', rules }];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben], filter_duplicates: true });
+    const colors = year.all('.year-bar').map((bar) => bar.style.getPropertyValue('--year-color'));
+    expect(colors).toEqual(['red', 'blue']);
+  });
+
+  it('are kept by nothing once their year has left memory', async () => {
+    answers = () => YEAR;
+    const year = await mount({ refresh_interval: 1 });
+    const view = year.card._year._view;
+    expect(view._plan._value.plan).toHaveLength(12);
+    year.card.remove();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect([view._plan._value, view._placed._value]).toEqual([undefined, undefined]);
+  });
+
+  it('have their calendar’s own icon where they repeat, and a face everywhere else', async () => {
+    answers = (id) => (id === 'calendar.anna' ? YEAR : []);
+    const [anna, ben] = PROFILES;
+    const entry = { entity: 'calendar.anna', label: 'mdi:trash-can', show_avatar: false };
+    const year = await mount({ profiles: [{ ...anna, calendars: [entry] }, ben] });
+    expect(year.one('.year-icons ha-icon')!.getAttribute('icon')).toBe('mdi:trash-can');
+    expect(year.text('.year-mark .ccp-avatar')).toBe('A');
+    const plain = await mount();
+    expect(plain.text('.year-icons .ccp-avatar')).toBe('A');
   });
 });
 

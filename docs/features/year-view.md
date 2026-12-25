@@ -26,6 +26,49 @@ toolbar:
 - **Every calendar's events are loaded for the whole year** when the card first shows one, and for
   another year when you turn to it.
 
+## 🧳 Trips, Birthdays & What Repeats
+
+Year draws all-day events and events of a full day or longer. An appointment at 10:00 isn't drawn, or
+a year of them would bury the trips.
+
+- **A trip or a break** is a bar over its days, with its profile's avatar and its title. A short bar has
+  the title after its end, and an arrow says that it goes on in the next month.
+- **What happens once,** such as a birthday or a public holiday, is an avatar on its day with the
+  title beside it, as far as there is room up to the next one.
+- **What repeats** steps back: a title that comes more than twelve times a year, such as the bins, is a
+  small icon beside the weekday on each of its days, and its name stands once a month where there is
+  room. The icon is the calendar's own [`label`](/features/event-content), such as `mdi:recycle`,
+  else the profile's avatar.
+- **Days that are over** are paler.
+
+### Which Calendars a Year Shows
+
+By default all of them. `sources` names the calendars or profiles a year is for, and leaves out what
+fills every week:
+
+```yaml
+view: year
+year:
+  sources:
+    - family
+    - calendar.school_holidays
+```
+
+| Option           | Type | Default | Description                                                                           |
+| ---------------- | ---- | ------- | ------------------------------------------------------------------------------------- |
+| `year → sources` | list | -       | The calendars and profiles a year shows, by entity or by profile `id`; all when unset |
+
+### Trips at the Same Time
+
+Trips that share a day stand in rows, and the month grows with them. `max_rows` says how far:
+
+| Option            | Type   | Default | Description                                                                              |
+| ----------------- | ------ | ------- | ---------------------------------------------------------------------------------------- |
+| `year → max_rows` | number | `4`     | The most rows of trips in a month, `2` at the least, or `0` for as many as a month needs |
+
+What finds no row is counted over its days, "+3 more". On a card with a set height a month drops to two
+rows before the year scrolls.
+
 ## 📃 A Year as a List of Dates
 
 A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
