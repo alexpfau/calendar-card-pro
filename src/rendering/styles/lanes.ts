@@ -591,8 +591,19 @@ export const laneStyles: CSSResult = css`
     pointer-events: none;
   }
 
+  /* In the first lane's row alone, which grows to hold it: further down stand the other names. */
   .column-grid.names-over .column-lanes > .lane-across {
-    grid-row: 3 / -1;
+    grid-row: 3;
+  }
+
+  /* While the days scroll sideways a name ends where the events area does, before its fade, not
+     where the days do: a sticky name as long as those would leave with its beginning. */
+  ha-card.days-scroll .content-container:has(.names-over) {
+    container-type: inline-size;
+  }
+
+  ha-card.days-scroll .column-grid.names-over > .lane-header > .lane-name {
+    max-width: calc(100cqi - 64px);
   }
 
   /* ----- The ledger: band, lines and rail -----

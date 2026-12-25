@@ -7,6 +7,7 @@
 
 import { dayControlOn, daySlotOn, tapTargetOn } from './activation';
 import type * as Types from '../config/types';
+import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
 
 /** An event a press opens (`tapTargetOn`). */
@@ -38,6 +39,8 @@ interface Place {
   readonly was: Element | null;
   readonly event?: Types.CalendarEventData;
   readonly date?: string;
+  /** Whether what had focus was in view, which it then stays. */
+  readonly seen: boolean;
   /** The button the date was on. */
   readonly on?: string;
   readonly menu?: Element | null;
@@ -87,7 +90,8 @@ export class ReadingPlace {
       this._keyOf(at ?? null) ??
       (scrolls ? this._keyOf(this._firstInView(days)) : null);
     const menu = active?.closest(MENU);
-    this._place = { day, scrolls, was: active, event, date, on, menu };
+    const seen = !!active && this._shows(active);
+    this._place = { day, scrolls, was: active, event, date, on, menu, seen };
     if (active) this._host.renderRoot().addEventListener('focusin', this._moved);
     return day === first ? null : day;
   }
@@ -108,6 +112,10 @@ export class ReadingPlace {
     const now = this._host.focusedInCard() as HTMLElement | null;
     const elsewhere = document.activeElement;
     if (now ? !!place.menu : elsewhere && elsewhere !== document.body) return;
+    const go = (to: HTMLElement | null | undefined) => {
+      if (to !== now) to?.focus();
+      if (to && place.seen) this._reveal(to);
+    };
     const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
     if (place.menu) {
       const rows = place.menu.isConnected
@@ -124,13 +132,70 @@ export class ReadingPlace {
       const same = events.filter((each) => said(tapTargetOn(each)!.event) === whose);
       const start = JSON.stringify(place.event.start);
       const there = same.find((each) => JSON.stringify(tapTargetOn(each)!.event.start) === start);
-      (there ?? same[0] ?? now ?? events[0])?.focus();
+      go(there ?? same[0] ?? now ?? events[0]);
     } else if (place.date !== undefined) {
-      [place.on!, ...DATES]
-        .flatMap((on) => all(`.content-container ${on}`))
-        .find((each) => this._dateOn(each) === place.date)
-        ?.focus();
+      go(
+        [place.on!, ...DATES]
+          .flatMap((on) => all(`.content-container ${on}`))
+          .find((each) => this._dateOn(each) === place.date),
+      );
     }
+  }
+
+  /**
+   * How far the events area would have to scroll for something in it to be in view, clear of what
+   * stays in place there and of the fades.
+   *
+   * @returns Sideways and down, or null outside the area
+   */
+  private _past(target: Element): [number, number] | null {
+    const area = target.closest<HTMLElement>('.content-container');
+    if (!area) return null;
+    const clear = getComputedStyle(area);
+    const [at, view] = [target.getBoundingClientRect(), area.getBoundingClientRect()];
+    const past = (from: number, to: number, start: number, end: number) =>
+      from < start ? from - start : Math.max(0, Math.min(to - end, from - start));
+    const down = area.scrollHeight - area.clientHeight > 1;
+    const across = area.scrollWidth - area.clientWidth > 1;
+    return [
+      across
+        ? past(
+            at.left,
+            at.right,
+            view.left + computedPx(clear.scrollPaddingLeft),
+            view.right - computedPx(clear.scrollPaddingRight),
+          )
+        : 0,
+      down
+        ? past(
+            at.top,
+            at.bottom,
+            view.top + computedPx(clear.scrollPaddingTop),
+            view.bottom - computedPx(clear.scrollPaddingBottom),
+          )
+        : 0,
+    ];
+  }
+
+  /** Whether any of something in the events area is in view. */
+  private _shows(target: Element): boolean {
+    const view = target.closest('.content-container')?.getBoundingClientRect();
+    const at = target.getBoundingClientRect();
+    return (
+      !!view &&
+      at.bottom > view.top &&
+      at.top < view.bottom &&
+      at.right > view.left &&
+      at.left < view.right
+    );
+  }
+
+  /** Brings something into view in the events area, and moves nothing around it. */
+  private _reveal(target: HTMLElement): void {
+    const area = target.closest('.content-container');
+    const [across, down] = this._past(target) ?? [0, 0];
+    if (area && across) area.scrollLeft += across;
+    if (area && down) area.scrollTop += down;
   }
 
   private _dateOn(control: Element): string | undefined {

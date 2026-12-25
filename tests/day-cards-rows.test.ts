@@ -313,6 +313,35 @@ describe('the rows drawn', () => {
     }
   });
 
+  it('keep the event with focus in view as the lanes’ names move over them', async () => {
+    const box = (top: number, bottom: number) =>
+      ({ top, bottom, left: 0, right: 380, width: 380, height: bottom - top }) as DOMRect;
+    // The names take rows of their own, which puts the event further down than the area shows.
+    for (const [focused, at, scrolled] of [
+      [true, 340, 70],
+      [false, 340, 0],
+      [true, 440, 0],
+    ] as const) {
+      const { card, resize, all } = await mount(530, { height: '300px' });
+      const area = all('.content-container')[0];
+      const over = () => all('.names-over').length > 0;
+      const event = all('.event-interactive')[0];
+      area.getBoundingClientRect = () => box(100, 400);
+      event.getBoundingClientRect = () => {
+        const top = at + (over() ? 90 : 0) - area.scrollTop;
+        return box(top, top + 40);
+      };
+      Object.defineProperty(area, 'scrollHeight', { configurable: true, value: 900 });
+      Object.defineProperty(area, 'clientHeight', { configurable: true, value: 300 });
+      if (focused) event.focus();
+      await resize(387);
+      expect(over()).toBe(true);
+      if (focused) expect(card.shadowRoot!.activeElement).toBe(event);
+      expect(area.scrollTop, `${focused} from ${at}`).toBe(scrolled);
+      card.remove();
+    }
+  });
+
   it('take no press on the days left while another page is loading', async () => {
     const { card, resize, all } = await mount(800, fresh('late'));
     const opened: string[] = [];

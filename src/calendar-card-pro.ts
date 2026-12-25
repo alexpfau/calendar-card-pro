@@ -3158,7 +3158,7 @@ class CalendarCardPro extends LitElement {
   /**
    * Draws another layout for want of room or for more of it, on the page it has: a reader keeps their
    * day and the focus where List and Day Cards take each other's place, and where Day Cards draw
-   * more days, fewer or in other rows.
+   * more days, fewer or in other rows, or their lanes' names elsewhere.
    *
    * @param fit - The layout
    * @returns Whether it is another than was drawn
@@ -3166,9 +3166,11 @@ class CalendarCardPro extends LitElement {
   private _redrawFit(fit: ViewConfig.ColumnFit): boolean {
     const listsDays = (view: Types.EffectiveView) => view === 'list' || view === 'column';
     const drawn = this._fitDrawn;
-    const moves =
-      fit.view !== drawn.view || fit.columns !== drawn.columns || fit.rows !== drawn.rows;
-    const reads = moves && this.hasUpdated && listsDays(fit.view) && listsDays(drawn.view);
+    const reads =
+      !ViewConfig.sameFit(fit, drawn) &&
+      this.hasUpdated &&
+      listsDays(fit.view) &&
+      listsDays(drawn.view);
     const day = reads ? this._reading.hold(fit.view !== drawn.view) : null;
     if (!this._takeFit(fit)) return false;
     this._refitPage();

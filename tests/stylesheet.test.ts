@@ -5100,6 +5100,16 @@ describe('days that scroll sideways (backlog item 663)', () => {
     expect(declared('ha-card.days-scroll .grid-container', 'margin-inline')).toBe('0');
   });
 
+  it('keeps a name over the days within the events area, and a free day’s words off the next', () => {
+    const names = 'ha-card.days-scroll .column-grid.names-over > .lane-header > .lane-name';
+    expect(declared(names, 'max-width')).toBe('calc(100cqi - 64px)');
+    const area = 'ha-card.days-scroll .content-container:has(.names-over)';
+    expect(declared(area, 'container-type')).toBe('inline-size');
+    // The first lane's cells, which the words may make taller.
+    const notice = '.column-grid.names-over .column-lanes > .lane-across';
+    expect(declared(notice, 'grid-row')).toBe('3');
+  });
+
   it('keeps the lane names, the hour axis and their corners at the start, a rung apart', () => {
     const z = (selector: string) => Number(declared(selector, 'z-index'));
     const lane = 'ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header';
