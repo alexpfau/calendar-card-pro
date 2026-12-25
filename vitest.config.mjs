@@ -36,6 +36,7 @@ export default defineConfig({
     setupFiles: [
       'tests/setup/editor-languages.ts',
       'tests/setup/card-languages.ts',
+      'tests/setup/card-id.ts',
       'tests/setup/freeze-remembered.ts',
       'tests/setup/no-frames.ts',
     ],

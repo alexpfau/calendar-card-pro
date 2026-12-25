@@ -28,7 +28,7 @@ import {
   recall,
   settleDashboard,
 } from './card-memory';
-import { hashText, outlineOf } from './card-pairing';
+import { hashText, idOf, outlineOf, withoutId } from './card-pairing';
 import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
 import { hasOwn, isConfigBlock } from './helpers';
@@ -320,8 +320,8 @@ const PLACES: Readonly<Record<Place, (config: Raw) => Read>> = {
 /** Full size of a card that says nothing about it. */
 let plainFullSize: Read | undefined;
 
-/** What choices are kept under: a hash of the configuration in v8's shape, or as written. */
-export const keyOf = (config: unknown): string => hashText(canonicalJson(config));
+/** What choices are kept under: a hash of the configuration in v8's shape, but for the card's id. */
+export const keyOf = (config: unknown): string => hashText(canonicalJson(withoutId(config)));
 
 /**
  * A card as its choices see it.
@@ -1059,7 +1059,9 @@ function settleOn(
 ): { readonly changed: boolean; readonly carried: ReadonlyArray<ChoosingCard> } {
   const carried: ChoosingCard[] = [];
   const cards = around.cards.map((written): DashboardCard => ({
-    written: keyOf(written),
+    // With its id, so a card that takes one is read again and its place holds it.
+    written: hashText(canonicalJson(written)),
+    id: idOf(written),
     read: () => {
       let card = upgraded.get(written);
       if (!card) {

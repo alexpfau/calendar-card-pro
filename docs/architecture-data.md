@@ -168,6 +168,12 @@ says what can be chosen, and is all the rest of the card talks to.
   (`settleDashboard`). It settles a whole dashboard at once, so load order decides nothing. A card
   nobody chose anything on has a record too; without one, an edit of it would take its neighbor's
   choices.
+- **The id is evidence, not an identity.** The editor writes `card_id` with its first change to a
+  card (`rendering/editor/card-id.ts`). An id that stands once before and once now settles which card
+  is which, and two cards with an id each and not the same one are never a pair (`pairCards`). No
+  choice is kept under it, since a duplicate carries it too, and it is no part of a fingerprint or an
+  outline, or the save that first writes it would look like an edit. The dashboard's list holds it
+  beside each card's place.
 - **In doubt, forget.** A pair has to be nearer than every rival of either card by more than one
   changed value, or by one where both stand at the same place (`LEAD`, `LEAD_IN_PLACE`). A choice
   forgotten is made again; one handed to another card could show or hide the wrong calendar.
