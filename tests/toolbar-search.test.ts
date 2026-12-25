@@ -1637,6 +1637,44 @@ describe('picking a result', () => {
       expect(days.map((day) => day.textContent!.trim())).toEqual(week);
     });
 
+    it.each([undefined, '150px'])(
+      'finds a Sunday that starts the week, before the days it draws (%s)',
+      async (card_height) => {
+        calendars[ANNA].push(
+          timed('2026-06-21T10:00:00Z', '2026-06-21T11:00:00Z', 'Fair', { uid: 'f-1' }),
+        );
+        const card = await mount(
+          configFor(
+            {
+              ...WORKING_WEEK,
+              first_day_of_week: 'sunday',
+              start_date: 'start_of_week+1',
+              ...(card_height && { card_height }),
+            },
+            TOOLBAR,
+          ),
+        );
+        if (card_height) makeLow(card);
+        const panels = dayPanels(card);
+        const week = () =>
+          [...root(card).querySelectorAll('.grid-day-header .day')].map((day) =>
+            day.textContent!.trim(),
+          );
+        await openSearch(card);
+        await pickWithKeyboard(card, 'fair');
+        await afterClose(card);
+        if (card_height) {
+          expect(panelRows(panels[0]).querySelector('.search-ring')?.textContent).toContain('Fair');
+        } else {
+          expect(month(card)).toBe('Sunday, June 21');
+          expect(ringed(card)).toContain('Fair');
+          root(card).querySelector<HTMLElement>('.day-way-back')!.click();
+          await settle(card);
+        }
+        expect(week()).toEqual(['15', '16', '17', '18', '19']);
+      },
+    );
+
     it('loads its day before a card too low for one lists it in the Day Panel', async () => {
       const card = await mount(configFor({ ...WORKING_WEEK, card_height: '150px' }, TOOLBAR));
       makeLow(card);
@@ -1691,6 +1729,43 @@ describe('picking a result', () => {
       expect(ringed(card)).toBeNull();
       expect(panels).toEqual([]);
       expect(deepActive()).toBe(kept);
+    });
+
+    it('opens nothing over another task with motion reduced, where search closes at once', async () => {
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        matches: media.includes('reduce'),
+        media,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      onTestFinished(() => void vi.unstubAllGlobals());
+      const card = await mount(configFor(CAPPED));
+      heldMonths.add('2026-11');
+      await openSearch(card);
+      await pickWithKeyboard(card, 'check');
+      await afterClose(card);
+      const elsewhere = document.createElement('input');
+      document.body.appendChild(elsewhere);
+      elsewhere.focus();
+      held.forEach((answer) => answer());
+      await settle(card);
+      expect(month(card)).toBe('December 2026');
+      expect(deepActive()).toBe(elsewhere);
+    });
+
+    it('offers the picked event’s own calendar again beside another that failed', async () => {
+      const CLARA = 'calendar.clara';
+      calendars[CLARA] = [];
+      calendars[BEN].push(
+        timed('2026-12-08T10:00:00Z', '2026-12-08T11:00:00Z', 'Choir', { uid: 'c-1' }),
+      );
+      const card = await mount(configFor({ ...CAPPED, entities: [ANNA, BEN, CLARA] }));
+      await openSearch(card);
+      failingPages.add(ANNA).add(BEN);
+      await pickWithKeyboard(card, 'choir');
+      await afterClose(card);
+      expect(root(card).querySelectorAll('.fetch-error-retry')).toHaveLength(2);
+      expect(focused(card)?.getAttribute('aria-label')).toContain('Ben');
     });
 
     it.each([undefined, '140px'])(

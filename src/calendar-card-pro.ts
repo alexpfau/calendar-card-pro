@@ -12191,6 +12191,7 @@ class CalendarCardPro extends LitElement {
   private _pickSearchResult(row: Search.SearchRow): void {
     // An earlier pick's ring, still waiting for its page, would otherwise open its day later.
     this._settleSearchRing();
+    this._pickWatch = watchPick(this, () => this._letPickGo());
     if (row.todo) {
       this._searchTodoPick = row;
       return;
@@ -12245,7 +12246,9 @@ class CalendarCardPro extends LitElement {
     }
     if (this.effectiveView !== 'month') {
       // Past a card's limit, in a column its width leaves out or on a day the layout does: its day
-      // draws it, and the pick goes on there. On a card too low for a day the panel does.
+      // draws it, and the pick goes on there. On a card too low for a day the panel does. Either
+      // way with the day's events, which may take a to-do's place.
+      if (!this._pages.loadCovers(day) && this._pages.loadThrough(day)) return false;
       if (!this._day.dayIsOpen && this._day.hasRoomForDay) {
         this._day.openDayFor(day);
         return false;
@@ -12289,7 +12292,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._month.headingSelection = null;
-    this._pages.goToPickedDate(day);
+    this._pages.goToDay(Paging.pageStart(day));
     if (this.effectiveView === 'month') {
       // After the page, which lets go of a selection made on another.
       this._month.monthSelection = MonthDay.monthSelectionOf(
@@ -12306,10 +12309,6 @@ class CalendarCardPro extends LitElement {
    */
   private _searchGone(): void {
     const afterRender = (then: () => void) => requestAnimationFrame(() => setTimeout(then));
-    this._pickWatch?.();
-    if (this._searchTodoPick || this._searchRing?.focus) {
-      this._pickWatch = watchPick(this, () => this._letPickGo());
-    }
     afterRender(() =>
       afterRender(() => {
         this._searchPanelGone = true;
@@ -12358,8 +12357,11 @@ class CalendarCardPro extends LitElement {
     if (!this._shownEvents.some((event) => Search.isRingTarget(event, ring.target))) {
       const { focus, target } = ring;
       this._settleSearchRing();
-      if (focus && this._shownFailures.includes(target.entityId)) {
-        this.renderRoot.querySelector<HTMLElement>('.fetch-error-retry')?.focus();
+      const failed = this._shownFailures.indexOf(target.entityId);
+      if (focus && failed >= 0) {
+        // A row each, in their order, or one for all of them (`_renderFetchErrorNotice`).
+        const retries = this.renderRoot.querySelectorAll<HTMLElement>('.fetch-error-retry');
+        (retries[failed] ?? retries[0])?.focus();
       }
       return;
     }

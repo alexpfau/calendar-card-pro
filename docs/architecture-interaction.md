@@ -293,7 +293,7 @@ owned by the card's `SearchSession`.
   the panel the same way. Where the page holds the event nowhere, `_showLeftOut` has its day loaded,
   opens it inside the card, and the ring goes on there; where that hides it behind a "+N", or the
   card has no room for a day, the day's panel takes it. Neither opens for an event the card does not
-  hold: focus goes to Retry where its calendar failed. A row merged from several calendars answers to
+  hold: focus goes to its calendar's own Retry where that failed. A row merged from several calendars answers to
   each one's copy (`isRingTarget`). A press, a key or focus moved out of the card lets a waiting pick
   go (`interaction/pick-watch.ts`), so nothing opens over what the user went on to.
 - **To-dos** come from `todos.js` as finished rows (`TodoRuntime.searchTodos`), folded and headed
@@ -305,7 +305,8 @@ owned by the card's `SearchSession`.
   the row in its To-dos view list, in the sidebar's Lists mode or on its calendar day
   (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. Grid tells a to-do it has
   not measured yet from one no day it draws has (`GridParts.holder`): the latter's day is opened for
-  it (`openDayFor`, which leaves focus to the to-do), or its panel on a card too low for one. A to-do
+  it (`openDayFor`, which leaves focus to the to-do), or its panel on a card too low for one, once
+  the day's events are in, which may take the to-do's place. A to-do
   no calendar day holds (`CalendarParts.holds`) opens its details. The five seconds a reveal has
   count from when the page is loaded (`TodoHost.settled`). A row deleted meanwhile is announced as
   unavailable. Both bodies search alike (backlog item 673): an event picked in the

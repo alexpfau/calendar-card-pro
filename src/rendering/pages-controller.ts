@@ -13,6 +13,7 @@ import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
@@ -731,6 +732,29 @@ export class PagesController {
     // The day picked, for a change of width to cut the page again around (`_refitPage`).
     if (weekly) this.carriedDay = this.pageRequested === value ? null : value;
     this._host.columnsToDay(value);
+  }
+
+  /**
+   * Opens the page a day is found on: the picked date's (`goToPickedDate`), but for a day its week's
+   * window leaves out before its first, as a week from Monday to Friday does a Sunday it starts
+   * with, the last page before the day. That page's load reaches on to the day (`loadThrough`), and
+   * the way back from it leads to the day before it.
+   *
+   * @param day - Any moment of the day
+   */
+  goToDay(day: Date): void {
+    let on = day;
+    if (this.turnsByWeek) {
+      const pageOf = (date: Date) =>
+        Paging.weekPageStart(
+          date,
+          this.weekWindow(),
+          this._weekColumns,
+          this._host.cardFirstWeekday(),
+        );
+      while (FormatUtils.getCalendarDayDiff(pageOf(on), day) < 0) on = Dates.addDays(on, -1);
+    }
+    this.goToPickedDate(Paging.pageKey(on));
   }
 
   /**

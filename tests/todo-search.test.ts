@@ -512,21 +512,35 @@ describe('to-dos in a calendar layout’s search', () => {
     beforeEach(() => EventUtils.clearPageStore());
 
     /** A calendar of its own, whose loads a test holds, and a card on it without a list surface. */
-    async function cardWithout(over: Record<string, unknown>, title: string, due: string) {
+    async function cardWithout(
+      over: Record<string, unknown>,
+      title: string,
+      due: string,
+      festivals = 1,
+    ) {
       const at = home();
       const ben = 'calendar.ben';
       at.hass.states[ben] = { ...at.hass.states[ANNA], entity_id: ben } as never;
       let held: Promise<void> | undefined;
-      at.hass.callApi = (async () => {
+      at.hass.callApi = (async (_method: string, path: string) => {
+        // Another calendar of the card, which answers at once.
+        if (path.includes(ANNA)) {
+          return [
+            {
+              uid: 'standup',
+              summary: 'Standup',
+              start: { dateTime: `${due}T09:00:00Z` },
+              end: { dateTime: `${due}T10:00:00Z` },
+            },
+          ];
+        }
         await held;
-        return [
-          {
-            uid: `f-${due}`,
-            summary: 'Festival',
-            start: { date: due },
-            end: { date: new Date(Date.parse(due) + 86400000).toISOString().slice(0, 10) },
-          },
-        ];
+        return Array.from({ length: festivals }, (_, at) => ({
+          uid: `f-${due}-${at}`,
+          summary: `Festival ${at + 1}`,
+          start: { date: due },
+          end: { date: new Date(Date.parse(due) + 86400000).toISOString().slice(0, 10) },
+        }));
       }) as unknown as Types.Hass['callApi'];
       const card = await mount(
         {
@@ -576,6 +590,72 @@ describe('to-dos in a calendar layout’s search', () => {
       const ring = panel.shadowRoot?.querySelector('.todo-search-ring');
       expect(ring?.textContent).toContain('Water the plants');
       expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    });
+
+    it.each([undefined, '150px'])(
+      'waits for the day’s events, which may take its place (%s)',
+      async (card_height) => {
+        const { at, card, pick, hold } = await cardWithout(
+          {
+            view: 'grid',
+            days_to_show: 5,
+            start_date: 'start_of_week',
+            first_day_of_week: 'monday',
+            time_grid: { allday_band_max_rows: 2 },
+            toolbar: {
+              ...LIST_CARD.toolbar,
+              todos: false,
+              view_switcher_layouts: ['grid', 'list'],
+            },
+            ...(card_height && { card_height }),
+          },
+          'Paint the fence',
+          '2026-11-21',
+          2,
+        );
+        if (card_height) {
+          Object.defineProperty($(card, '.content-container')!, 'clientHeight', { value: 90 });
+        }
+        let answer = () => {};
+        hold(new Promise((resolve) => (answer = resolve)));
+        await pick();
+        expect($(card, '.todo-search-ring')).toBeNull();
+        expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+        answer();
+        await settle([card]);
+        await settle([card]);
+        const panel = await showPanel(card, at);
+        expect(panel.shadowRoot?.textContent).toContain('Festival');
+        const ring = panel.shadowRoot?.querySelector('.todo-search-ring');
+        expect(ring?.textContent).toContain('Paint the fence');
+      },
+    );
+
+    it('is not found on a page some of whose calendars still load', async () => {
+      const { at, card, pick, hold } = await cardWithout(
+        {
+          entities: [ANNA, 'calendar.ben'],
+          view: 'grid',
+          days_to_show: 2,
+          time_grid: { allday_band_max_rows: 2 },
+          toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['grid', 'list'] },
+        },
+        'Paint the fence',
+        '2026-11-24',
+        2,
+      );
+      let answer = () => {};
+      hold(new Promise((resolve) => (answer = resolve)));
+      await pick();
+      vi.advanceTimersByTime(1000);
+      await settle([card]);
+      expect($(card, '.todo-grid-pill')?.textContent).toContain('Paint the fence');
+      expect($(card, '.todo-search-ring')).toBeNull();
+      answer();
+      await settle([card]);
+      await settle([card]);
+      const panel = await showPanel(card, at);
+      expect(panel.shadowRoot?.querySelector('.todo-search-ring')?.textContent).toContain('Paint');
     });
 
     it('opens the details of one no lane its layout draws takes', async () => {

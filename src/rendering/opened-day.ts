@@ -420,7 +420,7 @@ export class OpenedDayController {
       this._behind?.day !== key &&
       !this._host.monthHolds(day);
     if (elsewhere || !Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
-      this._pages.goToPickedDate(key);
+      this._pages.goToDay(day);
     } else this._host.columnsShow(key);
     if (this._host.layoutView() === 'month') {
       this._month.headingSelection = null;
@@ -507,7 +507,7 @@ export class OpenedDayController {
    * @param day - The day
    */
   private _load(day: Date): void {
-    if (!this._pages.loadCovers(day)) this._pages.goToPickedDate(FormatUtils.getLocalDateKey(day));
+    if (!this._pages.loadCovers(day)) this._pages.goToDay(day);
     if (!this._pages.loadCovers(day) && !this._pages.loadThrough(day)) {
       this._pages.goToPage(Dates.startOfDay(day));
     }

@@ -364,12 +364,15 @@ export function install(kit: TodoKit): TodoRuntime {
     searchUpdated(host) {
       const pick = searchPicks.get(host);
       if (!pick) return;
-      // A day's page may take its time to load, which is no time spent looking for the row.
-      if (pick.surface === 'calendar' && !host.settled()) pick.until = Date.now() + 5000;
+      // A day's page may take its time to load, which is no time spent looking for the row; and the
+      // events it brings may take the row's place, so it is looked for only once they are in.
+      const loads = pick.surface === 'calendar' && !host.settled();
+      if (loads) pick.until = Date.now() + 5000;
       if (host.inert() || Date.now() >= pick.until) {
         cancelSearchReveal(host);
         return;
       }
+      if (loads) return;
       const selector =
         pick.surface === 'view'
           ? '.todo-view-surface .todo-row'
