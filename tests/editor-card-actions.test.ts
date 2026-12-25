@@ -655,14 +655,14 @@ describe('the day tap action in the editor', () => {
 
   const last = (reported: ReadonlyArray<Record<string, unknown>>) => reported[reported.length - 1];
 
-  it('stores Add Event and Home Assistant’s actions whole, and Nothing as no key', async () => {
+  it('stores Add Event, Home Assistant’s actions and Nothing whole', async () => {
     const script = {
       action: 'perform-action',
       perform_action: 'script.add_shift',
       data: { date: '{date}' },
     };
     const { element, reported } = await mount({});
-    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'none' });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'open-day' });
 
     await changeField(element, 'actions:day_tap_action', { action: 'add-event' });
     expect(last(reported)).toEqual({
@@ -675,7 +675,7 @@ describe('the day tap action in the editor', () => {
     expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: script });
 
     await changeField(element, 'actions:day_tap_action', { action: 'none' });
-    expect(last(reported)).toEqual({ profiles: PROFILES });
+    expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: { action: 'none' } });
   });
 
   it('shows a stored action of Home Assistant’s as stored', async () => {
