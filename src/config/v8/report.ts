@@ -28,7 +28,6 @@ import {
   validateFoldedLengths,
   validateWeekMarkColors,
 } from '../config';
-import { type IdleReturnProblem, readIdleReturn } from '../idle-return';
 import type * as Types from '../types';
 import {
   VIEW_BLOCKS,
@@ -170,16 +169,4 @@ export function reportConfig(raw: Raw, hasLists: boolean): void {
   const isOld = shapeOf(raw) === 'old';
   reportLines(raw, '', isOld, hasLists);
   if (isConfigBlock(raw.overlay)) reportLines(raw.overlay, 'overlay.', isOld, hasLists);
-  const read = readIdleReturn(raw.idle_return);
-  if (typeof read === 'string') Logger.warn(`idle_return: ${RETURNS_NOTHING[read]}`);
 }
-
-/** What keeps `idle_return` from ever happening, and what to write. */
-const RETURNS_NOTHING: Readonly<Record<IdleReturnProblem, string>> = {
-  minutes:
-    'minutes has to be a whole number of at least 1, so the card never returns to its start.',
-  to: 'to names nothing the card knows, so nothing returns. It takes view, today and calendars.',
-  devices:
-    'devices names no device, so the card never returns to its start. Write "all", or a list of ' +
-    'conditions the device has to meet.',
-};

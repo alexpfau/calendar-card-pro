@@ -1006,7 +1006,7 @@ describe('closing the overlay', () => {
   });
 
   it('takes a day opened in it along where the card returns to its start', async () => {
-    const card = await mount();
+    const card = await mount({ idle_return: { minutes: 5, devices: 'all' } });
     const opened = await open(card);
     (opened as unknown as { _day: { openDay(day: Date): void } })._day.openDay(new Date(NOW));
     await settle();

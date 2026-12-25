@@ -1347,6 +1347,27 @@ export abstract class PopoverShell extends LitElement {
   /** Takes the panel out of those open on the page (`open-dialogs.ts`). */
   private _forget?: () => void;
 
+  /**
+   * Tells a card that waits for it, to return to its start, that the panel is open.
+   *
+   * @param dialog - Its modal
+   * @param opener - The card that opened it
+   */
+  private _noteOpen(dialog: HTMLDialogElement, opener: Element): void {
+    this.addEventListener('input', this._onTyped, true);
+    const forget = noteDialog({
+      element: this,
+      opener,
+      isOpen: () => this.isConnected && dialog.open && !this._closing,
+      close: () => this._dismiss(),
+      holdsInput: () => this._holdsInput(),
+    });
+    this._forget = () => {
+      forget();
+      this.removeEventListener('input', this._onTyped, true);
+    };
+  }
+
   private readonly _onTyped = (ev: Event): void => {
     const [field] = ev.composedPath();
     if (
@@ -1419,7 +1440,6 @@ export abstract class PopoverShell extends LitElement {
       true,
     );
     this.addEventListener('keydown', () => (this._pressedLast = false), true);
-    this.addEventListener('input', this._onTyped, true);
     this.addEventListener('pointerdown', this._onSheetDown);
   }
 
@@ -1483,13 +1503,8 @@ export abstract class PopoverShell extends LitElement {
       dialog.addEventListener('close', this._onDialogClose);
       this._typed.clear();
       this._forget?.();
-      this._forget = noteDialog({
-        element: this,
-        opener: this._opener,
-        isOpen: () => this.isConnected && dialog.open && !this._closing,
-        close: () => this._dismiss(),
-        holdsInput: () => this._holdsInput(),
-      });
+      const opener = this._opener;
+      if (opener) this._noteOpen(dialog, opener);
       this._guardScroll(dialog.open);
       this._position();
       // The modal opens hidden until it is placed, and a hidden control cannot take focus, so

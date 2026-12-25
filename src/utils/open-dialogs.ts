@@ -1,5 +1,5 @@
 /**
- * The dialogs open on this page, by the card that opened each.
+ * The dialogs open on this page above a card that returns to its start, by the card that opened each.
  *
  * Home Assistant makes a dialog's element, so a card never holds the one it asked for. Each says so
  * itself as it opens (`rendering/popover-shell.ts`), for the card's return to its start to know what
@@ -32,6 +32,15 @@ export function noteDialog(dialog: OpenDialog): () => void {
   dialogs.add(dialog);
   return () => void dialogs.delete(dialog);
 }
+
+/**
+ * Whether an element is one of the dialogs noted, so that what a card in it opens has to be, too.
+ *
+ * @param element - What a card stands in
+ * @returns True for a dialog of a card that returns to its start
+ */
+export const isNoted = (element: unknown): boolean =>
+  [...dialogs].some((dialog) => dialog.element === element);
 
 /**
  * The dialogs open above a card, the last opened last: those it opened, and those a card inside one

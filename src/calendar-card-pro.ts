@@ -158,6 +158,7 @@ import { mediaMatches } from './utils/media';
 import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import { isOnNow, nowAndNext } from './utils/now-next';
+import { isNoted } from './utils/open-dialogs';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import * as RowFit from './utils/row-fit';
@@ -1525,11 +1526,11 @@ class CalendarCardPro extends LitElement {
         (showDialog as Event & { detail?: unknown }).detail = {
           dialogTag: tag,
           dialogImport: () => customElements.whenDefined(tag),
-          // Not listed, so nobody who copies or prints what a dialog opens with walks the whole card.
-          dialogParams: Object.defineProperty(dialogParams, 'opener', {
-            value: this,
-            configurable: true,
-          }),
+          // Only where a card waits for it to close. Not listed, so nobody who copies or prints what a
+          // dialog opens with walks the whole card.
+          dialogParams: !this._tellsDialogs
+            ? dialogParams
+            : Object.defineProperty(dialogParams, 'opener', { value: this, configurable: true }),
         };
         this.dispatchEvent(showDialog);
       },
@@ -2565,7 +2566,14 @@ class CalendarCardPro extends LitElement {
     shutMenus: () => Menu.closeMenus(this.renderRoot),
     dashboardSeen: () => dashboardAround(this, this.given?.config),
     returnCard: (parts, reload) => this._returnToStart(parts, reload),
+    owesReturn: () => this._choosing !== null && DeviceChoices.leavesOut(this._choosing),
   });
+
+  /** Whether a dialog the card opens keeps it, or the card it is the full size of, from returning. */
+  private get _tellsDialogs(): boolean {
+    const root = this.getRootNode();
+    return this._idleReturn.mayReturn || (root instanceof ShadowRoot && isNoted(root.host));
+  }
 
   /** Has the card's clock run, where it returns to its start by itself. */
   private _watchIdle(): void {
@@ -9569,7 +9577,11 @@ class CalendarCardPro extends LitElement {
     // it there until the next resize. Only seed from a fit that a real
     // measurement produced — the optimistic pre-measurement answer must not.
     const replaced = this._syncDeviceChoice();
-    this._idleReturn.readReturn(this.overlayFrame ? undefined : this._upgrade.config.idle_return);
+    const { idle_return: returns, card_id: id } = this._upgrade.config;
+    this._idleReturn.readReturn(
+      this.overlayFrame ? undefined : returns,
+      typeof id === 'string' ? id : (this._choosing?.key ?? ''),
+    );
     if (this.isConnected) this._watchIdle();
     this._modes.settleShown();
     // Any other configuration starts at home, as a reload does. The days on screen stay until
@@ -9887,7 +9899,9 @@ class CalendarCardPro extends LitElement {
       this._showsOlder = false;
       if (around) DeviceChoices.settleAround(around, upgradeWritten);
       DeviceChoices.carryOlder(card);
-      DeviceChoices.forgetLeftOut(card);
+      // Only from a card that stands on a dashboard, which nothing but a preview or a pop-up doesn't:
+      // any other does without on this page, until somebody chooses something on it.
+      if (dashboardAround(this, this.given?.config)) DeviceChoices.forgetLeftOut(card);
     }, SETTLE_DELAY);
   }
 
@@ -14127,7 +14141,8 @@ class CalendarCardPro extends LitElement {
    *
    * @param parts - Which
    * @param reload - Whether it is a reload, before the first draw: what was chosen is left out at
-   *   once, and forgotten when the dashboard is settled, since a preview may only be told then
+   *   once, and forgotten once the card has found itself on a dashboard, since a preview must
+   *   forget nothing and may only be told later that it is one
    */
   private _returnToStart(parts: ReadonlySet<IdleReturn.ReturnPart>, reload: boolean): void {
     const card = this._choosing;

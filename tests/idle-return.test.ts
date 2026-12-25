@@ -9,6 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { memoryStorage } from './memory-storage';
 import { readIdleReturn } from '../src/config/idle-return';
 import { loadPageAnew } from '../src/rendering/idle-return-controller';
@@ -130,6 +131,7 @@ async function left(config: Config, options = {}): Promise<Card> {
 const stored = (config: Config) =>
   Object.keys(readChoices(choosingCard(config).key, localStorage)).sort();
 
+answerNullForFocusElsewhere();
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-24T09:00:00Z') });
   vi.stubGlobal('localStorage', memoryStorage());
@@ -185,6 +187,23 @@ describe('idle_return as written', () => {
     [{ minutes: 5, devices: true }, 'devices'],
   ])('%j', (written, expected) => {
     expect(read(written)).toEqual(expected);
+  });
+});
+
+describe('a line that names nothing', () => {
+  it('is told once for a card, in a released build’s log too', () => {
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const told = () =>
+      warns.mock.calls.filter(([text]) => String(text).includes('idle_return: ')).length;
+    const config = returning({ devices: undefined }, { card_id: 'wall' });
+    const [card] = open([config]);
+    card.setConfig({ ...config, title: 'Edited' });
+    open([{ ...config, title: 'Again' }]);
+    expect(told()).toBe(1);
+    open([returning({ devices: undefined }, { card_id: 'phone' })]);
+    expect(told()).toBe(2);
+    open([returning({}), CARD]);
+    expect(told()).toBe(2);
   });
 });
 
@@ -294,6 +313,31 @@ describe('a card nobody touches', () => {
     expect(shows(card)).toEqual(START);
   });
 
+  it('goes back beside an equal card, each at its own time', async () => {
+    const config = returning({});
+    const [first, second] = open([config, config]);
+    await pass(2000);
+    for (const card of [first, second]) {
+      chooseAll(card);
+      touch(card);
+      await minutes(2);
+    }
+    await minutes(1);
+    // What equal cards remember, they share, and the filter shows at once on both.
+    expect([shows(first), shows(second)]).toEqual([START, ['month', [], 'away']]);
+    await minutes(2);
+    expect(shows(second)).toEqual(START);
+    // Their view opened again: neither starts over, and both go on.
+    chooseAll(second);
+    touch(second);
+    await minutes(3);
+    const again = open([config, config]);
+    await pass(2000);
+    expect(again.map((card) => card.requestedView)).toEqual(['month', 'month']);
+    await minutes(2);
+    expect(shows(again[1])).toEqual(START);
+  });
+
   it('listens to nothing where it returns nowhere', async () => {
     const listens = vi.spyOn(window, 'addEventListener');
     open([CARD, returning({ devices: [] })]);
@@ -342,6 +386,27 @@ describe('never under somebody', () => {
     visible = false;
     await minutes(5);
     expect(shows(card)).toEqual(START);
+  });
+
+  it('while the keyboard is in something the card opened, for as long as it is there', async () => {
+    let visible = true;
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, query) {
+      return query === ':focus-visible' ? visible : matches.call(this, query);
+    });
+    const card = await left(returning({}));
+    const element = document.body.appendChild(document.createElement('div'));
+    const button = element
+      .attachShadow({ mode: 'open' })
+      .appendChild(document.createElement('button'));
+    const close = vi.fn(() => true);
+    noteDialog({ element, opener: card, isOpen: () => true, close, holdsInput: () => false });
+    button.focus();
+    await minutes(60);
+    expect([shows(card), close.mock.calls.length]).toEqual([AWAY, 0]);
+    visible = false;
+    await minutes(5);
+    expect([shows(card), close.mock.calls.length]).toEqual([START, 1]);
   });
 
   it('while words somebody typed stand in it, but not for a field left empty', async () => {
@@ -526,6 +591,24 @@ describe('a reload', () => {
     expect(shows(card)).toEqual(START);
   });
 
+  it('needs no Home Assistant for every device, and draws nobody hidden before it is there', async () => {
+    await left(config);
+    loadPageAnew();
+    document.body.replaceChildren();
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    card.setConfig(config);
+    const view = document.createElement('div') as unknown as HTMLElement & { lovelace: unknown };
+    view.lovelace = { config: { views: [{ cards: [config] }] }, editMode: false, urlPath: 'home' };
+    view.append(card);
+    document.body.append(view);
+    await card.updateComplete;
+    expect(shows(card)).toEqual(START);
+    card.hass = hass();
+    expect(await firstDrawn(card)).toBe('list');
+    await pass(2000);
+    expect([shows(card), stored(config)]).toEqual([START, []]);
+  });
+
   it('takes back the parts named', async () => {
     const only = returning({ to: 'calendars' }, { title: 'Only' });
     await left(only);
@@ -550,6 +633,32 @@ describe('a reload', () => {
     card.preview = true;
     await minutes(10);
     expect(stored(config)).toEqual([`filter.${BEN}`, 'view']);
+  });
+
+  it('forgets nothing for a card on no dashboard, however long it doesn’t say so', async () => {
+    const off = { dashboard: false };
+    await left(config, off);
+    const all = stored(config);
+    const [card] = reload([config], off);
+    await pass(60_000);
+    expect([shows(card), stored(config)]).toEqual([START, all]);
+    // The dashboard's own card beside it shows what it remembers all the same.
+    const beside = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    beside.setConfig({ ...config });
+    beside.hass = hass();
+    document.body.append(beside);
+    await pass(2000);
+    expect(shows(beside).slice(0, 2)).toEqual(['month', [BEN]]);
+    // Opened again it still does without them, until somebody chooses.
+    document.body.replaceChildren();
+    const [again] = open([config], off);
+    await pass(2000);
+    expect(shows(again)).toEqual(START);
+    again._switcher.chooseLayout('grid');
+    expect(stored(config)).toEqual(['view']);
+    const [last] = open([config], off);
+    await pass(2000);
+    expect(shows(last)).toEqual(['grid', [], 'home']);
   });
 
   it('keeps what somebody chooses right after it, and nothing from before', async () => {

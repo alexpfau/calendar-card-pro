@@ -910,10 +910,10 @@ large screens.
 
 ::: details When It Waits
 
-- **While somebody is there:** a finger on the screen, the keyboard's focus in the card, or text typed
-  and not saved, for as long as it stands there.
+- **While somebody is there:** a finger on the screen, the keyboard's focus, or text typed and not
+  saved, for as long as it stands there. That holds in the card and in anything it opened.
 - **While something is open:** an event's details, a day, a menu or full size. After three times the
-  minutes, and 15 at least, it is closed first. Something you typed in it keeps it open.
+  minutes, and 15 at least, it is closed first, a search with its words too.
 - **While the dashboard is being edited,** and in the card editor's preview.
 - **Until Home Assistant has answered** a condition only it can judge, such as a template. An answer that
   comes after a reload has drawn the card counts the next time.

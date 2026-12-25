@@ -445,7 +445,7 @@ export function chosenOn(
   const recalled = (draft && recall(card.key, drafting(draft))) ?? stored;
   const older = saysSomething(card, recalled) ? undefined : olderChoices(card, storage);
   const choices = older ?? recalled.choices;
-  const without = leftOut.get(card.key);
+  const without = leftOut.get(card);
   const goes = without && goesWith(without);
   return {
     choices: goes
@@ -1012,23 +1012,26 @@ const goesWith =
     return part !== undefined && parts.has(part);
   };
 
-/** The parts of a card this page does without, before they may be forgotten ({@link leaveOut}). */
-const leftOut = new Map<string, ReadonlySet<ReturnPart>>();
+/**
+ * The parts a card on this page does without, before they may be forgotten ({@link leaveOut}). By
+ * the card itself: a preview of it is another one, and may do without what the first one shows.
+ */
+const leftOut = new WeakMap<ChoosingCard, ReadonlySet<ReturnPart>>();
 
 /**
- * Has a card do without its choices on this page, without a word to the storage: a card a reload
- * brings back to its start draws so at once, while only a moment later does it know whether it is a
- * preview, which must forget nothing. {@link forgetLeftOut} does then, or the next choice.
+ * Has a card do without its choices, without a word to the storage: a card a reload brings back to
+ * its start draws so at once, while only a moment later does it find itself on a dashboard, or turns
+ * out to be a preview, which must forget nothing. {@link forgetLeftOut} does then, or the next choice.
  *
  * @param card - The card
  * @param parts - What starts over
  */
 export function leaveOut(card: ChoosingCard, parts: ReadonlySet<ReturnPart>): void {
-  leftOut.set(card.key, parts);
+  leftOut.set(card, parts);
 }
 
 /** Whether a card does without choices that are still to be forgotten. */
-export const leavesOut = (card: ChoosingCard): boolean => leftOut.has(card.key);
+export const leavesOut = (card: ChoosingCard): boolean => leftOut.has(card);
 
 /**
  * Forgets what a card did without until now, if it did.
@@ -1040,7 +1043,7 @@ export function forgetLeftOut(
   card: ChoosingCard,
   storage: ChoiceStorage | null = deviceStorage(),
 ): void {
-  const parts = leftOut.get(card.key);
+  const parts = leftOut.get(card);
   if (parts) returnChoices(card, parts, storage);
 }
 
@@ -1057,7 +1060,7 @@ export function returnChoices(
   parts: ReadonlySet<ReturnPart>,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  leftOut.delete(card.key);
+  leftOut.delete(card);
   const goes = goesWith(parts);
   const chosen = chosenOn(card, storage);
   if (!chosen || !Object.keys(chosen.choices).some(goes)) return true;

@@ -5,9 +5,9 @@
  * It says when, and the card does it (`returnCard`), as its Reset does. Three times:
  *
  * - **At idle**, `minutes` after the last press, touch, wheel or key in the card or in a dialog it
- *   opened. Never under somebody: while a finger is down, the keyboard's focus is in the card, words
- *   somebody typed stand in it, something moves, or the dashboard is being edited. What is left open
- *   above the card keeps it waiting longer, and is closed then.
+ *   opened. Never under somebody: while a finger is down, the keyboard's focus is in either, words
+ *   somebody typed stand in either, something moves, or the dashboard is being edited. What is left
+ *   open above the card keeps it waiting longer, and is closed then.
  * - **As a sleeping page wakes.** Its timers stood still, so the clock is read before it is drawn.
  * - **On a reload**, before the first draw.
  *
@@ -21,6 +21,7 @@ import {
   readIdleReturn,
 } from '../config/idle-return';
 import type * as Types from '../config/types';
+import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
 import { mediaMatches } from '../utils/media';
 import { type OpenDialog, dialogsAbove } from '../utils/open-dialogs';
@@ -84,25 +85,45 @@ export interface IdleReturnHost {
    * @param reload - Whether it is a reload, before the first draw
    */
   returnCard(parts: ReadonlySet<ReturnPart>, reload: boolean): void;
+  /** Whether what a reload took from the card is still in the storage. */
+  owesReturn(): boolean;
 }
 
-/** When a card was last touched. One for every element Home Assistant makes of it on this page. */
+/** When a card was last touched. One element of it goes on with what the last one left. */
 interface Clock {
   last: number;
   /** Whether it has returned since. */
   returned: boolean;
+  /** Whether a card on the page has it: two equal cards have one each. */
+  taken: boolean;
+  /** Whether the next element of the card starts over as after a reload, which is not done yet. */
+  owed: boolean;
 }
 
 /** The clocks by page and card, so leaving a view and coming back, or an edit, is no reload. */
-const clocks = new Map<string, Clock>();
+const clocks = new Map<string, Clock[]>();
 
 /** When this page first saw each dashboard. */
 const firstSeen = new Map<string, number>();
+
+/** The cards whose problem was said, which every edit of the dashboard would say again. */
+const told = new Set<string>();
+
+/** What keeps `idle_return` from ever happening, and what to write. */
+const RETURNS_NOTHING: Readonly<Record<IdleReturnProblem, string>> = {
+  minutes:
+    'minutes has to be a whole number of at least 1, so the card never returns to its start.',
+  to: 'to names nothing the card knows, so nothing returns. It takes view, today and calendars.',
+  devices:
+    'devices names no device, so the card never returns to its start. Write "all", or a list of ' +
+    'conditions the device has to meet.',
+};
 
 /** Forgets what the page knows, as loading it anew does, for a test. */
 export function loadPageAnew(): void {
   clocks.clear();
   firstSeen.clear();
+  told.clear();
 }
 
 /** A field that takes words, a date, a time or a number, rather than a press. */
@@ -116,10 +137,8 @@ export class IdleReturnController {
   constructor(private readonly _host: IdleReturnHost) {}
 
   private _setup?: IdleReturnSetup;
-  /** What keeps `idle_return` as written from ever happening, for the browser's log. */
-  returnProblem?: IdleReturnProblem;
-
-  private _clock: Clock = { last: 0, returned: false };
+  private _clock: Clock = { last: 0, returned: false, taken: false, owed: false };
+  private _place = '';
   private _timer?: ReturnType<typeof setTimeout>;
   private _listens = false;
   /** Whether a mouse button or a pen is held, and whether a finger is. */
@@ -135,11 +154,21 @@ export class IdleReturnController {
    *
    * @param written - `idle_return` as written, or undefined for a card that never returns, as in
    *   full size
+   * @param who - What tells the card from others, an edited one from itself where it can
    */
-  readReturn(written: unknown): void {
+  readReturn(written: unknown, who: string): void {
     const read = readIdleReturn(written);
-    this.returnProblem = typeof read === 'string' ? read : undefined;
     this._setup = typeof read === 'object' ? read : undefined;
+    if (typeof read !== 'string') return;
+    const place = `${window.location?.pathname}|${who}|${read}`;
+    if (told.has(place)) return;
+    told.add(place);
+    Logger.deprecation(`idle_return: ${RETURNS_NOTHING[read]}`);
+  }
+
+  /** Whether the card may return, so what it opens has to say that it is open. */
+  get mayReturn(): boolean {
+    return this._setup !== undefined;
   }
 
   /** The questions about this device that only Home Assistant can answer. */
@@ -159,25 +188,41 @@ export class IdleReturnController {
       return;
     }
     const place = `${window.location?.pathname}|${key}`;
-    const known = clocks.get(place);
+    const here = clocks.get(place) ?? [];
+    clocks.set(place, here);
     if (this._listens) {
       // Another configuration of the same element is an edit, which goes on with its clock.
-      if (known !== this._clock) clocks.set(place, this._clock);
+      if (place !== this._place) {
+        this._dropClock();
+        here.push(this._clock);
+      }
     } else {
+      const known = here.find((clock) => !clock.taken);
       const seen = this._host.dashboardSeen();
       const since = seen && (firstSeen.get(seen.path) ?? seen.since);
       if (seen && since !== undefined) firstSeen.set(seen.path, since);
       // An edited card is new to the page as well, on a dashboard that is in a later state by then.
-      this._reloads = !known && (!seen || seen.since === since);
-      this._clock = known ?? { last: Date.now(), returned: false };
-      clocks.set(place, this._clock);
+      // Off any dashboard, as in a pop-up, only the first of a page is.
+      const loaded = seen ? seen.since === since : here.length === 0;
+      this._reloads = known ? known.owed : loaded;
+      this._clock = known ?? { last: Date.now(), returned: false, taken: true, owed: false };
+      if (!known) here.push(this._clock);
+      this._clock.taken = true;
+      this._clock.owed = false;
       this._listens = true;
       for (const type of INPUTS) window.addEventListener(type, this._onInput, LISTENING);
       window.addEventListener('input', this._onTyping, LISTENING);
       window.addEventListener('pageshow', this.lookNow);
       document.addEventListener('visibilitychange', this.lookNow);
     }
+    this._place = place;
     this.lookNow();
+  }
+
+  private _dropClock(): void {
+    const at = clocks.get(this._place);
+    const index = at?.indexOf(this._clock) ?? -1;
+    if (index >= 0) at!.splice(index, 1);
   }
 
   /** Lets go of the card, which has left the page or returns no more. Its clock goes on. */
@@ -186,6 +231,10 @@ export class IdleReturnController {
     this._timer = undefined;
     if (!this._listens) return;
     this._listens = false;
+    this._clock.taken = false;
+    this._clock.owed = this._reloads || this._host.owesReturn();
+    // A preview's is no card's.
+    if (this._host.isBeingEdited()) this._dropClock();
     this._pressed = this._touched = false;
     this._typedIn.clear();
     for (const type of INPUTS) window.removeEventListener(type, this._onInput, LISTENING);
@@ -204,23 +253,20 @@ export class IdleReturnController {
   }
 
   /**
-   * Brings a card that was loaded with its page to its start, before it is first drawn. Asked with
-   * every update until then, since Home Assistant may still have to answer; an answer after that
-   * waits for the next idle, so nothing jumps under somebody reading.
+   * Brings a card that was loaded with its page to its start, before it is first drawn, whether or
+   * not Home Assistant is there by then. What only it can tell may come later, and waits for the next
+   * idle, so nothing jumps under somebody reading.
    *
    * @param drawn - Whether the card has been drawn
    */
   returnOnReload(drawn: boolean): void {
     if (!this._reloads || !this._setup) return;
     if (drawn || this._host.isBeingEdited()) this._reloads = false;
-    else if (this._host.hass()) {
-      const named = this._isNamed();
-      if (named !== undefined) this._reloads = false;
-      if (named) {
-        Logger.debug('Returning to the start after a reload');
-        this._clock.returned = true;
-        this._host.returnCard(this._setup.parts, true);
-      }
+    else if (this._isNamed() === true) {
+      this._reloads = false;
+      Logger.debug('Returning to the start after a reload');
+      this._clock.returned = true;
+      this._host.returnCard(this._setup.parts, true);
     }
   }
 
@@ -284,7 +330,7 @@ export class IdleReturnController {
     ) {
       return 'busy';
     }
-    const focused = this._focused;
+    const focused = this._focusedIn(above);
     // A field somebody touched and left takes the keyboard's focus for as long as it is there.
     const left = takesWords(focused);
     if (focused && !left && isFocusVisible(focused)) return 'busy';
@@ -292,18 +338,25 @@ export class IdleReturnController {
     return this._host.bodyMoves() ? 'moving' : undefined;
   }
 
-  /** What in the card has focus. */
-  private get _focused(): Element | null {
-    let focused = this._host.returningCard().shadowRoot?.activeElement ?? null;
-    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-    return focused;
+  /** What has focus in the card, or in a dialog above it. */
+  private _focusedIn(above: ReadonlyArray<OpenDialog>): Element | null {
+    const focused = deepActiveElement();
+    const ours = new Set<Node>([
+      this._host.returningCard(),
+      ...above.map(({ element }) => element),
+    ]);
+    for (let node: Node | null = focused; node;) {
+      if (ours.has(node)) return focused;
+      node = node.parentNode ?? (node as Partial<ShadowRoot>).host ?? null;
+    }
+    return null;
   }
 
   /** Closes what was left open, the last first; false where something stays. */
   private _closes(above: ReadonlyArray<OpenDialog>): boolean {
     for (const dialog of [...above].reverse()) if (dialog.isOpen() && !dialog.close()) return false;
     this._host.shutMenus();
-    const focused = this._focused;
+    const focused = this._focusedIn([]);
     if (focused instanceof HTMLElement) focused.blur();
     return true;
   }
