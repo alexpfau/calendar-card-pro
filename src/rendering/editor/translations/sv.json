@@ -580,7 +580,6 @@
   "row.starts_before": "Börjar före {time}",
   "row.starts_between": "Börjar {from}–{until}",
   "row.expires": "Upphör klockan {time}",
-  "row.conditions": "Visas under villkor",
   "row.name": "{name}, post {position}, {part}",
   "row.invalid": "Ogiltig kalender, post {position}",
   "row.invalid_calendar": "Ogiltig kalender",

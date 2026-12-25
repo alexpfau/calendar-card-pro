@@ -370,9 +370,6 @@ function boxOrigin(rect: DOMRect): Feedback.PressOrigin {
 // ELEMENT
 //-----------------------------------------------------------------------------
 
-/** How long after the panel came up a press is still the second one of a double tap. */
-const DOUBLE_TAP = 300;
-
 /**
  * The day panel. Home Assistant's dialog manager creates it, hands it `hass`, calls `showDialog`
  * before attaching it, and calls `closeDialog` for Back; the shell it shares with the event
@@ -1320,19 +1317,25 @@ export class DayPanel extends Shell.PopoverShell {
     if (!this._turnBack()) this._close();
   };
 
+  /** When the panel came up under a press, or was last pressed as soon after one. */
+  private _pressedAt = 0;
+
   /** Lets the next click through again, where a double tap's was to be refused. */
   private _allowClick?: () => void;
 
   /**
    * Where a press begins: on the backdrop, it may close the panel (`_onClick`). One that begins as the
-   * panel comes up is the second tap of a double tap on a day or a "+N more": its click reaches
-   * nothing, or it would open whichever event came up under the finger.
+   * panel comes up is the next tap of a double tap on a day or a "+N more", and so is one as soon
+   * after that: its click reaches nothing, or it would open whichever event came up under the finger.
    */
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
     this._allowClick?.();
     const dialog = this._dialog;
-    if (!dialog || Date.now() - this._openedAt >= DOUBLE_TAP) return;
+    const now = Date.now();
+    const last = Math.max(this._openedAt, this._pressedAt);
+    if (!dialog || now - last >= Constants.TIMING.DOUBLE_PRESS) return;
+    this._pressedAt = now;
     const refuse = (click: MouseEvent): void => {
       // Assistive technology's click counts no press, and is one of its own.
       if (click.detail === 0) return;

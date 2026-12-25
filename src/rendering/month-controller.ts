@@ -1471,32 +1471,42 @@ export class MonthController {
     this._host.requestUpdate();
   }
 
-  /** The narrow month's day pressed last, and when. */
-  private _pressedLast: { readonly day: number; readonly at: number } | null = null;
+  /** The narrow month's day pressed last, when, and whether the press found it selected already. */
+  private _pressedLast: {
+    readonly day: number;
+    readonly at: number;
+    readonly again: boolean;
+  } | null = null;
+
+  /** Whether what runs now is the second press of a double tap, which a third may follow as soon. */
+  doubleTapped = false;
 
   /**
    * A narrow month's day was pressed: selected, which its list shows. On the day selected already the
-   * press does what one on the date over the list does, but not as the second half of a double tap,
-   * which selects alone, nor from the keyboard. Beside a list of every day the marked day follows the
-   * reader, so a press there always goes to that day. Without room for the list the press opens at
-   * once, as a wide month's does.
+   * press does what one on the date over the list does, however soon it follows the press that
+   * selected it, but not from the keyboard, and not twice for a double tap. Without room for the
+   * list the press opens at once, as a wide month's does.
    *
    * @param timestamp - The day's local midnight
    * @param cell - What was pressed
    * @param keyboard - Whether a key or assistive technology pressed it, which `none` still answers
    */
   pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
+    const again =
+      !keyboard && this.listsMonthDay && this.monthSelectedDay().getTime() === timestamp;
     const last = this._pressedLast;
     const at = Date.now();
     // A key's or a reader's press is no half of a double tap.
-    if (!keyboard) this._pressedLast = { day: timestamp, at };
-    const again =
-      !keyboard &&
-      this.listsMonthDay &&
-      this.monthSelectedDay().getTime() === timestamp &&
-      !(last?.day === timestamp && at - last.at < TIMING.DOUBLE_PRESS);
-    if (!this.weeksAlone && !again) this.selectMonthDay(timestamp);
-    else this._host.pressMonthCell(timestamp, cell, keyboard);
+    if (!keyboard) this._pressedLast = { day: timestamp, at, again };
+    if (!this.weeksAlone && !again) {
+      this.selectMonthDay(timestamp);
+      return;
+    }
+    const soon = again && last?.day === timestamp && at - last.at < TIMING.DOUBLE_PRESS;
+    if (soon && last.again) return;
+    this.doubleTapped = soon;
+    this._host.pressMonthCell(timestamp, cell, keyboard);
+    this.doubleTapped = false;
   }
 
   /**

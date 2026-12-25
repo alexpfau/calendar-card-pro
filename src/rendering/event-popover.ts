@@ -393,10 +393,16 @@ export class EventPopover extends Shell.PopoverShell {
     return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
+  protected override _focusAround(): void {
+    // Closed by the card, whose viewer did nothing to lose their place; the event is gone from it.
+    if (this._outdated) this._params?.focusCard?.();
+  }
+
   protected _clear(): void {
     this._removeFieldPicker();
     this._endTodo();
     this._letGoBelow();
+    this._watchEvent();
     this._params = undefined;
     this._draft = undefined;
     this._original = undefined;
@@ -445,6 +451,12 @@ export class EventPopover extends Shell.PopoverShell {
     this._removeFieldPicker();
     // A session it held already ends here, as closing would end it.
     if (this._todo !== params.todo) this._endTodo();
+    // Hidden between the press and Home Assistant opening this, or a copy's own calendar is.
+    if (!this._watchEvent(params)) {
+      if (this._params) this._requestClose('discard');
+      else this._fireClosed();
+      return;
+    }
     // A to-do's session draws its content and keeps its own state; the popover frames, places
     // and closes it, as it does an event.
     if (params.todo) {
@@ -462,7 +474,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._touched = pressedWith === 'touch' || pressedWith === 'pen';
       this._ghostPossible = this._touched;
       this._phase = 'edit';
-      this._zoneMoved = false;
+      this._outdated = false;
       this._error = undefined;
       this._place = undefined;
       this._openId++;
@@ -509,7 +521,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._ghostPossible = this._touched;
     this._scope = undefined;
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
-    this._zoneMoved = false;
+    this._outdated = false;
     this._error = undefined;
     this._written = new Set();
     this._unanswered = [];
@@ -584,7 +596,7 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected updated(changed: PropertyValues): void {
     if (this._fieldPicker && !this._fieldPicker.field.isConnected) this._removeFieldPicker();
-    if (this._zoneMoved && this._params && !this._busy && !this._closing) {
+    if (this._outdated && this._params && !this._busy && !this._closing) {
       this._requestClose('discard');
     }
     // The profiles' stylesheet while the title draws who the event is for, before the shell draws
@@ -1170,8 +1182,26 @@ export class EventPopover extends Shell.PopoverShell {
   /** Stops closing the popover when the card's zone changes. */
   private _stopZoneWatch?: () => void;
 
-  /** Whether the card's zone changed since the popover opened. */
-  private _zoneMoved = false;
+  /** Whether the card's zone changed, or its event was hidden, since the popover opened. */
+  private _outdated = false;
+
+  /** What the card's watch over the event is told once the popover has closed (`PopoverParams.watch`). */
+  private _unwatch?: () => void;
+
+  /**
+   * Has the card watch over the event the popover shows, and closes it once that is hidden.
+   *
+   * @param params - What the card handed over; none as the popover closes
+   * @returns False where it is hidden already
+   */
+  private _watchEvent(params?: Model.PopoverParams): boolean {
+    this._unwatch?.();
+    this._unwatch = params?.watch?.(() => {
+      this._outdated = true;
+      this._requestClose('discard');
+    });
+    return !params?.watch || this._unwatch !== undefined;
+  }
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -1181,7 +1211,7 @@ export class EventPopover extends Shell.PopoverShell {
     // rather than offer its fields again (`updated`).
     this._stopZoneWatch ??= Zone.onChange(() => {
       if (!this._params) return;
-      this._zoneMoved = true;
+      this._outdated = true;
       this._requestClose('discard');
     });
   }
