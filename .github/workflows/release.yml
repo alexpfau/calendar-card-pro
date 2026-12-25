@@ -294,3 +294,4 @@ jobs:
             dist/todos.js
             dist/zone.js
             dist/dialogs.js
+            dist/year.js

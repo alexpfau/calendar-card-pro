@@ -109,8 +109,8 @@ const CARD_LEVEL_REASONS = {
    */
   identity: ['view', 'language', 'time_24h', 'secondary_calendar'],
 
-  /** Editor-maintained marker for the persisted configuration shape. */
-  metadata: ['config_version'],
+  /** What the editor writes about the card itself: the shape it is stored in, and its id. */
+  metadata: ['config_version', 'card_id'],
 
   /**
    * The v7.2 people and shared spaces a card is still read from: the card's, as `profiles` is, so

@@ -1408,7 +1408,7 @@ describe('the template whitespace gate', () => {
       expect(transform(planted, 'src/rendering/probe.ts')).toBeNull();
     }
     expect(gated({})).toBeUndefined();
-    // The emitted files' own builds: the card's, zone.js's and dialogs.js's collapse no html, the editor's and
+    // The emitted files' own builds: the card's, zone.js's, dialogs.js's and year.js's collapse no html, the editor's and
     // todos.js's do.
     const named = (buildConfigs as Array<{ input: string; plugins: Plugin[] }>).map(
       ({ input, plugins }) => [
@@ -1422,6 +1422,7 @@ describe('the template whitespace gate', () => {
       ['src/todos/index.ts', true],
       ['src/zone/index.ts', false],
       ['src/dialogs/index.ts', false],
+      ['src/year/index.ts', false],
     ]);
   });
 });

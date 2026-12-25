@@ -667,6 +667,23 @@ describe('a tab that still shows the card as it was', () => {
 });
 
 describe('looking at the dashboard', () => {
+  it('finds the choices of a card configured after another worked them out', async () => {
+    const hall = { ...CARD, title: 'Hall', days_to_show: 9, height: '300px', event_spacing: '9px' };
+    const [, card] = open([hall, CARD]);
+    await settle();
+    choose(card);
+    // On a slow device Home Assistant puts the first card on the page before it makes the next.
+    const edited = { ...CARD, title: 'Den' };
+    const [first, second] = open([{ ...hall, title: 'Attic' }, edited]);
+    const place = first.parentNode as ShadowRoot;
+    second.remove();
+    const late = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    late.setConfig(edited);
+    late.hass = hass();
+    place.append(late);
+    expect(shows(late)).toEqual(['month', [BEN]]);
+  });
+
   it('waits until the card has drawn where this device has not seen the dashboard', async () => {
     await chosen();
     device.writes = 0;
