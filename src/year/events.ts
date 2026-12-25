@@ -83,14 +83,23 @@ export class YearEvents {
   private readonly _years = new Map<string, WideEvents>();
   private _shown: { readonly ask: YearAsk; readonly load: WideEvents } | undefined;
   /** What of the year shown matches the card's calendars, and what it was matched from. */
-  private _matched?: { version: number; config: Config; events: CalendarEventData[] };
+  private _matched?: {
+    load: WideEvents;
+    version: number;
+    config: Config;
+    events: CalendarEventData[];
+  };
   private _timer: ReturnType<typeof setTimeout> | undefined;
   /** Lets the years go once nobody has looked at them for as long as they stay good. */
   private _drop: ReturnType<typeof setTimeout> | undefined;
+  /** Whether nobody looks at the year shown, so that nothing is asked for it. */
+  private _resting = false;
 
   /**
-   * Shows a year: draws on it from memory while it still describes the calendars, asks for it anew
-   * where it doesn't, and asks a calendar that failed again.
+   * Shows a year: draws on it from memory while it still describes the calendars, and asks for it
+   * anew where it doesn't. Turned to, or looked at again, it also asks the calendars that failed, and
+   * those that changed live meanwhile, once each may be asked again. Said again at every draw, it
+   * asks for nothing more.
    *
    * @param ask - The year and its calendars
    * @param now - The current moment, in epoch milliseconds
@@ -103,11 +112,16 @@ export class YearEvents {
     this._years.delete(key);
     this._years.set(key, load);
     for (const old of [...this._years.keys()].slice(0, -YEARS_KEPT)) this._years.delete(old);
+    const again = this._resting || this._shown?.load !== load;
+    this._resting = false;
     this._shown = { ask, load };
     const drawn = this._drawn(ask);
     if (!known) load.load(ask, now, drawn);
-    else if (!load.isCurrent(ask, now)) load.refresh(ask, now, drawn);
-    else this.retry(now);
+    else if (!load.isCurrent(ask, now, false)) load.refresh(ask, now, drawn);
+    else if (again) {
+      this.retry(now);
+      this.changed([], now);
+    }
   }
 
   /** The calendars a year draws. */
@@ -147,7 +161,8 @@ export class YearEvents {
   changed(written: ReadonlyArray<string> = [], now: number = Date.now()): void {
     clearTimeout(this._timer);
     this._timer = undefined;
-    if (!this._shown) return;
+    // A year nobody looks at is asked for nothing: shown again, it says itself what is old.
+    if (!this._shown || this._resting) return;
     const { ask, load } = this._shown;
     const wait = ({ id, at }: { id: string; at: number }) =>
       written.includes(id) ? 0 : Math.max(0, at + LIVE_EVERY - now);
@@ -160,8 +175,6 @@ export class YearEvents {
 
   /** Lets go of the year shown, as the card leaves Year or the page. The years rest ({@link rest}). */
   leave(): void {
-    clearTimeout(this._timer);
-    this._timer = undefined;
     this.rest();
     this._shown = undefined;
   }
@@ -173,6 +186,9 @@ export class YearEvents {
    */
   rest(): void {
     if (!this._shown) return;
+    clearTimeout(this._timer);
+    this._timer = undefined;
+    this._resting = true;
     clearTimeout(this._drop);
     this._drop = setTimeout(() => {
       this._years.clear();
@@ -203,13 +219,14 @@ export class YearEvents {
     if (!this._shown) return [];
     const { ask, load } = this._shown;
     const { version } = load;
-    if (this._matched?.version !== version || this._matched.config !== ask.config) {
+    const matched = this._matched;
+    if (matched?.load !== load || matched.version !== version || matched.config !== ask.config) {
       const raw = calendarEntityIds(ask.config.entities).flatMap(
         (id) => load.answered.get(id) ?? [],
       );
-      this._matched = { version, config: ask.config, events: processEvents(raw, ask.config) };
+      this._matched = { load, version, config: ask.config, events: processEvents(raw, ask.config) };
     }
-    return this._matched.events.filter(
+    return this._matched!.events.filter(
       (event) =>
         !Profiles.entryFiltered(event._matchedConfig, hidden, event._entityId) &&
         !Visibility.entryHidden(event, visibility),

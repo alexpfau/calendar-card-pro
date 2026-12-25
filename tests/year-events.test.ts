@@ -233,6 +233,89 @@ it('asks for nothing once Year is left', async () => {
   expect([asked, years.events(viewer())]).toEqual([[], []]);
 });
 
+it('shows each year its own events, turned back and forth', async () => {
+  const config = configOf('calendar.family');
+  const seen: string[] = [];
+  for (const [year, summary] of [
+    [2026, 'Blue'],
+    [2027, 'Green'],
+    [2026, ''],
+    [2027, ''],
+  ] as const) {
+    show(config, { year });
+    await answerAll([allDay(summary, `${year + 1}-03-03`, `${year + 1}-03-04`)]);
+    seen.push(
+      years
+        .events(viewer())
+        .map((event) => `${event.summary} ${event.start.date}`)
+        .join(),
+    );
+  }
+  const [blue, green] = ['Blue 2027-03-03', 'Green 2028-03-03'];
+  expect(seen).toEqual([blue, green, blue, green]);
+});
+
+it('counts a calendar’s minute on through turns and redraws, and asks no other', async () => {
+  const config = configOf('calendar.anna', 'calendar.ben');
+  show(config);
+  await answerAll();
+  const push = async () => {
+    live.set('calendar.anna', (live.get('calendar.anna') ?? 0) + 1);
+    years.changed();
+    await vi.advanceTimersByTimeAsync(1000);
+  };
+  await push();
+  show(config, { year: 2027 });
+  await answerAll();
+  for (const year of [2026, 2026, 2026]) {
+    show(config, { year });
+    await push();
+  }
+  expect(ids(), 'before its minute').toEqual([]);
+  await vi.advanceTimersByTimeAsync(56_000);
+  expect(asked.map(({ id, year }) => `${id} ${year}`)).toEqual(['calendar.anna 2026']);
+  await answerAll();
+  // A write while the year is on screen waits for nothing.
+  advanceWriteGeneration();
+  years.changed(['calendar.ben']);
+  expect(ids()).toEqual(['calendar.ben']);
+});
+
+it('asks for nothing in the background, and catches up on return', async () => {
+  const config = configOf('calendar.anna', 'calendar.ben');
+  show(config);
+  await answerAll();
+  live.set('calendar.ben', 1);
+  years.changed();
+  years.rest();
+  live.set('calendar.anna', 1);
+  years.changed();
+  await vi.advanceTimersByTimeAsync(3 * MINUTE);
+  expect(ids()).toEqual([]);
+  show(config);
+  expect(ids()).toEqual(['calendar.anna', 'calendar.ben']);
+});
+
+it('asks those that failed again in the order configured', async () => {
+  show(configOf('calendar.anna', 'calendar.ben'));
+  const [anna, ben] = asked.splice(0);
+  await ben.fail();
+  await anna.fail();
+  years.retry(Date.now());
+  expect(ids()).toEqual(['calendar.anna', 'calendar.ben']);
+});
+
+it('asks nothing again at a redraw, where a calendar keeps failing', async () => {
+  const config = configOf('calendar.family');
+  show(config);
+  await asked.splice(0)[0].fail();
+  for (let draw = 0; draw < 3; draw++) show(config);
+  expect(ids()).toEqual([]);
+  years.leave();
+  show(config);
+  expect(ids()).toEqual(['calendar.family']);
+});
+
 it('lets the years go once nobody has looked for the refresh interval, and not before', async () => {
   const config = configOf('calendar.family');
   const back = async (minutes: number) => {
