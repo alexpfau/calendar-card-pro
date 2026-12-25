@@ -9,7 +9,7 @@ import * as Profiles from './profiles';
 import { simpleAgenda, twoDayGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
-import { VIEWS } from './views';
+import { DRAWN_VIEWS, VIEWS } from './views';
 import { isTodoListId } from '../todos/id';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
@@ -620,10 +620,18 @@ export function switcherOffers(
 ): ReadonlyArray<Types.EffectiveView> {
   const toolbar = resolveToolbar(config);
   if (!toolbar.show || !toolbar.viewSwitcher) return [];
-  const offered = VIEWS.filter(
-    (view) => view === config.view || toolbar.switcherViews.includes(view),
-  );
+  const offered = offeredViews(config, toolbar);
   return offered.length >= 2 ? offered : [];
+}
+
+/**
+ * The card's own `view` and the layouts its list names. Year is offered where the card opens in it.
+ */
+function offeredViews(
+  { view: own }: Readonly<Pick<Types.Config, 'view'>>,
+  { switcherViews }: ResolvedToolbar,
+): Types.EffectiveView[] {
+  return DRAWN_VIEWS.filter((view) => view === own || switcherViews.includes(view));
 }
 
 /**
@@ -645,10 +653,7 @@ export function switcherEntries(
   if (setup.kind !== 'mixed' || !setup.reachable) return switcherOffers(config);
   const toolbar = resolveToolbar(config);
   if (!toolbar.show || !toolbar.viewSwitcher) return [];
-  return [
-    ...VIEWS.filter((view) => view === config.view || toolbar.switcherViews.includes(view)),
-    'todos',
-  ];
+  return [...offeredViews(config, toolbar), 'todos'];
 }
 
 /**
@@ -697,7 +702,7 @@ export function unknownSwitcherViews(config: Readonly<Pick<Types.Config, 'toolba
     ? config.toolbar.view_switcher_layouts
     : undefined;
   return Array.isArray(list)
-    ? list.filter((member) => !VIEWS.includes(member as Types.EffectiveView))
+    ? list.filter((member) => !VIEWS.includes(member as Types.BlockView))
     : [];
 }
 

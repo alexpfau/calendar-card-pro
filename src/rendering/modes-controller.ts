@@ -26,7 +26,7 @@ import {
   viewsOfModes,
 } from '../config/v8/modes';
 import { type Raw, narrowStart, nearest } from '../config/v8/resolve';
-import { openingView, toRuntime } from '../config/v8/runtime';
+import { type YearOptions, openingView, toRuntime, yearOptions } from '../config/v8/runtime';
 import {
   MOST_DAYS,
   NO_PICKS,
@@ -209,6 +209,11 @@ export class ModesController {
   /** The author's configuration as the card starts from it, narrow or not, in v8's shape. */
   private get _authored(): Raw {
     return (this._start === 'narrow' && this._narrow?.config) || this._config;
+  }
+
+  /** What Year goes by, for the start the card took. */
+  get yearOptions(): YearOptions {
+    return yearOptions(this._authored);
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
@@ -518,8 +523,8 @@ export class ModesController {
       return 'summary';
     }
     if (mode !== undefined) return mode;
-    if (view === 'grid') return modeIn(this._authored, layout, this._activePicks);
-    return this._month.drawnMode;
+    if (view === 'month') return this._month.drawnMode;
+    return modeIn(this._authored, layout, this._activePicks);
   }
 
   /** Whether the card is too narrow for titles in Month's days, whatever mode was asked for. */
@@ -582,7 +587,7 @@ export class ModesController {
         ? mode === this._month.drawnMode
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
-    return view === 'list' || this._fitOf(mode).view === view;
+    return view === 'list' || view === 'year' || this._fitOf(mode).view === view;
   }
 
   /** How many days or weeks a mode is drawn with, or would be. */

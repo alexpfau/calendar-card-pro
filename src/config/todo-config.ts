@@ -12,7 +12,7 @@
  */
 
 import type * as Types from './types';
-import { VIEWS } from './views';
+import { DRAWN_VIEWS } from './views';
 import { CALENDAR_ID, isTodoListId } from '../todos/id';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, fixedSidebarWidth } from '../todos/sidebar-width';
 import { isConfigBlock } from '../utils/helpers';
@@ -238,7 +238,7 @@ export function resolveTodoSetup(
   // 464): the card itself offers no To-dos and never starts on it (`fullSizeReachable`).
   const fullSizeOnly = viewFullSizeOnly(merged);
   const startsOnTodos = kind === 'mixed' && view === 'todos' && !fullSizeOnly;
-  const layout = (value: unknown) => VIEWS.includes(value as Types.EffectiveView);
+  const layout = (value: unknown) => DRAWN_VIEWS.includes(value as Types.EffectiveView);
   return {
     kind,
     lists,

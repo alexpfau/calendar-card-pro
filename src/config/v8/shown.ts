@@ -220,7 +220,10 @@ export function shownConfig({
   ) {
     modes.delete('weeks');
   }
-  const reach = [...modes].map((mode) => viewOf({ layout: modeRow(mode).layout, mode })!);
+  // Year loads its own events, once it is opened.
+  const reach = [...modes]
+    .map((mode) => viewOf({ layout: modeRow(mode).layout, mode })!)
+    .filter((view) => view !== 'year');
   const authored = [config, ...starts].map((each) => {
     const card_ = each === config ? card : withBlocks(card, each);
     const days = modes.has('days') ? withLayout(each, 'time_grid', { mode: 'days' }) : each;

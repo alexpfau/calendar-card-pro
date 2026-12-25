@@ -83,8 +83,8 @@ type Block = Record<string, unknown>;
 const block = (value: unknown): Block => (isConfigBlock(value) ? value : {});
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
-const isView = (value: unknown): value is Types.EffectiveView =>
-  VIEWS.includes(value as Types.EffectiveView);
+const isView = (value: unknown): value is Types.BlockView =>
+  VIEWS.includes(value as Types.BlockView);
 
 /** A block inside another, made where there is none. */
 function within(at: Block, ...path: string[]): Block {
@@ -98,7 +98,7 @@ function within(at: Block, ...path: string[]): Block {
  * The defaults v7 gave a layout of its own, which beat a line for the whole card. v7's, whatever a
  * later version makes them: `tests/v8-migrate.test.ts` holds them to its frozen reader.
  */
-const V7_LAYOUT_DEFAULTS: Readonly<Record<Types.EffectiveView, Raw>> = {
+const V7_LAYOUT_DEFAULTS: Readonly<Record<Types.BlockView, Raw>> = {
   list: {},
   column: { show_empty_days: true, split_multiday_events: true },
   grid: {
@@ -148,11 +148,11 @@ const EVERY_LAYOUT: ReadonlyArray<View> = ['agenda', 'time_grid', 'month', 'year
 /** One surface of an old card. */
 interface OldSurface {
   /** The layout it opens in, or the one To-dos leads back to. */
-  readonly under: Types.EffectiveView;
+  readonly under: Types.BlockView;
   /** The switcher's list, where it is written as one. */
   readonly listed?: ReadonlyArray<unknown>;
   /** The layouts it offers, that one among them. */
-  readonly offers: ReadonlyArray<Types.EffectiveView>;
+  readonly offers: ReadonlyArray<Types.BlockView>;
   /** Whether To-dos can be reached there. */
   readonly todos: boolean;
   /** Whether its month starts at a week. */
@@ -170,7 +170,7 @@ const onlyInFullSize = (config: Raw) => block(config.todos).view_in === 'full_si
 function oldSurface(
   config: Raw,
   listed: ReadonlyArray<unknown> | undefined,
-  under: Types.EffectiveView,
+  under: Types.BlockView,
   todos: boolean,
 ): OldSurface {
   const month = config as unknown as Types.Config;
@@ -240,12 +240,12 @@ const DAYS = 'days_to_show';
  */
 function settleOneDay(
   config: Raw,
-  under: Types.EffectiveView,
+  under: Types.BlockView,
 ): { readonly config: Raw; readonly day: boolean } {
   if (!isConfigBlock(config.overlay)) return { config, day: false };
   const overlay: Block = { ...config.overlay };
-  const own = (view: Types.EffectiveView) => overlay[OLD_BLOCKS[view].key];
-  const set = (view: Types.EffectiveView, days: unknown) => {
+  const own = (view: Types.BlockView) => overlay[OLD_BLOCKS[view].key];
+  const set = (view: Types.BlockView, days: unknown) => {
     overlay[OLD_BLOCKS[view].key] = { ...block(own(view)), [DAYS]: days };
   };
   const general = isOne(overlay[DAYS]);
@@ -383,7 +383,7 @@ interface OldLine {
  * @param newOrder - Whether the card's line beats the view's default, as in a card that says 8
  * @returns The value, undefined where only a built-in default is left
  */
-function oldLine(config: Raw, view: Types.EffectiveView, key: string, newOrder: boolean): OldLine {
+function oldLine(config: Raw, view: Types.BlockView, key: string, newOrder: boolean): OldLine {
   const own = config[OLD_BLOCKS[view].key];
   if (isWritten(own, key)) return { by: 'line', value: own[key] };
   const rooted = VIEW_BLOCKS[view]!.overrideKeys.includes(key) && isWritten(config, key);
@@ -401,7 +401,7 @@ function newLine(added: Raw, place: Place, key: string) {
 }
 
 /** The options of a view that are compared one by one. */
-function comparedOptions(view: Types.EffectiveView): string[] {
+function comparedOptions(view: Types.BlockView): string[] {
   const { overrideKeys, onlyKeys } = VIEW_BLOCKS[view]!;
   return [...overrideKeys, ...onlyKeys].filter(
     (key) =>
@@ -411,17 +411,17 @@ function comparedOptions(view: Types.EffectiveView): string[] {
 }
 
 /** The mode an option of a view is read in, and the block a value for the view is written in. */
-function placeFor(config: Raw, view: Types.EffectiveView, key: string): Place {
+function placeFor(config: Raw, view: Types.BlockView, key: string): Place {
   const fits = view === 'grid' && [...DAYS_FIT_KEYS, DAYS].includes(key);
   return fits ? OLD_BLOCKS.grid.place : placeOf(config, view);
 }
 
-const fitsDays = (view: Types.EffectiveView, key: string) =>
+const fitsDays = (view: Types.BlockView, key: string) =>
   view === 'grid' && (DAYS_FIT_KEYS as readonly string[]).includes(key);
 
 function writeFor(
   at: Block,
-  view: Types.EffectiveView,
+  view: Types.BlockView,
   key: string,
   value: unknown,
   to: 'mode' | 'layout' = view === 'list' || view === 'column' || fitsDays(view, key)
@@ -442,12 +442,7 @@ function writeFor(
 function settle(
   at: Block,
   now: Raw,
-  wanted: (
-    view: Types.EffectiveView,
-    key: string,
-    place: Place,
-    line: Written | undefined,
-  ) => OldLine,
+  wanted: (view: Types.BlockView, key: string, place: Place, line: Written | undefined) => OldLine,
 ): void {
   for (const view of VIEWS) {
     for (const key of comparedOptions(view)) {
@@ -468,7 +463,7 @@ function settle(
 //-----------------------------------------------------------------------------
 
 /** The forecast a view draws, entity included, or undefined for none. */
-function drawnWeather(config: Raw, view: Types.EffectiveView): Block | undefined {
+function drawnWeather(config: Raw, view: Types.BlockView): Block | undefined {
   const shipped = DEFAULT_CONFIG.weather as Block;
   const weather = isConfigBlock(config.weather)
     ? mergeConfig(shipped, config.weather)
@@ -490,14 +485,14 @@ function drawnWeather(config: Raw, view: Types.EffectiveView): Block | undefined
 }
 
 /** The same for a configuration in v8's shape, whose modes hold their weather whole. */
-function drawnNow(config: Raw, view: Types.EffectiveView): Block | undefined {
+function drawnNow(config: Raw, view: Types.BlockView): Block | undefined {
   return drawnBy(config, view, nearest(config, placeOf(config, view), 'weather')?.value);
 }
 
 /** The forecast a line draws in a view, for the configuration's entity. */
 function drawnBy(
   { weather_entity }: Raw,
-  view: Types.EffectiveView,
+  view: Types.BlockView,
   weather: unknown,
 ): Block | undefined {
   return drawnWeather({ weather_entity, [OLD_BLOCKS[view].key]: { weather } }, view);
@@ -555,15 +550,14 @@ function settleWeather(
   overlay: Block,
   card: Raw,
   read: () => Raw,
-  added: (view: Types.EffectiveView, place: Place) => Written | undefined,
+  added: (view: Types.BlockView, place: Place) => Written | undefined,
   oldFull: Raw,
 ): void {
   let now = read();
   // The card's entity stands for full size as well, so only where neither has one is there none.
   const none = !namesEntity(now);
   if (none) now = withEntity(now);
-  const was = (view: Types.EffectiveView) =>
-    drawnWeather(none ? withEntity(oldFull) : oldFull, view);
+  const was = (view: Types.BlockView) => drawnWeather(none ? withEntity(oldFull) : oldFull, view);
   // Whatever new lines say about where the forecast stands, it is drawn from where it was.
   const entity = block(oldFull.weather).entity || oldFull.weather_entity;
   if (entity && entity !== now.weather_entity) {
@@ -861,7 +855,7 @@ export function upgrade(input: Raw): Upgrade {
   const composed = () => composeFullSize({ ...without(card, ['profiles']), overlay });
   const newFull = composeFullSize(added);
   /** The new line that decides an option full size, unless an old one of `overlay`'s own does. */
-  const newInFull = (view: Types.EffectiveView, place: Place, key: string) => {
+  const newInFull = (view: Types.BlockView, place: Place, key: string) => {
     const own = OLD_BLOCKS[view];
     const oldOwn =
       (own.place.layout === 'agenda' || fitsDays(view, key)) &&
@@ -872,7 +866,7 @@ export function upgrade(input: Raw): Upgrade {
   let brought: Block | undefined;
   const byDayLine = (key: string) =>
     (brought ??= lineDefaults({ ...old, profiles: tree.profiles }, oldFull))[key];
-  const builtIn = (view: Types.EffectiveView, key: string) =>
+  const builtIn = (view: Types.BlockView, key: string) =>
     byDayLine(key) ??
     (DEFAULT_CONFIG as unknown as Block)[key] ??
     VIEW_BLOCKS[view]!.onlyDefaults[key];

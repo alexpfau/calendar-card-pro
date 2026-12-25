@@ -12,7 +12,7 @@ import { type Raw, layoutModes } from './resolve';
 import type { Layout, Mode } from './types';
 import type { PictogramRect } from '../../rendering/view-pictograms';
 import type * as Types from '../types';
-import { VIEWS } from '../views';
+import { DRAWN_VIEWS } from '../views';
 
 /** A card string by its key. */
 type Word = keyof Types.Translations;
@@ -177,6 +177,19 @@ export const MODES = {
       ['23', '24.75', '12', '4.5', '2', '.4'],
     ],
   },
+  planner: {
+    layout: 'year',
+    name: 'modePlanner',
+    line: 'linePlanner',
+    // A year's months one under another, a trip or two on their days.
+    pictogram: [
+      ...[3, 10.25, 17.5, 24.75].map((y): PictogramRect => ['2', `${y}`, '6', '4.5', '1.5']),
+      ...[3, 10.25, 17.5, 24.75].map((y): PictogramRect => ['11', `${y}`, '35', '4.5', '1', '.2']),
+      ['17', '3', '12', '4.5', '1.5', '.7'],
+      ['30', '10.25', '16', '4.5', '1.5', '.7'],
+      ['13', '24.75', '9', '4.5', '1.5', '.7'],
+    ],
+  },
 } as const satisfies Partial<Record<Mode, ModeRow>>;
 
 /** A mode with a row. */
@@ -189,7 +202,7 @@ export const PICKABLE = Object.keys(MODES) as ReadonlyArray<PickableMode>;
 export const modeRow = (mode: PickableMode): ModeRow => MODES[mode];
 
 /**
- * The layout each of today's views is part of, and the mode it is there where a view is one of its
+ * The layout each view is part of, and the mode it is there where a view is one of its
  * own. The list draws Agenda's Summary as well, where the configuration says so
  * (`ViewConfig.summaryLines`).
  */
@@ -200,6 +213,7 @@ export const LAYOUT_OF: Readonly<
   column: { layout: 'agenda', mode: 'day_cards' },
   grid: { layout: 'time_grid' },
   month: { layout: 'month' },
+  year: { layout: 'year' },
 };
 
 /**
@@ -240,5 +254,5 @@ export function openingMode(config: Raw, layout: Layout): PickableMode | undefin
 /** The views, in the switcher's order, that a layout's offered modes are drawn by. */
 export function viewsOfModes(config: Raw, layout: Layout): ReadonlyArray<Types.EffectiveView> {
   const modes = offeredModes(config, layout);
-  return VIEWS.filter((view) => modes.some((mode) => viewOf({ layout, mode }) === view));
+  return DRAWN_VIEWS.filter((view) => modes.some((mode) => viewOf({ layout, mode }) === view));
 }

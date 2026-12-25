@@ -3,6 +3,9 @@
  * once per page (`kit-file.ts`), and never before.
  */
 
+import { css, html, nothing } from 'lit';
+import { styleMap } from 'lit/directives/style-map.js';
+
 import { fullDaySpan, getLocalDateKey, reachesFullDay } from './dates';
 import {
   calendarEntityIds,
@@ -11,15 +14,26 @@ import {
   groupEventsByDay,
   processEvents,
 } from './events';
+import { withoutPadding } from './events-room';
 import { resolveBannerRuns } from './grid';
+import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
-import { entryHidden } from './visibility';
+import { monthChoiceLabel, monthHeading, monthHeadingParts } from './paging';
+import { inLanguageDirection, languageMark } from './text-direction';
+import { configEntryHidden, entryHidden } from './visibility';
+import { getFirstDayOfWeek, getWeekendDays } from './week';
+import { WideForm } from './wide-line';
 import * as Zone from './zone';
 import { entryFiltered } from '../config/profiles';
 import { WideEvents } from '../interaction/wide-events';
+import { monthDayTitle } from '../rendering/month';
+import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { renderCalendarsHidden } from '../rendering/render';
+import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
+import { getTranslations } from '../translations/localize';
 import type * as YearFile from '../year/index';
 
 /**
@@ -28,29 +42,52 @@ import type * as YearFile from '../year/index';
  * than Year names (`scripts/file-kits.mjs`).
  */
 const cardKit = () => ({
+  css,
+  html,
+  nothing,
+  styleMap,
+  PINNED_HEAD_HEIGHT_PROPERTY,
   WideEvents,
+  WideForm,
   calendarEntityIds,
   compareBars,
+  configEntryHidden,
   daysInMonth,
   entryFiltered,
   entryHidden,
   entryOf,
   fullDaySpan,
   getCacheDuration,
+  getFirstDayOfWeek,
   getLocalDateKey,
+  getTranslations,
+  getWeekendDays,
   groupEventsByDay,
+  inLanguageDirection,
+  intlLocales,
+  languageMark,
+  monthChoiceLabel,
+  monthDayTitle,
+  monthHeading,
+  monthHeadingParts,
   processEvents,
   reachesFullDay,
+  renderCalendarsHidden,
   resolveBannerRuns,
+  todayTileFill,
+  todayTileInk,
+  withoutPadding,
   at: Zone.at,
+  date: Zone.date,
   day: Zone.day,
+  key: Zone.key,
   month: Zone.month,
   parse: Zone.parse,
   year: Zone.year,
 });
 
 /** What the file gives back once it is handed the kit. */
-export type Year = Pick<typeof YearFile, 'YearEvents' | 'planYear' | 'yearMonths'>;
+export type Year = Pick<typeof YearFile, 'YearView'>;
 
 const file = new KitFile<ReturnType<typeof cardKit>, Year>({
   url: './year-dev.js',

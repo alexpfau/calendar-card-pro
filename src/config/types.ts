@@ -413,8 +413,14 @@ export interface Config {
   month?: MonthOverrides;
 }
 
-/** Views the card can render. */
-export type EffectiveView = 'list' | 'column' | 'grid' | 'month';
+/** The views v7 had a block for: `list`, `column`, `time_grid` and `month`. */
+export type BlockView = 'list' | 'column' | 'grid' | 'month';
+
+/**
+ * Views the card can render. Year came with v8's configuration and is read from it as written
+ * (`config/v8/runtime.ts` › `yearOptions`), so it has no block among the others and no name in v7's.
+ */
+export type EffectiveView = BlockView | 'year';
 
 /**
  * What the view switcher offers on a card with to-do lists: the layouts, and the To-dos view as a
@@ -2698,6 +2704,8 @@ export interface Translations {
   noEvents: string;
   /** What an empty day says instead while a calendar shown could not be loaded (backlog item 782). */
   noEventsLoaded: string;
+  /** Said over a year that holds nothing Year draws. */
+  yearEmpty: string;
   error: string;
   /** Label before the names of calendars that could not be loaded. */
   loadFailed: string;
@@ -2794,6 +2802,7 @@ export interface Translations {
   viewList: string;
   viewGrid: string;
   viewMonth: string;
+  viewYear: string;
   /**
    * The To-dos view's name: the switcher's entry beside the layouts and its pictogram's name, on a
    * card with to-do lists (spec §19.1).
@@ -2829,6 +2838,8 @@ export interface Translations {
   modeWeekCount: string;
   /** Month's small month with a day's list. */
   modeDayList: string;
+  /** Year as a row of days for each month. */
+  modePlanner: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
   lineSummary: string;
@@ -2840,6 +2851,7 @@ export interface Translations {
   lineFullMonth: string;
   lineWeeks: string;
   lineDayList: string;
+  linePlanner: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
   /** The menu's switch for List's days in columns. */
