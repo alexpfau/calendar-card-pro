@@ -145,6 +145,8 @@ const EDGE_TO_EDGE = {
   frame: css`
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     --overlay-band: block;
+    position: relative;
+    isolation: isolate;
     --calendar-card-safe-area-bottom: env(safe-area-inset-bottom);
     border-radius: 0;
     box-shadow: none;
@@ -357,7 +359,7 @@ export class CardOverlay extends Shell.PopoverShell {
       this._card.hass = this.hass;
       // Another theme's colors are on the page by the next frame.
       const was = changed.get('hass') as Types.Hass | undefined;
-      if (was?.themes !== this.hass?.themes) {
+      if (was && was.themes !== this.hass?.themes) {
         requestAnimationFrame(() => this._frame && layWindow(this._frame));
       }
     }
@@ -474,15 +476,13 @@ export class CardOverlay extends Shell.PopoverShell {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      position: relative;
-      isolation: isolate;
       border-radius: var(--ha-card-border-radius, 12px);
       background: var(--ha-card-background, var(--card-background-color, #fff));
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
       outline: none;
     }
     /* The band beside the card where the window keeps clear of a notch. On a see-through theme the
-       card paints its background once more over the window's solid color (layWindow in surface.ts), so the band
+       card paints its background once more over the window's solid color (layWindow), so the band
        does too, cut to itself. */
     .frame::after {
       content: '';
