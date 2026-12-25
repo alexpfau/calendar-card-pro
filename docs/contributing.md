@@ -17,8 +17,9 @@ Contributions of all kinds are welcome, from **bug fixes and performance work** 
    ```sh
    npm run dev
    ```
-   This emits **two** files into `dist/`, `calendar-card-pro-dev.js` and `editor-dev.js`.
-   Install both in the same folder when you try a development build.
+   This emits the card, `calendar-card-pro-dev.js`, and its editor, `editor-dev.js`, into `dist/`,
+   with a file for each language besides English, `todos-dev.js` for to-do lists and `zone-dev.js` for
+   time zones. Install all of them in the same folder when you try a development build.
 4. **Verify before you push.** These are every gate CI runs, so a green local run should
    mean a green pull request:
    ```sh

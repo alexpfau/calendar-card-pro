@@ -1165,7 +1165,7 @@
   "month.show_single_allday_time": "Rodyti laiką visos dienos įvykiams",
   "month.show_single_allday_time.helper": "Mėnuo kelių dienų visos dienos įvykį padalija į dienas, todėl šis nustatymas taikomas kiekvienai iš jų.",
   "show_multiday_allday_time": "Rodyti laiką kelių dienų visos dienos įvykiams",
-  "show_multiday_allday_time.helper": "Jų laiko eilutėje rašoma „Visą dieną, iki …“ ir nurodoma pabaigos data.",
+  "show_multiday_allday_time.helper": "Jų laiko eilutėje rašoma „Visą dieną, iki …“ arba vėlesnę dieną „Diena 2 iš 3“.",
   "time_two_digit_hours": "Rašyti valandas dviem skaitmenimis",
   "time_font_size": "Laiko šrifto dydis",
   "time_color": "Laiko spalva",

@@ -1164,7 +1164,7 @@
   "month.show_single_allday_time": "Pokaż czas przy wydarzeniach całodniowych",
   "month.show_single_allday_time.helper": "Miesiąc dzieli wielodniowe wydarzenie całodniowe na dni, więc to ustawienie dotyczy każdego z nich.",
   "show_multiday_allday_time": "Pokaż godzinę przy wielodniowych wydarzeniach całodniowych",
-  "show_multiday_allday_time.helper": "Ich wiersz godziny brzmi „Cały dzień, do …” i zawiera datę zakończenia.",
+  "show_multiday_allday_time.helper": "Ich wiersz godziny brzmi „Cały dzień, do …” lub, w kolejnym dniu, „Dzień 2 z 3”.",
   "time_two_digit_hours": "Zapisuj godziny dwucyfrowo",
   "time_font_size": "Rozmiar czcionki czasu",
   "time_color": "Kolor czasu",

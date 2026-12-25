@@ -28,6 +28,10 @@
  * as the card without, each is now recorded on its own, and the two differ in those calendars'
  * colors alone.
  *
+ * List draws an event over several days on each of them by default since v8.0. Its records hold the
+ * fixture's trip on one row (`WHOLE`), as they were taken, and are unchanged. In Columns the days of
+ * a trip say which one they are, "Day 2 of 3", where they read "All day" (backlog item 771).
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 
@@ -228,24 +232,31 @@ interface Case {
   readonly events?: ReadonlyArray<(typeof EVENTS)[number]>;
 }
 
+/** An event over several days on one row, as List drew it by default when these were taken. */
+const WHOLE = { split_multiday_events: false };
+
 const CASES: ReadonlyArray<Case> = [
-  { name: 'list', config: { view: 'list', days_to_show: 7 }, width: 400 },
+  { name: 'list', config: { view: 'list', days_to_show: 7, ...WHOLE }, width: 400 },
   {
     name: 'list-latest-first',
-    config: { view: 'list', days_to_show: 7, event_order: 'latest_first' },
+    config: { view: 'list', days_to_show: 7, event_order: 'latest_first', ...WHOLE },
     width: 400,
   },
   {
     name: 'list-compact',
-    config: { view: 'list', days_to_show: 7, compact_events_to_show: 3 },
+    config: { view: 'list', days_to_show: 7, compact_events_to_show: 3, ...WHOLE },
     width: 400,
   },
   {
     name: 'list-empty-days-gap',
-    config: { view: 'list', days_to_show: 7, show_empty_days: true, event_gap: '4px' },
+    config: { view: 'list', days_to_show: 7, show_empty_days: true, event_gap: '4px', ...WHOLE },
     width: 400,
   },
-  { name: 'list-lanes', config: { view: 'list', days_to_show: 4, lanes: true }, width: 900 },
+  {
+    name: 'list-lanes',
+    config: { view: 'list', days_to_show: 4, lanes: true, ...WHOLE },
+    width: 900,
+  },
   { name: 'columns', config: { view: 'column', days_to_show: 4 }, width: 900 },
   {
     name: 'columns-without-empty-days',

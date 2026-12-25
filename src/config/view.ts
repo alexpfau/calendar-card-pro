@@ -2075,7 +2075,8 @@ export function inheritsInView(key: string, value: unknown): boolean {
 }
 
 /**
- * Options whose shipped default differs in column view.
+ * Options with a default of their own in column view. `split_multiday_events` starts out the same
+ * in list view; its entry keeps a line for the whole card from reaching column view.
  *
  * These keys do not inherit their top-level value in column view; the column default
  * stands until the `column:` block overrides it. Every key here must also be in

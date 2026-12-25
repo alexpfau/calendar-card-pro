@@ -245,7 +245,12 @@ describe('an event a day or longer', () => {
 
   it('names its day with the bar on, and reads time left with it off', async () => {
     const counted = await mount(
-      { show_time_left: true, show_progress_bar: true, days_to_show: 1 },
+      {
+        show_time_left: true,
+        show_progress_bar: true,
+        days_to_show: 1,
+        split_multiday_events: false,
+      },
       [TRIP],
     );
     expect(texts(counted, '.time-countdown')).toEqual(['Day 2 of 4']);

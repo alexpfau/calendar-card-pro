@@ -29,6 +29,8 @@
  * workspace and updating each workspace's count and hash; every prior row is unchanged.
  * The editor's Grid clock controls (backlog item 905) reworded the First Hour and Last Hour helpers.
  * Only those rows' text hashes and the workspace hashes changed.
+ * The time of all-day events over several days then named which day a row is (backlog item 771), which
+ * rewords that setting's helper; Split Multi-Day Events is on by default. The counts are unchanged.
  *
  * Every name is invented.
  */

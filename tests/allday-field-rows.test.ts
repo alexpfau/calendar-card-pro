@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
+import { shownRowText } from '../src/rendering/presentation';
 import * as Render from '../src/rendering/render';
 import * as EventUtils from '../src/utils/events';
 
@@ -183,13 +184,12 @@ describe('all-day location and description rows', () => {
       expect(timeRow(rowFor(c, 'Festival'))).toBeNull();
     });
 
-    it('hands every segment to the SINGLE key once splitting is on', () => {
-      // Documented in `presentation.ts` and on the feature page, and until now asserted
-      // nowhere. Splitting cuts a multi-day event into one row per day, so every row occupies
-      // a single day, `isMultiDayAllDayEvent` is false for all of them, and the multi-day key
-      // stops applying entirely. Worth pinning precisely because it is surprising: a user who
-      // turns on the multi-day switch to hide a festival's time row sees nothing happen if
-      // they also split.
+    it('keeps every day of a split event with the MULTI key', () => {
+      // Each day's row occupies a single day, and still belongs to an event over several: it
+      // names the event's end, or which of its days it is. So the switch for multi-day events
+      // governs it, split or not, as the editor names the two. Until v8.0 the single-day key
+      // took split rows over, which would hide "All day, until …" from a card that only meant
+      // to hide the plain "All day".
       const festival = () => allDayEvent('2026-06-22', '2026-06-25', 'Festival');
       const shown = (config: Partial<Types.Config>) =>
         Array.from(
@@ -204,12 +204,12 @@ describe('all-day location and description rows', () => {
       expect(shown({ split_multiday_events: false })).toBe('T');
       expect(shown({ split_multiday_events: false, show_multiday_allday_time: false })).toBe('-');
 
-      // Split: three rows, and the multi key no longer reaches them...
+      // Split: three rows, all of them the multi key's...
       expect(shown({ split_multiday_events: true })).toBe('TTT');
-      expect(shown({ split_multiday_events: true, show_multiday_allday_time: false })).toBe('TTT');
+      expect(shown({ split_multiday_events: true, show_multiday_allday_time: false })).toBe('---');
 
-      // ...while the single key now governs all three.
-      expect(shown({ split_multiday_events: true, show_single_allday_time: false })).toBe('---');
+      // ...and none the single key's.
+      expect(shown({ split_multiday_events: true, show_single_allday_time: false })).toBe('TTT');
     });
 
     it('leaves a TIMED multi-day event alone whatever either key says', () => {
@@ -244,37 +244,32 @@ describe('all-day location and description rows', () => {
     // conference loses information the other two days still show, and the result reads as a
     // fault -- present, absent, present.
     //
-    // Measured before the guard existed, with both suppressors off and splitting on:
-    // loc/desc, NONE/NONE, NONE/NONE, loc/desc across the four rows.
-    const container = renderList(
-      [
-        {
-          start: { dateTime: '2026-06-18T17:00:00.000Z' },
-          end: { dateTime: '2026-06-21T10:00:00.000Z' },
-          summary: 'Conference',
-          location: LOCATION,
-          description: DESCRIPTION,
-          _entityId: CALENDAR,
-        } as TestEvent,
-      ],
-      buildConfig({
-        days_to_show: 8,
-        show_description: true,
-        split_multiday_events: true,
-        show_location_allday: false,
-        show_description_allday: false,
-      }),
-    );
+    // In Columns, which draw every day in full. List's later days are short rows whatever these
+    // two say, and its first is the event's own (`trip-rows.test.ts`).
+    const config = buildConfig({
+      days_to_show: 8,
+      show_description: true,
+      show_location_allday: false,
+      show_description_allday: false,
+    });
+    const conference = {
+      start: { dateTime: '2026-06-18T17:00:00.000Z' },
+      end: { dateTime: '2026-06-21T10:00:00.000Z' },
+      summary: 'Conference',
+      location: LOCATION,
+      description: DESCRIPTION,
+      _entityId: CALENDAR,
+    } as TestEvent;
+    const texts = (view: Types.EffectiveView) =>
+      EventUtils.groupEventsByDay([conference], config, false, 'en', view)
+        .flatMap((day) => day.events)
+        .filter((row) => !row._isEmptyDay)
+        .map((row) => shownRowText(row, config));
 
-    const rows = Array.from(container.querySelectorAll('td.event'));
-
-    // The control: splitting has to have actually happened, or this asserts nothing.
-    expect(rows.length).toBeGreaterThan(2);
-
-    for (const [index, row] of rows.entries()) {
-      expect(fieldText(row, '.location'), `row ${index}`).toBe(LOCATION);
-      expect(fieldText(row, '.description'), `row ${index}`).toBe(DESCRIPTION);
-    }
+    const full = { location: LOCATION, description: DESCRIPTION };
+    const none = { location: '', description: '' };
+    expect(texts('column')).toEqual([full, full, full, full]);
+    expect(texts('list')).toEqual([full, none, none, none]);
   });
 
   it('keeps location and description suppression independent', () => {
