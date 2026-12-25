@@ -6515,7 +6515,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-dl-gap: 8px;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+    }
+
+    /* The rule under the name and the entry both. */
+    .month-day-list:has(> .todo-dl-after)::before {
+      grid-area: 3 / 1 / auto / -1;
     }
 
     .month-day-list:has(> .todo-dl-after) > .month-day-list-header {
@@ -6547,7 +6552,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .month-day-list:has(> .todo-dl-after) > .month-day-list-rows {
-      grid-area: 3 / 1 / auto / -1;
+      grid-area: 4 / 1 / auto / -1;
     }
 
     .todo-dl-today {

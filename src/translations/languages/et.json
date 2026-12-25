@@ -94,6 +94,8 @@
   "datePickerPrevious": "Eelmine",
   "datePickerNext": "Järgmine",
   "datePickerCancel": "Loobu",
+  "tapDate": "Puuduta kuupäeva, et näha selle sündmusi",
+  "endedCount": "neist lõppenud: {count}",
   "moreAbove": "Üleval on veel",
   "moreBelow": "All on veel",
   "moreLeft": "Vasakul on veel",

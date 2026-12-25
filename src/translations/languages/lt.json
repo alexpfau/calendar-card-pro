@@ -81,6 +81,8 @@
   "datePickerPrevious": "Ankstesnis",
   "datePickerNext": "Kitas",
   "datePickerCancel": "Atšaukti",
+  "tapDate": "Bakstelėkite datą, kad pamatytumėte jos įvykius",
+  "endedCount": "iš jų pasibaigę: {count}",
   "moreAbove": "Daugiau aukščiau",
   "moreBelow": "Daugiau žemiau",
   "moreLeft": "Daugiau kairėje",
