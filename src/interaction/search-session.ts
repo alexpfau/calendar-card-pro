@@ -167,7 +167,7 @@ export class SearchSession implements SearchSource {
     const load = this._load;
     const ask = { hass, config: host.config, window: Search.searchWindow(new Date(now)) };
     if (!load.isCurrent(ask, now)) load.load(ask, now);
-    else if (load.failed.size > 0 && load.pending.size === 0) load.ask([...load.failed], ask);
+    else if (load.failed.size > 0 && load.pending.size === 0) load.ask([...load.failed], ask, now);
   }
 
   /**

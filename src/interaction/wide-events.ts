@@ -39,6 +39,8 @@ interface Stamp {
   readonly live: number;
   /** Which request counts: an answer to an earlier one is dropped. */
   readonly request: number;
+  /** When it was asked, in epoch milliseconds. */
+  readonly at: number;
 }
 
 /** One card's load of whole calendars, the last one it asked for. */
@@ -115,34 +117,63 @@ export class WideEvents {
    *
    * @param ask - What to ask
    * @param now - The current moment, in epoch milliseconds
+   * @param first - Calendars to ask ahead of the others, since a browser sends a few at a time
    */
-  load(ask: WideAsk, now: number): void {
+  load(ask: WideAsk, now: number, first?: ReadonlySet<string>): void {
     this._window = ask.window;
-    this._startedAt = now;
     this._ids = EventUtils.calendarEntityIds(ask.config.entities);
     this._version += 1;
     for (const kept of [this._stamps, this._answered, this._failed, this._pending]) kept.clear();
-    this.ask(this._ids, ask);
+    this.refresh(ask, now, first);
+  }
+
+  /**
+   * Asks every calendar of the load again. What they answered before stays until they answer.
+   *
+   * @param ask - What to ask, for the load's window and calendars
+   * @param now - The current moment, in epoch milliseconds
+   * @param first - Calendars to ask ahead of the others
+   */
+  refresh(ask: WideAsk, now: number, first?: ReadonlySet<string>): void {
+    this._startedAt = now;
+    const ahead = this._ids.filter((id) => first?.has(id));
+    this.ask([...ahead, ...this._ids.filter((id) => !ahead.includes(id))], ask, now);
+  }
+
+  /**
+   * The calendars whose events changed since they were asked: those a write touched, which counts
+   * for none from here on, and those that changed live.
+   *
+   * @param written - The calendars a write touched
+   * @returns Each, and when it was asked last
+   */
+  changed(written: ReadonlyArray<string>): Array<{ readonly id: string; readonly at: number }> {
+    const stale = this._ids.filter((id) => {
+      const stamp = this._stamps.get(id);
+      return written.includes(id) || stamp?.live !== LiveCalendars.eventChanges([id]);
+    });
+    const writes = EventUtils.currentWriteGeneration();
+    for (const [id, stamp] of this._stamps) this._stamps.set(id, { ...stamp, writes });
+    return stale.map((id) => ({ id, at: this._stamps.get(id)?.at ?? 0 }));
   }
 
   /**
    * Asks some of the load's calendars again, for the same window. What they answered before stays
    * until they answer.
    *
-   * @param ids - The calendars
+   * @param ids - The calendars, in the order to ask them
    * @param ask - What to ask; its window is the load's
+   * @param now - The current moment, in epoch milliseconds
    */
-  ask(ids: ReadonlyArray<string>, { hass, config, window }: WideAsk): void {
+  ask(ids: ReadonlyArray<string>, { hass, window }: WideAsk, now: number): void {
     const request = ++this._requests;
     const writes = EventUtils.currentWriteGeneration();
     for (const id of ids) {
       this._pending.add(id);
       this._failed.delete(id);
-      this._stamps.set(id, { writes, live: LiveCalendars.eventChanges([id]), request });
+      this._stamps.set(id, { writes, live: LiveCalendars.eventChanges([id]), request, at: now });
     }
-    const entities = config.entities
-      .map((entry) => (typeof entry === 'string' ? { entity: entry } : entry))
-      .filter((entry) => ids.includes(entry.entity)) as Types.EntityConfig[];
+    const entities = ids.map((entity) => ({ entity }));
     Logger.debug(`Loading ${ids.length} calendar(s) from ${window.key} for ${window.days} days`);
     // No `live`: plain requests, which neither lease nor disturb a live subscription.
     void EventUtils.fetchEvents(hass, entities, window, (entityId, events) => {
