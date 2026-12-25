@@ -69,6 +69,7 @@ import * as Helpers from '../utils/helpers';
 import * as MonthDay from '../utils/month-day';
 import * as MonthLayout from '../utils/month-layout';
 import * as MonthListFit from '../utils/month-list-fit';
+import * as MonthTints from '../utils/month-tints';
 import * as Paging from '../utils/paging';
 import * as Secondary from '../utils/secondary-date';
 import * as TextDirection from '../utils/text-direction';
@@ -339,6 +340,12 @@ interface MonthWeek {
   readonly layout: MonthLayout.MonthWeekLayout;
   /** Where a to-do takes the first timed line, its track by column. */
   readonly promoted?: ReadonlyMap<number, number>;
+  /** The ranges its calendars tint. */
+  readonly tints: ReadonlyArray<MonthTints.MonthTint>;
+  /** The placements among its layout's that are a range's name, which has no fill. */
+  readonly names: ReadonlySet<MonthLayout.MonthPlacement>;
+  /** The names that stand beside a date, by column. */
+  readonly dateNames: ReadonlyMap<number, Types.CalendarEventData>;
 }
 
 /** Free the first timed track for an earlier to-do, without moving bars or continuations. */
@@ -415,6 +422,7 @@ function promoteMonthTodos(
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
  * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
+ * @param config - Card configuration, resolved for month, whose calendars may tint their days
  * @returns The rows, first first
  */
 export function monthWeeks(
@@ -424,13 +432,16 @@ export function monthWeeks(
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
   linesAt: (scale: number) => number = monthLinesAt(),
+  config?: Types.Config,
 ): MonthWeek[] {
   const byDate = new Map(
     days.map((day) => [FormatUtils.getLocalDateKey(new Date(day.timestamp)), day]),
   );
+  const tinting = config !== undefined && MonthTints.tintsDays(config);
   return MonthDay.monthRows(rowsStart, rows).map((starts) => {
     const grouped = starts.map((start) => byDate.get(FormatUtils.getLocalDateKey(start)));
-    const events = grouped.map((day) => day?.events ?? []);
+    const all = grouped.map((day) => day?.events ?? []);
+    const events = tinting ? all.map((day) => day.filter((e) => !MonthTints.isTint(e))) : all;
     const layout = MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf);
     // A day whose to-dos have no line left and nothing yet to count them keeps its last line for
     // "+N more", which counts them with the event it took that line from. Keeping a line only
@@ -450,9 +461,83 @@ export function monthWeeks(
     );
     const settled =
       keep.size > 0 ? MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf, keep) : layout;
-    return { starts, days: grouped, ...promoteMonthTodos(settled, grouped, lines, linesAt) };
+    const week = { starts, days: grouped, ...promoteMonthTodos(settled, grouped, lines, linesAt) };
+    return tinting
+      ? withTints(week, all, lines, config)
+      : { ...week, tints: [], names: new Set(), dateNames: new Map() };
   });
 }
+
+/**
+ * A week with the ranges its calendars tint, whose names take lines its events and to-dos leave, or
+ * a place beside a date.
+ *
+ * @param week - The week, laid out
+ * @param events - Each day's events, those that tint among them
+ * @param capacity - Lines that fit under a date
+ * @param config - Card configuration, resolved for month
+ * @returns The week, a name on a line among its placements
+ */
+function withTints(
+  week: Omit<MonthWeek, 'tints' | 'names' | 'dateNames'>,
+  events: ReadonlyArray<ReadonlyArray<Types.CalendarEventData>>,
+  capacity: number,
+  config: Types.Config,
+): MonthWeek {
+  const tints = MonthTints.weekTints(events, week.starts, MonthLayout.compareBars);
+  const todos = week.days.map((day) => todoLeaves(day?.todos)?.count(day!.todos) ?? 0);
+  const second = Secondary.secondaryCalendarOf(config) !== null;
+  const places = MonthTints.tintNames(tints, week.layout, {
+    capacity,
+    todos,
+    // The corner a week number, a second date, a 1st's month and today's overdue mark stand in.
+    dateFree: week.starts.map(
+      (start, column) =>
+        !second &&
+        !(column === 0 && config.show_week_numbers !== null) &&
+        !(Zone.date(start) === 1 && config.show_month) &&
+        !(todos[column] > 0 && Leaves.classifyDay(start.getTime()).isToday),
+    ),
+  });
+  const names = new Set<MonthLayout.MonthPlacement>();
+  const dateNames = new Map<number, Types.CalendarEventData>();
+  places.forEach((place, index) => {
+    const { event } = tints[index];
+    if (place?.on === 'date') dateNames.set(place.column, event);
+    if (place?.on !== 'line') return;
+    names.add({
+      item: { kind: 'bar', event, placement: nameAt(place.column, place.span) },
+      line: place.line,
+      lines: 1,
+      visible: true,
+    });
+  });
+  // A range whose name found no room counts in the first "+N more" its days draw. A short grid's
+  // counts would draw it instead, on the day's last line, and its days say it themselves.
+  const layoutDays = [...week.layout.days];
+  places.forEach((place, index) => {
+    const { columnIndex: from, span } = tints[index].placement;
+    const column = layoutDays.findIndex((day, at) => at >= from && at < from + span && day.more);
+    if (place || column === -1 || MonthLayout.isShortGrid(capacity)) return;
+    const day = layoutDays[column];
+    const { event, placement } = tints[index];
+    layoutDays[column] = { ...day, hidden: [...day.hidden, { kind: 'bar', event, placement }] };
+  });
+  const layout = {
+    ...week.layout,
+    placements: [...names, ...week.layout.placements],
+    days: layoutDays,
+  };
+  return { ...week, layout, tints, names, dateNames };
+}
+
+/** Where a name stands, as a bar's place: it says a whole name, wherever its range goes on. */
+const nameAt = (columnIndex: number, span: number) => ({
+  columnIndex,
+  span,
+  continuesBefore: false,
+  continuesAfter: false,
+});
 
 /**
  * Whether a wide month page draws an event a search rang (`_searchRing`) as a bar or a line of
@@ -465,6 +550,7 @@ export function monthWeeks(
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
  * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
+ * @param config - Card configuration, resolved for month
  * @returns True where a rung event is drawn
  */
 export function monthDrawsRing(
@@ -474,9 +560,11 @@ export function monthDrawsRing(
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
   linesAt?: (scale: number) => number,
+  config?: Types.Config,
 ): boolean {
-  return monthWeeks(days, rowsStart, capacity, linesOf, rows, linesAt).some(
-    ({ layout }) =>
+  return monthWeeks(days, rowsStart, capacity, linesOf, rows, linesAt, config).some(
+    ({ layout, dateNames }) =>
+      [...dateNames.values()].some((event) => event._searchRing === true) ||
       layout.placements.some(
         (placement) => placement.visible && placement.item.event._searchRing === true,
       ) ||
@@ -642,10 +730,10 @@ export function monthDaySecondary(
  * reference resolves.
  *
  * @param date - The day it starts on
- * @param line - Its line under the date, from 0, or `more`
+ * @param line - Its line under the date, from 0, `more`, or `tint` for a range's name beside the date
  * @returns The id
  */
-export function monthItemId(date: Date, line: number | 'more'): string {
+export function monthItemId(date: Date, line: number | 'more' | 'tint'): string {
   return `month-item-${FormatUtils.getLocalDateKey(date)}-${line}`;
 }
 
@@ -1308,6 +1396,56 @@ function renderMore(
 // MONTH
 //-----------------------------------------------------------------------------
 
+/** How strongly a calendar tints its days, in percent of its color: under a bar's 20. */
+const TINT_OPACITY = 13;
+
+/**
+ * A tinted range's part of a week: its wash behind the days, and its line at their foot.
+ *
+ * Laid over the week's grid rather than on its cells, and behind them: a weekend's shade, a pressed
+ * day's wash, today's tile and the focus ring all paint over it as they do over the card. For the
+ * eye alone, since the range's name and each day's list say it.
+ *
+ * @param tint - The range
+ * @param tints - The week's ranges, which share the foot
+ * @param config - The configuration its bars are drawn with
+ * @param language - Card language
+ * @param hass - Home Assistant instance
+ * @param firstColumn - The grid line its first day starts at, from 1
+ * @returns The wash
+ */
+function renderTint(
+  { event, placement, lane }: MonthTints.MonthTint,
+  tints: ReadonlyArray<MonthTints.MonthTint>,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+  firstColumn = 1,
+): TemplateResult {
+  const { entityAccentColor, entityAccentBackgroundColor } = Presentation.buildEventPresentation(
+    event,
+    { ...config, event_background_opacity: TINT_OPACITY },
+    language,
+    hass,
+  );
+  return html`<div
+    class=${classMap({
+      'month-tint': true,
+      'continues-before': placement.continuesBefore,
+      'continues-after': placement.continuesAfter,
+      'no-line': lane >= MonthTints.TINT_LINES,
+      'shares-foot': tints.some((each) => each.lane > 0),
+      second: lane === 1,
+    })}
+    style=${styleMap({
+      gridColumn: `${placement.columnIndex + firstColumn} / span ${placement.span}`,
+      backgroundColor: entityAccentBackgroundColor,
+      '--calendar-card-month-tint': entityAccentColor,
+    })}
+    aria-hidden="true"
+  ></div>`;
+}
+
 /**
  * One week row: its seven cells, its week number in the first cell's corner, then its bars,
  * lines and "+N", each placed on its line.
@@ -1352,7 +1490,14 @@ function renderWeek(
   const bars = barConfig(config);
   // Each day's weekend asked once, for its cell and for the tint its past lines' times sit on.
   const weekend = week.starts.map((start) => FormatUtils.isWeekendDate(start, hass));
-  const tinted = tintedDays(week.starts, weekend, config);
+  const tinted = tintedDays(week.starts, weekend, config).map(
+    (shaded, column) =>
+      shaded ||
+      week.tints.some(
+        ({ placement: { columnIndex, span } }) =>
+          column >= columnIndex && column < columnIndex + span,
+      ),
+  );
   const weekNumber = MonthDay.monthWeekNumber(week.starts[0], index, config);
   const visible = week.layout.placements.filter((placement) => placement.visible);
   // A day's to-dos, on the tracks its events leave free or yield to its first open timed to-do.
@@ -1400,6 +1545,7 @@ function renderWeek(
       const before = ids.indexOf(monthItemId(start, at + 1));
       ids.splice(before === -1 ? ids.length : before, 0, promoted);
     }
+    if (week.dateNames.has(column)) ids.unshift(monthItemId(start, 'tint'));
     for (const last of lastLines) {
       if (last.item?.placement.columnIndex === column) ids.push(monthItemId(start, lines - 1));
     }
@@ -1408,6 +1554,34 @@ function renderWeek(
     return ids;
   });
 
+  // A tinted range's name: the bar its event would be, without the fill its days have.
+  const unfilled = { ...bars, event_background_opacity: 0 };
+  const renderName = (
+    event: Types.CalendarEventData,
+    placement: MonthLayout.MonthItem['placement'],
+    line: number | 'tint',
+  ) => {
+    // On the last line it stands at the week's foot, on its own line there.
+    const toEnd = line === lines - 1;
+    return renderBanner(
+      event,
+      placement,
+      line === 'tint' ? 1 : line + 2,
+      unfilled,
+      language,
+      hass,
+      eventsTappable,
+      dayLabelIds[placement.columnIndex],
+      {
+        firstColumn: 1,
+        className: line === 'tint' ? 'month-tint-beside' : 'month-tint-name',
+        id: monthItemId(week.starts[placement.columnIndex], line),
+        tabIndex: '-1',
+        toEnd,
+        labelAtStart: true,
+      },
+    );
+  };
   const renderItem = (item: MonthLayout.MonthItem, line: number, span: number) => {
     const { columnIndex } = item.placement;
     const id = monthItemId(week.starts[columnIndex], line);
@@ -1503,7 +1677,13 @@ function renderWeek(
           ? nothing
           : html`<div class="month-week-number" aria-hidden="true">${weekNumber}</div>`
       }
-      ${visible.map(({ item, line, lines: span }) => renderItem(item, line, span))}
+      ${week.tints.map((tint) => renderTint(tint, week.tints, bars, language, hass))}
+      ${visible.map((placement) =>
+        week.names.has(placement)
+          ? renderName(placement.item.event, placement.item.placement, placement.line)
+          : renderItem(placement.item, placement.line, placement.lines),
+      )}
+      ${[...week.dateNames].map(([column, event]) => renderName(event, nameAt(column, 1), 'tint'))}
       ${[
         ...week.layout.days.map((_, column) => {
           if (short) {
@@ -1804,6 +1984,7 @@ export function renderMonthGroupedEvents(
     monthLinesOf(config, options.scaleLines),
     page.rows,
     monthLinesAt(options.scaleLines),
+    config,
   );
   const cells = cellConfig(config);
   const selectedKey = options.selectedDay ? Dates.getLocalDateKey(options.selectedDay) : undefined;
@@ -1816,6 +1997,7 @@ export function renderMonthGroupedEvents(
       class="month-container"
       role="grid"
       ?data-opens=${options.press !== undefined}
+      ?data-tints=${MonthTints.tintsDays(config)}
       lang=${language}
       aria-label=${page.name}
       style=${styleMap({ ...monthTintProperties(config), ...cellStyle(config), ...page.style })}
@@ -1925,11 +2107,14 @@ function renderMarks(
   marks?: ReadonlyArray<TodoNarrowMark>,
   hass?: Types.Hass | null,
 ): TemplateResult {
-  const colors = marks
-    ? marks
+  // What tints its days is their wash and line, and no segment.
+  const drawn = marks?.filter((mark) => 'color' in mark || !MonthTints.isTint(events[mark.event]));
+  const colors = drawn
+    ? drawn
         .slice(0, Constants.UI.MONTH_NARROW_MARKS)
         .map((mark) => ('color' in mark ? mark.color : markColor(events[mark.event], config, hass)))
     : events
+        .filter((event) => !MonthTints.isTint(event))
         .slice(0, Constants.UI.MONTH_NARROW_MARKS)
         .map((event) => markColor(event, config, hass));
   return html`<span class="month-narrow-marks" aria-hidden="true"
@@ -2115,6 +2300,7 @@ function renderNarrowMonth(
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
   const beside = narrow.beside;
+  const tinting = MonthTints.tintsDays(config);
   const hint = narrow.tapLists
     ? TextDirection.inLanguageDirection(
         Localize.getTranslations(language).tapDate,
@@ -2181,6 +2367,16 @@ function renderNarrowMonth(
           emptyDays,
         );
       })}
+      ${
+        tinting
+          ? MonthTints.narrowTints(
+              starts.map((_, column) => narrow.dayLists[row * 7 + column] ?? []),
+              starts,
+            ).map((tint, _, tints) =>
+              renderTint(tint, tints, config, language, hass, weekNumbers ? 2 : 1),
+            )
+          : nothing
+      }
     </div>`;
   });
 
@@ -2194,6 +2390,7 @@ function renderNarrowMonth(
         'with-week-numbers': weekNumbers,
       })}
       role="grid"
+      ?data-tints=${tinting}
       lang=${language}
       aria-label=${page.name}
       aria-description=${hint ?? nothing}

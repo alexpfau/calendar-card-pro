@@ -319,6 +319,94 @@ export const monthStyles: CSSResult = css`
     border-inline-start: none;
   }
 
+  /* ----- A calendar's tinted days (day_tint) -----
+
+     Each week holds a wash per range, behind its days, with a line at their foot. Behind them by
+     z-index -1 in a week that is a stacking context of its own, so the weekend's shade, a pressed
+     day's wash, the date and the focus ring all paint over it. Absolute, so the grid gives it its days'
+     box and no cell moves for it. The line is a border, which forced colors keep where they take the
+     wash: its calendar's color mixed toward the theme's text, 3:1 or more on the wash and on the
+     card. */
+  .month-container[data-tints] .month-week {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .month-tint {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    grid-row: 1 / -1;
+    pointer-events: none;
+    --calendar-card-month-tint-line: color-mix(
+      in srgb,
+      var(--calendar-card-month-tint) 50%,
+      var(--primary-text-color)
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .month-tint {
+      --calendar-card-month-tint-line: var(--primary-text-color);
+    }
+  }
+
+  /* It stops short of the days' rules where its range begins or ends, and runs to the week's edge
+     where that goes on. */
+  .month-tint::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 3px;
+    border-block-end: 3px solid var(--calendar-card-month-tint-line);
+  }
+
+  .month-tint.continues-before::after {
+    inset-inline-start: 0;
+  }
+
+  .month-tint.continues-after::after {
+    inset-inline-end: 0;
+  }
+
+  /* Two ranges on one day stand one over the other, in the room of one. */
+  .month-tint.shares-foot::after,
+  .month-narrow .month-tint::after {
+    border-block-end-width: 2px;
+  }
+
+  .month-tint.second::after {
+    inset-block-end: 3px;
+  }
+
+  .month-tint.no-line::after {
+    content: none;
+  }
+
+  /* The line's room at a week's foot, taken from its lines on every page alike: the capacity and
+     the floors are measured from the date line, so it stands with that (.month-probe). */
+  .month-container[data-tints] > .month-probe[data-probe='date'] {
+    padding-block-end: 8px;
+  }
+
+  /* A range's name is its event's bar without the fill, a line high like any other. */
+  .month-tint-name,
+  .month-tint-beside {
+    margin: 0.75px 3px;
+    padding-block: 0.25px;
+    line-height: 1.2;
+  }
+
+  .month-tint-name.at-foot {
+    margin-block-end: 5px;
+  }
+
+  /* Beside a date, up to its number or today's tile, 1.5em either way. */
+  .month-tint-beside {
+    align-self: center;
+    margin-inline-end: calc(1.5 * var(--calendar-card-font-size-day) + 14px);
+  }
+
   /* The date at the top inline end of its day, on the row's first line. The 1st of a month
      carries its month, whose literal spaces and dots are kept: the parts are flex items, which
      would otherwise lose a space standing on its own. A press goes through it to the day beneath.

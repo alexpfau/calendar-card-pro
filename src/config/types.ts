@@ -1359,6 +1359,11 @@ export interface EntityConfig {
    */
   year_pattern?: string;
   split_multiday_events?: boolean;
+  /**
+   * Whether this calendar's all-day events shade the days they cover in Month instead of taking a
+   * line there, each with a line at the weeks' foot and its name.
+   */
+  day_tint?: boolean;
   /** This calendar's `multiday_banners`, over the card's. Grid view only. */
   multiday_banners?: boolean;
   event_type?: EventType;
