@@ -229,6 +229,25 @@ export class YearController {
   }
 
   /**
+   * A day opens over the year.
+   *
+   * @param from - What was pressed in it
+   */
+  yearOpensDay(from: HTMLElement): void {
+    this._view?.opensDay(from);
+  }
+
+  /**
+   * What takes focus as the card comes back to the year from a day.
+   *
+   * @param day - The day
+   * @returns The control, or undefined where the year has none of its own for it
+   */
+  yearControlFor(day: Date): HTMLElement | undefined {
+    return this._view?.controlFor(day);
+  }
+
+  /**
    * Shows the next year or the one before.
    *
    * @param direction - `-1` for back, `1` for forward

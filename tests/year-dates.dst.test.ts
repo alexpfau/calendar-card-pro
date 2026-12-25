@@ -32,10 +32,10 @@ const day = (summary: string, from: string, days = 1, entity = 'calendar.family'
 
 const list = (
   events: CalendarEventData[],
-  { now = '2026-12-25', hour = 14, start = 'current' as unknown, turned = 0 } = {},
+  { now = '2026-12-25', hour = 14, start = 'current' as unknown, turned = 0, once = false } = {},
   entities: Array<string | Partial<EntityConfig>> = ['calendar.family', 'calendar.office'],
 ) => {
-  const config = { ...DEFAULT_CONFIG, entities } as Config;
+  const config = { ...DEFAULT_CONFIG, entities, filter_duplicates: once } as Config;
   const at = local(now, hour);
   const months = yearMonths(start, at, turned);
   const plan = planYear(months, processEvents(events, config), { config, language: 'en' });
@@ -102,6 +102,39 @@ describe('a year as a list', () => {
         { entity: 'calendar.family', days_of_week: 'weekdays' },
       ]),
     ).toEqual(['2027-02: 1 Course 2027-02-01+26']);
+  });
+
+  it('is on the days its calendar draws it on, and opens the next of those', () => {
+    const weekdays = [{ entity: 'calendar.family', days_of_week: 'weekdays' as const }];
+    const on = (now: string, course = day('Course', '2026-12-24', 7)) => {
+      const { months, earlier } = list([course], { now }, weekdays);
+      const [{ today, opens, over }] = months[0].rows;
+      return { today, opens, over, earlier };
+    };
+    // Thursday to Wednesday, read on the Friday, the Saturday, the Sunday and the day after.
+    expect(on('2026-12-25')).toEqual({ today: true, opens: 25, over: false, earlier: 0 });
+    expect(on('2026-12-26')).toEqual({ today: false, opens: 28, over: false, earlier: 0 });
+    expect(on('2026-12-31')).toEqual({ today: false, opens: 24, over: true, earlier: 1 });
+    // Thursday to Sunday has no day left on its Saturday.
+    const short = day('Course', '2026-12-24', 4);
+    expect(on('2026-12-26', short)).toEqual({ today: false, opens: 24, over: true, earlier: 1 });
+  });
+
+  it('is one row where the calendars that share it change from day to day', () => {
+    const joint = (entity: string) => day('Joint', '2026-12-24', 12, entity);
+    const events = [joint('calendar.family'), joint('calendar.office')];
+    const shared = (first: Partial<EntityConfig>, second: Partial<EntityConfig>) =>
+      list(events, { now: '2026-12-26', once: true }, [
+        { entity: 'calendar.family', ...first },
+        { entity: 'calendar.office', ...second },
+      ]).months.map(({ rows }) =>
+        rows.map(({ event, today, key }) => [event._mergedFrom?.length, today, key]),
+      );
+    const weekdays = { days_of_week: 'weekdays' } as const;
+    for (const months of [shared(weekdays, {}), shared({}, weekdays), shared({}, {})]) {
+      // The 26th is a Saturday, and the 1st a Friday: one row a month, as one event in both.
+      expect(months).toEqual([[[2, true, months[0][0][2]]], [[2, false, months[0][0][2]]]]);
+    }
   });
 
   it('keeps two copies of an event that two entries draw', () => {

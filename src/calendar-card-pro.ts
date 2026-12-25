@@ -1227,7 +1227,11 @@ class CalendarCardPro extends LitElement {
       if (hidden()) close();
     };
     this._openEvents.add(check);
-    return () => this._openEvents.delete(check);
+    return () => {
+      this._openEvents.delete(check);
+      // Its row may have gone meanwhile, and focus with it: a year gives it to the next one.
+      if (this._yearDrawn) this.requestUpdate();
+    };
   }
 
   /**
@@ -2212,6 +2216,8 @@ class CalendarCardPro extends LitElement {
       showEveryCalendar: () => this._calendarFilter.setAllCalendars(true),
       eventsTappable: () => this._eventsActivatable,
       yearToDay: (day) => this._year.yearToDay(day),
+      yearOpensDay: (from) => this._year.yearOpensDay(from),
+      yearControlFor: (day) => this._year.yearControlFor(day),
       yearDrawsDates: () => this._year.yearDrawsDates,
       yearNarrow: () => this._year.yearNarrow,
       // A height from a dashboard's slot or the author, or one written for the events area.

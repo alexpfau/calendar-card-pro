@@ -148,6 +148,7 @@ export class YearView {
     () => {
       this._plan.forget();
       this._placed.forget();
+      this._dates.forget();
     },
   );
   private readonly _dates: YearDates;
@@ -216,6 +217,25 @@ export class YearView {
     const by = Math.floor(apart / 12) - this._turned;
     this._go(this._turned + by, day);
     return by;
+  }
+
+  /**
+   * A day is about to open from the year.
+   *
+   * @param from - What was pressed
+   */
+  opensDay(from: HTMLElement): void {
+    this._dates.opens(from);
+  }
+
+  /**
+   * What takes focus on the way back from a day.
+   *
+   * @param day - The day
+   * @returns The control, or undefined where the year has none of its own for it
+   */
+  controlFor(day: Date): HTMLElement | undefined {
+    return this._asDates ? this._dates.buttonFor(day) : undefined;
   }
 
   private _go(turned: number, day?: Date): void {
@@ -388,7 +408,16 @@ export class YearView {
       const failed = this.failed.length > 0;
       const config = this._config;
       return html`<div class=${this._host.dark() ? 'year dark' : 'year'}>
-        ${this._dates.draw({ months, events, config, name, loading, failed, says: said })}
+        ${this._dates.draw({
+          months,
+          events,
+          config,
+          name,
+          loading: loading || !asked,
+          failed,
+          says: said,
+          empty: says(failed ? words.noEventsLoaded : words.yearEmpty),
+        })}
       </div>`;
     }
     const { plan, rows, repeats } = this._planned(months, events);

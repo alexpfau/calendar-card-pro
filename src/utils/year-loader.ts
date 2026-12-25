@@ -15,7 +15,6 @@ import {
   getCalendarDayDiff,
   getLocalDateKey,
   reachesFullDay,
-  startOfDay,
 } from './dates';
 import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
@@ -106,7 +105,6 @@ const cardKit = () => ({
   renderRowLock,
   repeatedCountdowns,
   resolveAvatar,
-  startOfDay,
   todayWord,
   verticalScrollerOf,
   FADE,

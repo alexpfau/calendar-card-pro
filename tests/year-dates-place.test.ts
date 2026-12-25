@@ -5,7 +5,7 @@
  */
 
 import { render } from 'lit';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type { CalendarEventData, Config } from '../src/config/types';
@@ -32,16 +32,21 @@ function event(year: number, month: number, day: number): CalendarEventData {
 
 let area: HTMLElement;
 let dates: YearDates;
+let rowHeight: number;
 
+/** The same events again are the same objects, as a card that is only drawn again has them. */
+let known = new WeakMap<object, CalendarEventData[]>();
 const draw = (events: ReadonlyArray<CalendarEventData>, turned = 0) => {
+  if (!known.has(events)) known.set(events, processEvents([...events], config));
   render(
     dates.draw({
       months: yearMonths('current', NOW, turned),
-      events: processEvents([...events], config),
+      events: known.get(events)!,
       config,
       name: 'A year',
       loading: false,
       failed: false,
+      empty: 'Nothing',
     }),
     area,
   );
@@ -63,6 +68,8 @@ const scroll = async (top: number) => {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
+  rowHeight = 40;
+  known = new WeakMap();
   const root = document.createElement('div').attachShadow({ mode: 'open' });
   document.body.append(root.host);
   area = document.createElement('div');
@@ -78,7 +85,7 @@ beforeEach(() => {
     requestUpdate: () => undefined,
   });
   const boxes = () => [...area.querySelectorAll('.year-earlier, .year-dates-name, .year-item')];
-  const heightOf = (box: Element) => (box.classList.contains('year-dates-name') ? 30 : 40);
+  const heightOf = (box: Element) => (box.classList.contains('year-dates-name') ? 30 : rowHeight);
   const heights = (all: Element[]) => all.reduce((sum, box) => sum + heightOf(box), 0);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
     this: HTMLElement,
@@ -171,4 +178,78 @@ it('keeps the row in its place on the screen as the list grows past the card and
   expect([area.scrollTop, at()]).toEqual([0, 100]);
   draw([event(2027, 1, 10), event(2027, 1, 20), event(2027, 1, 28), event(2027, 2, 10)]);
   expect([area.scrollTop, at()]).toEqual([80, 100]);
+});
+
+it('keeps the row in its place as rows wrap anew at another width', async () => {
+  let width = 1000;
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => width);
+  draw(EVENTS);
+  await scroll(500);
+  const [title, top] = read();
+  // Every row wraps to two lines, which the list hears of only as it is drawn again.
+  rowHeight = 80;
+  width = 320;
+  await scroll(500);
+  draw(EVENTS);
+  expect(read()).toEqual([title, top]);
+  // And back, as events come in.
+  rowHeight = 40;
+  width = 1000;
+  draw([...EVENTS]);
+  expect(read()).toEqual([title, top]);
+});
+
+it('keeps its place while the year is loaded anew', async () => {
+  draw(EVENTS);
+  await scroll(500);
+  const before = read();
+  dates.forget();
+  draw([]);
+  area.scrollTop = 0;
+  draw(EVENTS);
+  expect(read()).toEqual(before);
+});
+
+describe('focus', () => {
+  const control = (title: string, selector = '.event-button') =>
+    [...area.querySelectorAll('.year-item')]
+      .find((row) => row.querySelector('.year-item-title')!.textContent === title)
+      ?.querySelector<HTMLElement>(selector);
+  const active = () => (area.getRootNode() as ShadowRoot).activeElement;
+  const without = (title: string) => EVENTS.filter(({ summary }) => summary !== title);
+
+  it('goes to the same control of the next row where its own is gone', () => {
+    draw(EVENTS);
+    control('2027-02-10', '.year-item-day')!.focus();
+    draw(without('2027-02-10'));
+    expect(active()).toBe(control('2027-02-20', '.year-item-day'));
+    draw(without('2027-02-20'));
+    expect(active()).toBe(control('2027-03-10', '.year-item-day'));
+  });
+
+  it('goes to what unfolds a row that midnight folded away', () => {
+    draw([event(2026, 12, 25), ...EVENTS]);
+    control('2026-12-25')!.focus();
+    vi.setSystemTime(new Date(2026, 11, 26, 0, 1));
+    draw([event(2026, 12, 25), ...EVENTS]);
+    expect(active()).toBe(area.querySelector('.year-earlier'));
+  });
+
+  it('is never taken from anything else', async () => {
+    const other = document.createElement('button');
+    document.body.append(other);
+    draw(EVENTS);
+    control('2027-02-10')!.focus();
+    other.focus();
+    draw(without('2027-02-10'));
+    expect(document.activeElement).toBe(other);
+    await vi.advanceTimersByTimeAsync(0);
+    // Nor given to a row once nothing has it, by a press on the page.
+    draw(EVENTS);
+    control('2027-02-10')!.focus();
+    control('2027-02-10')!.blur();
+    await vi.advanceTimersByTimeAsync(0);
+    draw(without('2027-02-10'));
+    expect(active()).toBeNull();
+  });
 });
