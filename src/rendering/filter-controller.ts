@@ -51,6 +51,7 @@ export interface FilterHost {
   configFingerprint(): string | null;
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
+  dayIsOpen(): boolean;
   layoutView(): Types.EffectiveView;
   element(): HTMLElement;
 
@@ -60,6 +61,8 @@ export interface FilterHost {
   hass(): Types.Hass | undefined;
   isBeingEdited(): boolean;
   isConnected(): boolean;
+  /** What the mode button beside the chips says, or '' where there is none. */
+  modeWord(): string;
   overlayFrame(): Overlay.OverlayFrame | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
@@ -247,6 +250,13 @@ export class FilterController {
       this._announceHiddenCalendars(start, this._hiddenMatchesStorage);
     }
     if (leftOnly) this._host.searchSession()?.visibilityChanged();
+  }
+
+  /** Whether the filter's menu is open, where someone may still be choosing whom to show. */
+  get menuOpen(): boolean {
+    // Asked while a configuration is set as well, before the card has drawn anything.
+    const root = this._host.renderRoot() as HTMLElement | DocumentFragment | undefined;
+    return root?.querySelector('dialog.legend-menu[open]') != null;
   }
 
   /** Drops the pass waiting for the next frame, for a card leaving the page. */
@@ -998,6 +1008,10 @@ export class FilterController {
       hideAllLabel: translations.hideAll,
       ...(this.wantsOnly && { only: this._legendOnly(translations, chips.length) }),
       onToggle: (id) => this.toggleCalendar(id),
+      // Grid counts its days anew by who is left (`_syncGridLanes`).
+      onClosed: () => {
+        if (this._host.isConnected()) this._host.requestUpdate();
+      },
       onSetMany: (many, shown) => this.showCalendars(many, shown),
       onDisclose: (id, open) => {
         this._legendOpened = new Map([...this._legendOpened, [id, open]]);
@@ -1186,14 +1200,16 @@ export class FilterController {
       // The month beside the chips, which keeps the room of its widest name, follows all of
       // these, as the chips' own width follows the language and the fonts.
       this._host.effectiveLanguage(),
-      // The heading row's inline padding follows the view, the one behind an opened day's too, so
-      // opening a day never folds them.
-      this._host.layoutView(),
+      // The heading row's inline padding follows the view. An opened day's own name stands beside
+      // them, so a fold it causes ends with it.
+      this._host.dayIsOpen() ? 'day' : this._host.layoutView(),
       String(this._host.toolbarFontGeneration()),
       this._host.wantsNavigation() ? 'navigation' : '',
       String(this._host.config().title_font_size ?? ''),
       // The chips and the arrows beside them are larger under `large`.
       Config.resolveToolbar(this._host.config()).size,
+      // The mode button beside them, as wide as what it says.
+      this._host.modeWord(),
       ...calendars.map(
         (calendar) =>
           `${calendar.id}\u0001${calendar.name}${'sources' in calendar ? `\u0001${calendar.sources}` : ''}`,
@@ -1582,8 +1598,8 @@ export class FilterController {
 
   /**
    * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
-   * less every month in full, which the month keeps the room of while the chips show, and the
-   * arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
+   * less every month in full, which the month keeps the room of while the chips show, the mode
+   * button, drawn in full beside them, and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
    * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
    * the chips' box, which never shrinks below nothing: a month and arrows that already overflow
    * the row would otherwise read as no room at all, and say nothing about how much wider the card
@@ -1594,7 +1610,9 @@ export class FilterController {
    */
   private _legendChipsRoom(lane: HTMLElement): number | null {
     const row = lane.parentElement;
-    const probe = row?.querySelector<HTMLElement>('.toolbar-month-probe');
+    const probes = row?.querySelectorAll<HTMLElement>('.toolbar-month-probe') ?? [];
+    // An opened day's name takes its short form before they fold.
+    const probe = probes[this._host.dayIsOpen() ? probes.length - 1 : 0];
     if (!row || !probe) return null;
     const rowWidth = row.getBoundingClientRect().width;
     const month = probe.getBoundingClientRect().width;
@@ -1602,6 +1620,7 @@ export class FilterController {
 
     const rowStyle = getComputedStyle(row);
     const laneStyle = getComputedStyle(lane);
+    const modes = row.querySelector<HTMLElement>('.mode-button');
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
@@ -1612,6 +1631,7 @@ export class FilterController {
       computedPx(rowStyle.paddingRight) -
       (month + monthMargin) -
       (navigation?.getBoundingClientRect().width ?? 0) -
+      (modes ? modes.getBoundingClientRect().width + (navigation ? 8 : 0) : 0) -
       2 * computedPx(rowStyle.columnGap) -
       computedPx(laneStyle.paddingLeft) -
       computedPx(laneStyle.paddingRight) -

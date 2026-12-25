@@ -285,7 +285,7 @@ describe('a list that belongs to a calendar, in the filter', () => {
     // A list named as its person reads To-dos; another keeps its name.
     expect(split(card)).toEqual([
       ['Calendar', P_ANNA, true],
-      ['To-dos', CHORES, true],
+      ['To-do', CHORES, true],
       ['Homework', HOMEWORK, true],
     ]);
     // Their to-dos alone, hidden: the person is partly shown, the ring stays while Homework shows.
@@ -293,7 +293,7 @@ describe('a list that belongs to a calendar, in the filter', () => {
     expect(head(card, P_ANNA).indeterminate).toBe(true);
     expect(split(card)).toEqual([
       ['Calendar', P_ANNA, true],
-      ['To-dos', CHORES, false],
+      ['To-do', CHORES, false],
       ['Homework', HOMEWORK, true],
     ]);
     await press(card, $(card, `.legend-menu-split [data-calendar="${HOMEWORK}"] input`)!);
@@ -538,7 +538,7 @@ describe('a profile split into its calendars and lists, in the filter’s menu (
       ['Anna', 'A'],
       ['Calendar', 'calendar'],
       ['Ben', 'calendar'],
-      ['To-dos', 'list'],
+      ['To-do', 'list'],
       ['Leo', 'L'],
       // On its own after the profiles, with its own mark.
       ['Not assigned', undefined],
@@ -702,7 +702,7 @@ describe('calendars and lists named alike in a profile’s split (backlog item 8
     expect(split(card).map(([label]) => label)).toEqual([
       'Calendar',
       'Leo',
-      'To-dos',
+      'To-do',
       'Homework',
       'calendar.ben_home',
       'calendar.ben_work',

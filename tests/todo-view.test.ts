@@ -1187,7 +1187,7 @@ describe('the To-dos view', () => {
     expect(start()).toEqual(calendar);
 
     // Back on the calendar, the chips again, beside the same button.
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     expect($$(card, '.toolbar-heading .legend-chip').length).toBeGreaterThan(0);
     expect(start()).toEqual(calendar);
   });
@@ -1598,7 +1598,7 @@ describe('the To-dos view', () => {
         },
       }),
     });
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     expect($(card, '.todo-view')).toBeNull();
     expect(writes.filter(([name]) => name === 'height')).toEqual([['height', null]]);
   });
@@ -1876,7 +1876,7 @@ describe('the ways in', () => {
       await settle([card]);
       expect($<HTMLDialogElement>(card, '.layout-menu')!.open).toBe(false);
     };
-    expect($(card, pill)?.dataset.view).toBe('list');
+    expect($(card, pill)?.dataset.view).toBe('agenda');
     await swipe(pill, -65);
     expect($(card, pill)?.dataset.view).toBe('month');
     await swipe(pill, -65);
@@ -1887,7 +1887,7 @@ describe('the ways in', () => {
 
     await swipe(pill, 65);
     await press(card, todos);
-    expect($(card, pill)?.dataset.view).toBe('list');
+    expect($(card, pill)?.dataset.view).toBe('agenda');
     await swipe(todos, 65);
     expect($(card, '.todo-view-surface')).toBeNull();
     expect($(card, pill)?.dataset.view).toBe('month'); // The prior offered entry, not the pill.
@@ -2122,7 +2122,7 @@ describe('an overlay drawn without a toolbar', () => {
       'toolbar-button close-button',
     ]);
     // Back on the calendar, the overlay's own layout, Grid by default: Close stays last.
-    await press(inner, '.todo-title-end [data-view="grid"]');
+    await press(inner, '.todo-title-end [data-view="time_grid"]');
     expect($$(inner, '.todo-title-end > *').map((each) => each.className)).toEqual([
       'view-switcher',
       'toolbar-button close-button',
@@ -4060,7 +4060,7 @@ describe('All on a card with room (backlog item 545)', () => {
     await press(card, '[data-view="todos"]');
     await measure(card);
     expect(drawn(card)).toEqual([9, 10]);
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     expect($(card, '.todo-view')).toBeNull();
     await press(card, '[data-view="todos"]');
     expect($(card, 'ha-card')).toBe(haCard);

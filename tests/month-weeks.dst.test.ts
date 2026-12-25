@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { layOutMonthList } from './helpers/month-geometry';
+import { pickView } from './helpers/pick-view';
 import { memoryStorage } from './memory-storage';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -146,6 +147,9 @@ async function settle(card: CardUnderTest): Promise<void> {
   }
 }
 
+const weeksAlone = (month: { start?: string }) =>
+  month.start === 'week' ? { ...month, modes: ['weeks'] } : month;
+
 async function mount(config: Record<string, unknown>, width?: number): Promise<CardUnderTest> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({
@@ -153,8 +157,10 @@ async function mount(config: Record<string, unknown>, width?: number): Promise<C
     entities: [ANNA],
     first_day_of_week: 'monday',
     toolbar: NAVIGATION,
-    month: FOUR_WEEKS,
     ...config,
+    // Full Month, which the mode menu offers beside Weeks, loads whole months: these cases ask what
+    // Weeks alone loads.
+    month: weeksAlone((config.month as object | undefined) ?? FOUR_WEEKS),
   });
   card.hass = hass();
   document.body.appendChild(card);
@@ -210,16 +216,7 @@ async function pick(card: CardUnderTest, day: string): Promise<void> {
 }
 
 async function switchTo(card: CardUnderTest, view: 'list' | 'month'): Promise<void> {
-  // Whichever form the switcher draws: a card not measured draws it collapsed, a menu of views.
-  const segment = root(card).querySelector<HTMLButtonElement>(
-    `.view-switcher-segment[data-view="${view}"]`,
-  );
-  if (segment) {
-    segment.click();
-  } else {
-    root(card).querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
-    root(card).querySelector<HTMLButtonElement>(`.layout-menu-row[data-view="${view}"]`)!.click();
-  }
+  await pickView(card, view);
   await settle(card);
 }
 

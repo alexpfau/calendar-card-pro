@@ -96,7 +96,7 @@ day_tap_action:
 - **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list. An event and a "+N more" keep their own tap. A small arrow beside a date in Grid and over a narrow month's list says that it opens.
 - **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, and each has room, the day is in lanes.
 - **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time.
-- **The way back** stands over the heading, named for the layout you came from, such as **← Month**. Escape and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
+- **The way back** stands over the heading, named for the layout you came from, such as **← Month**, or **← 5 Days** from Grid. Escape and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
 
 The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout, a change to the card, or going to another page and back ends the day.
 
@@ -109,7 +109,7 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 - On a day, a tap on an hour does nothing by itself; with `add-event` it adds there. The [add button](#add-event-button) starts a new event on the day shown.
 - The day opens an hour before now for today, and just before the first timed event for any other day.
 - All-day events and to-dos take up to a third of the day's height, more or fewer rows than `allday_band_max_rows` says; a "+N more" counts the rest.
-- Lanes follow `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
+- Lanes follow the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s **Lanes** switch once a viewer used it, else `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
 - On a card without a toolbar, the way back stands over the day's date.
 - In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay whatever the card's `tap_action` does, a tap on an hour adds an event, and Escape closes the day first. Opened from an open day, the overlay shows that day.
 - Nothing opens while the card is being edited.
@@ -139,8 +139,10 @@ Without it a tap on a day [opens the day](#opening-a-day). It can also
 [run one of Home Assistant's own actions](#running-another-action-from-a-day), such as your
 own script, with the day you tapped filled in. With `none`, a tap on a day is a tap on the card and
 runs `tap_action`, or nothing where the card has none. The card's other own actions read as `none`. The
-visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
-and Home Assistant's actions. Like the add button, adding needs a calendar that
+visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Open Day, Open Day
+Panel, Add Event, Nothing and Home Assistant's actions. On a card whose Card Tap Action is set it
+reads **Same as Card Tap Action, Else Open Day** until you choose, since that tap then runs on a day
+too, wherever it does something. Like the add button, adding needs a calendar that
 [accepts new events](#what-each-integration-allows), and on a card with
 [to-do lists](/features/todos#adding-events-to-dos) a tap on a day can add a to-do too, or a to-do
 alone where no calendar takes new events.

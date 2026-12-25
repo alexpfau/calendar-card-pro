@@ -8,7 +8,7 @@
  * are built from them and must not change by a character.
  */
 
-import { mdiOrderBoolDescending } from '@mdi/js';
+import { mdiClipboardCheck } from '@mdi/js';
 
 import * as Types from '../config/types';
 
@@ -26,15 +26,15 @@ export type PictogramRect = readonly [
 export const VIEW_PICTOGRAM_VIEWBOX = '0 0 48 32';
 
 /**
- * To-dos: Material Design's order-bool-descending, a filled and an open circle beside three lines
- * (backlog item 717). Its ink spans 20 by 18 of the icon's 24 by 24, centered on (12, 12); the
- * frame is the layouts' 3 to 2 around it, 20 units tall, so at the switcher's 24 by 16 its ink is
- * 14.4px tall. That is a little taller than the layout pictograms' 13px, whose solid bars carry
- * more weight than its 2-unit strokes; at their height it read smaller than its neighbors.
+ * To-do: Material Design's checked clipboard, of the family Home Assistant uses for to-dos. A list
+ * of any kind would read as Agenda beside Agenda's. Its ink spans 18 by 20 of the icon's 24 by 24,
+ * centered on (12, 11); the frame is the layouts' 3 to 2 around it, 22 units tall, so at the
+ * switcher's 24 by 16 its ink is 14.5px tall, a little taller than the layouts' 13px, which are
+ * twice as wide.
  */
 export const TODOS_PICTOGRAM = {
-  viewBox: '-3 2 30 20',
-  path: mdiOrderBoolDescending,
+  viewBox: '-4.5 0 33 22',
+  path: mdiClipboardCheck,
 } as const;
 
 export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray<PictogramRect>>> =

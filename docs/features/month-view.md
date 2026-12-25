@@ -53,6 +53,10 @@ month:
   list stands [beside the month](#the-list-beside-the-month); on a narrower one it holds the day
   you choose, under the weeks, as every [narrow month](#the-narrow-month) does.
 
+Viewers go from one to another with the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date, which each
+device remembers.
+
 Full Month and Weeks need a [wide card](#the-narrow-month). On a narrower one, Full Month draws as
 the Day List, and Weeks as its weeks over the chosen day's list.
 

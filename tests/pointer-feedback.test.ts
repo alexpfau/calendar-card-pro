@@ -215,6 +215,8 @@ describe('the rewrite', () => {
       // An avatar whose picture failed to load, which shows its letters instead.
       'data-avatar-failed',
       // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
+      // How the mode button is drawn: its word, a shorter one or a pictogram.
+      'data-form',
       // What an item the last line of a short month's day ends with is drawn beside.
       'data-ends',
       'data-given',

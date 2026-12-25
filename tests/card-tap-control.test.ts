@@ -180,10 +180,10 @@ describe("the card's tap, while the card hosts controls", () => {
       card.remove();
     }
 
-    // Reset runs only while there is something to reset, so a fresh card offers no tap at all.
+    // Reset is offered for the mode menu, which the card's toolbar brings.
     expect(labels).toEqual({
       refresh: 'Aktualisieren',
-      reset: '(no control)',
+      reset: 'Zurücksetzen',
       back: 'Zurück',
       'add-event': 'Termin hinzufügen',
     });

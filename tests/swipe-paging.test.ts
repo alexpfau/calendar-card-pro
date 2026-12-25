@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { pickHeadingDay } from './helpers/heading-date-picker';
+import { pickView } from './helpers/pick-view';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
@@ -1314,12 +1315,8 @@ describe('the motion of a swipe', () => {
     column: { min_days_to_show: 7 },
   };
   /** Picks a layout from the switcher, or from its menu where the card is too narrow for it. */
-  const pick = async (card: CardUnderTest, view: string) => {
-    root(card)
-      .querySelector<HTMLButtonElement>(
-        `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
-      )!
-      .click();
+  const pick = async (card: CardUnderTest, view: Types.EffectiveView) => {
+    await pickView(card, view);
     await settle(card);
   };
 
@@ -1650,12 +1647,8 @@ describe('a crammed page turned any way (backlog item 725)', () => {
         column: cramp,
         toolbar: { ...NAVIGATION_ONLY, view_switcher: true },
       } as Partial<Types.Config>);
-      const pick = async (view: string) => {
-        root(card)
-          .querySelector<HTMLElement>(
-            `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
-          )!
-          .click();
+      const pick = async (view: Types.EffectiveView) => {
+        await pickView(card, view);
         await settle(card);
       };
 
@@ -1677,12 +1670,8 @@ describe('a crammed page turned any way (backlog item 725)', () => {
         lanes: true,
         toolbar: { ...NAVIGATION_ONLY, view_switcher: true },
       } as Partial<Types.Config>);
-      const pick = async (view: string) => {
-        root(card)
-          .querySelector<HTMLElement>(
-            `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
-          )!
-          .click();
+      const pick = async (view: Types.EffectiveView) => {
+        await pickView(card, view);
         await settle(card);
       };
 
@@ -1885,7 +1874,7 @@ describe('a crammed page turned any way (backlog item 725)', () => {
         Object.getPrototypeOf(card) as { updated(changed: Map<PropertyKey, unknown>): void },
         'updated',
       );
-      await measure(card, 320);
+      await measure(card, 240);
       expect(updated).toHaveBeenCalled();
       updated.mockRestore();
       expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);

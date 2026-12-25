@@ -31,8 +31,7 @@
  */
 
 import * as Constants from '../config/constants';
-import type * as Types from '../config/types';
-import { VIEWS } from '../config/views';
+import type { View } from '../config/v8/types';
 
 /** One control of the action row's start group. */
 export type StartControl =
@@ -127,23 +126,23 @@ export function switcherWidth(views: number): number {
  * it does not offer, its word (`UI.TOOLBAR_SWITCHER_WORD_WIDTH`) and the segment's padding on
  * both sides (`UI.TOOLBAR_SWITCHER_SEGMENT_PADDING`).
  *
- * @param views - The views the switcher offers
+ * @param views - The layouts the switcher offers
+ * @param todos - Whether it offers To-do as well
  * @returns The width in CSS pixels
  */
-export function switcherLabelWidth(
-  views: ReadonlyArray<Types.EffectiveView>,
-  todos = false,
-): number {
+export function switcherLabelWidth(views: ReadonlyArray<View>, todos = false): number {
   const {
     TOOLBAR_SWITCHER_LABEL_MIN_WIDTH: every,
     TOOLBAR_SWITCHER_WORD_WIDTH: words,
     TOOLBAR_SWITCHER_SEGMENT_PADDING: padding,
     TOOLBAR_SWITCHER_TODOS_WORD_WIDTH: todosWord,
   } = Constants.UI;
-  return VIEWS.filter((view) => !views.includes(view)).reduce(
-    (width, view) => width - 2 * padding - words[view],
-    every + (todos ? 2 * padding + todosWord : 0),
-  );
+  return Object.entries(words)
+    .filter(([view]) => !views.includes(view as View))
+    .reduce(
+      (width, [, word]) => width - 2 * padding - word,
+      every + (todos ? 2 * padding + todosWord : 0),
+    );
 }
 
 /**

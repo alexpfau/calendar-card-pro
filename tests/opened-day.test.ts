@@ -424,6 +424,48 @@ describe('paging an opened day', () => {
     expect(card.focusedDay()).toBe('Tuesday, March 31, 2026');
   });
 
+  it('puts the events area back where it was scrolled, and brings another day into it', async () => {
+    const card = await cardWithDays({ view: 'grid', ...OPENS });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const place = Element.prototype.getBoundingClientRect;
+    // A date the scroll has taken partly out of the area, above its top.
+    let top = 60;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === area) return new DOMRect(0, 100, 900, 400);
+      if (this.matches('.day-add-button')) return new DOMRect(0, top, 100, 40);
+      return place.call(this);
+    });
+    const at = () => card.root.querySelector<HTMLElement>('.content-container')!.scrollTop;
+    area.scrollTop = 53;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(53);
+
+    // Nor where a deeper scroll leaves the header over the screen until it is pinned again.
+    top = -130;
+    const brought = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: brought,
+    });
+    area.scrollTop = 190;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(190);
+    expect(brought).not.toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    top = 60;
+    area.scrollTop = 53;
+
+    await card.pressDate(19);
+    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await card.click('.day-way-back');
+    expect(at()).toBe(13);
+    vi.restoreAllMocks();
+  });
+
   it('holds back what is drawn while another day loads', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     await card.pressDate(19);
@@ -590,7 +632,7 @@ describe('what an opened day shows', () => {
   it('keeps its date row, with the way back over it, on a card without a heading', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false }, ...OPENS });
     await card.pressDate(19);
-    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('List');
+    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('Agenda');
     expect(card.root.querySelector('.grid-day-header .day')!.textContent!.trim()).toBe('19');
     expect(card.focused()).toMatch(/day-way-back/);
   });

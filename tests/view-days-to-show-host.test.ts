@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { pickView } from './helpers/pick-view';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -198,9 +199,7 @@ async function measure(card: CardUnderTest, width: number): Promise<void> {
 const root = (card: CardUnderTest): ShadowRoot => card.shadowRoot!;
 
 async function pick(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
-  root(card)
-    .querySelector<HTMLButtonElement>(`.view-switcher-segment[data-view="${view}"]`)!
-    .click();
+  await pickView(card, view);
   await settle(card);
 }
 
@@ -279,7 +278,8 @@ describe('days_to_show per view', () => {
     await pick(card, 'column');
     expect(card.effectiveView).toBe('column');
     expect(drawnDays(card)).toBe(5);
-    expect(range(card)).toBe(`Jun 15${TO}19`);
+    // A mode picked in the menu is said with the dates.
+    expect(range(card)).toBe(`Day Cards, Jun 15${TO}19`);
 
     await pick(card, 'list');
     expect(drawnDays(card)).toBe(14);

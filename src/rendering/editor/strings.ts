@@ -44,7 +44,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.full_size.aliases':
     'overlay, open full size, fullscreen, full screen, expand, enlarge, maximize, popup',
   'page.full_size.note':
-    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it and a tap on a day adds one, unless the card’s own taps run something else.',
+    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else.',
   // Month's Event Appearance page: where its marks say a setting acts, in the four names Month's
   // pages use for what it draws (Wide Month, Narrow Month, Day List, Day Panel).
   'page.month_rows.note':
@@ -2403,11 +2403,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Its sixth: back to the page before this one, as Home Assistant's own back arrow goes. Each
   // translation takes the word its language's back buttons carry.
   'card_action.option.back.label': 'Go Back',
-  // Home Assistant's action editor, as for an event: Add Event, the card action's label, then
-  // Home Assistant's own actions, which run with the tapped day filled in.
+  // Home Assistant's action editor, as for an event: the day's own two, Add Event, the card
+  // action's label, then Home Assistant's own actions, which run with the tapped day filled in.
+  // Open Day is the button at the Day Panel's end too (`openDay` in the card's strings).
+  // `card-tap` is the row's alone, never stored: with no line of its own a day takes the card's tap
+  // wherever that does something, and opens where it doesn't, as Toggle does nothing in Grid.
+  'card_action.option.card-tap.label': 'Same as Card Tap Action, Else Open Day',
+  'card_action.option.open-day.label': 'Open Day',
+  'card_action.option.day-panel.label': 'Open Day Panel',
   day_tap_action: 'Day Tap Action',
   'day_tap_action.helper':
-    'Add Event opens a new event when you tap an empty spot of a day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
+    'Open Day shows the tapped day by the hour, inside the card. Add Event opens a new event when you tap an empty spot of a day; its date still opens the day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
   // Home Assistant's action editor, as for the card's two. `details` is the one action only an
   // event takes, labeled as the dropdown's other card actions are; "Show Event Details" is the
   // wording the event's own two-choice dropdown carried before, in every language.

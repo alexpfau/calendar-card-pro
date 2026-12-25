@@ -871,16 +871,21 @@ export class MonthController {
     const config = this._host.config();
     const fills = this._host.holdsSectionsSlot();
     const asked = ViewConfig.monthMode(config);
-    const judged =
-      asked === 'full_month' && !this._form.narrow && (fills || this._host.inPanelView());
-    const besideOpen = !this._besideForm.narrow && (asked === 'day_list' || judged);
+    // Whatever mode is drawn, as the mode menu leaves out what the card is too low for.
+    const judged = !this._form.narrow && (fills || this._host.inPanelView());
+    const lowMonth = asked === 'full_month' && judged;
+    const besideOpen = !this._besideForm.narrow && (asked === 'day_list' || lowMonth);
     let fits = true;
     let beside = this._besideFits;
     if (judged || besideOpen) {
       const root = this._host.renderRoot();
       const card = root.querySelector<HTMLElement>('ha-card');
       const area = root.querySelector<HTMLElement>('.content-container');
-      const size = ViewConfig.resolveCardSize(config, 'month', judged ? 'wide' : 'narrow');
+      const size = ViewConfig.resolveCardSize(
+        config,
+        'month',
+        judged && asked !== 'day_list' ? 'wide' : 'narrow',
+      );
       const height = fills ? null : EventsRoom.roomHeight(size, asksForToolbar(config));
       const px = card && area ? this._room.read(card, area, height) : null;
       if (px === null) return;
