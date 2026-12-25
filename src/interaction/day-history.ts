@@ -98,7 +98,7 @@ function markOf(state: unknown): Mark | undefined {
 const isOurs = (id: string | undefined): boolean => id?.startsWith(BUILD) ?? false;
 
 /** Every day open on the page, and the browser's history. */
-class DayHistory {
+export class DayHistory {
   private readonly _entries = new Map<string, Entry>();
   private readonly _byDay = new WeakMap<HistoryDay, Entry>();
   private _count = 0;
