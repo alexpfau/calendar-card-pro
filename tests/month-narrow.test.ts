@@ -1466,12 +1466,14 @@ describe('the list fitted to its room', () => {
     expect(
       rule('.month-day-list:has(> .month-day-list-rows[data-scrolled-under])::before'),
     ).toEqual(['visibility: visible']);
-    // An add button's ring, drawn 2px inside its box, and its wash keep 4px off the day's name
-    // (backlog item 532), from room of its own: the content clips a box reaching past the weeks.
-    // The wash is a layer of its own, positioned and isolated behind the name, that stops 4px
+    // The name starts at the weeks' edge, a button's too. Only the keyboard's ring, drawn 2px inside
+    // its box, moves it in, to keep 4px off it (backlog item 532): the content clips a box reaching
+    // past the weeks. The wash is a layer of its own, positioned and isolated behind the name, that stops 4px
     // short of the first row instead of touching it, nothing moving for it (backlog item 854).
-    expect(rule('.month-day-list-header.day-add-button')).toEqual([
+    expect(rule('.month-day-list-header.day-add-button:focus-visible')).toEqual([
       'padding-inline: 6px',
+    ]);
+    expect(rule('.month-day-list-header.day-add-button')).toEqual([
       'position: relative',
       'isolation: isolate',
     ]);

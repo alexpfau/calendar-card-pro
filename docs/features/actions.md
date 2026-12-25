@@ -93,7 +93,7 @@ day_tap_action:
   action: none
 ```
 
-- **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list, or a tap on the day already selected, so a double tap on any day opens it too. An event and a "+N more" keep their own tap. A small arrow beside a date in Grid and over a narrow month's list says that it opens.
+- **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list, or a tap on the day already selected, so a double tap on any day opens it too. An event and a "+N more" keep their own tap.
 - **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, the day is in lanes wherever two have room; the others are a swipe away.
 - **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time. Over lanes that scroll, a swipe on the hours moves the lanes instead.
 - **The way back** stands over the heading, named for the layout you came from, such as **← Month**, or **← 5 Days** from Grid. Escape, the browser's or phone's Back and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
@@ -168,9 +168,8 @@ Wherever a day shows no event, in every layout:
 - **[Year view](/features/year-view#looking-closer):** a press on one of its small days lists the day, and
   the day's name at the top of that list adds. The list of dates has a button for each day instead.
 
-**The date itself opens the day.** With `add-event`, the date, or a wide month's number, stands in a
-thin outline: a tap on it [opens the day](#opening-a-day) inside the card, and a tap anywhere around
-it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
+**The date itself opens the day.** With `add-event`, a tap on the date, or on a wide month's number,
+[opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
 day.
 
 A tap on an event is never the day's: the tap is the event's unless its `event_tap_action` is
