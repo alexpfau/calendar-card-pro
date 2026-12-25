@@ -727,7 +727,8 @@ export function drawn<T extends object>(config: T): T {
   const out: Block = { ...from };
   for (const view of VIEWS) {
     const { key } = OLD_BLOCKS[view];
-    const read = viewBlock(lines, view);
+    // List's page is List's on a card whose Agenda draws its Summary in the same view, too.
+    const read = viewBlock(lines, view, view === 'list' ? OLD_BLOCKS.list.place : undefined);
     // Drawn as one day, a Grid still has the count its other mode shows.
     if (view === 'grid' && placeOf(lines, view).mode === 'day') {
       const days = nearest(lines, OLD_BLOCKS.grid.place, 'days_to_show');

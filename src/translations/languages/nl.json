@@ -28,6 +28,8 @@
   "moreEvents": "+{count} meer",
   "eventCount": "{count} afspraken",
   "eventCountOne": "{count} afspraak",
+  "dayEnded": "{count} afgelopen",
+  "itemCount": "{count} items",
   "endsToday": "eindigt vandaag",
   "endsTomorrow": "eindigt morgen",
   "dayOfEvent": "Dag {day} van {days}",

@@ -11,7 +11,7 @@ import type { Answer, Card } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
-import { toRuntime } from '../src/config/v8/runtime';
+import { placeOf, toRuntime } from '../src/config/v8/runtime';
 import { VIEW_BLOCKS, resolveEffectiveConfig, smallMonthConfig } from '../src/config/view';
 import { VIEWS } from '../src/config/views';
 import { fullSizeSummary } from '../src/rendering/editor/full-size';
@@ -99,10 +99,15 @@ describe('a change on one layout’s page', LONG, () => {
           view === 'grid' &&
           key === 'days_to_show' &&
           (migrate(card).time_grid as Raw | undefined)?.mode === 'day';
+        // And Agenda drawn as its Summary has List's lines for its other mode.
+        const summary =
+          view === 'list' && placeOf(migrate(card) as Raw, view).mode === 'summary'
+            ? before.card[view][key]
+            : undefined;
         expect([key, card, after.card[view]]).toEqual([
           key,
           card,
-          { ...before.card[view], [key]: oneDay ? 1 : value },
+          { ...before.card[view], [key]: oneDay ? 1 : (summary ?? value) },
         ]);
         for (const other of VIEWS.filter((each) => each !== view)) {
           expect([key, card, other, after.card[other]]).toEqual([
@@ -435,6 +440,15 @@ describe('the start and the switcher’s list', LONG, () => {
       'month',
       'time_grid',
     ]);
+  });
+
+  it('shows List’s lines on List’s page where the card draws Agenda’s Summary', () => {
+    const agenda = { mode: 'summary', lanes: true, summary: { event_gap: '2px' } };
+    const card = changed({ ...base, agenda }, 'list', 'event_gap', '13px');
+    expect(card.agenda).toEqual({ ...agenda, list: { event_gap: '13px' } });
+    const { list } = drawn(toWorking(card) as unknown as Types.Config);
+    // Nor what the Summary leaves out as List's own choice.
+    expect(list).toEqual({ event_gap: '13px', lanes: true });
   });
 
   it('leaves full size opening in and offering what it did', () => {

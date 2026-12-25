@@ -42,7 +42,7 @@ const Segmenter = (
     Segmenter?: new (locales?: string, options?: { granularity: 'grapheme' }) => GraphemeSegmenter;
   }
 ).Segmenter;
-const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
+export const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
 /**
  * Where a text's first `count` characters end, as a reader counts them.
@@ -84,7 +84,7 @@ let measure: CanvasRenderingContext2D | null | undefined;
  * @param element - The element whose font it is drawn in
  * @returns The width, in the element's own pixels, or undefined where nothing can measure it
  */
-function textWidth(text: string, element: Element | null): number | undefined {
+export function textWidth(text: string, element: Element | null): number | undefined {
   if (measure === undefined) {
     try {
       measure = document.createElement('canvas').getContext('2d');
