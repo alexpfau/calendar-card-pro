@@ -13,6 +13,7 @@ import {
   writeRaw,
   writeView,
 } from './helpers/device-choice';
+import { pickView } from './helpers/pick-view';
 import { resolveToolbar } from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { overlayConfig } from '../src/config/overlay';
@@ -1101,6 +1102,69 @@ describe('what a device keeps', () => {
     document.body.replaceChildren();
     expect(label(await mount(raw))).toBe('6 Days');
   });
+});
+
+/** What a card opens full size with: by its button, or on a day pressed. */
+function openedWith(card: CardUnderTest, day?: number): OverlayParams {
+  let params: OverlayParams | undefined;
+  const hear = (event: Event) => {
+    params = (event as CustomEvent<{ dialogParams: OverlayParams }>).detail.dialogParams;
+  };
+  card.addEventListener('show-dialog', hear);
+  (card as unknown as { _openOverlay(from: undefined, day?: number): void })._openOverlay(
+    undefined,
+    day,
+  );
+  card.removeEventListener('show-dialog', hear);
+  return params!;
+}
+const fullSizeOf = (card: CardUnderTest) => {
+  const params = openedWith(card);
+  return mount(params.config as Raw, { width: 1600, frame: { ...params, close: () => {} } });
+};
+
+it('opens full size in the layout, mode, number and lanes last chosen there, a reload later too', async () => {
+  const raw = config({ view: 'list', toolbar: { show: true, view_switcher: true } });
+  const drawn = (card: CardUnderTest) => [card.effectiveView, label(card)];
+  let card = await mount(raw);
+  let full = await fullSizeOf(card);
+  expect(drawn(full)).toEqual(['grid', '7 Days']);
+  await press(full, fewer);
+  await press(full, '.mode-switch');
+  await pickView(full, 'month');
+  await pick(full, 'weeks');
+  const kept = {
+    'full.count.days': 6,
+    'full.lanes': true,
+    'full.view': 'month',
+    'full.mode.month': 'weeks',
+  };
+  expect(stored(raw)).toEqual(kept);
+  document.body.replaceChildren();
+
+  // The page loaded anew, and the card as it was left.
+  card = await mount(raw);
+  expect(drawn(card)).toEqual(['list', 'List']);
+  full = await fullSizeOf(card);
+  expect(drawn(full)).toEqual(['month', '4 Weeks']);
+  await pickView(full, 'grid');
+  expect(label(full)).toBe('6 Days · Lanes');
+  expect(find(full, '.mode-switch')!.getAttribute('aria-checked')).toBe('true');
+});
+
+it('opens full size there over a day open on the card, and as set up on a day pressed', async () => {
+  const raw = config({ view: 'grid' });
+  writeRaw(choiceKey(raw), 'full.view', 'month');
+  const card = await mount(raw);
+  (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(NOW);
+  const over = openedWith(card);
+  expect([over.opened, over.choices?.read, over.day?.getDate()]).toEqual([
+    true,
+    true,
+    NOW.getDate(),
+  ]);
+  const pressed = openedWith(card, NOW.getTime());
+  expect([pressed.opened, pressed.choices?.read]).toEqual([undefined, false]);
 });
 
 it('goes from full size with full size’s own Reset, which leaves the card’s', async () => {

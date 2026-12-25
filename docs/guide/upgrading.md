@@ -60,6 +60,12 @@ overlay:
     action: add-event
 ```
 
+### Full Size Opens the Way You Left It
+
+[Full size](/features/actions#opening-the-card-full-size) opens again in the layout last picked there
+on that device, with its number of days and its lanes. Before, it always opened as `overlay` says. It
+still does on a day you press, and on a device where nobody picked anything.
+
 ### Every "+N" Opens the Day Panel
 
 The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as every "+N more" does.
@@ -145,6 +151,12 @@ time_grid:
 In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
+
+### A To-do You Can't Check Off Has a Lock
+
+A to-do of a list that takes no changes showed a thin circle that did nothing. It now has
+[a lock](/features/todos#what-each-list-can-do) in its place, in every layout, the sidebar and the
+To-dos view. Pressing it still opens the to-do's details.
 
 ### A Low Card Keeps Its To-do Sidebar Inside
 

@@ -510,6 +510,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.empty_or_today': 'Show Empty Days or Show Today When Empty is on',
   'gate.when.forecast_by_day': 'the forecast shows in the day header',
   'gate.when.forecast_by_event': 'the forecast shows beside events',
+  'gate.when.return_after': 'Return After is a whole number of minutes, at least 1',
   'gate.when.event_details': 'tapping or holding an event shows its details',
   'gate.when.no_event_actions': 'both event actions are set to Nothing',
   'gate.when.events_limit': 'Compact Mode limits the events',
@@ -2607,6 +2608,35 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'minute_step.option.10.label': '10 minutes',
   'minute_step.option.15.label': '15 minutes',
   'minute_step.option.30.label': '30 minutes',
+  // Return to Start: when a card nobody touches goes back to how it is set up. Which devices is
+  // never picked for anyone, so the line under it says that nothing happens until it is.
+  'heading.idle_return': 'Return to Start',
+  'idle_return.minutes': 'Return After',
+  'idle_return.minutes.aliases':
+    'idle, inactivity, timeout, wall tablet, shared screen, kiosk, start over, reset by itself',
+  'idle_return.minutes.helper':
+    'How long nobody touches the card before it goes back to how you set it up, in whole minutes. A reload starts it over too.',
+  'idle_return.to': 'What Returns',
+  'idle_return.to.helper':
+    'View is the layout, how it is drawn and the sidebar. Date is the days the card opens with. Filter is the calendars shown.',
+  'idle_return.to.option.view.label': 'View',
+  'idle_return.to.option.today.label': 'Date',
+  'idle_return.to.option.calendars.label': 'Filter',
+  'idle_return.to.kept': 'One Has to Return',
+  'idle_return.to.none': 'Nothing goes back until you check one.',
+  'idle_return.devices': 'On Which Devices',
+  'idle_return.devices.helper':
+    'A user means every device signed in as that user, a phone included. A second condition, such as screen size, narrows it.',
+  'idle_return.devices.option.all.label': 'Every Device',
+  'idle_return.devices.option.some.label': 'Only Some',
+  'idle_return.devices.unpicked': 'Nothing starts over until you pick one.',
+  'idle_return.devices.phones':
+    'With Every Device, phones that show this card go back to the start too.',
+  'idle_return.devices.no_condition': 'Nothing starts over until you add a condition.',
+  'idle_return.devices.no_limit':
+    'These conditions leave no device out, so every device goes back to the start, phones included.',
+  'idle_return.devices.mark':
+    'Home Assistant marks a condition that isn’t met on the device you are editing on. The wall may differ.',
   refresh_interval: 'Refresh Interval',
   'refresh_interval.helper': 'How long the card keeps its cached events before fetching again.',
   refresh_on_navigate: 'Refresh On Navigation',

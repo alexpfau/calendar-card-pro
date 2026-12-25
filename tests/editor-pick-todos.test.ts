@@ -348,6 +348,16 @@ async function* renders(at: Home): AsyncGenerator<{ name: string; card: Card }> 
   ]);
   yield { name: 'Grid’s days', card: grid };
   grid.remove();
+  // A list nobody can check off, whose circles are locks.
+  const readOnly = home();
+  const chores = readOnly.hass.states[CHORES];
+  readOnly.hass.states[CHORES] = {
+    ...chores,
+    attributes: { ...chores.attributes, supported_features: 0 },
+  };
+  const locks = await mount({ ...closed, view: 'list', days_to_show: 3 }, readOnly);
+  yield { name: 'List’s days, a list read only', card: locks };
+  locks.remove();
   const oneRow = await mount(
     { ...closed, view: 'grid', days_to_show: 3, time_grid: { allday_band_max_rows: 1 } },
     home(),
@@ -470,7 +480,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-grid-entry ⊃ svg.todo-entry-glyph',
         '.todo-grid-group ⊃ span.todo-grid-extra',
         '.todo-grid-group ⊃ span.todo-grid-title',
-        '.todo-grid-group ⊃ span.todo-line-ring',
+        '.todo-grid-group ⊃ span.todo-line-ring.group',
         '.todo-grid-mark ⊃ span',
         '.todo-grid-mark ⊃ svg.todo-entry-glyph',
         '.todo-grid-marker[data-key] ⊃ span.todo-grid-title',
@@ -515,6 +525,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-row[data-key] ⊃ span.todo-note-line',
         // Its notes (backlog item 720), the row's part as its title is.
         '.todo-row[data-key] ⊃ span.todo-notes',
+        '.todo-row[data-key] ⊃ span.todo-ring.thin.locked',
         '.todo-row[data-key] ⊃ span.todo-title',
         '.todo-row[data-key] ⊃ span.todo-visually-hidden',
         // A row's (i), which a pointer meets only on the row it opens (backlog item 502).

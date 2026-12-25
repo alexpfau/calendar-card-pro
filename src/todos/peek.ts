@@ -18,7 +18,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { deepActive, inClosedDialog } from './checkoff';
+import { deepActive, handOnRing, inClosedDialog, ringIn } from './checkoff';
 import type { TodoPeek } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { assigneesShown, drawsPeople, whoseRow } from './people';
@@ -232,7 +232,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
   const listOf = new Map<string, string>();
   let stopModality: (() => void) | undefined;
   /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
-  let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
+  let focused: { key: string; order: string[]; root: ShadowRoot; ring?: HTMLElement } | undefined;
   /**
    * The details open from its rows, until their session ends, once they have closed: focus can
    * leave them for the page while they are still open, as a confirm group gives way to a spinner
@@ -250,6 +250,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
         (each) => each.dataset.key!,
       ),
       root,
+      ring: ringIn(ev.target as HTMLElement),
     };
   };
   // Run once the rows are drawn: where the row focus was on has gone and taken focus with it, or
@@ -264,7 +265,8 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       key
         ? root.querySelector<HTMLElement>(`.todo-peek [data-key="${CSS.escape(key)}"] .todo-body`)
         : null;
-    if (drawn(was.key)) return;
+    const own = drawn(was.key);
+    if (own) return handOnRing(was, own.closest('[data-key]'), root.host);
     const active = deepActive();
     if (
       active &&

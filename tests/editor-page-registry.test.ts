@@ -710,6 +710,12 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   [
     'Taps & Refresh',
+    'Return to Start',
+    '',
+    ['actions:idle_return.minutes A', 'actions:idle_return.to A', 'actions:idle_return.devices E'],
+  ],
+  [
+    'Taps & Refresh',
     'Refresh',
     '',
     ['actions:refresh_interval A', 'actions:refresh_on_navigate A'],
@@ -891,8 +897,9 @@ describe('the page registry places every built field exactly once', () => {
     // Cards' rows (770).
     // Then a calendar's Shade Its Days, in Month and Year (backlog item 781).
     // Then a narrow card's start: its layout, mode and width (item 788).
-    expect(BUILT.size).toBe(324);
-    expect(PLACED).toHaveLength(324);
+    // Then Return to Start's three (backlog item 786).
+    expect(BUILT.size).toBe(327);
+    expect(PLACED).toHaveLength(327);
   });
 
   it('has no field built but unplaced', () => {

@@ -89,6 +89,7 @@
   "hideAll": "Skryť všetky",
   "filterScope": "Skrýva kalendáre vo všetkých rozloženiach na tomto zariadení.",
   "filterScopeLists": "Skrýva kalendáre a zoznamy úloh vo všetkých rozloženiach na tomto zariadení.",
+  "filterScopeFullSize": "Len v tomto okne. Zatvorením plnej veľkosti sa tieto voľby zahodia.",
   "calendarsHidden": "Filter skrýva všetky kalendáre.",
   "filterProfiles": "Profily",
   "filterSources": "{name}: kalendáre a zoznamy",

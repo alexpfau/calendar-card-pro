@@ -97,6 +97,7 @@
   "hideAll": "Paslēpt visus",
   "filterScope": "Paslēpj kalendārus visos izkārtojumos šajā ierīcē.",
   "filterScopeLists": "Paslēpj kalendārus un darāmo lietu sarakstus visos izkārtojumos šajā ierīcē.",
+  "filterScopeFullSize": "Tikai šajā logā. Aizverot pilno izmēru, šīs izvēles tiek atmestas.",
   "calendarsHidden": "Filtrs paslēpj visus kalendārus.",
   "filterProfiles": "Profili",
   "filterSources": "{name}: kalendāri un saraksti",

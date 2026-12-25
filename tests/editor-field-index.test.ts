@@ -152,8 +152,9 @@ describe('field ids', () => {
     // size. Then Month's scrolling and the modes
     // viewers can pick (775), and List's columns with its height in one (768). Then Now & Next and its
     // font size (785), the names of Grid's lanes (773) and Day Cards' rows (770). Then a calendar's
-    // Shade Its Days (781). Then a narrow card's start: its layout, mode and width (788).
-    expect(EVERY_FIELD.size).toBe(313);
+    // Shade Its Days (781). Then a narrow card's start: its layout, mode and width (788), and Return
+    // to Start's three (786).
+    expect(EVERY_FIELD.size).toBe(316);
   });
 
   it('do not depend on the editor language', () => {

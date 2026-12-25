@@ -89,6 +89,7 @@
   "hideAll": "Összes elrejtése",
   "filterScope": "Naptárakat rejt el minden elrendezésben, ezen az eszközön.",
   "filterScopeLists": "Naptárakat és teendőlistákat rejt el minden elrendezésben, ezen az eszközön.",
+  "filterScopeFullSize": "Csak ebben az ablakban. A teljes méret bezárásakor ezek a választások elvesznek.",
   "calendarsHidden": "A szűrő minden naptárat elrejt.",
   "filterProfiles": "Profilok",
   "filterSources": "{name}: naptárak és listák",

@@ -884,6 +884,7 @@ tap_action:
 
 - **Close it** with the red Close button at the end of its toolbar, Back, Escape, or a tap
   outside it where the dashboard shows around it. It keeps Close however its toolbar is set.
+  Escape closes one thing at a time: a menu or an event's details, then an opened day, then full size.
 - **Inside, it works as the card does.** Events open, the Day Panel, search and adding an event
   all work, each closing before the overlay does on Back. `back` closes the overlay, and
   `overlay` does nothing there.
@@ -904,8 +905,12 @@ tap_action:
   while events are still below, and a tap on it scrolls down.
 - **It is solid under any theme.** Where a theme makes its cards see-through, full size stands on
   the theme's page color, so the dashboard behind it does not show through.
-- **Nothing chosen in it is kept.** A layout picked or a calendar hidden there lasts until it
-  closes, and the card it opened from stays as it was.
+- **It remembers its own layout.** Each device opens it again in the layout last picked there, drawn
+  the way it was left, with its number of days and its lanes, also after a reload. A day you press
+  opens it as `overlay` sets it up instead. Its own
+  [reset button](/features/header-toolbar#resetting-the-card), or the card's, clears that.
+- **Nothing else chosen in it is kept.** A calendar hidden there, or the sidebar opened, lasts until
+  it closes, which its filter menu says. The card it opened from stays as it was.
 - **Its size** is the whole screen on a phone, below 600 pixels wide or 500 tall, and otherwise
   92% of the screen, up to 1600 pixels wide, and never under 720 pixels where the screen is that
   wide, so a card that showed the To-dos sidebar keeps it, and no narrower than the card it opened from

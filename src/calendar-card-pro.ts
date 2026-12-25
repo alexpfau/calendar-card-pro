@@ -10566,6 +10566,9 @@ class CalendarCardPro extends LitElement {
     const config = OverlayV8.composeFullSize(upgraded);
     const page = this._pages.pageRequested;
     const opened = dayTimestamp === undefined && this._day.dayIsOpen;
+    // A pressed day opens the way its author set full size up; a day already open is drawn over the
+    // layout last chosen there.
+    const pressedDay = dayTimestamp !== undefined;
     dayTimestamp ??= this._day.dayDrawn?.getTime();
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
     const card = this._choosing;
@@ -10593,7 +10596,7 @@ class CalendarCardPro extends LitElement {
       config,
       day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
       ...(headingDay && { headingDay }),
-      ...(card && { choices: { card, read: dayTimestamp === undefined } }),
+      ...(card && { choices: { card, read: !pressedDay } }),
       ...(opened && { opened: true }),
       hidden: [...this._calendarFilter.activeChipChoices],
       ...(this._calendarFilter.onlyActive !== null && { only: this._calendarFilter.onlyActive }),
@@ -10606,7 +10609,14 @@ class CalendarCardPro extends LitElement {
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
     };
     this._edits.refuseLiftingTouch();
-    this._showDialog(DialogNames.OVERLAY_TAG, params);
+    // A press that waited for the dialogs opens what the filter shows by then, as another tab may
+    // have changed it meanwhile.
+    this._showDialog(DialogNames.OVERLAY_TAG, params, undefined, () => ({
+      ...params,
+      hidden: [...this._calendarFilter.activeChipChoices],
+      only: this._calendarFilter.onlyActive ?? undefined,
+      ...(todos && { todos: this._overlayTodos(config) }),
+    }));
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
 

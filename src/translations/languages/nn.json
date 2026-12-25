@@ -89,6 +89,7 @@
   "hideAll": "Skjul alle",
   "filterScope": "Skjuler kalendrar i alle layoutar på denne eininga.",
   "filterScopeLists": "Skjuler kalendrar og gjeremålslister i alle layoutar på denne eininga.",
+  "filterScopeFullSize": "Berre i dette vindauget. Når full storleik blir lukka, blir desse vala forkasta.",
   "calendarsHidden": "Alle kalendrar er skjulte av filteret.",
   "filterProfiles": "Profilar",
   "filterSources": "{name}: kalendrar og lister",

@@ -1560,7 +1560,7 @@ export function itemSession(
                     : row.done
                       ? html`<span class="todo-check"
                           ><span
-                            class="todo-ring thin done"
+                            class="todo-ring thin done locked"
                             role="img"
                             aria-label=${doneWords}
                             style="--calendar-card-todo-ring:${list.ring}"

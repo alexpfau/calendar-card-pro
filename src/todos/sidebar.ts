@@ -24,7 +24,14 @@
 
 import type { TemplateResult } from 'lit';
 
-import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import {
+  type PressResult,
+  deepActive,
+  handOnRing,
+  inClosedDialog,
+  modality,
+  ringIn,
+} from './checkoff';
 import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
 import { TOUCH_SLOP } from './drag';
 import {
@@ -377,7 +384,7 @@ export function createSidebar(
   const observed = new Set<Element>();
   /** Cancels the reading asked for in the next frame, by the API that asked for it. */
   let cancelFrame: (() => void) | undefined;
-  let focusMemo: { key: string; block: string; order: string[] } | undefined;
+  let focusMemo: { key: string; block: string; order: string[]; ring?: HTMLElement } | undefined;
   /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
   let moreFocus: string | undefined;
   /** The tile whose title, or whose line at the foot, has focus: what is left of it takes it. */
@@ -2770,6 +2777,7 @@ export function createSidebar(
               ? {
                   key: row.dataset.key!,
                   block: block.dataset.blockKey!,
+                  ring: ringIn(target),
                   order: [...block.querySelectorAll<HTMLElement>('.todo-rows > [data-key]')].map(
                     (each) => each.dataset.key!,
                   ),
@@ -3045,7 +3053,9 @@ export function createSidebar(
       // previous one's, the block's route, the pressed mode, then the card's. A row that left
       // under its details, moved or deleted, is handed on once they close.
       const memo = focusMemo;
-      if (memo && !popovers && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
+      const memoRow = memo ? surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`) : null;
+      handOnRing(memo, memoRow, session.focusTarget());
+      if (memo && !popovers && !memoRow) {
         const active = deepActive();
         if (
           !active ||

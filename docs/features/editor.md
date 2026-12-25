@@ -35,7 +35,7 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Card & Header**              | The title and the card's background, the toolbar, your own toolbar buttons and Now & Next                                                                                                                                                    |
 | **Events, Weather & Language** | The whole card's answers to a first setup's questions: Start Date, Event Type and Hide The Card When Empty, the Weather Entity, then First Day of Week, Time Format and Language; see [Events, Weather & Language](#events-weather-language) |
-| **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, and how often the card reads its calendars again                                                                                                      |
+| **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, when the card goes [back to its start](#return-to-start), and how often it reads its calendars again                                                  |
 
 Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
 setting has a value for every layout:
@@ -155,6 +155,21 @@ On Taps & Refresh, while the card's tap or hold opens it full size, a line under
 page and says what the card opens with, such as **Opens full size in Grid, 7 days**. So does one
 under the toolbar's controls on Card & Header while Open Full Size is on, and one under To-dos View
 on the To-dos page while Offered On reads Full Size Only.
+
+### Return to Start
+
+For a screen several people share. On **Taps & Refresh**, **Return After** is how many minutes nobody
+touches the card before it goes back to how you set it up, off until you set it. Two more settings
+appear once you do:
+
+- **What Returns**: **View**, **Date** and **Filter**, all three unless you clear one.
+- **On Which Devices**: **Every Device** or **Only Some**. Neither is picked for you, and nothing goes
+  back until you pick one, since a phone that shows the card would go back too. **Only Some** opens
+  Home Assistant's own condition editor, or a YAML box where Home Assistant has none, and does nothing
+  before it holds a condition.
+
+What each part covers, and when the card waits, is under
+[Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
 
 ### Pages & Back
 

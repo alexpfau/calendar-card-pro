@@ -3,6 +3,7 @@
  */
 
 import type { HaFormSchema, SelectorSchema } from './ha-form';
+import { idleReturnFormBlock } from './idle-return';
 import * as LayoutLines from './layout-lines';
 import { foldsWhileTyped, normalizeFieldValue, normalizeRootValue, optionPath } from './normalize';
 import { walkSchema } from './panels';
@@ -255,6 +256,7 @@ export function workspaceFormData(
     toolbar: Value.toolbarFormBlock({ ...projected, view: startingView(config) }),
     overlay: Value.overlayFormBlock(projected),
     [Value.NARROW_KEY]: Value.narrowFormBlock(projected),
+    idle_return: idleReturnFormBlock((projected as { idle_return?: unknown }).idle_return),
     // The To-dos page's settings, each at the value the card reads, on a card with lists alone.
     ...(todosApply(config) ? { todos: Value.todosFormBlock(projected) } : {}),
     ...Synthetic.deriveSyntheticData(projected, held, viewForWorkspace(workspace)),
