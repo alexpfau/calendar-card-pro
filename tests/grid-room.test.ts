@@ -129,7 +129,7 @@ describe('the all-day band’s share', () => {
     card.resized(area);
     await card.settle();
     expect(drawn(card)).toBe(4);
-    edits.endMove();
+    card.element._endGesture();
     await card.settle();
     expect(drawn(card)).toBe(1);
   });

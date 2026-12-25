@@ -20,7 +20,7 @@ export interface GridRoomHost {
   focusedInCard(): Element | null;
   /** Whether the events area has a height its content doesn't decide. */
   heightGiven(): boolean;
-  /** Whether a press draws or moves an event, whose block follows the pointer. */
+  /** Whether what is drawn has to stay, as a press may draw or move an event. */
   held(): boolean;
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment | undefined;

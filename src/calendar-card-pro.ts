@@ -2679,7 +2679,7 @@ class CalendarCardPro extends LitElement {
       CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
       // As drawn: working it out again reads the page.
       ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
-    held: () => this._edits.drawingPress,
+    held: () => this._edits.withholds(),
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
@@ -5261,6 +5261,7 @@ class CalendarCardPro extends LitElement {
   private _zoneMoved(): void {
     this._edits.endMove();
     if (this._edits.heldDraft) this._edits.endDraft();
+    this._edits.pointerDraftFrom = null;
     this._search?.close();
     // Its day is a midnight of the old zone, and its title, rows and Add all read it.
     this._dayPanel?.close();
@@ -8710,8 +8711,7 @@ class CalendarCardPro extends LitElement {
       window.addEventListener('pointerdown', this._swipe.edgeSecondContact, true);
     }
     this._pointerOnLink = onLink;
-    this._edits.pointerDraftFrom = draftFrom ?? null;
-    this._edits.heldMove = moveFrom ?? null;
+    this._edits.pressBegan(draftFrom, moveFrom);
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
@@ -9341,6 +9341,7 @@ class CalendarCardPro extends LitElement {
     this._edits.lifting = null;
     this._edits.endDraft();
     this._edits.endMove();
+    this._edits.pressEnded();
     this._washDay(undefined);
     this._swipe.springBackSwipe();
 
@@ -11608,6 +11609,11 @@ class CalendarCardPro extends LitElement {
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
         ) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);
+    }
+
+    if (this.effectiveView === 'grid') {
+      const shows = `${this._pages.pageShown} ${this._day.dayDrawn?.getTime()}`;
+      content = this._edits.asHeld(content, shows);
     }
 
     const toolbar = toolbarNow();

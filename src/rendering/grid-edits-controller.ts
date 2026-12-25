@@ -4,7 +4,7 @@
  * `interaction/grid-move.ts`, the writes made by `interaction/calendar-writes.ts`.
  */
 
-import { render as litRender } from 'lit';
+import { type TemplateResult, render as litRender } from 'lit';
 
 import * as Activation from './activation';
 import { holdEdges } from './edge-fade';
@@ -171,6 +171,87 @@ export class GridEditsController {
    */
   pointerDraftFrom: GridDraft.DraftAnchor | null = null;
 
+  /** What Grid drew last, and for which days, until no press holds it (`asHeld`). */
+  private _drawn: { readonly shows: string; readonly content: TemplateResult } | null = null;
+
+  /** Whether something new waits for the press to end (`withholds`). */
+  private _waits = false;
+
+  /** Where the hours lay as the press began, and how tall they were (`_hoursPlace`). */
+  private _taken: { readonly top: number; readonly height: number } | null = null;
+
+  /**
+   * Begins a press that may draw or move an event.
+   *
+   * @param draftFrom - Where it may draw a new one from
+   * @param move - The event it may move
+   */
+  pressBegan(draftFrom: GridDraft.DraftAnchor | undefined, move: HeldMove | undefined): void {
+    this.pointerDraftFrom = draftFrom ?? null;
+    this.heldMove = move ?? null;
+    this._taken = this._holds ? this._hoursPlace() : null;
+  }
+
+  /** Whether a press is on an hour or an event it may draw or move. */
+  private get _holds(): boolean {
+    return Boolean(this.pointerDraftFrom || this.heldMove || this.heldDraft);
+  }
+
+  /**
+   * Whether what is drawn has to stay as it is, which is then made up for once the press ends.
+   * An hour is told by where it lies, so all-day events that come over the hours under a hand would
+   * have it write a time nobody chose.
+   */
+  withholds(): boolean {
+    this._waits ||= this._holds;
+    return this._holds;
+  }
+
+  /**
+   * What Grid draws: the same as before while a press holds it, unless it shows other days, which
+   * end the press (`draftStillShown`).
+   *
+   * @param content - What it would draw
+   * @param shows - What says which days these are
+   */
+  asHeld(content: TemplateResult, shows: string): TemplateResult {
+    if (this._drawn?.shows === shows && this.withholds()) return this._drawn.content;
+    this._drawn = { shows, content };
+    return content;
+  }
+
+  /** After a press, however it ended: draws what came meanwhile. */
+  pressEnded(): void {
+    if (this._waits && !this._holds) this._host.requestUpdate();
+    if (!this._holds) this._waits = false;
+  }
+
+  /**
+   * Where the hours lie, whatever has been scrolled, and how tall they are.
+   *
+   * @returns Both, in viewport pixels, or null where none are drawn
+   */
+  private _hoursPlace(): { top: number; height: number } | null {
+    const hours = this._host.renderRoot().querySelector('.grid-day-body');
+    if (!hours) return null;
+    const { top, height } = hours.getBoundingClientRect();
+    let scrolled = 0;
+    let at: Node | null = hours;
+    while (at) {
+      if (at instanceof Element) scrolled += at.scrollTop;
+      at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host ?? null;
+    }
+    return { top: top + scrolled, height };
+  }
+
+  /** Whether the hours have moved or grown since the press began, though nobody scrolled. */
+  private get _hoursMoved(): boolean {
+    if (this.heldDraft?.anchor.allDay || !this._taken) return false;
+    const now = this._hoursPlace();
+    const { top, height } = this._taken;
+    return !now || Math.abs(now.top - top) > 1 || Math.abs(now.height - height) > 1;
+  }
+
   /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
   dragScrollLeft: number | null = null;
 
@@ -311,16 +392,20 @@ export class GridEditsController {
   }
 
   /**
-   * Whether the draft, or the event a press moves, still stands on the days the grid shows;
-   * throws it away, and the press with it, where it does not.
+   * Whether the draft, or the event a press moves, still stands on the days the grid shows, and the
+   * hours where the press began; throws it away, and the press with it, where it does not.
    *
    * @returns True while the draft may go on
    */
   draftStillShown(): boolean {
     if (!this.drawingPress || !this.newShown) return false;
-    if ((!this.heldDraft || this.drawsNewEvents) && this.draftContext() === this.newShown.context)
+    if (
+      (!this.heldDraft || this.drawsNewEvents) &&
+      this.draftContext() === this.newShown.context &&
+      !this._hoursMoved
+    )
       return true;
-    Logger.debug('The days an event was drawn on are gone; throwing the press away');
+    Logger.debug('The days or hours an event was drawn on moved; throwing the press away');
     this._host.endGesture();
     return false;
   }
@@ -605,8 +690,7 @@ export class GridEditsController {
 
   /**
    * Ends the press drawing a new event. Its block goes with it, unless the popover has just
-   * opened on it, which keeps it until the popover closes (`newClosed`). The band's rows waited for
-   * its end (`GridRoom.fitBand`).
+   * opened on it, which keeps it until the popover closes (`newClosed`).
    */
   endDraft(): void {
     if (!this.heldDraft) return;
@@ -615,7 +699,6 @@ export class GridEditsController {
     window.removeEventListener('keydown', this._draftKeyDown, true);
     window.removeEventListener('pointerdown', this._draftSecondContact, true);
     if (!this.newShown?.inPopover) this.dropNew();
-    this._host.requestUpdate();
   }
 
   /** Takes the new event's block away, whatever it was waiting for. */
@@ -1160,8 +1243,7 @@ export class GridEditsController {
 
   /**
    * Ends the press moving an event. Its block goes with it, unless it was dropped, which keeps
-   * it while the popover asks about it or until the refresh after its write brings it. The band's rows
-   * waited for its end (`GridRoom.fitBand`).
+   * it while the popover asks about it or until the refresh after its write brings it.
    */
   endMove(): void {
     const move = this.heldMove;
@@ -1183,7 +1265,6 @@ export class GridEditsController {
     }
     const shown = this.newShown;
     if (shown?.moving && !shown.inPopover && !shown.saved) this.dropNew();
-    this._host.requestUpdate();
   }
 
   /**
