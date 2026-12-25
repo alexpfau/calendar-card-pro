@@ -2254,7 +2254,7 @@ class CalendarCardPro extends LitElement {
       },
       hass: () => this.hass,
       setup: () => this._todoSetup,
-      config: () => this.config,
+      config: () => this._todoConfig,
       frame: () => this.overlayFrame?.todos,
       templateColor: (value) => TemplateValues.colorOf(value, this.hass),
       templateVersion: () => this._templateVersion,
@@ -2501,6 +2501,8 @@ class CalendarCardPro extends LitElement {
     readonly hass: Types.Hass | undefined;
     /** Home Assistant's calendar colors, a new map on every read, which an avatar may draw. */
     readonly registry: ReadonlyMap<string, string>;
+    /** What this viewer sees of the profiles (`Profiles.seeProfiles`). */
+    readonly seen: object | undefined;
     readonly key: string;
     readonly roster: TodoRoster;
   };
@@ -2515,18 +2517,28 @@ class CalendarCardPro extends LitElement {
    * @returns The roster
    */
   private _todoRoster(): TodoRoster {
+    // Judged before anyone is named, also where `todos.js` asks before the card first draws.
+    if (!this.hasUpdated && this.config) this._refreshVisibility();
     const config = this.config as Types.Config | undefined;
     const memo = this._rosterMemo;
     const registry = EntityColors.entityColors();
     // Names, pictures and the lists' features come from `hass`, and a `home-assistant` color from
     // the registry; read once per configuration, `hass` and registry read, so a render reads Home
     // Assistant no more than it did before profiles.
-    if (memo && memo.from === config && memo.hass === this.hass && memo.registry === registry) {
+    const seen = config && Profiles.seenKey(config);
+    if (
+      memo &&
+      memo.from === config &&
+      memo.hass === this.hass &&
+      memo.registry === registry &&
+      memo.seen === seen
+    ) {
       return memo.roster;
     }
     const projection = config?._profiles;
     const profiles = projection?.profiles ?? [];
-    const named = profiles.map((profile) => {
+    const namable = profiles.filter((profile) => !Profiles.isUnnamable(profile, config!));
+    const named = namable.map((profile) => {
       const name = Profiles.profileNameOn(profile, config!, this.hass);
       return {
         profile,
@@ -2545,7 +2557,7 @@ class CalendarCardPro extends LitElement {
     );
     const key = JSON.stringify([named.map(({ name, avatar }) => [name, avatar]), [...notes]]);
     if (memo && memo.from === config && memo.key === key) {
-      this._rosterMemo = { ...memo, hass: this.hass, registry };
+      this._rosterMemo = { ...memo, hass: this.hass, registry, seen };
       return memo.roster;
     }
     const many = profiles.length > 1;
@@ -2560,8 +2572,27 @@ class CalendarCardPro extends LitElement {
       takesAssignees: (listId) => many && notes.has(listId),
       ownerOf: (listId) => (config ? Profiles.listOwner(listId, config) : undefined),
     };
-    this._rosterMemo = { from: config, hass: this.hass, registry, key, roster };
+    this._rosterMemo = { from: config, hass: this.hass, registry, seen, key, roster };
     return roster;
+  }
+
+  /** The configuration `_todoConfig` last built, and what from. */
+  private _todoConfigMemo?: { from: Types.Config; seen: object; config: Types.Config };
+
+  /**
+   * The configuration `todos.js` reads: the card's, or, where this viewer's conditions hide a part of
+   * a profile, one whose lists take their look from what they see of it.
+   */
+  private get _todoConfig(): Types.Config {
+    const { config } = this;
+    const seen = config && Profiles.seenKey(config);
+    if (!seen || !config._profiles) return config;
+    const memo = this._todoConfigMemo;
+    if (memo?.from === config && memo.seen === seen) return memo.config;
+    const lists = Profiles.listsAsSeen(config._profiles, config);
+    const built = { ...config, _profiles: { ...config._profiles, lists } };
+    this._todoConfigMemo = { from: config, seen, config: built };
+    return built;
   }
 
   /** The profiles `_todoProfiles` last built, and what they were built from. */
@@ -2578,14 +2609,18 @@ class CalendarCardPro extends LitElement {
     const roster = this._todoRoster();
     const gone = this._visibility.lists;
     const lists = this._todoSetup.lists;
-    const profiles = (this.config?._profiles?.profiles ?? []).map((profile, index) => ({
-      id: profile.id,
-      name: roster.people[index].name,
-      ...(profile.color !== undefined && { color: profile.color }),
-      lists: profile.lists.filter((list) => lists.includes(list) && !gone.has(list)),
-      ...(roster.people[index].avatar !== undefined && { avatar: roster.people[index].avatar }),
-      ...(profile.avatar_size !== undefined && { avatarSize: profile.avatar_size }),
-    }));
+    const byId = new Map(this.config?._profiles?.profiles.map((each) => [each.id, each]));
+    const profiles = roster.people.map(({ token, name, avatar }) => {
+      const profile = byId.get(token)!;
+      return {
+        id: profile.id,
+        name,
+        ...(profile.color !== undefined && { color: profile.color }),
+        lists: profile.lists.filter((list) => lists.includes(list) && !gone.has(list)),
+        ...(avatar !== undefined && { avatar }),
+        ...(profile.avatar_size !== undefined && { avatarSize: profile.avatar_size }),
+      };
+    });
     const key = JSON.stringify(profiles);
     if (this._profilesMemo?.key === key) return this._profilesMemo.profiles;
     this._profilesMemo = { key, profiles };
@@ -3832,7 +3867,25 @@ class CalendarCardPro extends LitElement {
       // A viewer who now sees a list, or no longer sees any, gains or loses the sidebar.
       if (this._listsShown !== listsShown && this._cardWidthPx !== null) this._reconcileDock();
     }
+    const { _profiles: projection } = this.config;
+    if (this._seenAs?.projection === projection && this._seenAs?.visibility === this._visibility) {
+      return;
+    }
+    const gone = this._visibility;
+    this._seenAs = { projection, visibility: gone };
+    Profiles.seeProfiles(
+      this.config,
+      gone === Visibility.NO_VERDICTS
+        ? undefined
+        : (source) =>
+            typeof source === 'string'
+              ? gone.lists.has(source)
+              : Visibility.configEntryHidden(source, gone),
+    );
   }
+
+  /** The profiles and the judgment `Profiles.seeProfiles` was last told of. */
+  private _seenAs?: { projection: unknown; visibility: Visibility.EntryVerdicts };
 
   /**
    * The card's lists as far as their visibility goes (backlog item 671): the opener's in the
@@ -16835,7 +16888,7 @@ class CalendarCardPro extends LitElement {
     const projection = this.config._profiles;
     const parts = lists.filter((list) => projection?.lists[list.id]?.owner === profile.id);
     const name = Profiles.profileNameOn(profile, this.config, this.hass);
-    const from = projection?.firstSource[profile.id] ?? '';
+    const from = Profiles.firstSourceOf(profile, this.config) ?? '';
     const first = entries[0] as Types.EntityConfig | undefined;
     const look: Types.EntityConfig = {
       entity: from,
