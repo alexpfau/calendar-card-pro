@@ -10,13 +10,12 @@ import type { Answer, Candidate, Raw, Surface } from '../../scripts/v7-oracle/co
 import * as Config from '../../src/config/config';
 import { OVERLAY_ACTION } from '../../src/config/constants';
 import * as DayLine from '../../src/config/day-line';
-import * as Profiles from '../../src/config/migrate';
 import { overlaySize } from '../../src/config/overlay';
 import * as ProfileUtils from '../../src/config/profiles';
 import * as TodoConfig from '../../src/config/todo-config';
 import type * as Types from '../../src/config/types';
 import { OLD_BLOCKS } from '../../src/config/v8/layouts';
-import { migrate as upgrade } from '../../src/config/v8/migrate';
+import { upgrade, migrate as upgraded } from '../../src/config/v8/migrate';
 import { composeFullSize } from '../../src/config/v8/overlay';
 import { layoutModes, readStarts } from '../../src/config/v8/resolve';
 import { toRuntime } from '../../src/config/v8/runtime';
@@ -28,17 +27,17 @@ import {
   type ChoiceStore,
   carryChoices,
   forgetChoices,
+  keysOf,
   readChoice,
 } from '../../src/utils/choice-carry';
 import { isConfigBlock } from '../../src/utils/helpers';
 import { monthRowsConfig } from '../../src/utils/month-day';
 import * as StartDate from '../../src/utils/start-date';
-import { configFingerprint } from '../../src/utils/view-choice';
 
 type Words = Surface['offers'][number];
 type Frame = Parameters<typeof TodoConfig.resolveTodoSetup>[2];
 
-export const migrate = (raw: Raw): Raw => upgrade(raw) as Raw;
+export const migrate = (raw: Raw): Raw => upgraded(raw) as Raw;
 
 /** `CalendarCardPro.setConfig`, over what the card reads of a configuration in v8's shape. */
 export function configure(written: Raw, frame?: Frame, search = '') {
@@ -261,7 +260,7 @@ export function read(
   ];
   return {
     card: surface(config, card),
-    full: surface(composed, configure(toRuntime(composed, todos.kind), frame, search)),
+    full: surface(composed, configure(toRuntime(composed), frame, search)),
     size: overlaySize(config as Pick<Types.Config, 'overlay'>),
     opensFullSize:
       (toolbar.show && toolbar.overlay) ||
@@ -271,9 +270,8 @@ export function read(
 
 /** The card's fingerprints, and which stores it reads, as far as its configuration says. */
 function deviceOf(raw: Raw) {
-  const config = migrate(raw);
-  const { merged, todos } = configure(toRuntime(config));
-  const { config: profiles, receipt } = Profiles.migrate(raw);
+  const step = upgrade(raw);
+  const { merged, todos } = configure(toRuntime(step.config as Raw));
   const toolbar = Config.resolveToolbar(merged);
   const out = new Set(ProfileUtils.listsByFlag(merged, 'left_out'));
   const units = TodoConfig.filterableIds(ProfileUtils.listedUnits(merged.entities), todos);
@@ -290,12 +288,7 @@ function deviceOf(raw: Raw) {
     legend,
     only: legend && todos.lists.length > 0 && people.length > 1 && !plainLists,
     lists,
-    successors: receipt.successors,
-    keys: {
-      key: configFingerprint(config),
-      profiles: configFingerprint(profiles),
-      written: configFingerprint(raw),
-    },
+    keys: keysOf(step, raw),
     stores: [
       ...(switcher || legend ? (['view'] as const) : []),
       ...(lists ? (['todos', 'width'] as const) : []),
@@ -308,7 +301,7 @@ export const remember: Candidate['remember'] = (raw, storage, { path, preview = 
   if (preview) return {};
   const card = deviceOf(raw);
   const { keys } = card;
-  carryChoices(keys, card.stores, card.successors, storage);
+  carryChoices(keys, card.stores, storage);
   const memory: Record<string, unknown> = {};
   const choice = readChoice('view', keys.key, storage);
   if (card.switcher) {

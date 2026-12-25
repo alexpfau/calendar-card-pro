@@ -439,10 +439,11 @@ export function validateWeekMarkColor(value: unknown, path: string): void {
  * Reports every top-level week mark color that is not text.
  *
  * @param config - Merged configuration, as written
+ * @param prefix - What its paths start with, `overlay.` for that block
  */
-export function validateWeekMarkColors(config: Types.Config): void {
+export function validateWeekMarkColors(config: Types.Config, prefix = ''): void {
   for (const key of WEEK_MARK_COLOR_OPTIONS) {
-    validateWeekMarkColor(config[key], key);
+    validateWeekMarkColor(config[key], prefix + key);
   }
 }
 
@@ -1494,12 +1495,13 @@ export function validateFoldedLength(
  *
  * @param config - Merged configuration, before {@link normalizeLengthOptions} replaces the
  *   values it folds
+ * @param prefix - What its paths start with, `overlay.` for that block
  */
-export function validateFoldedLengths(config: Types.Config): void {
+export function validateFoldedLengths(config: Types.Config, prefix = ''): void {
   for (const key of FOLDED_OPTIONS) {
     // A view block's own option, which the top level does not hold.
     if (!Helpers.hasOwn(DEFAULT_CONFIG, key.split('.')[0])) continue;
-    validateFoldedLength(key, valueAtPath(config, key));
+    validateFoldedLength(key, valueAtPath(config, key), prefix + key);
   }
 }
 
@@ -1848,6 +1850,23 @@ export function normalizeEntities(
 }
 
 /**
+ * A configuration as it could have been written. One the card already read, handed back whole,
+ * carries its flattened children beside its profiles: they are the profiles', and read again from
+ * them.
+ *
+ * @param raw - The configuration
+ * @returns It, the same object where nothing was read into it
+ */
+export function withoutReading(
+  raw: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  if (!Helpers.hasOwn(raw, '_profiles')) return raw;
+  const rest: Record<string, unknown> = { ...raw };
+  for (const key of ['entities', 'todo_lists', '_profiles']) delete rest[key];
+  return rest;
+}
+
+/**
  * The card's configuration as its runtime reads it (backlog item 821): migrated into profiles
  * (`config/migrate.ts`), whatever shape it was written in, with the profiles flattened into
  * `entities` and `todo_lists` in the shape every reader takes (`config/profiles.ts`). The
@@ -1861,14 +1880,7 @@ export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
   readonly profiles: Types.ProfileProjection;
   readonly migration: Migrate.Migration;
 } {
-  // A configuration the card already read, handed back whole, carries its flattened children
-  // beside its profiles: they are the profiles', and read again from them.
-  if (Object.prototype.hasOwnProperty.call(raw, '_profiles')) {
-    const rest: Record<string, unknown> = { ...raw };
-    for (const key of ['entities', 'todo_lists', '_profiles']) delete rest[key];
-    raw = rest;
-  }
-  const migration = Migrate.migrate(raw);
+  const migration = Migrate.migrate(withoutReading(raw));
   const flat = Profiles.flattenProfiles(
     migration.config.profiles,
     migration.config.accent_color,

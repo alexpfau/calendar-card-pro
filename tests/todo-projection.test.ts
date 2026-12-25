@@ -2979,7 +2979,7 @@ describe('the overdue entry', () => {
       1200,
     );
     const shown = dialogsShown(card);
-    const choice = localStorage.getItem('calendar_card_pro_todo_choice');
+    const choice = localStorage.getItem('calendar_card_pro_todo_choice_v8');
     const entry = $(card, '.todo-entry')!;
     expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
     await press(card);
@@ -2989,7 +2989,7 @@ describe('the overdue entry', () => {
     expect(peekRows()).toEqual(['Milk', 'Water the plants']);
     expect($(card, '.todo-sb')).toBeNull();
     expect($(card, '.todo-view')).toBeNull();
-    expect(localStorage.getItem('calendar_card_pro_todo_choice')).toBe(choice);
+    expect(localStorage.getItem('calendar_card_pro_todo_choice_v8')).toBe(choice);
     // Closed, it hands focus back to the entry it opened from. A press, after which the panel
     // gives focus back itself, as a browser's modal does after a key.
     await pressClose();

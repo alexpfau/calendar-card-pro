@@ -10,6 +10,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { OLD_BLOCKS } from '../src/config/v8/layouts';
 import {
   type ChoiceStorage,
   MAX_VIEW_CHOICES,
@@ -121,13 +122,24 @@ describe('remembered choices', () => {
 
   it.each([
     ['text that is not JSON', '{not json'],
-    ['another version', JSON.stringify({ version: 2, choices: { a: { view: 'grid', at: 1 } } })],
+    [
+      'another version',
+      JSON.stringify({ version: 2, choices: { a: { view: 'time_grid', at: 1 } } }),
+    ],
     ['no choices object', JSON.stringify({ version: 1, choices: [] })],
     [
       'a view that does not exist',
       JSON.stringify({ version: 1, choices: { a: { view: 'week', at: 1 } } }),
     ],
-    ['a choice with no time', JSON.stringify({ version: 1, choices: { a: { view: 'grid' } } })],
+    ['a choice with no time', JSON.stringify({ version: 1, choices: { a: { view: 'month' } } })],
+    [
+      'a layout no build of this version draws',
+      JSON.stringify({ version: 1, choices: { a: { view: 'grid', at: 1 } } }),
+    ],
+    [
+      'a mode it doesn’t draw yet',
+      JSON.stringify({ version: 1, choices: { a: { view: 'agenda', mode: 'summary', at: 1 } } }),
+    ],
   ])('ignores %s', (_name, text) => {
     const storage = memoryStorage();
     storage.items.set(VIEW_CHOICE_STORAGE_KEY, text);
@@ -158,7 +170,7 @@ describe('remembered choices', () => {
     writeViewChoice('a', 'grid');
 
     expect(readViewChoice('a')).toBe('grid');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toContain('"grid"');
+    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toContain('"time_grid"');
   });
 });
 
@@ -179,7 +191,7 @@ describe('the calendars the legend hides', () => {
     expect(readViewChoice('a', storage)).toBe('grid');
     expect(readHiddenCalendars('a', storage)).toEqual(['calendar.ben']);
     expect(JSON.parse(storage.items.get(VIEW_CHOICE_STORAGE_KEY)!).choices).toEqual({
-      a: { view: 'grid', hidden: ['calendar.ben'], at: 2 },
+      a: { view: 'time_grid', hidden: ['calendar.ben'], at: 2 },
     });
 
     writeViewChoice('a', undefined, storage, 3);
@@ -216,7 +228,7 @@ describe('the calendars the legend hides', () => {
     const entry = (hidden?: string[]) =>
       JSON.stringify({
         version: 1,
-        choices: { a: { ...(hidden ? { hidden } : {}), view: 'grid', at: 1 } },
+        choices: { a: { ...(hidden ? { hidden } : {}), view: 'time_grid', at: 1 } },
       });
     const change = (oldValue: string | null, newValue: string | null) =>
       hiddenCalendarsChange({ key: VIEW_CHOICE_STORAGE_KEY, oldValue, newValue }, 'a', start);
@@ -229,12 +241,11 @@ describe('the calendars the legend hides', () => {
     ).toEqual(start);
   });
 
-  it('keeps showing every calendar a view-only choice from before the legend', () => {
-    // Version 1 has always been a view and a time. Still version 1, still read.
+  it('shows every calendar under a choice of a view alone', () => {
     const storage = memoryStorage();
     storage.items.set(
       VIEW_CHOICE_STORAGE_KEY,
-      JSON.stringify({ version: 1, choices: { a: { view: 'column', at: 1 } } }),
+      JSON.stringify({ version: 1, choices: { a: { view: 'agenda', mode: 'day_cards', at: 1 } } }),
     );
 
     expect(readViewChoice('a', storage)).toBe('column');
@@ -256,6 +267,14 @@ describe('the calendars the legend hides', () => {
     for (const view of ['list', 'column', 'grid', 'month'] as const) {
       writeViewChoice('a', view, storage);
       expect(readViewChoice('a', storage)).toBe(view);
+      // By the layout and the mode v8's configuration names.
+      const stored = JSON.parse(storage.items.get(VIEW_CHOICE_STORAGE_KEY)!).choices.a;
+      const { place } = OLD_BLOCKS[view];
+      expect(stored).toEqual(
+        place.layout === 'agenda'
+          ? { view: 'agenda', mode: place.mode, at: stored.at }
+          : { view: place.layout, at: stored.at },
+      );
     }
   });
 
@@ -266,7 +285,7 @@ describe('the calendars the legend hides', () => {
       JSON.stringify({
         version: 1,
         choices: {
-          a: { view: 'grid', hidden: ['calendar.ben', 7, '', 'calendar.ben', null], at: 1 },
+          a: { view: 'time_grid', hidden: ['calendar.ben', 7, '', 'calendar.ben', null], at: 1 },
           b: { view: 'week', hidden: 'calendar.ben', at: 1 },
           c: { hidden: ['calendar.anna'], at: 1 },
         },

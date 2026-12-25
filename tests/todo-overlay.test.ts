@@ -600,16 +600,51 @@ describe('the full-size card of a card with lists', () => {
   it('opens Grid, saying so, where its block names no layout', async () => {
     const at = home();
     const warn = vi.spyOn(Logger, 'warn');
-    for (const view of ['todos', 'agenda']) {
+    for (const view of ['todos', 'week']) {
       document.body.replaceChildren();
       const card = await mount(
-        { todo_lists: [CHORES], view: 'list', toolbar: { show: true }, overlay: { view } },
+        {
+          config_version: 8,
+          entities: undefined,
+          profiles: [{ id: 'home', calendars: ['calendar.family'], todo_lists: [CHORES] }],
+          toolbar: { show: true },
+          overlay: { view },
+        },
         at,
       );
       const inner = await overlay(card, at);
       expect(inner.effectiveView, view).toBe('grid');
       expect(inner.shadowRoot!.querySelector('.todo-view')).toBeNull();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(`overlay.view: "${view}"`));
+    }
+  });
+
+  it('opens on To-dos from a card that shows them, unless its views leave them out', async () => {
+    const at = home();
+    const V8 = { config_version: 8, entities: undefined };
+    const profiles = [{ id: 'home', calendars: ['calendar.family'], todo_lists: [CHORES] }];
+    const card = { ...V8, profiles, view: 'todos', toolbar: { show: true } };
+    const cases: [Record<string, unknown>, boolean][] = [
+      [card, true],
+      [{ ...card, overlay: { view: 'month', views: ['month', 'todos'] } }, true],
+      [{ ...card, overlay: { views: ['agenda', 'time_grid'] } }, false],
+      // The same card before v8, whose switcher's list said so.
+      [
+        {
+          todo_lists: [CHORES],
+          view: 'todos',
+          toolbar: { show: true },
+          overlay: { toolbar: { view_switcher_layouts: ['list', 'grid'] } },
+        },
+        false,
+      ],
+    ];
+    for (const [config, shows] of cases) {
+      document.body.replaceChildren();
+      const opener = await mount(config, at);
+      expect(opener.shadowRoot!.querySelector('.todo-view')).not.toBeNull();
+      const inner = await overlay(opener, at);
+      expect([config, !!inner.shadowRoot!.querySelector('.todo-view')]).toEqual([config, shows]);
     }
   });
 

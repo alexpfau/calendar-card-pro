@@ -19,13 +19,13 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { choiceKey } from './helpers/device-choice';
 import { drawnText } from './helpers/drawn-text';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { templateConnection } from './helpers/template-connection';
 import { withoutComments } from './helpers/without-comments';
 import { homeAssistantFiles, installPolyfill, removePolyfill } from './intl-polyfill';
 import * as Constants from '../src/config/constants';
-import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
@@ -35,11 +35,7 @@ import * as EventUtils from '../src/utils/events';
 import * as LiveCalendars from '../src/utils/live-calendars';
 import * as Logger from '../src/utils/logger';
 import type * as Search from '../src/utils/search';
-import {
-  VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
-  writeHiddenCalendars,
-} from '../src/utils/view-choice';
+import { VIEW_CHOICE_STORAGE_KEY, writeHiddenCalendars } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -931,10 +927,8 @@ describe('what a term finds', () => {
     expect(drawnResults()).toHaveLength(1);
     const before = wideRequests();
 
-    // Keyed by the configuration's profile shape, as the card keys it, and by Ben's profile.
-    const fingerprint = configFingerprint(
-      migrate(config as unknown as Record<string, unknown>).config,
-    );
+    // Keyed by the configuration in v8's shape, as the card keys it, and by Ben's profile.
+    const fingerprint = choiceKey(config);
     writeHiddenCalendars(fingerprint, ['profile:ben'], localStorage);
     window.dispatchEvent(
       new StorageEvent('storage', {

@@ -12,12 +12,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { migrate } from '../src/config/migrate';
+import { choiceKey } from './helpers/device-choice';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import {
   VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
   readStoredFilter,
   writeHiddenCalendars,
 } from '../src/utils/view-choice';
@@ -123,11 +122,9 @@ function configFor(overrides: Partial<Types.Config> = {}): Types.Config {
   return buildConfig({ ...BEN_HIDDEN, ...overrides });
 }
 
-/** What the card keys its device's choices by: its configuration's profile shape. */
+/** What the card keys its device's choices by: its configuration in v8's shape. */
 function fingerprintFor(overrides: Partial<Types.Config> = {}): string {
-  return configFingerprint(
-    migrate(configFor(overrides) as unknown as Record<string, unknown>).config,
-  );
+  return choiceKey(configFor(overrides));
 }
 
 async function settle(card: CardUnderTest): Promise<void> {
@@ -282,7 +279,7 @@ describe('a calendar hidden by default', () => {
   });
 
   it('starts every device again after a configuration change, like any other choice', async () => {
-    writeHiddenCalendars(configFingerprint(configFor()), []);
+    writeHiddenCalendars(choiceKey(configFor()), []);
     const shown = await mount();
     expect(titles(shown)).toEqual(['Dentist', 'Sprinkler']);
 
