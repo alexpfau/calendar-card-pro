@@ -13,6 +13,7 @@ import { readdirSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import { headingOracle } from './helpers/short-month';
 import * as Paging from '../src/utils/paging';
 
 /** Every card language, as the card's own translation files name them. */
@@ -28,6 +29,8 @@ const day = (year: number, month: number, date: number): Date => new Date(year, 
 /** `Intl`'s range separator: an en dash between thin spaces. */
 const TO = '\u2009–\u2009';
 const key = (date: Date): string => Paging.pageKey(date);
+/** A heading with every space the same: `Intl`'s parts write one plain where its text has it no-break. */
+const plain = (text: string): string => text.replace(/\s/g, ' ');
 
 describe('page length', () => {
   it('is every configured day, or the columns drawn while the layout drops some', () => {
@@ -370,38 +373,78 @@ describe('the month heading', () => {
     expect(Paging.monthHeading(day(2026, 11, 1), 'he')).toBe('נובמבר 2026');
   });
 
-  it("writes the short form in the language's own abbreviation", () => {
-    expect(Paging.monthHeading(day(2026, 11, 1), 'en', 'short')).toBe('Nov 2026');
-    expect(Paging.monthHeading(day(2026, 9, 1), 'de', 'short')).toBe('Sept. 2026');
-    expect(Paging.monthHeading(day(2026, 11, 1), 'fr', 'short')).toBe('Nov. 2026');
+  it("writes the short form with the card's own name of the month, without a dot, and the year", () => {
+    const short = (language: string, month: number) =>
+      Paging.monthHeading(day(2026, month, 1), language, 'short').replace(/\u202f|\u00a0/g, ' ');
+    expect(['en', 'de', 'fr', 'fi', 'pt'].map((language) => short(language, 12))).toEqual([
+      'Dec 2026',
+      'Dez 2026',
+      'Déc 2026',
+      'Joulu 2026',
+      'Dez de 2026',
+    ]);
+    expect([short('de', 9), short('de', 6)]).toEqual(['Sep 2026', 'Jun 2026']);
+    // The order stays the language's, and a month inside the heading its small letter.
+    expect([short('hu', 12), short('lv', 12), short('eu', 12)]).toEqual([
+      '2026. dec',
+      '2026. g. dec',
+      '2026 abe',
+    ]);
+    // A language whose short form counts the month names it, in the order of its full one.
+    expect([short('bg', 12), short('lt', 12), short('sk', 12)]).toEqual([
+      'Дек 2026 г.',
+      '2026 m. grd',
+      'Dec 2026',
+    ]);
+    // One that only ever counts it keeps what it writes, and a dot inside a name stays.
+    expect([short('ja', 12), short('ko', 12), short('zh-cn', 12), short('th', 12)]).toEqual([
+      '2026年12月',
+      '2026년 12월',
+      '2026年12月',
+      'ธ.ค. 2569',
+    ]);
   });
 
   it('falls back to English for a language Intl does not know', () => {
     expect(Paging.monthHeading(day(2026, 6, 15), 'not-a-language-code-at-all')).toBe('June 2026');
   });
 
-  it("is Intl's own month and year in every card language, only its first letter raised", () => {
-    // The oracle is `Intl` itself, not strings written out: CLDR moves between patches of one
-    // Node major, and what is pinned here is the rule, not the data.
+  it("is Intl's own month and year in every card language, short with the card's own month", () => {
+    // The oracle is `Intl` and the language files, not strings written out: CLDR moves between
+    // patches of one Node major, and what is pinned here is the rule, not the data.
     const wrong: string[] = [];
     for (const language of CARD_LANGUAGES) {
       for (const form of ['long', 'short'] as const) {
         for (let month = 0; month < 12; month++) {
           const date = new Date(2026, month, 1);
-          const format = new Intl.DateTimeFormat(language, { month: form, year: 'numeric' });
-          const intl = format.format(date);
-          const locale = format.resolvedOptions().locale;
+          const { before, month: name, after } = headingOracle(date, language, form);
           const heading = Paging.monthHeading(date, language, form);
-          const leadsWithMonth = format.formatToParts(date)[0]?.type === 'month';
-          const expected = leadsWithMonth
-            ? intl.charAt(0).toLocaleUpperCase(locale) + intl.slice(1)
-            : intl;
-          if (heading !== expected) wrong.push(`${language} ${form} ${month}: ${heading}`);
+          if (plain(heading) !== plain(before + name + after)) {
+            wrong.push(`${language} ${form} ${month}: ${heading}`);
+          }
         }
       }
     }
     expect(CARD_LANGUAGES).toHaveLength(41);
     expect(wrong).toEqual([]);
+  });
+
+  it('shortens an opened day the same way, its weekday without a dot too', () => {
+    const short = (language: string) =>
+      Paging.monthHeadingText(
+        Paging.dayHeadingParts(day(2026, 12, 10), language, 'short', NOW),
+      ).replace(/\u202f|\u00a0/g, ' ');
+    expect(['en', 'de', 'fr', 'hu', 'ja'].map(short)).toEqual([
+      'Thu, Dec 10',
+      'Do, 10. Dez',
+      'Jeu 10 déc',
+      'Dec 10., Cs',
+      '12月10日(木)',
+    ]);
+    // A date that counts its month stays a date.
+    expect(short('fi')).toBe('To 10.12.');
+    const full = Paging.dayHeadingParts(day(2026, 12, 10), 'de', 'long', NOW);
+    expect(Paging.monthHeadingText(full)).toBe('Donnerstag, 10. Dezember');
   });
 
   it('lists every month of one year in each form, January first, for the room it keeps', () => {
@@ -419,12 +462,6 @@ describe('the month heading', () => {
 });
 
 describe("the month rule's label", () => {
-  /** Whether a form of the heading writes the month by name, as `Intl`'s own parts say. */
-  const named = (date: Date, language: string, form: 'long' | 'short'): boolean =>
-    new Intl.DateTimeFormat(language, { month: form, year: 'numeric' })
-      .formatToParts(date)
-      .some((part) => part.type === 'month' && /\p{L}/u.test(part.value));
-
   it('is the short month heading', () => {
     expect(Paging.monthRuleLabel(day(2026, 12, 1), 'en')).toBe('Dec 2026');
     expect(Paging.monthRuleLabel(day(2027, 1, 1), 'en')).toBe('Jan 2027');
@@ -433,26 +470,14 @@ describe("the month rule's label", () => {
     );
   });
 
-  it('names the month in every card language, in full only where the short form drops the name', () => {
-    // The oracle is `Intl`'s own parts: which form names the month is data, and CLDR moves
-    // between patches of one Node major, so the rule is pinned rather than a language list.
-    const wrong: string[] = [];
-    const inFull = new Set<string>();
-    for (const language of CARD_LANGUAGES) {
-      for (let month = 0; month < 12; month++) {
-        const date = new Date(2026, month, 1);
-        const label = Paging.monthRuleLabel(date, language);
-        const short = Paging.monthHeading(date, language, 'short');
-        const long = Paging.monthHeading(date, language, 'long');
-        const expected =
-          named(date, language, 'short') || !named(date, language, 'long') ? short : long;
-        if (label !== expected) wrong.push(`${language} ${month}: ${label}`);
-        if (label !== short) inFull.add(language);
-      }
-    }
-    expect(wrong).toEqual([]);
-    // The denominator: some card language takes the full form, so the fallback ran.
-    expect(inFull.size).toBeGreaterThan(0);
+  it('is the short month heading in every card language', () => {
+    const differs = CARD_LANGUAGES.filter((language) =>
+      Array.from({ length: 12 }, (_, month) => new Date(2026, month, 1)).some(
+        (date) =>
+          Paging.monthRuleLabel(date, language) !== Paging.monthHeading(date, language, 'short'),
+      ),
+    );
+    expect(differs).toEqual([]);
   });
 });
 

@@ -118,6 +118,12 @@ toolbar:
   mode_button: false # or true, where view_switcher is false
 ```
 
+### A Shortened Month Has No Dot
+
+Where a heading shortens its month, on a narrow card or in the
+[month's name in a list](/features/layout-appearance#naming-the-month-on-its-rule), it now uses the short name the
+days carry: "Dez 2026" in German rather than "Dez. 2026". There is nothing to set.
+
 ### Four Rare Lines Mean Something Else
 
 Beyond the changes above, v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual

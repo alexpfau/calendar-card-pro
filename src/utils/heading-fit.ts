@@ -2,9 +2,9 @@
  * How the heading row shares its width between the date and the mode button: which form each takes,
  * from the widths they were measured at.
  *
- * The date gives way first, to its short month, and the button only drops what its name can spare;
- * then the date its year; and only where no word fits even then does the button draw its mode's
- * pictogram. A row too narrow for that puts its controls under the date.
+ * The date gives way first, to its short month; then the button, which drops what its name can spare
+ * and then draws its mode's pictogram. The year goes last of all, since a month without one names no
+ * month. A row too narrow for that puts its controls under the date.
  */
 
 import type { HeadingForm } from './paging';
@@ -21,7 +21,7 @@ export const HEADING_STEPS: ReadonlyArray<HeadingStep> = [
   { month: 'long', mode: 'full' },
   { month: 'short', mode: 'full' },
   { month: 'short', mode: 'brief' },
-  { month: 'bare', mode: 'brief' },
+  { month: 'short', mode: 'icon' },
   { month: 'bare', mode: 'icon' },
 ];
 

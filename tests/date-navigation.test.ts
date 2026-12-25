@@ -246,8 +246,16 @@ function range(card: CardUnderTest): string {
 }
 
 /** The month the heading shows. */
+/** The month heading as drawn, in whichever form. */
 function month(card: CardUnderTest): string {
-  return root(card).querySelector('.toolbar-month-text')!.textContent!.trim();
+  const text = root(card).querySelector('.toolbar-month-text')!;
+  return (text.querySelector('[aria-hidden="true"]') ?? text).textContent!.trim();
+}
+
+/** The month heading as assistive technology hears it. */
+function heardMonth(card: CardUnderTest): string {
+  const text = root(card).querySelector('.toolbar-month-text')!;
+  return (text.querySelector('.label-name') ?? text).textContent!.trim();
 }
 
 function monthButton(card: CardUnderTest): HTMLButtonElement {
@@ -1985,9 +1993,11 @@ describe("the month's short form", () => {
 
     await measure(card, layout.probe + HEADING_GAP - 1);
     expect(month(card)).toBe('Jun 2026');
+    expect(heardMonth(card)).toBe('June 2026');
 
     await measure(card, layout.probe + HEADING_GAP);
     expect(month(card)).toBe('June 2026');
+    expect(heardMonth(card)).toBe('June 2026');
   });
 
   it('never shortens the month while the chips show', async () => {

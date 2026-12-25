@@ -232,7 +232,7 @@ How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen be
   (`_layoutHost`), and the menu holds Lanes alone. The day's name comes first there: without room for
   both on one line the button goes.
 - **The row's width** is shared by `utils/heading-fit.ts`: the date takes its short month first, then
-  the button drops "· Lanes", then the date its year, and the mode's pictogram comes last; below that
+  the button drops "· Lanes" and then its name for the mode's pictogram, and the date's year goes last; below that
   the controls stand under the date. Every form is drawn once out of sight and measured
   (`_syncMonthFit`).
 - **The menu** is one of the toolbar's (`menu.ts`), a `menu` of `menuitemradio` rows, a group with

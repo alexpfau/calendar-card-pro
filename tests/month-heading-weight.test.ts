@@ -13,6 +13,7 @@ import { readdirSync } from 'node:fs';
 import { html, render } from 'lit';
 import { describe, expect, it } from 'vitest';
 
+import { headingOracle } from './helpers/short-month';
 import * as Toolbar from '../src/rendering/toolbar';
 import * as Paging from '../src/utils/paging';
 
@@ -36,12 +37,14 @@ const RANGE = 'Nov 2 – 8';
  * @param language - Card language
  * @param form - The month in full or short
  * @param withNavigation - Whether the month is the date picker's button
+ * @param spoken - The heading in full, where the card hands it over beside a shorter one
  * @returns The rendered toolbar
  */
 function drawHeading(
   language: string,
   form: Paging.MonthForm,
   withNavigation: boolean,
+  spoken?: string,
 ): HTMLElement {
   const host = document.createElement('div');
   const toolbar: Toolbar.HeaderToolbar = {
@@ -50,6 +53,7 @@ function drawHeading(
       reserve: Paging.monthHeadings(language, form),
       full: Paging.monthHeadings(language, 'long'),
       short: form === 'short',
+      ...(spoken && { spoken }),
       range: RANGE,
     },
     navigation: withNavigation
@@ -75,7 +79,7 @@ function drawHeading(
 }
 
 describe("the month heading's runs", () => {
-  it("mark exactly Intl's month part, in every card language, and leave the rest as written", () => {
+  it('mark exactly the month, in every card language, and leave the rest as written', () => {
     const wrong: string[] = [];
     const units: string[] = [];
     let checked = 0;
@@ -85,8 +89,8 @@ describe("the month heading's runs", () => {
           const date = new Date(2026, month, 1);
           const format = new Intl.DateTimeFormat(language, { month: form, year: 'numeric' });
           const parts = format.formatToParts(date);
-          const locale = format.resolvedOptions().locale;
           const at = parts.findIndex((part) => part.type === 'month');
+          const own = headingOracle(date, language, form);
           const intlMonth = parts[at].value;
           // A month written as a number takes the unit written straight after it, letters only:
           // Chinese 月, never the "." or "/" of a numeric date.
@@ -99,15 +103,8 @@ describe("the month heading's runs", () => {
                   )
                   .join('')
               : '';
-          const expectedMonth =
-            (at === 0
-              ? intlMonth.charAt(0).toLocaleUpperCase(locale) + intlMonth.slice(1)
-              : intlMonth) + unit;
-          const expectedRest = parts
-            .map((part, i) =>
-              i === at ? '' : i === at + 1 ? part.value.slice(unit.length) : part.value,
-            )
-            .join('');
+          const expectedMonth = own.month + unit;
+          const expectedRest = own.before + own.after.slice(unit.length);
           if (unit) units.push(`${language} ${form}: ${unit}`);
 
           const runs = Paging.monthHeadingParts(date, language, form);
@@ -148,18 +145,18 @@ describe("the month heading's runs", () => {
   it("follow each language's own order", () => {
     const runs = (language: string, form: Paging.MonthForm = 'long') =>
       Paging.monthHeadingParts(new Date(2026, 10, 1), language, form).map((run) =>
-        run.month ? `[${run.text}]` : run.text,
+        spaces(run.month ? `[${run.text}]` : run.text),
       );
     expect(runs('en')).toEqual(['[November]', ' 2026']);
-    expect(runs('de', 'short')).toEqual(['[Nov.]', ' 2026']);
+    expect(runs('de', 'short')).toEqual(['[Nov]', ' 2026']);
     expect(runs('hu')).toEqual(['2026. ', '[november]']);
     expect(runs('ko')).toEqual(['2026년 ', '[11월]']);
     expect(runs('zh-CN')).toEqual(['2026年', '[11月]']);
     expect(runs('zh-TW', 'short')).toEqual(['2026年', '[11月]']);
-    // A number's separators are no unit, so they stay with the year.
-    expect(runs('bg', 'short')).toEqual(['[11]', '.2026 г.']);
-    expect(runs('sk', 'short')).toEqual(['[11]', '/2026']);
-    expect(runs('lt', 'short')).toEqual(['2026-', '[11]']);
+    // A language that counts its short months names them in the order of its full form.
+    expect(runs('bg', 'short')).toEqual(['[Ноем]', ' 2026 г.']);
+    expect(runs('sk', 'short')).toEqual(['[Nov]', ' 2026']);
+    expect(runs('lt', 'short')).toEqual(['2026 m. ', '[lap]']);
     expect(runs('vi')).toEqual(['[Tháng 11]', ' năm 2026']);
   });
 });
@@ -210,6 +207,18 @@ describe('the drawn month heading', () => {
     }
     expect(checked).toBe(41 * 2 * 2);
     expect(wrong).toEqual([]);
+  });
+
+  it('is heard in full while a shorter form is drawn', () => {
+    for (const withNavigation of [false, true]) {
+      const host = drawHeading('de', 'short', withNavigation, 'November 2026');
+      const label = host.querySelector<HTMLElement>('.toolbar-month-slot .toolbar-month-label')!;
+      const drawn = label.querySelector<HTMLElement>('.toolbar-month-text > [aria-hidden]')!;
+      expect(drawn.textContent).toBe('Nov 2026');
+      expect(label.querySelector('.label-name')!.textContent).toBe('November 2026');
+      drawn.remove();
+      expect(label.textContent!.trim()).toBe('November 2026');
+    }
   });
 
   it('reads and is named exactly as before: the words, with the dates as the tooltip', () => {
