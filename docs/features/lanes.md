@@ -60,7 +60,8 @@ profiles:
   takes its lane with it, and the other lanes widen. A profile its
   [visibility conditions](/features/people#who-sees-a-profile) hide takes its lane with it too,
   for the people who do not see it. Where others share its lane, the lane stays for them, under the
-  name and avatar of the first of those they see.
+  name and avatar of the first of those they see. A lane with a name of its own, such as `lane: Kids`,
+  goes once they see none of its calendars, with the to-dos in it.
 
 :::
 

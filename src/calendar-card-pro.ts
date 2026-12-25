@@ -87,12 +87,7 @@ import {
 } from './rendering/identity-styles';
 import { IdleReturnController } from './rendering/idle-return-controller';
 import * as LaneRender from './rendering/lanes';
-import {
-  type LaneFailures,
-  LanesController,
-  type LanesHost,
-  shownLaneLists,
-} from './rendering/lanes-controller';
+import { type LaneFailures, LanesController, type LanesHost } from './rendering/lanes-controller';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
@@ -3682,7 +3677,7 @@ class CalendarCardPro extends LitElement {
    * The configuration a layout's width is fitted against: the card's, with only the entries its
    * visibility conditions show this viewer, so a lane hidden from someone takes no room on their
    * card (`ViewConfig.laneFit`), and its lists reduced to the lanes they make their own
-   * (`_lanes.laneLists`), so the fit counts the lanes `_lanes.lanesDrawn` draws, and how many of
+   * (`_lanes.seenLaneLists`), so the fit counts the lanes `_lanes.lanesDrawn` draws, and how many of
    * Grid's the calendar filter leaves (`_lanes.gridLanesFitted`). The card's own configuration
    * wherever no layout asks for lanes, or Grid does not, nothing hides an entry and the card has no
    * list, so the fit of such a card reads exactly what it always did.
@@ -3729,7 +3724,7 @@ class CalendarCardPro extends LitElement {
         visibility.hidden.size === 0
           ? config.entities
           : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
-      todo_lists: shownLaneLists(lists, visibility.lists),
+      todo_lists: this._lanes.seenLaneLists(config),
     };
     this._widthConfigCache = { config, visibility, gridLanes, fitted };
     return fitted;
