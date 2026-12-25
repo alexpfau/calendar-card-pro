@@ -117,4 +117,30 @@ describe('the all-day band’s share', () => {
     await redraw(card);
     expect(drawn(card)).toBe(5);
   });
+
+  it('waits for a hand that moves an event', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, FAIRS);
+    const { area, size } = layOut(card);
+    rows();
+    await redraw(card);
+    const edits = card.element._edits;
+    edits.heldMove = { started: true };
+    size.visible = 60;
+    card.resized(area);
+    await card.settle();
+    expect(drawn(card)).toBe(4);
+    edits.endMove();
+    await card.settle();
+    expect(drawn(card)).toBe(1);
+  });
+
+  it('watches no height where a single row holds everything', async () => {
+    const card = await cardWithDays(day(), 900, [[16, 0, 0, 'Fair']]);
+    layOut(card);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () => ({ gridTemplateRows: '20px', rowGap: '2px' }) as CSSStyleDeclaration,
+    );
+    await redraw(card);
+    expect(card.element._gridRoom._watched).toBeNull();
+  });
 });

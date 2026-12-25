@@ -1,44 +1,30 @@
 /**
- * Grid inside a height of its own (backlog items 772, 773 and 774): how many rows its all-day band
- * may take of it, and where its hours open where they scroll. One day opened over another view and
- * Grid itself are drawn by the same rules.
+ * Grid inside a height of its own (backlog items 772 and 773): how many rows its all-day band may
+ * take of it. One day opened over another view and Grid itself are drawn by the same rule.
  */
 
-import { daySlotOn } from './activation';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import * as Grid from '../utils/grid';
-import * as Zone from '../utils/zone';
 
 /** The share of the events area the all-day band may take. */
 const BAND_SHARE = 1 / 3;
-
-/** What stays over the hour the hours open at, so its label is whole, in pixels. */
-const LEAD_ROOM = 8;
-
-/** What the hours leave above the event or the moment they open at, in minutes. */
-const LEAD_MINUTES = { now: 60, event: 15 } as const;
-
-/** What someone scrolls the hours with. */
-const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
-
-/** How long after one a scroll is still theirs, in milliseconds. */
-const HAND_MS = 2000;
 
 /** The grid column a "+N more" stands in, which its style writes. */
 const columnOf = (more: Element): number => Number((more as HTMLElement).style.gridColumn);
 
 /** What it asks of the card. */
 export interface GridRoomHost {
+  /** Focuses the card itself, where nothing in it is left to focus. */
+  focusCard(): void;
   focusedInCard(): Element | null;
   /** Whether the events area has a height its content doesn't decide. */
   heightGiven(): boolean;
+  /** Whether a press draws or moves an event, whose block follows the pointer. */
+  held(): boolean;
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
-  /** Whether a search result is ringed, which the hours were scrolled to. */
-  showsPick(): boolean;
 }
 
 /** One card's. */
@@ -57,20 +43,12 @@ export class GridRoom {
   /** The events area watched for its height, which the band is a share of. */
   private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
-  /** The day whose hours were put in place, where they were left, and whether someone moved them. */
-  private _placed: {
-    readonly key: string;
-    readonly area: HTMLElement;
-    readonly top: number;
-    moved: boolean;
-  } | null = null;
-
   /** The "+N more" that has focus as the card is drawn, and the column it counts. */
   private _more: { readonly button: Element; readonly column: number } | null = null;
 
   private _limited: { config: Types.Config; rows: number; limited: Types.Config } | null = null;
 
-  /** The events area, which scrolls the hours. */
+  /** The events area. */
   private get _area(): HTMLElement | null {
     return this._host.renderRoot()?.querySelector<HTMLElement>('.content-container') ?? null;
   }
@@ -111,7 +89,7 @@ export class GridRoom {
 
   /**
    * Hands focus of a "+N more" that went to its column's new one, else the next one's, else the last,
-   * else the date.
+   * else the date, else the card.
    */
   keepMoreFocus(): void {
     const more = this._more;
@@ -123,52 +101,22 @@ export class GridRoom {
       left.find((each) => columnOf(each) >= more.column) ??
       left[left.length - 1] ??
       root?.querySelector<HTMLElement>('.grid-head .day-add-button') ??
-      root?.querySelector<HTMLElement>('.toolbar-month-button') ??
-      root?.querySelector<HTMLElement>('ha-card');
-    next?.focus({ preventScroll: true });
+      root?.querySelector<HTMLElement>('.toolbar-month-button');
+    if (next) next.focus({ preventScroll: true });
+    else this._host.focusCard();
   }
 
   /** Lets go of it all, where Grid is no longer what the card draws. */
   rest(): void {
     this._watch(null);
-    this.placeAgain();
     this.rows = this._row = null;
   }
-
-  /** Has the hours open anew at the next update, whatever someone scrolled them to. */
-  placeAgain(): void {
-    const area = this._placed?.area;
-    if (area) for (const type of HANDS) area.removeEventListener(type, this._handled);
-    area?.removeEventListener('scroll', this._scrolled);
-    this._placed = null;
-  }
-
-  /** When someone last had a hand on the hours. */
-  private _handledAt = -Infinity;
-
-  private readonly _handled = (): void => {
-    this._handledAt = performance.now();
-  };
-
-  private get _inHand(): boolean {
-    return performance.now() - this._handledAt < HAND_MS || this._host.showsPick();
-  }
-
-  /**
-   * Keeps a scroll someone made. The browser scrolls too: hours that get shorter for a moment, as
-   * while a header is measured, take the end of the scroll with them, which is no one's place.
-   */
-  private readonly _scrolled = (): void => {
-    const placed = this._placed;
-    if (placed && Math.abs(placed.area.scrollTop - placed.top) > 1 && this._inHand) {
-      placed.moved = true;
-    }
-  };
 
   /**
    * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
    * one: what a day has besides its hours is hidden only where there is no room for it, and never
-   * leaves the hours without theirs. Only in an area whose height its content doesn't decide.
+   * leaves the hours without theirs. Only in an area whose height its content doesn't decide, and
+   * not under a hand moving an event, whose hour would move with the rows over it.
    *
    * Counted in the tallest row the band has had for these days at this width, never in the tallest
    * one drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
@@ -178,21 +126,31 @@ export class GridRoom {
    */
   fitBand(days: string): void {
     this._days = days;
+    if (this._host.held()) return;
+    const area = this._area;
+    const band = area?.querySelector<HTMLElement>('.grid-allday-band');
+    if (!area || !band) {
+      this._watch(null);
+      return;
+    }
     if (!this._host.heightGiven()) {
       if (this.rows !== null) this._host.requestUpdate();
       this.rows = null;
       this._watch(null);
       return;
     }
-    const area = this._area;
-    this._watch(area);
-    const band = area?.querySelector<HTMLElement>('.grid-allday-band');
-    if (!area || !band || area.clientHeight <= 0) return;
     const style = getComputedStyle(band);
     // One day's lanes lay the band's rows out in a grid of their own.
     const rowsIn = getComputedStyle(band.querySelector('.grid-band-lanes') ?? band);
-    const tracks = rowsIn.gridTemplateRows.split(' ').map(computedPx);
-    const drawn = Math.max(...tracks.filter((track) => track > 0));
+    const tracks = rowsIn.gridTemplateRows
+      .split(' ')
+      .map(computedPx)
+      .filter((track) => track > 0);
+    // A single row that holds everything fits whatever the height becomes.
+    const single = tracks.length < 2 && !band.querySelector('.grid-more');
+    this._watch(single ? null : area);
+    if (single || area.clientHeight <= 0) return;
+    const drawn = Math.max(...tracks);
     if (!Number.isFinite(drawn)) return;
     const key = `${days} ${area.clientWidth}`;
     const row = Math.max(drawn, this._row?.key === key ? this._row.px : 0);
@@ -217,63 +175,5 @@ export class GridRoom {
     });
     observer.observe(area);
     this._watched = { area, observer };
-  }
-
-  /**
-   * Puts one day's hours where it is worth reading from, where they scroll: today an hour before now,
-   * and on with it, any other day at its first timed event. A scroll someone made is kept for as long
-   * as that day stays; several days open at their first hour, as they always have.
-   */
-  placeHours(): void {
-    const area = this._area;
-    const bodies = area?.querySelectorAll<HTMLElement>('.grid-day-body') ?? [];
-    const slot = daySlotOn(bodies[0]);
-    if (!area || bodies.length !== 1 || slot?.kind !== 'time') {
-      this.placeAgain();
-      return;
-    }
-    if (area.clientHeight <= 0) return;
-    const day = new Date(slot.timestamp);
-    const key = day.toISOString();
-    const most = area.scrollHeight - area.clientHeight;
-    if (this._placed?.key !== key || this._placed.area !== area) this.placeAgain();
-    this._scrolled();
-    const was = this._placed;
-    if (was?.moved) return;
-    const top = most > 0 ? Math.min(most, this._openAt(bodies[0], slot, day)) : 0;
-    if (Math.abs(area.scrollTop - top) > 1) {
-      // The rows over the hours stay at the area's top as it scrolls, so the hours move under them.
-      // They are pinned only once measured, and WebKit's scroll anchoring then follows what they
-      // covered, an hour or two on.
-      area.style.setProperty('overflow-anchor', 'none');
-      area.scrollTop = top;
-    }
-    if (!was) {
-      this._handledAt = -Infinity;
-      for (const type of HANDS) area.addEventListener(type, this._handled, { passive: true });
-      area.addEventListener('scroll', this._scrolled, { passive: true });
-    }
-    this._placed = { key, area, top: area.scrollTop, moved: false };
-  }
-
-  /** How far down the hours open, in pixels. */
-  private _openAt(
-    body: HTMLElement,
-    slot: { readonly startMin: number; readonly endMin: number },
-    day: Date,
-  ): number {
-    const now = new Date();
-    const span = slot.endMin - slot.startMin;
-    const first = Math.min(
-      ...[...body.querySelectorAll<HTMLElement>('.grid-event')].map(
-        (event) => Grid.blockSpanPct(event).top,
-      ),
-    );
-    const from = Zone.sameDay(day, now)
-      ? Grid.minutesFromMidnight(now) - LEAD_MINUTES.now - slot.startMin
-      : Number.isFinite(first)
-        ? (first / 100) * span - LEAD_MINUTES.event
-        : 0;
-    return Math.max(0, (from / span) * body.offsetHeight - LEAD_ROOM);
   }
 }

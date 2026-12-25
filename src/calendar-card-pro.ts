@@ -2582,17 +2582,18 @@ class CalendarCardPro extends LitElement {
   private readonly _reading = new ReadingPlace(this._viewHost);
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
-  /** Grid's rows and where its hours open, in a height of its own. */
+  /** How many rows Grid's all-day band takes of a height of its own. */
   private readonly _gridRoom: GridRoom = new GridRoom({
+    focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusedInCard: () => this._focusedInCard(),
     heightGiven: () =>
       this._day.dayIsOpen ||
       CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
       ViewConfig.fixedHeight(this.effectiveConfig),
+    held: () => this._edits.drawingPress,
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
-    showsPick: () => this._searchRing !== null,
   });
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(

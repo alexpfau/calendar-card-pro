@@ -391,4 +391,12 @@ describe('the focus on a “+N more” that goes', () => {
     await keep([]);
     expect(card.focused()).toContain('day-add-button');
   });
+
+  it('is handed to the card where nothing else in it takes focus', async () => {
+    const card = await crowded({ toolbar: { enabled: false } });
+    mores(card)[0].focus();
+    card.element.events = [];
+    await card.settle();
+    expect(card.root.activeElement!.localName).toBe('ha-card');
+  });
 });

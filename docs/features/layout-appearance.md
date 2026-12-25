@@ -91,8 +91,8 @@ card_height: 600px
 
 - **An hour is never shorter than `24px`**, or `hour_height` where that is smaller, so an hour-long
   event keeps a line of its title. Below that, the events area scrolls.
-- **The all-day band keeps its rows**, at most
-  [`allday_band_max_rows`](/features/grid-view#all-day-events), and never scrolls on its own.
+- **The all-day band takes up to a third of the events area**, or one row where that is less than one,
+  at most [`allday_band_max_rows`](/features/grid-view#all-day-events), and never scrolls on its own.
 - **The day headers and the all-day band stay at the top** while the hours scroll under them, so
   an all-day event stays in sight, as long as together they take at most two thirds of the events
   area. Past that the day headers stay alone and the band scrolls under them with the hours; where

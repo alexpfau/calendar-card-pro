@@ -605,7 +605,8 @@ export class GridEditsController {
 
   /**
    * Ends the press drawing a new event. Its block goes with it, unless the popover has just
-   * opened on it, which keeps it until the popover closes (`newClosed`).
+   * opened on it, which keeps it until the popover closes (`newClosed`). The band's rows waited for
+   * its end (`GridRoom.fitBand`).
    */
   endDraft(): void {
     if (!this.heldDraft) return;
@@ -614,6 +615,7 @@ export class GridEditsController {
     window.removeEventListener('keydown', this._draftKeyDown, true);
     window.removeEventListener('pointerdown', this._draftSecondContact, true);
     if (!this.newShown?.inPopover) this.dropNew();
+    this._host.requestUpdate();
   }
 
   /** Takes the new event's block away, whatever it was waiting for. */
@@ -1158,7 +1160,8 @@ export class GridEditsController {
 
   /**
    * Ends the press moving an event. Its block goes with it, unless it was dropped, which keeps
-   * it while the popover asks about it or until the refresh after its write brings it.
+   * it while the popover asks about it or until the refresh after its write brings it. The band's rows
+   * waited for its end (`GridRoom.fitBand`).
    */
   endMove(): void {
     const move = this.heldMove;
@@ -1180,6 +1183,7 @@ export class GridEditsController {
     }
     const shown = this.newShown;
     if (shown?.moving && !shown.inPopover && !shown.saved) this.dropNew();
+    this._host.requestUpdate();
   }
 
   /**
