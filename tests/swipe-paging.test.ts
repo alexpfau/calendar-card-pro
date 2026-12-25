@@ -931,6 +931,100 @@ describe('where a swipe pages nothing at all', () => {
     expect(range(card)).toBe(NEXT);
   });
 
+  it('never turns the day from over lanes that scroll, and does from its date', async () => {
+    answerAllDay();
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 1,
+      start_date: 'today',
+      entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+      lanes: true,
+    });
+    await measure(card, 366);
+    expect(card.effectiveView).toBe('grid');
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+    expect(haCard(card).classList.contains('swipe-head')).toBe(true);
+    const area = daysScroller(card);
+    const home = range(card);
+
+    for (const scrollLeft of [0, 60, 100]) {
+      area.scrollLeft = scrollLeft;
+      const hours = root(card).querySelector('.grid-day-body')!;
+      for (const [from, to] of [LEFT, RIGHT]) {
+        pointer(hours, 'pointerdown', ...from);
+        expect(touchMove(hours, from[0] + (to[0] - from[0]) / 4, from[1])).toBe(false);
+        pointer(hours, 'pointermove', ...to);
+        pointer(hours, 'pointerup', ...to);
+        await settle(card);
+        expect(range(card)).toBe(home);
+      }
+    }
+
+    // The date and the all-day events over the lanes turn the day, and the same people stay in view.
+    swipe(root(card).querySelector('.grid-day-header')!, ...LEFT);
+    await settle(card);
+    expect(range(card)).not.toBe(home);
+    expect(area.scrollLeft).toBe(100);
+    swipe(root(card).querySelector('.grid-allday-band')!, ...RIGHT);
+    await settle(card);
+    expect(range(card)).toBe(home);
+    expect(area.scrollLeft).toBe(100);
+
+    // With room for every lane at v7's 40px, which this card from before v8 keeps, the whole card
+    // swipes again.
+    await measure(card, 410);
+    expect(haCard(card).classList.contains('days-scroll')).toBe(false);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(true);
+    // The offset goes with the scrolling: what the area keeps of it would cut off the hours.
+    expect(area.scrollLeft).toBe(0);
+  });
+
+  it('goes back to the start once the filter leaves only lanes that fit', async () => {
+    answerAllDay();
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 1,
+      entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+      lanes: true,
+      toolbar: { ...NAVIGATION_ONLY, legend: 'menu' },
+    });
+    await measure(card, 366);
+    const area = daysScroller(card);
+    area.scrollLeft = 60;
+    card.requestUpdate();
+    await settle(card);
+    expect(area.scrollLeft).toBe(60);
+    const { _calendarFilter: filter, _lanes: lanes } = card as unknown as {
+      _calendarFilter: { toggleCalendar(id: string): void };
+      _lanes: { lanesDrawn: ReadonlyArray<{ key: string }> };
+    };
+    for (const { key } of lanes.lanesDrawn.slice(0, 3)) filter.toggleCalendar(key);
+    await settle(card);
+    expect(haCard(card).classList.contains('days-scroll')).toBe(false);
+    expect(area.scrollLeft).toBe(0);
+  });
+
+  it('holds a day’s date beside the hour axis’s track, labels or none', async () => {
+    answerAllDay();
+    const box = (left: number, width: number) => new DOMRect(left, 0, width, 100);
+    const measured = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        if (this.matches('.grid-container')) return box(10, 600);
+        return this.matches('.grid-day-body') ? box(73, 537) : box(0, 0);
+      });
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 1,
+      entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+      lanes: true,
+      time_grid: { axis_width: '62px', show_axis_labels: false },
+    });
+    await measure(card, 300);
+    expect(gridIn(card).style.getPropertyValue('--calendar-card-grid-day-start')).toBe('63px');
+    measured.mockRestore();
+  });
+
   it('starts and stops scrolling crammed days sideways without the date navigation', async () => {
     // Three days that never shed one, so the width moves only whether they are crammed, and no
     // swipe changes with it, nor a toolbar's plan: the scroll has to draw on its own (backlog
@@ -1135,6 +1229,17 @@ describe('what a card that swipes declares to the browser', () => {
           'ha-card.swipe-paging',
           'ha-card.swipe-paging .content-container',
           'ha-card.swipe-paging .content-container *',
+        ],
+        declarations,
+      },
+      // A grid whose lanes scroll under one day keeps its hours to the browser, and turns the day
+      // from what stays over them.
+      {
+        selectors: [
+          'ha-card.swipe-head',
+          'ha-card.swipe-head .grid-head',
+          'ha-card.swipe-head .grid-head *',
+          'ha-card.swipe-head .grid-allday-row *',
         ],
         declarations,
       },
@@ -1363,7 +1468,7 @@ describe('the motion of a swipe', () => {
 
   it('fades nothing for a pick the width still draws as List, nor where less motion is asked', async () => {
     const card = await mount(SWITCHER);
-    await measure(card, 400);
+    await measure(card, 410);
     await pick(card, 'column');
     expect(card.effectiveView).toBe('list');
     expect(asked).toEqual([]);
@@ -1394,6 +1499,24 @@ describe('the motion of a swipe', () => {
     expect(asked.slice(before).map((a) => a.element)).toEqual([days, days]);
     expect(dim.cancel).toHaveBeenCalled();
     expect(other.cancel).not.toHaveBeenCalled();
+  });
+
+  it('slides a day in as well that a swipe on its date turned to, over lanes that scroll', async () => {
+    answerAllDay();
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 1,
+      entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+      lanes: true,
+    });
+    await measure(card, 366);
+    expect(haCard(card).classList.contains('swipe-head')).toBe(true);
+    swipe(root(card).querySelector('.grid-day-header')!, ...LEFT);
+    await settle(card);
+    expect(asked.map(({ options }) => options.duration)).toEqual([
+      Constants.TIMING.SWIPE_SPRING_BACK,
+      Constants.TIMING.SWIPE_ARRIVAL,
+    ]);
   });
 
   it('slides nothing in once the card no longer swipes, home included', async () => {

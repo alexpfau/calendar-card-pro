@@ -544,7 +544,10 @@ afterEach(() => {
 
 describe('the card', () => {
   // Chips draw each profile's avatar, which adopts the profiles' sheet (backlog item 821).
-  const CHIPS = { toolbar: { show: true, search: true, legend: 'chips' } } as Partial<Types.Config>;
+  const CHIPS = {
+    entities: [ANNA, 'calendar.ben'],
+    toolbar: { show: true, search: true, legend: 'chips' },
+  } as Partial<Types.Config>;
 
   it('adopts its stylesheets as written while both answers are on', async () => {
     const card = await mount(CHIPS);

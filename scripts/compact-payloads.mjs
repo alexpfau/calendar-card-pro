@@ -569,9 +569,10 @@ export function validateDayjsUsage(code, id = 'source.ts') {
           ts.isIdentifier(node.arguments[0]) &&
           node.arguments[0].text === 'href'
         ) &&
-        // `dialogs.js`, the same way: it is handed what it uses of the card, Day.js included.
+        // `dialogs.js` and `year.js`, the same way: they are handed what they use of the card, Day.js
+        // included.
         !(
-          id.replace(/\\/g, '/').endsWith('/src/utils/dialogs-loader.ts') &&
+          id.replace(/\\/g, '/').endsWith('/src/utils/kit-file.ts') &&
           node.arguments.length === 1 &&
           ts.isIdentifier(node.arguments[0]) &&
           node.arguments[0].text === 'href'

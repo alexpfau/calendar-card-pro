@@ -94,8 +94,8 @@ day_tap_action:
 ```
 
 - **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list, or a tap on the day already selected, where the second tap of a double tap does not count. An event and a "+N more" keep their own tap. A small arrow beside a date in Grid and over a narrow month's list says that it opens.
-- **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, and each has room, the day is in lanes.
-- **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time.
+- **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, the day is in lanes wherever two have room; the others are a swipe away.
+- **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time. Over lanes that scroll, a swipe on the hours moves the lanes instead.
 - **The way back** stands over the heading, named for the layout you came from, such as **← Month**, or **← 5 Days** from Grid. Escape and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
 
 The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout, a change to the card, or going to another page and back ends the day.

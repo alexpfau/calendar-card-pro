@@ -15,6 +15,8 @@
  * A profile's chip stands for everything under it: one press shows or hides the profile, and the
  * menu splits a profile holding two or more calendars and lists into each of them, which hide one
  * at a time (backlog item 563, A23). Chips and menu rows follow the order the profiles are written.
+ * Where one profile is all there is, the menu lists its calendars and lists directly and no chip is
+ * drawn, and where a single one of those is, neither is the filter (`FilterController.filterLegend`).
  */
 
 import {
@@ -284,9 +286,38 @@ export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>)
   );
 }
 
+/** A calendar or list the menu lists on its own, under no profile's name. */
+interface DirectRow {
+  item: LegendCalendar;
+  list: boolean;
+  label: string;
+}
+
+/**
+ * The menu's rows where one profile is all it lists: that profile's calendars and lists themselves,
+ * since one row over them would only repeat the card. Each goes by its own name; a calendar and a
+ * list of the same name by "Calendar" and "To-dos".
+ *
+ * @param legend - Legend description from the card
+ * @returns The rows, or undefined where the menu lists profiles
+ */
+function directRows(legend: CalendarLegend): DirectRow[] | undefined {
+  const [profile, ...others] = legend.calendars;
+  if (!profile || others.length > 0 || legend.only || !grouped(profile)) return undefined;
+  const loose = legend.lists ?? [];
+  const members = [...membersOf(profile), ...loose];
+  return members.map((item) => {
+    const list = profile.parts?.includes(item) === true || loose.includes(item);
+    const twin = members.some((other) => other !== item && other.name === item.name);
+    const generic = list ? legend.todosLabel : legend.calendarLabel;
+    return { item, list, label: (twin ? generic : undefined) ?? item.name };
+  });
+}
+
 /**
  * What the filter hides, by name: each profile, calendar or list the menu lists, once however much
  * of it is hidden, and where only a part of it is, that part after it ("Family (School holidays)").
+ * Where the menu lists one profile's own calendars and lists, those.
  *
  * @param legend - Legend description from the card
  * @param since - Keys left out, as those the configuration starts hidden
@@ -296,6 +327,12 @@ export function hiddenNames(
   legend: CalendarLegend,
   since: ReadonlySet<string> = new Set(),
 ): string[] {
+  const direct = directRows(legend);
+  if (direct) {
+    return direct
+      .filter(({ item }) => !item.shown && !Profiles.keyHidden(since, item.id))
+      .map(({ label }) => label);
+  }
   return [...legend.calendars, ...(legend.lists ?? [])].flatMap((unit) => {
     const one = sole(unit);
     const members = one ? [one] : grouped(unit) ? membersOf(unit) : [unit];
@@ -879,6 +916,8 @@ export function renderLegendButton(legend: CalendarLegend, chipsDrawn = false): 
     legend.lists && only?.unassigned
       ? html`<div class="legend-menu-section legend-menu-own">${unassigned}</div>`
       : unassigned;
+  const direct = directRows(legend);
+  const sections = legend.lists !== undefined && direct === undefined;
   const showAll = renderSetAllButton(legend, true, !hides, hides);
   const hideAll = renderSetAllButton(legend, false, emptied, !hides);
   const state = filterState(legend, legend.startsHidden);
@@ -922,20 +961,24 @@ export function renderLegendButton(legend: CalendarLegend, chipsDrawn = false): 
       <div class="legend-menu-actions">${showAll}${hideAll}</div>
       <div
         class="legend-menu-list"
-        role=${legend.lists ? nothing : 'group'}
-        aria-label=${legend.lists ? nothing : name}
-        ${fadeEdges({ axis: 'y', ...(legend.lists && { name }) })}
+        role=${sections ? nothing : 'group'}
+        aria-label=${sections ? nothing : name}
+        ${fadeEdges({ axis: 'y', ...(sections && { name }) })}
       >
         ${
-          legend.lists
+          sections
             ? [
                 section(legend.profilesName ?? name, legend.calendars, true),
-                legend.lists.length > 0
-                  ? section(legend.listsName ?? '', legend.lists, false)
+                legend.lists!.length > 0
+                  ? section(legend.listsName ?? '', legend.lists!, false)
                   : nothing,
                 onlyTail,
               ]
-            : [...legend.calendars.map((calendar) => person(calendar)), onlyTail]
+            : direct
+              ? direct.map(({ item, list, label }) =>
+                  row(item, undefined, list, rowLead(item, list), label),
+                )
+              : [...legend.calendars.map((calendar) => person(calendar)), onlyTail]
         }
       </div>
       <p class="legend-menu-scope" id="legend-scope">${legend.scopeText}</p>

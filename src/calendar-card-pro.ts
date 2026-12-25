@@ -2188,6 +2188,7 @@ class CalendarCardPro extends LitElement {
       requestUpdate: () => this.requestUpdate(),
       safeHass: () => this.safeHass,
       scheduleGridScaleSync: () => this._scheduleGridScaleSync(),
+      dayLanesScroll: () => this._scroll.dayLanesScroll,
       scrollsSideways: () => this._scroll.scrollsSideways,
       searchRing: () => this._searchRing,
       searchRingPending: () => this._searchRingPending,
@@ -6337,10 +6338,11 @@ class CalendarCardPro extends LitElement {
     // holding its days is crammed, which decides whether its days scroll sideways at
     // `min_day_width` (`_scroll.daysScroll`, backlog item 663) and so whether it swipes, with or without
     // the date navigation. A list's lanes too, which fit the width side by side, scrolling, or
-    // not at all.
+    // not at all, and how wide a grid's day is whose lanes scroll (backlog item 773).
     const shownBefore = this._shownColumnCount;
     const swipeBefore = this._swipe.swipeAvailable;
-    const daysScrollBefore = this._scroll.daysScroll;
+    const daysScrollBefore = this._scroll.daysScrollPx;
+    const dayLanesBefore = this._day.dayLanes;
     const lanesBefore = this._lanes.listLaneMode;
 
     const previousWidth = this._measuredWidthPx;
@@ -6368,7 +6370,8 @@ class CalendarCardPro extends LitElement {
       if (
         this._shownColumnCount !== shownBefore ||
         this._swipe.swipeAvailable !== swipeBefore ||
-        this._scroll.daysScroll !== daysScrollBefore ||
+        this._scroll.daysScrollPx !== daysScrollBefore ||
+        this._day.dayLanes !== dayLanesBefore ||
         lanesNow !== lanesBefore
       ) {
         this.requestUpdate();
@@ -7997,7 +8000,7 @@ class CalendarCardPro extends LitElement {
       Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
     const canSwipe = this._swipe.swipeStartsAt(ev);
-    const swipeable = canSwipe && this._swipe.swipeAvailable;
+    const swipeable = canSwipe && this._swipe.swipesFrom(path ?? this._pathOf(ev) ?? []);
     const edges =
       canSwipe && ev.pointerType === 'touch' && this._swipe.edgeSwipeAvailable
         ? ScrollEdge.scrollEdges(ev)
@@ -9468,8 +9471,11 @@ class CalendarCardPro extends LitElement {
    */
   private _carryPendingChoice(): boolean {
     if (this._choosing === null || !this.isConnected || this._isBeingEdited) return false;
-    if (this._pendingSettle) this._settleChoices(this._choosing);
-    if (!this._missedChoices) return false;
+    const looks = this._pendingSettle;
+    if (looks) this._settleChoices(this._choosing);
+    // Read before it stood on its dashboard, a card has missed what another there had drafted.
+    const missed = looks && DeviceChoices.isDrafted(this._choosing);
+    if (!missed && !this._missedChoices) return false;
     this._readChoicesAgain();
     return true;
   }
@@ -10852,7 +10858,7 @@ class CalendarCardPro extends LitElement {
       this._hostsControls(toolbar, drawsEventTarget),
       this._pages.pageLoads && !this.isInitialLoad,
       this._refreshPhase,
-      this._swipe.swipeAvailable,
+      this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
       this._tapControl(),
       this._weatherStale(Date.now()),
       this._lanes.listLanesScroll,
@@ -11036,11 +11042,9 @@ class CalendarCardPro extends LitElement {
     // A to-do-only card has no calendar body: no month, dates or filter (spec §8.5). Its search
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
-    // A card with people or shared spaces draws its filter even with lists alone: its button, as
-    // the To-dos body does (backlog items 708, 823). A card of plain lists draws none.
-    const legend = this._calendarFilter.plainListsCard
-      ? undefined
-      : this._calendarFilter.filterLegend();
+    // A card with two lists or more draws its filter even with lists alone: its button, as
+    // the To-dos body does (backlog items 708, 823).
+    const legend = this._calendarFilter.filterLegend();
     const chipsShown = legend !== undefined && !legend.folded;
     const menu = todoOnly ? undefined : this._modes.modeMenu();
     this._modeWord = menu?.label ?? '';
@@ -13432,7 +13436,7 @@ class CalendarCardPro extends LitElement {
     return (
       this._pages.wantsNavigation ||
       this._offersLayouts ||
-      this._calendarFilter.wantsLegend ||
+      this._calendarFilter.offersFilter ||
       this._hasExpandAction ||
       this._todoSetup.kind !== 'none'
     );

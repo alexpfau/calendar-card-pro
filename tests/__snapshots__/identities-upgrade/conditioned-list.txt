@@ -1,25 +1,6 @@
 {
-  "chips": [
-    {
-      "id": "profile:anna_2",
-      "name": "Anna",
-      "color": "#e91e63",
-      "face": true,
-      "sources": null,
-      "state": "true"
-    }
-  ],
-  "menu": [
-    {
-      "id": "todo.anna",
-      "label": "Anna",
-      "color": "#e91e63"
-    },
-    {
-      "label": "Not assigned",
-      "color": ""
-    }
-  ],
+  "chips": [],
+  "menu": [],
   "filter": [
     "profile:anna",
     "todo.anna"

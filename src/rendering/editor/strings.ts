@@ -1827,7 +1827,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'lanes.aliases':
     'people, person, column per person, side by side, family, swimlanes, fixed position',
   min_lane_width: 'Minimum Lane Width',
-  'min_lane_width.helper': 'The default is 112px in List and 40px in Grid.',
+  'min_lane_width.helper':
+    'The default is 112px in List and 40px in Grid, 64px where Grid shows one day.',
   lanes_fallback: 'When Lanes Don’t Fit',
   'lanes_fallback.option.scroll.label': 'Scroll them sideways',
   'lanes_fallback.option.list.label': 'Show the plain list',
@@ -1940,7 +1941,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.add_event.todos': 'Add Button',
   'toolbar.legend': 'Calendar Filter',
   'toolbar.legend.helper':
-    'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
+    'Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on.',
   // A second line under Calendar Filter's forms on a card with to-do lists.
   'toolbar.legend.helper_todos':
     'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',

@@ -63,6 +63,11 @@ const LINES =
 export interface FadePins {
   /** What stays at its top, as pinned day headers. */
   readonly top?: number;
+  /**
+   * How much of its top stays in place while the rest scrolls sideways, which that fade leaves
+   * alone, as a day's date over its lanes.
+   */
+  readonly still?: number;
   /** What stays at its foot, as a panel's buttons. */
   readonly bottom?: number;
   /** What stays at its inline start, as the hour axis or List's dates. */
@@ -135,6 +140,8 @@ interface Measured {
   readonly rtl: boolean;
   /** What stays in place at each side, and how long a fade is at most along each axis. */
   readonly pin: Readonly<Record<Side, number>>;
+  /** What of it at the top no sideways fade covers. */
+  readonly still: number;
   /** What of it at the top `scroll-padding` keeps clear of. */
   readonly clearTop: number;
   /** The longest a fade at the top is, and what rests under it stands clear of besides. */
@@ -301,6 +308,7 @@ class Region {
       pin,
       longY,
       longX,
+      still: stays.still ?? 0,
       clearTop: stays.clearTop ?? pin.top,
       before: this._options.before,
       cut: stays.cut ?? 0,
@@ -433,9 +441,10 @@ class Region {
         top + target.offsetHeight,
       );
     }
-    if (measured.maxX && this._roomX < measured.longX) {
+    // Sideways always: Chromium leaves what is cut by the edge where it is.
+    if (measured.maxX) {
       const start = (item.left - region.left) / scale;
-      const clear = this._roomX + RING;
+      const clear = Math.min(this._roomX, measured.longX) + RING;
       element.scrollLeft += past(
         pin.left + clear,
         element.clientWidth - pin.right - clear,
@@ -569,6 +578,7 @@ class Region {
         layer(down, undefined, undefined, x ? 'intersect' : 'add');
       }
       if (x) {
+        if (m.still) layer('linear-gradient(#000 0 0)', '0 0', `100% ${px(m.still)}`);
         layer(
           gradient(
             'to right',

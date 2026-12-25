@@ -203,12 +203,14 @@ describe('a list under visibility conditions (671)', () => {
     expect($(card, '.todo-sidebar')).toBeNull();
     expect($(card, '.todos-button')).toBeNull();
     expect($(card, '[data-view="todos"]')).toBeNull();
-    expect(chips(card)).toEqual(['profile:anna']);
+    // One calendar is all she sees, which leaves the filter nothing to choose between.
+    expect(chips(card)).toEqual([]);
 
     await signIn(card, at, 'u-ben');
     expect($(card, '.todo-sidebar')).not.toBeNull();
     expect($(card, '.todos-button')).not.toBeNull();
     expect($(card, '[data-view="todos"]')).not.toBeNull();
+    expect(chips(card)).toContain('profile:anna');
   });
 
   it.each([true, false])(

@@ -94,6 +94,7 @@ src/
 │   │   ├── stories.ts            # The Example Stories Quick Setup starts from
 │   │   ├── preview.ts            # Configurations previewed before a change is made
 │   │   ├── calendar-list.ts      # Entries grouped by calendar, and the list's operations
+│   │   ├── card-id.ts            # The id a card gets with its first change
 │   │   ├── split.ts              # Split This Calendar: when an entry can split, and what it writes
 │   │   ├── split-review.ts       # Where an entry's upcoming events land after a split
 │   │   ├── calendar-days.ts      # The card's week and clock rules, as Split's review reads them
@@ -218,6 +219,9 @@ src/
 │   ├── strings.ts                # The English to-do strings, and the others read from the card's language file
 │   ├── styles.ts                 # The to-do surfaces' one stylesheet
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
+├── year/                         # `year.js`: only a card that shows Year loads it
+│   ├── index.ts                  # What the file gives the card, and its stamp
+│   └── months.ts                 # The twelve months a year holds, as plain numbers
 ├── translations/                 # Localization support
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
@@ -282,7 +286,9 @@ src/
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card
     ├── todos-loader.ts           # Loads `todos.js` beside the card, with the card's kit
+    ├── kit-file.ts               # Fetches a file that is handed what it shares with the card
     ├── dialogs-loader.ts         # Fetches `dialogs.js` once the card has drawn, or for a press
+    ├── year-loader.ts            # Fetches `year.js` when a card first shows Year
     ├── focus.ts                  # Where focus is, through every shadow root
     ├── links.ts                  # Web addresses in an event's text, as link pieces
     ├── weather.ts                # Weather data fetching and processing
@@ -409,10 +415,10 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, one
 file per card language, `calendar-card-pro-de.js` and so on, the editor, `editor.js`, one file per
 editor language, `editor-de.js` and so on, the to-do file, `todos.js`, the dialogs' file,
-`dialogs.js`, and the time-zone file, `zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
+`dialogs.js`, Year, `year.js`, and the time-zone file, `zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
 someone opens it, which keeps the editor off every dashboard load; the editor fetches only the
-language it is drawn in, only a card with to-do lists fetches `todos.js`, and only a card that
-shows a time zone other than the browser's fetches `zone.js`. Every card fetches `dialogs.js`, but
+language it is drawn in, only a card with to-do lists fetches `todos.js`, only a card that shows Year
+fetches `year.js`, and only a card that shows a time zone other than the browser's fetches `zone.js`. Every card fetches `dialogs.js`, but
 only once it has drawn.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
@@ -420,8 +426,8 @@ carrying its own cache-busting query onto it, where neither module graph sees it
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given, and the card finds its language file, `todos.js`, `dialogs.js` and `zone.js` the same way
-(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/dialogs-loader.ts`,
+was given, and the card finds its language file, `todos.js`, `dialogs.js`, `year.js` and `zone.js` the same way
+(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/kit-file.ts`,
 `utils/zone-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
 
@@ -505,7 +511,7 @@ draws before a press, and it was a tenth of the card's file.
   says why there was none.
 - **Nothing of the card in it.** The dialogs' modules import the card's as any module does, and a
   test runs them so. The build leaves those imports out and hands them over as a kit
-  (`scripts/dialogs-kit.mjs`, `cardKit` in the loader), Lit first of all. It fails on a name the kit
+  (`scripts/file-kits.mjs`, `cardKit` in the loader), Lit first of all. It fails on a name the kit
   lacks or no dialog asks for, on a module of the card's inside `dialogs.js`, and on one of the
   dialogs' inside the card.
 - **Both files of one build.** Each carries a stamp of the dialogs' sources, and the card refuses a
@@ -513,6 +519,13 @@ draws before a press, and it was a tenth of the card's file.
 - **Shortened names.** The dialogs extend Lit's element across two files, so the build keeps their
   shortened members off Lit's own short names, and `check:bundle` runs the built card and opens
   every dialog, since nothing but the built files shows such a clash.
+
+### Year's File
+
+The layout Year is `year.js`, built from `src/year/index.ts`. A card asks for it when it first shows
+Year (`utils/year-loader.ts`), once per page, and a card that never does loads nothing for it. It is
+built and checked as the dialogs' file is: its modules import the card's, the build hands those over
+as a kit, and a stamp ties it to the card it was built with.
 
 ### The To-do File
 

@@ -23,7 +23,8 @@ describe("the keys only v8 has are its types' less v7.3's", () => {
   );
   const added = (now: string, before: keyof typeof V7_KEYS.types) =>
     Object.keys(v8[now])
-      .filter((key) => !key.startsWith('_') && !v7(before).includes(key))
+      // An id says nothing of the shape a card is written in.
+      .filter((key) => !key.startsWith('_') && key !== 'card_id' && !v7(before).includes(key))
       .sort();
 
   it.each([

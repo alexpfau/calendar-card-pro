@@ -302,6 +302,7 @@ async function* renders(at: Home): AsyncGenerator<{ name: string; card: Card }> 
   const split = await mount(
     {
       ...mixed,
+      entities: [ANNA, 'calendar.ben'],
       todo_lists: [
         { entity: CHORES, link_calendar: ANNA },
         { entity: SHOPPING, link_calendar: ANNA },
@@ -809,8 +810,10 @@ describe('Pick From Preview’s to-do parts', () => {
       'ha-card': 'page › card_header › heading.general',
       '.header-container': 'page › card_header › heading.general',
       '.card-toolbar': 'page › card_header › heading_toolbar',
-      // Every profile is one list and no one else, so its toolbar draws no Calendar Filter, as an
-      // older card of lists drew none (backlog item 821).
+      // Two lists are two things to hide, so the toolbar draws its Calendar Filter.
+      '.legend-button': 'page › card_header › heading_toolbar',
+      '.legend-menu': 'page › card_header › heading_toolbar',
+      '.legend-menu-row.todo-list': 'todo_list › heading.name_and_look',
       '.todos-button': 'page › card_header › heading_toolbar',
       '.todo-view': 'overview › calendars',
       '.todo-rail': 'overview › calendars',
