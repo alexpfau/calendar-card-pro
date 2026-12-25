@@ -6,11 +6,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VIEW_CHOICE_BEFORE_V8, choiceKey, storeBeforeV8 } from './helpers/device-choice';
+import { resolveToolbar } from '../src/config/config';
 import * as Constants from '../src/config/constants';
+import { overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import { MODES } from '../src/config/v8/modes';
 import type { OverlayFrame, OverlayParams } from '../src/rendering/overlay';
-import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
+import { VIEW_CHOICE_STORAGE_KEY, writePicks, writeViewChoice } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -227,6 +229,53 @@ describe('what there is to choose', () => {
     expect(find(none, '.card-toolbar')).toBeNull();
   });
 
+  it.each<[string, Raw, boolean]>([
+    ['with the view switcher', {}, true],
+    ['not without it', { view_switcher: false }, false],
+    ['by itself where the author asks for it', { view_switcher: false, mode_button: true }, true],
+    ['not beside the switcher where the author turns it off', { mode_button: false }, false],
+    ['with it again under `auto`', { mode_button: 'auto' }, true],
+    ['by the switcher where it is set to nothing known', { mode_button: 'yes' }, true],
+  ])('is there %s', async (_, toolbar, there) => {
+    // On the card, over an opened day, whose menu holds Lanes alone, and at full size by its own.
+    const raw = config({
+      config_version: 8,
+      view: 'time_grid',
+      toolbar: { show: true, ...toolbar },
+    });
+    const card = await mount(raw, { width: 1300 });
+    expect(button(card) !== null).toBe(there);
+    (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(new Date());
+    await settle(card);
+    expect(button(card) !== null).toBe(there);
+    document.body.replaceChildren();
+    // Modes the author wrote are what the menu holds where there is one, not a wish for one.
+    const modes = { ...raw, time_grid: { modes: ['day', 'days'] } };
+    expect(button(await mount(modes, { width: 1300 })) !== null).toBe(there);
+  });
+
+  it('comes at full size with the switcher there, whatever the card’s own is', async () => {
+    const at = (toolbar: Raw, overlay?: Raw) =>
+      overlayConfig(config({ toolbar: { show: true, ...toolbar }, ...(overlay && { overlay }) }));
+    const there = (raw: Raw) => resolveToolbar(raw as never).modeButton;
+    expect(there(at({ view_switcher: false }))).toBe(true);
+    expect(there(at({}, { toolbar: { view_switcher: false } }))).toBe(false);
+    expect(there(at({ mode_button: false }))).toBe(false);
+  });
+
+  it('leaves a device without the button in the author’s modes, its layout kept', async () => {
+    const raw = config({ toolbar: { show: true, mode_button: false } });
+    writeViewChoice(choiceKey(raw), 'column');
+    writePicks(choiceKey(raw), { modes: { agenda: 'day_cards' }, counts: { days: 3 } });
+    const card = await mount(raw);
+    expect(card.effectiveView).toBe('list');
+    writeViewChoice(choiceKey(raw), 'grid');
+    writePicks(choiceKey(raw), { modes: { time_grid: 'day' }, counts: { days: 3 } });
+    document.body.replaceChildren();
+    const grid = await mount(raw);
+    expect([grid.effectiveView, days(grid)]).toEqual(['grid', 7]);
+  });
+
   it('leaves out a mode the width cannot draw, and says why', async () => {
     const weeks = config({ view: 'month', month: { start: 'week', weeks: 2 } });
     const wide = await mount(weeks);
@@ -392,7 +441,7 @@ describe('the count', () => {
 
   it('loads more days than the author’s only once they are asked for', async () => {
     const card = await mount(
-      config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+      config({ view: 'grid', toolbar: { show: true, view_switcher: false, mode_button: true } }),
       {
         width: 1400,
       },
@@ -410,7 +459,7 @@ describe('the count', () => {
     'loads once for a few quick presses, for the last number, where a draw takes %s ms',
     async (draw) => {
       const card = await mount(
-        config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+        config({ view: 'grid', toolbar: { show: true, view_switcher: false, mode_button: true } }),
         { width: 1400 },
       );
       const asked = windows.length;
@@ -444,7 +493,7 @@ describe('the count', () => {
         view: 'grid',
         days_to_show: 3,
         profiles: [{ name: 'Anna', calendars: ['calendar.anna'] }],
-        toolbar: { show: true, view_switcher: false },
+        toolbar: { show: true, view_switcher: false, mode_button: true },
       }),
       { width: 1400 },
     );
@@ -737,7 +786,13 @@ describe('what a device keeps', () => {
         config_version: 8,
         view: 'time_grid',
         time_grid: { mode: 'day', modes: ['day'], lanes: on },
-        toolbar: { show: true, view_switcher: false, legend: false, reset: true },
+        toolbar: {
+          show: true,
+          view_switcher: false,
+          mode_button: true,
+          legend: false,
+          reset: true,
+        },
       });
       const [was, now] = on ? ['Day · Lanes', 'Day'] : ['Day', 'Day · Lanes'];
       const card = await mount(raw);
@@ -756,7 +811,7 @@ describe('what a device keeps', () => {
       config_version: 8,
       view: 'agenda',
       agenda: { modes: ['list'] },
-      toolbar: { show: true, view_switcher: false },
+      toolbar: { show: true, view_switcher: false, mode_button: true },
     });
     const openDay = async (card: CardUnderTest) => {
       (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(new Date());
@@ -995,7 +1050,7 @@ describe('`narrow`', () => {
         config_version: 8,
         view: 'time_grid',
         days_to_show: 3,
-        toolbar: { show: true, view_switcher: false },
+        toolbar: { show: true, view_switcher: false, mode_button: true },
         narrow: { view: 'agenda', below: 800 },
         agenda: { days_to_show: 14 },
       }),

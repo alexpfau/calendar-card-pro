@@ -11,20 +11,20 @@ describe('the heading row', () => {
     rest: 100,
   });
 
-  it('gives way a step at a time: the month, the button’s suffix, the year, the word, the line', () => {
-    expect(fits).toEqual([380, 310, 260, 220, 190]);
+  it('gives way a step at a time: the month, the button’s suffix, the word, the year, the line', () => {
+    expect(fits).toEqual([380, 310, 260, 230, 190]);
     const at = (width: number) => {
       const { month, mode, wraps } = headingStep(width, fits);
       return `${month} ${mode}${wraps ? ' wraps' : ''}`;
     };
-    expect([380, 379, 310, 309, 260, 259, 220, 219, 190, 189].map(at)).toEqual([
+    expect([380, 379, 310, 309, 260, 259, 230, 229, 190, 189].map(at)).toEqual([
       'long full',
       'short full',
       'short full',
       'short brief',
       'short brief',
-      'bare brief',
-      'bare brief',
+      'short icon',
+      'short icon',
       'bare icon',
       'bare icon',
       'bare icon wraps',
@@ -36,12 +36,12 @@ describe('the heading row', () => {
     const december = (language: string) => monthHeadingText(monthHeadings(language, 'bare')[11]);
     expect(['en', 'de', 'ja', 'zh-cn', 'fr'].map(december)).toEqual([
       'Dec',
-      'Dez.',
+      'Dez',
       '12月',
       '12月',
-      'Déc.',
+      'Déc',
     ]);
-    // Languages that abbreviate a month to its number write its name.
-    expect(['bg', 'lt', 'sk'].map(december)).toEqual(['Декември', 'Gruodis', 'December']);
+    // Languages that count the month in their short form write its name.
+    expect(['bg', 'lt', 'sk'].map(december)).toEqual(['Дек', 'Grd', 'Dec']);
   });
 });

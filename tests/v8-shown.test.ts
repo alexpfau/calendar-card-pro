@@ -129,8 +129,11 @@ describe('a card with picks', () => {
 
   it('loads for every mode it offers from the start', () => {
     const raw = { view: 'list', days_to_show: 2, column: { days_to_show: 9 } };
-    const only = { toolbar: { show: true, view_switcher: false } };
+    const only = { toolbar: { show: true, view_switcher: false, mode_button: true } };
     expect(ViewConfig.loadedDaysToShow(shown({ ...raw, ...only }).result)).toBe(9);
+    // Without the button the card stays in the mode it opens in.
+    const alone = { toolbar: { show: true, view_switcher: false } };
+    expect(ViewConfig.loadedDaysToShow(shown({ ...raw, ...alone }).result)).toBe(2);
     const bare = shown({ ...raw, toolbar: { show: false } });
     expect(ViewConfig.loadedDaysToShow(bare.result)).toBe(2);
   });

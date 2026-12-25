@@ -689,6 +689,9 @@ export class OpenedDayController {
     const shortest = Paging.dayHeadings(language, 'short', now);
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
+      ...(short && {
+        spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
+      }),
       reserve: [],
       full: Paging.dayHeadings(language, 'long', now),
       short,

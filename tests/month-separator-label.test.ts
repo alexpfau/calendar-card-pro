@@ -13,6 +13,7 @@ import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { headingOracle } from './helpers/short-month';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -94,16 +95,11 @@ function render(
   return container;
 }
 
-/**
- * A month and year as `Intl` writes them, its first letter raised where the month leads: the
- * oracle for the label, built from `Intl` directly rather than from the card's own formatter.
- */
-function intlMonth(date: Date, language: string, form: 'long' | 'short'): string {
-  const format = new Intl.DateTimeFormat(language, { month: form, year: 'numeric' });
-  const text = format.format(date);
-  return format.formatToParts(date)[0]?.type === 'month'
-    ? text.charAt(0).toLocaleUpperCase(format.resolvedOptions().locale) + text.slice(1)
-    : text;
+/** A month and year as the label is to write them, from `Intl` and the language files alone. */
+function monthOf(date: Date, language: string): string {
+  const { before, month, after } = headingOracle(date, language, 'short');
+  // `Intl`'s text sets a no-break space where its parts have a plain one.
+  return `${before}${month}${after}`.replace(/\s/g, ' ');
 }
 
 /** A dashboard in a given language, with what decides its direction. */
@@ -131,8 +127,8 @@ const RLM = '\u200F';
 
 /** The labels drawn, in document order. */
 function labels(container: HTMLElement): string[] {
-  return [...container.querySelectorAll('.month-separator-label')].map(
-    (label) => label.textContent ?? '',
+  return [...container.querySelectorAll('.month-separator-label')].map((label) =>
+    (label.textContent ?? '').replace(/\s/g, ' '),
   );
 }
 
@@ -392,7 +388,7 @@ describe('the month rule names its month', () => {
     const july = new Date(2026, 6, 1);
     const january = new Date(2027, 0, 1);
     const february = new Date(2027, 1, 1);
-    for (const language of ['de', 'pl', 'ja']) {
+    for (const language of ['fr', 'pl', 'ja']) {
       const plain = render(
         { ...RULES, month_separator_label: true },
         MID_WEEK,
@@ -401,13 +397,10 @@ describe('the month rule names its month', () => {
         language,
       );
       const row = render(WEEKS, WEEK_START, 'list', null, language);
-      expect(labels(plain), language).toEqual([
-        intlMonth(june, language, 'short'),
-        intlMonth(july, language, 'short'),
-      ]);
+      expect(labels(plain), language).toEqual([monthOf(june, language), monthOf(july, language)]);
       expect(labels(row), language).toEqual([
-        intlMonth(january, language, 'short'),
-        intlMonth(february, language, 'short'),
+        monthOf(january, language),
+        monthOf(february, language),
       ]);
       expect(row.querySelector('.week-row-table .month-separator-label'), language).not.toBeNull();
       for (const label of [plain, row].flatMap((each) => [
@@ -416,11 +409,11 @@ describe('the month rule names its month', () => {
         expect(label.getAttribute('lang'), language).toBe(language);
       }
     }
-    // The control: German and English differ here, so an English label would fail above.
-    expect(intlMonth(july, 'de', 'short')).not.toBe(intlMonth(july, 'en', 'short'));
+    // The control: French and English differ here, so an English label would fail above.
+    expect(monthOf(july, 'fr')).not.toBe(monthOf(july, 'en'));
   });
 
-  it('names the month in full where the short form is only a number, on both paths', () => {
+  it('names the month where the language would count it, on both paths', () => {
     // Which language abbreviates a month to its number is CLDR's to say and can change between
     // runtimes, so the language is found in the runtime's own data rather than named here.
     const june = new Date(2026, 5, 1);
@@ -436,24 +429,23 @@ describe('the month rule names its month', () => {
         (date) => !named(language, date, 'short') && named(language, date, 'long'),
       ),
     );
-    // The denominator: some card language takes the fallback, or this test checked nothing.
+    // The denominator: some card language counts its short months, or this test checked nothing.
     expect(numeric.length).toBeGreaterThan(0);
 
     for (const language of numeric) {
       expect(
         labels(render({ ...RULES, month_separator_label: true }, MID_WEEK, 'list', null, language)),
         language,
-      ).toEqual([intlMonth(june, language, 'long'), intlMonth(july, language, 'long')]);
+      ).toEqual([monthOf(june, language), monthOf(july, language)]);
       expect(labels(render(WEEKS, WEEK_START, 'list', null, language)), language).toEqual([
-        intlMonth(january, language, 'long'),
-        intlMonth(february, language, 'long'),
+        monthOf(january, language),
+        monthOf(february, language),
       ]);
     }
   });
 
   it("keeps the label in its language's direction on a dashboard running the other way", () => {
-    const hebrew = (year: number, month: number) =>
-      intlMonth(new Date(year, month, 1), 'he', 'short');
+    const hebrew = (year: number, month: number) => monthOf(new Date(year, month, 1), 'he');
     const weeks = WEEKS;
     const on = { ...RULES, month_separator_label: true };
     const marked = (mark: string, ...texts: string[]) =>

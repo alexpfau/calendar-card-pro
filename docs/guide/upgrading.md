@@ -104,6 +104,26 @@ A card with a fixed height, a menu, a popover or the to-do sidebar now
 bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
 the list's foot says the same. There is nothing to set, and no layout moves.
 
+### List & Day Cards Share One Entry
+
+The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
+Month. List and Day Cards are two ways to draw the Agenda, and a
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date picks between
+them, along with the number of days or weeks and Grid's lanes. A card that turns the view switcher off
+gets no mode button either. To take it away beside a switcher, or to have it without one:
+
+```yaml
+toolbar:
+  show: true
+  mode_button: false # or true, where view_switcher is false
+```
+
+### A Shortened Month Has No Dot
+
+Where a heading shortens its month, on a narrow card or in the
+[month's name in a list](/features/layout-appearance#naming-the-month-on-its-rule), it now uses the short name the
+days carry: "Dez 2026" in German rather than "Dez. 2026". There is nothing to set.
+
 ### The Calendar Filter Needs Something to Choose
 
 The [calendar filter](/features/header-toolbar#showing-hiding-calendars) is on by default with the

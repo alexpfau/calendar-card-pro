@@ -11162,7 +11162,7 @@ class CalendarCardPro extends LitElement {
    * full fits beside the
    * arrows and in the language's short form while it does not (`_syncMonthFit`), and always in
    * full while the chips show, since they are drawn only where the full month leaves them room.
-   * Everything comes from `Intl` in the card's language, so no card string is needed.
+   * Everything comes from `Intl` in the card's language but the short names, which are the card's.
    *
    * @param chipsShown - Whether this render draws the legend's chips
    * @param step - How it shares the row with the mode button, where one is drawn
@@ -11187,6 +11187,7 @@ class CalendarCardPro extends LitElement {
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
+      ...(form !== 'long' && { spoken: Paging.monthHeading(this._headerMonth(page), language) }),
       reserve: Paging.monthHeadings(language, form),
       full: Paging.monthHeadings(language, 'long'),
       short: form !== 'long',
