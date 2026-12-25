@@ -266,6 +266,8 @@ describe('the repaint lands on the minute', () => {
 
   it('arms one timer again after each tick, never a second', async () => {
     const element = await mounted({ view: 'grid' });
+    // Past the one timer the card arms once, for its dashboard's note.
+    await vi.advanceTimersByTimeAsync(2_500);
     const armed = vi.getTimerCount();
 
     await vi.advanceTimersByTimeAsync(3 * 60_000);

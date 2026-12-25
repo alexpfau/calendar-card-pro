@@ -112,6 +112,7 @@ import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
+import { dashboardConfig, noteDashboard } from './utils/dashboard-note';
 import * as Dates from './utils/dates';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
@@ -157,6 +158,9 @@ import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
 import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
+
+/** How long after it draws a card notes the dashboard it stands on (`dashboard-note.ts`), in ms. */
+const NOTE_DELAY = 2000;
 
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
@@ -6434,6 +6438,8 @@ class CalendarCardPro extends LitElement {
     this._syncGridDisclosureSafety();
     this._syncHeadPin();
     this._syncDockRadius();
+    // Put back before it was noted, and with nothing to draw.
+    if (this.hasUpdated) this._syncNote();
   }
 
   disconnectedCallback() {
@@ -6448,6 +6454,7 @@ class CalendarCardPro extends LitElement {
   }
 
   private _stopCard(): void {
+    this._forgetNote();
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
@@ -9823,6 +9830,7 @@ class CalendarCardPro extends LitElement {
     Menu.repositionMenus(this.renderRoot);
     Toolbar.paintSelectedView(this.renderRoot);
     this._syncDockRadius();
+    this._syncNote();
 
     // Last, as an editor that hears it may configure the card there and then.
     if (this.isConnected && this._saidEdited !== this._isBeingEdited) {
@@ -9834,6 +9842,37 @@ class CalendarCardPro extends LitElement {
   //-----------------------------------------------------------------------------
   // PRIVATE METHODS
   //-----------------------------------------------------------------------------
+
+  private _noteTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** What Home Assistant had configured the card with ({@link given}) when it last took a note. */
+  private _noteOf: CalendarCardPro['given'];
+
+  /** The dashboard's configuration when the card last looked at it for the note. */
+  private _noteDashboard: unknown;
+
+  /**
+   * Has the dashboard noted once the card has drawn, and again once Home Assistant has configured
+   * the card anew, editing has ended, or, by the card's next update, anything else on the dashboard
+   * has changed, of which no card is told. Never by a card in full size, which stands on none.
+   */
+  private _syncNote(): void {
+    if (!this.isConnected || this._isBeingEdited || this.overlayFrame) return this._forgetNote();
+    const same = this._noteOf === this.given;
+    if (same && (this._noteTimer || dashboardConfig(this) === this._noteDashboard)) return;
+    this._forgetNote();
+    this._noteOf = this.given;
+    this._noteTimer = setTimeout(() => {
+      this._noteTimer = undefined;
+      this._noteDashboard = dashboardConfig(this);
+      noteDashboard(this);
+    }, NOTE_DELAY);
+  }
+
+  private _forgetNote(): void {
+    clearTimeout(this._noteTimer);
+    this._noteTimer = this._noteOf = undefined;
+  }
 
   /**
    * Measures a to-do-only card's chrome, everything but its body, which its floor adds to 360 px

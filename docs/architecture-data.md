@@ -96,6 +96,7 @@ Each store has one owner and one scope. Only the `localStorage` stores outlive a
 | To-do choice  | `localStorage`, `utils/todo-choice.ts`     | a card with lists' body, sidebar and lists       | until the configuration changes; the newest `MAX_TODO_CHOICES`    |
 | To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection        | while a card holds the list, then `LINGER`                        |
 | To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, per instance and user | rewritten at every snapshot; drawn until 24 h old                 |
+| Dashboards    | `localStorage`, `utils/dashboard-note.ts`  | how the cards of a dashboard are written         | rewritten when that changes; 200,000 characters                   |
 | Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes    | until its URL or version changes, or it answers `unknown_command` |
 | Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                         | 30 days, a miss 7 days, a failure an hour; 300 names              |
 
@@ -104,6 +105,33 @@ load asks for its whole window, one request per calendar, and the card searches 
 That is why its cost is the integration's: CalDAV asks its server and expands recurring events over
 the two years, while Google Calendar answers from its own copy, which keeps about 90 days of past
 one-off events.
+
+### The Dashboards' Note
+
+`calendar_card_pro_dashboards` says how this card's instances on each dashboard the device opened
+are written. It prepares a later upgrade: a device's choices are kept under a fingerprint of the
+card's configuration, so after an edit nothing says which card they were made on. The note does,
+for a version that can read it. This one reads it only to see whether it would write the same.
+
+- **Shape.** `{ version: 1, dashboards: [[path, type, cards], …] }`, the dashboard noted last
+  first. Each card has the `key` its choices are kept under, its profile shape as `config`, and,
+  where it is written in an older shape, `was`: the fingerprint of its YAML, and what its calendars
+  and lists became (`MigrationReceipt.successors`).
+- **What it leaves out.** `reduced` keeps an action's kind and nothing it carries, and no
+  visibility condition, since either may hold a code, and a fingerprint of a short code is soon
+  guessed. Any other text becomes a fingerprint, names, titles, patterns, templates and image
+  addresses among them, but for ids, plain lowercase words and sizes. Numbers and switches stay.
+  The keys are fingerprints of whole configurations, actions included, as they are in the device
+  choice's own store.
+- **When.** `_syncNote` arms a timer once the card has drawn (`NOTE_DELAY`), and again when Home
+  Assistant configures the card anew, when editing ends, and at the card's next update after
+  anything else on the dashboard changed; a card that leaves the page clears it. The first card on
+  a dashboard notes all of them.
+- **When not.** A preview, a dashboard being edited, a card at full size, a dashboard whose
+  configuration holds no card of this type, as with those a strategy or a template makes, and one
+  on which a newer version saved a card, whose note stays as it was. Nothing is logged where the
+  storage is full or refused.
+- **Size.** Past `MAX_NOTE_LENGTH`, the dashboards not opened for longest go.
 
 ### Event Cache
 
