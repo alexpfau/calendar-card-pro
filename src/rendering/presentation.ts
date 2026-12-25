@@ -27,7 +27,7 @@ import * as Zone from '../utils/zone';
 /**
  * Everything about a single event that is independent of the view rendering it.
  */
-interface EventPresentation {
+export interface EventPresentation {
   isEmptyDay: boolean;
 
   isPastEvent: boolean;

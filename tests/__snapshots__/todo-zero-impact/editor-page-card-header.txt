@@ -824,6 +824,97 @@ dom 2: switcher names todos
             #comment "?"
             #text "\n  "
           #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.now_next">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Now & Next"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="card:now_next">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="card:now_next" aria-label="Show Now & Next, Default" aria-describedby="help-card_now_next">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"name":"now_next","selector":{"boolean":{}}}]
+                      @data {"now_next":false}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_now_next" aria-label="About Show Now & Next">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_now_next" hidden="">
+                #comment "?lit$#$"
+                #text "Two lines above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="card:now_next_font_size" aria-label="Now & Next Font Size. Appears once Show Now & Next is on.">
+              #text "\n    "
+              #comment "?lit$#$"
+              <span class="setting-label">
+                #comment "?lit$#$"
+                #text "Now & Next Font Size"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once Show Now & Next is on."
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
           #text "\n      "
           #comment "?lit$#$"
           #text "\n      "
@@ -1715,6 +1806,97 @@ dom 2: switcher names todos
               #text "Add Button"
               #text "\n      "
             #text "\n    "
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.now_next">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Now & Next"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="card:now_next">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="card:now_next" aria-label="Show Now & Next, Default" aria-describedby="help-card_now_next">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"name":"now_next","selector":{"boolean":{}}}]
+                      @data {"now_next":false}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_now_next" aria-label="About Show Now & Next">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_now_next" hidden="">
+                #comment "?lit$#$"
+                #text "Two lines above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="card:now_next_font_size" aria-label="Now & Next Font Size. Appears once Show Now & Next is on.">
+              #text "\n    "
+              #comment "?lit$#$"
+              <span class="setting-label">
+                #comment "?lit$#$"
+                #text "Now & Next Font Size"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once Show Now & Next is on."
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
             #text " "
             #comment "?lit$#$"
             #comment "?"

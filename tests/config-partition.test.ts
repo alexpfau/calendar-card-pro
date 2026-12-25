@@ -97,6 +97,8 @@ const CARD_LEVEL_REASONS = {
     'title',
     'title_font_size',
     'title_color',
+    'now_next',
+    'now_next_font_size',
     'background_color',
     'accent_color',
     'hide_when_empty',

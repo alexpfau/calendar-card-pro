@@ -119,5 +119,10 @@
   "moreLeft": "Ще ліворуч",
   "moreRight": "Ще праворуч",
   "dayContinues": "{day}: продовження",
-  "listColumns": "Список у стовпцях"
+  "listColumns": "Список у стовпцях",
+  "comingNext": "Далі",
+  "freeUntil": "вільно до {time}",
+  "freeToday": "сьогодні вільно",
+  "moreNow": "+{count} зараз",
+  "calendarUnavailable": "недоступно: {name}"
 }

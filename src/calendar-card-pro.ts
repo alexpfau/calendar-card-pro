@@ -93,6 +93,8 @@ import * as Menu from './rendering/menu';
 import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
+import { type NowNextContent, nowNextTakesPresses, renderNowNext } from './rendering/now-next';
+import { NowNextController } from './rendering/now-next-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
 import type * as Overlay from './rendering/overlay';
 import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
@@ -154,6 +156,7 @@ import * as Logger from './utils/logger';
 import { mediaMatches } from './utils/media';
 import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
+import { isOnNow, nowAndNext } from './utils/now-next';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
 import * as Search from './utils/search';
@@ -5314,6 +5317,7 @@ class CalendarCardPro extends LitElement {
       this._lanes.pinLaneNotice();
       // And whether the events area still scrolls up and down.
       this._scroll.syncAreaScrollStop();
+      this._lines.fit(this._nowNextDrawn);
 
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
@@ -5534,14 +5538,15 @@ class CalendarCardPro extends LitElement {
    * own. List, column and month always do: month dims a line, a bar and a listed row as its event
    * ends, and drops it under `show_past_events: false`. Grid does when its now line is off: the
    * line's minute tick is what otherwise repaints a finished event dim, or away under
-   * show_past_events off.
+   * show_past_events off. Under Now & Next it does as well, for an event that begins and ends
+   * within a minute.
    */
   private get _wantsNowBoundary(): boolean {
     return (
       this.effectiveView === 'list' ||
       this.effectiveView === 'column' ||
       this.effectiveView === 'month' ||
-      (this.effectiveView === 'grid' && !this._grid.wantsNowLine)
+      (this.effectiveView === 'grid' && (!this._grid.wantsNowLine || this.config.now_next === true))
     );
   }
 
@@ -6281,10 +6286,79 @@ class CalendarCardPro extends LitElement {
     if (days.length === 0 || ViewConfig.summaryLines(this.config) === undefined) {
       return undefined;
     }
+    const now = this._nowNextDrawn?.now;
     return {
+      ...(now && { shownAbove: (event) => isOnNow(event, now) }),
       ended: ({ timestamp }) =>
         this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))) ?? 0,
       more: (date, button) => this._openDayPanel(date, button, false, true),
+    };
+  }
+
+  /** Now & Next as drawn: its focus, and how many events a low card has it name. */
+  private readonly _lines = new NowNextController({
+    focusedInCard: () => this._focusedInCard(),
+    heightIsSet: () => this._day.heightIsSet,
+    renderRoot: () => this.renderRoot,
+    requestUpdate: () => this.requestUpdate(),
+  });
+
+  /** What Now & Next said as the card was last drawn (`_nowNext`). */
+  private _nowNextDrawn: NowNextContent | null | undefined;
+
+  /**
+   * What Now & Next says above the days (backlog item 785): undefined on a card without it, and null
+   * where the days on screen don't hold today, where no days are drawn and in Month and Year.
+   *
+   * Listed by the Day Panel's rules with the view's own options, so it says what the card draws: its
+   * titles, its duplicates and the calendars shown. The days after today are asked only for a next
+   * event today no longer has.
+   */
+  private _nowNext(): NowNextContent | null | undefined {
+    if (this.config.now_next !== true) return undefined;
+    const now = new Date();
+    const opened = this._day.dayDrawn;
+    if (
+      this.effectiveView === 'month' ||
+      this.effectiveView === 'year' ||
+      this._showsTodos ||
+      this.isInitialLoad ||
+      !this.safeHass ||
+      !this.config.entities.length ||
+      this._calendarFilter.hidesEveryCalendar ||
+      !(opened
+        ? Zone.sameDay(opened, now)
+        : Paging.rangeContains(this._pages.pageRange(this._pages.pageShown, now), now))
+    ) {
+      return null;
+    }
+    const events = this._shownEvents;
+    const today = Dates.startOfDay(now);
+    const list = (start: Date, days: number): Types.CalendarEventData[][] =>
+      MonthDay.monthDayLists(
+        events,
+        this.effectiveConfig,
+        start,
+        days,
+        this.effectiveLanguage,
+        this.hass,
+      );
+    const later = (): Types.CalendarEventData[][] => {
+      const last = events.reduce(
+        (latest, { start: { dateTime } }) =>
+          Math.max(latest, dateTime ? Zone.parse(dateTime).getTime() : 0),
+        0,
+      );
+      return list(Dates.addDays(today, 1), Dates.getCalendarDayDiff(today, new Date(last)));
+    };
+    const filtered = this._addEventHiddenIds;
+    return {
+      ...nowAndNext(list(today, 1)[0], later, now),
+      now,
+      failed: this._shownFailures
+        .filter((id) => !filtered.has(id))
+        .map((id) => CalendarNames.failedCalendarName(id, this.config, this.hass)),
+      waits: this._pagePartial,
     };
   }
 
@@ -6683,6 +6757,7 @@ class CalendarCardPro extends LitElement {
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
+    this._lines.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
       ? { part: listPart, day: this._month.monthListDrawn?.day ?? null }
@@ -6814,6 +6889,8 @@ class CalendarCardPro extends LitElement {
       if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
     }
     this._keepTapFocus();
+    this._lines.afterDraw();
+    this._lines.fit(this._nowNextDrawn);
     this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
     if (this._todoSetup.kind !== 'none' && this._todos) {
@@ -10772,6 +10849,7 @@ class CalendarCardPro extends LitElement {
       `;
     }
     const customStyles = this.getCustomStyles();
+    const nowNext = (this._nowNextDrawn = this._nowNext());
 
     const handlers = {
       keyDown: (ev: KeyboardEvent) => this._handleKeyDown(ev),
@@ -11012,7 +11090,12 @@ class CalendarCardPro extends LitElement {
       this._hasHoldAction,
       this._renderFetchErrorNotice(),
       drawnToolbar,
-      this._hostsControls(toolbar, drawsEventTarget),
+      this._hostsControls(
+        toolbar,
+        drawsEventTarget ||
+          (!!nowNext &&
+            nowNextTakesPresses(nowNext, this._eventsActivatable, this._lines.namesOne)),
+      ),
       this._pages.pageLoads && !this.isInitialLoad && !this._yearDrawn,
       this._refreshPhase,
       this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
@@ -11027,6 +11110,15 @@ class CalendarCardPro extends LitElement {
       this._scroll.areaPins,
       this._showsTodos ? undefined : this._day.wayBack,
       this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
+      nowNext &&
+        renderNowNext(nowNext, {
+          config: this.config,
+          language: this.effectiveLanguage,
+          hass: this.safeHass,
+          eventsTappable: this._eventsActivatable,
+          namesOne: this._lines.namesOne,
+          more: (button) => this._openDayPanel(Dates.startOfDay(nowNext.now), button, false, true),
+        }),
     );
   }
 

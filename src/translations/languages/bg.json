@@ -132,5 +132,10 @@
   "moreLeft": "Още наляво",
   "moreRight": "Още надясно",
   "dayContinues": "{day} продължава",
-  "listColumns": "Списък в колони"
+  "listColumns": "Списък в колони",
+  "comingNext": "Следва",
+  "freeUntil": "свободно до {time}",
+  "freeToday": "днес е свободно",
+  "moreNow": "+{count} сега",
+  "calendarUnavailable": "недостъпно: {name}"
 }

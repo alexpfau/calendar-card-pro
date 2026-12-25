@@ -62,7 +62,9 @@ agenda:
 
 - **What stays when there is no room.** A birthday first, then the appointment that is on or comes
   next, then the rest of the day in its order: trips, the bins, later events. Whatever
-  stays stands in the day's order, all-day events ahead.
+  stays stands in the day's order, all-day events ahead. With
+  [Now & Next](/features/event-content#now-next) on, the lines above already name what is on, so
+  the one that comes next is kept.
 - **What runs for more than a week,** such as school holidays, stands behind the rest of its day
   and only takes room the others leave. A trip from Saturday noon to the next Saturday noon is a week.
 - **A birthday** is an all-day event of one day that repeats every year, is on Google's Birthdays

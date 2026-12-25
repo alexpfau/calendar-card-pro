@@ -119,5 +119,10 @@
   "moreLeft": "Mer till vänster",
   "moreRight": "Mer till höger",
   "dayContinues": "{day} fortsätter",
-  "listColumns": "Lista i kolumner"
+  "listColumns": "Lista i kolumner",
+  "comingNext": "Härnäst",
+  "freeUntil": "ledigt till {time}",
+  "freeToday": "ledigt i dag",
+  "moreNow": "+{count} nu",
+  "calendarUnavailable": "otillgänglig: {name}"
 }

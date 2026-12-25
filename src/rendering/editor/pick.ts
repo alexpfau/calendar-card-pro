@@ -112,6 +112,11 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     { page: 'card_header', heading: 'heading_toolbar', field: 'card:toolbar.legend' },
   ],
   ['.card-toolbar', { page: 'card_header', heading: 'heading_toolbar' }],
+  // Whatever is pressed in it, an event among them: the lines are one setting.
+  [
+    '.now-next, .now-next *',
+    { page: 'card_header', heading: 'heading.now_next', field: 'card:now_next' },
+  ],
   ['.today-indicator-container', { page: 'day_header', heading: 'today_indicator' }],
   [
     '.week-number, .week-number-cell, .column-week-number, .month-week-number, .month-weekday-gutter',
