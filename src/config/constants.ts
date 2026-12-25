@@ -265,6 +265,12 @@ export const TIMING = {
   FIRST_PAINT_HOLD: 1500,
 
   /**
+   * The longest a draw put off to the next frame waits for one (`_drawInNextFrame`), since a hidden
+   * tab gets none.
+   */
+  FRAME_WAIT: 250,
+
+  /**
    * Trailing delay, in milliseconds, between the last width measurement and acting on it.
    *
    * Home Assistant's sections grid lays a card out at its unconstrained width for at
@@ -354,6 +360,12 @@ export const UI = {
    * less than a swipe's, which follows a finger that traveled that far.
    */
   STEP_ARRIVAL_OFFSET: 20,
+
+  /**
+   * How often the card draws before the browser gets a frame. A card settling its measurements takes
+   * a handful; past this it is asking for its next draw in every one, which would never end.
+   */
+  DRAWS_PER_FRAME: 25,
 
   /**
    * The opacity a page or a layout arriving starts at: readable from its first frame, never a
