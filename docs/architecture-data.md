@@ -168,8 +168,13 @@ says what can be chosen, and is all the rest of the card talks to.
   changed value, or by one where both stand at the same place (`LEAD`, `LEAD_IN_PLACE`). A choice
   forgotten is made again; one handed to another card could show or hide the wrong calendar.
 - **One choice, one setting.** A choice keeps the author's value it was made against (`Reference`).
-  A default that a new version of the card changes is not the author's doing. A dropped choice is
+  A default that a new version of the card changes is not the author's doing, and neither is a line
+  that says what applied without it, so what is compared is what applies. A dropped choice is
   kept for a day, unread, and comes back if the edit is undone.
+- **In doubt, a calendar stays hidden.** One hidden by itself, inside its profile, is kept by its own
+  id with the profiles it was hidden in and those that held it (`HiddenSource`). It is hidden in every
+  profile that came to hold it since, and everywhere once one it was hidden in let it go. A profile
+  hidden as a whole stays that profile's choice.
 - **An older page changes nothing.** Each state of a dashboard has an age, from when the page first
   saw it (`since`). A tab left open settles nothing over a newer state, and its Reset holds for what
   the card has become. What two tabs can still do to each other, and what else is not promised, is
@@ -189,15 +194,16 @@ says what can be chosen, and is all the rest of the card talks to.
 filter, the sidebar and `todos.js` start from them. An unchanged configuration handed over again
 reads nothing.
 
-- **The dashboard is settled once per state, not once per card** (`settleAround`), by whichever card
-  asks first. A card this device doesn't know, on a dashboard it does, may be an edited one, so it
-  settles before it first draws (`isUrgent`); any other waits `SETTLE_DELAY` after it was put on
-  the page, since a first look at a dashboard upgrades every card on it. A card configured before it
-  was put on the page reads its choices again there if a dashboard was settled since
-  (`timesSettled`).
-- **Nothing is written for a preview or while the dashboard is edited.** A preview may be told that
-  it is one only after its configuration, so whatever is written about a card alone waits until it
-  has drawn.
+- **The dashboard is settled once per state, not once per card,** by whichever card asks first. A card
+  this device doesn't know, on a dashboard it does, may be an edited one, so it settles before it
+  first draws, in this page's memory alone (`draftAround`). `SETTLE_DELAY` after a card was put on the
+  page, `settleAround` looks again and writes it down; a first look at a dashboard, which upgrades
+  every card on it, waits until then too. A card configured before it was put on the page reads its
+  choices again there if a dashboard was settled since (`timesSettled`).
+- **Nothing is written before the card has drawn,** nor for a preview or while the dashboard is edited:
+  a preview may be told that it is one only after it was put on the page. A viewer's choice made
+  sooner writes the draft first and itself on top. Where the storage refuses, the draft stays, and the
+  page shows it.
 - **A choice shows whether or not it was stored.** Where the storage refuses it, or another tab has
   settled a newer state of the card, the card holds it until the page goes (`_holdsChoices`), and
   reads nothing over it. Reset clears the screen the same way.
@@ -212,6 +218,7 @@ reads nothing.
 | `view`, `surface` (calendar or To-dos)      | `view`                                        |
 | `mode.<layout>`                             | `<layout> → mode`                             |
 | `filter.<key>`: `hidden` or `shown`         | that profile's `hidden_by_default`            |
+| `filter.source:<calendar>`                  | none: hidden by itself, wherever it goes      |
 | `sidebarOpen`, `sidebarMode`                | `todos → sidebar`, `sidebar_mode`             |
 | `width.<path>`                              | `todos → sidebar_width`                       |
 | `listSorts.<list>`                          | `todos → default_sort`                        |

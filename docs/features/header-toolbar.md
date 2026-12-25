@@ -666,7 +666,8 @@ very setting you change starts over, on every device:
 | `todos → sidebar_width`                                        | the sidebar's width                          |
 | `todos → default_sort`                                         | each list's order                            |
 
-A choice also goes when what it is about leaves the card, such as a profile you remove. Take an edit
+A calendar hidden by itself, inside its profile, stays hidden when you move it to another profile. A
+choice also goes when what it is about leaves the card, such as a profile you remove. Take an edit
 back within a day, and what it cleared is there again. To bring one device back to how the card is set up, use the [reset button](#resetting-the-card).
 
 ::: details When a Device Starts Over
