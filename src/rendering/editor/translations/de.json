@@ -590,7 +590,6 @@
   "row.starts_before": "Beginnt vor {time}",
   "row.starts_between": "Beginnt {from}–{until}",
   "row.expires": "Endet um {time}",
-  "row.conditions": "Unter Bedingungen angezeigt",
   "row.name": "{name}, Eintrag {position}, {part}",
   "row.invalid": "Ungültiger Kalender, Eintrag {position}",
   "row.invalid_calendar": "Ungültiger Kalender",

@@ -288,6 +288,19 @@ export function profileKey(id: string): string {
   return PROFILE_PREFIX + id;
 }
 
+/**
+ * The calendars and lists under a profile that write `visibility` themselves, which nothing reads
+ * there: conditions are the profile's.
+ *
+ * @param value - `profiles` as written
+ * @returns Their entity ids, each once
+ */
+export function childrenWithConditions(value: unknown): string[] {
+  const children = readProfiles(value).flatMap(({ calendars, lists }) => [...calendars, ...lists]);
+  const conditioned = children.filter((child) => conditionsOf(child.visibility) !== undefined);
+  return [...new Set(conditioned.map((child) => child.entity))];
+}
+
 /** Conditions for chips with no calendar or list to carry them. Never used for fetching. */
 export function chipConditions(config: Pick<Types.Config, '_profiles'>): Types.EntityConfig[] {
   return (config._profiles?.profiles ?? [])

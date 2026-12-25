@@ -2007,6 +2007,7 @@ export abstract class PopoverShell extends LitElement {
       dialog.close();
       // After a key, closing the modal has put focus back as it should be.
       if (this._pressedLast) this._returnFocus();
+      if (this._focusNowhere()) this._focusAround();
     }
     this._watchRoom(false);
     this._opened = undefined;
@@ -2038,7 +2039,7 @@ export abstract class PopoverShell extends LitElement {
     const back = this._openedFrom;
     if (!(back instanceof HTMLElement) || back === document.body || !back.isConnected) return;
     const now = deepActiveElement();
-    const nowhere = !now || now === document.body || !!this.shadowRoot?.contains(now);
+    const nowhere = this._focusNowhere();
     if (now !== back && !nowhere) return;
     if (this._pressedLast) {
       if (now === back) back.blur();
@@ -2047,6 +2048,15 @@ export abstract class PopoverShell extends LitElement {
       back.focus({ preventScroll: true });
     }
   }
+
+  /** Whether nothing holds focus but what is closing, or the page itself. */
+  private _focusNowhere(): boolean {
+    const now = deepActiveElement();
+    return !now || now === document.body || !!this.shadowRoot?.contains(now);
+  }
+
+  /** Focuses something near what the panel was opened from, where closing it left focus nowhere. */
+  protected _focusAround(): void {}
 
   /**
    * Plays the panel's way out: shrinking toward its arrow and fading, or a sheet sinking away.
