@@ -108,6 +108,8 @@ export interface OpenedDayHost {
   layoutName(): string;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
+  /** Has Year show the year that holds a day, with the day in view. */
+  yearToDay(day: Date): void;
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
   measureArea(): void;
   measuredWidthPx(): number | null;
@@ -407,6 +409,13 @@ export class OpenedDayController {
    */
   carryDay(day: Date): void {
     const key = FormatUtils.getLocalDateKey(day);
+    if (this._host.layoutView() === 'year') {
+      // A year turns by itself, and the page the other views are on is the one it was before the day.
+      const { page = null } = this._behind ?? {};
+      this._pages.goToPage(page === null ? null : Paging.pageStart(page));
+      if (this._behind?.day !== key) this._host.yearToDay(day);
+      return;
+    }
     const elsewhere =
       this._host.layoutView() === 'month' &&
       this._behind?.day !== key &&

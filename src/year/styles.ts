@@ -2,6 +2,7 @@
 
 import { css } from 'lit';
 
+import { datesStyles } from './dates-styles';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
 
 export const yearStyles = css`
@@ -153,8 +154,7 @@ export const yearStyles = css`
     pointer-events: none;
   }
 
-  .year-says > span,
-  .year-narrow {
+  .year-says > span {
     color: var(--secondary-text-color);
     font-size: var(--calendar-card-font-size-event);
     line-height: 1.4;
@@ -169,8 +169,5 @@ export const yearStyles = css`
     box-shadow: 0 0 0 1px var(--divider-color);
   }
 
-  .year-narrow {
-    margin: 0;
-    padding: 32px 16px;
-  }
+  ${datesStyles}
 `;

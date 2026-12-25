@@ -4,9 +4,19 @@
  */
 
 import { css, html, nothing } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { fullDaySpan, getLocalDateKey, reachesFullDay } from './dates';
+import { calendarName } from './calendar-names';
+import {
+  addDays,
+  fullDaySpan,
+  getCalendarDayDiff,
+  getLocalDateKey,
+  reachesFullDay,
+  startOfDay,
+} from './dates';
+import { isAccentTextSentinel } from './entity-colors';
 import {
   calendarEntityIds,
   entryOf,
@@ -15,12 +25,22 @@ import {
   processEvents,
 } from './events';
 import { withoutPadding } from './events-room';
+import { deepActiveElement } from './focus';
+import { formatLasts } from './format';
 import { resolveBannerRuns } from './grid';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
-import { monthChoiceLabel, monthHeading, monthHeadingParts, monthHeadingYear } from './paging';
+import { verticalScrollerOf } from './page-scroll';
+import {
+  monthChoiceLabel,
+  monthHeading,
+  monthHeadingParts,
+  monthHeadingYear,
+  rangeLabel,
+  todayWord,
+} from './paging';
 import { inLanguageDirection, languageMark } from './text-direction';
 import { configEntryHidden, entryHidden } from './visibility';
 import { getFirstDayOfWeek, getWeekendDays } from './week';
@@ -28,10 +48,20 @@ import { WideForm } from './wide-line';
 import * as Zone from './zone';
 import { entryFiltered } from '../config/profiles';
 import { WideEvents } from '../interaction/wide-events';
+import * as Activation from '../rendering/activation';
+import { drawAvatar, profileAvatar, profileById, resolveAvatar } from '../rendering/avatar';
 import { FADE } from '../rendering/edge-fade';
+import { renderHiddenLabelNames, renderLabelRun } from '../rendering/leaves';
 import { monthDayTitle } from '../rendering/month';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
-import { renderCalendarsHidden } from '../rendering/render';
+import {
+  buildEventPresentation,
+  eventCountdown,
+  lineNames,
+  repeatedCountdowns,
+} from '../rendering/presentation';
+import { renderRowLock } from '../rendering/private-lock';
+import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
 import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
@@ -47,6 +77,32 @@ const cardKit = () => ({
   html,
   nothing,
   styleMap,
+  repeat,
+  COVERED: Activation.COVERED,
+  addDays,
+  buildEventPresentation,
+  calendarName,
+  daySlot: Activation.daySlot,
+  deepActiveElement,
+  drawAvatar,
+  eventCountdown,
+  eventTapTarget: Activation.eventTapTarget,
+  formatLasts,
+  getCalendarDayDiff,
+  isAccentTextSentinel,
+  lineNames,
+  profileAvatar,
+  profileById,
+  rangeLabel,
+  renderCardContent,
+  renderHiddenLabelNames,
+  renderLabelRun,
+  renderRowLock,
+  repeatedCountdowns,
+  resolveAvatar,
+  startOfDay,
+  todayWord,
+  verticalScrollerOf,
   FADE,
   PINNED_HEAD_HEIGHT_PROPERTY,
   WideEvents,
