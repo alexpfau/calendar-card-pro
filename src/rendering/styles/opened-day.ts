@@ -168,8 +168,13 @@ export const openedDayStyles: CSSResult = css`
     margin-inline-end: -16px;
   }
 
-  .column-date-content:has(> .day-opens-mark) .weather {
-    margin-inline-start: 12px;
+  /* Beside weather, over it on the weekday's line, in every header of the row alike: a week of
+     narrow columns has no width to give, and the temperature keeps its distance from the next day. */
+  .grid-head:has(.column-date-content .weather) .day-opens-mark {
+    grid-area: 1 / 3;
+    justify-self: start;
+    align-self: center;
+    margin: -4px 0;
   }
 
   .day-date-words {
@@ -217,13 +222,49 @@ export const openedDayStyles: CSSResult = css`
     outline: 2px solid var(--calendar-card-focus-ring-color);
   }
 
+  /* As wide as its date, or, where today's overdue count stands over the month, as its number,
+     which the to-dos write (todos/date-line.ts): the month then stands beside it, and a press on
+     it is still the date's. */
   .column-date-content.day-opens-apart {
     justify-self: start;
-    width: max-content;
+    box-sizing: border-box;
+    width: var(--calendar-card-date-button-width, max-content);
     max-width: 100%;
   }
 
-  .month-date > .day.day-opens-apart {
+  /* The chevron hangs past the month, inside the hairline. */
+  .grid-head:not(:has(.column-date-content .weather))
+    .column-date-content.day-opens-apart:has(> .day-opens-mark) {
+    padding-inline-end: 16px;
+  }
+
+  /* A header stands at the top edge of the area it scrolls in, which would cut a hairline over it
+     off: it runs along the header's own top, a layer that takes no room, so nothing moves for it. */
+  .column-date-content.day-opens-apart,
+  .column-date-content.day-opens-apart:focus-visible {
+    outline: none;
+  }
+
+  .day-opens-apart > .day-date-words::before {
+    content: '';
+    position: absolute;
+    inset: 0 -3px -3px;
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+    pointer-events: none;
+  }
+
+  .day-opens-apart:focus-visible > .day-date-words::before {
+    border: 2px solid var(--calendar-card-focus-ring-color);
+  }
+
+  /* The 1st names its month, and its button holds both: a date row in the date's row, so the rules
+     for a number in one reach it. */
+  .month-date > .month-date {
+    padding: 0;
+  }
+
+  .month-date > .day-opens-apart {
     position: relative;
     outline-offset: 1px;
     pointer-events: auto;
@@ -232,7 +273,7 @@ export const openedDayStyles: CSSResult = css`
   /* 24px for a finger, where the number is as small as 9px by 16px: over the empty space around it
      alone, toward the day's own middle, so neither the day beside it nor a line under it, which is
      drawn over it, loses any of its own. */
-  .month-date > .day.day-opens-apart::before {
+  .month-date > .day-opens-apart::before {
     content: '';
     position: absolute;
     inset-block: min(0px, calc((100% - 24px) / 2));
