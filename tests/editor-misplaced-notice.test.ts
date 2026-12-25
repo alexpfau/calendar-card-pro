@@ -19,6 +19,7 @@ import {
   goOverview,
   mountEditor,
   openPanels,
+  pagesOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 
@@ -42,7 +43,7 @@ async function mount(config: Record<string, unknown>, language = 'en') {
   const reports: Record<string, unknown>[] = [];
   editor.addEventListener('config-changed', (event) => {
     const reported = (event as CustomEvent<{ config: Record<string, unknown> }>).detail.config;
-    reports.push(structuredClone(reported));
+    reports.push(pagesOf(reported)!);
     // Home Assistant echoes every write back.
     editor.setConfig(reported);
   });
@@ -131,11 +132,8 @@ describe('the misplaced-option notice', () => {
       time_grid: { weather: { entity: 'weather.home' } },
       weather: { entity: 'weather.home' },
     });
-    // Opening converts the weather written before v6, which drops the layout's own weather the
-    // old block made the card ignore, and says so, so the notices no longer list it.
-    expect(editor.shadowRoot!.querySelector('[data-upgrade-receipt]')!.textContent).toContain(
-      'Lines the card ignored are gone: time_grid.weather.',
-    );
+    // The weather written before v6 is read as the card reads it, which drops the layout's own
+    // weather the old block made the card ignore, so the notices don't list it.
     expect(editor.shadowRoot!.querySelector('[data-focus="notices"] .nav-title')!.textContent).toBe(
       'Options the Card Ignores: 3',
     );
@@ -146,16 +144,16 @@ describe('the misplaced-option notice', () => {
       // narrow.
       min_day_width: {
         text:
-          'min_day_width Works only in a layout’s own settings: Columns, Grid, or Month. ' +
-          'Columns already sets it. Move to Grid Move to Month',
+          'min_day_width Works only in a layout’s own settings: Day Cards, Grid, or Month. ' +
+          'Day Cards already sets it. Move to Grid Move to Month',
         buttons: ['Move to Grid', 'Move to Month'],
       },
       'list.toolbar': {
-        text: 'list.toolbar Works only for the whole card, at the top level. Move to Top Level',
+        text: 'agenda.list.toolbar Works only for the whole card, at the top level. Move to Top Level',
         buttons: ['Move to Top Level'],
       },
       'list.shwo_location': {
-        text: 'list.shwo_location Not an option of this card. Check its spelling and where it is.',
+        text: 'agenda.list.shwo_location Not an option of this card. Check its spelling and where it is.',
         buttons: [],
       },
     });
@@ -166,7 +164,7 @@ describe('the misplaced-option notice', () => {
     await openNotices(editor);
 
     expect(rows(editor)['column.start_time']).toEqual({
-      text: 'column.start_time Belongs to another layout: Grid. Move to Grid',
+      text: 'agenda.day_cards.start_time Belongs to another layout: Grid. Move to Grid',
       buttons: ['Move to Grid'],
     });
   });
@@ -253,6 +251,6 @@ describe('the misplaced-option notice', () => {
     expect(notice(editor)!.querySelector('strong')!.textContent).not.toBe(
       'Options the Card Ignores',
     );
-    expect(rows(editor).day_header_gap.text).toContain('Spalten oder Zeitraster');
+    expect(rows(editor).day_header_gap.text).toContain('Tageskarten oder Zeitraster');
   });
 });

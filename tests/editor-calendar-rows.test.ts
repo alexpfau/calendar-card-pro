@@ -19,7 +19,7 @@ import {
   fakeHass,
   goEntry,
   keysOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   resultRows,
 } from './helpers/editor-host';
@@ -402,7 +402,7 @@ describe('focus and announcements', () => {
     ).toEqual({
       text:
         'Both entries show the same events until one sets Event Type or a word list, so in ' +
-        'Columns each event shows twice for now.',
+        'Day Cards each event shows twice for now.',
       warning: true,
     });
   });

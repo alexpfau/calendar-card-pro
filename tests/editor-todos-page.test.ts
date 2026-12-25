@@ -15,10 +15,10 @@ import {
   factsOf,
   goOverview,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   pressReset,
-  reportsOf,
+  pageReportsOf as reportsOf,
   resultRows,
   searchFor,
   unfoldAll,
@@ -128,7 +128,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     const option = todoRadio.closest('.layout-choice')!;
     const settings = option.querySelector<HTMLButtonElement>('button.layout-open');
     expect(settings).toBe(links[0]);
-    expect(settings!.getAttribute('aria-label')).toBe('To-dos Settings');
+    expect(settings!.getAttribute('aria-label')).toBe('To-do Settings');
     expect(
       root.getElementById(settings!.getAttribute('aria-describedby')!)?.textContent?.trim(),
     ).toBe('Every to-do list, to work through');
@@ -137,11 +137,11 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     settings!.click();
     await editor.updateComplete;
     await editor.updateComplete;
-    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
+    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-do');
     expect(root.activeElement).toBe(root.querySelector('.page-title'));
     expect(headings(editor)).toEqual([
       'Sidebar',
-      'To-dos View',
+      'To-do View',
       'Text & Spacing',
       'In the Calendar',
       'Changing To-dos',
@@ -288,7 +288,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     });
   });
 
-  it('keeps the To-dos view for the full-size card under To-dos View (backlog item 464)', async () => {
+  it('keeps the To-do view for the full-size card under To-do View (backlog item 464)', async () => {
     const editor = await mountEditor(mixed());
     await goPage(editor, 'todos');
     await unfoldAll(editor);
@@ -305,7 +305,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     expect(lastConfig(editor)).not.toHaveProperty('todos');
   });
 
-  it('builds no To-dos View on a card of lists alone, whose body is the view', async () => {
+  it('builds no To-do View on a card of lists alone, whose body is the view', async () => {
     const editor = await mountEditor(todoOnly());
     await goPage(editor, 'todos');
     expect(editor.shadowRoot!.querySelector('[data-setting="card:todos.view_in"]')).toBeNull();
@@ -354,7 +354,7 @@ describe('Back from the To-dos page', () => {
     expect(rows[0].closest('.layout-block')).not.toBeNull();
     rows[0].click();
     await editor.updateComplete;
-    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-dos');
+    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-do');
     root.querySelector<HTMLElement>('[data-focus="back-top"]')!.click();
     await editor.updateComplete;
     await editor.updateComplete;
@@ -370,7 +370,7 @@ describe('the To-dos page on a card with lists alone', () => {
     const root = editor.shadowRoot!;
     expect(root.querySelector('[data-focus="view:todos"]')).toBeNull();
     const row = root.querySelector<HTMLElement>('.layout-block .nav-row[data-focus="nav:todos"]');
-    expect(row?.textContent).toContain('To-dos');
+    expect(row?.textContent).toContain('To-do');
 
     await goPage(editor, 'todos');
     // Sidebar gives way to one line naming it, and In the Calendar to another; To-dos View keeps
@@ -378,7 +378,7 @@ describe('the To-dos page on a card with lists alone', () => {
     // the Sidebar Button's row, the next heading drawn, after its settings: here the button shows
     // or hides the view's rail. Text & Spacing keeps what the list rail draws, the sidebar's own
     // three each saying when it appears.
-    expect(headings(editor)).toEqual(['To-dos View', 'Text & Spacing', 'Changing To-dos']);
+    expect(headings(editor)).toEqual(['To-do View', 'Text & Spacing', 'Changing To-dos']);
     const withheld = [...root.querySelectorAll('.withheld-group')];
     expect(withheld.map((each) => each.textContent?.trim())).toEqual([
       'Appears once the card has a calendar: Sidebar.',
@@ -419,7 +419,7 @@ describe('the To-dos page on a card with lists alone', () => {
     await goPage(editor, 'todos');
     expect(headings(editor)).toEqual([
       'Sidebar',
-      'To-dos View',
+      'To-do View',
       'Text & Spacing',
       'Changing To-dos',
     ]);
@@ -543,7 +543,7 @@ describe('To-do Text on a card of lists alone', () => {
     return [editor, drawn(group(editor, 'heading.todo_text'))];
   };
 
-  it('draws the sizes and hours the To-dos view reads, and writes them at the root', async () => {
+  it('draws the sizes and hours the To-do view reads, and writes them at the root', async () => {
     const [editor, fields] = await fieldsOf(todoOnly({ view: 'month' }));
     expect(fields).toEqual([
       'events:event_font_size',
@@ -577,7 +577,7 @@ describe('To-do Text on a card of lists alone', () => {
       await unfoldAll(editor);
       for (const id of ['events:event_font_size', 'events:time_font_size']) {
         expect(factsOf(editor, id).join(' '), `${id} ${JSON.stringify(extra)}`).not.toMatch(
-          /Grid|List|Columns|Month|Own/,
+          /Grid|List|Day Cards|Month|Own/,
         );
       }
       document.body.replaceChildren();
@@ -624,7 +624,7 @@ describe('Card & Header on a card with lists', () => {
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
     ].map((each) => each.textContent?.trim());
     expect(hint).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     // Calendar Filter's forms say it hides lists too.
     expect(
@@ -635,7 +635,7 @@ describe('Card & Header on a card with lists', () => {
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
       'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
-      'Also hides to-do lists, in the To-dos view too, where the filter is always a menu.',
+      'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
     ]);
 
     // The button is on by default: off is written, on again is no line.
@@ -678,7 +678,7 @@ describe('Card & Header on a card with lists', () => {
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
     ].map((each) => each.textContent?.trim());
     expect(hint).toContain(
-      'Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
   });
 
@@ -892,7 +892,7 @@ describe('what each surface offers to start on and to switch to', () => {
         (entry) => entry.target.kind === 'overview' && entry.target.block === 'starting_layout',
       )?.value;
     };
-    expect(row(mixed({ view: 'todos' }))).toBe('To-dos');
+    expect(row(mixed({ view: 'todos' }))).toBe('To-do');
     expect(row(mixed({ view: 'month' }))).toBe('Month');
     expect(row({ entities: ['calendar.anna'], view: 'todos' })).toBe('List');
   });
@@ -1068,10 +1068,10 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     const group = editor.shadowRoot!.querySelector('.page-group[data-heading="heading_toolbar"]')!;
     const hints = [...group.querySelectorAll('p.hint')].map((each) => each.textContent?.trim());
     expect(hints).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     expect(hints).toContain(
-      'Also hides to-do lists, in the To-dos view too, where the filter is always a menu.',
+      'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
     );
   });
 
@@ -1150,10 +1150,12 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
           row.querySelector('.tag.warning')?.textContent?.trim() ?? null,
         ]),
       );
-    const overlay = {
+    // Written in v8's shape by hand: an older card's are left out as it opens, as they draw nothing.
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.chores'] }],
       overlay: { title: 'Big Family', card_height: '400px', todos: { sidebar: 'closed' } },
-    };
-    const editor = await mountEditor(mixed(overlay));
+    });
     await goPage(editor, 'full_size');
     expect(tags(editor)).toEqual({
       'overlay.title': null,

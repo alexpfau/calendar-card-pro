@@ -14,7 +14,7 @@ import { setTimeout as nodeTimeout } from 'node:timers';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { editLayout, formsOf, mountEditor, openPanels } from './editor-host';
+import { editLayout, formsOf, mountEditor, openPanels, savedAs } from './editor-host';
 import { shardIndices, shardOf } from './file-shards';
 import * as Config from '../../src/config/config';
 import {
@@ -264,7 +264,7 @@ export function builtElements(state: CorpusState): string[] {
 export async function applyState(editor: Editor, state: CorpusState): Promise<void> {
   // A task between states, so what each state's visit to every page left behind is let go.
   await new Promise((resolve) => nodeTimeout(resolve, 0));
-  editor.setConfig({ ...state.config, config_version: Config.CURRENT_CONFIG_VERSION });
+  editor.setConfig(savedAs(state.config));
   await editor.updateComplete;
   await editLayout(editor, state.workspace);
 }

@@ -8,7 +8,7 @@
  * DOM-free.
  */
 
-import { OWNER, entityOf } from './profiles';
+import { OWNER, UNREAD_ACCENT, entityOf } from './profiles';
 
 type Raw = Readonly<Record<string, unknown>>;
 
@@ -16,6 +16,7 @@ type Raw = Readonly<Record<string, unknown>>;
 const CHILD_KEYS: Readonly<Record<string, string>> = {
   accent_color: 'color',
   color: 'event_color',
+  [UNREAD_ACCENT]: 'accent_color',
 };
 
 const owner = (item: unknown): string | undefined =>

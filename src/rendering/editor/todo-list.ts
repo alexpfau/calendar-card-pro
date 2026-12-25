@@ -17,6 +17,7 @@
 
 import { LABEL_MEMBERS, asEntityConfig, labelTypeOf, storedLabel, tagPartToLine } from './entities';
 import type { HaFormSchema } from './ha-form';
+import { drawn } from './layout-lines';
 import {
   LABEL_ICON_SOURCE,
   LABEL_IMAGE_SOURCE,
@@ -213,7 +214,7 @@ export function layoutsNeedingLane(
   // Each layout lays out its own lanes (`laneUniverse`): Grid leaves a calendar that keeps only
   // all-day events out of them, so the lane a list takes from it is not drawn there.
   return (['list', 'column', 'grid'] as const).filter((view) => {
-    const effective = ViewConfig.resolveEffectiveConfig(config, view);
+    const effective = ViewConfig.resolveEffectiveConfig(drawn(config), view);
     const universe = laneUniverse(
       { ...effective, entities, todo_lists: [{ entity: list.entity, lane }] },
       view,

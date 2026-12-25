@@ -265,16 +265,16 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   drawn.push({ name: 'sidebar, Today', card: today });
   const view = await mount(mixed, at);
   await press(view, '[data-view="todos"]');
-  drawn.push({ name: 'To-dos view, All', card: view });
+  drawn.push({ name: 'To-do view, All', card: view });
   // Chores' pane, whose done to-do folds under its open ones.
   const pane = await mount(mixed, at);
   await press(pane, '[data-view="todos"]');
   await press(pane, `[data-group="board:${CHORES}"] .todo-route`);
-  drawn.push({ name: 'To-dos view, a list', card: pane });
+  drawn.push({ name: 'To-do view, a list', card: pane });
   const completed = await mount(mixed, at);
   await press(completed, '[data-view="todos"]');
   await press(completed, '.todo-tile[data-at="completed"]');
-  drawn.push({ name: 'To-dos view, Completed', card: completed });
+  drawn.push({ name: 'To-do view, Completed', card: completed });
   // Without a switcher, the minimal one takes its slot; without a toolbar, the title row's end.
   const minimal = await mount({ ...mixed, toolbar: { show: true, view_switcher: false } }, at);
   drawn.push({ name: 'the minimal switcher', card: minimal });

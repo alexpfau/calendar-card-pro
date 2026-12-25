@@ -15,6 +15,7 @@ import {
   keysOf,
   mountEditor,
   openPanels,
+  pagesOf,
   resetButton,
   unfoldAll,
   valueOf,
@@ -87,7 +88,6 @@ import {
   applyFormChange,
   changedKeys,
   columnFormBlock,
-  reconcileTimeGridValues,
   stripColumnDefaults,
   stripTimeGridDefaults,
   timeGridFormBlock,
@@ -1258,18 +1258,6 @@ describe('editor: displayed view and the Layout panel', () => {
     });
   });
 
-  it('suppresses only the options reset in the editor session', () => {
-    const config = buildConfig({ view: 'grid', day_spacing: '4em', event_font_size: '18px' });
-    const authored = new Set(['day_spacing', 'event_font_size']);
-    expect(reconcileTimeGridValues(config, new Set(['day_spacing']), authored).time_grid).toEqual({
-      event_font_size: '18px',
-    });
-    expect(reconcileTimeGridValues(config, new Set(), authored).time_grid).toEqual({
-      day_spacing: '4em',
-      event_font_size: '18px',
-    });
-  });
-
   it('does not seed without a transition into grid', () => {
     const config = buildConfig({ view: 'grid' });
     const previous = { ...(config as unknown as Record<string, unknown>) };
@@ -1277,14 +1265,6 @@ describe('editor: displayed view and the Layout panel', () => {
 
     expect(applied.config.time_grid).toBeUndefined();
     expect(applied.config.days_to_show).toBe(5);
-  });
-
-  it('does not infer authored choices from the merged configuration', () => {
-    const config = buildConfig({ view: 'grid', time_grid: { day_separator_width: '3px' } });
-
-    expect(reconcileTimeGridValues(config).time_grid).toEqual({
-      day_separator_width: '3px',
-    });
   });
 
   it('keeps an explicit grid day-rule value ahead of the divergent default', () => {
@@ -1355,10 +1335,10 @@ describe('editor: displayed view and the Layout panel', () => {
    */
   // A row per layout, derived from `VIEWS`: four since Month, each drawn as Quick Setup draws its
   // examples (`tests/editor-overview.test.ts`); this pins their labels, in the selector's order.
-  it('labels the rows List, Columns, Grid and Month', () => {
+  it('labels the rows List, Day Cards, Grid and Month', () => {
     expect(viewOptions().map((option) => option.label)).toEqual([
       'List',
-      'Columns',
+      'Day Cards',
       'Grid',
       'Month',
     ]);
@@ -1689,7 +1669,7 @@ describe('editor: the chassis', () => {
 
     await changeField(element, 'layout:height_mode', 'fixed');
 
-    const stored = dispatched[0] as Record<string, unknown>;
+    const stored = pagesOf(dispatched[0])!;
     const block = (stored.list ?? {}) as Record<string, unknown>;
 
     expect(stored).not.toHaveProperty('height_mode');
@@ -1766,7 +1746,7 @@ describe('editor: the chassis', () => {
 
     await changeField(element, 'content:first_day_of_week', 'sunday');
 
-    expect(dispatched[0]).not.toHaveProperty('column');
+    expect(dispatched[0]).not.toHaveProperty('agenda.day_cards');
   });
 });
 
@@ -2127,7 +2107,8 @@ describe('editor: the panel set', () => {
   it('never compares against a view by name', () => {
     const dir = join(process.cwd(), 'src/rendering/editor');
     const files = [
-      ...readdirSync(dir).filter((name) => name.endsWith('.ts')),
+      // `layout-lines.ts` is where the pages' names meet v8's layouts and modes, so it names both.
+      ...readdirSync(dir).filter((name) => name.endsWith('.ts') && name !== 'layout-lines.ts'),
       ...readdirSync(join(dir, 'schemas')).map((name) => join('schemas', name)),
     ];
 
@@ -5054,7 +5035,7 @@ describe('editor: direct view controls in the chassis', () => {
     await changeField(element, 'events:event_font_size', '22px');
 
     expect(dispatched).toHaveLength(1);
-    expect(dispatched[0].column).toEqual({ event_font_size: '22px' });
+    expect(pagesOf(dispatched[0])!.column).toEqual({ event_font_size: '22px' });
   });
 
   it('shows the active view’s effective values rather than another view’s overrides', async () => {
@@ -5099,11 +5080,11 @@ describe('editor: direct view controls in the chassis', () => {
     expect(rowShown()).toBe(true);
 
     await changeField(element, 'events:event_font_size', '22px');
-    expect(dispatched.slice(-1)[0]!.column).toEqual({ event_font_size: '22px' });
+    expect(pagesOf(dispatched.slice(-1)[0])!.column).toEqual({ event_font_size: '22px' });
 
     // Set back to what it inherits: the key goes, the row stays.
     await changeField(element, 'events:event_font_size', DEFAULT_CONFIG.event_font_size);
-    expect(dispatched.slice(-1)[0]).not.toHaveProperty('column');
+    expect(dispatched.slice(-1)[0]).not.toHaveProperty('agenda.day_cards');
     expect(rowShown(), 'the row survives the echo of its own value being stripped').toBe(true);
 
     await changeField(element, 'events:event_font_size', '24px');
@@ -5111,7 +5092,7 @@ describe('editor: direct view controls in the chassis', () => {
     expect(reset).not.toBeNull();
     reset!.click();
     await element.updateComplete;
-    expect(dispatched.slice(-1)[0]).not.toHaveProperty('column');
+    expect(dispatched.slice(-1)[0]).not.toHaveProperty('agenda.day_cards');
     expect(rowShown()).toBe(true);
     // Over a second in a full local run; the limit is set for CI's slower runner under load
     // rather than for a hang.
@@ -5164,7 +5145,7 @@ describe('editor: stored and rendered union values', () => {
 
     await changeField(element, 'day_header:week_number_mode', 'none');
 
-    expect(dispatched.slice(-1)[0]!.column).toEqual({ show_week_numbers: null });
+    expect(pagesOf(dispatched.slice(-1)[0])!.column).toEqual({ show_week_numbers: null });
 
     // The row survives the echo, and still shows the shape that was chosen.
     expect(valueOf(element, 'day_header:week_number_mode')).toBe('none');

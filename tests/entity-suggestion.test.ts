@@ -9,9 +9,10 @@ import {
   switcherOffers,
 } from '../src/config/config';
 import * as Constants from '../src/config/constants';
-import { shapeOf } from '../src/config/migrate';
 import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import { toRuntime } from '../src/config/v8/runtime';
+import { shapeOf } from '../src/config/v8/shape';
 import { resolveEffectiveConfig } from '../src/config/view';
 import { storyById } from '../src/rendering/editor/stories';
 import { cardLanguageReady, forgetCardLanguage } from '../src/translations/card-language-files';
@@ -51,7 +52,7 @@ const tomorrow = {
   label: 'Two Days by the Hour',
   config: {
     ...baseRecipe,
-    view: 'grid',
+    view: 'time_grid',
     days_to_show: 2,
     toolbar: { show: true, overlay: true },
     day_tap_action: { action: 'add-event' },
@@ -76,10 +77,13 @@ const everything = {
     show_progress_bar: true,
     day_tap_action: { action: 'add-event' },
     toolbar: { show: true, legend: 'chips', refresh: false, overlay: true },
-    list: { lanes: true, event_background_opacity: 14 },
-    column: { lanes: true, event_background_opacity: 15 },
+    agenda: {
+      lanes: true,
+      list: { event_background_opacity: 14 },
+      day_cards: { event_background_opacity: 15 },
+    },
     time_grid: { lanes: true },
-    month: { narrow_card_max_height: '520px', weekday_font_size: '14px' },
+    month: { day_list: { narrow_card_max_height: '520px' }, weekday_font_size: '14px' },
   },
 };
 
@@ -129,8 +133,7 @@ describe('getEntitySuggestion', () => {
         config: {
           ...tomorrow.config,
           weather_entity: 'weather.home',
-          list: { weather: forecast },
-          column: { weather: forecast },
+          agenda: { list: { weather: forecast }, day_cards: { weather: forecast } },
           time_grid: { ...tomorrow.config.time_grid, weather: forecast },
         },
       },
@@ -139,8 +142,11 @@ describe('getEntitySuggestion', () => {
         config: {
           ...everything.config,
           weather_entity: 'weather.home',
-          list: { ...everything.config.list, weather: dateForecast },
-          column: { ...everything.config.column, weather: dateForecast },
+          agenda: {
+            lanes: true,
+            list: { ...everything.config.agenda.list, weather: dateForecast },
+            day_cards: { ...everything.config.agenda.day_cards, weather: dateForecast },
+          },
           time_grid: { ...everything.config.time_grid, weather: dateForecast },
           // Each list a profile of its own, outside the calendar's lanes (backlog item 895).
           profiles: [
@@ -156,7 +162,8 @@ describe('getEntitySuggestion', () => {
 
   it('opens Everything with the useful toolbar actions, all layouts, and lanes on their own layouts', () => {
     const { config: recipe } = starters()[2];
-    const config = buildConfig(recipe as Partial<Types.Config>);
+    // As the card reads it: its layouts in the views' blocks.
+    const config = buildConfig(toRuntime(recipe) as Partial<Types.Config>);
     expect(switcherOffers(config)).toEqual(['list', 'column', 'grid', 'month']);
     expect(resolveToolbar(config)).toMatchObject({
       show: true,
@@ -201,7 +208,7 @@ describe('getEntitySuggestion', () => {
     // In the profile shape whole, never beside it at the top level, where the card would read a
     // new card as an older one and upgrade it on every load (backlog item 895).
     expect(result.every(({ config }) => !('todo_lists' in config))).toBe(true);
-    expect(result.map(({ config }) => shapeOf(config))).toEqual(['current', 'current', 'current']);
+    expect(result.map(({ config }) => shapeOf(config))).toEqual(['v8', 'v8', 'v8']);
     // As the card reads it: its profiles' lists flattened (`readProfileConfig`).
     const config = readProfileConfig(result[2].config).config;
     expect(resolveTodoSetup(config, buildConfig(config as Partial<Types.Config>))).toMatchObject({
@@ -402,7 +409,7 @@ describe('the starters By entity offers on a to-do list (backlog item 898)', () 
     ]);
     // Written in the profile shape whole: no top-level list, no picker marker, no `_description`.
     for (const { config } of result) {
-      expect(shapeOf(config)).toBe('current');
+      expect(shapeOf(config)).toBe('v8');
       expect(Object.keys(config).filter((key) => key.startsWith('_'))).toEqual([]);
     }
     const config = readProfileConfig(result[1].config).config;

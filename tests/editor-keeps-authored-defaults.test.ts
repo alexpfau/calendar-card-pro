@@ -17,7 +17,7 @@ import {
   entry,
   mountEditor,
   openPanels,
-  reportsOf,
+  pageReportsOf as reportsOf,
   resetButton,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -31,33 +31,12 @@ import {
   toStoredConfig,
 } from '../src/rendering/editor/value';
 
-interface EditorHost extends HTMLElement {
-  hass: unknown;
-  setConfig(config: Record<string, unknown>): void;
-  readonly updateComplete: Promise<unknown>;
-}
-
 async function mount(config: Record<string, unknown>) {
   const editor = await mountEditor(structuredClone(config));
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
   await openPanels(editor);
   // What it reported since it was created: an upgrade on opening is the first.
   return { editor, reports: reportsOf(editor) };
-}
-
-/**
- * The upgrade's answer: List, as the editor writes on opening, or every layout, through the
- * receipt's Use Them for Every Layout.
- *
- * @param editor - Editor
- * @param choice - The answer
- */
-async function choose(editor: EditorHost, choice: 'keep-list' | 'shared-root'): Promise<void> {
-  if (choice === 'shared-root') {
-    editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="upgrade-share"]')!.click();
-    await editor.updateComplete;
-  }
-  await openPanels(editor);
 }
 
 function merged(config: Record<string, unknown>): Types.Config {
@@ -85,7 +64,7 @@ const UPGRADED_PROFILES = [
 ];
 
 /**
- * A v4 card whose `event_font_size` asks the upgrade question, and which spells out a
+ * A v4 card which spells out a
  * default in every place the editor minimizes: the top level, a calendar action, `column:`,
  * a nested `weather:` group and `toolbar:`.
  */
@@ -109,7 +88,7 @@ const V4_CARD = {
  */
 const LAYOUT_WEATHER = { position: 'date', date: { show_high_temp: true } };
 
-/** Everything in {@link V4_CARD} that neither answer moves, its calendar under a profile. */
+/** What the upgrade leaves of {@link V4_CARD} as it is, its calendar under a profile. */
 const UNMOVED = {
   profiles: UPGRADED_PROFILES,
   view: 'list',
@@ -123,52 +102,26 @@ const UNMOVED = {
   toolbar: { show: false },
 };
 
-const ANSWERS = {
-  'keep-list': {
-    ...UNMOVED,
-    list: { event_font_size: '18px', show_location: true, weather: LAYOUT_WEATHER },
-    config_version: Config.CURRENT_CONFIG_VERSION,
-  },
-  'shared-root': {
-    ...UNMOVED,
-    event_font_size: '18px',
-    show_location: true,
-    list: { weather: LAYOUT_WEATHER },
-    config_version: Config.CURRENT_CONFIG_VERSION,
-  },
-} as const;
-
-describe('the upgrade on opening', () => {
-  it('writes the List answer when the editor is only opened', async () => {
+describe('an older card’s first save', () => {
+  it('keeps every default the YAML spells out', async () => {
     const { editor, reports } = await mount(V4_CARD);
+    expect(reports).toEqual([]);
 
-    expect(editor.shadowRoot!.querySelector('[data-config-migration]')).toBeNull();
-    expect(editor.shadowRoot!.querySelector('[data-upgrade-receipt]')).not.toBeNull();
-    expect(reports).toEqual([ANSWERS['keep-list']]);
+    await changeField(editor, 'card:title', 'Family calendar');
+
+    expect(reports).toEqual([
+      {
+        ...UNMOVED,
+        title: 'Family calendar',
+        event_font_size: '18px',
+        show_location: true,
+        list: { weather: LAYOUT_WEATHER },
+        // Grid's own values stood over the card's in version 7.
+        time_grid: { weather: LAYOUT_WEATHER, event_font_size: '12px', show_location: false },
+        config_version: Config.CURRENT_CONFIG_VERSION,
+      },
+    ]);
   });
-
-  it.each(Object.keys(ANSWERS) as Array<keyof typeof ANSWERS>)(
-    'keeps every default the YAML spells out when answering %s',
-    async (answer) => {
-      const { editor, reports } = await mount(V4_CARD);
-
-      await choose(editor, answer);
-
-      expect(reports.slice(-1)).toEqual([ANSWERS[answer]]);
-    },
-  );
-
-  it.each(Object.keys(ANSWERS) as Array<keyof typeof ANSWERS>)(
-    'still keeps them after a later, unrelated edit (%s)',
-    async (answer) => {
-      const { editor, reports } = await mount(V4_CARD);
-
-      await choose(editor, answer);
-      await changeField(editor, 'card:title', 'Family calendar');
-
-      expect(reports.slice(-1)[0]).toEqual({ ...ANSWERS[answer], title: 'Family calendar' });
-    },
-  );
 });
 
 describe('adopting a layered card on its first edit', () => {
@@ -320,8 +273,7 @@ describe('a kept view value is the view’s own', () => {
     const month = { cell_event_font_size: 12, event_font_size: '14' };
     const config = merged({ view: 'column', column, month });
 
-    // A length only the layout reads is stored as the card reads it, as any other value of it is.
-    const stored = { column, month: { cell_event_font_size: '12px', event_font_size: '14' } };
+    const stored = { column, month };
     expect(storedViewBlocks(config)).toEqual(stored);
     expect(valueSource(config, 'column', 'event_font_size')).toBe('own');
     expect(valueSource(config, 'month', 'cell_event_font_size')).toBe('own');
@@ -363,31 +315,33 @@ describe('the serializer’s authored baseline', () => {
     });
   });
 
-  /**
-   * A rejected value resolves to the default too, so holding it is not enough: the card draws
-   * the default, and the line goes on the next save, as it always did, and is never shown as
-   * the layout's own.
-   */
-  it('still drops a held view value the card rejects for its default', () => {
+  it('leaves a held value the card rejects as written, and drops one written fresh', () => {
     const grid = { slot_minutes: 45, overlap_layout: 'column' };
-    const column = { min_day_width: 0, min_days_to_show: 'some' };
+    const column = { min_day_width: 0 };
     const month = { min_day_width: 0, cell_event_font_size: 'big' };
     const config = merged({ days_to_show: 7, time_grid: grid, column, month });
 
-    expect(stripTimeGridDefaults(config, grid)).toBeUndefined();
-    expect(stripColumnDefaults(config, column)).toBeUndefined();
-    expect(stripMonthDefaults(config, month)).toBeUndefined();
-    expect(storedViewBlocks(config)).toEqual({});
+    expect(stripTimeGridDefaults(config, grid)).toEqual(grid);
+    expect(stripColumnDefaults(config, column)).toEqual(column);
+    expect(stripMonthDefaults(config, month)).toEqual(month);
+    expect(storedViewBlocks(config)).toEqual({ time_grid: grid, column, month });
+    expect(stripTimeGridDefaults(config)).toBeUndefined();
+    expect(stripColumnDefaults(config)).toBeUndefined();
+    expect(stripMonthDefaults(config)).toBeUndefined();
   });
 
-  it('keeps nothing that was not a setting or that the card no longer reads', () => {
+  it('keeps an empty line and a rejected one, and nothing the card no longer reads', () => {
     const authored = {
       show_week_numbers: null,
       past_event_opacity: 'half',
       max_events_to_show: 5,
     };
 
-    expect(toStoredConfig(merged(authored), new Set(), authored)).toEqual({ entities: [] });
+    expect(toStoredConfig(merged(authored), new Set(), authored)).toEqual({
+      entities: [],
+      show_week_numbers: null,
+      past_event_opacity: 'half',
+    });
   });
 
   it('keeps a root line where the minimized one would have been', () => {
