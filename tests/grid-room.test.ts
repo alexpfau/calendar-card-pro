@@ -381,17 +381,27 @@ describe('the all-day band’s share', () => {
     expect(drawn(card)).toBe(4);
   });
 
-  it('keeps the button of a count as more events find room', async () => {
-    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, FAIRS);
+  it('keeps the button of a count as more events find room, short band or tall', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, [
+      ...FAIRS,
+      ...FAIRS,
+    ]);
     const { area, size } = layOut(card, 60);
     rows();
     await redraw(card);
     const more = card.root.querySelector('.grid-more')!;
-    expect(more.textContent).toContain('5');
-    size.visible = 220;
-    card.resized(area());
-    await card.settle();
-    expect(card.root.querySelector('.grid-more')).toBe(more);
-    expect(more.textContent).toContain('3');
+    const reads = () => more.textContent!.trim();
+    expect(reads()).toBe('+9');
+    for (const [visible, count] of [
+      [220, '+7'],
+      [300, '+7 more'],
+      [220, '+7'],
+    ] as const) {
+      size.visible = visible;
+      card.resized(area());
+      await card.settle();
+      expect(card.root.querySelector('.grid-more')).toBe(more);
+      expect(reads()).toBe(count);
+    }
   });
 });

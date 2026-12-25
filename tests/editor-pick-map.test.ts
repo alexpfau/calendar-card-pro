@@ -345,6 +345,7 @@ describe('Pick From Preview part map', () => {
       '.grid-day-body ⊃ div.grid-day-plane',
       '.grid-day-body ⊃ div.grid-event-backdrop-rules',
       '.grid-event-overflow ⊃ button.grid-event-overflow-label',
+      '.grid-more ⊃ bdi',
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
       '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',

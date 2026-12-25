@@ -330,7 +330,8 @@ layout engine.
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out. `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  and hands each event and to-do what its lane's header shows, to leave out. A band of three rows or fewer ends a busy column with its next item and
+  "+N", by the rule of a short month's days (`bandLastRows`, `MonthLayout.monthLastLines`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
   height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
   every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
   keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes

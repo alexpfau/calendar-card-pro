@@ -467,10 +467,10 @@ time_grid:
   [`show_duration`](/features/event-content#event-duration) either kind adds the event's length
   after its title, "Weekend away (3 days)", as a total where the banner shows only some of the
   event's days, cut off at the card's edge or with days left out of it, "(5 days total)".
-- Where not all of a day's banners fit, its last row shows **+N more**, which counts the banners
-  it cannot show and opens the day's panel, so a week of long events cannot push the hours
-  off the bottom of the card. A banner is drawn only where every day it spans has room for it, so
-  one crossing such a day is counted on each of its days, as Month counts a bar. Positive
+- Where not all of a day's banners fit, its last row holds the next one and ends in **+2**, which
+  counts the rest and opens the day's panel, so a week of long events cannot push the hours
+  off the bottom of the card. A banner that such a day has no row for is drawn on its other days, up to
+  the count and on after it. With four rows or more, the last one says **+2 more** instead. Positive
   fractional caps round down to whole rows, with a minimum of one. A
   [search](/features/header-toolbar#searching-the-card) pick it counts opens that day's panel, with
   the event rung there.

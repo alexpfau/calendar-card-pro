@@ -1767,7 +1767,7 @@ describe('all-day events go in the band, not the body', () => {
     expect(new Set(rows).size).toBe(1);
   });
 
-  it('keeps a day’s last band row for "+N more" where it has more banners than rows', () => {
+  it('ends a day with more banners than rows in its next one and "+N"', () => {
     const days = [
       gridDay(17, [
         allDay('2026-06-17', '2026-06-20', 'Trip'),
@@ -1783,15 +1783,15 @@ describe('all-day events go in the band, not the body', () => {
     );
     const banners = Array.from(container.querySelectorAll<HTMLElement>('.grid-banner'));
 
-    // Wednesday's three need three rows: its second is "+2 more", for Workshop and Birthday.
-    expect(banners.map((banner) => banner.textContent?.trim())).toEqual(['Trip']);
+    // Wednesday's three need three rows: its second holds Workshop, and "+1" for Birthday.
+    expect(banners.map((banner) => banner.textContent?.trim())).toEqual(['Trip', 'Workshop']);
     const more = requireElement<HTMLElement>(container, '.grid-more');
     expect([more.style.gridColumn, more.style.gridRow, more.textContent?.trim()]).toEqual([
       '2',
       '2',
-      '+2 more',
+      '+1',
     ]);
-    expect(more.getAttribute('aria-label')).toBe('+2 more, Wednesday, June 17');
+    expect(more.getAttribute('aria-label')).toBe('+1 more, Wednesday, June 17');
     expect(container.querySelectorAll('.grid-more')).toHaveLength(1);
     expect(requireElement<HTMLElement>(container, '.grid-allday-band').style.gridTemplateRows).toBe(
       'repeat(2, auto)',
@@ -1807,7 +1807,7 @@ describe('all-day events go in the band, not the body', () => {
     expect(rules).toEqual([]);
   });
 
-  it('counts a banner in every day it spans where one of them keeps its one row', () => {
+  it('draws a banner’s pieces around the day that has no row for it beside another', () => {
     const container = renderGridDays(
       [
         gridDay(17, [
@@ -1820,14 +1820,19 @@ describe('all-day events go in the band, not the body', () => {
       buildConfig({ view: 'grid', days_to_show: 3, time_grid: { allday_band_max_rows: 1 } }),
     );
 
-    // Thursday cannot show both, so its row is "+2 more"; Trip, which spans it, is counted on
-    // every day it spans, as a month's bar is.
-    expect(container.querySelectorAll('.grid-banner')).toHaveLength(0);
+    // Thursday's row holds Trip and the count of the other, so Trip is drawn up to it and after it, as
+    // a short month's bar is.
+    expect(
+      Array.from(container.querySelectorAll<HTMLElement>('.grid-last')).map(
+        (row) =>
+          `${row.style.gridColumn} ${row.querySelector('.grid-banner')?.textContent?.trim()}`,
+      ),
+    ).toEqual(['2 / span 2 Trip', '4 / span 1 Trip']);
     expect(
       Array.from(container.querySelectorAll<HTMLElement>('.grid-more')).map(
         (more) => `${more.style.gridColumn}/${more.style.gridRow} ${more.textContent?.trim()}`,
       ),
-    ).toEqual(['2/1 +1 more', '3/1 +2 more', '4/1 +1 more']);
+    ).toEqual(['3/1 +1']);
     expect(requireElement<HTMLElement>(container, '.grid-allday-band').style.gridTemplateRows).toBe(
       'repeat(1, auto)',
     );
@@ -1859,14 +1864,24 @@ describe('all-day events go in the band, not the body', () => {
     expect(container.querySelectorAll('.grid-event:not(.grid-event-overflow)')).toHaveLength(
       expected,
     );
-    // The band's last row is the day's "+N more".
-    expect(container.querySelectorAll('.grid-banner')).toHaveLength(expected - 1);
-    expect(container.querySelector('.grid-more')?.textContent?.trim()).toBe(
-      `+${4 - expected + 1} more`,
-    );
+    // The band's last row ends in the count of the rest.
+    expect(container.querySelectorAll('.grid-banner')).toHaveLength(expected);
+    expect(container.querySelector('.grid-more')?.textContent?.trim()).toBe(`+${4 - expected}`);
     expect(container.querySelector('.grid-event-overflow-label')?.textContent).toContain(
       `+${4 - expected}`,
     );
+  });
+
+  it('keeps a row of its own for "+N more" in a band of four rows or more', () => {
+    const container = renderGrid(
+      Array.from({ length: 6 }, (_, index) =>
+        allDay('2026-06-17', '2026-06-18', `Festival ${index}`),
+      ),
+      buildConfig({ view: 'grid', days_to_show: 1, time_grid: { allday_band_max_rows: 4 } }),
+    );
+    expect(container.querySelectorAll('.grid-banner')).toHaveLength(3);
+    // The count's row holds nothing beside it.
+    expect(container.querySelector('.grid-last')?.textContent?.trim()).toBe('+3 more');
   });
 
   it('sizes the all-day band from rows actually used rather than the configured cap', () => {
