@@ -80,6 +80,11 @@ export class MonthTrack {
     else this.moveTo(top);
   }
 
+  /** Whether a hand has the weeks, which then come to rest later. */
+  get held(): boolean {
+    return this._hand;
+  }
+
   private readonly _scrolled = (): void => {
     const box = this._box;
     if (!box || this._week === 0) return;

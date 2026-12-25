@@ -5,6 +5,7 @@
  * and the events of the months beside the page `months-held.ts`'s.
  */
 
+import * as Activation from './activation';
 import type { EmptyDays } from './month';
 import { MonthTrack } from './month-track';
 import { type MonthLists, MonthsHeld, type MonthsHeldHost } from './months-held';
@@ -113,7 +114,8 @@ export class MonthRun {
       this._browsed(rests);
     },
     () => {
-      this._makeRoom();
+      // A draw from within the browser's round of new sizes would change some again.
+      if (this._fitRows()) setTimeout(() => this._from !== null && this._browsed(true));
       this.veilWeeks();
     },
   );
@@ -130,6 +132,8 @@ export class MonthRun {
   private _rows = WEEKS;
   /** The day the keyboard browsed to, which stays in view. */
   private _shows: Date | null = null;
+  /** Whether the track was laid anew under weeks browsed to, which are at rest by that. */
+  private _laid = false;
   private _back?: '↑' | '↓';
   /** The number of the first week drawn, and the month named by then. */
   private _from: number | null = null;
@@ -162,6 +166,8 @@ export class MonthRun {
       this._origin = { by, day: Dates.addDays(start, (-7 * TRACK_WEEKS) / 2) };
       this._from = null;
       this._track.leaveTrack();
+      this._laid = this._browse !== null;
+      this._part = 0;
       number = count(this._origin.day);
     }
     return number;
@@ -313,6 +319,28 @@ export class MonthRun {
   }
 
   /**
+   * Gives the way back its room. Where that leaves fewer weeks in view, the day the keyboard is on
+   * stays among them.
+   *
+   * @returns Whether other weeks are in view by that, which are at rest
+   */
+  private _fitRows(): boolean {
+    const was = this._rows;
+    this._makeRoom();
+    if (!this._browse || this._track.held) return false;
+    const top = this._browse;
+    const cell = Activation.monthCellOn(this._host.focusedInCard());
+    const day = this._shows ?? (cell === undefined ? null : new Date(cell));
+    if (day) {
+      const row = this._number(day) - this._number(top);
+      if (row >= this._rows && row < was) this.showDay(day, true);
+    }
+    const moved = this._laid || this._rows !== was || this._browse !== top;
+    this._laid = false;
+    return moved;
+  }
+
+  /**
    * Keeps the weeks drawn outside the box from a screen reader, which knows nothing of the box: those
    * of which nothing is in view. One that holds focus stays until focus has left it.
    */
@@ -438,13 +466,7 @@ export class MonthRun {
    */
   syncRun(day: Date, ready: boolean, rests: boolean): void {
     if (this.runTop) this._track.syncTrack(this._number(this.runTop));
-    this._makeRoom();
-    const shows = this._browse && this._shows;
-    if (shows) {
-      const top = this._browse;
-      this.showDay(shows, true);
-      if (this._browse !== top) this._browsed(true);
-    }
+    if (this._fitRows()) this._browsed(true);
     this.veilWeeks();
     if (ready && this._page && this._hold(day, this._page, rests)) this._host.requestUpdate();
   }
