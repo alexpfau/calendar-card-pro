@@ -205,12 +205,12 @@ export interface TodoLeaves {
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
   /** Whether a day drawn in lanes draws any of its to-dos in a lane, by its key (spec §5). */
   inLane(todos: unknown, lane: string, lanes: ReadonlyArray<string>): boolean;
-  /** Which of a List day's events one of its rows draws, or undefined for a to-do's row. */
-  eventAt(
+  /** What one of a List day's rows draws: which of its events, or a to-do's key. */
+  rowAt(
     todos: unknown,
     events: ReadonlyArray<CalendarEventData>,
     row: number,
-  ): number | undefined;
+  ): number | string | undefined;
   /** How many rows a day's to-dos take in a Day List. */
   count(todos: unknown): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */

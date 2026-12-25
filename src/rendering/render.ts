@@ -1142,6 +1142,7 @@ export function renderDay(
         weekend: isWeekendDay,
         'with-event-gap': eventGap,
       })}
+      aria-label=${run?.date === 'again' ? goesOnName(day, language) : nothing}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
       ${
@@ -1249,6 +1250,13 @@ function listDate(
   };
 }
 
+/** Says in full that a day goes on. */
+const goesOnName = (day: Types.EventsByDay, language: string): string =>
+  Localize.getTranslations(language).dayContinues.replace(
+    '{day}',
+    Paging.longDayName(new Date(day.timestamp), language),
+  );
+
 /**
  * A list day's date at the top of the column its rows go on in: weekday, number and month again, in
  * the secondary text color where the author set none, and a bent rule from the column's top into
@@ -1256,7 +1264,7 @@ function listDate(
  * entry stand by the date itself alone.
  *
  * Where the day's own date is read before it, it is for the eye, and a press alone: out of the Tab
- * order and out of what is read. Where the page opens inside the day it is the day's date, a heading
+ * order and out of what is read, where the run's table says the day goes on. Where the page opens inside the day it is the day's date, a heading
  * saying that the day goes on.
  *
  * @param day - The day
@@ -1295,8 +1303,11 @@ function dateGoingOn(
   const paled = (['weekday', 'day', 'month'] as const).filter(
     (part) => config[`${part}_color`] === DEFAULT_CONFIG[`${part}_color`],
   );
+  // Where the page opens inside the day its heading reads the date, unless a button does.
+  const forTheEye = as === 'opens' && !dayAdd ? 'true' : nothing;
   const date = html`<div
     class="date-again"
+    aria-hidden=${forTheEye}
     style=${styleMap(
       Object.fromEntries(
         paled.map((part) => [`--calendar-card-color-${part}`, 'var(--secondary-text-color)']),
@@ -1319,10 +1330,6 @@ function dateGoingOn(
       after: nothing,
     };
   }
-  const name = Localize.getTranslations(language).dayContinues.replace(
-    '{day}',
-    Paging.longDayName(moment, language),
-  );
   return {
     id: nothing,
     date: html`<div
@@ -1332,7 +1339,7 @@ function dateGoingOn(
         lang=${language}
         id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
       >
-        ${name}
+        ${goesOnName(day, language)}
       </div>
       ${renderDayAddButton(date, day.timestamp, dayAdd, dayLabelId)}`,
     after: nothing,

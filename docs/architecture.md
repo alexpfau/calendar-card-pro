@@ -243,6 +243,7 @@ src/
     ├── event-age.ts              # Ages & anniversary counts: `YEAR=` markers and `year_pattern` / `year_field`
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
+    ├── page-scroll.ts            # What an element is scrolled up and down by: the page, or a column of it
     ├── paging.ts                 # Paging through dates: page length, home, the range's name
     ├── helpers.ts                # Generic utilities (color, ID generation)
     ├── entity-colors.ts          # Calendar colors from HA's entity registry, over WebSocket

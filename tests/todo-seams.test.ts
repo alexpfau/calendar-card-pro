@@ -2223,7 +2223,7 @@ describe('the renderers’ and the popover’s seams', () => {
           </tr>`,
     ],
     inLane: (_todos, lane, lanes) => lane === lanes[0],
-    eventAt: (_todos, events, row) => (row < events.length ? row : undefined),
+    rowAt: (_todos, events, row) => (row < events.length ? row : undefined),
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),

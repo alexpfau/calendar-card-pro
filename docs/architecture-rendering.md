@@ -208,7 +208,7 @@ place over it.
 `agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
 measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
 where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
-without the option builds none of this and draws what it always has.
+without the option makes no controller and draws what it always has.
 
 - **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
   columns, which takes a whole line of the flex box, so a day wraps where the plan says and never
@@ -230,11 +230,19 @@ without the option builds none of this and draws what it always has.
   be restyled for.
 - **The events area scrolls**, as it does for lanes, snapping to columns. The place is the first row
   of the first column in view and the item with focus, held across every plan (`_hold`, `_settle`) and
-  said even for the first column, since WebKit follows a snap point of its own as they move.
+  said even for the first column, since WebKit follows a snap point of its own as they move. A row is
+  named by its day's date and by what it draws (`dayKey`, `dayRowKey`), never by its place or by the
+  day's `timestamp`, which is its first event's and moves as another comes in before it. As the
+  columns become one and are columns again, the row read stands as far down the screen as it did
+  (`_left`).
 - **Paging** starts the next page at the first day not wholly in view (`nextPageStart`), or inside a
   day taller than a page, and keeps the way back (`turnColumns`). Where a page opens inside a day is
-  held by the day, never as an offset alone, since home is another day after midnight. A list that
-  puts the latest day first turns whole pages. A layout switch carries the first day in view
+  held by the day, never as an offset alone, since home is another day after midnight. What
+  counts from a window's first day, a limit or `skip_first_events`, would count anew from a page
+  started inside it, and a list that puts the latest day first reads back in time, so there
+  (`_readsWholeWindows`) the arrows go through the columns and then turn the whole window. A press
+  while a page is on its way waits until its days stand (`_pressAgain`). `tests/list-columns-card.test.ts`
+  › "reading on" compares what random cards show by ‹ › with what one column shows. A layout switch carries the first day in view
   (`scrolledDay`).
 - **A day opened over it** (`opened-day.ts`) takes the list off the page, so the columns let go of the
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way

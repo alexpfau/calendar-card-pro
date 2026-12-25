@@ -65,8 +65,9 @@ agenda:
   column shows at the card's edge, and a line at the foot, such as "Fri continues ›", says when the
   last day in view goes on there.
 - **The arrows turn by what you have read.** › opens at the first day you have not seen in full,
-  and ‹ goes back to where you were. The home button brings you back to today's first column.
-- **`auto` keeps columns from 260 to 400 pixels wide**: two on a tablet held upright, three or more
+  and ‹ goes back to where you were. The home button brings you back to today's first column, and
+  a date picked in the calendar puts that day's column first.
+- **`auto` keeps columns from 250 to 400 pixels wide**: two on a tablet held upright, three or more
   on a wider card.
 
 The card is as tall as its tallest column, and at most about as tall as a
@@ -99,14 +100,16 @@ agenda:
   on the gray date that goes on as well. The way back brings that day's column into view.
 - **With the keyboard**, ← and → scroll by a column while the columns have focus, Home and End go to
   the first and the last, and Enter goes to the first event in view. Tab goes through the events in
-  reading order, and the columns follow.
+  reading order, and the columns follow. If they scroll away the event that has focus, the first one
+  in view takes it.
 - **An event taller than a column**, such as one with a very long description, is cut at the
   column's foot. **Show all** under it opens its details.
 - **Dates stand at the top of their day** in columns, whatever
   [`date_vertical_alignment`](/features/layout-appearance#spacing-alignment) says.
-- **[Compact limits](#compact-mode-event-limits)** apply before the columns, so the arrows pass over
-  what they fold away, as in one column.
-- **With [`event_order: latest_first`](#event-order)** the arrows turn by the page's days, as in one
+- **With [compact limits](#compact-mode-event-limits),
+  [`skip_first_events`](#continuing-a-list-on-a-second-card) or
+  [`event_order: latest_first`](#event-order)**, which work on the page as a whole, the arrows
+  scroll through all of its columns first and then turn it. You see the same events as in one
   column.
 - **The [to-do sidebar](/features/todos)** opens by itself only where the list keeps its columns
   beside it. Its button opens it at any time.

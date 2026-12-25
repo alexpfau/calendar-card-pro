@@ -133,6 +133,7 @@ import * as GridUtils from './utils/grid';
 import * as GridTitleFit from './utils/grid-title-fit';
 import * as HassRelevance from './utils/hass-relevance';
 import * as Helpers from './utils/helpers';
+import { columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
 import { mediaMatches } from './utils/media';
@@ -1904,12 +1905,13 @@ class CalendarCardPro extends LitElement {
       isInitialLoad: () => this.isInitialLoad,
       calendarPx: () => this._layoutWidth(this.offsetWidth),
       cardPx: () => this.offsetWidth,
-      columnsDay: () => this._listColumns.scrolledDay(),
-      columnsToStart: () => this._listColumns.toStart(),
+      columnsDay: () => this._listColumns?.scrolledDay() ?? null,
+      columnsToDay: (day) => this._listColumns?.toDay(day),
+      columnsToStart: () => this._listColumns?.toStart(),
       listColumnsChoice: () => undefined,
-      listColumnsPins: () => this._listColumns.pins,
-      listColumnsScroll: () => this._listColumns.scrolls,
-      turnColumns: (direction) => this._listColumns.turnColumns(direction),
+      listColumnsPins: () => this._listColumns?.pins,
+      listColumnsScroll: () => this._listColumns?.scrolls === true,
+      turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
       turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       listLaneMode: () => this._lanes.listLaneMode,
@@ -2185,8 +2187,8 @@ class CalendarCardPro extends LitElement {
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
 
-  /** List's days in columns. */
-  private readonly _listColumns = new ListColumnsController(this._viewHost);
+  /** List's days in columns, on a card that asks for them; every other has nothing of them. */
+  private _listColumns?: ListColumnsController;
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
@@ -3862,7 +3864,7 @@ class CalendarCardPro extends LitElement {
    */
   private _layoutRoomy(view: Types.EffectiveView, calendarPx: number): boolean {
     if (view === 'list') {
-      return this._todoSetup.kind !== 'mixed' || this._listColumns.keepsAt(calendarPx);
+      return this._todoSetup.kind !== 'mixed' || (this._listColumns?.keepsAt(calendarPx) ?? true);
     }
     if (view !== 'column' && view !== 'grid') return true;
     const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, calendarPx, null);
@@ -4682,7 +4684,7 @@ class CalendarCardPro extends LitElement {
     this._todos?.release?.(this._todoHost);
     this._grid.stopGridDisclosureObserver();
     this._scroll.stopHeadPinObserver();
-    this._listColumns.release();
+    this._listColumns?.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -4794,7 +4796,7 @@ class CalendarCardPro extends LitElement {
         if (this._month.syncMonthForm(layoutPx) && this.effectiveView === 'month') {
           this.requestUpdate();
         }
-        this._listColumns.refit();
+        this._listColumns?.refit();
         this._calendarFilter.scheduleLegendFit();
         this._scheduleWidthMeasurement(width);
       }
@@ -6229,7 +6231,8 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
     this._syncVisibilityWatch();
     this._scroll.syncDaysScrollStart();
-    if (calendarShown) this._listColumns.sync();
+    if (calendarShown) this._listColumns?.sync();
+    else this._listColumns?.rest();
     this._swipe.syncSwipeArrival();
     this._swipe.syncFormFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
@@ -6243,7 +6246,7 @@ class CalendarCardPro extends LitElement {
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
     this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();
-    if (calendarShown && !this._listColumns.unsettled) this._day.dayUpdated();
+    if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -6908,7 +6911,7 @@ class CalendarCardPro extends LitElement {
 
   /** The declarations a view writes for the card's own height. */
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
-    const panelHeight = view === 'list' ? this._listColumns.panelHeight : undefined;
+    const panelHeight = view === 'list' ? this._listColumns?.panelHeight : undefined;
     return {
       ...CardSize.cardSizeStyle(
         this.config,
@@ -6923,7 +6926,7 @@ class CalendarCardPro extends LitElement {
 
   /** The form a month draws, or whether List's days stand in columns (`wide`) or in one. */
   private _drawnForm(view: Types.EffectiveView): ViewConfig.MonthCardForm {
-    const narrow = view === 'list' ? !this._listColumns.stands : this._month.monthNarrow;
+    const narrow = view === 'list' ? !this._listColumns?.stands : this._month.monthNarrow;
     return narrow ? 'narrow' : 'wide';
   }
 
@@ -8163,7 +8166,7 @@ class CalendarCardPro extends LitElement {
     if (this._day.handleDayKey(ev)) return;
     if (this._handleEventKeyDown(ev)) return;
     if (this._month.handleMonthKeyDown(ev)) return;
-    if (this._listColumns.handleColumnsKeyDown(ev)) return;
+    if (this._listColumns?.handleColumnsKeyDown(ev)) return;
     if (ev.currentTarget != null && ev.target !== ev.currentTarget) return;
 
     if (ev.key === 'Enter' || ev.key === ' ') {
@@ -8508,6 +8511,12 @@ class CalendarCardPro extends LitElement {
     ) as unknown as Types.Config;
 
     this.config = mergedConfig;
+    if ((columnsLimit(mergedConfig.list?.columns) ?? 1) > 1) {
+      this._listColumns ??= new ListColumnsController(this._viewHost);
+    } else {
+      this._listColumns?.release();
+      this._listColumns = undefined;
+    }
     // A start date read from the page URL is resolved before anything reads it (`_urlStartDate`).
     this._urlStartDate = StartDate.isUrlAnchored(mergedConfig.start_date)
       ? (mergedConfig.start_date as string)
@@ -10143,7 +10152,7 @@ class CalendarCardPro extends LitElement {
       emptyDays === 'unknown',
       this._scroll.areaPins,
       this._showsTodos ? undefined : this._day.wayBack,
-      this._listColumns.scrolls ? 'scroll' : this._listColumns.beside ? 'beside' : undefined,
+      this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
     );
   }
 
@@ -10158,7 +10167,7 @@ class CalendarCardPro extends LitElement {
     const name =
       this.effectiveTitle ||
       Localize.getTranslations(language)[Toolbar.VIEW_LABEL_KEYS[this.effectiveView]];
-    if (!this._listColumns.scrolls) return name;
+    if (!this._listColumns?.scrolls) return name;
     const now = new Date();
     const days = this._pages.pageRange(this._pages.pageShown, now);
     return `${name}, ${Paging.rangeLabel(days, language, now)}`;
@@ -10178,9 +10187,9 @@ class CalendarCardPro extends LitElement {
     dayAdd: Activation.DayAddButtons | undefined,
     headingMonth: () => Date | undefined,
   ): TemplateResult {
-    const draw = this._listColumns.draw(days);
+    const draw = this._listColumns?.draw(days);
     if (draw) {
-      return renderListColumns(days, draw, {
+      return renderListColumns(draw, {
         config: this.effectiveConfig,
         language: this.effectiveLanguage,
         weatherForecasts: this.weatherForecasts,
@@ -11826,6 +11835,7 @@ class CalendarCardPro extends LitElement {
         : ringed?.querySelector<HTMLElement>(FOCUSABLE_EVENT);
       target?.focus({ preventScroll: true });
       ringed?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      if (ringed) this._listColumns?.showItem(ringed);
     }
   }
 

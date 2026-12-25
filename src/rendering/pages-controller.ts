@@ -56,6 +56,8 @@ export interface PagesHost {
   turnColumns(direction: -1 | 1): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
+  /** Puts the column of a day picked first in List's columns. */
+  columnsToDay(day: string): void;
   /** The day List's columns were scrolled to, or null on their first. */
   columnsDay(): Date | null;
   searchRing(): { readonly page: string | null } | null;
@@ -652,6 +654,7 @@ export class PagesController {
     }
     // The day picked, for a change of width to cut the page again around (`_refitPage`).
     if (weekly) this.carriedDay = this.pageRequested === value ? null : value;
+    this._host.columnsToDay(value);
   }
 
   /**

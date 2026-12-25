@@ -14,11 +14,14 @@
 /** Between two columns, in CSS pixels, the rule in its middle. */
 export const COLUMN_GAP = 16;
 
-/** How much of the next column shows where the columns scroll, up to the card's edge. */
+/**
+ * How much of the next column shows where the columns scroll, up to the card's edge, in CSS pixels;
+ * up to one more for each column in view, whose widths are whole.
+ */
 export const COLUMN_PEEK = 48;
 
 /**
- * The width no column goes past: with more room there is one more, which leaves each at least 260px.
+ * The width no column goes past: with more room there is one more, which leaves each at least 250px.
  */
 export const COLUMN_MAX = 400;
 
@@ -82,7 +85,7 @@ export function fitColumns(box: ColumnsBox, scrolls: boolean, most: number, held
 
 /**
  * How wide each of a number of columns is. Where they scroll they share all there is, so that the
- * next one always shows as much as {@link COLUMN_PEEK} says: an author who allows fewer than would
+ * next one always shows about as much as {@link COLUMN_PEEK} says: an author who allows fewer than would
  * fit then has them wider than {@link COLUMN_MAX}.
  *
  * @param box - Their box

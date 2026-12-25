@@ -1353,10 +1353,10 @@ export function createCalendar(
       return (laneSplit(todos as CalendarDay, lanes).get(lane)?.length ?? 0) > 0;
     },
     rows: rowsLeaf,
-    eventAt: (todos, events, row) => {
+    rowAt: (todos, events, row) => {
       const day = todos as CalendarDay;
       const item = mergeDay(events, day.todos, day.key, day.latestFirst)[row];
-      return item?.kind === 'event' ? item.index : undefined;
+      return item?.kind === 'todo' ? item.todo.row.key : item?.index;
     },
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),

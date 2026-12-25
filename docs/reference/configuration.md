@@ -159,7 +159,7 @@ These two belong in `agenda → list`, the block v8 gives List:
 
 | Option                               | Type             | Default                | Description                                                                                                                                                                                                            |
 | ------------------------------------ | ---------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agenda → list → columns`            | string or number | -                      | How many columns the days may run in, side by side, on a card at least 594px wide: `auto` for as many as fit, each 260 to 400px wide, or `2`, `3` or `4` for that many at most. `1`, or no line, keeps the list in one |
+| `agenda → list → columns`            | string or number | -                      | How many columns the days may run in, side by side, on a card at least 594px wide: `auto` for as many as fit, each 250 to 400px wide, or `2`, `3` or `4` for that many at most. `1`, or no line, keeps the list in one |
 | `agenda → list → narrow_card_height` | string           | inherits `card_height` | `card_height` while the list has one column; `auto` is its events' own                                                                                                                                                 |
 
 **→ [List in Columns](/features/list-view#list-in-columns)** — `columns` and `narrow_card_height`.

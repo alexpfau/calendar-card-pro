@@ -18,6 +18,7 @@ import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
 import * as Localize from '../translations/localize';
+import * as FormatUtils from '../utils/format';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
@@ -40,6 +41,8 @@ export interface ListColumnsDraw {
   readonly beside: boolean;
   /** Whether they scroll sideways. */
   readonly scrolls: boolean;
+  /** The days they stand for, in order: those that draw a row. */
+  readonly days: Types.EventsByDay[];
 }
 
 /** What each of the days takes from the card. */
@@ -57,30 +60,53 @@ export interface ListColumnsContext {
 }
 
 /**
- * How many rows a list day draws: its events and its to-dos, and one for a day of neither, whose
- * date stands beside it.
+ * How many rows a list day draws: its events and its to-dos, and one beside the date of a day held
+ * for what its date says of the to-dos alone. A day whose events a limit has all left out draws none,
+ * and no date either.
  *
  * @param day - The day
  * @returns The rows
  */
 export function dayRowCount(day: Types.EventsByDay): number {
-  return Math.max(1, day.events.length + (todoLeaves(day.todos)?.count(day.todos) ?? 0));
+  const leaves = todoLeaves(day.todos);
+  const events = day.events.length;
+  return leaves ? Math.max(1, events + leaves.count(day.todos)) : events;
+}
+
+/** What one of a list day's rows draws: an event, a to-do by its key, or neither. */
+function dayRowAt(
+  day: Types.EventsByDay,
+  row: number,
+): Types.CalendarEventData | string | undefined {
+  const leaves = todoLeaves(day.todos);
+  const at = leaves ? leaves.rowAt(day.todos, day.events, row) : row;
+  return typeof at === 'number' ? day.events[at] : at;
 }
 
 /**
- * The event one of a list day's rows draws.
+ * What one of a list day's rows draws, as a key that holds while others come and go around it.
  *
  * @param day - The day
  * @param row - The row, counted from the day's first
- * @returns The event, or undefined for a to-do or a row the day has not
+ * @returns The key, or undefined where the row draws neither an event nor a to-do
  */
-export function dayEventAt(
-  day: Types.EventsByDay,
-  row: number,
-): Types.CalendarEventData | undefined {
-  const leaves = todoLeaves(day.todos);
-  return day.events[leaves ? (leaves.eventAt(day.todos, day.events, row) ?? -1) : row];
+export function dayRowKey(day: Types.EventsByDay, row: number): string | undefined {
+  const drawn = dayRowAt(day, row);
+  if (typeof drawn !== 'object') return drawn;
+  const { uid, recurrence_id: which } = drawn._source ?? drawn;
+  const own = uid ? `${uid} ${which}` : drawn.start.dateTime;
+  return [drawn._entityId, drawn.summary, own].join();
 }
+
+/**
+ * A list day's date, which stays the day's own whatever comes first on it: `timestamp` is its first
+ * event's moment.
+ *
+ * @param day - The day
+ * @returns Its date, `YYYY-MM-DD`
+ */
+export const dayKey = (day: Types.EventsByDay): string =>
+  FormatUtils.getLocalDateKey(new Date(day.timestamp));
 
 /** One of the run's items, with the key it keeps from one draw to the next. */
 type Item =
@@ -146,7 +172,8 @@ function renderPart(
           false,
           top && part.day > 0,
         );
-  const event = part.cutPx === undefined ? undefined : dayEventAt(day, part.from);
+  const cut = part.cutPx === undefined ? undefined : dayRowAt(day, part.from);
+  const event = typeof cut === 'object' ? cut : undefined;
   return html`<div
     class=${classMap({
       'list-part': true,
@@ -189,22 +216,21 @@ function renderPart(
 /**
  * The list with its days in columns, or in one run of whole days, which is what List draws.
  *
- * @param days - The days drawn, in order
- * @param draw - Which part of which day stands in which column
+ * @param draw - The days, and which part of which stands in which column
  * @param context - What the days are drawn with
  * @returns The list
  */
 export function renderListColumns(
-  days: Types.EventsByDay[],
   draw: ListColumnsDraw,
   context: ListColumnsContext,
 ): TemplateResult {
+  const { days } = draw;
   const items: Item[] = [];
   draw.columns.forEach((parts, column) => {
     if (column > 0) items.push({ key: `break-${column}` });
     parts.forEach((part, at) =>
       items.push({
-        key: `${days[part.day].timestamp}-${part.from}`,
+        key: `${dayKey(days[part.day])}-${part.from}`,
         part,
         top: at === 0,
         bottom: at === parts.length - 1,

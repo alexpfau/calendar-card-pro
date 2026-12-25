@@ -39,6 +39,7 @@ import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import { hostOf, scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
@@ -865,12 +866,12 @@ export class OpenedDayController {
     const card = this._card;
     if (this._onScreen || !card || card.offsetHeight <= 0) return;
     this._onScreen = true;
-    const column = scrollerOf(card);
+    const column = verticalScrollerOf(card);
     const above = column ? column.getBoundingClientRect().top : 0;
     // Home Assistant's header covers the page's top, never a column's own.
     const head = column ? SCREEN_FOOT : computedPx(getComputedStyle(card).scrollMarginTop);
     const top = card.getBoundingClientRect().top - above;
-    if (top < head - SCREEN_FOOT) scrollPage(card, top - head);
+    if (top < head - SCREEN_FOOT) scrollBehind(card, top - head);
     const height = column ? column.clientHeight : window.innerHeight;
     const room = Math.floor(height - head - SCREEN_FOOT);
     const taller = !this._host.holdsSectionsSlot() && (this._held ?? card.offsetHeight) > room;
@@ -994,7 +995,8 @@ export class OpenedDayController {
     }
     const card = this._card;
     if (card && target && !onScreen(target)) {
-      if (behind?.day === focus.day) scrollPage(card, card.getBoundingClientRect().top - behind.at);
+      if (behind?.day === focus.day)
+        scrollBehind(card, card.getBoundingClientRect().top - behind.at);
       if (!onScreen(target)) target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
     focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
@@ -1058,12 +1060,6 @@ export class OpenedDayController {
 // HELPERS
 //-----------------------------------------------------------------------------
 
-/** The element whose shadow root an element is in, or null in the document itself. */
-function hostOf(element: Element): Element | null {
-  const root = element.getRootNode();
-  return root instanceof ShadowRoot ? root.host : null;
-}
-
 /** A card's own options for Grid, or none. */
 function blockOf(config: Types.Config): Partial<Types.TimeGridOverrides> {
   return Helpers.isConfigBlock(config.time_grid) ? config.time_grid : {};
@@ -1102,33 +1098,6 @@ function onScreen(element: HTMLElement): boolean {
   const { top, bottom } = element.getBoundingClientRect();
   const middle = (top + bottom) / 2;
   return middle >= 0 && middle <= window.innerHeight;
-}
-
-/** The column a dashboard scrolls the card in, or null where the page scrolls it. */
-function scrollerOf(card: HTMLElement): Element | null {
-  let node: Element | null = card;
-  while ((node = node.parentElement ?? hostOf(node))) {
-    if (node === document.body || node === document.documentElement) return null;
-    if (
-      node.scrollHeight > node.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(node).overflowY)
-    ) {
-      return node;
-    }
-  }
-  return null;
-}
-
-/**
- * Scrolls what the card scrolls with: the page, or a column of its own a dashboard draws.
- *
- * @param card - The card
- * @param by - How far down, in pixels
- */
-function scrollPage(card: HTMLElement, by: number): void {
-  const column = scrollerOf(card);
-  if (column) column.scrollTop += by;
-  else window.scrollBy({ top: by, behavior: 'instant' });
 }
 
 /**

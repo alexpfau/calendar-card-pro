@@ -68,9 +68,10 @@ export const listColumnsStyles: CSSResult = css`
   }
 
   /* A day wraps where a break says and never because it came out a little taller than measured,
-     which would put it in a line of its own past the last column, out of sight. No day is as low
-     as this. */
+     which would put it in a line of its own past the last column, out of sight. Never lower than
+     that, or a day alone in its column would take no room and stay in the break's own line. */
   .beside > .ends-column {
+    min-height: 25px;
     margin-bottom: -24px;
   }
 
