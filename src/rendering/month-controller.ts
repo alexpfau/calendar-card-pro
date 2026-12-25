@@ -129,6 +129,12 @@ export class MonthController {
    */
   monthScaleLines: MonthRender.MonthScaleLines = new Map();
 
+  /**
+   * How many lines high the date's row is in a month whose calendars tint their days, for a name
+   * beside a date; one until a first measurement. See `syncMonthCapacity`.
+   */
+  monthDateLines = 1;
+
   /** The month's form, decided from the card's width by Month's wide line (`syncMonthForm`). */
   private readonly _form = new WideLine.WideForm();
 
@@ -453,7 +459,10 @@ export class MonthController {
       Logger.debug(`Month line capacity ${this.monthCapacity} -> ${next}`);
       this.monthCapacity = next;
     }
-    if (scalesMoved || capacityMoved) this._host.requestUpdate();
+    const dateLines = MonthRender.measureMonthDateLines(this._host.renderRoot());
+    const datesMoved = dateLines !== null && dateLines !== this.monthDateLines;
+    if (datesMoved) this.monthDateLines = dateLines;
+    if (scalesMoved || capacityMoved || datesMoved) this._host.requestUpdate();
   }
 
   /**

@@ -134,9 +134,10 @@ export class SwipeController {
     if (!this.headSwipeAvailable) return false;
     const over = path.find(
       (each) =>
-        each instanceof Element && each.matches('.grid-head, .grid-allday-row, .content-container'),
+        each instanceof Element &&
+        each.matches('.grid-head, .grid-band-lanes, .grid-allday-row, .content-container'),
     ) as Element | undefined;
-    return over === undefined || !over.classList.contains('content-container');
+    return over === undefined || !over.matches('.grid-band-lanes, .content-container');
   }
 
   readonly edgeSecondContact = (ev: PointerEvent): void => {

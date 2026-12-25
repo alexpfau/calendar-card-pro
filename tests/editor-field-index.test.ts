@@ -151,8 +151,9 @@ describe('field ids', () => {
     // 891), and the sidebar's List Switcher (904). Then the Mode Button, on the card and at full
     // size. Then Month's scrolling and the modes
     // viewers can pick (775), and List's columns with its height in one (768). Then Now & Next and its
-    // font size (785), the names of Grid's lanes (773), and Return to Start's three (786).
-    expect(EVERY_FIELD.size).toBe(311);
+    // font size (785), the names of Grid's lanes (773) and Day Cards' rows (770). Then a calendar's
+    // Shade Its Days (781). Then Return to Start's three (786).
+    expect(EVERY_FIELD.size).toBe(313);
   });
 
   it('do not depend on the editor language', () => {

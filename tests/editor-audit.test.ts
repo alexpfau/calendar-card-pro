@@ -30,6 +30,7 @@ import { toLayouts, toViews } from '../src/rendering/editor/layout-lines';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { EDITOR_STRINGS, interpolate } from '../src/rendering/editor/strings';
 import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations/index';
+import { WORKSPACES } from '../src/rendering/editor/workspace';
 import { isConfigBlock } from '../src/utils/helpers';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
@@ -514,57 +515,62 @@ describe('Stored Settings, its groups', () => {
    * stored leaf lies under exactly one listed line, and every listed line holds what the YAML
    * stores there.
    */
-  it('lists every stored line once over the gate corpus', () => {
-    let configs = 0;
-    let leaves = 0;
-    for (const state of corpus()) {
-      const name = `${state.workspace} ${state.display} ${state.gate ?? 'fresh'}`;
-      const lists = state.config.todo_lists;
-      // The layouts laid out as the editor holds them, and as the YAML writes them.
-      const yaml = toLayouts({
-        ...(state.config as unknown as Record<string, unknown>),
-        card_mod: { style: 'x' },
-        entities: [
-          ...((state.config.entities ?? []) as unknown[]),
-          { entity: 'calendar.leo', label: '🦁', glitter: 1 },
-        ],
-        // A card with lists: one with options of its own, then named again, and one naming none.
-        ...(Array.isArray(lists) && {
-          todo_lists: [
-            ...lists,
-            { entity: 'todo.leo', name: 'Leo', color: '#4CAF50', glitter: 1 },
-            'todo.leo',
-            { name: 'Nobody' },
+  it.each(WORKSPACES)(
+    'lists every stored line once over the gate corpus, in %s',
+    (workspace) => {
+      let configs = 0;
+      let leaves = 0;
+      for (const state of corpus()) {
+        if (state.workspace !== workspace) continue;
+        const name = `${state.workspace} ${state.display} ${state.gate ?? 'fresh'}`;
+        const lists = state.config.todo_lists;
+        // The layouts laid out as the editor holds them, and as the YAML writes them.
+        const yaml = toLayouts({
+          ...(state.config as unknown as Record<string, unknown>),
+          card_mod: { style: 'x' },
+          entities: [
+            ...((state.config.entities ?? []) as unknown[]),
+            { entity: 'calendar.leo', label: '🦁', glitter: 1 },
           ],
-        }),
-      });
-      const raw = toViews(yaml);
-      const config = { ...Config.DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
-      const keys = (raw.entities as unknown[]).map((_, at) => at);
-      const lines = Audit.auditGroups({ raw, config, entryKeys: keys }).flatMap(
-        (group) => group.lines,
-      );
-      const texts = lines.map((line) => line.text);
-      expect(new Set(texts).size, name).toBe(texts.length);
-      for (const leaf of storedLeaves(yaml)) {
-        // Agenda's mode and modes are said by the layout the card opens in and the switcher's.
-        const line = { 'agenda.mode': 'view', 'agenda.modes': 'views' }[leaf] ?? leaf;
-        const under = texts.filter((each) => line === each || line.startsWith(`${each}.`));
-        expect(under, `${name}: ${leaf}`).toHaveLength(1);
-        leaves += 1;
+          // A card with lists: one with options of its own, then named again, and one naming none.
+          ...(Array.isArray(lists) && {
+            todo_lists: [
+              ...lists,
+              { entity: 'todo.leo', name: 'Leo', color: '#4CAF50', glitter: 1 },
+              'todo.leo',
+              { name: 'Nobody' },
+            ],
+          }),
+        });
+        const raw = toViews(yaml);
+        const config = { ...Config.DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
+        const keys = (raw.entities as unknown[]).map((_, at) => at);
+        const lines = Audit.auditGroups({ raw, config, entryKeys: keys }).flatMap(
+          (group) => group.lines,
+        );
+        const texts = lines.map((line) => line.text);
+        expect(new Set(texts).size, name).toBe(texts.length);
+        for (const leaf of storedLeaves(yaml)) {
+          // Agenda's mode and modes are said by the layout the card opens in and the switcher's.
+          const line = { 'agenda.mode': 'view', 'agenda.modes': 'views' }[leaf] ?? leaf;
+          const under = texts.filter((each) => line === each || line.startsWith(`${each}.`));
+          expect(under, `${name}: ${leaf}`).toHaveLength(1);
+          leaves += 1;
+        }
+        for (const line of lines) {
+          let held: unknown = raw;
+          for (const key of line.path) held = (held as Record<string, unknown>)?.[key];
+          expect(held, `${name}: ${line.text}`).toEqual(line.value);
+        }
+        configs += 1;
       }
-      for (const line of lines) {
-        let held: unknown = raw;
-        for (const key of line.path) held = (held as Record<string, unknown>)?.[key];
-        expect(held, `${name}: ${line.text}`).toEqual(line.value);
-      }
-      configs += 1;
-    }
-    expect(configs).toBeGreaterThan(20);
-    expect(leaves).toBeGreaterThan(configs * 3);
-    // Over a second in a full local run; the limit is set for CI's slower runner under load
-    // rather than for a hang.
-  }, 30_000);
+      expect(configs).toBeGreaterThan(20);
+      expect(leaves).toBeGreaterThan(configs * 3);
+      // Over a second in a full local run; the limit is set for CI's slower runner under load
+      // rather than for a hang.
+    },
+    30_000,
+  );
 
   it('owns each layout’s own weather under its layout, never as kept', () => {
     const raw = {

@@ -236,6 +236,8 @@ export type DaySlot =
       readonly kind: 'columns';
       readonly among: 'children' | 'head';
       readonly allDay?: boolean;
+      /** The lanes a grid's all-day band is divided among, each an even slice, as an hour's are. */
+      readonly lanes?: ReadonlyArray<string>;
     }
   | { readonly kind: 'covered' }
   | { readonly kind: 'rows' }
@@ -270,6 +272,17 @@ export const COLUMNS_IN_HEAD: DaySlot = Object.freeze({
   among: 'head',
   allDay: true,
 });
+
+/**
+ * The slot of one day's all-day band divided among its lanes: {@link COLUMNS_IN_HEAD}, and a press
+ * is in the lane under it.
+ *
+ * @param lanes - The lanes, in order
+ * @returns The slot
+ */
+export function lanesInHead(lanes: ReadonlyArray<string>): DaySlot {
+  return { kind: 'columns', among: 'head', allDay: true, lanes };
+}
 
 /**
  * One day's own slot, or one lane's part of it.
@@ -402,6 +415,10 @@ export function laneAt(
   return lanes[Math.min(lanes.length - 1, Math.floor(share * lanes.length))];
 }
 
+/** The lane of an element divided among lanes that a viewport x falls in ({@link laneAt}). */
+const laneUnder = (element: Element, x: number, lanes: ReadonlyArray<string>) =>
+  laneAt(element.getBoundingClientRect(), x, lanes, getComputedStyle(element).direction === 'rtl');
+
 /**
  * The day whose column holds a point, among a container's day elements.
  *
@@ -482,9 +499,7 @@ export function findDayHit(
 
     if (slot.kind === 'time') {
       const rect = element.getBoundingClientRect();
-      const lane = slot.lanes
-        ? laneAt(rect, point.x, slot.lanes, getComputedStyle(element).direction === 'rtl')
-        : undefined;
+      const lane = slot.lanes && laneUnder(element, point.x, slot.lanes);
       return {
         element,
         timestamp: slot.timestamp,
@@ -507,7 +522,11 @@ export function findDayHit(
             each.matches('.grid-day-named') ? (each.firstElementChild ?? each) : each,
           );
     const found = dayInColumnAt(days, point, slot.among === 'children');
-    return found && slot.allDay ? { ...found, allDay: true } : found;
+    if (!found || !slot.allDay) return found;
+    // The lanes are a grid inside the band, whose room around it is the nearest one's.
+    const inner = element.querySelector(':scope > .grid-band-lanes') ?? element;
+    const lane = slot.lanes && laneUnder(inner, point.x, slot.lanes);
+    return { ...found, allDay: true, ...(lane !== undefined && { lane }) };
   }
   return undefined;
 }

@@ -456,6 +456,9 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     // which colors, how large. No ceiling, as YAML has none, and a box rather than a slider,
     // which Home Assistant draws only with both bounds.
     { name: 'text_scale', selector: { number: { min: 0.1, step: 'any', mode: 'box' } } },
+    // After how large its events are drawn: whether Month draws its all-day ones as events at all,
+    // or as the color of the days they cover.
+    bool('day_tint'),
     // After how its events look, as the last thing about them: whether everyone who sees them
     // reads their titles at all.
     bool('private'),

@@ -119,6 +119,8 @@ export interface Config {
     readonly atMost?: Readonly<Partial<Record<EffectiveView, number>>>;
     /** Whether the height is too low for Day Cards, which draw List instead (`DayCardsFit`). */
     readonly low?: boolean;
+    /** Whether a host gives the card its height, so Day Cards keep to one row (`stacksDays`). */
+    readonly hosted?: boolean;
   };
   event_type: EventType;
   language?: string;
@@ -751,6 +753,9 @@ export interface ListOverrides extends SharedViewOverrides {
   lanes_fallback?: LanesFallback;
 }
 
+/** How Day Cards arrange their days: in one row, or in two where one has no room for them. */
+export type DayCardsArrange = 'strip' | 'two_rows';
+
 /** How many columns of days a wide List draws side by side; one where unwritten. */
 export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
 
@@ -800,6 +805,9 @@ export interface ColumnOverrides extends SharedViewOverrides {
 
   /** What the card does once even `min_days_to_show` columns will not fit. */
   min_days_fallback?: ColumnMinDaysFallback;
+
+  /** Whether days too many for one row take a second, on a card that grows (v8 alone). */
+  arrange?: DayCardsArrange;
 }
 
 /**
@@ -1371,6 +1379,11 @@ export interface EntityConfig {
    */
   year_pattern?: string;
   split_multiday_events?: boolean;
+  /**
+   * Whether this calendar's all-day events shade the days they cover in Month instead of taking a
+   * line there, each with a line at the weeks' foot and its name.
+   */
+  day_tint?: boolean;
   /** This calendar's `multiday_banners`, over the card's. Grid view only. */
   multiday_banners?: boolean;
   event_type?: EventType;

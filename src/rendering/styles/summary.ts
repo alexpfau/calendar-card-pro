@@ -348,4 +348,19 @@ export const summaryStyles: CSSResult = css`
     top: 0;
     inset-inline-end: 0;
   }
+
+  /* Out of the flow "+N" gives that line no height, so the line keeps it: under a small date large
+     events would lie under it otherwise, and lose their presses. The to-do file has the same for
+     the overdue count beside it. */
+  .summary-day[data-stacked]:has(.summary-more) tr::before {
+    content: '';
+    float: left;
+    inline-size: 0;
+    block-size: calc(2px + max(24px, 1.8em));
+    font-size: calc(0.93 * var(--calendar-card-font-size-event));
+  }
+
+  .summary-day[data-stacked]:has(.summary-more) .summary-cell {
+    clear: both;
+  }
 `;

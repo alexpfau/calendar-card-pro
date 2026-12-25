@@ -649,6 +649,7 @@ describe('editor: the column block as the form shows it', () => {
       min_day_width: 140,
       min_days_fallback: 'list',
       min_days_to_show: 1,
+      arrange: 'strip',
     });
   });
 
@@ -1063,6 +1064,8 @@ describe('editor: applicability', () => {
     ).toEqual({
       // A calendar's lane has no card-level namesake: only a layout drawing lanes reads it.
       lane: ['column', 'grid', 'list'],
+      // Only Month shades a day.
+      day_tint: ['month', 'year'],
     });
 
     // The table wins outright where it has an entry, and with none a per-calendar option must
@@ -3929,6 +3932,7 @@ describe('editor: per-calendar settings', () => {
         'compact_events_to_show',
         'countdown_exact_days',
         'countdown_max_days',
+        'day_tint',
         'days_of_week',
         'filter_field',
         'filter_match',
@@ -5279,6 +5283,7 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     string,
     { field: string; editorOnly?: readonly string[]; unoffered?: readonly string[] }
   > = {
+    arrange: { field: 'arrange' },
     // The editor has no page for Year yet: it shows a card that opens there as one that opens in
     // List, and keeps the line (backlog item 777).
     view: { field: 'view', unoffered: ['year'] },

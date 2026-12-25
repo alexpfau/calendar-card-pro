@@ -63,3 +63,19 @@ export function scrollContainer(editor: Element): Element | undefined {
   }
   return able ?? editor.ownerDocument.scrollingElement ?? undefined;
 }
+
+/**
+ * Whether what is sticky in the editor sticks to what scrolls it. A sticky box sticks to its nearest
+ * ancestor that could scroll, and below 900px Home Assistant's dialog has one that never does,
+ * `div.element-editor`, inside the one that scrolls.
+ *
+ * @param editor - The editor element
+ * @returns `true` where the nearest ancestor that clips is the one that scrolls
+ */
+export function sticksToScroller(editor: Element): boolean {
+  const container = scrollContainer(editor);
+  for (let at = flatParent(editor); at !== null; at = flatParent(at)) {
+    if (getComputedStyle(at).overflowY !== 'visible') return at === container;
+  }
+  return true;
+}

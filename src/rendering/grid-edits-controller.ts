@@ -440,6 +440,15 @@ export class GridEditsController {
       const columns = dayStarts.flatMap((day, column) => (byDay.has(day) ? [column] : []));
       const shownAs = byDay.values().next().value;
       const banners: unknown[] = [];
+      // One day's band is divided among its lanes, once it is open.
+      const root = this._host.renderRoot();
+      const laneBand = root.querySelector('.grid-band-lanes');
+      const lanes = laneBand
+        ? {
+            count: this._host.lanesDrawn().length,
+            index: this._host.newLane(shown)?.index,
+          }
+        : undefined;
       if (shownAs && columns.length) {
         // As the grid lays out a banner: the event's whole span, over each run of its days.
         const event = { ...shownAs, ...(shownAs._gridSource ?? {}) };
@@ -457,6 +466,7 @@ export class GridEditsController {
                 config,
                 language,
                 hass,
+                lanes,
               ),
             );
           }
@@ -466,7 +476,7 @@ export class GridEditsController {
       // Where the days shown hold no all-day event there is no band yet: the render this asks
       // for opens one, and paints the banner into it.
       this._openBandForNew(banners.length > 0);
-      const band = this._host.renderRoot().querySelector('.grid-allday-band');
+      const band = laneBand ?? root.querySelector('.grid-allday-band');
       if (band && banners.length) wanted.set(band, banners);
     } else {
       this._openBandForNew(false);
@@ -595,7 +605,8 @@ export class GridEditsController {
 
   /**
    * Ends the press drawing a new event. Its block goes with it, unless the popover has just
-   * opened on it, which keeps it until the popover closes (`newClosed`).
+   * opened on it, which keeps it until the popover closes (`newClosed`). The band's rows waited for
+   * its end (`GridRoom.fitBand`).
    */
   endDraft(): void {
     if (!this.heldDraft) return;
@@ -604,6 +615,7 @@ export class GridEditsController {
     window.removeEventListener('keydown', this._draftKeyDown, true);
     window.removeEventListener('pointerdown', this._draftSecondContact, true);
     if (!this.newShown?.inPopover) this.dropNew();
+    this._host.requestUpdate();
   }
 
   /** Takes the new event's block away, whatever it was waiting for. */
@@ -1148,7 +1160,8 @@ export class GridEditsController {
 
   /**
    * Ends the press moving an event. Its block goes with it, unless it was dropped, which keeps
-   * it while the popover asks about it or until the refresh after its write brings it.
+   * it while the popover asks about it or until the refresh after its write brings it. The band's rows
+   * waited for its end (`GridRoom.fitBand`).
    */
   endMove(): void {
     const move = this.heldMove;
@@ -1170,6 +1183,7 @@ export class GridEditsController {
     }
     const shown = this.newShown;
     if (shown?.moving && !shown.inPopover && !shown.saved) this.dropNew();
+    this._host.requestUpdate();
   }
 
   /**

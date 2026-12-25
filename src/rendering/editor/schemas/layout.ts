@@ -9,6 +9,7 @@ import { OLD_BLOCKS } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
+import { sectionRows } from '../../../utils/sections';
 import { WIDE_LINE } from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
@@ -109,6 +110,7 @@ export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp'] as const;
  * @param fit - When Too Narrow as the configuration reads (`ViewConfig.narrowFit`)
  * @param daysToShow - The layout's day count, which Down To stays below
  * @param language - Effective language code
+ * @param ownRows - Whether its days may take two rows, which only Day Cards' do
  * @returns The fields
  */
 function densityFields(
@@ -116,8 +118,11 @@ function densityFields(
   fit: string,
   daysToShow: number,
   language: string,
+  ownRows: boolean,
 ): HaFormSchema[] {
   const block: HaFormSchema[] = [
+    // Whether days one row has no room for take a second, before what goes once two have none.
+    ...(ownRows ? [select(language, 'arrange', ['strip', 'two_rows'], `${blockKey}.arrange`)] : []),
     {
       name: 'min_day_width',
       // No ceiling: `normalizeColumnValue` accepts any positive number, and the
@@ -322,7 +327,15 @@ const layoutSchema = Helpers.memoizeLast(
     // does not accept. `VIEWS_WITH_WIDTH_FALLBACK` is the same concept the width table below
     // is gated on.
     if (blockKey !== undefined && ViewConfig.VIEWS_WITH_WIDTH_FALLBACK.has(view)) {
-      schema.push(...densityFields(blockKey, fit, daysToShow, language));
+      schema.push(
+        ...densityFields(
+          blockKey,
+          fit,
+          daysToShow,
+          language,
+          ViewConfig.isBlockOnly('arrange', view),
+        ),
+      );
     }
 
     if (ownColumns && blockKey !== undefined) {
@@ -420,6 +433,19 @@ function translate(
 }
 
 /**
+ * The configuration as its place on a Sections dashboard has it: with a number of rows the card
+ * fills a slot, so its days never take a second row.
+ *
+ * @param config - Merged configuration
+ * @returns The configuration, marked where it does
+ */
+function asPlaced(config: Types.Config): Types.Config {
+  return typeof sectionRows(config) === 'number'
+    ? { ...config, _shown: { ...config._shown, hosted: true } }
+    : config;
+}
+
+/**
  * Formats the layout staircase as table rows.
  *
  * @param ctx - Schema context
@@ -429,12 +455,13 @@ export function widthTableRows(ctx: SchemaCtx): WidthTableRow[] {
   const t = (key: string, values: Record<string, string | number> = {}): string =>
     translate(ctx, key, values);
 
-  const bands = ViewConfig.describeColumnLayoutBands(ctx.config, ctx.view);
+  const bands = ViewConfig.describeColumnLayoutBands(asPlaced(ctx.config), ctx.view);
 
   const rows: WidthTableRow[] = bands.bands.map((band) => ({
     width: t('width_table.at_least', { width: band.minWidthPx }),
-    layout:
-      band.columns === 1
+    layout: band.rows
+      ? t('width_table.two_rows', { count: band.columns })
+      : band.columns === 1
         ? t('width_table.columns_one')
         : t('width_table.columns', { count: band.columns }),
   }));
@@ -450,7 +477,7 @@ export function widthTableRows(ctx: SchemaCtx): WidthTableRow[] {
     width: t('width_table.below', { width: bands.fallbackBelowPx }),
     layout:
       bands.fallback === 'cramp'
-        ? t('width_table.cramped', { count: bands.bands[bands.bands.length - 1].columns })
+        ? t('width_table.cramped', { count: bands.heldDays })
         : t('width_table.as_list'),
   });
 
@@ -534,7 +561,7 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
 export function fitSummary(
   ctx: SchemaCtx,
 ): Extract<PanelExtra, { kind: 'fit-summary' }> | undefined {
-  const config = cardConfig(ctx);
+  const config = asPlaced(cardConfig(ctx));
   const layouts = cardLayouts(config);
   const format = new Intl.NumberFormat(intlLocales(ctx.language));
   const rows: FitSummaryRow[] = FIT_SUMMARY_WIDTHS.map(([width, key]) => ({

@@ -821,23 +821,34 @@ async function surveyTodos(found: Found): Promise<void> {
   editor.remove();
 }
 
-// One walk of every place serves the four tests that read it.
-let surveyed: ReturnType<typeof fresh> | undefined;
+// One walk of every place serves the tests that read it, a part at a time, so that no one test waits
+// for all of it.
+const surveyed = fresh();
+const WALKS = {
+  'a card’s pages': () => surveyCard(surveyed, VIEWS),
+  'Quick Setup': () => surveyQuickSetup(surveyed),
+  'Split This Calendar': () => surveySplit(surveyed),
+  'to-do lists’ pages': () => surveyTodos(surveyed),
+};
+const walked = new Map<string, Promise<void>>();
+const walk = (part: keyof typeof WALKS): Promise<void> => {
+  if (!walked.has(part)) walked.set(part, WALKS[part]());
+  return walked.get(part)!;
+};
 async function surveyEverywhere() {
-  if (!surveyed) {
-    const found = fresh();
-    await surveyCard(found, VIEWS);
-    await surveyQuickSetup(found);
-    await surveySplit(found);
-    await surveyTodos(found);
-    surveyed = found;
-  }
+  for (const part of Object.keys(WALKS) as Array<keyof typeof WALKS>) await walk(part);
   return surveyed;
 }
 
 describe('the editor on a touch screen', { timeout: 60_000 }, () => {
   it('knows every layout it can be drawn for', () => {
     expect(WORKSPACES.length).toBeGreaterThan(2);
+  });
+
+  it.each(Object.keys(WALKS) as Array<keyof typeof WALKS>)('is walked through %s', async (part) => {
+    const before = surveyed.controls;
+    await walk(part);
+    expect(surveyed.controls).toBeGreaterThan(before);
   });
 
   it('draws no tap highlight color on anything it draws', async () => {

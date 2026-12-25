@@ -73,7 +73,8 @@ export interface ScrollHost {
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
   shadowRoot(): ShadowRoot | null;
-  shownColumnCount(): number;
+  /** The layout on screen. */
+  shownFit(): ViewConfig.ColumnFit;
 }
 
 /** Where one day's part of the area starts while its lanes scroll, and its width (`_holdDayHead`). */
@@ -168,13 +169,13 @@ export class ScrollController {
       return ViewConfig.dayLanesScrollPx(this._host.effectiveConfig(), width, lanes, true);
     }
     const config = this._host.fitConfig();
-    const columns = this._host.shownColumnCount();
+    const fit = this._host.shownFit();
     if (this._crams(view)) {
-      return ViewConfig.columnFitCrams(view, config, width, { view, columns })
+      return ViewConfig.columnFitCrams(view, config, width, fit)
         ? ViewConfig.resolveMinDayWidth(config, view)
         : 0;
     }
-    if (view !== 'grid' || columns !== 1) return 0;
+    if (view !== 'grid' || fit.columns !== 1) return 0;
     return ViewConfig.dayLanesScrollPx(config, width, ViewConfig.laneFit(config, view)?.count ?? 0);
   }
 
@@ -523,17 +524,24 @@ export class ScrollController {
     if (dates !== null) return { top, clearTop: 0, start: dates, cut: LANE_START };
     const strip = this.daysScroll
       ? area.querySelector<HTMLElement>(
-          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
+          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes:not(.names-over) > .lane-header',
         )
       : null;
     // Layout pixels, as the fade is, whatever transform draws the card scaled.
     const pins = { top, clearTop: 0, start: strip?.offsetWidth ?? 0 };
     if (!this.dayLanesScroll) return pins;
-    // A day's date and all-day events stay in place over its lanes (`_holdDayHead`): as much of
-    // them as is pinned where the hours scroll too, else all.
+    // A day's date stays in place over its lanes (`_holdDayHead`), and so do its all-day events where
+    // the lanes share one band: as much of them as is pinned where the hours scroll too, else all.
     const down = area.scrollHeight - area.clientHeight > 1;
-    const head = area.querySelector<HTMLElement>('.grid-allday-row')?.offsetHeight ?? 0;
-    return { ...pins, still: down ? top : head };
+    const row = area.querySelector<HTMLElement>('.grid-allday-row');
+    const names = row?.querySelector('.grid-band-lanes')
+      ? area.querySelector('.grid-lane-heads')
+      : null;
+    const head =
+      row && names
+        ? (names.getBoundingClientRect().top - row.getBoundingClientRect().top) / drawnScale(area)
+        : (row?.offsetHeight ?? 0);
+    return { ...pins, still: down ? Math.min(top, head) : head };
   };
 
   /**

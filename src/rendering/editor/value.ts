@@ -197,6 +197,7 @@ function stripBlock(
       continue;
     }
     if (ViewConfig.inheritsInView(key, value)) continue;
+    if (key === 'arrange' && value === ONE_ROW) continue;
     if (key === 'weather' && Helpers.isConfigBlock(value)) {
       const kept = stripLayoutWeather(config, view, value, authored);
       if (kept !== undefined) result[key] = kept;
@@ -372,6 +373,9 @@ function sharedWeather(
 /** What the form calls one column where no line says so, and viewers may turn columns on. */
 const NO_COLUMNS = 'one';
 
+/** How Day Cards arrange their days where no line says. */
+const ONE_ROW: Types.DayCardsArrange = 'strip';
+
 /** List's `columns` as it is written: `auto`, or a number. */
 function columnsWritten(value: string): unknown {
   const most = columnsLimit(value);
@@ -476,7 +480,7 @@ function retainDayLineValues(
   // What the line brought before this edit, which the editor showed: judged from the edit's own
   // values, a tint turned off would leave the gap it brought written.
   const before = authored ?? {};
-  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(before, {
+  const brought: Readonly<Record<string, unknown>> = LayoutLines.lineDefaultsOf(before, {
     ...Config.DEFAULT_CONFIG,
     ...before,
   } as Types.Config);
@@ -754,6 +758,7 @@ export function columnFormBlock(config: Readonly<Types.Config>): Record<string, 
       ]),
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config),
+    arrange: ONE_ROW,
     ...(config.column ?? {}),
     ...shownFloor(config, config.column, 'column'),
   };

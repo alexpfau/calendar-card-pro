@@ -120,19 +120,21 @@ lanes: true
 
 - The headers stand in a narrow track before the first day, each with its lane's avatar over its
   name, which takes two lines before it is shortened to fit.
+- **On a phone each name stands over its row instead**, avatar and name on one line, so two days fit
+  side by side. That is wherever the track would leave no room for two days, below about 420px at
+  the default `min_day_width`.
 - Each row is as tall as its fullest day, so a lane's events line up across the week.
 - A day with nothing on in any lane says so once, down its lanes, in the same quiet words as
   in list view.
-- On a card with a height of its own, the whole band stays at the top while the lanes scroll
-  under it, as list view's row of headers does: the dates, their week numbers and the corner
-  over the names, on the band's gray.
-- That track takes 72px of the card's width, so a narrow card shows one column fewer a little
+- On a card with a height of its own, the dates and their week numbers stay at the top while the
+  lanes scroll under them, as list view's row of headers does.
+- The track takes 72px of the card's width, so a narrow card shows one column fewer a little
   sooner; see [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
 ## 🧾 Lines Between Lanes
 
 List and column view draw their lanes as one ruled sheet, so a day and a person's lane are told
-apart at a glance: the row across the top sits on a light band, a light line runs between two lanes
+apart at a glance: a line closes the row across the top, a light line runs between two lanes
 the whole way through, and the days are ruled across them. `lane_separator_width` and
 `lane_separator_color` set the line between two lanes:
 
@@ -144,28 +146,30 @@ lane_separator_color: '#03a9f440'
 
 | Option                 | Type   | Default                                                     | Description                                                                               |
 | ---------------------- | ------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `lane_separator_width` | string | `1px`                                                       | Width of the line between two lanes, from the band to the last day; `0px` removes it      |
+| `lane_separator_width` | string | `1px`                                                       | Width of the line between two lanes, from the top row to the last day; `0px` removes it   |
 | `lane_separator_color` | string | `color-mix(in srgb, var(--divider-color) 75%, transparent)` | Color of that line, the card's rule between parts of one whole, as month view's cells are |
 
-- The band holds the lanes' pictures and names in list view, and the days' dates in column view,
-  and starts and ends where the toolbar does. A line in the card's header-rule color closes it,
-  and another stands between the dates (list) or the names (column) and the first lane or day.
+- The top row holds the lanes' pictures and names in list view, on a light band, and the days' dates in
+  column view, on the card itself. It starts and ends where the toolbar does. A line in the card's
+  header-rule color closes it, and another stands between the dates (list) or the names (column) and
+  the first lane or day.
 - Days are ruled by [`day_separator_width`](/features/layout-appearance#week-numbers-visual-separators).
   Left unset, a layout drawing lanes draws a quiet rule between two days, in the header rule's
   color, a little stronger than the line between lanes. `day_separator_width: 0px` removes it,
   and any other width draws your own rule in `day_separator_color` instead, as week and month
   rules take a day rule's place where they fall.
 - An event and its accent bar, and the dates beside the lanes, keep 8px from the line on either
-  side of them. The last lane in list view, and the last day in column view, end where the band
+  side of them. The last lane in list view, and the last day in column view, end where the top row
   does.
 - On a card whose [to-do lists](/features/todos#in-a-profiles-lane) put to-dos on its days, every
   list lane and every column day starts 4px farther from the leading rule so the hover highlight
   clears it. A large check ring can add more room, and in list view with untinted events so can a wide line. To-do and event titles stay aligned, and
   `min_lane_width` and `min_day_width` still apply to the space left for content.
-- Beside the [sidebar](/features/todos#the-sidebar), the band's top corners are rounded as the
-  sidebar's lists are.
-- In column view, a day's, a week's or a month's rule runs down the lanes only, under the band,
-  where a week's number marks where its week starts.
+- Beside the [sidebar](/features/todos#the-sidebar), list view's band has its top corners rounded as
+  the sidebar's lists are.
+- In column view, a day's, a week's or a month's rule runs down the lanes only, under the dates,
+  where a week's number marks where its week starts. Where the names stand over the days, no rule
+  crosses them.
 - In a lane, an event's [forecast](/features/weather#weather-in-the-list-layout) and
   [progress bar](/features/event-content#progress-bar-display) each take a row of their own,
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
@@ -198,15 +202,18 @@ lanes: true
 - Events that overlap within one lane share its slice, arranged as
   [`overlap_layout`](/features/grid-view#overlapping-events) says. A lane never takes room from
   another.
-- All-day events stay in the [all-day band](/features/grid-view#all-day-events) every lane
-  shares, above the hours.
+- Over several days, all-day events stay in the
+  [all-day band](/features/grid-view#all-day-events) every lane shares, above the hours. On one day
+  alone, each lane has its own all-day events and to-dos under its name, and its own "+N more".
 - Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
   out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
   avatar stands alone. On a card so low that the names scroll out of view with the date, as under
   very large text, the events keep their avatars.
 - On one day alone, a lane with nothing on says **Nothing scheduled**, once its calendars and
-  to-do lists have loaded.
-- `lane_headers: never` leaves the names out, and each event shows whose it is again:
+  to-do lists have loaded, and a lane whose lists hold overdue to-dos counts them beside its name.
+  Press the count to see them.
+- `lane_headers: never` leaves the names out, each event shows whose it is again, and one day's
+  all-day events share one band:
 
 ```yaml
 view: grid
@@ -214,6 +221,17 @@ lanes: true
 time_grid:
   lane_headers: never
 ```
+
+::: details All-Day Events of Several People on One Day
+
+- An event several people share, drawn once with
+  [`filter_duplicates`](/features/filtering#filtering-duplicate-events), is one bar across their lanes where these stand side
+  by side. Where someone else's lane is between them, it is drawn once on each side.
+- An event of a calendar with `event_type: all_day`, which has no lane, crosses every lane, even where
+  someone's calendar holds it too, and stays in view while the lanes scroll.
+- `allday_band_max_rows` counts the rows of each lane.
+
+:::
 
 In the visual editor, **Lane Headers** is on Grid's **Event Appearance** page, once **Calendar Lanes**
 is on.
@@ -278,7 +296,8 @@ a lane is recognized at a glance.
 - Under a header, an event in a lane its profile holds alone leaves its avatar to the header, and
   keeps its calendar's own label, so an icon still tells Anna's work events from her own. In a
   lane several profiles share, each event keeps its avatar and label, so Ben's events there still
-  read as Ben's. So does every event in grid view with `lane_headers: never`, and in its all-day band.
+  read as Ben's. So does every event in grid view with `lane_headers: never`, and in an all-day band the
+  lanes share.
 - A profile whose calendars and lists all write `show_avatar: false` heads its lane with its first
   calendar's label instead, or its initials in a circle of its color, the same letters its chip
   shows: **SB** for Shifts & Bookings.
@@ -325,8 +344,7 @@ time_grid:
 - **One day in grid view** always shows every lane, each at least `64` wide, or the
   `min_lane_width` you set as long as they all fit.
   Lanes that don't fit wait at the side under a fade: swipe over the hours, use Shift with a mouse
-  wheel, or Tab to an event in one of them. The date, the all-day events and the hours stay where
-  they are. A swipe over the lanes stops at the last one; to change the day, swipe on its date or
+  wheel, or Tab to an event in one of them. The date and the hours stay where they are. A swipe over the lanes stops at the last one; to change the day, swipe on its date or
   press ‹ or ›, and the same lanes stay in view.
 - A `min_lane_width` at the top level sets list view's; grid view keeps its own 56px unless
   `time_grid:` sets another.
@@ -397,14 +415,16 @@ profiles:
 drawn, and stay in the sidebar and the To-dos view. A to-do's
 [avatar and label](/features/todos#showing-whose-list-it-is) follow an event's there: the avatar
 left to the header of a lane its profile holds alone, kept in a lane several share and in Grid. A
-to-do with a date alone stays in Grid's all-day band, which the lanes share.
+to-do with a date alone stays in Grid's all-day band, which the lanes share, or on one day alone in
+its lane's part of it.
 
 ## 📋 Shared Events
 
 With [`filter_duplicates`](/features/filtering#filtering-duplicate-events), an event on several
 calendars is shown once in each lane that holds it, each from its own calendar, so a dinner on
 Anna's and Ben's calendars is in both their lanes. Copies within one lane are shown once, as
-always, and so is an all-day event in a grid's all-day band.
+always, and so is an all-day event in a grid's all-day band, as one bar across the lanes that hold it
+where one day shows them.
 
 Every lane option is in the [configuration reference](/reference/configuration#core-settings),
 and a profile's `lane` with the [profile options](/reference/configuration#profiles).

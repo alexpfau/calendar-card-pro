@@ -354,12 +354,13 @@ export class LanesController {
     const words = Localize.getTranslations(this._host.effectiveLanguage());
     return {
       of: this._host.headScrollsAway() ? undefined : heads.map(LaneRender.laneOfEvent),
-      head: (index, empty) =>
+      head: (index, empty, overdue) =>
         LaneRender.renderGridLaneHeader(
           heads[index],
           empty && this._laneAnswered(heads[index])
             ? html`<span class="lane-note">${words.laneEmpty}</span>`
             : nothing,
+          overdue,
         ),
     };
   }

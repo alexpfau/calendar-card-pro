@@ -95,6 +95,8 @@ function hass(): Types.Hass {
   } as unknown as Types.Hass;
 }
 
+const pad = (part: number) => String(part).padStart(2, '0');
+
 const settle = async (card: Card) => {
   for (let at = 0; at < 4; at++) {
     await vi.advanceTimersByTimeAsync(20);
@@ -1146,6 +1148,142 @@ describe('a press in the Planner', () => {
     await year.settle();
     expect(await tap(year, cell(year, 'December 15'))).toBeUndefined();
     expect(await tap(year, year.one('.year-bar')!)).toBeUndefined();
+  });
+
+  it('is the day’s on days a calendar shades, and their name’s own on that', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true }];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben] });
+    const names = year.all('.year-wash-name');
+    expect(names.map((each) => each.querySelector('.year-title')!.textContent)).toEqual([
+      'Mia',
+      'Fair',
+      'Break',
+      'Break',
+    ]);
+    expect([year.all('.year-wash').length, year.all('.year-bar, .year-mark').length]).toEqual([
+      4, 0,
+    ]);
+    expect(year.one('.year-says')).toBeNull();
+    expect(await tap(year, names[2])).toBe('details: Break');
+    expect(await tap(year, cell(year, 'December 24'))).toMatch(/^Thursday, December 24.*Break/);
+    expect(cell(year, 'December 24').getAttribute('aria-label')).toBe(
+      'Thursday, December 24, 2026, 1 event, Anna: Break',
+    );
+  });
+
+  it('lists shaded days without room for a name, from under the month’s and by its key', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true }];
+    const busy = [day('Trip', '2027-01-01', '2027-02-01')];
+    const days = [day('Fair', '2027-01-15', '2027-01-16')];
+    const marks = Array.from({ length: 31 }, (_, at) => {
+      const date = (add: number) =>
+        `2027-0${at + add > 31 ? 2 : 1}-${String(((at + add - 1) % 31) + 1).padStart(2, '0')}`;
+      return day(`Day ${at}`, date(1), date(2));
+    });
+    answers = (id) => (id === 'calendar.anna' ? days : [...busy, ...marks]);
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben], year: { max_rows: 2 } });
+    const pill = year.one('.year-unnamed')!;
+    expect(pill.textContent).toBe('+1');
+    expect(pill.closest('.year-name')!.querySelector('button')!.getAttribute('aria-label')).toBe(
+      'January 2027, +1 more',
+    );
+    pill.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await year.settle();
+    expect(opened()).toMatch(/^Jan 1.*2027: .*Fair/);
+  });
+
+  it('is on each event once in what had no room, however many pieces it is in', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true, days_of_week: 'weekdays' }];
+    const course = [day('Course', '2027-01-01', '2027-02-01')];
+    const trip = [day('Trip', '2027-01-01', '2027-02-01')];
+    const marks = Array.from({ length: 30 }, (_, at) =>
+      day(`Day ${at}`, `2027-01-${pad(at + 1)}`, `2027-01-${pad(at + 2)}`),
+    );
+    answers = (id) =>
+      id === 'calendar.anna' ? course : [...trip, { ...trip[0], uid: 'two' }, ...marks];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben], year: { max_rows: 2 } });
+    const january = year.all('.year-month')[1];
+    expect(january.querySelectorAll('.year-wash').length).toBeGreaterThan(3);
+    const pill = january.querySelector<HTMLElement>('.year-unnamed');
+    expect(pill?.textContent).toBe('+1');
+    expect(january.querySelector('button')!.getAttribute('aria-label')).toBe(
+      'January 2027, +1 more',
+    );
+    // The year's line holds it, so the row is as high as any other.
+    expect(pill!.parentElement!.textContent).toContain('2027');
+    pill!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await year.settle();
+    expect(opened()!.split('Course')).toHaveLength(2);
+
+    // Its weekends are Ben's too, so what is drawn there is a copy that has both.
+    answers = (id) => (id === 'calendar.busy' ? [...trip, ...marks] : course);
+    const shared = await mount({
+      profiles: [
+        { ...anna, calendars: [{ entity: 'calendar.anna', day_tint: true }] },
+        { ...ben, calendars: [{ entity: 'calendar.ben', days_of_week: 'weekends' }] },
+        { id: 'busy', name: 'Busy', calendars: ['calendar.busy'] },
+      ],
+      filter_duplicates: true,
+    });
+    expect(shared.text('.year-unnamed')).toBe('+1');
+
+    answers = (id) => (id === 'calendar.anna' ? course : []);
+    const free = await mount({ profiles: [{ ...anna, calendars }, ben] });
+    expect(free.one('.year-unnamed')).toBeNull();
+  });
+
+  it('gives focus to a day of what was pressed, though its title runs on past them', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true }];
+    answers = (id) =>
+      id === 'calendar.anna'
+        ? [day('A holiday with a long name', '2027-02-28', '2027-03-01')]
+        : [day('A trip with a long name', '2027-01-12', '2027-01-14')];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben] });
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    // Every day is left of the press, the later the nearer.
+    box.mockImplementation(function (this: HTMLElement) {
+      const at = this.classList.contains('year-day')
+        ? [...this.parentElement!.querySelectorAll('.year-day')].indexOf(this)
+        : 0;
+      return new DOMRect(at * 30 - 2000, 0, 30, 60);
+    });
+    for (const [pressed, date] of [
+      ['.year-wash-name', 'February 28'],
+      ['.year-bar', 'January 13'],
+      ['.year-bar-title', 'January 13'],
+    ]) {
+      expect(await tap(year, year.one(pressed)!), pressed).toMatch(/^details/);
+      expect(focused(year), pressed).toBe(cell(year, date));
+    }
+  });
+
+  it('is a list with everything in it, where a card shades days but draws no Planner', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true }];
+    const year = await mount({ profiles: [{ ...anna, calendars }, ben], year: { mode: 'dates' } });
+    // December's three, and Break again under January.
+    expect(year.all('.year-item').length).toBe(4);
+    const wide = await mount({ profiles: [{ ...anna, calendars }, ben] });
+    expect([wide.all('.year-item').length, wide.all('.year-wash').length]).toEqual([0, 4]);
+  });
+
+  it('has the color of an event two share on what it shades', async () => {
+    const [anna, ben] = PROFILES;
+    const calendars = [{ entity: 'calendar.anna', day_tint: true }];
+    answers = () => [day('Joint', '2027-01-12', '2027-01-14')];
+    const year = await mount({
+      profiles: [{ ...anna, calendars }, ben],
+      filter_duplicates: true,
+      duplicate_accent_color: '#ff00ff',
+    });
+    expect(
+      year.all('.year-wash').map((each) => each.style.getPropertyValue('--year-color')),
+    ).toEqual(['#ff00ff']);
+    expect(year.all('.year-wash-name .ccp-avatar')).toHaveLength(2);
   });
 
   it('says where `days_of_week` leaves nothing to draw', async () => {
