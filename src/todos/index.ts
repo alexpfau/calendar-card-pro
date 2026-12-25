@@ -375,9 +375,11 @@ export function install(kit: TodoKit): TodoRuntime {
             : '.todo-cal';
       const root = host.root();
       if (!root) return;
-      // Never the unseen copy a narrow month's Day List measures its fit on.
+      // Never the unseen copy a narrow month's Day List measures its fit on, nor a Summary's snippet
+      // its day's lines have no room for.
       const row = Array.from(root.querySelectorAll<HTMLElement>(`${selector}[data-key]`)).find(
-        (element) => element.dataset.key === pick.row.key && !element.closest(STAGED),
+        (element) =>
+          element.dataset.key === pick.row.key && !element.closest(`${STAGED}, [hidden]`),
       );
       // A month that draws the to-do only behind its day's "+N more", once the page shows the day,
       // or a grid that draws it there or in a collapsed marker, once it has measured the day: its

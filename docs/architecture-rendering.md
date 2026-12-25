@@ -62,6 +62,11 @@ each renderer.
   again by `syncMonthHeights` whenever the card's box changes, since a slot that only grows taller
   updates nothing. A small month reads the Day List's lines, whichever mode it stands in for
   (`ViewConfig.smallMonthConfig`), on the weeks that mode shows.
+- **`month-days.ts`** is the Day List beside the weeks (`MonthController.listsBeside`), which runs
+  through every day of the page. The list leads: a reader's scroll makes the day at its top the
+  selected one, and only a day chosen, a page turned or a change above that day moves the list. A day
+  read is marked on the weeks' cells directly, by places measured once per layout, and the card draws again, at rest, only where the home
+  button has to change, so scrolling renders nothing.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a
@@ -242,6 +247,32 @@ layout engine.
   against, which the whole-pixel room leaves exactly as it was. The title scroll reads it the same
   way, and the time beside the title (`title-fit.ts`) takes the padding off itself.
 - **`title-words.ts`** splits grid titles so they wrap only at spaces.
+
+## 📝 Agenda's Summary
+
+A Summary is List with one cell a day in place of its event rows (`rendering/summary.ts`), so its
+days, order, separators, paging and to-dos are List's. The mode is a flag in List's block,
+`mode: summary`, which `config/v8/runtime.ts` writes with what the mode leaves out, and
+`ViewConfig.summaryLines` reads: undefined for a List, else the most lines a day takes.
+
+- **Its days are List's and those that are over.** `_summaryGrouped` counts what each day's panel
+  lists (`MonthDay.monthDayLists`) and what List still has on; a day where nothing is, which List
+  leaves out, joins the others (`utils/summary-days.ts`) and reads "2 ended". Every event is split
+  over its days whatever `split_multiday_events` says (`groupEventsByDay`).
+- **Every snippet is rendered, and the width hides some.** `SummaryController` lays the days out
+  after a render and before anything is painted, once more for a new width and once fonts have
+  loaded. A snippet is measured once for as long as what it says and the card's fonts stay the same,
+  and a line once for each width, so a render that changes no day reads the card's width alone
+  (`_known`, `_laid`, `_lengths`). It writes `hidden`, a cut title's `max-width`, the margin that ends a line and "+N"'s
+  words straight to the DOM, never through the template, so a resize renders nothing.
+- **`utils/summary-fit.ts` decides**, from measured widths alone: as many of the day's items as the
+  lines hold, in the day's order; among the ways to hold that many, the fewest cut titles, then the
+  least taken off them. `planDay` is pure, so a rule is tested without a card.
+- **"+N"** is what the day's panel lists less what the lines draw (`_summaryDays`), so ended events
+  the list leaves out are counted and said. What is on now takes a place before it, and what has the
+  focus keeps its own, or hands it to "+N" where the line has room for nothing.
+- **Under 12em beside the date** the date moves above its items (`data-stacked`). A day with
+  no room for a title gives up its trips' days, then its times (`data-bare`).
 
 ## 🔎 An Opened Day
 

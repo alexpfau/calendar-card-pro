@@ -147,6 +147,17 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     '.allday-badge, .allday-title-pill, .calendar-label, .label-icon, .pill-label-under',
     { page: 'events', heading: 'heading_icon_and_badge' },
   ],
+  // A Summary's snippet, whose parts are a Wide Month line's in the sizes every row's take, the day
+  // of its trip in its time's, and the rest of a day's lines and "+N" the card's size.
+  [
+    '.summary-snippet .month-line-title',
+    { page: 'events', heading: 'heading_title', field: 'events:event_font_size' },
+  ],
+  [
+    '.summary-snippet .month-line-time, .summary-day-of',
+    { page: 'events', heading: 'time', field: 'events:time_font_size' },
+  ],
+  ['.summary-more, .summary-cell', { page: 'size_spacing', heading: 'heading_card_size' }],
   // A title in the Wide Month's days, a line's or a bar's, opens the size its days draw titles at;
   // any other title, a row's in the Day List among them, the size every row's title takes.
   [

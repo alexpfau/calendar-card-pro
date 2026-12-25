@@ -290,8 +290,17 @@
  * deep in the source, which moves the whitespace beside a week number. Its weekend dates lose their
  * inline secondary ink, as only another month's days step back, and each day of a trip says which
  * one it is, there and in the Day Panel, where it read "All day". The wide month draws four
- * lines a day here, so no day ends in "+N", and its DOM is what it was. `reconfigured-from-a-list`
+ * lines a day here, so no day ends in "+N", and its DOM is what it was. The Day
+ * List beside the weeks adds two markers around the small month's own list. `reconfigured-from-a-list`
  * takes the fingerprint by hand.
+ *
+ * A day's tap opens the day by default (backlog item 772). Each date List, Columns and Grid draw is
+ * a button named for what it does and its day, with the id its events are described by on the date
+ * inside it; Grid's and the Day List's name carry the arrow that says so; a wide month's cells no
+ * longer announce a dialog, which a press on them no longer opens; and full size takes the card's
+ * own default where it assumed `add-event`. The locale is read less, each card asking less often
+ * what a day is called. The editor warms the new default's action beside the others.
+ * `reconfigured-from-a-list` takes the same lines by hand.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -20,6 +20,39 @@ turn such a card back but your own copy of its YAML, so keep one before you edit
 2. Copy everything into a file.
 3. To go back, install v7 again and paste the card's old YAML in the same editor.
 
+### A Tap on a Day Opens It
+
+In every layout, a tap on a day's date, and in a wide month anywhere on the day, shows
+[that day large inside the card](/features/actions#opening-a-day), with one press to come back. Before,
+such a tap did nothing until you gave it something to do. A card with a `day_tap_action`, or with a
+`tap_action` that does something, keeps it; with `day_tap_action: add-event`, only the date opens the
+day, and the rest of it goes on adding. A `hold_action` alone does not turn it off.
+
+**If you chose Nothing for Day Tap Action in v7's visual editor,** the card opens days now too: the
+editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, write
+it yourself:
+
+```yaml
+day_tap_action:
+  action: none
+```
+
+**At full size, a tap on a day opens it too,** where it used to add an event, whatever the card's own
+`tap_action` does. A tap on one of Grid's hours or on its all-day row still adds. To add by a tap on a
+day's empty space as before:
+
+```yaml
+overlay:
+  day_tap_action:
+    action: add-event
+```
+
+### Every "+N" Opens the Day Panel
+
+The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as every "+N more" does.
+The panel lists the whole day, events that are over included, and ends in **Open Day**, except on a
+card whose height leaves no room for a day.
+
 ### A List Shows a Trip on Every Day It Covers
 
 An event over several days had one row in a List, on its first day in view. It now has a row on
@@ -101,7 +134,7 @@ view: time_grid
 ```
 
 **A day's tap set to `overlay` is left out.** v7.2 dropped that action after its betas, so the line
-ran nothing. At full size, a tap on a day now adds an event there, as on any card:
+ran nothing. At full size, a tap on a day now opens the day there, as on any card:
 
 ```yaml
 entities:

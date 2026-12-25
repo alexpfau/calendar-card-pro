@@ -51,10 +51,10 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         '.column-day-header.day-add-button:hover',
         '.day-table[data-add-pressed] td.date-column',
         '.lane-day[data-add-pressed] > .date-column',
-        '.day-column[data-add-pressed] > .column-day-header',
+        '.day-column[data-add-pressed] .column-day-header',
         '.grid-day-header[data-add-pressed] > .column-day-header',
         '.month-day-list-header.day-add-button:hover',
-        '.month-day-list[data-add-pressed] > .month-day-list-header',
+        '.month-day-list[data-add-pressed] .month-day-list-header',
         '.grid-day-header:has(> .column-day-header.day-add-button:hover)',
         '.grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button)',
       ].sort(),
@@ -122,10 +122,10 @@ describe("the day's wash (backlog items 842 and 854)", () => {
     // header keeps the tile above, inside its own box.
     const HAS = '@supports selector(:has(a))';
     expect(
-      block('.column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after'),
+      block('.column-grid.with-lanes > .day-column .column-day-header.day-add-button::after'),
     ).toEqual({});
     expect(
-      block('.column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after', [
+      block('.column-grid.with-lanes > .day-column .column-day-header.day-add-button::after', [
         HAS,
       ]),
     ).toEqual({
@@ -135,7 +135,7 @@ describe("the day's wash (backlog items 842 and 854)", () => {
     });
     expect(
       block(
-        '.column-grid.with-lanes > .day-column:not(:has(~ .day-column)) > .column-day-header.day-add-button::after',
+        '.column-grid.with-lanes > .day-column:not(:has(~ .day-column)) .column-day-header.day-add-button::after',
         [HAS],
       ),
     ).toEqual({
@@ -144,7 +144,7 @@ describe("the day's wash (backlog items 842 and 854)", () => {
     });
     expect(
       block(
-        '.column-grid.with-lanes:has(> .column-week-number) > .day-column > .column-day-header.day-add-button::after',
+        '.column-grid.with-lanes:has(> .column-week-number) > .day-column .column-day-header.day-add-button::after',
         [HAS],
       ),
     ).toEqual({ 'inset-block-start': '-2px', 'border-start-end-radius': '0' });

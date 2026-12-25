@@ -48,7 +48,7 @@ export const dayPressStyles: CSSResult = css`
 
   .day-table[data-add-pressed] td.date-column,
   .lane-day[data-add-pressed] > .date-column,
-  .day-column[data-add-pressed] > .column-day-header {
+  .day-column[data-add-pressed] .column-day-header {
     --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
   }
 
@@ -81,7 +81,7 @@ export const dayPressStyles: CSSResult = css`
 
     .day-table[data-add-pressed] td.date-column,
     .lane-day[data-add-pressed] > .date-column,
-    .day-column[data-add-pressed] > .column-day-header {
+    .day-column[data-add-pressed] .column-day-header {
       --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
     }
 
@@ -403,7 +403,7 @@ export const dayPressStyles: CSSResult = css`
      only find with :has(): without it the header keeps the tile above, inside its own box, rather
      than a wash that would run past the band or over the week's numbers. */
   @supports selector(:has(a)) {
-    .column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after {
+    .column-grid.with-lanes > .day-column .column-day-header.day-add-button::after {
       inset-block: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0;
       inset-inline: calc(-0.5 * (var(--calendar-card-column-gap) - 1px));
       border-radius: 0;
@@ -411,7 +411,7 @@ export const dayPressStyles: CSSResult = css`
 
     .column-grid.with-lanes
       > .day-column:not(:has(~ .day-column))
-      > .column-day-header.day-add-button::after {
+      .column-day-header.day-add-button::after {
       inset-inline-end: 0;
       border-start-end-radius: var(--calendar-card-lane-band-radius);
     }
@@ -421,7 +421,7 @@ export const dayPressStyles: CSSResult = css`
        no longer at the band's top, keeps square corners. */
     .column-grid.with-lanes:has(> .column-week-number)
       > .day-column
-      > .column-day-header.day-add-button::after {
+      .column-day-header.day-add-button::after {
       inset-block-start: -2px;
       border-start-end-radius: 0;
     }

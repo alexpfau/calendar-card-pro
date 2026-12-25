@@ -10,11 +10,10 @@
  * option, and the compiler holds the table to every mode.
  */
 
-import type { Layout, Mode, ModeOf, View } from './types';
+import type { Layout, Mode, ModeOf, SummaryIgnoredKeys, View } from './types';
 import type * as Types from '../types';
 import {
   COLUMN_ONLY_KEYS,
-  COLUMN_OVERRIDE_KEYS,
   LIST_OVERRIDE_KEYS,
   MONTH_ONLY_KEYS,
   TIME_GRID_ONLY_KEYS,
@@ -30,7 +29,7 @@ export interface ModeDef {
   readonly own: ReadonlyArray<string>;
   /** The display options it takes while it has no view, which brings its own. */
   readonly reads?: ReadonlyArray<string>;
-  /** What the layout's other modes share and this one doesn't read. */
+  /** What the layout's other modes share, or the view reads, and this mode doesn't. */
   readonly skips?: ReadonlyArray<string>;
 }
 
@@ -52,6 +51,63 @@ export const DAYS_FIT_KEYS = ['min_day_width', 'min_days_to_show', 'min_days_fal
 /** Month's heights in its narrow form, which draws the Day List under the grid. */
 export const NARROW_CARD_KEYS = ['narrow_card_height', 'narrow_card_max_height'] as const;
 
+/**
+ * What Agenda's modes share and Summary leaves out: a snippet is a face, a time and a title on a
+ * line of short ones. So it draws no location, description, countdown or progress, no "All day",
+ * whose pill says it, and no lanes or day line, and its today indicator stands before the day's
+ * number; it has lines of its own in place of compact limits, and cuts titles by its own rule
+ * (`utils/summary-fit.ts`). An event over several days is on each of them, whatever
+ * `split_multiday_events` says (`groupEventsByDay`). A day's forecast stays with List and Day Cards.
+ */
+export const SUMMARY_IGNORED_KEYS = [
+  'weather',
+  'split_multiday_events',
+  'lanes',
+  'lane_separator_width',
+  'lane_separator_color',
+  'min_lane_width',
+  'lanes_fallback',
+  'day_line',
+  'today_indicator_position',
+  'compact_days_to_show',
+  'compact_events_to_show',
+  'compact_events_complete_days',
+  'compact_card_height',
+  'compact_card_max_height',
+  'time_position',
+  'time_icon_size',
+  'time_max_lines',
+  'show_end_time',
+  'show_duration',
+  'show_single_allday_time',
+  'allday_badge',
+  'show_location',
+  'show_location_allday',
+  'remove_location_country',
+  'location_color',
+  'location_font_size',
+  'location_icon_size',
+  'location_max_lines',
+  'show_description',
+  'show_description_allday',
+  'description_color',
+  'description_font_size',
+  'description_icon_size',
+  'description_max_lines',
+  'title_max_lines',
+  'scroll_long_titles',
+  'show_countdown',
+  'show_countdown_allday',
+  'countdown_max_days',
+  'countdown_exact_days',
+  'show_time_left',
+  'show_progress_bar',
+  'progress_bar_color',
+  'progress_bar_height',
+  'progress_bar_width',
+  'event_icon_vertical_alignment',
+] as const satisfies ReadonlyArray<SummaryIgnoredKeys>;
+
 /** What Year takes of the display options. */
 const COUNTDOWNS = ['show_countdown', 'show_countdown_allday'] as const;
 
@@ -65,7 +121,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   agenda: {
     modes: {
       list: { view: 'list', own: ['columns', 'narrow_card_height'] },
-      summary: { own: ['lines'], reads: COLUMN_OVERRIDE_KEYS },
+      summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
       day_cards: { view: 'column', own: ['arrange', ...COLUMN_ONLY_KEYS] },
     },
     opens: 'list',
@@ -104,6 +160,13 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     frame: FRAME,
   },
 } satisfies { readonly [L in Layout]: LayoutDef<ModeOf[L]> };
+
+type AssertNever<T extends never> = T;
+
+/** An option Summary's block leaves out and the list above doesn't fails here, naming it. */
+export type _AssertSummaryIgnoresWhatItsTypeOmits = AssertNever<
+  Exclude<SummaryIgnoredKeys, (typeof SUMMARY_IGNORED_KEYS)[number]>
+>;
 
 /** The layouts, in the switcher's order. */
 export const LAYOUT_NAMES = Object.keys(LAYOUTS) as ReadonlyArray<Layout>;
@@ -146,9 +209,8 @@ export function viewOf({ layout, mode }: Place): Types.EffectiveView | undefined
  */
 export function displayOptions(place: Place): ReadonlyArray<string> {
   const view = viewOf(place);
-  return view === undefined
-    ? (LAYOUTS[place.layout].modes[place.mode]?.reads ?? [])
-    : VIEW_BLOCKS[view]!.overrideKeys;
+  const { reads = [], skips = [] } = LAYOUTS[place.layout].modes[place.mode] ?? {};
+  return view === undefined ? reads : without(VIEW_BLOCKS[view]!.overrideKeys, skips);
 }
 
 /** The same as sets, since an upgrade asks for every option of every view. */
@@ -165,6 +227,7 @@ const DISPLAY = new Map(
  * @returns True where it does
  */
 export function isDisplayOption(place: Place, key: string): boolean {
+  if (LAYOUTS[place.layout].modes[place.mode]?.skips?.includes(key)) return false;
   return DISPLAY.get(viewOf(place) ?? '')?.has(key) ?? displayOptions(place).includes(key);
 }
 

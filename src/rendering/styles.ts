@@ -22,6 +22,7 @@ import { laneReachStyles, laneStyles } from './styles/lanes';
 import { listDateWashStyles, listStyles, listWashStyles } from './styles/list';
 import { monthOverlayStyles, monthStyles } from './styles/month';
 import { openedDayStyles } from './styles/opened-day';
+import { summaryStyles } from './styles/summary';
 import {
   EVENT_FOCUS_RING,
   EVENT_WASH_HOVER,
@@ -840,7 +841,8 @@ const frameStyles = css`
   .grid-more,
   button.grid-event-overflow-label,
   .month-more,
-  .month-day-list-more {
+  .month-day-list-more,
+  .summary-more {
     transition-property: background-color, box-shadow;
     transition-duration: var(--calendar-card-motion-out, 15ms);
     transition-timing-function: linear;
@@ -874,7 +876,8 @@ const frameStyles = css`
     .grid-more:hover,
     button.grid-event-overflow-label:hover,
     .month-more:hover,
-    .month-day-list-more:hover {
+    .month-day-list-more:hover,
+    .summary-more:hover {
       transition-duration: var(--calendar-card-motion-in, 15ms);
     }
 
@@ -903,7 +906,8 @@ const frameStyles = css`
   .grid-more:active,
   button.grid-event-overflow-label:active,
   .month-more:active,
-  .month-day-list-more:active {
+  .month-day-list-more:active,
+  .summary-more:active {
     transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
@@ -911,10 +915,10 @@ const frameStyles = css`
      sets (DAYS THAT ADD AN EVENT). */
   .day-table[data-add-pressed] td.date-column::before,
   .lane-day[data-add-pressed] > .date-column::before,
-  .day-column[data-add-pressed] > .column-day-header.day-add-button::after,
+  .day-column[data-add-pressed] .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed]::before,
-  .month-day-list[data-add-pressed] > .month-day-list-header.day-add-button::before {
+  .month-day-list[data-add-pressed] .month-day-list-header.day-add-button::before {
     transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
@@ -942,7 +946,8 @@ const frameStyles = css`
       .grid-more:hover:not(:focus-visible),
       button.grid-event-overflow-label:hover:not(:focus-visible),
       .month-more:hover:not(:focus-visible),
-      .month-day-list-more:hover:not(:focus-visible) {
+      .month-day-list-more:hover:not(:focus-visible),
+      .summary-more:hover:not(:focus-visible) {
         outline: 1px dashed Highlight;
         outline-offset: -1px;
       }
@@ -971,7 +976,8 @@ const frameStyles = css`
     .grid-more:active:not(:focus-visible),
     button.grid-event-overflow-label:active:not(:focus-visible),
     .month-more:active:not(:focus-visible),
-    .month-day-list-more:active:not(:focus-visible) {
+    .month-day-list-more:active:not(:focus-visible),
+    .summary-more:active:not(:focus-visible) {
       outline: 3px double Highlight;
       outline-offset: -3px;
     }
@@ -1031,8 +1037,9 @@ const frameStyles = css`
   /* ----- Pinned rows -----
 
      The rows that stay at the top of the scrolling events area while what is under them scrolls:
-     a grid's head and all-day band, a column view's day headers and a wide month's weekday names.
-     The card pins them only while the area scrolls and they leave it room (headPin in
+     a grid's head and all-day band, a column view's day headers, a wide month's weekday names and
+     the day names of the list beside a small month, pinned in that list whatever it holds. The card
+     pins the others only while the area scrolls and they leave it room (headPin in
      utils/head-pin.ts), so a card that never scrolls has no sticky box and is drawn as before.
 
      Their ground is the card's own background, the same value ha-card paints, so nothing
@@ -1046,8 +1053,9 @@ const frameStyles = css`
      below its gray (see Columns' band). */
   .grid-head[data-pinned='alone'],
   .grid-allday-row[data-pinned],
-  .column-grid[data-pinned] > .day-column > .column-day-header::before,
+  .column-grid[data-pinned] > .day-column .column-day-header::before,
   .column-grid.with-lanes[data-pinned] > .lane-band,
+  .month-day-list-heading,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
     background-color: var(--calendar-card-background-color, var(--card-background-color));
   }
@@ -1055,8 +1063,9 @@ const frameStyles = css`
   @supports (animation-timeline: scroll()) {
     .grid-head[data-pinned='alone'],
     .grid-allday-row[data-pinned],
-    .column-grid[data-pinned] > .day-column > .column-day-header::before,
+    .column-grid[data-pinned] > .day-column .column-day-header::before,
     .column-grid.with-lanes[data-pinned] > .lane-band,
+    .month-day-list-heading,
     .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
       background-color: transparent;
       animation: calendar-card-pinned-ground linear both;
@@ -1403,6 +1412,7 @@ const frameStyles = css`
   /* Read out rather than shown: the dates on screen, which the month names the page for, and whose
      an event is where its row draws no face or label that says so, for assistive technology. */
   .toolbar-range-text,
+  .month-days-status,
   .label-name {
     position: absolute;
     width: 1px;
@@ -1479,7 +1489,8 @@ const frameStyles = css`
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
   .card-toolbar,
   .calendars-hidden,
-  .fetch-error {
+  .fetch-error,
+  .summary-line {
     ${TOOLBAR_FILLS}
     ${TOOLBAR_SELECTED}
   }
@@ -1493,7 +1504,8 @@ const frameStyles = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     .card-toolbar,
     .calendars-hidden,
-    .fetch-error {
+    .fetch-error,
+    .summary-line {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
@@ -3629,7 +3641,8 @@ const contentStyles = css`
      visibly unequal. Baseline alignment keeps "Now" on the time's baseline; the dot takes no
      part in it and centers on the word instead, as a centered row would hand the label a
      baseline synthesized from the dot. */
-  .time .now-indicator {
+  .time .now-indicator,
+  .summary-snippet .now-indicator {
     --calendar-card-now-gap: 0.35em;
     display: inline-flex;
     align-items: baseline;
@@ -3645,7 +3658,8 @@ const contentStyles = css`
     overflow-wrap: anywhere;
   }
 
-  .time .now-indicator::after {
+  .time .now-indicator::after,
+  .summary-snippet .now-indicator::after {
     content: '';
     flex: none;
     align-self: center;
@@ -6853,6 +6867,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   laneStyles,
   gridStyles,
   monthStyles,
+  summaryStyles,
   openedDayStyles,
 ];
 

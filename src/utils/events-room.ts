@@ -39,6 +39,18 @@ export function roomHeight(
   return size.max === 'none' ? height : `min(${height}, ${size.max})`;
 }
 
+/**
+ * A length as this browser draws it: the older unit where it knows no `svh` (Safari before 15.4),
+ * which would drop the whole declaration.
+ *
+ * @param length - A CSS length
+ * @returns The length to write in a style
+ */
+export function drawnLength(length: string): string {
+  const knows = typeof CSS === 'undefined' || CSS.supports?.('height', '1svh') !== false;
+  return knows ? length : length.replace(/svh\b/g, 'vh');
+}
+
 /** The two heights a form needs of the events area: to be drawn, and to stay once it is. */
 export interface RoomLine {
   readonly enter: number;
@@ -50,6 +62,12 @@ export const ROOM_LINE: RoomLine = { enter: UI.EVENTS_ROOM_ENTER, stay: UI.EVENT
 
 /** Full Month's, in a height a host sets. */
 export const MONTH_ROOM_LINE: RoomLine = { enter: UI.MONTH_ROOM_ENTER, stay: UI.MONTH_ROOM_STAY };
+
+/** The least a form asked to scroll in any height still needs: two rows of what it lists. */
+export const SCROLL_ROOM_LINE: RoomLine = {
+  enter: UI.SCROLL_ROOM_ENTER,
+  stay: UI.SCROLL_ROOM_STAY,
+};
 
 /**
  * Whether a form has the height it needs. It takes a little more to enter than to stay, so a card

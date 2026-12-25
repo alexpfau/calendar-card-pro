@@ -383,7 +383,7 @@ export interface Config {
   refresh_on_navigate: boolean;
 
   // List view
-  list?: ListOverrides;
+  list?: ListOverrides & SummaryBlock;
 
   // Column view
   column?: ColumnOverrides;
@@ -712,6 +712,18 @@ export interface ListOverrides extends SharedViewOverrides {
   // Lanes side by side: how narrow one may be, and what the list does once they no longer fit.
   min_lane_width?: number;
   lanes_fallback?: LanesFallback;
+}
+
+/** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
+export type SummaryLines = 0 | 1 | 2 | 3;
+
+/**
+ * What `config/v8/runtime.ts` hands List in its block beside that, where Agenda is drawn as its
+ * Summary: that it is, and `agenda.summary.lines`. No card in an older shape writes them.
+ */
+export interface SummaryBlock {
+  mode?: 'summary';
+  lines?: SummaryLines;
 }
 
 /**
@@ -2735,6 +2747,17 @@ export interface Translations {
   eventCount: string;
   eventCountOne: string;
   /**
+   * How many items of a day in Agenda's Summary have ended, where that is all its line says, with
+   * `{count}` where the number goes. It reads for every number, as Polish does with
+   * "Zakończone: {count}".
+   */
+  dayEnded: string;
+  /**
+   * How many events and to-dos a day of the Summary holds, two at least, on a line too narrow for
+   * any of them, in a form that reads for each of those numbers.
+   */
+  itemCount: string;
+  /**
    * The calendar filter's button while its chips scroll, with `{count}` where the number of
    * calendars and lists it lists goes ("Calendar filter, 10 calendars"). Never fewer than four,
    * since a strip shows three; a language whose numbers need more than one form writes one that
@@ -2762,8 +2785,18 @@ export interface Translations {
   /** Under a small month too low for its day's list: that a press on a date opens it. */
   tapDate: string;
 
+  /** At the end of the Day List beside a small month: the day it goes on with, on the next page. */
+  nextDay: string;
+
+  /** From that list back to its weeks, on a button only the keyboard sees. */
+  backToMonth: string;
+
+  /** That list's own name, for assistive technology: "Days". */
+  dayList: string;
+
   /** In the name of a day's "+N more": how many of what it counts have ended, with `{count}`. */
   endedCount: string;
+
   /**
    * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
    * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where

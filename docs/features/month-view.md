@@ -49,14 +49,16 @@ month:
 - **Full Month** is the whole month in six rows, each day with its events.
 - **Weeks** draws the [coming weeks](#the-coming-weeks) the same way, four unless
   `month → weeks → count` says otherwise.
-- **Day List** is a small month with a dot per event, and the events of the day you choose under it,
-  at every width. It is what a [narrow month](#the-narrow-month) draws.
+- **Day List** is a small month with a dot per event and a list of its days. On a wide card the
+  list stands [beside the month](#the-list-beside-the-month); on a narrower one it holds the day
+  you choose, under the weeks, as every [narrow month](#the-narrow-month) does.
 
 Full Month and Weeks need a [wide card](#the-narrow-month). On a narrower one, Full Month draws as
 the Day List, and Weeks as its weeks over the chosen day's list.
 
 A Sections slot, a panel view and full size give the card a height. Where that leaves the weeks less
-than about 420 pixels, room for two events a day, Full Month draws as the Day List too. Where not even
+than about 420 pixels, room for two events a day, Full Month draws as the Day List too, its list
+beside the month where the card is wide. Where not even
 the small month and a line of its list fit, the weeks stand alone and scroll, and a tap on a date
 opens its events in the [Day Panel](#the-day-panel).
 
@@ -117,13 +119,15 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 
 ### Opening a Day Inside the Card
 
-With `day_tap_action: open-day` a tap anywhere on a day opens it large inside the card, hour by hour,
-and **← Month** over its name comes back:
+A tap anywhere on a day opens it large inside the card, hour by hour, and **← Month** over its name
+comes back. An event and "+N more" keep their own tap, and on a [narrow month](#the-narrow-month) a
+tap selects a day as before; the day's name over the list opens it. For a quick look in the
+[Day Panel](#the-day-panel) instead, or to have a tap do nothing, set `day_tap_action`:
 
 ```yaml
 view: month
 day_tap_action:
-  action: open-day
+  action: day-panel # or none
 ```
 
 See [Opening a Day](/features/actions#opening-a-day).
@@ -473,6 +477,48 @@ list [fades at each edge](/features/layout-appearance#where-more-waits) where mo
 The panel "+N more" opens, here or on a wide month, lists a day the same way, without the one-line
 limit.
 
+### The List Beside the Month
+
+With `month → mode: day_list` on a card about 600 pixels wide or more, the list stands beside the
+small month and runs through all six weeks it shows:
+
+```yaml
+view: month
+month:
+  mode: day_list
+```
+
+- **Scroll the list** and the month marks the day you are reading, whose name stays at the top.
+- **Tap a date** and the list goes to that day.
+- **Tap a day's name** in the list to [open the day](/features/actions#opening-a-day) inside the card.
+- **At its end**, "Next: Monday, January 11" turns to the next month and goes on from there. The
+  arrows, a sideways swipe and the home button turn the month as ever, and the list goes along.
+
+`month → scroll` says whether the list runs on:
+
+| Option           | Type   | Default | Description                                                                                                                                                              |
+| ---------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `month → scroll` | string | `auto`  | `auto`: through every day, on a card tall enough. `on`: a little lower too, as long as all six weeks fit. `off`: one day at a time, the one you choose, beside the month |
+
+The card is at most as tall as the screen then, unless you write a `card_height`, so the list scrolls
+inside it.
+
+::: details When the List Goes Under the Month
+
+- **On a low card.** The list needs about 320 pixels of height under the card's title and toolbar.
+  Where a Sections slot, `card_height` or the screen gives less, it goes under the weeks, one day at
+  a time. `scroll: on` keeps it beside them a little lower, as long as all six weeks still fit.
+- **On a card just wide enough.** Once the list has gone under the month, it comes back about 30
+  pixels wider than it left, so a card at the line does not change back and forth.
+- **Beside the [to-do sidebar](/features/todos#the-sidebar)**, the calendar's own width
+  counts: three columns need a card of about 870 pixels. The sidebar opens by itself from about 1,200.
+- **From the keyboard**, Tab on a date goes to the day being read, and Shift+Tab from there back to
+  the month. Each day of the list also ends in a button back to it that only the keyboard sees.
+  Escape on another date returns to the marked one, and Page Up and Page Down turn the month and
+  select its own day.
+
+:::
+
 ::: details More About the Day List
 
 - **The day's name keeps to one line.** Where it does not fit in full, the weekday is shortened
@@ -508,15 +554,14 @@ to the ends of the week. With the toolbar's
 [date navigation](/features/header-toolbar#paging-through-dates), Page Up and Page Down go to the
 month before or after the one shown, on the same date where it has one, or with
 [the coming weeks](#the-coming-weeks) to the page before or after, on the same weekday in the
-same row, and an arrow past the weeks drawn pages there too. Space opens the day's list in a panel,
-and so does Enter unless a tap on a day or on the card does something; on a narrow month both
-select the day. Each day is announced with its full date and how many events it holds, and on a
-wide month as opening a dialog where Enter opens the panel. Rotating or zooming between the wide and narrow month keeps focus
+same row, and an arrow past the weeks drawn pages there too. Enter opens the day and Space opens its
+list in a panel; on a narrow month both select the day. Each day is announced with its full date and how many events it holds, and on a
+wide month as opening a dialog where Enter opens the panel, as it does with `day_tap_action: day-panel` or `none`. Rotating or zooming between the wide and narrow month keeps focus
 on your day.
 
-On a wide month Enter does what a tap that opens a day does: with `day_tap_action: open-day` or
-`add-event` it opens the day inside the card, and with an action of its own, or the card's
-`tap_action`, it runs that. Space always opens the panel, and with `add-event` the day's name at
+On a wide month Enter does what a tap on a day's number does: it opens the day inside the card,
+unless `day_tap_action` or the card's `tap_action` runs something else. With `day_tap_action: none`
+and no `tap_action`, a tap does nothing and Enter opens the panel. Space always opens the panel, and with `add-event` the day's name at
 its top adds an event.
 
 The events in a wide month's days are not stops of their own, so a busy month does not hold
