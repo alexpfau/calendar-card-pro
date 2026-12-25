@@ -1651,16 +1651,44 @@ class CalendarCardPro extends LitElement {
    * @param close - Closes its popover
    * @returns Stops watching, once the popover has closed
    */
-  private _watchOpenEvent(event: Types.CalendarEventData, close: () => void): () => void {
-    const held = event._mergedFrom?.map(({ entityId, config }) => ({
-      _entityId: entityId,
-      _matchedConfig: config,
-    })) ?? [event];
+  private _watchOpenEvent(
+    event: Types.CalendarEventData,
+    close: () => void,
+  ): (() => void) | undefined {
+    const held: ReadonlyArray<{ entityId?: string; config?: Types.EntityConfig }> =
+      event._mergedFrom ?? [{ entityId: event._entityId, config: event._matchedConfig }];
+    const hidden = () =>
+      held.some(({ entityId, config }) => !!entityId && this._entryHiddenNow(entityId, config));
+    if (hidden()) return undefined;
     const check = () => {
-      if (held.some((each) => Visibility.entryHidden(each, this._visibility))) close();
+      if (hidden()) close();
     };
     this._openEvents.add(check);
     return () => this._openEvents.delete(check);
+  }
+
+  /**
+   * Whether the conditions the card has now hide what an entry admitted: the card may have been
+   * edited since. Read from its entry with the same conditions, else from every one its profile has
+   * for that calendar.
+   *
+   * @param entityId - The calendar
+   * @param admitted - The entry, as it was when it admitted an event
+   * @returns True where it is hidden now
+   */
+  private _entryHiddenNow(entityId: string, admitted?: Types.EntityConfig): boolean {
+    const key = (entry?: Types.EntityConfig) => JSON.stringify(entry?.visibility ?? null);
+    const entries = this.config.entities.filter(
+      (entry): entry is Types.EntityConfig =>
+        typeof entry !== 'string' &&
+        entry.entity === entityId &&
+        entry._ownerId === admitted?._ownerId,
+    );
+    const same = entries.filter((entry) => key(entry) === key(admitted));
+    const now = same.length > 0 ? same : entries;
+    return (
+      now.length > 0 && now.every((entry) => Visibility.configEntryHidden(entry, this._visibility))
+    );
   }
 
   /**
@@ -1833,6 +1861,7 @@ class CalendarCardPro extends LitElement {
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
       datePickerCalendar: () => this._datePickerCalendar(),
+      focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
       ...this._panelFeedback,
     };
   }
@@ -13372,7 +13401,9 @@ class CalendarCardPro extends LitElement {
     // The full-size card reads its opener's profiles, which has reported them.
     if (!this.overlayFrame) {
       for (const entity of Profiles.childrenWithConditions(this.config.profiles)) {
-        Logger.warn(
+        if (this._ignoredConditions.has(entity)) continue;
+        this._ignoredConditions.add(entity);
+        Logger.deprecation(
           `${entity}: ignoring its "visibility", which does nothing on a calendar or list inside a ` +
             'profile, so it is shown whenever its profile is. Set the conditions on the profile.',
         );
@@ -13507,6 +13538,9 @@ class CalendarCardPro extends LitElement {
 
   /** Every unreadable `?date=` reported, so each is reported once. */
   private _urlDatesReported: Set<string> | null = null;
+
+  /** The calendars and lists whose ignored conditions this card has reported, each once. */
+  private readonly _ignoredConditions = new Set<string>();
 
   /**
    * What a `url` start date stands for at the page URL now, reporting a `?date=` it cannot read.

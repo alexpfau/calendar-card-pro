@@ -272,6 +272,8 @@ export interface PopoverParams {
   modeShown?: (mode: AddMode) => void;
   /** Called once the popover has closed, however it closed. Returns nothing. */
   closed?: () => undefined;
+  /** Focuses the card, for a popover the card closes as its event goes. */
+  focusCard?: () => void;
   /**
    * Called as the popover opens, where it opens above a Day Panel that takes it along as it closes
    * (backlog item 604).
@@ -286,9 +288,10 @@ export interface PopoverParams {
    * condition hides it from this viewer.
    *
    * @param close - Closes the popover, as `attach`'s does
-   * @returns What the popover calls once it has closed
+   * @returns What the popover calls once it has closed, or undefined where the event is hidden
+   *   already, which it doesn't open on
    */
-  watch?: (close: () => void) => () => void;
+  watch?: (close: () => void) => (() => void) | undefined;
 }
 
 /** The repeat rule as the popover edits it. */

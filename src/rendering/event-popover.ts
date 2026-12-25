@@ -391,6 +391,11 @@ export class EventPopover extends Shell.PopoverShell {
     return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
+  protected override _focusAround(): void {
+    // Closed by the card, whose viewer did nothing to lose their place; the event is gone from it.
+    if (this._outdated) this._params?.focusCard?.();
+  }
+
   protected _clear(): void {
     this._removeFieldPicker();
     this._endTodo();
@@ -444,7 +449,12 @@ export class EventPopover extends Shell.PopoverShell {
     this._removeFieldPicker();
     // A session it held already ends here, as closing would end it.
     if (this._todo !== params.todo) this._endTodo();
-    this._watchEvent(params);
+    // Hidden between the press and Home Assistant opening this, or a copy's own calendar is.
+    if (!this._watchEvent(params)) {
+      if (this._params) this._requestClose('discard');
+      else this._fireClosed();
+      return;
+    }
     // A to-do's session draws its content and keeps its own state; the popover frames, places
     // and closes it, as it does an event.
     if (params.todo) {
@@ -1179,13 +1189,15 @@ export class EventPopover extends Shell.PopoverShell {
    * Has the card watch over the event the popover shows, and closes it once that is hidden.
    *
    * @param params - What the card handed over; none as the popover closes
+   * @returns False where it is hidden already
    */
-  private _watchEvent(params?: Model.PopoverParams): void {
+  private _watchEvent(params?: Model.PopoverParams): boolean {
     this._unwatch?.();
     this._unwatch = params?.watch?.(() => {
       this._outdated = true;
       this._requestClose('discard');
     });
+    return !params?.watch || this._unwatch !== undefined;
   }
 
   connectedCallback(): void {
