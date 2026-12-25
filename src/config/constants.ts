@@ -242,6 +242,9 @@ export const TIMING = {
    */
   HOME_CONFIRMATION: 1000,
 
+  /** How long the heading's month slides in once a reader moved into another month. */
+  MONTH_SLIDE: 200,
+
   /**
    * How long an event a search result paged the card to is ringed in the theme's primary color,
    * long enough to find it among the others; the stylesheet fades the ring out over its end.

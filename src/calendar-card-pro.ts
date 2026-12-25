@@ -2344,6 +2344,8 @@ class CalendarCardPro extends LitElement {
       },
       overlayFrame: () => this.overlayFrame,
       pagePartial: () => this._pagePartial,
+      adoptPage: (day) => this._pages.adoptPage(day),
+      pageLoad: (day) => this._pages.pageLoad(day),
       pageRange: (page, now) => this._pages.pageRange(page, now),
       pageRequested: () => this._pages.pageRequested,
       pageShown: () => this._pages.pageShown,
@@ -2402,6 +2404,7 @@ class CalendarCardPro extends LitElement {
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,
       shownEvents: () => this._shownEvents,
+      shownOf: (events) => this._shownOf(events),
       showsTodos: () => this._showsTodos,
       showTodosBody: (shown, side) => this._showTodos(shown, undefined, side),
       startOnTodos: (todos) => this._startOnTodos(todos),
@@ -2884,14 +2887,6 @@ class CalendarCardPro extends LitElement {
 
   /** How many of Grid's lanes its days were last fitted with (`_syncGridLanes`). */
   private _gridLanesFitted: number | null = null;
-
-  /** `events` without the hidden calendars' and hidden entries', and what it was filtered from. */
-  private _shownEventsCache: {
-    events: Types.CalendarEventData[];
-    hidden: ReadonlySet<string>;
-    visibility: Visibility.EntryVerdicts;
-    shown: Types.CalendarEventData[];
-  } | null = null;
 
   /**
    * What the entries' visibility conditions decide now (`_refreshVisibility`): the entries they
@@ -3397,22 +3392,35 @@ class CalendarCardPro extends LitElement {
    * the cache, the page store, the failures — stays `events`.
    */
   private get _shownEvents(): Types.CalendarEventData[] {
+    return this._shownOf(this.events);
+  }
+
+  /** What was shown of an array of events, and what was hidden then. */
+  private readonly _shownOnce = new WeakMap<
+    Types.CalendarEventData[],
+    {
+      hidden: ReadonlySet<string>;
+      visibility: Visibility.EntryVerdicts;
+      shown: Types.CalendarEventData[];
+    }
+  >();
+
+  /**
+   * Of any events, such as those of a month the card holds beside its own, the ones it draws.
+   *
+   * @param events - The events, processed as the card's are
+   * @returns Those shown: the same array while the same is hidden, and `events` itself while nothing is
+   */
+  private _shownOf(events: Types.CalendarEventData[]): Types.CalendarEventData[] {
     const hidden = this._calendarFilter.activeHiddenCalendars;
     const visibility = this._visibility;
-    if (hidden.size === 0 && visibility.hidden.size === 0) return this.events;
+    if (hidden.size === 0 && visibility.hidden.size === 0) return events;
 
-    const cache = this._shownEventsCache;
-    if (
-      cache &&
-      cache.events === this.events &&
-      cache.hidden === hidden &&
-      cache.visibility === visibility
-    ) {
-      return cache.shown;
-    }
+    const once = this._shownOnce.get(events);
+    if (once && once.hidden === hidden && once.visibility === visibility) return once.shown;
 
-    const shown = this.events.filter((event) => this._eventShown(event, hidden));
-    this._shownEventsCache = { events: this.events, hidden, visibility, shown };
+    const shown = events.filter((event) => this._eventShown(event, hidden));
+    this._shownOnce.set(events, { hidden, visibility, shown });
     return shown;
   }
 
@@ -8267,6 +8275,7 @@ class CalendarCardPro extends LitElement {
     // real change to one of them (`LiveCalendars.eventChanges`).
     this._search?.calendarsChanged();
     this._year.yearChanged();
+    this._month.monthsChanged('live');
     if (entityId !== '*' && !this._liveCalendars.has(entityId)) return;
     if (this._liveSyncTimer !== null) return;
     this._liveSyncTimer = window.setTimeout(() => {
@@ -10446,6 +10455,7 @@ class CalendarCardPro extends LitElement {
    * @returns Resolves once the new events are committed
    */
   refreshEvents(afterWrite?: number): Promise<void> {
+    this._month.monthsChanged('reload', afterWrite);
     return this.updateEvents('reload', afterWrite);
   }
 
@@ -12390,6 +12400,7 @@ class CalendarCardPro extends LitElement {
       }),
       range,
       said: this._day.dayReturned(range) ?? this._modes.sayRange(range),
+      unsaid: this._pages.datesUnsaid,
       languageMark: TextDirection.languageMark(language, this.hass),
     };
   }
@@ -12415,7 +12426,8 @@ class CalendarCardPro extends LitElement {
    * (`Paging.leadingDay`), and for month the first day of the month holding most of its weeks
    * (`Paging.majorityMonth`), since its first row often begins in the month before. For Weeks,
    * whose page is the coming weeks rather than a month, the last day of its top row, so a month's
-   * 1st in that row names it, as it does over the month's own rows: one rule for every Month.
+   * 1st in that row names it, as it does over the month's own rows: one rule for every Month. A
+   * month that follows a reader names the month read (`MonthController.namedMonth`).
    *
    * @param page - The page's days
    * @returns A day of the month to name
@@ -12425,7 +12437,7 @@ class CalendarCardPro extends LitElement {
       return Dates.addDays(Dates.startOfDay(page.start), 6);
     }
     return this.effectiveView === 'month'
-      ? Paging.majorityMonth(page)
+      ? (this._month.namedMonth ?? Paging.majorityMonth(page))
       : Paging.leadingDay(page, this._pages.listsNewestFirst);
   }
 
