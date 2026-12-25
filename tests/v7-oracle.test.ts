@@ -886,40 +886,6 @@ describe('the changed defaults', () => {
     expect(() => compare(ITSELF, cards, { allow: [99] })).toThrow('no changed default 99');
   });
 
-  it('split an event over several days in List where nobody wrote a line for it', () => {
-    const splitting = {
-      ...ITSELF,
-      read(config, at) {
-        const answer = v7.read(config, at) as Answer;
-        const split = (surface: Surface): Surface => ({
-          ...surface,
-          options: {
-            ...surface.options,
-            list: { ...surface.options.list, split_multiday_events: true },
-            grid: { ...surface.options.grid, split_multiday_events: true },
-          },
-        });
-        return {
-          ...answer,
-          card: split(answer.card as Surface),
-          full: split(answer.full as Surface),
-        };
-      },
-    } satisfies Candidate;
-    const differences = (card: Raw) =>
-      compare(splitting, alone({ ...calendar, ...card }), {
-        memory: false,
-        allow: [33],
-      }).differences.length;
-    expect(differences({})).toBe(0);
-    // Written off, it stays off: for the card, for List alone, and in full size.
-    expect(differences({ split_multiday_events: false })).toBe(4);
-    expect(differences({ list: { split_multiday_events: false } })).toBe(2);
-    expect(differences({ overlay: { list: { split_multiday_events: false } } })).toBe(1);
-    expect(differences({ time_grid: { split_multiday_events: false } })).toBe(2);
-    expect(differences({ column: { split_multiday_events: false } })).toBe(0);
-  });
-
   it('have to have happened, where the candidate is held to everything', () => {
     const cards = alone(calendar);
     const lenient = compare(ITSELF, cards, { memory: false, allow: [2] });

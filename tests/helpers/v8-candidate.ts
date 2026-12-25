@@ -3,7 +3,7 @@
  * (`scripts/v7-oracle/README.md`): the migration into v8's shape, and what the card then draws from
  * it, read through the modules the card uses.
  *
- *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,14,33,35,E2,E4,S7 --gate
+ *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,9,14,35,E2,E4,S7 --gate
  */
 import { omit } from './v8-cards';
 import type { Answer, Candidate, Raw, Surface } from '../../scripts/v7-oracle/comparison.mjs';

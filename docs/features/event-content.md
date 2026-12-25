@@ -282,7 +282,7 @@ _are_ whole days, and those rows get a pill while its first and last days keep t
 ### What The Two Positions Do Differently
 
 - At `time`, the pill replaces the _All day_ words and anything after them stays as ordinary
-  text, so a multi-day all-day event reads as the pill and then its end date, or on a later day
+  text, so a multi-day all-day event reads as the pill and then its end date, or, split, on a later day
   which of its days it is.
 - At `title`, the time row stays exactly as it would be with no badge, so it still says how long
   a multi-day event runs.
@@ -394,10 +394,10 @@ Day Panel follows Month's setting even when it opens from another layout.
 An all-day event's time row is two different things depending on how long the event runs, so
 it takes two options:
 
-| Option                      | Type    | Default | Description                                                                                                                     |
-| --------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `show_single_allday_time`   | boolean | `true`  | The time row on all-day events occupying one day, which reads just "All day"                                                    |
-| `show_multiday_allday_time` | boolean | `true`  | The time row on all-day events spanning several days, on each of their days: "All day, until Monday, Jun 29", then "Day 2 of 3" |
+| Option                      | Type    | Default | Description                                                                                                                    |
+| --------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `show_single_allday_time`   | boolean | `true`  | The time row on all-day events occupying one day, which reads just "All day"                                                   |
+| `show_multiday_allday_time` | boolean | `true`  | The time row on all-day events spanning several days: "All day, until Monday, Jun 29", or "Day 2 of 3" on a day of a split one |
 
 Turn only the first off to keep the end date on the events that have one, or both off for an
 event reduced to a pill. A timed event spanning several days is touched by neither, on any of its
@@ -954,9 +954,9 @@ show_countdown: true
 show_countdown_allday: false # Timed events only
 ```
 
-An event a day or longer that stands on
-[several days](/features/multi-day-events) counts down on its first row alone in List; the later
-rows say which day they are. In Columns each day counts to itself: a holiday starting tomorrow
+An event over several days counts to its start. Where List shows it
+[on each of its days](/features/multi-day-events), the first row alone counts down, and the later
+ones say which day they are. In Columns each day counts to itself: a holiday starting tomorrow
 reads "tomorrow", "in 2 days", "in 3 days" across its columns, whether or not it has a start time.
 A row already under way has no countdown. With the [progress bar](#progress-bar-display) on, no
 day of an event that has started counts down to itself.
@@ -1519,9 +1519,8 @@ top-level `progress_bar_width` and `progress_bar_color` say, until a `time_grid:
 own. See [Options That Start From a Different Default](/features/grid-view#options-that-start-from-a-different-default).
 
 An event running past midnight fills its bar over the whole event. Split across days by
-[`split_multiday_events`](/features/multi-day-events), as it is by default in list and column
-view, it draws the bar on today's row only, so
-the bar keeps growing from one day's row to the next instead of starting again at midnight. In
+[`split_multiday_events`](/features/multi-day-events), as it is by default in column view, it
+draws the bar on today's row only, so the bar keeps growing from one day's row to the next instead of starting again at midnight. In
 list and column view that is an event shorter than a day, such as a night shift, since one a day
 or longer draws its [day counter](/features/multi-day-events#day-counter) instead. Grid view
 keeps the bar on each day's block.
