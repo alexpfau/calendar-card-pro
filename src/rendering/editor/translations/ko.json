@@ -570,7 +570,6 @@
   "row.starts_before": "{time} 전에 시작",
   "row.starts_between": "{from}–{until} 사이에 시작",
   "row.expires": "{time}에 만료",
-  "row.conditions": "조건부 표시",
   "row.name": "{name}, 항목 {position}, {part}",
   "row.invalid": "잘못된 캘린더, 항목 {position}",
   "row.invalid_calendar": "잘못된 캘린더",

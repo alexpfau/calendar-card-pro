@@ -47,7 +47,7 @@ export function profileColor(
   hass?: Types.Hass | null,
 ): string | undefined {
   if (profile.color === undefined) return undefined;
-  const from = config._profiles?.firstSource[profile.id] ?? '';
+  const from = Profiles.firstSourceOf(profile, config) ?? '';
   return EventUtils.getEntryAccentColor(
     { entity: from, accent_color: profile.color, _lookFrom: from },
     config,
@@ -80,7 +80,7 @@ export function profileAvatar(
       ...(profile.person !== undefined && { person: profile.person }),
       ...(color !== undefined && { color }),
       ...(profile.avatar !== undefined && { avatar: profile.avatar }),
-      iconSource: config._profiles?.firstSource[profile.id],
+      iconSource: Profiles.firstSourceOf(profile, config),
     },
     hass,
     locale,
