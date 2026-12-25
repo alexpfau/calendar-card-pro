@@ -1643,11 +1643,13 @@ describe('from columns to one and back', () => {
     expect(area(card).scrollLeft).toBe(scrollLeft);
   });
 
-  it('is as wide as the card to what lays the card out, however many columns there are', async () => {
+  it('is of one width to what lays the card out, however many columns there are', async () => {
     for (const days of [{ 17: 4 }, { 17: 9, 18: 9, 19: 9, 20: 9 }] as Array<typeof june>) {
       june = days;
       const { style } = $(await mount({ columns: 2 }), '.list-columns')!;
-      expect(parseFloat(style.width) + parseFloat(style.marginInlineEnd)).toBe(size.width);
+      const end = parseFloat(style.marginInlineEnd);
+      expect(end).toBeLessThan(0);
+      expect(parseFloat(style.width) + end).toBe(size.width - 48);
     }
   });
 

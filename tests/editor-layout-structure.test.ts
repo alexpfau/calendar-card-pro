@@ -198,7 +198,12 @@ describe('Layout panel structure', () => {
       ...COMPACT,
       ...EVENTS_AREA,
     ];
-    expect(layoutOutline('list')).toEqual([...expected, 'Columns Side by Side', ...LANES]);
+    expect(layoutOutline('list')).toEqual([
+      ...expected,
+      'Columns Side by Side',
+      'Height in One Column',
+      ...LANES,
+    ]);
     expect(layoutOutline('column')).toEqual([...expected, ...DENSITY, ...LANES]);
   });
 });

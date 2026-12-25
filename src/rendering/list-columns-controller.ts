@@ -7,8 +7,9 @@
  * any column as in another, so the days are drawn once, measured where they stand, and drawn again
  * only where that puts a day in another place. All of it happens before the browser paints.
  *
- * A card without `agenda.list.columns`, whose viewer has not switched the columns on, has none of
- * this: it makes no controller.
+ * A card without `agenda.list.columns`, whose viewer has not switched the columns on, draws none of
+ * this. Where its menu could offer the switch, all it asks is whether they would fit
+ * (`columns-fit.ts`); any other card makes no controller.
  */
 
 import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
@@ -579,9 +580,11 @@ export class ListColumnsController {
     const today = this._drawn!.days.findIndex((day) => dayKey(day) === todayKey());
     this._setWidth(list, width);
     put(list, 'width', `${wide + scrolled}px`);
-    // As wide as the card to whatever lays the card out, however many columns there are: where CSS
-    // from outside puts the header beside the days, the area would else take its width from here.
-    put(list, 'margin-inline-end', `${this._host.calendarPx() - wide - scrolled}px`);
+    // Of one width to whatever lays the card out, however many columns there are: where CSS from
+    // outside puts the header beside the days, the area would else take its width from here. A little
+    // less than the card's, so that it reaches no further than the area and adds nothing to scroll.
+    const counted = this._host.calendarPx() - 2 * (PAD.start + PAD.end);
+    put(list, 'margin-inline-end', `${counted - wide - scrolled}px`);
     put(list, 'height', `${height}px`);
     for (const foot of list.querySelectorAll<HTMLElement>(':scope > .list-foot')) {
       const at = PAD.start + Number(foot.dataset.column) * (width + Columns.COLUMN_GAP);
