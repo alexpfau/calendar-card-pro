@@ -241,7 +241,7 @@ export const dayPressStyles: CSSResult = css`
       background-image:
         linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)),
         linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
-        linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
+        linear-gradient(var(--calendar-card-pinned-ground, transparent) 0 0);
       background-origin: border-box;
       background-repeat: no-repeat;
       background-size:
@@ -280,7 +280,7 @@ export const dayPressStyles: CSSResult = css`
     background-image:
       linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)),
       linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
-      linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
+      linear-gradient(var(--calendar-card-pinned-ground, transparent) 0 0);
     background-origin: border-box;
     background-repeat: no-repeat;
     background-size:
@@ -314,7 +314,7 @@ export const dayPressStyles: CSSResult = css`
         inset-inline-start: auto;
         inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
         border-inline-end-color: var(--calendar-card-lane-head-rule);
-        background-color: var(--calendar-card-lane-paper);
+        background-color: var(--calendar-card-pinned-ground, transparent);
         background-image: none;
       }
     }
@@ -324,7 +324,7 @@ export const dayPressStyles: CSSResult = css`
       inset-inline-start: auto;
       inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
       border-inline-end-color: var(--calendar-card-lane-head-rule);
-      background-color: var(--calendar-card-lane-paper);
+      background-color: var(--calendar-card-pinned-ground, transparent);
       background-image: none;
     }
   }
