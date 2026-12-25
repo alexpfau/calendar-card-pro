@@ -27,6 +27,8 @@ import type * as Types from '../src/config/types';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
+import type { RowModel } from '../src/todos/model';
+import { ringMarks } from '../src/todos/ring';
 import { todoStyles } from '../src/todos/styles';
 import * as EntityColors from '../src/utils/entity-colors';
 import * as EventUtils from '../src/utils/events';
@@ -61,7 +63,10 @@ const LISTS: Record<string, unknown[]> = {
     pushed('c4', 'Return the library books', { due: '2026-06-15' }),
     pushed('c5', 'Water the plants', { due: '2026-06-17', status: 'completed' }),
   ],
-  [SCHOOL]: [pushed('s1', 'Field trip form', { due: '2026-06-17' })],
+  [SCHOOL]: [
+    pushed('s1', 'Field trip form', { due: '2026-06-17' }),
+    pushed('s2', 'Library card', { due: '2026-06-18', status: 'completed' }),
+  ],
 };
 
 function fakeHass(): Types.Hass {
@@ -462,6 +467,69 @@ describe('one hover for every to-do checkbox (backlog items 731 and 732)', () =>
     expect(answers(live, rules)).toBe(true);
     live.setAttribute('aria-disabled', 'true');
     expect(answers(live, rules)).toBe(false);
+  });
+});
+
+describe('a lock where a press checks nothing off (backlog item 789)', () => {
+  /** Each ring that stands for one to-do, whether its list is School, and what its row is called. */
+  const ringsByList = (card: Card) =>
+    ringsOf(card).flatMap((ring) => {
+      const row = ring.closest<HTMLElement>('[data-key]');
+      if (!row) return [];
+      const named = row.matches('[aria-label]') ? row : row.querySelector('.todo-body')!;
+      return [
+        {
+          school: row.dataset.key!.includes(SCHOOL),
+          done: row.matches('.todo-completed'),
+          marks: ['locked', 'done'].filter((mark) => ring.classList.contains(mark)),
+          name: named.getAttribute('aria-label')!,
+        },
+      ];
+    });
+
+  it.each(PLACES)(
+    'stands for the read-only list’s to-dos in %s, and says so',
+    async (at, reach) => {
+      const found = ringsByList(await reach());
+      const read = found.filter(({ school }) => school);
+      // A list's own page holds that list alone.
+      expect(read.length > 0).toBe(!at.endsWith(`list:${CHORES}`));
+      for (const { done, marks, name } of read) {
+        expect([marks, name]).toEqual([
+          done ? ['locked', 'done'] : ['locked'],
+          expect.stringMatching(/, Read only(,|$)/),
+        ]);
+      }
+      for (const { marks, name } of found.filter(({ school }) => !school)) {
+        expect([marks.includes('locked'), name]).toEqual([
+          false,
+          expect.not.stringContaining('Read only'),
+        ]);
+      }
+    },
+  );
+
+  it('is no ring to look at, in a column too narrow for one beside its title too', () => {
+    const drawn = declarations(todoStyles(css).cssText);
+    const of = (selector: string, property: string) =>
+      drawn.find((each) => each.property === property && each.selectors.includes(selector))?.value;
+    for (const ring of ['.todo-ring.locked', '.todo-line-ring.locked']) {
+      expect([of(ring, 'border'), of(`${ring}::before`, 'mask')]).toEqual([
+        'none',
+        expect.stringContaining('--todo-lock-shape'),
+      ]);
+      expect(of(`${ring}.done::before`, 'clip-path')).toContain('--todo-check-shape');
+    }
+    const narrow = '.todo-cell .todo-read-only .todo-body::before';
+    expect([of(narrow, 'border'), of(narrow, 'mask')]).toEqual([
+      'none',
+      expect.stringContaining('--todo-lock-shape'),
+    ]);
+  });
+
+  it('is not what a to-do being added shows, whose ring comes with it', () => {
+    const row = { checkable: false, done: false } as RowModel;
+    expect([ringMarks(row), ringMarks({ ...row, adding: true })]).toEqual([' locked', '']);
   });
 });
 

@@ -40,7 +40,7 @@ import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
 import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
-import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
+import { ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import type { Session } from './session';
 import { countNumber, dayName, timePassedText } from './text';
 import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
@@ -283,7 +283,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // place on the hours (decision A33).
     const lead = label === nothing ? nothing : html`<span class="todo-grid-label">${label}</span>`;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
-    return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
+    return html`<span class=${`todo-line-ring${ringMarks(todo.row)}`}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
       }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;

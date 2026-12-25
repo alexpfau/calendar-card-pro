@@ -22,6 +22,7 @@ import {
   whoseRow,
 } from './people';
 import { checkoffText } from './popover';
+import { ringMarks } from './ring';
 import type { Session } from './session';
 import { dueText } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
@@ -300,8 +301,7 @@ export function rowTemplate(
         aria-keyshortcuts=${options.keys ?? nothing}
         @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
       >
-        <span class="todo-check"
-          ><span class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}></span></span
+        <span class="todo-check"><span class=${`todo-ring thin${ringMarks(row)}`}></span></span
         ><span class="todo-text">${body}</span>
       </button>
       ${tail}

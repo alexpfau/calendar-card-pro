@@ -152,6 +152,12 @@ In a Grid with a height of its own, the all-day band takes [at most a third](/fe
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
 
+### A To-do You Can't Check Off Has a Lock
+
+A to-do of a list that takes no changes showed a thin circle that did nothing. It now has
+[a lock](/features/todos#what-each-list-can-do) in its place, in every layout, the sidebar and the
+To-dos view. Pressing it still opens the to-do's details.
+
 ### A Low Card Keeps Its To-do Sidebar Inside
 
 Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and

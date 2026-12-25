@@ -68,6 +68,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-panel,
     .todo-cal {
       --todo-check-shape: polygon(0 51%, 16% 35%, 38% 57%, 84% 11%, 100% 27%, 38% 89%);
+      /* Material Design's lock-outline, cropped to its ink: the ring of a to-do that can't be
+         checked off. The filled lock leads a private event's title. */
+      --todo-lock-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 1 16 21'%3E%3Cpath d='M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z'/%3E%3C/svg%3E");
       --todo-overdue-ink: color-mix(
         in srgb,
         var(--warning-color, #ffa600) 30%,
@@ -5606,6 +5609,19 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         -webkit-mask: var(--todo-narrow-check) center / contain no-repeat;
         mask: var(--todo-narrow-check) center / contain no-repeat;
       }
+      .todo-cell .todo-read-only .todo-body::before {
+        border: none;
+        border-radius: 0;
+        background: var(--calendar-card-todo-ring, var(--primary-color));
+        -webkit-mask: var(--todo-lock-shape) center / contain no-repeat;
+        mask: var(--todo-lock-shape) center / contain no-repeat;
+      }
+      .todo-cell .todo-read-only.todo-completed .todo-body::before {
+        background: var(--todo-done-ring, var(--calendar-card-todo-ring, var(--primary-color)));
+        clip-path: var(--todo-check-shape);
+        -webkit-mask: none;
+        mask: none;
+      }
     }
 
     /* Today's overdue entry, "⊙ N" in a small pill on a 12% warning tint, in overdue ink, its words
@@ -6463,6 +6479,39 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       block-size: 0.52em;
       clip-path: var(--todo-check-shape);
       background: var(--calendar-card-todo-ring, var(--secondary-text-color));
+    }
+
+    /* A read-only to-do draws no ring, since a ring is what a press checks off: a lock stands in its
+       place, at its height and in its color, and once done its check alone, a little larger. */
+    .todo-ring.locked,
+    .todo-line-ring.locked {
+      border: none;
+    }
+
+    .todo-ring.locked::before,
+    .todo-line-ring.locked::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      inline-size: 100%;
+      block-size: 100%;
+      background: var(--calendar-card-todo-ring, var(--secondary-text-color));
+      opacity: 1;
+      transform: none;
+      clip-path: none;
+      -webkit-mask: var(--todo-lock-shape) center / contain no-repeat;
+      mask: var(--todo-lock-shape) center / contain no-repeat;
+    }
+
+    .todo-ring.locked.done::before,
+    .todo-line-ring.locked.done::before {
+      inline-size: 75%;
+      block-size: 75%;
+      background: var(--todo-done-ring, var(--calendar-card-todo-ring));
+      clip-path: var(--todo-check-shape);
+      -webkit-mask: none;
+      mask: none;
     }
 
     /* The track of an overdue entry gone with a status, held at its height, unseen (spec 4.5). */
@@ -7511,6 +7560,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-completed .todo-line-ring.done::before {
         forced-color-adjust: none;
         background: Highlight;
+      }
+      .todo-ring.locked:not(.done)::before,
+      .todo-line-ring.locked:not(.done)::before,
+      .todo-cell .todo-read-only:not(.todo-completed) .todo-body::before {
+        forced-color-adjust: none;
+        background: CanvasText;
       }
       /* Today's overdue dot, which its fill drew, in the system's mark color. */
       .todo-tile-dot {

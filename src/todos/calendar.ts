@@ -57,7 +57,7 @@ import {
   settledOverdueCount,
   splitByLane,
 } from './project';
-import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
+import { readOnly, ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import {
@@ -1152,6 +1152,7 @@ export function createCalendar(
         ...owners,
         saysList(owners, todo.list) ? '' : todo.list.name,
         state,
+        readOnly(row) ? s.readOnly : '',
         denseStatus(session, todo),
         passed,
       ]
@@ -1219,7 +1220,7 @@ export function createCalendar(
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      <span class=${row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
+      <span class=${`todo-line-ring${ringMarks(row)}`}></span>${
         timeLeads ? html`${lead}${time}` : lead
       }<span class="month-line-title" dir="auto">${row.item.summary}</span>${
         timeLeads ? nothing : time
