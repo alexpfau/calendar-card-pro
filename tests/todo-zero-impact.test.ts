@@ -318,6 +318,8 @@
  *
  * List's days in columns (backlog item 768) change the card's stylesheet fingerprint in every record
  * and nothing else: a list without the option draws, reads and watches what it did.
+ * The closed outline of a list's first date (backlog item 772) changes only the card's stylesheet
+ * fingerprint, in `reconfigured-from-a-list` by hand.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
