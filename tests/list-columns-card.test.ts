@@ -952,6 +952,29 @@ describe('paging', () => {
     expect(area(card).scrollLeft).toBe(0);
   });
 
+  it('brings an event a search picked into view, from inside its day too', async () => {
+    june = { 17: 40, 18: 2 };
+    const card = await mount({ columns: 2 });
+    await turn(card, 2);
+    const search = card as unknown as {
+      _pickSearchResult(row: object): void;
+      _searchPanelGone: boolean;
+    };
+    for (const [title, column] of [
+      ['17-3', 0],
+      ['17-29', 2],
+    ] as const) {
+      const start = new Date(2026, 5, 17, 8, Number(title.split('-')[1])).toISOString();
+      const target = { entityId: 'calendar.anna', uid: title, start, summary: title };
+      search._pickSearchResult({ day: '2026-06-17', target });
+      search._searchPanelGone = true;
+      await redraw(card);
+      await redraw(card);
+      expect($(card, '.search-ring')!.textContent).toContain(title);
+      expect(area(card).scrollLeft).toBe(column * STEP);
+    }
+  });
+
   it('keeps the column and the focus as an earlier event arrives', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2 });
