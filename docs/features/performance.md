@@ -168,7 +168,7 @@ first [live update](#live-updates) included. The card then:
 - in List and Column view with [lanes](/features/lanes), says so in the calendar's own lane instead:
   "Unavailable · Retry" beside its name. The lane's place in each day is shaded while nothing is
   known of it, and its to-dos stay. A lane that another calendar still fills keeps the line at the
-  bottom;
+  bottom, and so does one named after somebody other than the calendar's profile;
 - keeps showing that calendar's last loaded events, for up to 24 hours;
 - draws the days of the calendars that did answer, empty ones included. No day reads as free
   meanwhile: an empty one says "No events from the calendars that loaded", in place of your own

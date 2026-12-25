@@ -227,6 +227,35 @@ describe.each(Object.keys(LAYOUTS) as Array<keyof typeof LAYOUTS>)(
   },
 );
 
+it.each(['list', 'column'] as const)(
+  'is said at the card’s foot where another profile heads the lane, in %s',
+  async (layout) => {
+    const at = async (profiles: object[], down: string[]) => {
+      const { all } = await mount(
+        { ...LAYOUTS[layout], entities: undefined, config_version: 8, profiles },
+        new Set(down),
+      );
+      expect(text(all('.lane-header .lane-name')[0])).toBe('Anna');
+      return told(all);
+    };
+    const mia = { id: 'mia', name: 'Mia', calendars: [WORK] };
+    const ben = { id: 'ben', name: 'Ben', lane: 'anna', calendars: [{ entity: BEN, name: 'Gym' }] };
+    const foot = { lanes: [], foot: ["Couldn't load: Gym"] };
+    // Anna holds a list alone.
+    const lists = { id: 'anna', name: 'Anna', todo_lists: ['todo.anna'] };
+    expect(await at([lists, ben, mia], [BEN])).toEqual(foot);
+    // Both failed, and one name would stand for two people.
+    const both = { id: 'anna', name: 'Anna', calendars: [{ entity: ANNA, name: 'School' }] };
+    expect(await at([both, ben, mia], [ANNA, BEN])).toEqual({
+      lanes: [],
+      foot: ["Couldn't load: School", "Couldn't load: Gym"],
+    });
+    // A calendar both hold is Anna's as well.
+    const same = { ...ben, calendars: [{ entity: ANNA, name: 'School' }] };
+    expect(await at([both, same, mia], [ANNA])).toEqual(LANES);
+  },
+);
+
 it('is told to a screen reader once where Day Cards draw two rows, with a Retry in each', async () => {
   const { all } = await mount(
     {

@@ -360,7 +360,8 @@ export class LanesController {
 
   /**
    * Has each lane whose every calendar failed say so in its header. One that shares its lane with a
-   * calendar that loaded is left to the notice at the card's foot, which names it.
+   * calendar that loaded is left to the notice at the card's foot, which names it, and so is one of
+   * another profile than the header names, who would be taken for the one it concerns.
    *
    * @param heads - The lanes drawn, as `laneHeadings` heads them
    * @returns Them, and what they say
@@ -369,6 +370,7 @@ export class LanesController {
     const failures = this._host.laneFailures();
     const failed = (head: LaneRender.LaneHead) =>
       failures &&
+      !head.holdsOthers &&
       head.entityIds.length > 0 &&
       head.entityIds.every((id) => failures.failed.has(id));
     this.toldInLanes = new Set(heads.filter(failed).flatMap((head) => head.entityIds));

@@ -69,6 +69,9 @@ export interface LaneHead {
   /** A lane named by text that profiles' calendars or lists share: its header draws its name alone. */
   readonly bare?: boolean;
 
+  /** Whether a calendar here is another profile's than the one the header names. */
+  readonly holdsOthers?: boolean;
+
   /**
    * Set where every calendar of the lane failed to load: what its header says after its name, and
    * whether an earlier load still says which of its days hold nothing (`LanesController.tellFailures`).
@@ -112,6 +115,21 @@ function headingProfile(key: string, config: Types.Config): Types.Profile | unde
   return config._profiles?.profiles.find(
     (profile) => owners.has(profile.id) && !Profiles.isHiddenProfile(profile, config),
   );
+}
+
+/**
+ * Whether a lane holds a calendar of another profile than the one heading it, as where a profile with
+ * lists alone has others in its lane: what fails there is not the heading profile's.
+ *
+ * @param lane - The lane
+ * @param config - Configuration resolved for the layout
+ * @returns True where one is; false for a lane no profile heads
+ */
+function holdsOthers(lane: Lanes.Lane, config: Types.Config): boolean {
+  const heading = headingProfile(lane.key, config);
+  if (heading === undefined) return false;
+  const own = lane.entries.filter((entry) => entry._ownerId === heading.id);
+  return lane.entityIds.some((id) => !own.some((entry) => entry.entity === id));
 }
 
 /**
@@ -289,6 +307,7 @@ export function laneHeads(
       accent,
       ...(avatar !== undefined && { avatar }),
       ...(bare && { bare }),
+      ...(holdsOthers(lane, config) && { holdsOthers: true }),
     };
   });
 }
