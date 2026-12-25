@@ -27,7 +27,7 @@ import {
 import { searchIndex } from './helpers/search-index';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
-import { VIEWS } from '../src/config/views';
+import { DRAWN_VIEWS, VIEWS } from '../src/config/views';
 import { buildFieldIndex, schemaCtx } from '../src/rendering/editor/field-index';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { chassisSchemas } from '../src/rendering/editor/subforms';
@@ -875,10 +875,10 @@ describe('what each surface offers to start on and to switch to', () => {
     const switcher = nodeOf(shown, 'card:toolbar.view_switcher_layouts');
     // A card with lists alone has no switcher at all, on the card or full size.
     const alone = (config.entities as unknown[]).length === 0;
-    expect(values(switcher)).toEqual(alone ? [] : expected);
-    expect(values(nodeOf(shown, 'actions:overlay.toolbar.view_switcher_layouts'))).toEqual(
-      alone ? [] : expected,
-    );
+    // Every layout the card draws, Year among them, which no card starts in from here.
+    const offers = alone ? [] : [...DRAWN_VIEWS, ...expected.filter((each) => each === 'todos')];
+    expect(values(switcher)).toEqual(offers);
+    expect(values(nodeOf(shown, 'actions:overlay.toolbar.view_switcher_layouts'))).toEqual(offers);
   });
 
   it('offers the starting list order as Due Date, Alphabetical, Custom Order', () => {

@@ -2,7 +2,9 @@
 
 import { css } from 'lit';
 
+import { datesStyles } from './dates-styles';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 
 export const yearStyles = css`
   /* The room at the card's start that a month takes too: nothing hangs before Year's days. */
@@ -80,6 +82,29 @@ export const yearStyles = css`
     border-bottom: 1px solid var(--divider-color);
   }
 
+  /* A month's name opens the month: a button as tall as a finger needs, on the room it had. */
+  .year-month-name {
+    align-self: start;
+    max-width: 100%;
+    min-height: 24px;
+    margin: 0;
+    margin-block: calc((1.15em - 24px) / 2);
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .year-month-name > b {
+    display: block;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
   /* It stays in sight under the dates while a month of many trips passes. */
   .year-name {
     position: sticky;
@@ -110,6 +135,34 @@ export const yearStyles = css`
   .year-day {
     position: relative;
     min-width: 0;
+    scroll-margin-block: var(--year-dates) 32px;
+    cursor: pointer;
+  }
+
+  .year-month-name {
+    scroll-margin-block: var(--year-dates) 32px;
+  }
+
+  .year-day:focus,
+  .year-month-name:focus {
+    outline: none;
+  }
+
+  .year-day:focus-visible,
+  .year-month-name:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .year-day[data-add-pressed] {
+    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
+  }
+
+  @media (hover: hover) {
+    .year-day:hover,
+    .year-month-name:hover {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
   }
 
   .year-day.weekend::before,
@@ -181,6 +234,22 @@ export const yearStyles = css`
     position: absolute;
     box-sizing: border-box;
     white-space: nowrap;
+  }
+
+  /* What stands across days is pressed where it stands; the icons are their day's. */
+  .year-items > span:not(.year-icons) {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) {
+    .year-items > .year-bar.opens:hover {
+      filter: brightness(0.96);
+    }
+
+    .year.dark .year-items > .year-bar.opens:hover {
+      filter: brightness(1.15);
+    }
   }
 
   .year .over {
@@ -352,8 +421,7 @@ export const yearStyles = css`
     pointer-events: none;
   }
 
-  .year-says > span,
-  .year-narrow {
+  .year-says > span {
     color: var(--secondary-text-color);
     font-size: var(--calendar-card-font-size-event);
     line-height: 1.4;
@@ -369,8 +437,5 @@ export const yearStyles = css`
     box-shadow: 0 0 0 1px var(--divider-color);
   }
 
-  .year-narrow {
-    margin: 0;
-    padding: 32px 16px;
-  }
+  ${datesStyles}
 `;

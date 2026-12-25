@@ -1655,5 +1655,6 @@
   "rules.field.color": "Spalva",
   "rules.fold.offer": "Šie įrašai ({count}) suteikia kalendoriaus {name} įvykiams etiketę arba spalvą pagal jų žodžius. Sujungti į taisykles paverčia juos vienu įrašu su taisykle kiekvienam: visi įvykiai rodomi kaip dabar, o kalendoriaus {name} antraštė ir filtro taškas tada rodo jo paties išvaizdą.",
   "rules.fold.button": "Sujungti į taisykles",
-  "rules.fold.done": "{name} sujungtas į taisykles"
+  "rules.fold.done": "{name} sujungtas į taisykles",
+  "view.option.year.label": "Metai"
 }

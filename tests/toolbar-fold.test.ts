@@ -69,7 +69,9 @@ describe('the widths the plan rests on', () => {
     expect([0, 2, 3].map(switcherWidth)).toEqual([0, 74, 108]);
   });
 
-  it('names every layout in words from 259px, and each one left out gives back its segment', () => {
+  it('names every layout in words from 316px, and each one left out gives back its segment', () => {
+    expect(switcherLabelWidth(['agenda', 'time_grid', 'month', 'year'])).toBe(316);
+    // Year's word, 29px, and its segment's padding, 2 × 14px.
     expect(switcherLabelWidth(['agenda', 'time_grid', 'month'])).toBe(259);
     // Month's word, 41px, and its segment's padding, 2 × 14px.
     expect(switcherLabelWidth(['agenda', 'time_grid'])).toBe(190);
@@ -81,6 +83,7 @@ describe('the widths the plan rests on', () => {
       agenda: 49,
       time_grid: 26,
       month: 41,
+      year: 29,
     });
   });
 

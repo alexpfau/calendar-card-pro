@@ -144,15 +144,6 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
               #comment ""
               #comment ""
-              <button type="button" class="toolbar-button add-event-button" aria-label="Add event" title="Add event">
-                #text "\n    "
-                <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  #text "\n      "
-                  <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
-                  #text "\n    "
-                #text "\n  "
-              #comment ""
-              #comment ""
               <button type="button" class="toolbar-button custom-menu-button" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu">
                 #text "\n      "
                 <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -166,6 +157,20 @@ todos: policy and lock: dom 1, activity 1
                 <div class="custom-menu-list" role="menu" aria-label="Menu">
                   #text "\n        "
                   #comment "?lit$#$"
+                  #comment ""
+                  <button type="button" class="custom-menu-row" role="menuitem">
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <svg class="toolbar-button-icon custom-menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      #text "\n        "
+                      <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
+                      #text "\n      "
+                    #text "\n                "
+                    <span class="custom-menu-label">
+                      #comment "?lit$#$"
+                      #text "Add event"
+                    #text "\n              "
+                  #comment ""
                   #comment ""
                   <button type="button" class="custom-menu-row" role="menuitem">
                     #text "\n                "
@@ -392,6 +397,56 @@ todos: policy and lock: dom 1, activity 1
                     #comment ""
                     #comment ""
                     <rect x="41" y="26" width="5" height="4" rx="1" opacity=".4">
+                    #comment ""
+                    #text "\n    "
+                  #text "\n  "
+                #comment "?lit$#$"
+                #text "\n      "
+              #comment ""
+              #comment ""
+              <button type="button" class="view-switcher-segment icon-only" data-view="year" aria-pressed="false" aria-label="Year" title="Year">
+                #text "\n        "
+                #comment "?lit$#$"
+                <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                  #text "\n    "
+                  <g fill="currentColor">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <rect x="2" y="3" width="9.5" height="7.5" rx="1.5">
+                    #comment ""
+                    #comment ""
+                    <rect x="13.5" y="3" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="25" y="3" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="36.5" y="3" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="2" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="13.5" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="25" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="36.5" y="12.25" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="2" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="13.5" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="25" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
+                    #comment ""
+                    #comment ""
+                    <rect x="36.5" y="21.5" width="9.5" height="7.5" rx="1.5" opacity=".4">
                     #comment ""
                     #text "\n    "
                   #text "\n  "
@@ -2205,6 +2260,7 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #3 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #3 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #4 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -2226,7 +2282,6 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #3 disconnect by Region.release @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
-    "ResizeObserver #2 unobserve button.custom-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 unobserve div.custom-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe div.custom-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #4 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",

@@ -516,6 +516,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'view.option.grid.description': 'Days side by side on an hour axis',
   'view.option.month.label': 'Month',
   'view.option.month.description': 'A whole month, a row per week',
+  // Offered under Layouts in Switcher.
+  'view.option.year.label': 'Year',
   // On a card with to-do lists and a calendar: the To-do view, a sibling of the layouts in the
   // Layouts block and the switcher, never a layout of its own.
   'view.option.todos.label': 'To-do',

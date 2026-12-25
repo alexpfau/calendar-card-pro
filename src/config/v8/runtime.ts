@@ -30,7 +30,7 @@ import { toValidNumber } from '../config';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
 import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
-import { VIEWS } from '../views';
+import { DRAWN_VIEWS, VIEWS } from '../views';
 
 /**
  * The weeks Weeks shows where nobody wrote a count: about a month ahead. A card upgraded from
@@ -167,10 +167,7 @@ export function namedLayouts(config: Raw, views: ReadonlyArray<View>): Types.Swi
           ? agenda
           : view === 'todos'
             ? [view]
-            : // The switcher offers Year on a card that opens in it (`config.ts` › `offeredViews`).
-              view === 'year'
-              ? []
-              : [drawnBy(config, view) ?? []].flat(),
+            : [drawnBy(config, view) ?? []].flat(),
       ),
     ),
   ];
@@ -180,7 +177,7 @@ export function namedLayouts(config: Raw, views: ReadonlyArray<View>): Types.Swi
 function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
   const layouts = new Set<unknown>(namedLayouts(config, readStarts(config, kind).ordered));
   const every =
-    VIEWS.every((view) => layouts.has(view)) && (kind === 'none' || layouts.has('todos'));
+    DRAWN_VIEWS.every((view) => layouts.has(view)) && (kind === 'none' || layouts.has('todos'));
   return every && !(config.view === 'todos' && [...layouts][0] !== 'list')
     ? undefined
     : [...layouts];
@@ -198,12 +195,16 @@ export function openingView(config: Raw): Types.EffectiveView {
 
 /** What Year goes by, as its author wrote it. */
 export interface YearOptions {
+  /** The mode it is drawn in where the card is wide enough for it. */
+  readonly mode: Mode;
   /** Where a year of twelve months begins: `current`, `january` or 1 to 12. */
   readonly startMonth: unknown;
   /** The calendars and profiles Year draws, or undefined for every one. */
   readonly sources: ReadonlyArray<string> | undefined;
   /** The most rows of trips a month draws, 0 for as many as it has. */
   readonly maxRows: number;
+  /** Which of the card's countdown options Year has lines of its own for. */
+  readonly countdowns: Partial<Pick<Types.Config, 'show_countdown' | 'show_countdown_allday'>>;
 }
 
 /** The rows a month of the Planner draws where nobody wrote a number. */
@@ -219,7 +220,18 @@ const YEAR_ROWS = 4;
 export function yearOptions(config: Raw, mode: Mode = placeOf(config, 'year').mode): YearOptions {
   const line = (key: string) => nearest(config, { layout: 'year', mode }, key)?.value;
   const sources = line('sources');
+  const place = { layout: 'year', mode } as const;
+  const own = (['show_countdown', 'show_countdown_allday'] as const).flatMap((key) => {
+    const found = nearest(config, place, key);
+    return found && key in config && found.value === config[key]
+      ? []
+      : found
+        ? [[key, found.value]]
+        : [];
+  });
   return {
+    mode,
+    countdowns: Object.fromEntries(own),
     startMonth: line('start_month'),
     sources: Array.isArray(sources)
       ? (sources as unknown[]).filter((each) => typeof each === 'string')

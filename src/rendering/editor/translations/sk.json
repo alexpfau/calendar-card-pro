@@ -1655,5 +1655,6 @@
   "rules.field.color": "Farba",
   "rules.fold.offer": "Tieto položky ({count}) dávajú udalostiam kalendára {name} štítok alebo farbu podľa ich slov. Zlúčiť do pravidiel z nich urobí jednu položku s pravidlom pre každú: všetky udalosti sa zobrazia ako teraz a nadpis a bodka filtra kalendára {name} potom ukážu jeho vlastný vzhľad.",
   "rules.fold.button": "Zlúčiť do pravidiel",
-  "rules.fold.done": "{name} zlúčený do pravidiel"
+  "rules.fold.done": "{name} zlúčený do pravidiel",
+  "view.option.year.label": "Rok"
 }

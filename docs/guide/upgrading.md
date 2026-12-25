@@ -127,8 +127,8 @@ fewer to-dos at once there. Every taller card, and every card that grows with it
 
 ### List & Day Cards Share One Entry
 
-The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
-Month. List and Day Cards are two ways to draw the Agenda, and a
+The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid,
+Month and Year. List and Day Cards are two ways to draw the Agenda, and a
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date picks between
 them, along with the number of days or weeks and Grid's lanes. A card that turns the view switcher off
 gets no mode button either. To take it away beside a switcher, or to have it without one:
@@ -138,6 +138,27 @@ toolbar:
   show: true
   mode_button: false # or true, where view_switcher is false
 ```
+
+### The View Switcher Offers Year
+
+A card with a [view switcher](/features/header-toolbar#switching-between-layouts) gets one entry more,
+[Year](/features/year-view): twelve months at once, a row each. The card opens in the same layout as
+before, and nothing of a year loads until someone presses the entry. With four entries the switcher
+needs more room, so on a narrower card its words turn into pictograms, and those into one button,
+a little earlier than before.
+
+A card that already names its layouts in `view_switcher_layouts` stays as it was. To leave Year out
+of another card, uncheck **Year** under **View Switcher offers** on the editor's Card & Header page,
+or name the other layouts, and `todos` too on a card with to-do lists:
+
+```yaml
+toolbar:
+  show: true
+  view_switcher_layouts: [list, column, grid, month]
+```
+
+The [full-size card](/features/header-toolbar#opening-the-card-full-size) offers Year as well, and has a list of its own under
+`overlay → toolbar`.
 
 ### Low Day Cards Turn Into a List
 
