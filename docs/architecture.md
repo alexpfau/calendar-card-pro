@@ -228,6 +228,9 @@ src/
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── year/                         # `year.js`: only a card that shows Year loads it
 │   ├── index.ts                  # What the file gives the card, and its stamp
+│   ├── dates.ts                  # Dates: a year as one column, and the reader's place in it
+│   ├── dates-rows.ts             # Which rows it has, under which month
+│   ├── dates-styles.ts           # Its part of Year's stylesheet
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
 │   ├── faces.ts                  # Whose an event is: a face on every one
 │   ├── heading.ts                # A year's name in the toolbar

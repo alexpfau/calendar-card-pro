@@ -21,7 +21,8 @@ toolbar:
   weekends are shaded.
 - **The year begins with this month** and runs for twelve. The heading names it, "Dec 2026 – Nov
   2027", ‹ and › turn a whole year, and the home button comes back.
-- **It needs a wide card.** From about 600 px a year has room for its 31 days, more with larger text.
+- **It needs a wide card.** From about 600 px a year has room for its 31 days. A narrower card, such as
+  one on a phone, shows the same year as [a list of dates](#a-year-as-a-list-of-dates).
 - **Every calendar's events are loaded for the whole year** when the card first shows one, and for
   another year when you turn to it.
 
@@ -67,6 +68,44 @@ Trips that share a day stand in rows, and the month grows with them. `max_rows` 
 
 What finds no row is counted over its days, "+3 more". On a card with a set height a month drops to two
 rows before the year scrolls.
+
+## 📃 A Year as a List of Dates
+
+A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
+longer, from today on, under the name of its month. The twelve rows are called Planner and this list
+Dates; they are two modes of one year, and a wide card can show either:
+
+```yaml
+view: year
+year:
+  mode: dates
+```
+
+| Option         | Type   | Default   | Description                                                                                               |
+| -------------- | ------ | --------- | --------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `dates`: the list at every width |
+| `year → modes` | list   | both      | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered    |
+
+- **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
+  Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
+- **An event that runs into another month is named there too,** first in the month: "since Wed, Dec
+  23, until Wed, Jan 6".
+- **What is over is folded away** behind "Earlier" at the top, with the number of events. Another year
+  than this one is listed whole.
+- **A press on an event opens its details.** The calendar button at the end of a row opens
+  [its day](/features/actions#opening-a-day).
+- **Going from one mode to the other,** or turning a tablet, keeps the year and the day you were
+  reading.
+
+With [`show_countdown`](/features/event-content#countdown-display) on, a row counts down to its event; all-day events
+need `show_countdown_allday` as well. Both can be set for Year alone, under `year`.
+
+::: details How Tall the List Is
+A year of events is many screens long, so the list scrolls inside the card, with the month's name at the
+top. Where nothing sets the card's height, the card takes up to 760 px, or 632 px without a toolbar, and
+never more than the screen. A year with less in it makes a shorter card. `card_height` and
+`card_max_height` set another height.
+:::
 
 ## 🗓️ Where the Year Begins
 

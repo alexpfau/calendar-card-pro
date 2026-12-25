@@ -112,6 +112,11 @@ export interface OpenedDayHost {
   inFullSize(): boolean;
   /** Whether the page Month is on is the day's own month (`month-controller.ts`). */
   monthHolds(day: Date): boolean;
+  /** Has Year show the year that holds a day, with the day in view. */
+  yearToDay(day: Date): void;
+  /** Tells Year what of it a day opens from, and asks what takes focus on the way back. */
+  yearOpensDay(from: HTMLElement): void;
+  yearControlFor(day: Date): HTMLElement | undefined;
   /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
   measureArea(): void;
   measuredWidthPx(): number | null;
@@ -185,8 +190,8 @@ export class OpenedDayController {
   private _held: number | null = null;
 
   /**
-   * Where the view behind stood as the day opened: its page, its day, how far it was scrolled and
-   * where on the screen the card began.
+   * Where the view behind stood as the day opened: its page, its day, how far it was scrolled,
+   * where on the screen the card began, and whether it was pressed there rather than searched for.
    */
   private _behind: {
     readonly page: string | null;
@@ -194,6 +199,7 @@ export class OpenedDayController {
     readonly top: number;
     readonly left: number;
     readonly at: number;
+    readonly pressed: boolean;
   } | null = null;
 
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
@@ -318,7 +324,7 @@ export class OpenedDayController {
     if (panel || !this.hasRoomForDay) {
       this._host.openDayPanel(Dates.startOfDay(day), anchor, false, true);
     } else {
-      this.openDay(day, keyboard);
+      this.openDay(day, keyboard, anchor);
     }
   }
 
@@ -327,20 +333,21 @@ export class OpenedDayController {
    *
    * @param day - Any moment of the day
    * @param keyboard - Whether a key opened it
+   * @param from - What was pressed in the view, or undefined where it opens from elsewhere
    */
-  openDay(day: Date, keyboard = false): void {
+  openDay(day: Date, keyboard = false, from?: HTMLElement): void {
     if (this._host.isBeingEdited()) return;
     if (this.dayIsOpen) {
       this.showDay(day);
       return;
     }
-    this._open(day, keyboard);
+    this._open(day, keyboard, from);
     // Before the first of what follows waits for anything: on the press itself.
     void dayHistory.opened(this.inHistory);
   }
 
   /** Opens a day, on a press or as the browser comes back to its entry. */
-  private _open(day: Date, keyboard: boolean): void {
+  private _open(day: Date, keyboard: boolean, from?: HTMLElement): void {
     const key = FormatUtils.getLocalDateKey(day);
     const card = this._card;
     const set = this._host.holdsSectionsSlot() || 'height' in this._host.cardSize();
@@ -351,7 +358,9 @@ export class OpenedDayController {
       top: this._area?.scrollTop ?? 0,
       left: this._area?.scrollLeft ?? 0,
       at: card?.getBoundingClientRect().top ?? 0,
+      pressed: from !== undefined,
     };
+    if (from && this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
     this._asked = this._drawn = key;
@@ -463,6 +472,13 @@ export class OpenedDayController {
    */
   carryDay(day: Date): void {
     const key = FormatUtils.getLocalDateKey(day);
+    if (this._host.layoutView() === 'year') {
+      // A year turns by itself, and the page the other views are on is the one it was before the day.
+      const { page = null } = this._behind ?? {};
+      this._pages.goToPage(page === null ? null : Paging.pageStart(page));
+      if (this._behind?.day !== key || !this._behind.pressed) this._host.yearToDay(day);
+      return;
+    }
     const elsewhere =
       this._host.layoutView() === 'month' &&
       this._behind?.day !== key &&
@@ -1085,7 +1101,10 @@ export class OpenedDayController {
     const behind = this._behind;
     this._behind = null;
     const returned = behind?.page === this._pages.pageRequested;
-    if (area && behind && returned) {
+    const inYear = this._host.layoutView() === 'year';
+    // A year goes back by itself: where it was, or to a day its list never had pressed.
+    const stood = !inYear || behind?.pressed === true;
+    if (area && behind && returned && stood) {
       // As in `_placeHours`: what is pinned only once measured would take the place along with it.
       area.style.setProperty('overflow-anchor', 'none');
       area.scrollTop = behind.top;
@@ -1096,11 +1115,12 @@ export class OpenedDayController {
     }
     // The list beside a month's weeks goes to its place first, which the date is looked for in.
     this._month.syncMonthDays();
-    const target = this._dateOn(Paging.pageStart(focus.day));
+    const day = Paging.pageStart(focus.day);
+    const target = (inYear && this._host.yearControlFor(day)) || this._dateOn(day);
     // The day it was opened on stands where it stood; one turned to since may be out of sight. A
     // header that stays at the area's top reads as out of sight until it is measured again, so its
     // place is never asked of it.
-    const stands = returned && behind?.day === focus.day;
+    const stands = returned && !inYear && behind?.day === focus.day;
     if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);

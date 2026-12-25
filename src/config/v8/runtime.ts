@@ -198,12 +198,16 @@ export function openingView(config: Raw): Types.EffectiveView {
 
 /** What Year goes by, as its author wrote it. */
 export interface YearOptions {
+  /** The mode it is drawn in where the card is wide enough for it. */
+  readonly mode: Mode;
   /** Where a year of twelve months begins: `current`, `january` or 1 to 12. */
   readonly startMonth: unknown;
   /** The calendars and profiles Year draws, or undefined for every one. */
   readonly sources: ReadonlyArray<string> | undefined;
   /** The most rows of trips a month draws, 0 for as many as it has. */
   readonly maxRows: number;
+  /** Which of the card's countdown options Year has lines of its own for. */
+  readonly countdowns: Partial<Pick<Types.Config, 'show_countdown' | 'show_countdown_allday'>>;
 }
 
 /** The rows a month of the Planner draws where nobody wrote a number. */
@@ -219,7 +223,18 @@ const YEAR_ROWS = 4;
 export function yearOptions(config: Raw, mode: Mode = placeOf(config, 'year').mode): YearOptions {
   const line = (key: string) => nearest(config, { layout: 'year', mode }, key)?.value;
   const sources = line('sources');
+  const place = { layout: 'year', mode } as const;
+  const own = (['show_countdown', 'show_countdown_allday'] as const).flatMap((key) => {
+    const found = nearest(config, place, key);
+    return found && key in config && found.value === config[key]
+      ? []
+      : found
+        ? [[key, found.value]]
+        : [];
+  });
   return {
+    mode,
+    countdowns: Object.fromEntries(own),
     startMonth: line('start_month'),
     sources: Array.isArray(sources)
       ? (sources as unknown[]).filter((each) => typeof each === 'string')
