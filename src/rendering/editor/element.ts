@@ -4841,7 +4841,13 @@ export class CalendarCardProEditor extends LitElement {
       switchRow: isSwitch,
       describedBy: helper ? helpId : undefined,
       facts: ShownView.spokenFacts(facts, quiet),
-      line: ShownView.fieldLine({ notes: [], calendars, modes, actions: [] }),
+      // Folded, only what a mode of the layout has for itself, which the value beside it leaves out.
+      line: ShownView.fieldLine({
+        notes: [],
+        calendars: open ? calendars : undefined,
+        modes,
+        actions: [],
+      }),
     };
   }
 
@@ -5069,7 +5075,7 @@ export class CalendarCardProEditor extends LitElement {
                   ? { ...head, control: draw(field, { ...show, line: nothing }) }
                   : head,
               )}
-              ${show.open ? draw(field, show) : show.switchRow ? show.line : nothing}
+              ${show.open ? draw(field, show) : show.line}
               ${
                 head.help
                   ? ShownView.settingHelp(head.help.id, fieldHelper(field, ctx)!, head.help.open)
