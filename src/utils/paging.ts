@@ -736,7 +736,7 @@ export type MonthHeadingText = ReadonlyArray<MonthHeadingPart>;
  * the month's name from the rest: "November" and " 2026", or in the short form "Nov" and " 2026".
  *
  * The short form is the card's own name for the month (`shortMonths`) in the place the language gives
- * it beside its year. A language whose short form counts the month instead ("12/2026") is asked for
+ * it beside its year, without a word that joins the two ("Dezembro de 2026", "Dez 2026"). A language whose short form counts the month instead ("12/2026") is asked for
  * its full one, and one that only ever counts it ("2026年12月") keeps what it writes.
  *
  * Always the month of the first day, never two: the week of Nov 30 – Dec 6 reads "November
@@ -794,6 +794,13 @@ export function monthHeadingParts(
   if (month !== written && text.slice(before, before + written.length) === written) {
     text = text.slice(0, before) + month + text.slice(before + written.length);
     parts = parts.map((part, i) => (i === at ? { ...part, value: month } : part));
+  }
+  // The word that joins a month to the year after it goes too: "Dez de 2026" is "Dez 2026".
+  const joint = parts[at + 1];
+  if (named && parts[at + 2]?.type === 'year' && /\p{L}/u.test(joint.value)) {
+    const start = before + month.length;
+    text = `${text.slice(0, start)} ${text.slice(start + joint.value.length)}`;
+    parts = parts.map((part, i) => (i === at + 1 ? { ...part, value: ' ' } : part));
   }
   if (parts[0]?.type === 'month') {
     const locale = format.resolvedOptions().locale;

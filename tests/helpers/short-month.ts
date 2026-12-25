@@ -1,7 +1,8 @@
 /**
  * The month heading as the card is to write it, built from `Intl` and the language files alone
  * rather than from the card's own formatter: in full as `Intl` has it, and short with the card's
- * own name for the month, no dot after it, where `Intl` puts the month beside the year.
+ * own name for the month, no dot after it, where `Intl` puts the month beside the year, and no word
+ * joining the two.
  */
 import { readFileSync } from 'node:fs';
 
@@ -27,6 +28,9 @@ export function headingOracle(
       before: cut(parts.slice(0, at)),
       month: parts[at].value,
       after: cut(parts.slice(at + 1)),
+      // A word between the month and the year after it, as Portuguese "de".
+      joined: parts[at + 2]?.type === 'year' && /\p{L}/u.test(parts[at + 1].value),
+      year: cut(parts.slice(at + 2)),
       locale: format.resolvedOptions().locale,
     };
   };
@@ -39,6 +43,7 @@ export function headingOracle(
     const own = (JSON.parse(file) as { months: string[] }).months[date.getMonth()];
     const name = own.indexOf('.') === own.length - 1 ? own.slice(0, -1) : own;
     const small = heading.month === heading.month.toLocaleLowerCase(heading.locale);
+    if (heading.joined) heading = { ...heading, after: ` ${heading.year}` };
     heading = { ...heading, month: small ? name.toLocaleLowerCase(heading.locale) : name };
   }
   const { before, month, after, locale } = heading;

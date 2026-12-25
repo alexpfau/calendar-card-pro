@@ -519,7 +519,7 @@ describe('the month heading under formatjs 7', () => {
 
   it('keeps the rest of the heading as formatjs 7 writes it', () => {
     expect(Paging.monthHeading(NOVEMBER, 'ru')).toBe('Ноябрь 2026\u202fг.');
-    expect(Paging.monthHeading(NOVEMBER, 'ca', 'short')).toBe('Nov del 2026');
+    expect(Paging.monthHeading(NOVEMBER, 'ca', 'short')).toBe('Nov 2026');
     expect(Paging.monthHeading(NOVEMBER, 'lt')).toBe('2026 m. lapkritis');
   });
 });

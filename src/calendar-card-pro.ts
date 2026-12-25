@@ -173,6 +173,12 @@ import * as ZoneLoader from './utils/zone-loader';
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
 
+/**
+ * What the heading row's spacing gives up beside the mode button's pictogram: the row's gap, half
+ * the one before the arrows, and 4px on either side of the month's caret (`styles/mode-menu.ts`).
+ */
+const HEADING_TIGHT = 20;
+
 //-----------------------------------------------------------------------------
 // GLOBAL TYPE DECLARATIONS
 //-----------------------------------------------------------------------------
@@ -1632,7 +1638,12 @@ class CalendarCardPro extends LitElement {
    * The toolbar width from which the month heading fits in full beside the arrows, and what that
    * width depends on. See `_syncMonthFit`.
    */
-  private _monthFit: { signature: string; fullFromPx: number; fits?: number[] } | null = null;
+  private _monthFit: {
+    signature: string;
+    fullFromPx: number;
+    fits?: number[];
+    spares?: number[];
+  } | null = null;
 
   /**
    * Fingerprint of the configuration last set, which keys this device's remembered view.
@@ -11195,6 +11206,7 @@ class CalendarCardPro extends LitElement {
       short: form !== 'long',
       ...(step && {
         wraps: !chipsShown && step.wraps,
+        tight: !chipsShown && step.mode === 'icon',
         shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
       }),
       range,
@@ -11291,7 +11303,14 @@ class CalendarCardPro extends LitElement {
     ) {
       return { ...HeadingFit.HEADING_STEPS[0], wraps: false };
     }
-    return HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fit.fits);
+    const spare = this._day.dayIsOpen
+      ? 0
+      : fit.spares?.[
+          Zone.month(
+            this._headerMonth(this._pages.pageRange(this._pages.pageRequested, new Date())),
+          )
+        ];
+    return HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fit.fits, spare);
   }
 
   /**
@@ -11381,12 +11400,23 @@ class CalendarCardPro extends LitElement {
             months: { long, short, bare },
             modes: { full: word, brief, icon },
             rest: headingWidth - room + navigationRoom + between - 0.5,
+            tight: navigation ? HEADING_TIGHT : 0,
           });
+    // How much narrower than the widest each month is, short, so its year goes only where it must.
+    const shorts = [...(row.querySelectorAll('.toolbar-month-probe')[1]?.children ?? [])].map(
+      widthOf,
+    );
+    const widest = Math.max(...shorts);
+    const spares = shorts.map((width) => widest - width);
 
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
     const was = JSON.stringify(this._headingStep());
-    this._monthFit = { signature: this._monthFitSignature(), fullFromPx, ...(fits && { fits }) };
+    this._monthFit = {
+      signature: this._monthFitSignature(),
+      fullFromPx,
+      ...(fits && { fits, spares }),
+    };
     if (this._monthFormShort() !== wasShort || JSON.stringify(this._headingStep()) !== was) {
       Logger.debug(
         `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(headingWidth)}px`,
