@@ -633,9 +633,9 @@ describe('where a full-size value comes from', () => {
     // The card's title reaches the full-size card; its compact limit is left out.
     expect(fullSizeSource(card, ['title'])).toBe('card');
     expect(fullSizeSource(card, ['compact_events_to_show'])).toBe('default');
-    // Adding an event from a day is assumed where the card says nothing, or leaves a day's tap to
-    // its own; a day action of its own reaches the full-size card. So with an event's.
-    expect(fullSizeSource(card, ['day_tap_action'])).toBe('default');
+    // A day's tap is the card's where the card says nothing, both opening the day. One the card
+    // turns off stays on at full size; an action of the card's own reaches it. So with an event's.
+    expect(fullSizeSource(card, ['day_tap_action'])).toBe('card');
     expect(
       fullSizeSource({ ...card, day_tap_action: { action: 'none' } }, ['day_tap_action']),
     ).toBe('default');

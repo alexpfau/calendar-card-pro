@@ -50,6 +50,23 @@ describe('a press on a day', () => {
     expect(card.focusedDay()).toBe('Thursday, March 19, 2026');
   });
 
+  it.each(['list', 'column', 'grid', 'month'])(
+    'opens it from %s on a card that writes nothing of a day’s tap',
+    async (view) => {
+      const card = await cardWithDays({ view });
+      await card.pressDate(19);
+      expect(card.day()).toBe('2026-03-19');
+    },
+  );
+
+  it('stays the card’s where its own tap runs something, or a day’s is turned off', async () => {
+    const tap = { action: 'navigate', navigation_path: '/there' };
+    const tapped = await cardWithDays({ view: 'list', tap_action: tap });
+    expect(() => tapped.date(19)).toThrow('no control');
+    const off = await cardWithDays({ view: 'list', day_tap_action: { action: 'none' } });
+    expect(() => off.date(19)).toThrow('no control');
+  });
+
   it('loads nothing for a day of the page it is on', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     const before = card.loads();

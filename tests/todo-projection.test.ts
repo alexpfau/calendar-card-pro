@@ -244,6 +244,9 @@ async function mount(
     type: 'custom:calendar-card-pro',
     entities: [ANNA, BEN],
     todo_lists: LISTS,
+    // Days that open nothing: a wide month's then open the Day Panel by a key, and focus moves on
+    // to the next to-do rather than the date's own button.
+    day_tap_action: { action: 'none' },
     ...config,
   });
   const hass = fakeHass();

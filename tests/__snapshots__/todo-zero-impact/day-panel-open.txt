@@ -614,7 +614,7 @@ todos: policy and lock: dom 1, activity 1
         <div class="content-container">
           #comment "?lit$#$"
           #text "\n    "
-          <div class="month-container" role="grid" lang="en" aria-label="June 2026" style="--calendar-card-month-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent); --calendar-card-font-size-event: 12px; --calendar-card-font-size-time: 10px; --calendar-card-event-inline-room: 1.5px; --calendar-card-grid-text-inline-room: max(1.5px, 1.25px, 1.5px, 1.5px);">
+          <div class="month-container" role="grid" data-opens="" lang="en" aria-label="June 2026" style="--calendar-card-month-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent); --calendar-card-font-size-event: 12px; --calendar-card-font-size-time: 10px; --calendar-card-event-inline-room: 1.5px; --calendar-card-grid-text-inline-room: max(1.5px, 1.25px, 1.5px, 1.5px);">
             #text "\n      "
             #comment "?lit$#$"
             <div class="month-weekdays" role="row">
@@ -681,7 +681,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 1, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 1, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-01" style="grid-column: 1;">
                 #text "\n      "
@@ -701,7 +701,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 2, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 2, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-02" style="grid-column: 2;">
                 #text "\n      "
@@ -716,7 +716,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 3, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 3, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-03" style="grid-column: 3;">
                 #text "\n      "
@@ -731,7 +731,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 4, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 4, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-04" style="grid-column: 4;">
                 #text "\n      "
@@ -746,7 +746,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 5, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 5, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-05" style="grid-column: 5;">
                 #text "\n      "
@@ -761,7 +761,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 6, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 6, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-06" style="grid-column: 6;">
                 #text "\n      "
@@ -776,7 +776,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 7, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 7, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-07" style="grid-column: 7;">
                 #text "\n      "
@@ -819,7 +819,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 8, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 8, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-08" style="grid-column: 1;">
                 #text "\n      "
@@ -834,7 +834,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 9, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 9, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-09" style="grid-column: 2;">
                 #text "\n      "
@@ -849,7 +849,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 10, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 10, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-10" style="grid-column: 3;">
                 #text "\n      "
@@ -864,7 +864,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 11, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 11, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-11" style="grid-column: 4;">
                 #text "\n      "
@@ -879,7 +879,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 12, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 12, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-12" style="grid-column: 5;">
                 #text "\n      "
@@ -894,7 +894,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 13, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 13, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-13" style="grid-column: 6;">
                 #text "\n      "
@@ -909,7 +909,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 14, 2026, No events">
+              <div role="gridcell" class=" month-day past-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 14, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-14" style="grid-column: 7;">
                 #text "\n      "
@@ -952,7 +952,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 15, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 15, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-15" style="grid-column: 1;">
                 #text "\n      "
@@ -967,7 +967,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, No events">
+              <div role="gridcell" class=" month-day past-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 16, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-16" style="grid-column: 2;">
                 #text "\n      "
@@ -982,7 +982,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day today " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 17, 2026, 3 events" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
+              <div role="gridcell" class=" month-day today " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 17, 2026, 3 events" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-17" style="grid-column: 3;">
                 #text "\n      "
@@ -997,7 +997,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day tomorrow " style="grid-column: 4;" tabindex="0" aria-label="Thursday, June 18, 2026, 5 events" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
+              <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4;" tabindex="0" aria-label="Thursday, June 18, 2026, 5 events" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-18" style="grid-column: 4;">
                 #text "\n      "
@@ -1012,7 +1012,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-owns="month-item-2026-06-19-0">
+              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-owns="month-item-2026-06-19-0">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-19" style="grid-column: 5;">
                 #text "\n      "
@@ -1027,7 +1027,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-20" style="grid-column: 6;">
                 #text "\n      "
@@ -1042,7 +1042,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-21" style="grid-column: 7;">
                 #text "\n      "
@@ -1263,7 +1263,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 22, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 22, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-22" style="grid-column: 1;">
                 #text "\n      "
@@ -1278,7 +1278,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-23" style="grid-column: 2;">
                 #text "\n      "
@@ -1293,7 +1293,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-owns="month-item-2026-06-24-0">
+              <div role="gridcell" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-owns="month-item-2026-06-24-0">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-24" style="grid-column: 3;">
                 #text "\n      "
@@ -1308,7 +1308,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 25, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 25, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-25" style="grid-column: 4;">
                 #text "\n      "
@@ -1323,7 +1323,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 26, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 26, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-26" style="grid-column: 5;">
                 #text "\n      "
@@ -1338,7 +1338,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 27, 2026, No events">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 27, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-27" style="grid-column: 6;">
                 #text "\n      "
@@ -1353,7 +1353,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 28, 2026, No events">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 28, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-28" style="grid-column: 7;">
                 #text "\n      "
@@ -1422,7 +1422,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 29, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 1;" tabindex="-1" aria-label="Monday, June 29, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-29" style="grid-column: 1;">
                 #text "\n      "
@@ -1437,7 +1437,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 30, 2026, No events">
+              <div role="gridcell" class=" month-day " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, June 30, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-30" style="grid-column: 2;">
                 #text "\n      "
@@ -1452,7 +1452,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 1, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 1, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-01" style="grid-column: 3;">
                 #text "\n      "
@@ -1472,7 +1472,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 2, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 2, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-02" style="grid-column: 4;">
                 #text "\n      "
@@ -1487,7 +1487,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 3, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 3, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-03" style="grid-column: 5;">
                 #text "\n      "
@@ -1502,7 +1502,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 4, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 4, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-04" style="grid-column: 6;">
                 #text "\n      "
@@ -1517,7 +1517,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 5, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 5, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-05" style="grid-column: 7;">
                 #text "\n      "
@@ -1560,7 +1560,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 1;" tabindex="-1" aria-label="Monday, July 6, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 1;" tabindex="-1" aria-label="Monday, July 6, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-06" style="grid-column: 1;">
                 #text "\n      "
@@ -1575,7 +1575,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, July 7, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 2;" tabindex="-1" aria-label="Tuesday, July 7, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-07" style="grid-column: 2;">
                 #text "\n      "
@@ -1590,7 +1590,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 8, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, July 8, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-08" style="grid-column: 3;">
                 #text "\n      "
@@ -1605,7 +1605,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 9, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, July 9, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-09" style="grid-column: 4;">
                 #text "\n      "
@@ -1620,7 +1620,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 10, 2026, No events">
+              <div role="gridcell" class=" month-day other-month " style="grid-column: 5;" tabindex="-1" aria-label="Friday, July 10, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-10" style="grid-column: 5;">
                 #text "\n      "
@@ -1635,7 +1635,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 11, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, July 11, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-11" style="grid-column: 6;">
                 #text "\n      "
@@ -1650,7 +1650,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" aria-haspopup="dialog" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 12, 2026, No events">
+              <div role="gridcell" class=" month-day other-month weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, July 12, 2026, No events">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-07-12" style="grid-column: 7;">
                 #text "\n      "
@@ -2747,33 +2747,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="2" id="calendar-card-day-2026-06-17">
+              <td style="position: relative;" class="date-column " rowspan="2">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Wed"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Wednesday, June 17, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "17"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-17">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Wed"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "17"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -2962,33 +2967,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="5" id="calendar-card-day-2026-06-18">
+              <td style="position: relative;" class="date-column " rowspan="5">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Thu"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Thursday, June 18, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "18"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-18">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Thu"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "18"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -3404,33 +3414,38 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n            "
-              <td style="position: relative;" class="date-column " rowspan="1" id="calendar-card-day-2026-06-19">
+              <td style="position: relative;" class="date-column " rowspan="1">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "\n    "
-                <div class="weekday">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "Fri"
+                <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Friday, June 19, 2026">
                   #text "\n    "
-                #text "\n    "
-                <div class="day">
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  #text "19"
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n          "
-                <div class="month">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  #text "Jun"
-                  #text "\n          "
-                #text "\n        "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n  "
+                  <div class="day-add-date" id="calendar-card-day-2026-06-19">
+                    #comment "?lit$#$"
+                    #text "\n    "
+                    <div class="weekday">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "Fri"
+                      #text "\n    "
+                    #text "\n    "
+                    <div class="day">
+                      #text "\n      "
+                      #comment "?lit$#$"
+                      #text "19"
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n          "
+                    <div class="month">
+                      #text "\n            "
+                      #comment "?lit$#$"
+                      #text "Jun"
+                      #text "\n          "
+                    #text "\n        "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #text "\n  "
+                  #text "\n  "
                 #text "\n              "
                 #comment "?lit$#$"
                 #text "\n            "
@@ -3759,8 +3774,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 29,
-    "locale": 69,
-    "locale.first_weekday": 52,
+    "locale": 67,
+    "locale.first_weekday": 50,
     "locale.language": 1,
     "locale.time_format": 14,
     "locale.time_zone": 2,

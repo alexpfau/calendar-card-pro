@@ -768,7 +768,11 @@ describe('focus once the details of a moved to-do close', () => {
   });
 
   it('never gives focus to an inert copy drawn to be measured, as the Day List’s', async () => {
-    const opened = await details('w1', { within: '.content-container', config: { view: 'list' } });
+    const opened = await details('w1', {
+      within: '.content-container',
+      // Days that are no buttons: a day's own button is where focus goes before the next to-do.
+      config: { view: 'list', day_tap_action: { action: 'none' } },
+    });
     const { card, element, draw } = opened;
     const cell = card
       .shadowRoot!.querySelector(

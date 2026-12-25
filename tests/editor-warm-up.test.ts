@@ -228,6 +228,9 @@ const NONE = { action: 'none' };
 /** What the event tap's form shows where the configuration leaves it unset: its default. */
 const DETAILS = { action: 'details' };
 
+/** What the day tap's form shows there: its default. */
+const OPEN_DAY = { action: 'open-day' };
+
 /** Calendars and toolbar buttons of every kind the editor draws a form for, and actions. */
 const KINDS = {
   config_version: Config.CURRENT_CONFIG_VERSION,
@@ -434,13 +437,14 @@ describe('the warm-up form', () => {
     expect(warmed(editor)).toEqual(
       expect.arrayContaining(['ha-selector-entity', 'ha-selector-icon', 'ha-selector-object']),
     );
-    // An event's action, the card's and a button's, and the default the rest show, each once.
+    // An event's action, the card's and a button's, and the defaults the rest show, each once.
     expect(warmValues(editor)).toEqual(
       [
         ['ha-selector-ui_action', NAVIGATE],
         ['ha-selector-ui_action', PERFORM],
         ['ha-selector-ui_action', HOME],
         ['ha-selector-ui_action', NONE],
+        ['ha-selector-ui_action', OPEN_DAY],
       ].sort(byJson),
     );
     // Home Assistant's Visibility editor is not defined, so the calendars' conditions are held by
@@ -480,6 +484,7 @@ describe('the warm-up form', () => {
         [
           ['ha-selector-ui_action', HOME],
           ['ha-selector-ui_action', NONE],
+          ['ha-selector-ui_action', OPEN_DAY],
           ['ha-selector-ui_action', DETAILS],
         ].sort(byJson),
       );
@@ -533,7 +538,7 @@ describe('the warm-up form', () => {
     expect(warm.getAttribute('aria-hidden')).toBe('true');
     expect(form.parentElement).toBe(warm);
     // It holds the values its nodes name and nothing else (`warmValues`).
-    expect(warmValues(editor)).toHaveLength(4);
+    expect(warmValues(editor)).toHaveLength(5);
 
     // The live feed, with the card's own action names, as the forms with an action have it.
     expect(form.getAttribute('data-hass')).toBe('live');
@@ -697,6 +702,7 @@ describe('once Home Assistant draws what it holds', () => {
     expect(warmValues(editor)).toEqual(
       [
         ['ha-selector-ui_action', NONE],
+        ['ha-selector-ui_action', OPEN_DAY],
         ['ha-selector-ui_action', DETAILS],
       ].sort(byJson),
     );
@@ -721,6 +727,7 @@ describe('once Home Assistant draws what it holds', () => {
       [
         ['ha-selector-ui_action', NAVIGATE],
         ['ha-selector-ui_action', NONE],
+        ['ha-selector-ui_action', OPEN_DAY],
       ].sort(byJson),
     );
     // Its action editor draws a navigation form below it, as Home Assistant's does.
@@ -744,6 +751,7 @@ describe('once Home Assistant draws what it holds', () => {
       [
         ['ha-selector-ui_action', assist],
         ['ha-selector-ui_action', NONE],
+        ['ha-selector-ui_action', OPEN_DAY],
         ['ha-selector-ui_action', DETAILS],
       ].sort(byJson),
     );
@@ -786,6 +794,7 @@ describe('once Home Assistant draws what it holds', () => {
       [
         ['ha-selector-ui_action', moreInfo],
         ['ha-selector-ui_action', NONE],
+        ['ha-selector-ui_action', OPEN_DAY],
         ['ha-selector-ui_action', DETAILS],
       ].sort(byJson),
     );
@@ -800,7 +809,7 @@ describe('once Home Assistant draws what it holds', () => {
     // Every element it draws is defined by now: it holds only the values and the conditions this
     // editor has not drawn before, and is drawn away at once.
     expect(warmForm(editor)!.schema.filter((node) => !holdsValue(node))).toEqual([]);
-    expect(warmValues(editor)).toHaveLength(4);
+    expect(warmValues(editor)).toHaveLength(5);
     expect(warmConditions(editor)).not.toBeNull();
     expect(warmConditions(editor)!.conditions).toHaveLength(1);
     await gone(editor);
@@ -904,6 +913,7 @@ describe('once Home Assistant draws what it holds', () => {
       [
         ['ha-selector-ui_action', action],
         ['ha-selector-ui_action', NONE],
+        ['ha-selector-ui_action', OPEN_DAY],
         ['ha-selector-ui_action', DETAILS],
       ].sort(byJson),
     );
@@ -944,6 +954,7 @@ describe('once Home Assistant draws what it holds', () => {
       [
         ['ha-selector-ui_action', action],
         ['ha-selector-ui_action', NONE],
+        ['ha-selector-ui_action', OPEN_DAY],
         ['ha-selector-ui_action', DETAILS],
       ].sort(byJson),
     );
