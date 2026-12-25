@@ -5,11 +5,11 @@
  *
  * Only a height a host sets can be too low: a Sections slot, full size, or a panel view for a card
  * with a height of its own. A card that grows with its days, or whose author gave it a height
- * elsewhere, keeps Day Cards at any. Below the line they show fewer events than List does, which
- * stands in for them.
+ * elsewhere, keeps Day Cards at any. Below the line they say less than List does, which stands in
+ * for them. Three days or more side by side say more, and have a lower one.
  *
  * It is judged by the room as `FormRoom` reads it, the same whichever of the two is drawn, and never
- * by the width: when the days are too narrow is `resolveColumnFit`'s to say, and what docks beside
+ * by the width, which only picks the line: when the days are too narrow is `resolveColumnFit`'s to say, and what docks beside
  * them goes by that alone.
  */
 
@@ -18,7 +18,7 @@ import { FormRoom } from './form-room';
 import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { DAY_CARDS_ROOM_LINE, roomHeight } from '../utils/events-room';
+import { DAY_CARDS_ROOM_LINE, DAY_CARDS_WIDE_ROOM_LINE, roomHeight } from '../utils/events-room';
 
 /** What carries an event in Day Cards and in List (`tapTargetOn`). */
 const EVENT = '.event-interactive';
@@ -28,6 +28,8 @@ export interface DayCardsFitHost {
   config(): Types.Config;
   /** The width the layout is fitted to. */
   measuredWidthPx(): number | null;
+  /** How many days stand side by side, or would by the width. */
+  dayCardsAcross(): number;
   /** Whether Day Cards can be drawn or offered here, on screen or in the menu. */
   dayCardsReachable(): boolean;
   effectiveView(): Types.EffectiveView;
@@ -85,6 +87,8 @@ export class DayCardsFit {
     // Grid and Month have chrome of their own: the answer waits for one of Agenda's modes, and is
     // given before the browser paints it.
     if (view !== 'column' && view !== 'list') return;
+    // Nor before the card is measured, as how many days stand side by side picks the line.
+    if (host.measuredWidthPx() === null) return;
     const area = host.renderRoot().querySelector<HTMLElement>('.content-container');
     const card = area?.closest<HTMLElement>('ha-card');
     if (!area || !card) return;
@@ -104,7 +108,7 @@ export class DayCardsFit {
         { held, drawn: view === 'column' },
         [config, host.measuredWidthPx(), host.isExpanded()],
         undefined,
-        DAY_CARDS_ROOM_LINE,
+        host.dayCardsAcross() > 2 ? DAY_CARDS_WIDE_ROOM_LINE : DAY_CARDS_ROOM_LINE,
       ),
     );
   }

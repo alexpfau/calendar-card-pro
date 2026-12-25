@@ -2004,6 +2004,11 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
       listColumnsChoice: () => this._modes.columnsPicked,
+      dayCardsAcross: () =>
+        this._effectiveView === 'column'
+          ? this._columnCount
+          : ViewConfig.resolveColumnFitIfPicked('column', this._widthConfig, this._measuredWidthPx)
+              .columns,
       dayCardsReachable: () => this.requestedView === 'column' || this._modes.offersView('column'),
       listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
@@ -6262,6 +6267,8 @@ class CalendarCardPro extends LitElement {
     }
 
     if (next.view === this._effectiveView && next.columns === this._columnCount) {
+      // The width picks Day Cards' line, and a list drawn as before would not ask again.
+      this._dayCards.judge();
       const lanesNow = this._lanes.listLaneMode;
       if (
         this._shownColumnCount !== shownBefore ||

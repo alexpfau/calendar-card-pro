@@ -69,6 +69,12 @@ export const DAY_CARDS_ROOM_LINE: RoomLine = {
   stay: UI.DAY_CARDS_ROOM_STAY,
 };
 
+/** The same with three days or more across. */
+export const DAY_CARDS_WIDE_ROOM_LINE: RoomLine = {
+  enter: UI.DAY_CARDS_WIDE_ROOM_ENTER,
+  stay: UI.DAY_CARDS_WIDE_ROOM_STAY,
+};
+
 /** The least a form asked to scroll in any height still needs: two rows of what it lists. */
 export const SCROLL_ROOM_LINE: RoomLine = {
   enter: UI.SCROLL_ROOM_ENTER,

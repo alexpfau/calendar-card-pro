@@ -60,6 +60,7 @@ const hass = {
 /** The card's height, and what of it the mode button's row takes, where that is the button's alone. */
 let cardPx = 0;
 let buttonRow = 0;
+let widthPx = 480;
 /** What a length measured for a card outside a slot comes to. */
 let writtenPx = 0;
 
@@ -83,6 +84,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
   observers = [];
   buttonRow = 0;
+  widthPx = 480;
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -105,7 +107,7 @@ beforeEach(() => {
     Object.defineProperty(HTMLElement.prototype, name, {
       configurable: true,
       get(this: HTMLElement) {
-        return name === 'offsetWidth' ? 480 : heightOf(this);
+        return name === 'offsetWidth' ? widthPx : heightOf(this);
       },
     });
   }
@@ -132,7 +134,7 @@ async function setArea(card: CardUnderTest, area: number): Promise<void> {
   cardPx = area + 101;
   const box = card.shadowRoot!.querySelector('.content-container')!;
   for (const { targets, heard } of observers) {
-    if (targets.has(box)) heard([{ contentRect: { width: 480 } }]);
+    if (targets.has(box)) heard([{ contentRect: { width: widthPx } }]);
   }
   await settle(card);
 }
@@ -162,7 +164,7 @@ async function mount(
   await card.updateEvents(true);
   await settle(card);
   for (const { targets, heard } of observers) {
-    if (targets.has(card)) heard([{ contentRect: { width: 480 } }]);
+    if (targets.has(card)) heard([{ contentRect: { width: widthPx } }]);
   }
   await settle(card);
   return card;
@@ -182,6 +184,31 @@ describe('Day Cards in a height a host sets', () => {
     expect(drawn).toEqual(['200: column', '144: column', '143: list', '159: list', '160: column']);
     // A first draw needs what a return does.
     expect((await mount(150)).effectiveView).toBe('list');
+  });
+
+  it('stay lower with three days across', async () => {
+    widthPx = 600;
+    const card = await mount(125);
+    const drawn: string[] = [];
+    for (const area of [124, 104, 103, 119, 120]) {
+      await setArea(card, area);
+      drawn.push(`${area}: ${card.effectiveView}`);
+    }
+    expect(drawn).toEqual(['124: column', '104: column', '103: list', '119: list', '120: column']);
+    // Three days asked for, but room for two side by side, until the card is wider.
+    widthPx = 480;
+    const narrow = await mount(125);
+    expect(narrow.effectiveView).toBe('list');
+    widthPx = 600;
+    for (const { targets, heard } of observers) {
+      if (targets.has(narrow)) heard([{ contentRect: { width: widthPx } }]);
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    await settle(narrow);
+    expect(narrow.effectiveView).toBe('column');
+    // Room for four, but one day asked for.
+    widthPx = 700;
+    expect((await mount(125, { ...SLOT, days_to_show: 1 })).effectiveView).toBe('list');
   });
 
   it('leave the date at the top of a day, where a low card shows it', async () => {
