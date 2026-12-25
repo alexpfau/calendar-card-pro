@@ -355,11 +355,16 @@ export function profileLane(
   }
 }
 
-/**
- * What this viewer sees of each profile their visibility conditions hide a part of, by the
- * projection every configuration of a card shares, whichever layout resolved it.
- */
-const seenOf = new WeakMap<object, ReadonlyMap<string, Types.Profile>>();
+/** What a viewer's visibility conditions hide of a card ({@link seeProfiles}). */
+interface Seen {
+  /** What is left of each profile they hide a part of. */
+  readonly profiles: ReadonlyMap<string, Types.Profile>;
+  /** Whether they hide an entry, or a list by its id. */
+  readonly hides: (source: Types.EntityConfig | string) => boolean;
+}
+
+/** By the projection every configuration of a card shares, whichever layout resolved it. */
+const seenOf = new WeakMap<object, Seen>();
 
 /**
  * Notes what this viewer sees of each profile, before the card draws. A profile without a name of
@@ -378,7 +383,7 @@ export function seeProfiles(
   if (!projection) return;
   seenOf.delete(projection);
   if (!hides) return;
-  const seen = new Map<string, Types.Profile>();
+  const profiles = new Map<string, Types.Profile>();
   for (const profile of projection.profiles) {
     const calendars = profile.calendars.filter((entity) => {
       const own = config.entities.filter(
@@ -389,10 +394,10 @@ export function seeProfiles(
     });
     const lists = profile.lists.filter((list) => !hides(list));
     if (calendars.length + lists.length < profile.calendars.length + profile.lists.length) {
-      seen.set(profile.id, { ...profile, calendars, lists });
+      profiles.set(profile.id, { ...profile, calendars, lists });
     }
   }
-  if (seen.size > 0) seenOf.set(projection, seen);
+  seenOf.set(projection, { profiles, hides });
 }
 
 /**
@@ -407,7 +412,21 @@ export function seenKey(config: Pick<Types.Config, '_profiles'>): object | undef
 
 /** A profile with only what this viewer sees of it. */
 function asSeen(profile: Types.Profile, config: Pick<Types.Config, '_profiles'>): Types.Profile {
-  return (config._profiles && seenOf.get(config._profiles)?.get(profile.id)) ?? profile;
+  return (config._profiles && seenOf.get(config._profiles)?.profiles.get(profile.id)) ?? profile;
+}
+
+/**
+ * The card's entries without those hidden from this viewer, whose `name` is hidden with them.
+ *
+ * @param config - The card's configuration
+ * @returns The entries they see; the configuration's own list where nothing is hidden
+ */
+export function seenEntries(
+  config: Pick<Types.Config, 'entities' | '_profiles'>,
+): Types.Config['entities'] {
+  const seen = config._profiles && seenOf.get(config._profiles);
+  if (!seen) return config.entities;
+  return config.entities.filter((entry) => typeof entry === 'string' || !seen.hides(entry));
 }
 
 /**
@@ -440,7 +459,7 @@ export function firstSourceOf(
 ): string | undefined {
   const seen = asSeen(profile, config);
   if (seen === profile) return config._profiles?.firstSource[profile.id];
-  return seen.calendars[0] ?? profile._source ?? seen.lists[0];
+  return seen.calendars[0] ?? seen.lists[0];
 }
 
 /**
@@ -507,7 +526,7 @@ export function profileNameOn(
 ): string {
   return profileName(asSeen(profile, config), hass, (entity) => {
     // Its own entries first: two profiles holding one calendar may each name it.
-    const entries = (config.entities ?? []).filter(
+    const entries = (seenEntries(config) ?? []).filter(
       (entry): entry is Types.EntityConfig => typeof entry !== 'string' && entry.entity === entity,
     );
     for (const entry of [

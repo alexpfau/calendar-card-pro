@@ -90,9 +90,11 @@ async function fullSize(
   view = 'list',
   anna: Record<string, unknown> = {},
   at = places(),
+  card: Record<string, unknown> = {},
 ): Promise<Viewed> {
   const opener = await mountCard(
     {
+      title: 'Family',
       config_version: 7,
       view,
       entities: undefined,
@@ -106,6 +108,7 @@ async function fullSize(
       todos: { sidebar: 'open', sidebar_min_rows: 2 },
       toolbar: { show: true, legend },
       overlay: { entities: [{ entity: SECRET, visibility: deny }, ANNA, SCHOOL] },
+      ...card,
     },
     at,
   );
@@ -183,6 +186,80 @@ describe('a profile named after a calendar this viewer does not see', () => {
     expect(said(full.shadowRoot!)).toContain('#00aa55');
     await signIn(full, 'mia');
     expect(said(full.shadowRoot!)).toContain('#123abc');
+  });
+
+  it('lends no look to a list they do see, where they see none of its calendars', async () => {
+    const at = places();
+    const registry = [{ entity_id: SECRET, options: { calendar: { color: '#123abc' } } }];
+    Object.assign(at.hass, { callWS: () => Promise.resolve(registry) });
+    const look = { name: 'Anna', color: 'home-assistant', avatar: 'home-assistant' };
+    const full = await fullSize('chips', 'list', { calendars: [SECRET], ...look }, at);
+    await settle([full]);
+    expect($(full, '.todo-sidebar')).not.toBeNull();
+    expect(said(full.shadowRoot!)).not.toMatch(HIDDEN);
+    await signIn(full, 'mia');
+    expect(said(full.shadowRoot!)).toContain('#123abc');
+  });
+
+  it('does not go by the name another profile gives a calendar both hold', async () => {
+    const card = await mountCard(
+      {
+        config_version: 7,
+        view: 'column',
+        entities: undefined,
+        profiles: [
+          { id: 'clinic', calendars: [{ entity: SCHOOL, name: NAME }], visibility: deny },
+          { id: 'school', calendars: [SCHOOL] },
+          { id: 'anna', name: 'Anna', calendars: [ANNA] },
+        ],
+        column: { lanes: 'entity' },
+        toolbar: { show: true, legend: 'chips' },
+      },
+      places(),
+    );
+    const named = () => (card as unknown as { _calendarName(id: string): string })._calendarName;
+    expect(said(card.shadowRoot!)).not.toMatch(HIDDEN);
+    expect($(card, '.legend-chip')!.textContent).toContain('School');
+    expect(named().call(card, SCHOOL)).toBe('School');
+    await signIn(card, 'mia');
+    expect(said(card.shadowRoot!)).toContain(NAME);
+  });
+
+  it('is not what an untitled card opens as at full size, where it is hidden only there', async () => {
+    const untitled = { title: undefined };
+    const label = () => (asked!.dialogParams as { label: string }).label;
+    await fullSize('chips', 'list', {}, places(), untitled);
+    expect(label()).toBe('Anna');
+    const all = [SECRET, ANNA, SCHOOL].map((entity) => ({ entity, visibility: deny }));
+    await fullSize('chips', 'list', {}, places(), { ...untitled, overlay: { entities: all } });
+    expect(label()).toBe('');
+    // Nothing hides it there: the card's first, as it always was.
+    await fullSize('chips', 'list', {}, places(), { ...untitled, overlay: {} });
+    expect(label()).toBe(NAME);
+  });
+
+  it('is not kept for a viewer who sees another that looks the same', async () => {
+    const at = places();
+    at.hass.states[SCHOOL].attributes.friendly_name = NAME;
+    const only = (id: string) => [{ condition: 'user', users: [id] }];
+    const card = (await mountCard(
+      {
+        config_version: 7,
+        entities: undefined,
+        profiles: [
+          { id: 'clinic', calendars: [SECRET], avatar: 'none', visibility: only('mia') },
+          { id: 'school', calendars: [SCHOOL], avatar: 'none', visibility: only('ben') },
+          { id: 'anna', name: 'Anna', calendars: [ANNA], todo_lists: [CHORES] },
+        ],
+        toolbar: { show: true },
+      },
+      at,
+    )) as Viewed;
+    const tokens = () => card._todoRoster().people.map(({ token }) => token);
+    await signIn(card, 'mia');
+    expect(tokens()).toEqual(['clinic', 'anna']);
+    await signIn(card, 'ben');
+    expect(tokens()).toEqual(['school', 'anna']);
   });
 
   it('is nobody to assign to where they see nothing of it', async () => {

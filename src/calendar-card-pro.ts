@@ -2550,7 +2550,10 @@ class CalendarCardPro extends LitElement {
           0,
       ),
     );
-    const key = JSON.stringify([named.map(({ name, avatar }) => [name, avatar]), [...notes]]);
+    const key = JSON.stringify([
+      named.map(({ profile, name, avatar }) => [profile.id, name, avatar]),
+      [...notes],
+    ]);
     if (memo && memo.from === config && memo.key === key) {
       this._rosterMemo = { ...memo, hass: this.hass, registry, seen };
       return memo.roster;
@@ -3851,14 +3854,8 @@ class CalendarCardPro extends LitElement {
   private _refreshVisibility(): void {
     const next = this._isBeingEdited
       ? Visibility.NO_VERDICTS
-      : Visibility.judgeEntries(
+      : this._judge(
           [...(this.config.entities ?? []), ...Profiles.chipConditions(this.config)],
-          {
-            hass: this.hass,
-            now: Date.now(),
-            matches: mediaMatches,
-            core: (key) => this._coreConditions.answer(key, this.hass),
-          },
           this._listEntries,
         );
     this._visibilityChanged = !Visibility.sameVerdicts(next, this._visibility);
@@ -3887,6 +3884,20 @@ class CalendarCardPro extends LitElement {
               ? gone.lists.has(source)
               : Visibility.configEntryHidden(source, gone),
     );
+  }
+
+  /** What the conditions of some entries, and of some lists, hide from this viewer now. */
+  private _judge(
+    entries: ReadonlyArray<string | Types.EntityConfig>,
+    lists?: ReadonlyArray<Visibility.ListEntry>,
+  ): Visibility.EntryVerdicts {
+    const context = {
+      hass: this.hass,
+      now: Date.now(),
+      matches: mediaMatches,
+      core: (key: string) => this._coreConditions.answer(key, this.hass),
+    };
+    return Visibility.judgeEntries(entries, context, lists);
   }
 
   /** The profiles and the judgment `Profiles.seeProfiles` was last told of. */
@@ -13876,8 +13887,6 @@ class CalendarCardPro extends LitElement {
       Logger.debug('Not opening the overlay while the card is being edited, or from inside one');
       return;
     }
-    const first = this._shownEntries[0];
-    const firstId = typeof first === 'string' ? first : first?.entity;
     const config = OverlayConfig.overlayConfig(this._rawConfig);
     const page = this._pageRequested;
     const hasHeadingPick = dayTimestamp === undefined && this._headingSelection !== null;
@@ -13891,6 +13900,7 @@ class CalendarCardPro extends LitElement {
           ? null
           : Paging.pageStart(page)
         : (headingDay ?? this._dateInView());
+    const firstId = this._overlayNamesake(config);
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
     if (todos && !todos.lists) {
       // A cold overlay resolves the opener's lists and settings until the frame can carry them:
@@ -13916,6 +13926,23 @@ class CalendarCardPro extends LitElement {
     this._refuseLiftingTouch();
     this._showDialog(Overlay.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
+  }
+
+  /**
+   * The calendar the overlay goes by on a card without a title: the first this viewer sees on the
+   * card, or, where the overlay's own conditions hide that one there, the first they see in it.
+   *
+   * @param config - The overlay card's configuration, as written
+   * @returns Its entity id, or undefined where they see none
+   */
+  private _overlayNamesake(config: Record<string, unknown>): string | undefined {
+    const first = this._shownEntries[0];
+    const id = typeof first === 'string' ? first : first?.entity;
+    const { entities } = Config.readProfileConfig(config).config;
+    const entries = Config.normalizeEntities(entities as Types.EntityConfig[]);
+    const gone = this._judge(entries);
+    if (id === undefined || !gone.calendars.has(id)) return id;
+    return entries.find((entry) => !gone.calendars.has(entry.entity))?.entity;
   }
 
   /**
