@@ -55,12 +55,15 @@ const LANE_START = 8;
 /** What the scrolling body asks of the card. */
 export interface ScrollHost {
   dayIsOpen(): boolean;
+  effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
   isConnected(): boolean;
   isInitialLoad(): boolean;
   /** Where List's dates end in the area while its lanes scroll under them, else null. */
   laneDatesEnd(area: HTMLElement): number | null;
+  /** How many lanes the layout on screen draws. */
+  lanesDrawn(): ReadonlyArray<unknown>;
   listLanesScroll(): boolean;
   /** Whether List's columns are more than are in view, and what they keep clear while drawn. */
   listColumnsScroll(): boolean;
@@ -72,6 +75,10 @@ export interface ScrollHost {
   shadowRoot(): ShadowRoot | null;
   shownColumnCount(): number;
 }
+
+/** Where one day's part of the area starts while its lanes scroll, and its width (`_holdDayHead`). */
+const DAY_START_PROPERTY = '--calendar-card-grid-day-start';
+const DAY_ROOM_PROPERTY = '--calendar-card-grid-day-room';
 
 /**
  * One card's events area as it scrolls, in every view. The card asks it which way the body scrolls,
@@ -86,6 +93,9 @@ export class ScrollController {
    * redraw of the same keeps the user's own scroll.
    */
   private _daysScrollDrawn: { view: string; page: string } | null = null;
+
+  /** Whether the events area scrolled sideways as it was last drawn (`syncDaysScrollStart`). */
+  private _scrolledSideways = false;
 
   /**
    * Whether the events area scrolls up and down and holds nothing that takes focus, which gives it
@@ -109,35 +119,56 @@ export class ScrollController {
   }
 
   /**
-   * Whether Columns or Grid on screen holds its `min_days_to_show` floor below `min_day_width`
-   * under `min_days_fallback: cramp` (`columnFitCrams`): its days then keep that width and scroll
-   * sideways (backlog item 663), in the events area (`days-scroll` on the card), so the rows it
-   * pins stay pinned. Asked of the fit drawn, which in the editor's preview is the preview's own
-   * rather than the dashboard's.
+   * Whether Columns' or Grid's days are wider than the card and scroll sideways in the events area
+   * (`daysScrollPx`, `days-scroll` on the card), so the rows it pins stay pinned.
    */
   get daysScroll(): boolean {
-    const view = this._host.effectiveView();
-    return (
-      (view === 'grid' || view === 'column') &&
-      // An opened day is one day, with every bit of the width.
-      !this._host.dayIsOpen() &&
-      ViewConfig.columnFitCrams(view, this._host.fitConfig(), this._host.measuredWidthPx(), {
-        view,
-        columns: this._host.shownColumnCount(),
-      })
-    );
+    return this.daysScrollPx > 0;
   }
 
   /**
-   * The width each day keeps while they scroll sideways (`daysScroll`), `0` while they fit. Read
-   * from the configuration the card is fitted with, as the fit is, so a lane a visibility
-   * condition hides widens no day.
+   * Whether it is Grid's lanes that scroll: one day whose lanes need more room than the card has
+   * (backlog item 773). Its date stays in view with the hours, and a swipe over the lanes stops at
+   * the last one rather than turning the day.
+   */
+  get dayLanesScroll(): boolean {
+    return (
+      this._host.effectiveView() === 'grid' &&
+      (this._host.dayIsOpen() || !this._crams('grid')) &&
+      this.daysScroll
+    );
+  }
+
+  /** Whether the author holds a view's days below `min_day_width` (`min_days_fallback: cramp`). */
+  private _crams(view: Types.EffectiveView): boolean {
+    return ViewConfig.resolveMinDaysFallback(this._host.fitConfig(), view) === 'cramp';
+  }
+
+  /**
+   * The width each day keeps while they scroll sideways, `0` while they fit: `min_day_width` where
+   * `min_days_fallback: cramp` holds more days than have it (`columnFitCrams`, backlog item 663),
+   * and room for every lane where one day of Grid draws more than fit (`dayLanesScrollPx`, backlog
+   * item 773), an opened day among them. Read from the configuration the card is fitted with, as
+   * the fit is, so a lane a visibility condition hides widens no day, and of the fit drawn, which
+   * in the editor's preview is the preview's own rather than the dashboard's.
    */
   get daysScrollPx(): number {
     const view = this._host.effectiveView();
-    return this.daysScroll && (view === 'grid' || view === 'column')
-      ? ViewConfig.resolveMinDayWidth(this._host.fitConfig(), view)
-      : 0;
+    const width = this._host.measuredWidthPx();
+    if (view !== 'grid' && view !== 'column') return 0;
+    if (this._host.dayIsOpen()) {
+      const lanes = this._host.lanesDrawn().length;
+      return ViewConfig.dayLanesScrollPx(this._host.effectiveConfig(), width, lanes, true);
+    }
+    const config = this._host.fitConfig();
+    const columns = this._host.shownColumnCount();
+    if (this._crams(view)) {
+      return ViewConfig.columnFitCrams(view, config, width, { view, columns })
+        ? ViewConfig.resolveMinDayWidth(config, view)
+        : 0;
+    }
+    if (view !== 'grid' || columns !== 1) return 0;
+    return ViewConfig.dayLanesScrollPx(config, width, ViewConfig.laneFit(config, view)?.count ?? 0);
   }
 
   /**
@@ -207,6 +238,7 @@ export class ScrollController {
    * change the sizes it was taken from.
    */
   syncHeadPin(): void {
+    if (this.dayLanesScroll) this._holdDayHead();
     const parts = typeof ResizeObserver === 'undefined' ? null : this._headPinParts();
     if (!parts) {
       this.stopHeadPinObserver();
@@ -234,6 +266,25 @@ export class ScrollController {
       if (target) this._headPinObserver.observe(target);
     }
     this._watchEntryHeaders(parts);
+  }
+
+  /**
+   * Says how much of the events area is left beside the hour axis while a day's lanes scroll, and
+   * where it starts, which keeps the day's date and its all-day events in view over them
+   * (`.lanes-across` in the stylesheet). Neither moves as the area scrolls.
+   */
+  private _holdDayHead(): void {
+    const grid = this._host.renderRoot().querySelector<HTMLElement>('.grid-container');
+    const area = grid?.closest<HTMLElement>('.content-container');
+    if (!grid || !area) return;
+    // Read off the day rather than the axis, whose track an author may give a width without labels.
+    const day = grid.querySelector('.grid-day-body')?.getBoundingClientRect();
+    if (!day) return;
+    const box = grid.getBoundingClientRect();
+    const rtl = getComputedStyle(grid).direction === 'rtl';
+    const start = (rtl ? box.right - day.right : day.left - box.left) / drawnScale(area);
+    grid.style.setProperty(DAY_START_PROPERTY, `${start}px`);
+    grid.style.setProperty(DAY_ROOM_PROPERTY, `${area.clientWidth - start}px`);
   }
 
   /**
@@ -344,19 +395,30 @@ export class ScrollController {
    *
    * A list whose lanes scroll sideways (`LanesController.listLanesScroll`) scrolls in the same area, and starts
    * at its first lane on the same terms (backlog item 728): every page it turns to, and a switch
-   * to it from another layout, as it opens on a fresh load.
+   * to it from another layout, as it opens on a fresh load. Grid's scrolling lanes start there
+   * from another layout alone (backlog item 773): the next day keeps the people in view.
    *
    * Zero is inline start in both directions. The sticky strip and its scroll padding already
    * leave the first day or lane clear there; no child needs to be scrolled into view.
    */
   syncDaysScrollStart(): void {
+    // Once everything fits, the area no longer scrolls that way, yet keeps the few pixels its
+    // content reaches past it, which would cut off the hours.
+    const sideways = this.scrollsSideways;
+    if (this._scrolledSideways && !sideways) this._toStart();
+    this._scrolledSideways = sideways;
     if (this._host.isInitialLoad()) return;
     const view = this._host.effectiveView();
     const page = this._host.pageShown() ?? '';
     const last = this._daysScrollDrawn;
     if (last?.view === view && last.page === page) return;
     this._daysScrollDrawn = { view, page };
-    if (!this.scrollsSideways) return;
+    if (!this.scrollsSideways || (last?.view === view && this.dayLanesScroll)) return;
+    this._toStart();
+  }
+
+  /** Puts the events area at its inline start. */
+  private _toStart(): void {
     const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (area && area.scrollLeft !== 0) area.scrollLeft = 0;
   }
@@ -449,7 +511,13 @@ export class ScrollController {
         )
       : null;
     // Layout pixels, as the fade is, whatever transform draws the card scaled.
-    return { top, clearTop: 0, start: strip?.offsetWidth ?? 0 };
+    const pins = { top, clearTop: 0, start: strip?.offsetWidth ?? 0 };
+    if (!this.dayLanesScroll) return pins;
+    // A day's date and all-day events stay in place over its lanes (`_holdDayHead`): as much of
+    // them as is pinned where the hours scroll too, else all.
+    const down = area.scrollHeight - area.clientHeight > 1;
+    const head = area.querySelector<HTMLElement>('.grid-allday-row')?.offsetHeight ?? 0;
+    return { ...pins, still: down ? top : head };
   };
 
   /**

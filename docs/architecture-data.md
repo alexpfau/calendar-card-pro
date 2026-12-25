@@ -187,6 +187,18 @@ says what can be chosen, and is all the rest of the card talks to.
   id with the profiles it was hidden in and those that held it (`HiddenSource`). It is hidden in every
   profile that came to hold it since, and everywhere once one it was hidden in let it go. A profile
   hidden as a whole stays that profile's choice.
+- **What v7.3 noted.** v7.3 leaves a note of how each dashboard's cards were written
+  (`utils/dashboard-note.ts`), since the first save in v8 changes a card before other devices are
+  back. A dashboard this version has not seen starts from how it was noted, in one
+  write (`leftBy`, `settleDashboard`). Each noted card is one of its own by v7's fingerprint, though the
+  note may say the same of two, and then neither is found again. A card with choices of v7's own under
+  its present form is paired with none, so a newer choice wins over an older note. What v7 kept is
+  forgotten only for a card this version holds by then. This version writes no note, and leaves one of
+  a later version alone. A dashboard's part goes once it was used, and all of it once none of v7's
+  choices is left.
+- **An outline tells no secret.** It is taken of the configuration as v7.3 noted it (`reduced`): of an
+  action its kind, of conditions nothing. `reduced` has to stay what v7.3's was, or a noted card is
+  not recognized; `tests/dashboard-note.test.ts` holds it to that.
 - **An older page changes nothing.** Each state of a dashboard has an age, from when the page first
   saw it (`since`). A tab left open settles nothing over a newer state, and its Reset holds for what
   the card has become. What two tabs can still do to each other, and what else is not promised, is

@@ -357,11 +357,13 @@ describe('editor filter: the chassis', () => {
 
     // A minimum day width is a Layout option of Columns, Grid and Month, and the card is a list
     // here: it is found as theirs, not as nothing.
+    // Minimum Lane Width comes after them, since its helper names a day's width.
     await changeField(element, `filter:${SEARCH_FIELD}`, 'min_day_width');
     expect(panels().map(({ id }) => id)).toEqual([
       'layout:column.min_day_width',
       'layout:time_grid.min_day_width',
       'layout:month.min_day_width',
+      'layout:min_lane_width',
     ]);
     await changeField(element, `filter:${SEARCH_FIELD}`, 'zzzznotathing');
 

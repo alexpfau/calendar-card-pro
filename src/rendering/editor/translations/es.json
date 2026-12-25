@@ -950,7 +950,7 @@
   "lanes.helper": "Cada calendario mantiene su propio lugar en cada día; los calendarios con el mismo Carril comparten uno.",
   "lanes.aliases": "personas, persona, columna por persona, uno al lado del otro, familia, carriles, posición fija",
   "min_lane_width": "Ancho mínimo del carril",
-  "min_lane_width.helper": "El valor predeterminado es 112px en Lista y 40px en Rejilla.",
+  "min_lane_width.helper": "El valor predeterminado es 112px en Lista y 40px en Rejilla, o 64px cuando muestra un solo día.",
   "lanes_fallback": "Cuando los carriles no caben",
   "lanes_fallback.option.scroll.label": "Desplazarlos lateralmente",
   "lanes_fallback.option.list.label": "Mostrar la lista simple",

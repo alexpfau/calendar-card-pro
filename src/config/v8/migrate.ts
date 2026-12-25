@@ -433,6 +433,20 @@ function writeFor(
 }
 
 /**
+ * Says v7's narrowest lane where Grid draws lanes and no line does: v8 gives one day alone wider
+ * ones (`ViewConfig.dayLanesScrollPx`), which would scroll a card whose lanes all fit.
+ *
+ * @param at - Where to write: the card, or its `overlay`
+ * @param now - The configuration v8 reads for the surface, as it stands
+ */
+function keepLaneWidth(at: Block, now: Raw): void {
+  const { place } = OLD_BLOCKS.grid;
+  if (nearest(now, place, 'lanes')?.value !== true) return;
+  if (nearest(now, place, 'min_lane_width') !== undefined) return;
+  writeFor(at, 'grid', 'min_lane_width', V7_LAYOUT_DEFAULTS.grid.min_lane_width);
+}
+
+/**
  * Writes what the old card, or a new line, resolves to wherever v8 would read something else.
  *
  * @param at - Where to write: the card, or its `overlay`
@@ -841,6 +855,7 @@ export function upgrade(input: Raw): Upgrade {
     const line = newLine(added, place, key);
     return line ? { by: 'line', value: line.value } : oldLine(old, view, key, newOrder);
   });
+  if (!newOrder) keepLaneWidth(card, card);
 
   // Full size, judged as it is composed.
   const written = block(old.overlay);
@@ -909,6 +924,7 @@ export function upgrade(input: Raw): Upgrade {
     (view, place) => newInFull(view, place, 'weather'),
     oldFull,
   );
+  if (!newOrder) keepLaneWidth(overlay, composed());
 
   prune(card);
   prune(overlay);
