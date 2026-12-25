@@ -30,8 +30,10 @@ import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
-import { type OpenDateField, openDateFieldPicker, renderDateField } from './date-field';
+import { type OpenDateField, renderDateField } from './date-field';
+import { openDateFieldPicker } from './date-field-picker';
 import type { DatePicker } from './date-picker';
+import { EVENT_POPOVER_TAG } from './dialog-names';
 import { FADE, fadeEdges } from './edge-fade';
 import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
@@ -61,10 +63,8 @@ import * as Zone from '../utils/zone';
 // CONSTANTS
 //-----------------------------------------------------------------------------
 
-/** The popover's element name; the production build drops `-dev`, as it does for the card. */
-export const EVENT_POPOVER_TAG = 'calendar-card-pro-dev-event-popover';
-
 export { BEAK_EDGE } from './popover-shell';
+export { EVENT_POPOVER_TAG } from './dialog-names';
 
 /**
  * The title's row of avatars (A43): a sheet of its own, adopted beside the profiles' only while the

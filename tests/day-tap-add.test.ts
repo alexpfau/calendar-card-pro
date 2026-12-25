@@ -229,7 +229,7 @@ afterEach(() => {
 
 describe('day_tap_action: add-event', () => {
   it.each(['list', 'column', 'grid'])(
-    'adds on the day tapped in %s view, at the hour it is now, in the first writable calendar',
+    'adds on the day tapped in %s view, at 9:00, in the first writable calendar',
     async (view) => {
       const { card, dialogs } = await mount({ view, ...ADD });
 
@@ -237,9 +237,9 @@ describe('day_tap_action: add-event', () => {
       tap(daySpace(card)[1]);
       await settle();
 
-      // FROZEN_NOW is 10:00. The read-only calendar listed first is passed over, and the
+      // FROZEN_NOW is 10:00 the day before. The read-only calendar listed first is passed over, and the
       // derived click that follows the tap is not a second add.
-      expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 10)]]);
+      expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 9)]]);
     },
   );
 
@@ -259,7 +259,7 @@ describe('day_tap_action: add-event', () => {
     tap(empty.querySelector('td.event')!.firstElementChild ?? empty);
     await settle();
 
-    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(19, 10)]]);
+    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(19, 9)]]);
   });
 
   it("never adds from a press on an event: with no tap of its own it is the card's", async () => {
@@ -386,7 +386,7 @@ describe('day_tap_action: add-event', () => {
 
     tap(grid, 150, 300);
     await settle();
-    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 10)]]);
+    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 9)]]);
   });
 
   it('adds nothing from a press that moved', async () => {
@@ -509,7 +509,7 @@ describe('day_tap_action: add-event', () => {
 
     tap(daySpace(card)[1]);
 
-    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 10)]]);
+    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 9)]]);
   });
 
   it.each(['preview', 'editMode'] as const)(
@@ -909,7 +909,7 @@ describe('add-event as the card action', () => {
     hold(all(card, '.date-column')[1]);
     await settle();
 
-    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 10)]]);
+    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 9)]]);
   });
 
   it("adds on an event's own day when the hold lands on it", async () => {
@@ -918,7 +918,7 @@ describe('add-event as the card action', () => {
     hold(leafShowing(card, 'Sports day'));
     await settle();
 
-    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 10)]]);
+    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 9)]]);
   });
 
   it('adds at the quarter hour under a hold in a grid, through an event', async () => {

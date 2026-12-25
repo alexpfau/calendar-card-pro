@@ -26,20 +26,17 @@ import * as Dates from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
+import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
-/** What a day lists beyond its snippets: the events that have ended and any other left out. */
-export interface SummaryBeyond {
-  readonly count: number;
-  /** How many of them have ended. */
-  readonly ended: number;
-}
-
 /** A day of the Summary as the card hands it to the renderer. */
 export interface SummaryDays {
-  /** What the day's panel lists that its snippets don't stand for. */
-  beyond(day: Types.EventsByDay): SummaryBeyond;
+  /**
+   * How many of a day's events are over and have no snippet, which its "+N" counts as well. What a
+   * limit or a skip takes away is no part of it, as List doesn't show that either.
+   */
+  ended(day: Types.EventsByDay): number;
   /** Opens the day's panel from its "+N". */
   more(date: Date, button: HTMLElement): void;
 }
@@ -61,7 +58,8 @@ export interface SummaryWords {
   /** The day's items in all. */
   readonly items: number;
   readonly order: SummaryOrder;
-  readonly beyond: SummaryBeyond;
+  /** How many are over and have no snippet. */
+  readonly ended: number;
   /** The number it shows: "+3", or "3 ended" and "5 items" where no snippet stands before it. */
   text(count: number, as: 'more' | 'ended' | 'items'): string;
   /** Its name: what it counts, the day, and how many of them have ended. */
@@ -71,6 +69,11 @@ export interface SummaryWords {
 /** A day's line, with what the controller needs to fill in its "+N". */
 export interface SummaryLineElement extends HTMLElement {
   calendarCardSummary?: SummaryWords;
+}
+
+/** How an event that may go to a later day reads there, unseen and measured with its day. */
+export interface LaterElement extends HTMLElement {
+  calendarCardOnce?: Types.StandsOnce;
 }
 
 /** Marks a to-do's snippet, whose template is `todos.js`'s, among the day's. */
@@ -109,6 +112,38 @@ function snippetTime(
   return Localize.getTranslations(language).untilTime.replace('{time}', () => reading(split.end));
 }
 
+/** An event that stands once with its own start and end, whichever of its days a row is. */
+const wholeOf = (event: Types.CalendarEventData): Types.CalendarEventData => ({
+  ...event,
+  start: event._sourceStart ?? event.start,
+  end: event._sourceEnd ?? event.end,
+});
+
+/** Whether a row is the day its event begins on at a time of day, or a day of its own. */
+function beginsHere(event: Types.CalendarEventData): boolean {
+  const at = ({ dateTime }: Types.CalendarEventData['start']) =>
+    dateTime && Zone.parse(dateTime).getTime();
+  return at(event.start) === at(event._sourceStart ?? event.start);
+}
+
+/**
+ * How long an event that stands once goes on: "until Fri, Jan 8" on its first day in view, and on a
+ * later one when it began as well, "Dec 24 – Jan 8". Nothing for less than a full day, a night from
+ * 22:00 to 6:00, nor where the time before the title is its end.
+ */
+function onceWords(
+  event: Types.CalendarEventData,
+  saysEnd: boolean,
+  language: string,
+): string | null {
+  const { start, end } = wholeOf(event);
+  const span = saysEnd ? null : FormatUtils.fullDaySpan(start, end);
+  if (!span) return null;
+  return event._standsOnce?.at === 'later' || event._standsOnce?.at === 'came'
+    ? Paging.rangeLabel({ start: span.first, days: span.days }, language, new Date())
+    : FormatUtils.formatLastDay(end, language);
+}
+
 /** One event of a day, on a line with others. */
 function renderSnippet(
   event: Types.CalendarEventData,
@@ -133,10 +168,15 @@ function renderSnippet(
   const shown = parts.shouldShowTime;
   const time = shown ? snippetTime(event, config, language, hass) : null;
   const { day, days } = event._dayOfEvent ?? {};
-  const counter =
-    shown && event._isMultiDaySegment && day != null && days !== undefined
+  const once = event._standsOnce;
+  const counter = once
+    ? onceWords(event, time !== null && !beginsHere(event), language)
+    : shown && event._isMultiDaySegment && day != null && days !== undefined
       ? FormatUtils.formatDayOfEvent(day, days, language)
       : null;
+  // What stands once is over when the whole of it is, on whichever of its days it stands.
+  const unseen = once?.at === 'away' || once?.at === 'later';
+  const isPast = once ? Presentation.isEventPast(wholeOf(event)) : presentation.isPastEvent;
   const names = Presentation.lineNames(event, presentation);
   const label = Leaves.renderLabelRun(
     parts,
@@ -167,10 +207,10 @@ function renderSnippet(
       'allday-title-pill': pill !== undefined,
       [`allday-pill-${pill?.mode}`]: pill !== undefined,
       'allday-source-text': pill?.inheritsText === true,
-      'past-event': presentation.isPastEvent,
+      'past-event': isPast,
       'event-now': presentation.isNow,
       'event-interactive': tap !== undefined,
-      'search-ring': event._searchRing === true,
+      'search-ring': event._searchRing === true && !unseen,
       [TextScale.TEXT_SCALED_CLASS]: presentation.textScaled,
     })}
     style=${styleMap({
@@ -192,6 +232,9 @@ function renderSnippet(
         : nothing
     }
     aria-describedby=${tap ? dayLabelId : nothing}
+    data-once=${once?.at ?? nothing}
+    ?hidden=${unseen}
+    .calendarCardOnce=${once}
     .calendarCardEventTap=${tap}
     .calendarCardDaySlot=${Activation.COVERED}
   >
@@ -291,7 +334,8 @@ const YEARLY = /(?:^|[:;])\s*FREQ=YEARLY\b/i;
  * their address, without `RRULE:`, and never with CalDAV's, whose birthdays need their year.
  */
 function isBirthday(event: Types.CalendarEventData, hass?: Types.Hass | null): boolean {
-  if (event.start.dateTime || event._isMultiDaySegment || event._titleWithheld) {
+  const { start, _isMultiDaySegment: part, _standsOnce: once } = event;
+  if (start.dateTime || part || once || event._titleWithheld) {
     return false;
   }
   const entity = event._entityId === undefined ? undefined : hass?.entities?.[event._entityId];
@@ -301,6 +345,10 @@ function isBirthday(event: Types.CalendarEventData, hass?: Types.Hass | null): b
     (entity?.platform === 'google' && entity.translation_key === 'birthdays')
   );
 }
+
+/** Whether an event only takes room the day's others leave: a long one, and one from another day. */
+const standsLast = (event: Types.CalendarEventData) =>
+  runsLong(event) || event._standsOnce?.at === 'came';
 
 /** Which of a day's events get a place before the rest, and which only what the rest leaves. */
 export interface SummaryOrder {
@@ -319,13 +367,8 @@ const runsLong = (event: Types.CalendarEventData) =>
  */
 function isAppointment(event: Types.CalendarEventData): boolean {
   if (!event.start.dateTime || runsLong(event)) return false;
-  const source = event._sourceStart ?? event.start;
-  const at = ({ dateTime }: Types.CalendarEventData['start']) =>
-    dateTime && Zone.parse(dateTime).getTime();
-  return (
-    at(event.start) === at(source) ||
-    FormatUtils.fullDaySpan(source, event._sourceEnd ?? event.end) === null
-  );
+  const { start, end } = wholeOf(event);
+  return beginsHere(event) || FormatUtils.fullDaySpan(start, end) === null;
 }
 
 /**
@@ -351,7 +394,7 @@ export function placesOf(
   const birthday = events.findIndex((event) => isBirthday(event, hass));
   return {
     first: [birthday, next].filter((at) => at >= 0),
-    last: events.flatMap((event, at) => (runsLong(event) ? [at] : [])),
+    last: events.flatMap((event, at) => (standsLast(event) ? [at] : [])),
   };
 }
 
@@ -367,8 +410,8 @@ function spoken(words: ReadonlyArray<string | null | undefined>, language: strin
 function wordsOf(
   day: Types.EventsByDay,
   items: number,
-  order: SummaryOrder,
-  beyond: SummaryBeyond,
+  events: ReadonlyArray<Types.CalendarEventData>,
+  ended: number,
   language: string,
   hass?: Types.Hass | null,
 ): SummaryWords {
@@ -384,8 +427,8 @@ function wordsOf(
   return {
     day: day.timestamp,
     items,
-    order,
-    beyond,
+    order: placesOf(events, hass),
+    ended,
     // Left to right in either direction, so "+3" never reads "3+".
     text: (count, as) => (as === 'more' ? `\u2066+${count}\u2069` : said(KEYS[as], count)),
     name: (count, as, ended, todos) =>
@@ -420,27 +463,29 @@ export function renderSummaryCell(
   hass?: Types.Hass | null,
   eventsTappable = false,
 ): TemplateResult {
-  const beyond = summary.beyond(day);
+  const ended = summary.ended(day);
   // A day whose events have all ended says so in place of "No events".
-  const own = beyond.count > 0 ? day.events.filter((event) => !event._isEmptyDay) : day.events;
+  const own = ended > 0 ? day.events.filter((event) => !event._isEmptyDay) : day.events;
   // School holidays behind what is only on this day, its to-dos included.
-  const short = own.filter((event) => !runsLong(event));
-  const long = own.filter(runsLong);
+  const short = own.filter((event) => !standsLast(event));
+  const long = own.filter(standsLast);
   const events = [...short, ...long];
   const leaves = todoLeaves(day.todos);
   const dayLabelId = Activation.dayLabelId(day.timestamp);
-  const snippet = (index: number) =>
-    renderSnippet(events[index], config, language, hass, eventsTappable, dayLabelId);
+  const draw = (event: Types.CalendarEventData) =>
+    renderSnippet(event, config, language, hass, eventsTappable, dayLabelId);
+  const snippet = (index: number) => {
+    const later = events[index]._standsOnce?.later;
+    return later ? html`${draw(events[index])}${draw(later)}` : draw(events[index]);
+  };
   const count =
-    events.filter((event) => !event._isEmptyDay).length +
-    beyond.count +
-    (leaves?.count(day.todos) ?? 0);
+    events.filter((event) => !event._isEmptyDay).length + ended + (leaves?.count(day.todos) ?? 0);
   return html`<td class="summary-cell">
     <div
       class="summary-line"
       role="group"
       aria-labelledby=${dayLabelId}
-      .calendarCardSummary=${wordsOf(day, count, placesOf(events, hass), beyond, language, hass)}
+      .calendarCardSummary=${wordsOf(day, count, events, ended, language, hass)}
     >
       ${
         leaves
