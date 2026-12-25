@@ -333,6 +333,7 @@ interface CardUnderTest extends HTMLElement {
   events: unknown[];
   isInitialLoad: boolean;
   updateComplete: Promise<boolean>;
+  _report?: () => void;
 }
 
 /**
@@ -490,11 +491,13 @@ describe('a folded value is reported', () => {
     },
   );
 
-  it('is reported once by setConfig, on the value as written', () => {
+  it('is reported once by the card, on the value as written', () => {
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 
     card.setConfig({ entities: ['calendar.personal'], [KEY]: 'big' });
+    // As once it has drawn.
+    card._report!();
 
     const reports = warn.mock.calls.filter(([message]) => String(message).includes(KEY));
     expect(reports).toHaveLength(1);

@@ -271,6 +271,8 @@ describe('the repaint lands on the minute', () => {
 
   it('arms one timer again after each tick, never a second', async () => {
     const element = await mounted({ view: 'grid' });
+    // What the card reports of its configuration once it has drawn.
+    await vi.advanceTimersByTimeAsync(0);
     const armed = vi.getTimerCount();
 
     await vi.advanceTimersByTimeAsync(3 * 60_000);

@@ -318,6 +318,10 @@
  *
  * List's days in columns (backlog item 768) change the card's stylesheet fingerprint in every record
  * and nothing else: a list without the option draws, reads and watches what it did.
+ *
+ * What a card's configuration gets wrong is reported once it has drawn, not in `setConfig`. Every
+ * card record takes one timer of 0 ms by `CalendarCardPro.updated` for each configuration, which
+ * renumbers the timers after it, `reconfigured-from-a-list` by hand. Nothing drawn moved.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
