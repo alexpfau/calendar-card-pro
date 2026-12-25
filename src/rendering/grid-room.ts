@@ -1,16 +1,50 @@
 /**
- * Grid inside a height of its own (backlog items 772 and 773): how many rows its all-day band may
- * take of it. One day opened over another view and Grid itself are drawn by the same rule.
+ * Grid inside a height of its own (backlog items 772, 773 and 774): how many rows its all-day band
+ * may take of it, and where one day's hours open where they scroll. One day opened over another view
+ * and Grid itself are drawn by the same rules.
  */
 
 import { daySlotOn } from './activation';
+import { drawnScale } from './edge-fade';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/format';
+import * as Grid from '../utils/grid';
+import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
+import * as Zone from '../utils/zone';
 
 /** The share of the events area the all-day band may take. */
 const BAND_SHARE = 1 / 3;
+
+/** What stays over the hour the hours open at, so its label is whole, in pixels. */
+const LEAD_ROOM = 8;
+
+/** What the hours leave above the event or the moment they open at, in minutes. */
+const LEAD_MINUTES = { now: 60, event: 15 } as const;
+
+/** The share of the hours in view that lead may take, where an hour is tall or the card low. */
+const LEAD_SHARE = 1 / 3;
+
+/** What someone scrolls the hours with. */
+const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+
+/** How long after one a scroll is still theirs, in milliseconds. Each scroll of theirs renews it. */
+const HAND_MS = 2000;
+
+/** The hours as last seen: how they lay in the area, in its own pixels, and how far it was scrolled. */
+interface HoursSeen {
+  readonly area: HTMLElement;
+  /** Where the hours start in what the area scrolls. */
+  readonly from: number;
+  readonly perMinute: number;
+  readonly startMin: number;
+  top: number;
+}
+
+/** The minute of the day at the area's top, whatever is pinned over it. */
+const minuteAtTop = (seen: HoursSeen): number =>
+  seen.startMin + (seen.top - seen.from) / seen.perMinute;
 
 /** The grid column a "+N more" stands in, which its style writes. */
 const columnOf = (more: Element): number => Number((more as HTMLElement).style.gridColumn);
@@ -29,6 +63,10 @@ export interface GridRoomHost {
   isConnected(): boolean;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
+  /** Whether a search result is ringed, which the hours were scrolled to. */
+  showsPick(): boolean;
+  /** `followsNow` turned: a minute then moves the hours, or no longer does. */
+  followed(): void;
 }
 
 /** One card's. */
@@ -47,6 +85,20 @@ export class GridRoom {
 
   /** The band watched, whose rows can grow by themselves, and the area it takes a share of. */
   private _watched: { readonly band: HTMLElement; readonly observer: ResizeObserver } | null = null;
+
+  /** The one day whose hours scroll, and the minute someone scrolled to the top, null until they do. */
+  private _place: { readonly key: string; minute: number | null } | null = null;
+
+  private _seen: HoursSeen | null = null;
+
+  /** The events area that hears the hands scrolling it. */
+  private _heard: HTMLElement | null = null;
+
+  /** When someone last had a hand on the hours. */
+  private _handledAt = -Infinity;
+
+  /** Whether the hours go on with the time, which takes a redraw each minute. */
+  followsNow = false;
 
   /** The "+N more" that has focus as the card is drawn, and the column it counts. */
   private _more: { readonly button: Element; readonly column: number } | null = null;
@@ -115,8 +167,24 @@ export class GridRoom {
 
   /** Lets go of it all, where Grid is no longer what the card draws. */
   rest(): void {
+    this.release();
+    this.placeAgain();
+  }
+
+  /** Lets go of the page, and keeps the hour someone scrolled to: the card may come back to it. */
+  release(): void {
     this._watch(null);
+    this._hear(null);
+    this._seen = null;
+    this._handledAt = -Infinity;
     this.rows = this._row = null;
+    this._follow(false);
+  }
+
+  /** Has the hours open anew at the next update, whatever someone scrolled them to. */
+  placeAgain(): void {
+    this._place = null;
+    this._handledAt = -Infinity;
   }
 
   /**
@@ -190,5 +258,146 @@ export class GridRoom {
     observer.observe(area);
     observer.observe(band);
     this._watched = { band, observer };
+  }
+
+  private readonly _handled = (): void => {
+    this._handledAt = performance.now();
+  };
+
+  /**
+   * Keeps a scroll someone made. The browser scrolls too: hours that get shorter for a moment, as
+   * while a header is measured, take the end of the scroll with them, and one that brings focus into
+   * view is over once focus moves on. Neither is anyone's place.
+   */
+  private readonly _scrolled = (): void => {
+    const seen = this._seen;
+    if (!seen?.area.isConnected || !this._place) return;
+    const top = seen.area.scrollTop;
+    const theirs = performance.now() - this._handledAt < HAND_MS;
+    if (Math.abs(top - seen.top) <= 1 || !(theirs || this._host.showsPick())) return;
+    if (theirs) this._handled();
+    seen.top = top;
+    // At the very top it is what stands over the hours that is read.
+    this._place.minute = top > 0 ? minuteAtTop(seen) : -Infinity;
+    this._follow(false);
+  };
+
+  /** Hears the hands on the events area. */
+  private _hear(area: HTMLElement | null): void {
+    const was = this._heard;
+    if (was === area) return;
+    for (const type of HANDS) was?.removeEventListener(type, this._handled);
+    was?.removeEventListener('scroll', this._scrolled);
+    was?.style.removeProperty('overflow-anchor');
+    this._heard = area;
+    for (const type of HANDS) area?.addEventListener(type, this._handled, { passive: true });
+    area?.addEventListener('scroll', this._scrolled, { passive: true });
+    // What is put in place here would be moved again by the browser, which keeps still what the rows
+    // pinned over the hours cover.
+    area?.style.setProperty('overflow-anchor', 'none');
+  }
+
+  private _follow(follows: boolean): void {
+    if (this.followsNow === follows) return;
+    this.followsNow = follows;
+    this._host.followed();
+  }
+
+  /**
+   * Puts one day's hours where it is worth reading from, where they scroll: today an hour before now,
+   * and on with it, any other day at its first timed event. An hour someone scrolled to is kept for as
+   * long as that day stays, whatever comes and goes over the hours or takes the area's place. Nothing
+   * moves under a hand that may move an event. Several days open at their first hour.
+   *
+   * After every update, and once the rows over the hours are pinned or their size changed.
+   */
+  placeHours(): void {
+    const area = this._area;
+    const bodies = area?.querySelectorAll<HTMLElement>('.grid-day-body') ?? [];
+    const slot = daySlotOn(bodies[0]);
+    if (!area || bodies.length !== 1 || slot?.kind !== 'time') {
+      this._hear(null);
+      this._seen = null;
+      this.placeAgain();
+      this._follow(false);
+      return;
+    }
+    const { clientHeight } = area;
+    if (clientHeight <= 0 || this._host.held()) return;
+    const day = new Date(slot.timestamp);
+    const key = getLocalDateKey(day);
+    const same = this._place?.key === key;
+    // Before what moved the hours is read: a scroll the browser hasn't told of yet.
+    if (same && this._seen?.area === area) this._scrolled();
+    if (!same) this._place = { key, minute: null };
+    const most = area.scrollHeight - clientHeight;
+    this._hear(most > 0 ? area : null);
+    const [body] = bodies;
+    const box = area.getBoundingClientRect();
+    const scale = drawnScale(area);
+    const perMinute = body.offsetHeight / (slot.endMin - slot.startMin);
+    const was = area.scrollTop;
+    const seen: HoursSeen = {
+      area,
+      from: (body.getBoundingClientRect().top - box.top) / scale - area.clientTop + was,
+      perMinute,
+      startMin: slot.startMin,
+      top: was,
+    };
+    const pinned = computedPx(area.style.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY));
+    const { minute } = this._place!;
+    const wanted =
+      minute === null
+        ? this._opening(body, seen, day, pinned, clientHeight)
+        : seen.from + (minute - slot.startMin) * perMinute;
+    const top = Math.max(0, Math.min(most, wanted));
+    if (Math.abs(top - was) > 1 && !(same && this._hidesFocus(top - was, box, pinned * scale))) {
+      area.scrollTop = top;
+      seen.top = area.scrollTop;
+    }
+    this._seen = seen;
+    this._follow(this._place!.minute === null && most > 0 && Zone.sameDay(day, new Date()));
+  }
+
+  /** How far down the area the hours open, in pixels. */
+  private _opening(
+    body: HTMLElement,
+    seen: HoursSeen,
+    day: Date,
+    pinned: number,
+    height: number,
+  ): number {
+    const now = new Date();
+    const today = Zone.sameDay(day, now);
+    const first = Math.min(
+      ...[...body.querySelectorAll<HTMLElement>('.grid-event:not(.grid-new-event *)')].map(
+        (event) => Grid.blockSpanPct(event).top,
+      ),
+    );
+    const at = today
+      ? (Grid.minutesFromMidnight(now) - seen.startMin) * seen.perMinute
+      : (first / 100) * body.offsetHeight;
+    const lead = Math.min(
+      (today ? LEAD_MINUTES.now : LEAD_MINUTES.event) * seen.perMinute,
+      (height - pinned) * LEAD_SHARE,
+    );
+    // From the first hour on, what stands over the hours is in view as well.
+    return at > lead && Number.isFinite(at) ? seen.from - pinned + at - lead - LEAD_ROOM : 0;
+  }
+
+  /**
+   * Whether a scroll would take what has keyboard focus out of view, which the browser brought there.
+   *
+   * @param by - How far, in the area's pixels
+   * @param box - The area's box
+   * @param pinned - What is pinned at its top, as drawn
+   */
+  private _hidesFocus(by: number, box: DOMRect, pinned: number): boolean {
+    const focus = this._host.focusedInCard();
+    if (!focus?.matches(':focus-visible') || !this._area?.contains(focus)) return false;
+    if (focus.closest('[data-pinned]')) return false;
+    const { top, bottom } = focus.getBoundingClientRect();
+    const shows = (moved: number) => bottom - moved > box.top + pinned && top - moved < box.bottom;
+    return shows(0) && !shows(by * drawnScale(this._area));
   }
 }

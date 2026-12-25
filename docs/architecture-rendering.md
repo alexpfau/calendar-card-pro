@@ -331,7 +331,9 @@ layout engine.
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
   and hands each event and to-do what its lane's header shows, to leave out. `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
-  height that is given, for Grid and an opened day alike, though not under a hand moving an event. One day's named lanes
+  height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
+  every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
+  keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes
   divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
   lanes as their columns in place of the days, an event several lanes hold spans neighbors
   (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).

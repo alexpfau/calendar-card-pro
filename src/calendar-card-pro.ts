@@ -2235,6 +2235,9 @@ class CalendarCardPro extends LitElement {
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
+      gridPinned: () => {
+        if (this.effectiveView === 'grid' && !this._day.dayPending) this._gridRoom.placeHours();
+      },
       gridLanesToHave: () => this._lanes.gridLanesToHave,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
@@ -2670,11 +2673,12 @@ class CalendarCardPro extends LitElement {
   private readonly _reading = new ReadingPlace(this._viewHost);
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
-  /** How many rows Grid's all-day band takes of a height of its own. */
+  /** Grid's rows and where its hours open, in a height of its own. */
   private readonly _gridRoom: GridRoom = new GridRoom({
     config: () => this.config,
     focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusedInCard: () => this._focusedInCard(),
+    followed: () => this._syncClockTimer(),
     heightGiven: () =>
       this._day.dayIsOpen ||
       CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot) ||
@@ -2684,6 +2688,7 @@ class CalendarCardPro extends LitElement {
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
+    showsPick: () => this._searchRing !== null,
   });
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(
@@ -5523,7 +5528,7 @@ class CalendarCardPro extends LitElement {
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
     this._dayCards.release();
-    this._gridRoom.rest();
+    this._gridRoom.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -5976,7 +5981,8 @@ class CalendarCardPro extends LitElement {
    * an event's start or end, which `_syncNowBoundaryTimer` covers.
    *
    * A minute from now while a countdown or count-up that names minutes or hours, time left, or a
-   * progress bar, is on screen. Otherwise the next local midnight, which moves the mark of today, "Today"
+   * progress bar, is on screen, or while one day's hours go on with the time (`GridRoom.followsNow`).
+   * Otherwise the next local midnight, which moves the mark of today, "Today"
    * and "Tomorrow", a countdown or count-up that names days, the day counter, and the dimming of
    * a past all-day event or empty day, on every card. Sooner where the forecast turns stale
    * before then (`_weatherStale`). Null where the now line's own tick repaints every minute
@@ -6012,7 +6018,7 @@ class CalendarCardPro extends LitElement {
       1,
     ).getTime();
 
-    return this._drawsMovingClockText(now, midnight)
+    return this._gridRoom.followsNow || this._drawsMovingClockText(now, midnight)
       ? Math.min(now + Constants.TIMING.CLOCK_TICK_INTERVAL, midnight)
       : midnight;
   }
@@ -7436,7 +7442,10 @@ class CalendarCardPro extends LitElement {
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     this._gridRoom.keepMoreFocus();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.rest();
-    else if (!this._day.dayIsOpen) this._gridRoom.fitBand();
+    else if (!this._day.dayIsOpen) {
+      this._gridRoom.fitBand();
+      this._gridRoom.placeHours();
+    }
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -14476,6 +14485,7 @@ class CalendarCardPro extends LitElement {
       this._pages.carriedDay = null;
       this._pages.goToPage(null);
       this._year.resetYear(pressed);
+      this._gridRoom.placeAgain();
       // Where the opened day stays, it is home's.
       if (this._day.dayIsOpen) this._day.showDay(this._pages.dayForOneDay());
     }
@@ -14575,7 +14585,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Scrolls everything in the card back to where it starts, after a return drew it: a wall left
-   * scrolled would hide today. The month's weeks and lists and the year stand at their day by
+   * scrolled would hide today. One day's hours go to where they open. The month's weeks and lists and the year stand at their day by
    * themselves (`MonthController.monthToStart`, `YearController.resetYear`).
    */
   private _scrollToStart(): void {
@@ -14587,6 +14597,7 @@ class CalendarCardPro extends LitElement {
       if (element.scrollTop !== 0) element.scrollTop = 0;
       if (element.scrollLeft !== 0) element.scrollLeft = 0;
     }
+    this._viewHost.gridPinned();
   }
 
   /**

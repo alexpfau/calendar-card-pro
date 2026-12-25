@@ -140,6 +140,12 @@ time_grid:
   min_lane_width: 40
 ```
 
+### One Day in Grid Opens at Now
+
+A Grid with a height of its own that shows one day opened its hours at `start_time`. Today now opens
+an hour before now and moves on with the time, and any other day opens at its first event, so a card
+on the wall shows the evening without a press. A place you scroll to is kept while that day stays.
+
 ### Grid's All-Day Band Leaves the Hours Their Room
 
 In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)

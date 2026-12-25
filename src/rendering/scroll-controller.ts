@@ -58,6 +58,8 @@ export interface ScrollHost {
   effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
+  /** The rows over Grid's hours were pinned, or their size or the hours' changed. */
+  gridPinned(): void;
   isConnected(): boolean;
   isInitialLoad(): boolean;
   /** Where List's dates end in the area while its lanes scroll under them, else null. */
@@ -388,6 +390,8 @@ export class ScrollController {
     } else {
       area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
     }
+    // Before the fade is measured: this may scroll the area.
+    if (parts.kind === 'grid') this._host.gridPinned();
     // What stays at the top never fades, so the fade starts under it.
     measureEdges(area);
   }
