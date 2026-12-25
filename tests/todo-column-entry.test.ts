@@ -523,7 +523,7 @@ describe('the entry’s styles', () => {
     ]);
     // The header keeps a second line's room for every entry that did not take the date's line.
     expect(
-      of(".day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header"),
+      of(".day-column:has(> .todo-entry-date:not([data-todo-place='date'])) .column-day-header"),
     ).toEqual(['padding-block-end: calc(var(--calendar-card-column-header-gap, 8px) + 28px)']);
     // A pinned entry stays as far above its header's bottom as it stands.
     expect(of('.column-grid[data-pinned] > .day-column > .todo-entry-date')).toEqual([
@@ -555,7 +555,7 @@ describe('the entry’s styles', () => {
     ]);
     expect(
       of(
-        ".column-grid.with-lanes > .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header",
+        ".column-grid.with-lanes > .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) .column-day-header",
       ),
     ).toEqual(['padding-block-end: calc(var(--calendar-card-lane-band-pad-bottom) + 1px + 28px)']);
     // Pinned with the whole band (backlog item 729), whose height the card writes: its date's line

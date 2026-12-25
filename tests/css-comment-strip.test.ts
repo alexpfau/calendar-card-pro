@@ -279,10 +279,12 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(349_000);
+    expect(saved).toBeLessThan(352_000);
+    // The notes on the mode menu and the first frame (backlog item 763) move it to 352,000.
+    // The notes on the Day List beside the weeks (backlog item 775) move it to 350,000.
+    // The notes on Agenda's Summary, its date, its lines and "+N" (backlog item 769) move it to 349,000.
     // The notes on Month's modes, its low cards' weeks alone, a short grid's last lines and the rule
-    // under a day's name (backlog item 775) move it to 347,000;
-    // those on the mode menu (763) and on the Day List beside the month (776) to 349,000.
+    // under a day's name (backlog item 775) move it to 347,000.
     // The notes on what a day that opens shows of it, its way back and Grid's "+N" among the hours
     // (backlog item 772) moved it from 343,000 to 345,000.
     // The note on what follows an all-day badge wrapping before the badge is cut (backlog item 771)

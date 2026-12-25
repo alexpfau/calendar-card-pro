@@ -37,6 +37,10 @@ import {
   openPageOf,
   openPanels,
   pagesOf,
+  pressReset,
+  resetButton,
+  resultRows,
+  searchFor,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -49,6 +53,7 @@ import { walkSchema } from '../src/rendering/editor/panels';
 import {
   ACTION_OPTIONS,
   CARD_ACTIONS,
+  DAY_ACTIONS,
   DAY_ACTION_OPTIONS,
   EVENT_ACTIONS,
   EVENT_ACTION_OPTIONS,
@@ -99,6 +104,8 @@ const EXPECTED_EVENT_ACTIONS = [
  * on a day, so they are not offered.
  */
 const EXPECTED_DAY_ACTIONS = [
+  'open-day',
+  'day-panel',
   'add-event',
   'more-info',
   'navigate',
@@ -189,10 +196,13 @@ describe('card action options', () => {
   it('defines an English label for every card action', () => {
     // Reconciled against CARD_ACTIONS rather than listed again, so a second card action
     // added later is covered without anyone remembering this file.
-    for (const action of [...CARD_ACTIONS, ...EVENT_ACTIONS]) {
+    for (const action of [...CARD_ACTIONS, ...EVENT_ACTIONS, ...DAY_ACTIONS]) {
       expect(EDITOR_STRINGS[cardActionLabelKey(action)]).toBeTruthy();
     }
     expect([...EVENT_ACTIONS]).toEqual(['details']);
+    expect([...DAY_ACTIONS]).toEqual(['open-day', 'day-panel']);
+    expect(EDITOR_STRINGS[cardActionLabelKey('open-day')]).toBe('Open Day');
+    expect(EDITOR_STRINGS[cardActionLabelKey('day-panel')]).toBe('Open Day Panel');
     expect(EDITOR_STRINGS[cardActionLabelKey('details')]).toBe('Show Event Details');
     expect(EDITOR_STRINGS[cardActionLabelKey('expand')]).toBe('Toggle Compact/Expanded View');
     expect(EDITOR_STRINGS[cardActionLabelKey('refresh')]).toBe('Refresh Events');
@@ -658,14 +668,21 @@ describe('the day tap action in the editor', () => {
 
   const last = (reported: ReadonlyArray<Record<string, unknown>>) => reported[reported.length - 1];
 
-  it('stores Add Event and Home Assistant’s actions whole, and Nothing as no key', async () => {
+  const offeredActions = (element: Awaited<ReturnType<typeof mountEditor>>) => {
+    const node = formOf(element, 'actions:day_tap_action')!.schema.find(
+      ({ name }) => name === 'day_tap_action',
+    ) as unknown as { selector: { ui_action: { actions: ReadonlyArray<string> } } };
+    return node.selector.ui_action.actions;
+  };
+
+  it('stores Add Event, Home Assistant’s actions and Nothing whole, and Open Day as no key', async () => {
     const script = {
       action: 'perform-action',
       perform_action: 'script.add_shift',
       data: { date: '{date}' },
     };
     const { element, reported } = await mount({});
-    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'none' });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'open-day' });
 
     await changeField(element, 'actions:day_tap_action', { action: 'add-event' });
     expect(last(reported)).toEqual({
@@ -678,7 +695,91 @@ describe('the day tap action in the editor', () => {
     expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: script });
 
     await changeField(element, 'actions:day_tap_action', { action: 'none' });
+    expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: { action: 'none' } });
+  });
+
+  it('leaves a day to the card’s own tap until one is chosen, and stores Open Day chosen there', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({ tap_action });
+    // Nothing is written for a day, which the card's tap runs on: the field says so, and offers it.
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'card-tap' });
+    expect(offeredActions(element)[0]).toBe('card-tap');
+    await changeField(element, 'card:title', 'Family');
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action, title: 'Family' });
+
+    // Only written does it go before the card's tap, so the default is kept as a line here.
+    const opens = { action: 'open-day' };
+    await changeField(element, 'actions:day_tap_action', opens);
+    expect(last(reported)).toMatchObject({ tap_action, day_tap_action: opens });
+    await changeField(element, 'card:title', 'Home');
+    expect(last(reported)).toMatchObject({ tap_action, day_tap_action: opens, title: 'Home' });
+  });
+
+  it('tells Nothing chosen from a day left to the card’s tap', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({ tap_action });
+    const nothing = { action: 'none' };
+    await changeField(element, 'actions:day_tap_action', nothing);
+    expect(last(reported)).toMatchObject({ day_tap_action: nothing });
+    await changeField(element, 'actions:day_tap_action', { action: 'card-tap' });
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action });
+    await changeField(element, 'actions:day_tap_action', nothing);
+    // Kept once the card has no tap of its own, where a day without the line opens.
+    await changeField(element, 'actions:tap_action', nothing);
+    expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: nothing });
+  });
+
+  it('says in Reset and in Stored Settings what a day does without its line', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({
+      tap_action,
+      day_tap_action: { action: 'open-day' },
+    });
+    await openPageOf(element, 'actions:day_tap_action');
+    const reset = (await resetButton(element, 'day_tap_action'))!;
+    expect(reset.textContent).toContain('Same as Card Tap Action, Else Open Day');
+    await pressReset(element, 'actions:day_tap_action');
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'card-tap' });
+  });
+
+  it('stores the same for the same presses, reopened in between or not', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({});
+    await changeField(element, 'actions:day_tap_action', { action: 'day-panel' });
+    await changeField(element, 'actions:day_tap_action', { action: 'open-day' });
     expect(last(reported)).toEqual({ profiles: PROFILES });
+    await changeField(element, 'actions:tap_action', tap_action);
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action });
+  });
+
+  it('is found by the names and the YAML values of its own actions', async () => {
+    const { element } = await mount({});
+    const found = async (editor: typeof element, words: string) => {
+      await searchFor(editor, words);
+      return resultRows(editor).some(({ id }) => id === 'actions:day_tap_action');
+    };
+    for (const words of ['open day panel', 'day-panel']) {
+      expect(await found(element, words), words).toBe(true);
+    }
+    expect(await found(element, 'else open day')).toBe(false);
+    const own = await mount({ tap_action: { action: 'navigate', navigation_path: '/there' } });
+    expect(await found(own.element, 'else open day')).toBe(true);
+  });
+
+  it('leaves an action of the same name alone in the YAML', async () => {
+    const written = { action: 'card-tap', data: { id: 'kept' } };
+    const { element, reported } = await mount({ hold_action: written, day_tap_action: written });
+    await changeField(element, 'card:title', 'Family');
+    expect(last(reported)).toMatchObject({ hold_action: written, day_tap_action: written });
+  });
+
+  it('writes nothing for a day once the card’s own tap is gone', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({ tap_action });
+    await changeField(element, 'actions:tap_action', { action: 'none' });
+    expect(last(reported)).toEqual({ profiles: PROFILES });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'open-day' });
   });
 
   it('shows a stored action of Home Assistant’s as stored', async () => {

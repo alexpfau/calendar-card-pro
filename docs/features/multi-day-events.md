@@ -18,7 +18,8 @@ profiles:
         split_multiday_events: false # one row for the whole event
 ```
 
-Grid and Month ignore it and place multi-day events themselves.
+Grid and Month ignore it and place multi-day events themselves, and the agenda's
+[summary](/features/summary-view) always has them on every day.
 
 ## ✂️ How Each Day Is Shown
 

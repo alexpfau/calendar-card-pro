@@ -405,27 +405,78 @@ describe('the count', () => {
     await press(card, more);
     expect([days(card), label(card)]).toEqual([8, '8 Days']);
     await loaded(card);
-    expect(windows.slice(asked)).toEqual(Array(3).fill(windows[asked]));
-    expect(windows[asked]).toBe('start=2026-11-25T00:00:00.000Z&end=2026-11-26T00:00:00.000Z');
+    expect(windows.slice(asked)).toEqual(
+      Array(3).fill('start=2026-11-18T00:00:00.000Z&end=2026-11-26T00:00:00.000Z'),
+    );
   });
 
-  it('loads a few quick presses once, and only the days it has not', async () => {
+  it.each([0, 400])(
+    'loads once for a few quick presses, for the last number, where a draw takes %s ms',
+    async (draw) => {
+      const card = await mount(
+        config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+        { width: 1400 },
+      );
+      const asked = windows.length;
+      vi.useFakeTimers({ now: NOW });
+      if (draw > 0) {
+        const slow = card as unknown as { scheduleUpdate(): unknown };
+        const real = slow.scheduleUpdate.bind(card);
+        slow.scheduleUpdate = async () => {
+          await new Promise((resolve) => setTimeout(resolve, draw));
+          return real();
+        };
+      }
+      // A press counts from when it is drawn, so a slow tablet has as long for the next as a fast one.
+      const last = Constants.TIMING.COUNT_LOAD_DELAY - 1;
+      for (let presses = 0; presses < 3; presses += 1) {
+        find(card, more)!.click();
+        await vi.advanceTimersByTimeAsync(draw + last);
+      }
+      expect([days(card), label(card), windows.length]).toEqual([10, '10 Days', asked]);
+      await vi.advanceTimersByTimeAsync(1 + draw * 2);
+      expect(windows.slice(asked)).toEqual(
+        Array(3).fill('start=2026-11-18T00:00:00.000Z&end=2026-11-28T00:00:00.000Z'),
+      );
+      expect(card.shadowRoot!.querySelectorAll('.grid-event')).not.toHaveLength(0);
+    },
+  );
+
+  it.each([1, 2])('forgets an event deleted while fewer days showed, %s more later', async (by) => {
     const card = await mount(
-      config({ view: 'grid', toolbar: { show: true, view_switcher: false } }),
+      config({
+        view: 'grid',
+        days_to_show: 3,
+        profiles: [{ name: 'Anna', calendars: ['calendar.anna'] }],
+        toolbar: { show: true, view_switcher: false },
+      }),
       { width: 1400 },
     );
-    const asked = windows.length;
-    for (let presses = 0; presses < 3; presses += 1) await press(card, more);
-    expect([days(card), label(card), windows.length]).toEqual([10, '10 Days', asked]);
-    await loaded(card);
-    expect(windows.slice(asked)).toEqual(
-      Array(3).fill('start=2026-11-25T00:00:00.000Z&end=2026-11-28T00:00:00.000Z'),
+    let dates = ['19', '22'];
+    vi.mocked(card.hass.callApi!).mockImplementation(() =>
+      Promise.resolve(
+        dates.map((date) => ({
+          summary: `Swim ${date}`,
+          start: { dateTime: `2026-11-${date}T09:00:00Z` },
+          end: { dateTime: `2026-11-${date}T11:00:00Z` },
+        })),
+      ),
     );
-    expect(card.shadowRoot!.querySelectorAll('.grid-event')).not.toHaveLength(0);
-    // Back within what is loaded, nothing is asked for.
+    const drawn = () =>
+      [...card.shadowRoot!.querySelectorAll('.grid-event .event-title')].map((title) =>
+        title.textContent!.trim(),
+      );
+    await press(card, more);
+    await press(card, more);
+    await loaded(card);
+    expect(drawn()).toEqual(['Swim 19', 'Swim 22']);
     await press(card, fewer);
     await loaded(card);
-    expect(windows).toHaveLength(asked + 3);
+    expect(drawn()).toEqual(['Swim 19']);
+    dates = ['19'];
+    for (let presses = 0; presses < by; presses += 1) await press(card, more);
+    await loaded(card);
+    expect([days(card), drawn()]).toEqual([4 + by, ['Swim 19']]);
   });
 
   it('stays where fewer fit, says for how many there is room, and comes back', async () => {
@@ -592,7 +643,10 @@ describe('over an opened day', () => {
 });
 
 describe('the first frame', () => {
-  /** Mounts a card laid out at a width, and says what it draws first, before any timer. */
+  /**
+   * Mounts a card and says what it draws first, before any timer. Laid out at a width it has a box;
+   * hidden it has none, and its style says what its author wrote.
+   */
   async function first(raw: Raw, width: string): Promise<CardUnderTest> {
     const real = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
@@ -601,6 +655,8 @@ describe('the first frame', () => {
         : real(element, pseudo),
     );
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.getBoundingClientRect = () =>
+      new DOMRect(0, 0, width.endsWith('px') ? Number.parseFloat(width) : 0, 0);
     card.setConfig(raw);
     card.hass = hass();
     document.body.appendChild(card);
@@ -623,19 +679,33 @@ describe('the first frame', () => {
     expect(label(await first(raw, '1000px'))).toBe('Day Cards');
   });
 
-  it('starts where the card is narrow, and where it turns out not to be', async () => {
-    const card = await first(narrow, '540px');
-    expect(label(card)).toBe('Day');
-    // The dashboard settles at another width: that one decides, once.
-    card.fitToWidth(1000);
+  it.each([
+    [540, 'Day', 'grid'],
+    [1000, 'List', 'list'],
+  ])('names no layout before `narrow` has a settled width, %s px', async (width, name, view) => {
+    // The dashboard moves on from the first width it gives the card.
+    const card = await first(narrow, `${1540 - width}px`);
+    const shown = () => [find(card, '.header-toolbar'), card.shadowRoot!.textContent];
+    expect(find(card, '.mode-button')).toBeNull();
+    expect(find(card, '.view-switcher')).toBeNull();
+    expect(shown()[1]).toContain('Loading');
+    card.fitToWidth(width);
     await settle(card);
-    expect(card.effectiveView).toBe('list');
-    card.fitToWidth(540);
+    expect([label(card), card.effectiveView]).toEqual([name, view]);
+    // Pressing the layout already marked is a pick too, which no width undoes.
+    const marked = `.view-switcher-segment[data-view="${view === 'grid' ? 'time_grid' : 'agenda'}"]`;
+    await press(card, marked);
+    card.fitToWidth(1540 - width);
     await settle(card);
-    expect(card.effectiveView).toBe('list');
+    expect(card.effectiveView).toBe(view);
   });
 
-  it('is drawn at its width where a hidden card is shown', async () => {
+  it.each([
+    [540, 'Day', '100%'],
+    [1000, 'List', '100%'],
+    [540, 'Day', 'auto'],
+  ])('starts a hidden card where it is shown at, %s px in %s of %s', async (px, name, width) => {
+    vi.useFakeTimers({ now: NOW });
     const observed: Array<(width: number) => void> = [];
     vi.stubGlobal(
       'ResizeObserver',
@@ -651,12 +721,15 @@ describe('the first frame', () => {
         disconnect() {}
       },
     );
-    const card = await first(narrow, 'auto');
-    expect(label(card)).toBe('List');
-    observed[0](540);
+    const card = await first(narrow, width);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(find(card, '.mode-button')).toBeNull();
+    observed[0](px);
+    await vi.advanceTimersByTimeAsync(1000);
     await card.updateComplete;
-    expect(label(card)).toBe('Day');
+    expect(label(card)).toBe(name);
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });
 

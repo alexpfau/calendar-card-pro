@@ -529,11 +529,18 @@ const monthCellOf = (card: Card, key: string) =>
       new Date(`${key}T00:00:00`).getTime(),
   )!;
 
-/** Opens a day's panel from a wide month's cell, as Enter on it does. */
+/** Space on a wide month's cell, which lists its day in the Day Panel; Enter opens the day. */
+function pressSpace(cell: HTMLElement): void {
+  for (const type of ['keydown', 'keyup']) {
+    cell.dispatchEvent(new KeyboardEvent(type, { key: ' ', bubbles: true, composed: true }));
+  }
+}
+
+/** Opens a day's panel from a wide month's cell, as Space on it does; Enter opens the day. */
 async function openPanelOn(card: Card, key: string): Promise<HTMLElement> {
   const cell = monthCellOf(card, key);
   cell.focus();
-  cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+  pressSpace(cell);
   await play(card);
   return document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
 }
@@ -594,8 +601,14 @@ const BUSY = [
 
 describe('List', () => {
   it('merges a day’s to-dos into its events by time, the overdue entry on today’s date', async () => {
-    // Without the day line, whose date is a heading carrying the id ("the day line" below).
-    const card = await mount({ view: 'list', days_to_show: 7, day_line: false });
+    // Without the day line, whose date is a heading carrying the id ("the day line" below), and
+    // without a day's tap, whose button carries it.
+    const card = await mount({
+      view: 'list',
+      days_to_show: 7,
+      day_line: false,
+      day_tap_action: { action: 'none' },
+    });
     expect(rowsOf(dayOf(card, '2026-06-17')!)).toEqual([
       '○ Call the dentist',
       '○ Empty the dishwasher',
@@ -1399,12 +1412,18 @@ describe('a calendar to-do that leaves', () => {
   });
 
   it('hands focus to the next day drawn, which latest_first draws earlier', async () => {
-    const card = await mount({ view: 'list', days_to_show: 7 });
+    // Where a date is a button, the next case's, focus stays on the day.
+    const card = await mount({ view: 'list', days_to_show: 7, day_tap_action: { action: 'none' } });
     detailsOf(card, 'Pack the swim bag').focus();
     await push(card, CHORES, without('c5'));
     expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Renew the car insurance');
     card.remove();
-    const latest = await mount({ view: 'list', days_to_show: 7, event_order: 'latest_first' });
+    const latest = await mount({
+      view: 'list',
+      days_to_show: 7,
+      event_order: 'latest_first',
+      day_tap_action: { action: 'none' },
+    });
     detailsOf(latest, 'Pack the swim bag').focus();
     await push(latest, CHORES, without('c5'));
     // Today's first control, its overdue entry.
@@ -1461,8 +1480,9 @@ describe('a calendar to-do that leaves', () => {
   });
 
   it('hands focus to the day itself where no to-do is left: its date, column header or cell', async () => {
+    // On a card whose dates are no buttons, which would take it.
     lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
-    const list = await mount({ view: 'list', days_to_show: 7 });
+    const list = await mount({ view: 'list', days_to_show: 7, day_tap_action: { action: 'none' } });
     detailsOf(list, 'Pack the swim bag').focus();
     await push(list, CHORES, []);
     expect(focused(list)?.classList.contains('date-column')).toBe(true);
@@ -1470,7 +1490,10 @@ describe('a calendar to-do that leaves', () => {
     list.remove();
 
     lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };
-    const columns = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
+    const columns = await mount(
+      { ...COLUMNS, days_to_show: 4, day_tap_action: { action: 'none' } },
+      900,
+    );
     detailsOf(columns, 'Pack the swim bag').focus();
     await push(columns, CHORES, []);
     expect(focused(columns)?.classList.contains('column-day-header')).toBe(true);
@@ -1571,7 +1594,7 @@ describe('a calendar to-do that leaves', () => {
       adds.remove();
 
       lists = { [CHORES]: [CHORE_ITEMS[6]], [SHOPPING]: [] };
-      const card = await mount({ view: 'month' }, 375);
+      const card = await mount({ view: 'month', day_tap_action: { action: 'none' } }, 375);
       cellOf(card, 'Tuesday, June 23').click();
       await play(card);
       listed(card, 'Renew the car insurance')!.focus();
@@ -1679,9 +1702,8 @@ describe('a calendar to-do that leaves', () => {
     };
     const card = await mount({ view: 'month' }, 1200);
     const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
-    today.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    today.focus();
+    pressSpace(today);
     await play(card);
     const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
     const details = (title: string) =>
@@ -1698,9 +1720,8 @@ describe('a calendar to-do that leaves', () => {
     lists = { [CHORES]: [CHORE_ITEMS[0]], [SHOPPING]: [] };
     const card = await mount({ view: 'month' }, 1200);
     const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
-    today.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    today.focus();
+    pressSpace(today);
     await play(card);
     const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
     panel.shadowRoot!.querySelector<HTMLInputElement>('.day-panel-rows input.todo-ring')!.focus();
@@ -1840,10 +1861,10 @@ describe('Columns', () => {
     const card = await mount({ ...COLUMNS, days_to_show: 4 }, 900);
     expect(drewColumns(card)).toBe(true);
     const today = dayOf(card, '2026-06-17')!;
-    // After the header, never inside it: the header may be the day's add button.
+    // After the date's heading, never inside it: the header in it is the day's button.
     const entry = datedEntryOf(today)!;
-    expect(entry.previousElementSibling?.classList.contains('column-day-header')).toBe(true);
-    expect(entry.closest('.column-day-header')).toBeNull();
+    expect(entry.previousElementSibling?.classList.contains('column-day-heading')).toBe(true);
+    expect(entry.closest('.column-day-heading, .column-day-header')).toBeNull();
     expect(rowsOf(today)).toEqual([
       '○ Call the dentist',
       '○ Empty the dishwasher',
@@ -2010,7 +2031,12 @@ describe('Columns', () => {
           expect(index + 3).toBe(Number(head.style.gridRow));
         }
         // ...nothing else in its rows: the header, its rule and the entry share the header's...
-        const own = [...day.children].filter((child) => !child.classList.contains('column-lanes'));
+        const own = [...day.children]
+          // The heading around a date that is a button has no box: what it holds is laid out.
+          .flatMap((child) =>
+            child.matches('.column-day-heading') ? [...child.children] : [child],
+          )
+          .filter((child) => !child.classList.contains('column-lanes'));
         for (const child of own) {
           expect(
             child.matches('.column-day-header, .column-header-separator, .todo-entry-date'),
@@ -3255,7 +3281,7 @@ describe('the overdue entry', () => {
     await pressClose();
     expect($(card, '.todo-entry')).toBeNull();
     expect(card.shadowRoot!.activeElement).toBe(
-      $(card, '#calendar-card-day-2026-06-17')!.closest('.date-column'),
+      $(card, '#calendar-card-day-2026-06-17')!.closest('.day-add-button'),
     );
   });
 });
@@ -3295,9 +3321,7 @@ describe('the overdue entry under the filter (670)', () => {
     );
     const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
     today.focus();
-    today.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    pressSpace(today);
     await play(card);
     const root = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
     const day = text(root.querySelector('#day-panel-day'));
@@ -3329,9 +3353,7 @@ describe('the overdue entry under the filter (670)', () => {
     );
     const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
     today.focus();
-    today.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    pressSpace(today);
     await play(card);
     const root = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!.shadowRoot!;
     const day = text(root.querySelector('#day-panel-day'));
@@ -3600,13 +3622,11 @@ describe('the Day Panel', () => {
     expect(await deleteFrom('Book club')).toMatch(/^\u2068Ben\u2069, Piano/);
   });
 
-  /** Opens today's Day Panel from a wide month's cell, as Enter on it does. */
+  /** Opens today's Day Panel from a wide month's cell, as Space on it does. */
   const openToday = async (card: Card) => {
     const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
     today.focus();
-    today.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    pressSpace(today);
     await play(card);
     return document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
   };
@@ -3979,7 +3999,8 @@ describe('what stays drawn as a day’s to-dos come and go', () => {
       )!;
     const before = cell();
     expect(before.getAttribute('aria-label')).toContain('1 to-do');
-    before.click();
+    before.focus();
+    pressSpace(before);
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
     await push(card, CHORES, without('c7'));
@@ -4086,9 +4107,8 @@ describe('a card without lists, as it drew before them', () => {
   it('keeps the Day Panel’s rows by their place', async () => {
     const card = await mount({ view: 'month', todo_lists: undefined }, 1200);
     const today = $$(card, '.month-day').find((each) => each.classList.contains('today'))!;
-    today.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
-    );
+    today.focus();
+    pressSpace(today);
     await play(card);
     const rows = () =>
       document.body
@@ -4487,29 +4507,60 @@ describe('the day line (backlog item 493)', () => {
 
   it('makes each List date and each Columns date a heading naming its day', async () => {
     const list = await mount({ view: 'list', days_to_show: 3 });
-    const heading = $(list, '#calendar-card-day-2026-06-17')!;
-    expect(heading.classList.contains('day-heading')).toBe(true);
+    const date = $(list, '#calendar-card-day-2026-06-17')!;
+    expect(text(date)).toBe('Wed 17 Jun');
+    // The heading is named by the date, and the button in it by what it does.
+    const heading = date.closest<HTMLElement>('.day-heading')!;
     expect(heading.getAttribute('role')).toBe('heading');
     expect(heading.getAttribute('aria-level')).toBe('2');
-    expect(text(heading)).toBe('Wed 17 Jun');
+    expect(heading.getAttribute('aria-labelledby')).toBe(date.id);
+    expect(heading.hasAttribute('id')).toBe(false);
+    const button = heading.querySelector('[role="button"]')!;
+    expect(button.contains(date)).toBe(true);
+    expect(button.getAttribute('aria-label')).toBe('Open Day, Wednesday, June 17, 2026');
     // The overdue count stays out of the heading, after it in the date cell.
     expect(heading.closest('td')!.querySelector('.todo-entry-date')).not.toBeNull();
     expect(heading.querySelector('.todo-entry-date')).toBeNull();
     list.remove();
-    // A date inside the day's add button: the heading is named by the date, not the button.
-    const adds = await mount({
-      view: 'list',
-      days_to_show: 3,
-      day_tap_action: { action: 'add-event' },
-    });
-    const wrapped = $(adds, '.day-heading')!;
-    const date = wrapped.querySelector('.day-add-date')!;
-    expect(wrapped.getAttribute('aria-labelledby')).toBe(date.id);
-    expect(wrapped.hasAttribute('id')).toBe(false);
-    adds.remove();
     const columns = await mount({ ...COLUMNS, days_to_show: 3 }, 900);
-    const headings = $$(columns, '.column-date-content[role="heading"][aria-level="2"]');
+    const days = $$(columns, '.day-column');
+    expect(days.length).toBeGreaterThan(1);
+    for (const day of days) {
+      const headings = day.querySelectorAll('[role="heading"]');
+      expect(headings).toHaveLength(1);
+      expect(headings[0].getAttribute('aria-level')).toBe('2');
+      const named = columns.shadowRoot!.getElementById(
+        headings[0].getAttribute('aria-labelledby')!,
+      );
+      expect(text(named)).toMatch(/^\w{3} \d+ Jun$/);
+      const opens = headings[0].querySelector('[role="button"]')!;
+      expect(opens.contains(named)).toBe(true);
+      expect(opens.getAttribute('aria-label')).toMatch(/^Open Day, /);
+    }
+    // It has no box of its own, so the header is laid out as the day's own child.
+    const rules = columns
+      .shadowRoot!.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules] as CSSStyleRule[])
+      .filter((rule) => rule.selectorText === '.column-day-heading');
+    expect(rules.map((rule) => rule.style.display)).toEqual(['contents']);
+  });
+
+  it.each([
+    ['no button', 'none'],
+    ['a button in the day’s own', 'add-event'],
+  ])('keeps them headings where a date is %s', async (_name, action) => {
+    const over = { days_to_show: 3, day_tap_action: { action } };
+    const list = await mount({ view: 'list', ...over });
+    expect($$(list, '.day-heading[role="heading"]')).toHaveLength($$(list, '.day-table').length);
+    list.remove();
+    const columns = await mount({ ...COLUMNS, ...over }, 900);
+    const headings = $$(columns, '.day-column [role="heading"][aria-level="2"]');
     expect(headings).toHaveLength($$(columns, '.day-column').length);
+    for (const each of headings) {
+      expect(each.querySelector('[role="button"]') !== null).toBe(action !== 'none');
+      const date = each.getAttribute('aria-labelledby');
+      const named = date === null ? each : columns.shadowRoot!.getElementById(date);
+      expect(text(named)).toMatch(/^\w{3} \d+ Jun$/);
+    }
   });
 });
 

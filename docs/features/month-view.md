@@ -123,13 +123,15 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 
 ### Opening a Day Inside the Card
 
-With `day_tap_action: open-day` a tap anywhere on a day opens it large inside the card, hour by hour,
-and **← Month** over its name comes back:
+A tap anywhere on a day opens it large inside the card, hour by hour, and **← Month** over its name
+comes back. An event and "+N more" keep their own tap, and on a [narrow month](#the-narrow-month) a
+tap selects a day as before; the day's name over the list opens it. For a quick look in the
+[Day Panel](#the-day-panel) instead, or to have a tap do nothing, set `day_tap_action`:
 
 ```yaml
 view: month
 day_tap_action:
-  action: open-day
+  action: day-panel # or none
 ```
 
 See [Opening a Day](/features/actions#opening-a-day).
@@ -556,15 +558,14 @@ to the ends of the week. With the toolbar's
 [date navigation](/features/header-toolbar#paging-through-dates), Page Up and Page Down go to the
 month before or after the one shown, on the same date where it has one, or with
 [the coming weeks](#the-coming-weeks) to the page before or after, on the same weekday in the
-same row, and an arrow past the weeks drawn pages there too. Space opens the day's list in a panel,
-and so does Enter unless a tap on a day or on the card does something; on a narrow month both
-select the day. Each day is announced with its full date and how many events it holds, and on a
-wide month as opening a dialog where Enter opens the panel. Rotating or zooming between the wide and narrow month keeps focus
+same row, and an arrow past the weeks drawn pages there too. Enter opens the day and Space opens its
+list in a panel; on a narrow month both select the day. Each day is announced with its full date and how many events it holds, and on a
+wide month as opening a dialog where Enter opens the panel, as it does with `day_tap_action: day-panel` or `none`. Rotating or zooming between the wide and narrow month keeps focus
 on your day.
 
-On a wide month Enter does what a tap that opens a day does: with `day_tap_action: open-day` or
-`add-event` it opens the day inside the card, and with an action of its own, or the card's
-`tap_action`, it runs that. Space always opens the panel, and with `add-event` the day's name at
+On a wide month Enter does what a tap on a day's number does: it opens the day inside the card,
+unless `day_tap_action` or the card's `tap_action` runs something else. With `day_tap_action: none`
+and no `tap_action`, a tap does nothing and Enter opens the panel. Space always opens the panel, and with `add-event` the day's name at
 its top adds an event.
 
 The events in a wide month's days are not stops of their own, so a busy month does not hold

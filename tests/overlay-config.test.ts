@@ -26,7 +26,7 @@ describe('the overlay card’s configuration', () => {
       title: 'Family',
       days_to_show: 7,
       tap_action: { action: 'none' },
-      day_tap_action: { action: 'add-event' },
+      day_tap_action: { action: 'open-day' },
       toolbar: {
         show: true,
         navigation: true,
@@ -38,8 +38,9 @@ describe('the overlay card’s configuration', () => {
     expect(OVERLAY_DEFAULTS.view).toBe('grid');
   });
 
-  it('adds an event from a day where the card leaves a day’s tap to its own, and keeps one it runs', () => {
-    expect(overlayConfig(BASE).day_tap_action).toEqual({ action: 'add-event' });
+  it('opens a day where the card leaves a day’s tap to its own', () => {
+    const opens = { action: 'open-day' };
+    expect(overlayConfig(BASE).day_tap_action).toEqual(opens);
     for (const action of [
       { action: 'none' },
       null,
@@ -48,15 +49,27 @@ describe('the overlay card’s configuration', () => {
       { action: 'overlay' },
       { action: 'details' },
     ]) {
-      expect(overlayConfig({ ...BASE, day_tap_action: action }).day_tap_action).toEqual({
-        action: 'add-event',
-      });
+      expect(overlayConfig({ ...BASE, day_tap_action: action }).day_tap_action).toEqual(opens);
     }
+    // The card's own tap is the small card's; one the overlay writes goes before the day.
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    expect(overlayConfig({ ...BASE, tap_action }).day_tap_action).toEqual(opens);
+    expect(overlayConfig({ ...BASE, overlay: { tap_action } })).not.toHaveProperty(
+      'day_tap_action',
+    );
     // The overlay's own is taken as written, one that is nothing on a day included.
     for (const action of [{ action: 'none' }, { action: 'overlay' }]) {
       expect(
         overlayConfig({ ...BASE, overlay: { day_tap_action: action } }).day_tap_action,
       ).toEqual(action);
+    }
+  });
+
+  it('keeps the card’s own day tap where it opens a day, its panel or a new event', () => {
+    for (const action of ['open-day', 'day-panel', 'add-event']) {
+      expect(overlayConfig({ ...BASE, day_tap_action: { action } }).day_tap_action).toEqual({
+        action,
+      });
     }
   });
 
@@ -226,15 +239,15 @@ describe('a press on an event or a day in the overlay', () => {
     expect(actions(TABLET)).toEqual({
       tap: { action: 'details' },
       hold: { action: 'none' },
-      day: { action: 'add-event' },
+      day: { action: 'open-day' },
     });
     expect(overlayConfig(TABLET)).not.toHaveProperty('event_tap_action');
     expect(overlayConfig(TABLET).tap_action).toEqual({ action: 'none' });
   });
 
-  it('adds an event on a day where the card leaves a tap on one to its own tap', () => {
+  it('opens a day where the card leaves a tap on one to its own tap', () => {
     expect(actions({ ...TABLET, day_tap_action: { action: 'none' } }).day).toEqual({
-      action: 'add-event',
+      action: 'open-day',
     });
     const script = { action: 'perform-action', perform_action: 'script.plan_day' };
     expect(actions({ ...TABLET, day_tap_action: script }).day).toEqual(script);

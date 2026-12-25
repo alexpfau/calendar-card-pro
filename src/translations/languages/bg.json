@@ -61,6 +61,8 @@
   "moreEvents": "Още +{count}",
   "eventCount": "{count} събития",
   "eventCountOne": "{count} събитие",
+  "dayEnded": "Приключили: {count}",
+  "itemCount": "{count} елемента",
   "endsToday": "приключва днес",
   "endsTomorrow": "приключва утре",
   "dayOfEvent": "Ден {day} от {days}",

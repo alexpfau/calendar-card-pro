@@ -61,6 +61,8 @@
   "moreEvents": "還有 {count} 項",
   "eventCount": "{count} 項活動",
   "eventCountOne": "{count} 項活動",
+  "dayEnded": "{count} 項已結束",
+  "itemCount": "{count} 項",
   "endsToday": "今天 {at} 結束",
   "endsTomorrow": "明天 {at} 結束",
   "dayOfEvent": "第{day}天，共{days}天",

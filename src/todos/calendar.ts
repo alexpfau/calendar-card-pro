@@ -75,6 +75,7 @@ import type {
   TodoMonthDay,
   TodoNarrowMark,
   TodoRows,
+  TodoSnippets,
 } from '../rendering/todo-seam';
 
 /** A calendar day's to-dos, as `composeTodoDays` and `todosOn` attach them; opaque to the card. */
@@ -1065,8 +1066,10 @@ export function createCalendar(
   /**
    * A to-do's name on a dense line (spec §16): "To-do, Title, due, list", its state, and what its
    * check-off ended with where it ended unsaved or unconfirmed ({@link denseStatus}).
+   *
+   * @param timeLeads - Whether the line has the time before the title, which its name then follows
    */
-  const denseName = (session: Session, todo: DayTodo) => {
+  const denseName = (session: Session, todo: DayTodo, timeLeads = false) => {
     const s = session.strings();
     const { row } = todo;
     const clock = session.clock();
@@ -1082,8 +1085,9 @@ export function createCalendar(
     return session.inDirection(
       [
         s.todo,
+        timeLeads ? time : '',
         `${row.item.summary}${who}`,
-        time,
+        timeLeads ? '' : time,
         ...owners,
         saysList(owners, todo.list) ? '' : todo.list.name,
         state,
@@ -1102,6 +1106,81 @@ export function createCalendar(
    */
   const denseStatus = (session: Session, todo: DayTodo) =>
     checkoffText(todo.row.intent, session.strings());
+
+  /** Where a to-do stands on a line of text with others: in a wide month's day, or a Summary's. */
+  interface Dense {
+    readonly name: 'month-line' | 'summary-snippet';
+    /** What its day's cell owns it by; a Summary's is a Tab stop of its own instead. */
+    readonly id?: string;
+    readonly style: string;
+    readonly scaled: Readonly<Record<string, string>>;
+    readonly showLabels: boolean;
+  }
+
+  /**
+   * A to-do on one line of text: its ring, what leads it, its title and its time, which a Summary's
+   * snippet puts before the title, as its events do.
+   */
+  const denseLine = (day: CalendarDay, todo: DayTodo, dense: Dense): TemplateResult => {
+    const { session } = day;
+    const { row, list } = todo;
+    const overdue = row.due.overdue && !row.done;
+    const due = row.item.due;
+    const words = due.kind === 'datetime' ? timeText(due.at, session.clock()) : '';
+    const status = denseStatus(session, todo);
+    const scaled = Object.entries(dense.scaled)
+      .map(([property, value]) => `; ${property}: ${value}`)
+      .join('');
+    const lead = leadOf(session, todo, dense.showLabels);
+    const time = words
+      ? html`<span class="month-line-time">${session.inDirection(laidOut(words))}</span>`
+      : nothing;
+    const timeLeads = dense.id === undefined && time !== nothing;
+    return html`<div
+      class=${`${dense.name} todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${row.done ? ' todo-completed' : ''}${ringChecks(row) ? ' todo-checkable' : ''}${status ? ' todo-unsaved' : ''}`}
+      id=${dense.id ?? nothing}
+      role="button"
+      tabindex=${dense.id === undefined ? '0' : '-1'}
+      style=${`${dense.style}--calendar-card-todo-ring: ${list.ring}${scaled}`}
+      title=${status || nothing}
+      aria-label=${denseName(session, todo, timeLeads)}
+      data-todo-day=${day.key}
+      data-key=${row.key}
+      data-gives-way=${dense.id !== undefined && givesWay(session, todo, dense.showLabels) ? '' : nothing}
+      @pointerdown=${ringDown}
+      @pointermove=${ringHover}
+      @pointerleave=${ringHover}
+      @keydown=${activateOnKey}
+      @click=${(ev: MouseEvent) => {
+        ev.stopPropagation();
+        if (ringClicked(ev)) checkRing(session, todo, ev.currentTarget as Element);
+        else open(session, todo, ev.currentTarget as Element, false);
+      }}
+      .calendarCardDaySlot=${COVERED}
+    >
+      <span class=${row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
+        timeLeads ? html`${lead}${time}` : lead
+      }<span class="month-line-title" dir="auto">${row.item.summary}</span>${
+        timeLeads ? nothing : time
+      }
+    </div>`;
+  };
+
+  /** A Summary day's snippets: its events' as the card draws them, its to-dos' among them. */
+  const summaryLeaf = (todos: unknown, snippets: TodoSnippets): unknown => {
+    const day = todos as CalendarDay;
+    const events = snippets.events as readonly CalendarEventData[];
+    return repeat(mergeDay(events, day.todos, day.key, day.latestFirst), keyOf(events), (item) =>
+      item.kind === 'event'
+        ? snippets.event(item.index)
+        : denseLine(day, item.todo, {
+            name: 'summary-snippet',
+            style: '',
+            scaled: item.todo.list.scale === 1 ? {} : snippets.scaled(item.todo.list.scale),
+            showLabels: snippets.showLabels,
+          }),
+    );
+  };
 
   const monthLeaf = (todos: unknown, cell: TodoMonthDay): TodoMonthCell => {
     const day = todos as CalendarDay;
@@ -1166,57 +1245,20 @@ export function createCalendar(
     const drawLine = ({ todo, track, lines }: MonthPlan['lines'][number], put = add) => {
       const id = monthId(day, track);
       owns.push(id);
-      const overdue = todo.row.due.overdue && !todo.row.done;
-      const time =
-        todo.row.item.due.kind === 'datetime'
-          ? timeText(todo.row.item.due.at, session.clock())
-          : '';
-      const status = denseStatus(session, todo);
+      const scaled = todo.list.scale === 1 ? {} : cell.scaled(todo.list.scale);
       put(
         todo.row.key,
-        html`<div
-          class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}${ringChecks(todo.row) ? ' todo-checkable' : ''}${status ? ' todo-unsaved' : ''}`}
-          id=${id}
-          role="button"
-          tabindex="-1"
-          style=${`${
-            // A line set larger takes its tracks from the top, at its own height, as an event's.
+        denseLine(day, todo, {
+          name: 'month-line',
+          id,
+          // A line set larger takes its tracks from the top, at its own height, as an event's.
+          style:
             lines > 1
-              ? `grid-column: ${column}; grid-row: ${track + 2} / span ${lines}; align-self: start`
-              : at(track)
-          }; --calendar-card-todo-ring: ${todo.list.ring}${
-            todo.list.scale === 1
-              ? ''
-              : Object.entries(cell.scaled(todo.list.scale))
-                  .map(([property, value]) => `; ${property}: ${value}`)
-                  .join('')
-          }`}
-          title=${status || nothing}
-          aria-label=${denseName(session, todo)}
-          data-todo-day=${day.key}
-          data-key=${todo.row.key}
-          data-gives-way=${givesWay(session, todo, cell.showLabels) ? '' : nothing}
-          @pointerdown=${ringDown}
-          @pointermove=${ringHover}
-          @pointerleave=${ringHover}
-          @keydown=${activateOnKey}
-          @click=${(ev: MouseEvent) => {
-            ev.stopPropagation();
-            if (ringClicked(ev)) checkRing(session, todo, ev.currentTarget as Element);
-            else open(session, todo, ev.currentTarget as Element, false);
-          }}
-          .calendarCardDaySlot=${COVERED}
-        >
-          <span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${leadOf(
-            session,
-            todo,
-            cell.showLabels,
-          )}<span class="month-line-title" dir="auto">${todo.row.item.summary}</span>${
-            time
-              ? html`<span class="month-line-time">${session.inDirection(laidOut(time))}</span>`
-              : nothing
-          }
-        </div>`,
+              ? `grid-column: ${column}; grid-row: ${track + 2} / span ${lines}; align-self: start; `
+              : `${at(track)}; `,
+          scaled,
+          showLabels: cell.showLabels,
+        }),
       );
     };
     for (const line of plan.lines) drawLine(line);
@@ -1352,6 +1394,7 @@ export function createCalendar(
       return (laneSplit(todos as CalendarDay, lanes).get(lane)?.length ?? 0) > 0;
     },
     rows: rowsLeaf,
+    summary: summaryLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),
     month: monthLeaf,
@@ -1520,8 +1563,9 @@ export function createCalendar(
 
   const targets = (root: ParentNode | null): HTMLElement[] =>
     // Never a copy drawn to be measured, such as the Day List's (`renderListStaging`): it is inert.
+    // Nor a Summary's snippet its lines have no room for, which is hidden.
     [...(root?.querySelectorAll<HTMLElement>(TARGETS) ?? [])].filter(
-      (element) => !element.closest('[inert]'),
+      (element) => !element.closest('[inert], [hidden]'),
     );
 
   /** The day a calendar to-do control is on. */

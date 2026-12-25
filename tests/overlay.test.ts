@@ -67,6 +67,8 @@ const EVENTS: RawEvent[] = [
 ];
 
 interface CardUnderTest extends HTMLElement {
+  _dayPresses: { date: string; hours: string };
+  _day: { readonly dayIsOpen: boolean };
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   preview: boolean;
@@ -142,6 +144,9 @@ const BASE = {
   toolbar: { show: true, navigation: true, view_switcher: false, legend: 'menu' },
   tap_action: { action: 'overlay' },
 };
+
+/** An action a card hands to Home Assistant, told by its name. */
+const SCRIPT = (name: string) => ({ action: 'perform-action', perform_action: `script.${name}` });
 
 /** Every dialog a card asked Home Assistant to open. */
 let dialogs: Array<{ dialogTag: string; dialogParams: unknown }> = [];
@@ -402,13 +407,69 @@ describe('opening the overlay', () => {
     ).toBe(null);
   });
 
-  it('adds an event from a day inside, so Grid draws one, where the card leaves a day’s tap to its own', async () => {
-    const opened = await open(await mount());
-    expect(opened.config.day_tap_action).toEqual({ action: 'add-event' });
-    const adds = await open(await mount({ day_tap_action: { action: 'none' } }));
-    expect(adds.config.day_tap_action).toEqual({ action: 'add-event' });
+  it('opens a day inside, and adds on its hours, where the card leaves a day’s tap to its own', async () => {
+    for (const card of [{}, { day_tap_action: { action: 'none' } }]) {
+      const opened = await open(await mount(card));
+      expect(opened.config.day_tap_action).toEqual({ action: 'open-day' });
+      expect(opened._dayPresses).toMatchObject({ date: 'open', hours: 'add' });
+    }
     const kept = await open(await mount({ overlay: { day_tap_action: { action: 'none' } } }));
     expect(kept.config.day_tap_action).toEqual({ action: 'none' });
+  });
+
+  // Real presses and what they send: the resolved options read alike whichever of them wins.
+  it.each([
+    ['nothing of its own', {}, 'day', 'add'],
+    ['none on the card', { day_tap_action: { action: 'none' } }, 'day', 'add'],
+    ['the card’s add-event', { day_tap_action: { action: 'add-event' } }, 'day', 'add'],
+    ['a tap of its own', { overlay: { tap_action: SCRIPT('own') } }, 'own', 'add'],
+    [
+      'a tap of its own, and days that open',
+      { overlay: { tap_action: SCRIPT('own'), day_tap_action: { action: 'open-day' } } },
+      'day',
+      'add',
+    ],
+    ['none of its own', { overlay: { day_tap_action: { action: 'none' } } }, 'card', 'card'],
+    [
+      'none of its own, and no tap',
+      { overlay: { day_tap_action: { action: 'none' }, tap_action: { action: 'none' } } },
+      undefined,
+      undefined,
+    ],
+  ])('answers a press on a day and on an hour with %s', async (_name, over, date, hour) => {
+    const sent: string[] = [];
+    const hear = (ev: Event) =>
+      sent.push((ev as CustomEvent).detail.config.tap_action.perform_action.slice(7));
+    document.addEventListener('hass-action', hear);
+    const press = async (find: (card: CardUnderTest) => Element | undefined) => {
+      document.body.replaceChildren();
+      overlay = null;
+      dialogs = [];
+      sent.length = 0;
+      const toolbar = { ...BASE.toolbar, overlay: true };
+      const card = await mount({ toolbar, tap_action: SCRIPT('card'), ...over });
+      pointerClick(card.shadowRoot!.querySelector<HTMLElement>('.overlay-button')!);
+      await settle();
+      const opened = inner()!;
+      const target = find(opened)!;
+      expect(target).toBeDefined();
+      const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+      const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+      target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+      target.dispatchEvent(new PointerEvent('pointerup', pointer));
+      await settle();
+      const adds = dialogs.some(({ dialogTag }) => /event-popover/.test(dialogTag));
+      return [...sent, ...(opened._day.dayIsOpen ? ['day'] : []), ...(adds ? ['add'] : [])].join();
+    };
+    try {
+      const header = (card: CardUnderTest) =>
+        card.shadowRoot!.querySelectorAll('.grid-day-header .column-date-content')[2];
+      const hours = (card: CardUnderTest) => card.shadowRoot!.querySelectorAll('.grid-day-body')[2];
+      expect(await press(header)).toBe(date ?? '');
+      expect(await press(hours)).toBe(hour ?? '');
+    } finally {
+      document.removeEventListener('hass-action', hear);
+    }
   });
 
   it('opens nothing while the card is being edited', async () => {
@@ -529,7 +590,7 @@ describe('opening on the day pressed', () => {
     tap(monthCell(opening, 27));
     await settle();
     expect(lastParams().day).toEqual(new Date(2026, 10, 27));
-    expect(inner()!.config.day_tap_action).toEqual({ action: 'add-event' });
+    expect(inner()!.config.day_tap_action).toEqual({ action: 'open-day' });
   });
 });
 

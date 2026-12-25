@@ -53,6 +53,8 @@
   "moreEvents": "עוד +{count}",
   "eventCount": "{count} אירועים",
   "eventCountOne": "{count} אירוע",
+  "dayEnded": "הסתיימו: {count}",
+  "itemCount": "{count} פריטים",
   "noEvents": "אין אירועים",
   "noEventsLoaded": "אין אירועים מלוחות השנה שנטענו",
   "loading": "טוען אירועי לוח שנה...",

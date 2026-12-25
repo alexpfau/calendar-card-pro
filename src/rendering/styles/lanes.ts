@@ -525,7 +525,7 @@ export const laneStyles: CSSResult = css`
      free past the header's and the subgrid put it in the last: the rule was drawn in the last
      lane's row. The rule keeps the box it has in a single stack of events: as tall as nothing,
      standing at the row's end and centered in the gap the header's padding leaves there. */
-  .column-grid.with-lanes > .day-column > .column-day-header,
+  .column-grid.with-lanes > .day-column .column-day-header,
   .column-grid.with-lanes > .day-column > .column-header-separator {
     grid-area: 1 / 1;
   }
@@ -836,7 +836,7 @@ export const laneStyles: CSSResult = css`
     padding-block-start: calc(var(--calendar-card-lane-band-pad-top) + 1px);
   }
 
-  .column-grid.with-lanes > .day-column > .column-day-header {
+  .column-grid.with-lanes > .day-column .column-day-header {
     padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 1px);
   }
 
@@ -888,7 +888,7 @@ export const laneStyles: CSSResult = css`
     z-index: 4;
   }
 
-  .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header {
+  .column-grid.with-lanes[data-pinned] > .day-column .column-day-header {
     top: calc(
       var(--calendar-card-lane-band-pad-top) + 1px +
         var(--calendar-card-pinned-week-row-height, 0px)
@@ -896,7 +896,7 @@ export const laneStyles: CSSResult = css`
     z-index: 4;
   }
 
-  .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header::before {
+  .column-grid.with-lanes[data-pinned] > .day-column .column-day-header::before {
     background-color: transparent;
     animation: none;
   }
@@ -946,7 +946,7 @@ export const laneStyles: CSSResult = css`
      the room an event keeps from a lane's line, 8px, and at the start what a to-do's ring reaches
      past an accent bar, so the date stays over the bars (--calendar-card-lane-start-room, as in
      List); the last day, beside no line, ends where the band and the toolbar do. */
-  .column-grid.with-lanes > .day-column > .column-day-header,
+  .column-grid.with-lanes > .day-column .column-day-header,
   .column-grid.with-lanes > .day-column > .column-lanes > :is(.lane-cell, .lane-across) {
     padding-inline: calc(
         max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2)) +
@@ -955,7 +955,7 @@ export const laneStyles: CSSResult = css`
       max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2));
   }
 
-  .column-grid.with-lanes > .day-column:not(:has(~ .day-column)) > .column-day-header,
+  .column-grid.with-lanes > .day-column:not(:has(~ .day-column)) .column-day-header,
   .column-grid.with-lanes
     > .day-column:not(:has(~ .day-column))
     > .column-lanes
