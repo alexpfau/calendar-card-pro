@@ -290,7 +290,9 @@ owned by the card's `SearchSession`.
   the list has been fitted in a render after the pick, a wide one rings the bar or line where it
   draws one (`monthDrawsRing`), and otherwise opens the day's panel, once the search panel has
   gone, with the row rung and focused. A ring whose row a later fit leaves out of the list goes to
-  the panel the same way.
+  the panel the same way. Where the page holds the event nowhere, `_showLeftOut` opens its day
+  inside the card, once, and the ring goes on there; where that hides it behind a "+N", or the card
+  has no room for a day, the day's panel takes it.
 - **To-dos** come from `todos.js` as finished rows (`TodoRuntime.searchTodos`), folded and headed
   through the kit's `search` functions, so the card only matches them with its events
   (`findRows` › `SearchRow.todo`): open dated ones among the upcoming events, then the undated and
@@ -298,7 +300,9 @@ owned by the card's `SearchSession`.
   draw of them is unchanged, so the card, asking after each of its updates, tells a change from a
   redraw by identity (`_syncSearchBody`, `todosChanged`). After the panel closes, a pick reveals
   the row in its To-dos view list, in the sidebar's Lists mode or on its calendar day
-  (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. A row deleted meanwhile
+  (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. A day whose layout leaves it
+  out is opened for it (`openDayFor`, which leaves focus to the to-do), and one with no place on the
+  card opens its details. A row deleted meanwhile
   is announced as unavailable. Both bodies search alike (backlog item 673): an event picked in the
   To-dos view returns the card to its layout before paging (`_pickSearchResult`). Only a card of
   lists alone loads no events (`SearchHost.todosOnly`).

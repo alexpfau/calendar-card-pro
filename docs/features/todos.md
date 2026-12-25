@@ -1677,7 +1677,8 @@ up or down to put a list in your own order, or onto another list to move it ther
 
 The toolbar's [search](/features/header-toolbar#searching-the-card) finds to-dos as well as events,
 by their title and their notes, so a household can check whether milk is already on a list before
-adding it. A pick opens the to-do's details, where it can be checked off, edited or moved.
+adding it. A pick shows the to-do in its list or on its day, or opens its details where the card has
+neither.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -1708,14 +1709,17 @@ toolbar:
   the event ringed. A card of to-do lists alone finds its to-dos.
 - **Checked to-dos are found where the card shows them:** in its To-dos view's **Completed**, or on
   their days with `show_completed`. A card with neither finds open to-dos only.
-- Picking a to-do closes search and highlights and focuses its row, without opening details.
+- Picking a to-do closes search and highlights and focuses its row.
   The card goes to its list in the To-dos view if offered, then falls back to the sidebar's Lists
   mode, or to the calendar day that shows it. A day that holds it only behind **+N more**, or
   in Grid inside a marker that gathers several, opens its Day Panel with the to-do highlighted
   there. A completed result is revealed in the list too. Pressing or typing anything before it
   appears lets the pick go, so focus stays where you put it.
   The sidebar returns to its usual rows when the highlight ends or you open search again.
-  One that can't appear in any of these places leaves focus on the search button. One deleted
+  One on a day the layout leaves out, past a compact card's limit for example, has its
+  [day opened](/features/actions#opening-a-day) for it. One that can't appear in any of these places,
+  such as one without a due date on a card whose lists have no place of their own, opens its
+  [details](#checking-off-editing), where it can be checked off, edited or moved. One deleted
   elsewhere in the meantime is announced as no longer available.
 - Checked to-dos are listed by when they were checked, where Home Assistant says, from 2025.12;
   the others follow in their lists' order.

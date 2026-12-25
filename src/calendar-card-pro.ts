@@ -6455,8 +6455,12 @@ class CalendarCardPro extends LitElement {
     this._noteStartMenu();
     // Before anything below scrolls an element into view in the area.
     if (this._scroll.daysScroll || this._searchRing) this._scroll.measureArea();
-    this._syncSearchRing();
-    this._todos?.searchUpdated?.(this._todoHost);
+    // An opened day that is drawn again to fit its rows takes the "+N more" a pick's panel would
+    // open from away with it.
+    if (!this._day.dayIsOpen || !this.isUpdatePending) {
+      this._syncSearchRing();
+      this._todos?.searchUpdated?.(this._todoHost);
+    }
     this._syncSearchBody();
     this._month.syncMonthFocus();
     Legend.markShortenedChips(this.renderRoot);
