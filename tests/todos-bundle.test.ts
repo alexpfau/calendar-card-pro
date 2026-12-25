@@ -271,9 +271,11 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   215: ['aeb7eaedc85fec6b'],
   // A day's date stays whole over the lanes that scroll under it (backlog item 773).
   216: ['cc206bcb281312ac'],
-  // Grid's to-dos leave out what their lane's header shows, and a list says whether its to-dos are
-  // here (backlog item 773).
-  217: ['3ea7c8c132408e5d'],
+  // The calendar on screen can be a year (backlog item 777).
+  217: ['8f49da7c76313f7c'],
+  // Grid's to-dos leave out what their lane's header shows, and the lists say whether a lane
+  // still waits for one (backlog item 773).
+  218: ['7d25773676121bd9'],
 };
 
 describe('the kit version', () => {

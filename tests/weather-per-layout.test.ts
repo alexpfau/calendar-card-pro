@@ -344,7 +344,7 @@ describe('List’s event forecast on a line of its own', () => {
     vi.useRealTimers();
   });
 
-  const BLOCK: Record<Types.EffectiveView, string> = {
+  const BLOCK: Record<Types.BlockView, string> = {
     list: 'list',
     column: 'column',
     grid: 'time_grid',

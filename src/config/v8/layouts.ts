@@ -24,11 +24,11 @@ import {
 
 /** One mode of a layout. */
 export interface ModeDef {
-  /** The view that draws it today, where one does. */
+  /** The view that draws it. */
   readonly view?: Types.EffectiveView;
   /** What only this mode reads, which stands in its block and nowhere else. */
   readonly own: ReadonlyArray<string>;
-  /** The display options it takes while it has no view, which brings its own. */
+  /** The display options it takes where its view has no block of v7's to name them. */
   readonly reads?: ReadonlyArray<string>;
   /** What the layout's other modes share, or the view reads, and this mode doesn't. */
   readonly skips?: ReadonlyArray<string>;
@@ -150,9 +150,9 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   },
   year: {
     modes: {
-      planner: { own: [], reads: COUNTDOWNS },
-      month_columns: { own: ['months'], reads: COUNTDOWNS },
-      dates: { own: [], reads: COUNTDOWNS, skips: ['max_rows'] },
+      planner: { view: 'year', own: [], reads: COUNTDOWNS },
+      month_columns: { view: 'year', own: ['months'], reads: COUNTDOWNS },
+      dates: { view: 'year', own: [], reads: COUNTDOWNS, skips: ['max_rows'] },
     },
     opens: 'planner',
     shared: ['start_month', 'sources', 'max_rows'],
@@ -199,15 +199,21 @@ export function viewOf({ layout, mode }: Place): Types.EffectiveView | undefined
   return LAYOUTS[layout].modes[mode]?.view;
 }
 
+/** The view that draws a mode, where v7 had a block for it, whose options the mode then reads. */
+const blockViewOf = (place: Place): Types.BlockView | undefined => {
+  const view = viewOf(place);
+  return view === 'year' ? undefined : view;
+};
+
 /**
  * The display options a mode takes from its own block, its layout's or the card's: those its view
- * overrides today, or those its row names while it has none.
+ * overrides, or those its row names where the view has no block of v7's.
  *
  * @param place - The mode
  * @returns The options
  */
 export function displayOptions(place: Place): ReadonlyArray<string> {
-  const view = viewOf(place);
+  const view = blockViewOf(place);
   const { reads = [], skips = [] } = LAYOUTS[place.layout].modes[place.mode] ?? {};
   return view === undefined ? reads : without(VIEW_BLOCKS[view]!.overrideKeys, skips);
 }
@@ -227,7 +233,7 @@ const DISPLAY = new Map(
  */
 export function isDisplayOption(place: Place, key: string): boolean {
   if (LAYOUTS[place.layout].modes[place.mode]?.skips?.includes(key)) return false;
-  return DISPLAY.get(viewOf(place) ?? '')?.has(key) ?? displayOptions(place).includes(key);
+  return DISPLAY.get(blockViewOf(place) ?? '')?.has(key) ?? displayOptions(place).includes(key);
 }
 
 /**
@@ -244,13 +250,13 @@ export function appliesToMode(key: string, place: Place): boolean {
   if (skips?.includes(key)) return false;
   if (own.includes(key) || shared.includes(key)) return true;
   if (Object.values(modes).some(({ own }) => own.includes(key))) return false;
-  const view = viewOf(place);
+  const view = blockViewOf(place);
   return view === undefined ? isDisplayOption(place, key) : appliesToView(key, view);
 }
 
 /** Where v7's block for each of the four views stands in v8, and the mode it speaks for. */
 export const OLD_BLOCKS: Readonly<
-  Record<Types.EffectiveView, { readonly key: string; readonly place: Place }>
+  Record<Types.BlockView, { readonly key: string; readonly place: Place }>
 > = {
   list: { key: 'list', place: { layout: 'agenda', mode: 'list' } },
   column: { key: 'column', place: { layout: 'agenda', mode: 'day_cards' } },

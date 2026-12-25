@@ -495,16 +495,15 @@ const ENTRY_PICTOGRAMS = {
   agenda: 'list',
   time_grid: 'grid',
   month: 'month',
-  // Until Year has a view of its own.
-  year: 'month',
+  year: 'year',
 } as const satisfies Record<Exclude<View, 'todos'>, Types.EffectiveView>;
 
-/** The card string naming each entry of the switcher, but Year, which nothing draws yet. */
+/** The card string naming each entry of the switcher. */
 export const ENTRY_LABEL_KEYS = {
   agenda: 'viewAgenda',
   time_grid: 'viewGrid',
   month: 'viewMonth',
-  year: 'viewMonth',
+  year: 'viewYear',
   todos: 'viewTodos',
 } as const satisfies Record<View, keyof Types.Translations>;
 
@@ -514,6 +513,7 @@ export const VIEW_LABEL_KEYS = {
   column: 'modeDayCards',
   grid: 'viewGrid',
   month: 'viewMonth',
+  year: 'viewYear',
 } as const satisfies Record<Types.EffectiveView, keyof Types.Translations>;
 
 //-----------------------------------------------------------------------------

@@ -188,6 +188,16 @@ format.
 
 **→ [Summary View](/features/summary-view)** — what a day's line says, and the options it leaves out.
 
+### Year Options
+
+[Year](/features/year-view) draws twelve months, a row each.
+
+| Option               | Type             | Default   | Description                                                                                            |
+| -------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `year → start_month` | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number, from `1` to `12` |
+
+**→ [Year View](/features/year-view)** — where a year begins, and how tall it is.
+
 ### Options With No Effect in Column View
 
 `date_vertical_alignment` · `today_indicator_position` · `compact_events_to_show` ·

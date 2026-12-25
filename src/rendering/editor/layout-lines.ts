@@ -101,8 +101,8 @@ type Path = ReadonlyArray<string>;
 const block = (value: unknown): Block => (isConfigBlock(value) ? value : {});
 const same = (a: unknown, b: unknown) => a === b || canonicalJson(a) === canonicalJson(b);
 const isEmpty = (value: unknown) => isConfigBlock(value) && Object.keys(value).length === 0;
-const isView = (value: unknown): value is Types.EffectiveView =>
-  VIEWS.includes(value as Types.EffectiveView);
+const isView = (value: unknown): value is Types.BlockView =>
+  VIEWS.includes(value as Types.BlockView);
 
 /**
  * The options List alone reads, which an older card wrote for every layout. No page but List's could
@@ -327,7 +327,9 @@ interface Surface {
 /** The layout a surface opens in, by its page, as the card reads it: undefined while unwritten. */
 function viewOfSurface({ own, drawn, full }: Surface): unknown {
   if (own.view === 'todos') return own.view;
-  const opens = openingView(drawn);
+  const view = openingView(drawn);
+  // No page shows Year, so a card that opens in it is edited as one that opens in List.
+  const opens = view === 'year' ? 'list' : view;
   return own.view === undefined && (full || opens === 'list') ? undefined : opens;
 }
 
