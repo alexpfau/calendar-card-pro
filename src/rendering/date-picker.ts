@@ -3,6 +3,7 @@ import { css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { DATE_PICKER_TAG } from './dialog-names';
 import { fadeEdges } from './edge-fade';
 import { weekdayName } from './month';
 import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from './month-marks';
@@ -18,8 +19,7 @@ import { dayInMonth, daysInMonth, monthGridDay, monthRows } from '../utils/month
 import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
 
-/** The date picker is built into the card, in both build variants. */
-export const DATE_PICKER_TAG = 'calendar-card-pro-dev-date-picker';
+export { DATE_PICKER_TAG } from './dialog-names';
 
 type Level = 'days' | 'months' | 'years';
 const MONTHS = 12;

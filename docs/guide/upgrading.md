@@ -189,6 +189,15 @@ change you make and save writes the whole card in v8's format, with `config_vers
 per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
 looks as it did. v7 can't show a card saved this way; see [Before You Try v8](#before-you-try-v8).
 
+### One More File for Manual Installs
+
+What a press on the card opens, an event's details, a day's panel, search, the date picker and full
+size, now comes in a file of its own, `dialogs.js`, beside `calendar-card-pro.js`. An install
+through the Marketplace or HACS downloads it for you. A manual install needs three files where v7
+needed two, all from the same release: `calendar-card-pro.js`, `dialogs.js` and `editor.js`. Without
+`dialogs.js`, or with one from another release, the card draws as usual, but a press only shows
+"Couldn't load: dialogs.js". See [Installation](/guide/installation#manual-installation).
+
 ## 🪪 Upgrading to Profiles in v7.2
 
 v7.2 puts a card's calendars and to-do lists under [profiles](/features/people). A card written

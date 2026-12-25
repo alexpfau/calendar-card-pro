@@ -27,6 +27,7 @@ import { type PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
+import { SEARCH_PANEL_TAG } from './dialog-names';
 import { fadeEdges } from './edge-fade';
 import { syncIdentityStyles } from './identity-styles';
 import { readViewport } from './pinch-zoom';
@@ -36,6 +37,8 @@ import * as PrivateLock from './private-lock';
 import type * as Model from '../interaction/popover-model';
 import { isolateClockReadings } from '../utils/format';
 import type * as Search from '../utils/search';
+
+export { SEARCH_PANEL_TAG } from './dialog-names';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -98,9 +101,6 @@ export interface SearchPanelParams {
 //-----------------------------------------------------------------------------
 // CONSTANTS
 //-----------------------------------------------------------------------------
-
-/** The panel's element name; the production build drops `-dev`, as it does for the card. */
-export const SEARCH_PANEL_TAG = 'calendar-card-pro-dev-search';
 
 /** The panel's width below the magnifier. */
 const PANEL_WIDTH = 440;
