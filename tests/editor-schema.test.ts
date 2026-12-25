@@ -1063,7 +1063,7 @@ describe('editor: applicability', () => {
       // A calendar's lane has no card-level namesake: only a layout drawing lanes reads it.
       lane: ['column', 'grid', 'list'],
       // Only Month shades a day.
-      day_tint: ['month'],
+      day_tint: ['month', 'year'],
     });
 
     // The table wins outright where it has an entry, and with none a per-calendar option must

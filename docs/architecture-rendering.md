@@ -37,7 +37,9 @@ the warning names a fault to fix.
   with its next item and "+N", one form for the whole grid; a bar that found no line there goes on as
   pieces. A calendar's `day_tint` takes its all-day events out of those lines (`utils/month-tints.ts`):
   each is a wash behind its days (`renderTint`), and each day's cell draws the line at its own foot
-  (`tintFoot`), over whatever color the day has and under its focus ring. Only such a card's weeks
+  (`tintFoot`), over whatever color the day has and under its focus ring. Which wash and which line a
+  range has goes by the day, not by the range (`tintStretches`, Year's too), so what several
+  leave no line on the day they meet has one again after it. Only such a card's weeks
   are stacking contexts, with the washes at the bottom and the cells over them. A range's name is the
   event's own bar without fill, placed last (`tintNames`) on lines that neither the week's events
   nor its to-dos hold, which the to-do file says (`TodoLeaves.monthHolds`). A range without room for

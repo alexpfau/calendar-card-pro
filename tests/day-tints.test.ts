@@ -81,6 +81,13 @@ const ranges = (drawn: ReturnType<typeof weeks>) =>
     ),
   );
 
+/** Where each of a week's ranges stands on its days: "days: place of how many". */
+const places = ({ tints }: { tints: ReadonlyArray<MonthTints.MonthTint> }) =>
+  tints.map(({ event, stretches }) => [
+    event.summary,
+    ...stretches.map(({ from, to, place, count }) => `${from}-${to}: ${place} of ${count}`),
+  ]);
+
 /** Each week's names on a line: "name: line, first+span". */
 const names = (drawn: ReturnType<typeof weeks>) =>
   drawn.map((week) =>
@@ -113,7 +120,10 @@ describe('a week’s tinted ranges', () => {
       ['Project week: 0+5', 'Winter break: 5+2>'],
       ['<Winter break: 0+4'],
     ]);
-    expect(drawn[4].tints.map(({ lane }) => lane)).toEqual([0, 0]);
+    expect(drawn[4].tints.map(({ stretches }) => stretches.map(({ place }) => place))).toEqual([
+      [0],
+      [0],
+    ]);
   });
 
   it('gives a tinted event no line of its days, and a timed or an untinted one the line it had', () => {
@@ -130,10 +140,25 @@ describe('a week’s tinted ranges', () => {
 
   it('stacks the lines of ranges sharing a day', () => {
     const [week] = weeks([...BREAKS, allDay(SCHOOL, 'Exams', '2026-11-25', '2026-11-26')]).slice(4);
-    expect(week.tints.map(({ event, lane }) => [event.summary, lane])).toEqual([
-      ['Project week', 0],
-      ['Exams', 1],
-      ['Winter break', 0],
+    expect(places(week)).toEqual([
+      ['Project week', '0-1: 0 of 1', '2-2: 0 of 2', '3-4: 0 of 1'],
+      ['Exams', '2-2: 1 of 2'],
+      ['Winter break', '5-6: 0 of 1'],
+    ]);
+  });
+
+  it('moves a range up as those before it end, so no day of it is left without a place', () => {
+    const [week] = weeks([
+      allDay(SCHOOL, 'One', '2026-11-23', '2026-11-27'),
+      allDay(SCHOOL, 'Two', '2026-11-24', '2026-11-27'),
+      allDay(SCHOOL, 'Three', '2026-11-25', '2026-11-27'),
+      allDay(SCHOOL, 'Last', '2026-11-26', '2026-11-30'),
+    ]).slice(4);
+    expect(places(week)).toEqual([
+      ['One', '0-0: 0 of 1', '1-1: 0 of 2', '2-2: 0 of 3', '3-3: 0 of 4'],
+      ['Two', '1-1: 1 of 2', '2-2: 1 of 3', '3-3: 1 of 4'],
+      ['Three', '2-2: 2 of 3', '3-3: 2 of 4'],
+      ['Last', '3-3: 3 of 4', '4-6: 0 of 1'],
     ]);
   });
 
@@ -507,6 +532,26 @@ describe('the wide month', () => {
     const alone = await mount([BREAKS[0]]);
     expect(alone.month.querySelectorAll('.over-tints')).toHaveLength(0);
     expect(share(alone.month.querySelector('.tint-first')!, 'first')).toBe('');
+  });
+
+  it('shades the rest of a range after days it had no wash or line on', async () => {
+    const { month } = await mount([
+      allDay(SCHOOL, 'One', '2026-11-23', '2026-11-27'),
+      allDay(SCHOOL, 'Two', '2026-11-24', '2026-11-27'),
+      allDay(SCHOOL, 'Three', '2026-11-25', '2026-11-27'),
+      allDay(SCHOOL, 'Last', '2026-11-26', '2026-11-30'),
+    ]);
+    // Friday to Sunday, at full strength, and not on Thursday, which holds three already.
+    expect(
+      [...month.querySelectorAll<HTMLElement>('.month-tint')].map((wash) => wash.style.gridColumn),
+    ).toEqual(['1 / span 4', '2 / span 3', '3 / span 2', '5 / span 3']);
+    const days = [...month.querySelectorAll<HTMLElement>('.month-day')].slice(28, 35);
+    expect(days.map((day) => day.classList.contains('tint-first'))).toEqual(Array(7).fill(true));
+    // The line begins on Friday without a gap: Thursday is one of its days.
+    const ends = days.map((day) =>
+      day.style.getPropertyValue('--calendar-card-month-foot-first-ends'),
+    );
+    expect(ends.slice(3)).toEqual(['-1px 3px', '-1px 0px', '-1px 0px', '-1px 3px']);
   });
 
   it('washes a day three times at most, and names what is past that', async () => {

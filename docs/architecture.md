@@ -578,7 +578,8 @@ changes elsewhere draws none of a year's days again.
 
 Days a calendar shades (`day_tint`) leave the plan's trips and marks before those get their rows
 (`utils/month-tints.ts`, as in Month). Their name takes a place once bars and marks have theirs, and
-before the names of what repeats. Every size keeps a line's room at the foot then, which no bar covers.
+before the names of what repeats. Every size keeps a line's room at the foot then, which no bar covers. The list
+of dates asks for the plan without them (`PlanAsk.shades`) and has those events as any other.
 
 A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
 so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`

@@ -24,13 +24,52 @@ export const TINT_WASHES = 3;
 /** How many days a name reads well on; more of them make no place better. */
 const NAME_DAYS = 2;
 
+/** Days of a range on which it has one place among the ranges sharing them. */
+export interface TintStretch {
+  /** Its first and last day, counted as the range's own are. */
+  readonly from: number;
+  readonly to: number;
+  /**
+   * Which wash and which line at the foot is its own there, from 0; past {@link TINT_WASHES} it
+   * draws no wash and past {@link TINT_LINES} no line.
+   */
+  readonly place: number;
+  /** How many ranges share these days, itself among them. */
+  readonly count: number;
+}
+
+/**
+ * Where each of some ranges stands on each of its days. A range keeps to the first place free from
+ * where it began, and moves up as one before it ends: what several short ranges leave no place on the
+ * day they meet has one again on the days after.
+ *
+ * @param ranges - Their first and last days
+ * @returns For each range its stretches, first day first
+ */
+export function tintStretches(
+  ranges: ReadonlyArray<{ readonly from: number; readonly to: number }>,
+): TintStretch[][] {
+  const order = ranges.map((_, at) => at).sort((a, b) => ranges[a].from - ranges[b].from || a - b);
+  return ranges.map(({ from, to }, at) => {
+    const out: Array<{ from: number; to: number; place: number; count: number }> = [];
+    for (let day = from; day <= to; day++) {
+      const there = order.filter((each) => ranges[each].from <= day && day <= ranges[each].to);
+      const [place, count] = [there.indexOf(at), there.length];
+      const last = out[out.length - 1];
+      if (last?.place === place && last.count === count) last.to = day;
+      else out.push({ from: day, to: day, place, count });
+    }
+    return out;
+  });
+}
+
 /** A tinted range as one week draws it. */
 export interface MonthTint {
   /** The event, as a bar of it would be drawn. */
   readonly event: Types.CalendarEventData;
   readonly placement: Grid.BannerPlacement;
-  /** Which line at the week's foot is its own, from 0; past {@link TINT_LINES} it draws none. */
-  readonly lane: number;
+  /** Its days, cut where the place it has among those sharing them changes. */
+  readonly stretches: ReadonlyArray<TintStretch>;
   /** Whether another range tints one of its days too. */
   readonly shared: boolean;
 }
@@ -73,25 +112,19 @@ export function isTint(event: Types.CalendarEventData): boolean {
   );
 }
 
-/** Gives ranges their lines at the foot: the first free one, in the order they are handed over. */
-function withLanes(runs: ReadonlyArray<Grid.BannerRun>): MonthTint[] {
-  const lanes = Grid.lowestFreeRows(
+/** Gives ranges their places on their days. */
+function withPlaces(runs: ReadonlyArray<Grid.BannerRun>): MonthTint[] {
+  const all = tintStretches(
     runs.map(({ placement: { columnIndex, span } }) => ({
-      start: columnIndex,
-      end: columnIndex + span,
-      rows: 1,
+      from: columnIndex,
+      to: columnIndex + span - 1,
     })),
   );
   return runs.map(({ event, placement }, index) => ({
     event,
     placement,
-    lane: lanes[index],
-    shared: runs.some(
-      (run) =>
-        run.placement !== placement &&
-        run.placement.columnIndex < placement.columnIndex + placement.span &&
-        placement.columnIndex < run.placement.columnIndex + run.placement.span,
-    ),
+    stretches: all[index],
+    shared: all[index].some(({ count }) => count > 1),
   }));
 }
 
@@ -108,7 +141,7 @@ export function weekTints(
   starts: readonly Date[],
   order: (a: Grid.BannerRun, b: Grid.BannerRun) => number,
 ): MonthTint[] {
-  return withLanes(
+  return withPlaces(
     Grid.resolveBannerRuns(
       days.map((events) => events.filter(isTint)),
       starts,
@@ -142,7 +175,7 @@ export function narrowTints(
       else runs.push({ event, from: column, to: column });
     }
   });
-  return withLanes(
+  return withPlaces(
     runs.map(({ event, from, to }) => {
       const first = event._sourceStart?.date ?? event.start.date ?? '';
       const end = event._sourceEnd?.date ?? event.end.date ?? '';

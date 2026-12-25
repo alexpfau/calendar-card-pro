@@ -94,6 +94,8 @@ export interface PlacedIcons {
   readonly size: number;
   /** From one icon's start to the next one's. */
   readonly step: number;
+  /** How far from the weekday beside it: what the day has over, up to 3 px at the usual size. */
+  readonly gap?: number;
   /**
    * Where it stands on the marks' line, `icons: 'line'`; nowhere on it on a day with a mark, where
    * it takes the weekday's place.
@@ -113,13 +115,13 @@ export interface PlacedTintName extends PlacedTitle {
   /** The row of bars it stands in, or undefined on the marks' line. */
   readonly row?: number;
   readonly x: number;
+  /** How many of its event's faces are drawn. */
+  readonly faces: number;
 }
 
 /** Days that a calendar shades, with their name where that has room. */
 export interface PlacedTint {
   readonly tint: YearTint;
-  readonly x: number;
-  readonly width: number;
   readonly name?: PlacedTintName;
 }
 
@@ -261,10 +263,13 @@ function placeTints(
     const width = tint.to * day - x;
     const text = tint.event.summary ?? '';
     const from = x + BAR_PAD * scale;
-    const face = barFace + GAP * scale;
-    const whole = face + words.title(text);
-    const least = face + Math.min(words.title(text), LEAST_AFTER * scale);
+    const faces = Math.min(MOST_FACES, words.faces(tint.event));
+    const besideTitle = (count: number) => facesWidth(count, barFace) + GAP * scale;
+    const whole = besideTitle(faces) + words.title(text);
+    const least = besideTitle(1) + Math.min(words.title(text), LEAST_AFTER * scale);
     const find = (needs: number, until: number): PlacedTintName | undefined => {
+      const drawn = needs === least ? 1 : faces;
+      const face = besideTitle(drawn);
       for (const line of lines) {
         const room = stretches(line.taken, from, x + width, until).find(([a, b]) => b - a >= needs);
         if (!room) continue;
@@ -275,13 +280,14 @@ function placeTints(
           x: room[0],
           width: room[1] - room[0] - face,
           text,
+          faces: drawn,
         };
       }
       return undefined;
     };
     const name =
       text === '' ? undefined : (find(whole, x + width) ?? find(whole, end) ?? find(least, end));
-    placed.set(tint, { tint, x, width, ...(name && { name }) });
+    placed.set(tint, { tint, ...(name && { name }) });
   }
   return tints.map((tint) => placed.get(tint)!);
 }
@@ -367,6 +373,9 @@ function pillSays(count: number, room: number, scale: number, words: PlaceWords)
   return { words: full <= room, dots: says + DOTS_WIDTH * scale <= room };
 }
 
+/** How far what repeats stands from the weekday it is beside, where the day has the room. */
+const FROM_WEEKDAY = 3;
+
 /** A stretch of the marks' line that is taken. */
 type Taken = [from: number, to: number];
 
@@ -425,7 +434,15 @@ function placeMarks(
       return [{ ...one, x }];
     }
     const room = day - (at === 'beside' ? words.weekday((month.startsOn + index) % 7) : 0);
-    return [{ day: index + 1, ...fitIcons(repeats, room, icon) }];
+    const fits = fitIcons(repeats, room, icon);
+    const over = room - fits.size - (fits.events.length - 1) * fits.step;
+    return [
+      {
+        day: index + 1,
+        ...fits,
+        ...(at === 'beside' && { gap: Math.max(1, Math.min(FROM_WEEKDAY * scale, over)) }),
+      },
+    ];
   });
 
   return { marks, icons, taken };

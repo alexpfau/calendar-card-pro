@@ -750,7 +750,7 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:label_image_size A',
       'calendar:color A',
       'calendar:text_scale A',
-      'calendar:day_tint A M',
+      'calendar:day_tint A SM',
       'calendar:private A',
     ],
   ],

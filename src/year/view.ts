@@ -12,6 +12,7 @@ import { GridFocus } from './grid-focus';
 import { type YearHeading, yearHeading } from './heading';
 import { type PlannerHeights, plannerHeights } from './heights';
 import { type CountDays, YearHolds } from './holds';
+import { showIcons } from './icons';
 import { YearLooks } from './looks';
 import { type YearMonth, yearMonths } from './months';
 import { type IconsAt, type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from './place';
@@ -650,7 +651,7 @@ export class YearView {
     return this._plan.of(
       [Zone.key(), year, month, config, language, hass?.config, hass?.locale, ...events],
       () => {
-        const plan = planYear(months, events, { config, language, hass });
+        const plan = planYear(months, events, { config, language, hass, shades: true });
         return {
           plan,
           rows: plan.map(({ runs }) => rowsOf(runs)),
@@ -790,6 +791,7 @@ export class YearView {
     this._dates.keepFocus();
     const planner = area?.querySelector<HTMLElement>('.year-planner');
     if (!area || !planner || planner.offsetWidth <= 0) return;
+    showIcons(planner);
     const look = this._measure(area, planner);
     const was = this._look;
     if (!was || (Object.keys(look) as Array<keyof Look>).some((key) => look[key] !== was[key])) {

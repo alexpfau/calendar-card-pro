@@ -1426,24 +1426,27 @@ const TINT_OPACITY = 13;
 /** The same for the third wash on a day, so a name and a line keep their contrast over all three. */
 const THIRD_TINT_OPACITY = 6;
 
-/** The accent and the wash of a tinted range, as its bar would take them. */
+/** The accent of a tinted range, and its wash in each place on a day, as its bar would take them. */
 function tintColors(
-  { event, lane }: MonthTints.MonthTint,
+  { event }: MonthTints.MonthTint,
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
 ) {
-  const { entityAccentColor, entityAccentBackgroundColor } = Presentation.buildEventPresentation(
-    event,
-    { ...config, event_background_opacity: lane < 2 ? TINT_OPACITY : THIRD_TINT_OPACITY },
-    language,
-    hass,
-  );
-  return { line: entityAccentColor, wash: entityAccentBackgroundColor };
+  const at = (event_background_opacity: number) =>
+    Presentation.buildEventPresentation(
+      event,
+      { ...config, event_background_opacity },
+      language,
+      hass,
+    );
+  const { entityAccentColor: line, entityAccentBackgroundColor: wash } = at(TINT_OPACITY);
+  const third = at(THIRD_TINT_OPACITY).entityAccentBackgroundColor;
+  return { line, washes: [wash, wash, third] };
 }
 
 /**
- * A tinted range's wash behind its days.
+ * A tinted range's washes behind its days: one, or one for each stretch with a place of its own.
  *
  * Laid over the week's grid rather than on its cells, and behind them: a weekend's shade, a pressed
  * day's wash, today's tile and the focus ring all paint over it as they do over the card. For the
@@ -1452,22 +1455,33 @@ function tintColors(
  * @param tint - The range
  * @param colors - Its colors
  * @param firstColumn - The grid line its first day starts at, from 1
- * @returns The wash, none past the most a day draws (`MonthTints.TINT_WASHES`)
+ * @returns The washes, none where a day draws its most already (`MonthTints.TINT_WASHES`)
  */
 function renderTint(
-  { placement, lane }: MonthTints.MonthTint,
+  { stretches }: MonthTints.MonthTint,
   colors: ReturnType<typeof tintColors>,
   firstColumn = 1,
-): TemplateResult | typeof nothing {
-  if (lane >= MonthTints.TINT_WASHES) return nothing;
-  return html`<div
-    class="month-tint"
-    style=${styleMap({
-      gridColumn: `${placement.columnIndex + firstColumn} / span ${placement.span}`,
-      backgroundColor: colors.wash,
-    })}
-    aria-hidden="true"
-  ></div>`;
+): TemplateResult[] {
+  // Stretches of one strength are one wash, so no seam shows between them.
+  const washes: Array<{ from: number; to: number; color: string }> = [];
+  for (const { from, to, place } of stretches) {
+    const color = colors.washes[place];
+    if (place >= MonthTints.TINT_WASHES) continue;
+    const last = washes[washes.length - 1];
+    if (last?.color === color && last.to === from - 1) last.to = to;
+    else washes.push({ from, to, color });
+  }
+  return washes.map(
+    ({ from, to, color }) =>
+      html`<div
+        class="month-tint"
+        style=${styleMap({
+          gridColumn: `${from + firstColumn} / span ${to - from + 1}`,
+          backgroundColor: color,
+        })}
+        aria-hidden="true"
+      ></div>`,
+  );
 }
 
 /** The lines at the foot of a day's cell, as its classes and custom properties. */
@@ -1496,14 +1510,15 @@ function tintFoot(
 ): TintFoot {
   const classes: Record<string, boolean> = {};
   const style: Record<string, string> = {};
-  tints.forEach(({ placement, lane, shared }, index) => {
+  tints.forEach(({ placement, stretches, shared }, index) => {
     const { columnIndex: from, span, continuesBefore, continuesAfter } = placement;
-    if (lane >= MonthTints.TINT_LINES || column < from || column >= from + span) return;
-    const name = lane === 0 ? 'first' : 'second';
+    const place = stretches.find((each) => each.from <= column && column <= each.to)?.place;
+    if (place === undefined || place >= MonthTints.TINT_LINES) return;
+    const name = place === 0 ? 'first' : 'second';
     const start = column > from ? '-1px' : continuesBefore ? '0px' : '3px';
     const end = column < from + span - 1 || continuesAfter ? '0px' : '3px';
     classes[`tint-${name}`] = true;
-    classes['tint-thin'] = tints.some((each) => each.lane > 0);
+    classes['tint-thin'] = tints.some((each) => each.shared);
     style[`--calendar-card-month-foot-${name}`] = colors[index].line;
     style[`--calendar-card-month-foot-${name}-ends`] = `${start} ${end}`;
     // Under other washes a line takes more of the text's color, for its contrast.
@@ -1759,7 +1774,7 @@ function renderWeek(
           const tint = week.names.get(placement);
           return tint ? renderName(tint, item.placement, line, span) : renderItem(item, line, span);
         }),
-        ...week.tints.map((tint, at) => renderTint(tint, colors[at])),
+        ...week.tints.flatMap((tint, at) => renderTint(tint, colors[at])),
         ...[...week.dateNames].map(([column, tint]) => renderName(tint, nameAt(column, 1), 'tint')),
       ]}
       ${[
@@ -2465,7 +2480,7 @@ function renderNarrowMonth(
           );
         }),
         // After the days, so a day's cell keeps its place, and focus, as the ranges change.
-        ...tints.map((tint, at) => renderTint(tint, colors[at], weekNumbers ? 2 : 1)),
+        ...tints.flatMap((tint, at) => renderTint(tint, colors[at], weekNumbers ? 2 : 1)),
       ]}
     </div>`;
   });

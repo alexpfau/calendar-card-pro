@@ -203,6 +203,9 @@ describe('what repeats', () => {
     expect(icons(2, 38.6)).toEqual([2, 12, 6]);
     expect(icons(5, 38.6)).toEqual([2, 12, 6]);
     expect(icons(5, 34)).toEqual([1, 14, 14]);
+    // Clear of the weekday by what is over, never by what an icon would need.
+    const gap = (day: number) => place(plan([], {}, { 4: ['Bins'] }), 4, { day }).icons[0].gap;
+    expect([gap(40), gap(36), gap(34)]).toEqual([3, 2, 1]);
   });
 
   it('has its icon on every day of it on the marks’ line too, where a title ends before it', () => {
@@ -239,7 +242,7 @@ describe('what repeats', () => {
 describe('days a calendar shades', () => {
   const tint = (summary: string, from: number, to: number, more: Partial<YearTint> = {}) => ({
     ...run(summary, from, to),
-    lane: 0,
+    stretches: [{ from, to, place: 0, count: 1 }],
     shared: false,
     ...more,
   });
@@ -287,6 +290,18 @@ describe('days a calendar shades', () => {
     const [long, short] = names([tint('Break', 1, 12), tint('Mia', 1, 2)], plan());
     expect(short).toEqual([0, 4, 18]);
     expect(long![1]).toBe(4 + 19 + 18 + 8);
+  });
+
+  it('show each face of an event several share, or one where its name has no more room', () => {
+    const shared = event('Boating', {
+      _mergedFrom: ['calendar.anna', 'calendar.ben'].map((entityId) => ({ entityId })),
+    });
+    const faces = (from: number, to: number, month = plan()) =>
+      place({ ...month, tints: [tint('Boating', from, to, { event: shared })] }).tints[0].name!
+        .faces;
+    expect(faces(1, 10)).toBe(2);
+    // 68 px up to the next trip: two faces and all of the name are 72, one and all of it 61.
+    expect(faces(5, 5, plan([run('Next', 7, 31)], { 6: ['Mia'] }))).toBe(1);
   });
 
   it('leave a day’s own title its place, and take one from what repeats', () => {

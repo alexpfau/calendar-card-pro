@@ -77,6 +77,8 @@ profiles:
   in the first place with room. A press on the name opens its details, and one on the days lists them.
 - **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
   "+1" under the month's name counts it, and a press on that lists it.
+- **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
+  for two of them.
 - **Only all-day events shade.** [Month view](/features/month-view#shading-the-days-of-a-school-break) does the
   same; the list of dates shows such an event as any other.
 

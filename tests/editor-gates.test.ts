@@ -167,7 +167,7 @@ const COLUMN_AND_GRID = ['layout:narrow_fit'];
 
 const GRID_AND_MONTH = ['content:multiday_banners', 'calendar:multiday_banners'];
 
-/** Offered only in Month: its own block's options, and a calendar's Shade Its Days. */
+/** Offered only in Month: its own block's options. */
 const MONTH_ONLY = [
   'layout:month.narrow_card_height',
   'layout:month.narrow_card_max_height',
@@ -180,8 +180,10 @@ const MONTH_ONLY = [
   'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
-  'calendar:day_tint',
 ];
+
+/** Offered in Month and Year alone, so where a card draws several layouts, but in no other one. */
+const MONTH_AND_YEAR = ['calendar:day_tint'];
 
 /**
  * Offered everywhere but Grid and Month. Month's day list puts every time beside its title, so
@@ -333,9 +335,30 @@ const LACKS: Readonly<Record<Exclude<EditorWorkspace, 'year'>, ReadonlyArray<Fie
     ...MONTH_ONLY,
     ...LAYOUT_WEATHER,
   ],
-  list: [...COLUMN_ONLY, ...GRID_ONLY, ...COLUMN_AND_GRID, ...GRID_AND_MONTH, ...MONTH_ONLY],
-  column: [...LIST_ONLY, ...GRID_ONLY, ...GRID_AND_MONTH, ...MONTH_ONLY, ...LIST_AND_GRID],
-  grid: [...LIST_ONLY, ...COLUMN_ONLY, ...MONTH_ONLY, ...NOT_IN_GRID, ...LIST_AND_COLUMN_LANES],
+  list: [
+    ...COLUMN_ONLY,
+    ...GRID_ONLY,
+    ...COLUMN_AND_GRID,
+    ...GRID_AND_MONTH,
+    ...MONTH_ONLY,
+    ...MONTH_AND_YEAR,
+  ],
+  column: [
+    ...LIST_ONLY,
+    ...GRID_ONLY,
+    ...GRID_AND_MONTH,
+    ...MONTH_ONLY,
+    ...MONTH_AND_YEAR,
+    ...LIST_AND_GRID,
+  ],
+  grid: [
+    ...LIST_ONLY,
+    ...COLUMN_ONLY,
+    ...MONTH_ONLY,
+    ...MONTH_AND_YEAR,
+    ...NOT_IN_GRID,
+    ...LIST_AND_COLUMN_LANES,
+  ],
   month: [
     ...LIST_ONLY,
     ...COLUMN_ONLY,
@@ -1050,7 +1073,7 @@ describe('the universe', () => {
     // Then Now & Next and its font size on the card's page (backlog item 785).
     // Then a calendar gained Shade Its Days, in Month (backlog item 781).
     expect(sizes).toEqual({
-      shared: { card: 188, calendar: 39 },
+      shared: { card: 188, calendar: 40 },
       list: { card: 221, calendar: 40 },
       column: { card: 210, calendar: 39 },
       grid: { card: 207, calendar: 38 },

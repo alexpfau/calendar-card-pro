@@ -12,7 +12,7 @@ import { fullDaySpan, getLocalDateKey } from '../utils/dates';
 import { entryOf, groupEventsByDay } from '../utils/events';
 import { resolveBannerRuns } from '../utils/grid';
 import { compareBars } from '../utils/month-layout';
-import { isTint, weekTints } from '../utils/month-tints';
+import { type TintStretch, isTint, weekTints } from '../utils/month-tints';
 import * as Zone from '../utils/zone';
 
 /** An event over several days, as far as one month shows it without a break. */
@@ -35,8 +35,8 @@ export interface YearDay {
 
 /** Days that a calendar shades (`day_tint`), as far as one month shows them without a break. */
 export interface YearTint extends YearRun {
-  /** Which of the lines at the month's foot is its own, from 0; past the second it has none. */
-  readonly lane: number;
+  /** Its days in the month, cut where the place it has among those sharing them changes. */
+  readonly stretches: ReadonlyArray<TintStretch>;
   /** Whether another one shades some of its days too. */
   readonly shared: boolean;
 }
@@ -58,6 +58,8 @@ export interface PlanAsk {
   readonly config: Config;
   readonly language: string;
   readonly hass?: Pick<Hass, 'config' | 'locale'> | null;
+  /** Whether a calendar's `day_tint` shades days here; where it doesn't, its events are as any other. */
+  readonly shades?: boolean;
 }
 
 /**
@@ -94,7 +96,7 @@ const grouping = (config: Config, start: Date, days: number): Config => ({
 export function planYear(
   months: ReadonlyArray<YearMonth>,
   events: ReadonlyArray<CalendarEventData>,
-  { config, language, hass }: PlanAsk,
+  { config, language, hass, shades = false }: PlanAsk,
 ): MonthPlan[] {
   const starts = months.map(daysOf);
   const total = months.reduce((sum, { days }) => sum + days, 0);
@@ -115,7 +117,7 @@ export function planYear(
   const held = starts.map((days) => days.map((day) => byDay.get(getLocalDateKey(day)) ?? []));
   const drawn = held.map((days, at) =>
     resolveBannerRuns(
-      days.map((each) => each.filter((event) => !isTint(event))),
+      shades ? days.map((each) => each.filter((event) => !isTint(event))) : days,
       starts[at],
     ),
   );
@@ -160,11 +162,13 @@ export function planYear(
         .filter(({ event }) => isRun(event))
         .sort(compareBars)
         .map(runOf),
-      tints: weekTints(held[at], starts[at], compareBars).map(({ lane, shared, ...run }) => ({
-        ...runOf(run),
-        lane,
-        shared,
-      })),
+      tints: (shades ? weekTints(held[at], starts[at], compareBars) : []).map(
+        ({ stretches, shared, ...run }) => ({
+          ...runOf(run),
+          stretches: stretches.map((each) => ({ ...each, from: each.from + 1, to: each.to + 1 })),
+          shared,
+        }),
+      ),
     };
   });
 }
