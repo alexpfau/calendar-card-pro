@@ -411,9 +411,11 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   filter_duplicates: [true, false, 'ignore_location', 'merge_locations'],
   'toolbar.show': [true, false],
   'toolbar.view_switcher': [true, false],
+  'toolbar.mode_button': ['auto', true, false],
   'toolbar.legend': [false, 'menu', 'chips'],
   'overlay.toolbar.show': [true, false],
   'overlay.toolbar.view_switcher': [true, false],
+  'overlay.toolbar.mode_button': ['auto', true, false],
   weather_entity: [undefined, '', 'weather.home'],
   'weather.position': [undefined, 'none', 'date', 'event', 'both'],
   'weather.date.show_uv_index': [undefined, true, false],
@@ -1033,14 +1035,15 @@ describe('the universe', () => {
     // (DESIGN §5, §8). Then every calendar lost its chip, Hidden by Default, Lane and conditions,
     // which are its profile's (DESIGN A28); Month never offered the Lane. Then every workspace
     // gained Full Size's Size (backlog item 891).
-    // Every card scope gained the To-dos page's List Switcher (backlog item 904).
+    // Every card scope gained the To-dos page's List Switcher (backlog item 904), then Mode Button,
+    // on the card's toolbar and Full Size's.
     // Month gained the modes viewers can pick (backlog item 775).
     expect(sizes).toEqual({
-      shared: { card: 184, calendar: 39 },
-      list: { card: 215, calendar: 40 },
-      column: { card: 206, calendar: 39 },
-      grid: { card: 203, calendar: 38 },
-      month: { card: 150, calendar: 33 },
+      shared: { card: 186, calendar: 39 },
+      list: { card: 217, calendar: 40 },
+      column: { card: 208, calendar: 39 },
+      grid: { card: 205, calendar: 38 },
+      month: { card: 152, calendar: 33 },
     });
   });
 
@@ -1316,6 +1319,7 @@ describe('the gate table', () => {
           'card:toolbar.legend',
           'card:toolbar.add_event',
           'card:toolbar.view_switcher',
+          'card:toolbar.mode_button',
           'card:toolbar.reset',
           'card:toolbar.refresh',
           'card:toolbar.search',
@@ -1336,6 +1340,7 @@ describe('the gate table', () => {
           'actions:overlay.toolbar.legend',
           'actions:overlay.toolbar.add_event',
           'actions:overlay.toolbar.view_switcher',
+          'actions:overlay.toolbar.mode_button',
           'actions:overlay.toolbar.reset',
           'actions:overlay.toolbar.refresh',
           'actions:overlay.toolbar.search',

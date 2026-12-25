@@ -528,6 +528,7 @@ describe('a card that starts on the day the page URL names', () => {
       list: { days_to_show: 2 },
       column: { days_to_show: 4 },
       toolbar: { ...BASE.toolbar, view_switcher: true, view_switcher_layouts: ['list', 'column'] },
+      agenda: { modes: ['list', 'day_cards'] },
     } as Partial<Types.Config>);
     expect(fetched()).toEqual([['2026-06-22', '2026-06-26']]);
   });

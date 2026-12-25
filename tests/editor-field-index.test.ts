@@ -148,9 +148,10 @@ describe('field ids', () => {
     // page's To-dos Per List (issue #1352). Then a calendar's Match Words (backlog item 818). Then a
     // calendar's Show Avatar (backlog item 821). Then a calendar's chip, Hidden by Default, Lane and
     // conditions left its page for its profile's (DESIGN A28). Then Full Size's Size (backlog item
-    // 891), and the sidebar's List Switcher (904). Then Month's scrolling and the modes viewers can
-    // pick (775).
-    expect(EVERY_FIELD.size).toBe(301);
+    // 891), and the sidebar's List Switcher (904). Then the Mode Button, on the card and at full
+    // size. Then Month's scrolling and the modes
+    // viewers can pick (775).
+    expect(EVERY_FIELD.size).toBe(303);
   });
 
   it('do not depend on the editor language', () => {

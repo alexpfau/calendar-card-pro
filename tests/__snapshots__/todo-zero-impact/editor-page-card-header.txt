@@ -465,6 +465,22 @@ dom 2: switcher names todos
                 #text "\n        "
               #comment ""
               #comment ""
+              <button type="button" class="chip" data-field="card:toolbar.mode_button" data-composed="toggle" aria-label="Mode Button" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Mode Button"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
               <button type="button" class="chip" data-field="card:toolbar.legend" data-composed="toggle" aria-label="Calendar Filter" aria-pressed="true">
                 #text "\n          "
                 #comment "?lit$#$"
@@ -562,7 +578,7 @@ dom 2: switcher names todos
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Pressed controls show in the toolbar. Search needs Date Navigation."
+              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it."
             #text "\n      "
             #comment "?lit$#$"
             #comment ""
@@ -1319,6 +1335,22 @@ dom 2: switcher names todos
                 #text "\n        "
               #comment ""
               #comment ""
+              <button type="button" class="chip" data-field="card:toolbar.mode_button" data-composed="toggle" aria-label="Mode Button" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Mode Button"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
               <button type="button" class="chip" data-field="card:toolbar.legend" data-composed="toggle" aria-label="Calendar Filter" aria-pressed="true">
                 #text "\n          "
                 #comment "?lit$#$"
@@ -1442,7 +1474,7 @@ dom 2: switcher names todos
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Pressed controls show in the toolbar. Search needs Date Navigation."
+              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it."
             #text "\n      "
             #comment "?lit$#$"
             #comment ""

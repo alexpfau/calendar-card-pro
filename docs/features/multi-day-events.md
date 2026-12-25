@@ -1,13 +1,13 @@
 # Split Multi-Day Events
 
-A trip, a school break or an on-call week stands on every day it covers, so none of its days reads
-as free. Later days take a short row that says which day it is: "Day 2 of 3". This is
-`split_multiday_events`, on by default in list and column view. Turn it off for the whole card or
-for one calendar to show each event once, on its first day in view:
+In List, a trip, a school break or an on-call week stands once, on its first day in view, and its
+row says how long it goes on: "All day, until Friday, Jan 1". With `split_multiday_events: true` it
+stands on every day it covers instead, so none of them reads as free, and its later days take a
+short row that says which day it is: "Day 2 of 3". Set it for the whole card or for one calendar:
 
 ```yaml
 # For all calendars
-split_multiday_events: true # the default
+split_multiday_events: true # default: false
 
 # For one calendar
 profiles:
@@ -18,12 +18,13 @@ profiles:
         split_multiday_events: false # one row for the whole event
 ```
 
-Grid and Month ignore it and place multi-day events themselves, and the agenda's
-[summary](/features/summary-view) always has them on every day.
+[Columns](#column-grid-view) show an event on each of its days by default. Grid and Month ignore the
+option and place multi-day events themselves, and the agenda's [summary](/features/summary-view)
+always has them on every day.
 
 ## ✂️ How Each Day Is Shown
 
-For an event a [full day or longer](#which-events-count-their-days), List draws:
+For an event a [full day or longer](#which-events-count-their-days), List with the option on draws:
 
 | Day                                             | What its row says                               | Example                               |
 | ----------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
@@ -47,19 +48,11 @@ For an event a [full day or longer](#which-events-count-their-days), List draws:
 
 ### Limits Count Every Day
 
-Each day an event covers counts as one event toward
+With the option on, each day an event covers counts as one event toward
 [`compact_events_to_show`](/features/list-view#compact-mode-event-limits), a calendar's own limit
 and [`skip_first_events`](/features/list-view#continuing-a-list-on-a-second-card). During a school
-break, a card that shows five events can fill with days of the break. To keep the limit for real
-events, show long events once:
-
-```yaml
-list:
-  compact_events_to_show: 5
-  split_multiday_events: false
-```
-
-On a card written in v8's format, `list:` stands inside `agenda:`.
+break, a card that shows five events can fill with days of the break. Without it, the break takes
+one place.
 
 ::: details Options That Read Each Day on Its Own
 
@@ -83,7 +76,7 @@ On a card written in v8's format, `list:` stands inside `agenda:`.
 ## 🔢 Day Counter
 
 Each day of a split event names itself. With the
-[progress bar](/features/event-content#progress-bar-display) on, an event you keep in one row does
+[progress bar](/features/event-content#progress-bar-display) on, an event that stands once does
 too, in place of its bar: "Day 12 of 45", so a course or a vacation shows how far along it is.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_day_counter.png" alt="A list card in dark mode on a phone: a daycare closure over today and tomorrow reads Day 1 of 2 at the end of its time line, while the parcel collection under way below it fills its progress bar with five minutes left" width="386"><br>
@@ -93,7 +86,6 @@ A daycare closure over two days reads "Day 1 of 2"; the shorter event under way 
 There the counter goes where the countdown and the bar go:
 
 ```yaml
-split_multiday_events: false
 show_progress_bar: true
 ```
 
@@ -101,7 +93,7 @@ show_progress_bar: true
 | ------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
 | `show_progress_bar` | boolean | `false` | Show a progress bar on events under way. In list and column view, an event a day or longer shows "Day 2 of 3" instead |
 
-- **Which day a row names.** The day it is drawn on. Left unsplit, a row names the day it stands
+- **Which day a row names.** The day it is drawn on. An unsplit row names the day it stands
   under, so a course that began before the card's first day reads "Day 12 of 45" there.
 - **The countdown comes first.** Before an event starts, an unsplit row with a
   [countdown](/features/event-content#countdown-display) keeps it, and the counter takes over
@@ -148,11 +140,10 @@ dates, so Monday 18:00 to Wednesday 10:00 runs three days.
 ## 🧭 Column & Grid View
 
 In the [column layout](/features/column-view) this option does not take your top-level value, so
-setting `split_multiday_events: false` at the top level changes the list layout only. To keep
-multi-day events whole in columns too, say so in the block:
+setting `split_multiday_events` at the top level changes the list layout only. To keep
+multi-day events whole in columns, say so in the block:
 
 ```yaml
-split_multiday_events: false
 column:
   split_multiday_events: false
 ```

@@ -251,6 +251,7 @@ describe('all-day location and description rows', () => {
       show_description: true,
       show_location_allday: false,
       show_description_allday: false,
+      split_multiday_events: true,
     });
     const conference = {
       start: { dateTime: '2026-06-18T17:00:00.000Z' },

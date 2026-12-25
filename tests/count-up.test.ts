@@ -314,19 +314,14 @@ describe('beside the day counter', () => {
   const NIGHT = timed('Night shift', '2026-06-16T22:00:00Z', '2026-06-17T06:00:00Z');
 
   it('leaves the place to the counter on an event it counts, after the event too', async () => {
-    const card = await mount({ show_progress_bar: true, split_multiday_events: false }, [TRIP]);
+    const card = await mount({ show_progress_bar: true }, [TRIP]);
     expect(rows(card)).toEqual([['Ski weekend', 'Day 1 of 3', 'time-countdown day-counter']]);
   });
 
   it('counts up where the event has no counter', async () => {
-    // On the trip's first row alone: its later days say which day they are.
     const card = await mount({}, [TRIP]);
-    expect(rows(card)).toEqual([
-      ['Ski weekend', '3 days ago', 'time-countdown count-up'],
-      ['Ski weekend', null, null],
-      ['Ski weekend', null, null],
-    ]);
-    const night = await mount({ show_progress_bar: true, split_multiday_events: false }, [NIGHT]);
+    expect(rows(card)).toEqual([['Ski weekend', '3 days ago', 'time-countdown count-up']]);
+    const night = await mount({ show_progress_bar: true }, [NIGHT]);
     expect(rows(night)).toEqual([['Night shift', '4 hours ago', 'time-countdown count-up']]);
   });
 });

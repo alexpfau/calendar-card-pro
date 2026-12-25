@@ -23,6 +23,7 @@
   "viewTodos": "Εργασίες",
   "layout": "Διάταξη",
   "layoutCurrent": "Διάταξη: {view}",
+  "modeSummary": "Σύνοψη",
   "modeDayCards": "Κάρτες ημερών",
   "modeDay": "Ημέρα",
   "modeSeveral": "Πολλές ημέρες",
@@ -32,6 +33,7 @@
   "modeWeekCount": "one=1 εβδομάδα|other={count} εβδομάδες",
   "modeDayList": "Λίστα ημέρας",
   "lineList": "Συμβάντα με τη σειρά",
+  "lineSummary": "Κάθε ημέρα σε σύντομες γραμμές",
   "lineDayCards": "Μια στήλη ανά ημέρα",
   "lineDay": "Μια ημέρα, ώρα με την ώρα",
   "lineDays": "Ημέρες δίπλα δίπλα",
@@ -119,5 +121,7 @@
   "moreAbove": "Περισσότερα πιο πάνω",
   "moreBelow": "Περισσότερα πιο κάτω",
   "moreLeft": "Περισσότερα αριστερά",
-  "moreRight": "Περισσότερα δεξιά"
+  "moreRight": "Περισσότερα δεξιά",
+  "dayContinues": "{day}: συνεχίζεται",
+  "listColumns": "Λίστα σε στήλες"
 }

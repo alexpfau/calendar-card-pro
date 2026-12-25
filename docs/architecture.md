@@ -149,6 +149,8 @@ src/
 │   ├── summary.ts                # Agenda's Summary: a day's snippets and "+N" beside List's date
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
+│   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
+│   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
@@ -243,6 +245,8 @@ src/
     ├── summary-fit.ts            # What a Summary day's lines hold, and where a cut title ends
     ├── month-day.ts              # A month day's list and the selected day
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at
+    ├── list-columns.ts           # Which day, or part of one, stands in which of List's columns
+    ├── events-room.ts            # How tall the events area could be, whatever it draws now
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
     ├── media.ts                  # Media queries, where a browser may not answer
@@ -252,6 +256,7 @@ src/
     ├── event-age.ts              # Ages & anniversary counts: `YEAR=` markers and `year_pattern` / `year_field`
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
+    ├── page-scroll.ts            # What an element is scrolled up and down by: the page, or a column of it
     ├── paging.ts                 # Paging through dates: page length, home, the range's name
     ├── helpers.ts                # Generic utilities (color, ID generation)
     ├── entity-colors.ts          # Calendar colors from HA's entity registry, over WebSocket
@@ -266,11 +271,12 @@ src/
     ├── title-motion.ts           # Pure per-title timing and cohort admission state
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
-    ├── view-choice.ts            # Per-device view choice and hidden calendars
-    ├── card-memory.ts            # What a device's viewers chose, kept across an edit (not wired yet)
+    ├── view-choice.ts            # Configuration fingerprints, and the storage choices are kept in
+    ├── device-choices.ts         # What a viewer can choose, and the setting each choice answers to
+    ├── card-memory.ts            # What a device's viewers chose, kept across an edit
     ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
     ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
-    ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
+    ├── todo-choice.ts            # The to-do choices, and the two the card reads itself
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card
@@ -285,7 +291,8 @@ src/
 The card renders the same agenda in one of four layouts, and this is the structural fact most
 worth holding on to before changing anything under `rendering/`:
 
-- **`view: list`** stacks days vertically, each day a row. It is the default.
+- **`view: list`** stacks days vertically, each day a row. It is the default. A wide one may run them
+  in columns instead (`agenda.list.columns`), the same rows in the same order.
 - **`view: column`** lays days side by side, one column each.
 - **`view: grid`** positions timed events against a shared hour axis, with all-day events in a
   band above it.

@@ -375,6 +375,48 @@ describe('a line for all of Agenda', () => {
   });
 });
 
+describe('a long event on every day it covers', () => {
+  const SPLIT = 'content:split_multiday_events';
+  const CARD: Raw = {
+    config_version: 8,
+    profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+  };
+
+  it('is off in List until it is turned on, and Reset turns it off again', async () => {
+    const { editor, reports } = await mount(CARD);
+    await editLayout(editor, 'list');
+    await openPageOf(editor, SPLIT);
+    expect(valueOf(editor, SPLIT)).toBe(false);
+    await changeField(editor, SPLIT, true);
+    expect(reports).toEqual([{ ...CARD, agenda: { list: { split_multiday_events: true } } }]);
+    await pressReset(editor, SPLIT);
+    expect(reports[1]).toEqual(CARD);
+    expect(valueOf(editor, SPLIT)).toBe(false);
+  });
+
+  it.each<[string, Raw]>([
+    ['for the card', { split_multiday_events: true }],
+    ['for the card, off', { split_multiday_events: false }],
+    ['for Agenda', { agenda: { split_multiday_events: true } }],
+    ['for List', { agenda: { list: { split_multiday_events: true } } }],
+    [
+      'for Day Cards, which start from it',
+      { agenda: { day_cards: { split_multiday_events: true } } },
+    ],
+  ])('keeps the line written %s as another setting changes', async (_, lines) => {
+    const { editor, reports } = await mount({ ...CARD, ...lines });
+    await changeField(editor, 'events:event_font_size', '24px');
+    const [{ agenda, ...saved }] = reports as Raw[];
+    const { list, ...rest } = agenda as Raw;
+    const { event_font_size, ...own } = list as Raw;
+    expect(event_font_size).toBe('24px');
+    expect({
+      ...saved,
+      agenda: { ...rest, ...(Object.keys(own).length > 0 && { list: own }) },
+    }).toEqual({ agenda: {}, ...CARD, ...lines });
+  });
+});
+
 describe('a line that covers another', () => {
   const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
 

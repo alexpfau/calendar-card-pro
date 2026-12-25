@@ -2,7 +2,9 @@ import { render } from 'lit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { configure } from './helpers/v8-candidate';
 import type * as Types from '../src/config/types';
+import { toRuntime } from '../src/config/v8/runtime';
 import * as ViewConfig from '../src/config/view';
 import { renderGridGroupedEvents } from '../src/rendering/grid';
 import * as EventUtils from '../src/utils/events';
@@ -97,11 +99,64 @@ describe('multi-day splitting is resolved per view', () => {
   // Wednesday through Friday, inclusive — an all-day end date is exclusive.
   const conference = allDay('Conference', '2026-06-17', '2026-06-20');
 
-  it('splits in list view unless the top-level option turns it off', async () => {
-    await expect(daysShowing(conference, buildConfig({}), 'list', 'list-on')).resolves.toBe(3);
+  it('splits in list view only when the top-level option asks for it', async () => {
+    await expect(daysShowing(conference, buildConfig({}), 'list', 'list-off')).resolves.toBe(1);
     await expect(
-      daysShowing(conference, buildConfig({ split_multiday_events: false }), 'list', 'list-off'),
-    ).resolves.toBe(1);
+      daysShowing(conference, buildConfig({ split_multiday_events: true }), 'list', 'list-on'),
+    ).resolves.toBe(3);
+  });
+
+  // A line decides wherever it stands, the nearest one first, and also where it says what a layout
+  // starts from. What nobody wrote stays each layout's own: once in List, every day in Columns.
+  it.each<[string, Record<string, unknown>, { list: number; column: number }]>([
+    ['no line', {}, { list: 1, column: 3 }],
+    ['no line, and a limit', { compact_events_to_show: 4 }, { list: 1, column: 3 }],
+    ['the card, on', { split_multiday_events: true }, { list: 3, column: 3 }],
+    ['the card, off', { split_multiday_events: false }, { list: 1, column: 1 }],
+    ['Agenda, on', { agenda: { split_multiday_events: true } }, { list: 3, column: 3 }],
+    ['Agenda, off', { agenda: { split_multiday_events: false } }, { list: 1, column: 1 }],
+    ['List, on', { agenda: { list: { split_multiday_events: true } } }, { list: 3, column: 3 }],
+    [
+      'List, off, over the card',
+      { split_multiday_events: true, agenda: { list: { split_multiday_events: false } } },
+      { list: 1, column: 3 },
+    ],
+    [
+      'Day Cards, on, under Agenda, off',
+      { agenda: { split_multiday_events: false, day_cards: { split_multiday_events: true } } },
+      { list: 1, column: 3 },
+    ],
+    [
+      'the calendar, on, over all of them',
+      {
+        split_multiday_events: false,
+        calendar: { split_multiday_events: true },
+      },
+      { list: 3, column: 3 },
+    ],
+    [
+      'the calendar, off, over the card',
+      {
+        split_multiday_events: true,
+        calendar: { split_multiday_events: false },
+      },
+      { list: 1, column: 1 },
+    ],
+  ])("follows the nearest line in v8's shape: %s", async (name, { calendar, ...lines }, days) => {
+    const card = {
+      config_version: 8,
+      days_to_show: 7,
+      profiles: [
+        { id: 'anna', calendars: [{ entity: 'calendar.personal', ...(calendar as object) }] },
+      ],
+      ...lines,
+    };
+    const { merged } = configure(toRuntime(card));
+    for (const view of ['list', 'column'] as const) {
+      await expect(daysShowing(conference, merged, view, `v8-${name}-${view}`), view).resolves.toBe(
+        days[view],
+      );
+    }
   });
 
   it('splits in column view by default, without a top-level opt-in', async () => {

@@ -447,8 +447,10 @@ describe('the stylesheet', () => {
     // and so does the "+N more" of a month's day list, under its rows' titles; the grid text 6px
     // past it, the bar's 3px inset and 3px clear of it; and a month line's and its "+N more"
     // 5px past it, the bar's 0.5px inset and 4.5px clear of it, from one property on the month.
+    // The rule into a date that goes on, in List's columns, is only drawn as thick as the bar.
     const readers = innermost.flatMap((rule) =>
       rule.declarations
+        .filter(([property]) => property !== '--again-width')
         .filter(([, value]) => value.includes('--calendar-card-line-width-vertical'))
         .map(([property, value]) => `${rule.selector} { ${property}: ${value} }`),
     );

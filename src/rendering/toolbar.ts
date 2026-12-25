@@ -1894,8 +1894,7 @@ function onlyLine(toolbar: HeaderToolbar): TemplateResult | typeof nothing {
 
 /**
  * Whether the header toolbar is drawn at all: only while it holds a control. Its heading row, and
- * the month in it, come with it. The mode button counts only on a card that asks for a switcher
- * (`ModeMenu.alone`).
+ * the month in it, come with it. The mode button counts but over an opened day (`ModeMenu.alone`).
  *
  * @param toolbar - The controls the card wants
  * @returns True when `renderHeaderToolbar` draws it

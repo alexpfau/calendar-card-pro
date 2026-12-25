@@ -212,6 +212,54 @@ While something of a region has scrolled past its top, the region carries `data-
 rule under the day's name over a narrow month's list shows by it, so a list at rest has none. Give
 another line under a fixed heading the same attribute rather than a scroll listener of its own.
 
+## 📰 List in Columns
+
+`agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
+measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
+where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
+without the option makes no controller and draws what it always has.
+
+- **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
+  columns, which takes a whole line of the flex box, so a day wraps where the plan says and never
+  where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
+  its elements from one plan to another and between one column and several. A day that is divided
+  carries the run it draws (`EventsByDay._part`).
+- **Judged by the room, never by the drawing.** Columns need the one wide line and a floor under the
+  height the events area _could_ have (`utils/events-room.ts`): the height the card is given or
+  wrote, else a month's default and the screen's. A quiet week, or a card the columns made lower,
+  cannot take the form away. Both have a band to stay in.
+- **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
+  as in another, so one reading at the columns' width is enough. Where the plan differs from what was
+  drawn, the days are drawn once more in the same frame. A width measured before is not laid out
+  again until a row at the current one changes.
+- **Three plans, in this order.** Whole days, spread for the lowest card (`spreadDays`); a day
+  running on, still all in view (`fillColumns`); and columns filled to the room, scrolling sideways.
+  A day starts in a column only with its date and two items, or whole.
+- **Sizes are written on elements**, never as custom properties, which every row would inherit and
+  be restyled for.
+- **The events area scrolls**, as it does for lanes, snapping to columns. The place is the first row
+  of the first column in view and the item with focus, held across every plan (`_hold`, `_settle`) and
+  said even for the first column, since WebKit follows a snap point of its own as they move. A row is
+  named by its day's date and by what it draws (`dayKey`, `dayRowKey`), never by its place or by the
+  day's `timestamp`, which is its first event's and moves as another comes in before it. As the
+  columns become one and are columns again, the row read stands as far down the screen as it did
+  (`_left`).
+- **Paging** starts the next page at the first day not wholly in view (`nextPageStart`), or inside a
+  day taller than a page, and keeps the way back (`turnColumns`). Where a page opens inside a day is
+  held by the day, never as an offset alone, since home is another day after midnight. What
+  counts from a window's first day, a limit or `skip_first_events`, would count anew from a page
+  started inside it, and a list that puts the latest day first reads back in time. There
+  (`_readsWholeWindows`) › draws the same page again from the first day not wholly read: the days as
+  grouped and limited, cut before that row (`draw`), and turns the window once its end is in view. A
+  day too tall for a page goes on in the same way everywhere, so ‹ has one way back. A page counts as
+  arrived only once every calendar has answered; one press waits for that. `tests/list-columns-card.test.ts`
+  › "reading on" compares what random cards show stop by stop with what one column shows. A layout switch carries the first day in view
+  (`scrolledDay`).
+- **A day opened over it** (`opened-day.ts`) takes the list off the page, so the columns let go of the
+  events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way
+  back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
+  a pointer alone.
+
 ## 📐 Grid Geometry & Fitting
 
 Grid view splits pure geometry from browser measurement, so the arithmetic is testable without a
@@ -273,8 +321,13 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   lines hold, in the day's order; among the ways to hold that many, the fewest cut titles, then the
   least taken off them. `planDay` is pure, so a rule is tested without a card.
 - **"+N"** is what the day's panel lists less what the lines draw (`_summaryDays`), so ended events
-  the list leaves out are counted and said. What is on now takes a place before it, and what has the
-  focus keeps its own, or hands it to "+N" where the line has room for nothing.
+  the list leaves out are counted and said.
+- **Who gets a place first** is `placesOf` (`rendering/summary.ts`): a birthday, then the
+  appointment that is on or comes next, then the day's order. It decides what is drawn, never where, so a
+  day's lines read in List's order, but for what runs for more than a week, which stands last and only
+  takes room left over (`DayRoom.last`). A birthday is told by its year (`_yearKnown`), a yearly
+  `rrule` or Google's Birthdays calendar, never by its title. What has the focus keeps its place
+  before all of them, or hands the focus to "+N" where the line has room for nothing.
 - **Under 12em beside the date** the date moves above its items (`data-stacked`). A day with
   no room for a title gives up its trips' days, then its times (`data-bare`).
 

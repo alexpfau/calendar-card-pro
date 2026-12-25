@@ -514,7 +514,7 @@ describe('Quick Setup', () => {
       'Title: Our Week',
       'Weather: weather.home',
       // Show Toolbar turns on more than the switcher.
-      'Toolbar: Date Navigation, Search, Add Event, View Switcher, Calendar Filter, Reset, and Refresh',
+      'Toolbar: Date Navigation, Search, Add Event, View Switcher, Mode Button, Calendar Filter, Reset, and Refresh',
     ]);
     expect(root(editor).querySelector('.quick-setup-review + .hint')?.textContent).toBe(
       'Each layout keeps its own number of days. Change one on that layout’s Which Events page once applied.',

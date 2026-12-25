@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 212445 4cb0b55a25e31922
+      #adopted 215966 ed6e77067ac40960
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1770,7 +1770,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 212445 4cb0b55a25e31922
+      #adopted 215966 ed6e77067ac40960
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2775,6 +2775,55 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n    "
                         <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
                         #text "\n  "
+                      #text "\n            "
+                    #comment ""
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="summary" aria-checked="false">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="16" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="21" y="3" width="20" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.25" width="23" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="28" y="10.25" width="9" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="17.5" width="11" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="16" y="17.5" width="15" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="34" y="17.5" width="12" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="24.75" width="19" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="24" y="24.75" width="15" height="4.5" rx="2">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "Summary"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "Each day in short lines"
+                      #text "\n              "
+                      #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
                     #comment ""
@@ -3906,16 +3955,13 @@ todos: policy and lock: dom 1, activity 1
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
   ],
   "storage": [
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
+    "getItem calendar_card_pro_card_memory",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice_v8",
+    "getItem calendar_card_pro_card_memory",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -4050,16 +4096,13 @@ todos: policy and lock: dom 1, activity 1
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
   ],
   "storage": [
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
+    "getItem calendar_card_pro_card_memory",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
-    "getItem calendar_card_pro_view_choice_v8",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice_v8",
+    "getItem calendar_card_pro_card_memory",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",

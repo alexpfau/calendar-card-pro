@@ -401,7 +401,7 @@ export interface Config {
   refresh_on_navigate: boolean;
 
   // List view
-  list?: ListOverrides & SummaryBlock;
+  list?: ListBlock & SummaryBlock;
 
   // Column view
   column?: ColumnOverrides;
@@ -700,9 +700,9 @@ export interface SharedViewOverrides {
 /**
  * The `list:` block — every shared override, plus list's own presentation keys.
  *
- * List has no key of its own without a top-level counterpart, so unlike the other two
+ * v7's List has no key of its own without a top-level counterpart, so unlike the other two
  * views it declares no view-only members: everything here is an override of a card-level
- * key. The twelve below are list-only in `VIEW_SCOPE`, which is why no other view can
+ * key. v8's two are {@link ListBlock}'s. The twelve below are list-only in `VIEW_SCOPE`, which is why no other view can
  * override them and why they never entered the shared set.
  */
 export interface ListOverrides extends SharedViewOverrides {
@@ -730,6 +730,19 @@ export interface ListOverrides extends SharedViewOverrides {
   // Lanes side by side: how narrow one may be, and what the list does once they no longer fit.
   min_lane_width?: number;
   lanes_fallback?: LanesFallback;
+}
+
+/** How many columns of days a wide List draws side by side; one where unwritten. */
+export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
+
+/**
+ * List's block as the views read it: its overrides, and the two options only v8's `agenda.list`
+ * writes, which `config/v8/runtime.ts` hands over in it.
+ */
+export interface ListBlock extends ListOverrides {
+  columns?: ListColumns;
+  /** The card's height while it draws one column. */
+  narrow_card_height?: string;
 }
 
 /** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
@@ -1496,6 +1509,11 @@ export interface ToolbarConfig {
    */
   view_switcher_layouts?: EffectiveView[];
   /**
+   * The mode button beside the date, whose menu holds how a layout is drawn, its days or weeks and
+   * Grid's lanes: `auto`, with the view switcher and never without it, or on or off by itself.
+   */
+  mode_button?: boolean | 'auto';
+  /**
    * A button that brings the card back to its configuration on this device: the days it opens
    * with, `view`, every calendar shown and a compact card collapsed. At the end of the action
    * row; hidden while there is nothing to undo, keeping its room.
@@ -2167,6 +2185,11 @@ export interface CalendarEventData {
    * title instead.
    */
   _privateTitle?: boolean;
+  /**
+   * Set on a row whose event carries a birth or anniversary year the card may say
+   * (`utils/event-age.ts`), by `groupEventsByDay`. Agenda's Summary tells a birthday by it.
+   */
+  _yearKnown?: boolean;
 }
 
 /**
@@ -2314,6 +2337,21 @@ export interface EventsByDay {
    * everything but its leaves (`rendering/todo-seam.ts`). Absent on every other day.
    */
   todos?: unknown;
+  /** The run of the day's rows drawn, where List's columns divide it. Absent on a day drawn whole. */
+  _part?: DayRun;
+}
+
+/** A run of a List day's rows, its to-dos' among them, in one of its columns. */
+export interface DayRun {
+  /** The first row, and the one after the last. */
+  readonly from: number;
+  readonly to: number;
+  /**
+   * What stands in for the day's date where the run starts after its first row: the date `again`,
+   * for the eye alone, since the day's own is read before it; or `opens`, the first the page has
+   * of the day.
+   */
+  readonly date?: 'again' | 'opens';
 }
 
 /**
@@ -2750,6 +2788,7 @@ export interface Translations {
    * The modes a layout is drawn in, on the button beside the date and in its menu
    * (`config/v8/modes.ts`), where a phone's heading row has room for a short word alone.
    */
+  modeSummary: string;
   modeDayCards: string;
   modeDay: string;
   /** Grid's mode for more than one day, said before the number: "Several Days, 5 Days". */
@@ -2767,6 +2806,7 @@ export interface Translations {
   modeDayList: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
+  lineSummary: string;
   lineDayCards: string;
   lineDay: string;
   lineDays: string;

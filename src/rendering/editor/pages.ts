@@ -356,6 +356,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:toolbar.todos', CONTROL],
           ['card:toolbar.add_event', CONTROL],
           ['card:toolbar.view_switcher', CONTROL],
+          // It comes with the switcher unless set by itself, so it stands beside it.
+          ['card:toolbar.mode_button', CONTROL],
           // A chip like the others; which form it takes is its qualifier line under the chips.
           ['card:toolbar.legend', CONTROL],
           ['card:toolbar.reset', CONTROL],
@@ -972,6 +974,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['actions:overlay.toolbar.todos', CONTROL],
           ['actions:overlay.toolbar.add_event', CONTROL],
           ['actions:overlay.toolbar.view_switcher', CONTROL],
+          ['actions:overlay.toolbar.mode_button', CONTROL],
           ['actions:overlay.toolbar.legend', CONTROL],
           ['actions:overlay.toolbar.reset', CONTROL],
           ['actions:overlay.toolbar.refresh', CONTROL],

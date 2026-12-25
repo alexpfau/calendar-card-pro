@@ -279,11 +279,12 @@
  * description and no listener is in any record. `reconfigured-from-a-list` takes the fingerprint
  * by hand.
  *
- * v8 keeps a device's choices in stores of its own, under the configuration in v8's shape
- * (`utils/choice-carry.ts`): the records name the new store, and an older card reads the old one
- * once more, for what it could carry over. A key Full Size never read, such as `overlay.todos`, no
- * longer makes it another card, so those variants record what the plain card does. No line of any
- * card's DOM moved.
+ * v8 keeps a device's choices in one entry of its own (`utils/card-memory.ts`), where v7 had two
+ * stores, and reads v7's while it has nothing on the card: the storage lines name them, and
+ * `choices-then-reset` and `todo-key-stored` show what is written, each choice beside the setting it
+ * was made against. A key Full Size never read, such as `overlay.todos`, no longer makes it another
+ * card, so those variants record what the plain card does. No line of any card's DOM moved.
+ * `reconfigured-from-a-list` takes its two blocks by hand.
  *
  * Month's modes (backlog item 775) change every record's card stylesheet fingerprint, and in the
  * narrow month alone its DOM: a 1st names its month, "Jun 1", and the weeks' template stands less
@@ -314,6 +315,9 @@
  *
  * The marks of a date that opens its day then stood clear of the weather and of the header's top edge:
  * the stylesheet's fingerprint alone moves.
+ *
+ * List's days in columns (backlog item 768) change the card's stylesheet fingerprint in every record
+ * and nothing else: a list without the option draws, reads and watches what it did.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -349,7 +353,6 @@ import { adoptTodoSeams } from '../src/rendering/todo-styles';
 import { LINGER } from '../src/todos/store';
 import * as EventUtils from '../src/utils/events';
 import { LIVE_SUPPORT_STORAGE_KEY } from '../src/utils/live-calendars';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -1758,7 +1761,7 @@ describe('a card without a to-do list, against the same build', () => {
       ({ hass }) => Object.keys(hass.states).filter((id) => id.startsWith('todo.')),
     ],
     ['a list asked for', 'a read of hass', ({ hass }) => 'todo.chores' in hass.states],
-    ['a read key', 'storage', () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY)],
+    ['a read key', 'storage', () => localStorage.getItem('calendar_card_pro_todo_choice')],
     ['a session’s key', 'storage', () => sessionStorage.setItem('calendar_card_pro_todo', '1')],
     [
       'a list under a neutral key',

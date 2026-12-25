@@ -20,18 +20,30 @@ export interface DashboardAround {
   readonly since: number;
   /** Whether someone is editing it. Right from the start, where a card is told a moment later. */
   readonly editing: boolean;
-  /** The configuration of every card of ours on it, on every view, in order. */
+  /**
+   * The configuration of every card of ours on it, on every view, in order: one and the same array
+   * for as long as the dashboard stays as it is.
+   */
   readonly cards: ReadonlyArray<Readonly<Record<string, unknown>>>;
 }
 
+type Cards = DashboardAround['cards'];
+
 /**
- * When each configuration was first seen. Home Assistant makes a new object of it whenever it reads
- * the dashboard again, so a page left open for a week still says how old what it holds is.
+ * When each configuration was first seen, and the cards in it by their kind. Home Assistant makes a
+ * new object of it whenever it reads the dashboard again, so a page left open for a week still says
+ * how old what it holds is, and the cards are looked for once however many of them ask.
  */
-const firstSeen = new WeakMap<object, number>();
+const seen = new WeakMap<object, { readonly since: number; readonly cards: Map<unknown, Cards> }>();
 
 /** What was logged: a pop-up, which is never on a dashboard, must not hide a change in Home Assistant. */
 const said = new Set<string>();
+
+/** Whether one of the cards says what a copied configuration does. */
+function holds(cards: Cards, config: unknown): boolean {
+  const own = canonicalJson(config);
+  return cards.some((one) => canonicalJson(one) === own);
+}
 
 function unseen(why: string, error?: unknown): undefined {
   if (!said.has(why)) {
@@ -80,23 +92,27 @@ export function dashboardAround(
     ) {
       return unseen('its dashboard has another shape than expected');
     }
-    const since = firstSeen.get(dashboard) ?? now;
-    firstSeen.set(dashboard, since);
+    const state = seen.get(dashboard) ?? { since: now, cards: new Map<unknown, Cards>() };
+    seen.set(dashboard, state);
 
     const type = isConfigBlock(config) ? config.type : undefined;
-    const cards: Array<Readonly<Record<string, unknown>>> = [];
-    const collect = (value: unknown): void => {
-      if (typeof value !== 'object' || value === null) return;
-      if (isConfigBlock(value) && typeof type === 'string' && value.type === type)
-        cards.push(value);
-      else for (const member of Object.values(value)) collect(member);
-    };
-    collect(dashboard.views);
-    const own = canonicalJson(config);
-    if (!cards.some((one) => one === config || canonicalJson(one) === own)) {
+    let cards = state.cards.get(type);
+    if (!cards) {
+      const found: Array<Cards[number]> = [];
+      const collect = (value: unknown): void => {
+        if (typeof value !== 'object' || value === null) return;
+        if (isConfigBlock(value) && typeof type === 'string' && value.type === type) {
+          found.push(value);
+        } else for (const member of Object.values(value)) collect(member);
+      };
+      collect(dashboard.views);
+      cards = found;
+      state.cards.set(type, cards);
+    }
+    if (!cards.some((one) => one === config) && !holds(cards, config)) {
       return unseen("its dashboard's configuration does not hold it");
     }
-    return { path: urlPath ?? '', since, editing: editMode, cards };
+    return { path: urlPath ?? '', since: state.since, editing: editMode, cards };
   } catch (error) {
     return unseen("its dashboard's configuration cannot be read", error);
   }

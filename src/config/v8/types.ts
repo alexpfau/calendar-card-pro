@@ -49,7 +49,7 @@ export type AutoSwitch = 'auto' | 'on' | 'off' | boolean;
 /** `agenda.list`. */
 export interface AgendaListBlock extends Types.ListOverrides {
   /** Side-by-side columns of days on a wide card; one column where unwritten. */
-  columns?: 'auto' | 1 | 2 | 3 | 4;
+  columns?: Types.ListColumns;
   narrow_card_height?: string;
 }
 

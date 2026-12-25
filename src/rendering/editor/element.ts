@@ -8235,7 +8235,7 @@ export class CalendarCardProEditor extends LitElement {
           },
         ];
       }
-      const pressed = Chips.isPressed(Routing.atPath(data, field.dataPath, field.node.name));
+      const pressed = this._chipPressed(field, data);
       const state = Plan.stateOf(field, pctx);
       const stateKind = state?.words?.kind;
       const words = stateKind === 'layout-default' ? t('state.default') : Shown.stateText(state, t);
@@ -8267,7 +8267,12 @@ export class CalendarCardProEditor extends LitElement {
                 this._writeFieldValue(
                   WriteFrames.CARD_OWNER,
                   id,
-                  Chips.pressValue(id, pressed, this._legendForms.get(id)),
+                  Chips.pressValue(
+                    id,
+                    pressed,
+                    this._legendForms.get(id),
+                    this._switcherBeside(field, data),
+                  ),
                 ),
               `field:${id}`,
             ),
@@ -8423,7 +8428,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The hint under a group of chips. A toolbar on a card with to-do lists, the card's own or the
+   * The hint under a group of chips. A toolbar's says what Mode Button is and when it comes by
+   * itself. One on a card with to-do lists, the card's own or the
    * full-size card's, names the Sidebar Button and the Add Button too, after the controls' own
    * hint, or in its place on a card with lists alone, which draws no Date Navigation (spec §18.4).
    *
@@ -8436,12 +8442,39 @@ export class CalendarCardProEditor extends LitElement {
     const t = this._t(ctx);
     if (kind === 'parts') return t('chip.hint');
     const config = this._config!;
+    const hint = `${t('toolbar.controls.hint')} ${t('toolbar.mode_button.helper')}`;
     if (!Todos.todosApply(config) || !placed.some(([id]) => Todos.isSidebarButton(id))) {
-      return t('toolbar.controls.hint');
+      return hint;
     }
     return Todos.todoOnly(config)
       ? t('toolbar.controls.hint_todos')
-      : `${t('toolbar.controls.hint')} ${t('toolbar.controls.hint_todos')}`;
+      : `${hint} ${t('toolbar.controls.hint_todos')}`;
+  }
+
+  /**
+   * Whether a chip is pressed: its field is on, or Mode Button follows a View Switcher that is.
+   *
+   * @param field - The chip's field
+   * @param data - Form data
+   * @returns `true` for a pressed chip
+   */
+  private _chipPressed(field: IndexedField, data: Record<string, unknown>): boolean {
+    const value = Routing.atPath(data, field.dataPath, field.node.name);
+    return value === 'auto' && Chips.isModeButton(field.id)
+      ? this._switcherBeside(field, data)
+      : Chips.isPressed(value);
+  }
+
+  /**
+   * Whether View Switcher is pressed in the toolbar a control belongs to, which Mode Button
+   * follows.
+   *
+   * @param field - A toolbar control
+   * @param data - Form data
+   * @returns `true` while it is
+   */
+  private _switcherBeside(field: IndexedField, data: Record<string, unknown>): boolean {
+    return Chips.isPressed(Routing.atPath(data, field.dataPath, 'view_switcher'));
   }
 
   /**
@@ -8657,7 +8690,7 @@ export class CalendarCardProEditor extends LitElement {
     const id = field.id;
     const workspace = ctx.workspace ?? ctx.view;
     const all = this._formDataFor(this._config!, workspace, this._pending);
-    const pressed = Chips.isPressed(Routing.atPath(all, field.dataPath, field.node.name));
+    const pressed = this._chipPressed(field, all);
     const name = fieldLabel(field, ctx.language);
     const label = this._string(ctx, Chips.chipLabelKey(id, Todos.todosApply(this._config!)));
     return ChipsView.chipGroup(
@@ -8676,7 +8709,12 @@ export class CalendarCardProEditor extends LitElement {
                 this._writeFieldValue(
                   WriteFrames.CARD_OWNER,
                   id,
-                  Chips.pressValue(id, pressed, this._legendForms.get(id)),
+                  Chips.pressValue(
+                    id,
+                    pressed,
+                    this._legendForms.get(id),
+                    this._switcherBeside(field, all),
+                  ),
                   workspace,
                 ),
               `field:${id}`,
@@ -17519,6 +17557,7 @@ export class CalendarCardProEditor extends LitElement {
             [toolbar.navigation && toolbar.search, 'toolbar.controls.search'],
             [toolbar.addEvent, 'toolbar.controls.add_event'],
             [Config.switcherOffers(merged).length > 0, 'toolbar.view_switcher'],
+            [toolbar.modeButton, 'toolbar.mode_button'],
             [toolbar.legend !== false, 'toolbar.legend'],
             [toolbar.reset, 'toolbar.controls.reset'],
             [toolbar.refresh, 'toolbar.controls.refresh'],

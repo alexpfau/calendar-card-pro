@@ -866,6 +866,13 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
           ViewConfig.VIEWS.filter((view) => view === config.view || named.includes(view)),
         ];
       }
+      // Whether it is set or follows the switcher, which its chip works out (`chips.ts`): resolved,
+      // a press on View Switcher would write it.
+      if (key === 'mode_button') {
+        const written = Helpers.isConfigBlock(config.toolbar) && config.toolbar.mode_button;
+        const set = Helpers.isConfigBlock(config.toolbar) && typeof written === 'boolean';
+        return [key, set ? written : 'auto'];
+      }
       const value = toolbar[resolvedName(key)];
       return [key, key === 'legend' && value === false ? LEGEND_OFF : value];
     }),

@@ -28,6 +28,7 @@
   "viewTodos": "สิ่งที่ต้องทำ",
   "layout": "เค้าโครง",
   "layoutCurrent": "เค้าโครง: {view}",
+  "modeSummary": "สรุป",
   "modeDayCards": "การ์ดรายวัน",
   "modeDay": "วัน",
   "modeSeveral": "หลายวัน",
@@ -37,6 +38,7 @@
   "modeWeekCount": "other={count} สัปดาห์",
   "modeDayList": "รายการของวัน",
   "lineList": "กิจกรรมตามลำดับ",
+  "lineSummary": "แต่ละวันเป็นบรรทัดสั้นๆ",
   "lineDayCards": "หนึ่งคอลัมน์ต่อวัน",
   "lineDay": "หนึ่งวัน ทีละชั่วโมง",
   "lineDays": "วันเรียงข้างกัน",
@@ -124,5 +126,7 @@
   "moreAbove": "มีเพิ่มเติมด้านบน",
   "moreBelow": "มีเพิ่มเติมด้านล่าง",
   "moreLeft": "มีเพิ่มเติมทางซ้าย",
-  "moreRight": "มีเพิ่มเติมทางขวา"
+  "moreRight": "มีเพิ่มเติมทางขวา",
+  "dayContinues": "{day} ยังมีต่อ",
+  "listColumns": "รายการแบบคอลัมน์"
 }

@@ -20,6 +20,7 @@
   "viewTodos": "Teendők",
   "layout": "Elrendezés",
   "layoutCurrent": "Elrendezés: {view}",
+  "modeSummary": "Összegzés",
   "modeDayCards": "Napi kártyák",
   "modeDay": "Nap",
   "modeSeveral": "Több nap",
@@ -29,6 +30,7 @@
   "modeWeekCount": "other={count} hét",
   "modeDayList": "Napi lista",
   "lineList": "Események sorban",
+  "lineSummary": "Minden nap rövid sorokban",
   "lineDayCards": "Naponta egy oszlop",
   "lineDay": "Egy nap óráról órára",
   "lineDays": "Napok egymás mellett",
@@ -111,5 +113,7 @@
   "moreAbove": "Továbbiak fent",
   "moreBelow": "Továbbiak lent",
   "moreLeft": "Továbbiak balra",
-  "moreRight": "Továbbiak jobbra"
+  "moreRight": "Továbbiak jobbra",
+  "dayContinues": "{day} folytatódik",
+  "listColumns": "Lista oszlopokban"
 }

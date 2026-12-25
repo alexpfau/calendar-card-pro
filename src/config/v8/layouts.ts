@@ -15,6 +15,7 @@ import type * as Types from '../types';
 import {
   COLUMN_ONLY_KEYS,
   LIST_OVERRIDE_KEYS,
+  LIST_V8_KEYS,
   MONTH_ONLY_KEYS,
   TIME_GRID_ONLY_KEYS,
   VIEW_BLOCKS,
@@ -120,7 +121,7 @@ const FRAME = ['mode', 'modes'];
 export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   agenda: {
     modes: {
-      list: { view: 'list', own: ['columns', 'narrow_card_height'] },
+      list: { view: 'list', own: LIST_V8_KEYS },
       summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
       day_cards: { view: 'column', own: ['arrange', ...COLUMN_ONLY_KEYS] },
     },

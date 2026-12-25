@@ -15,6 +15,7 @@
   "viewTodos": "Zadaci",
   "layout": "Raspored",
   "layoutCurrent": "Raspored: {view}",
+  "modeSummary": "Sažetak",
   "modeDayCards": "Dnevne kartice",
   "modeDay": "Dan",
   "modeSeveral": "Više dana",
@@ -24,6 +25,7 @@
   "modeWeekCount": "one={count} tjedan|few={count} tjedna|other={count} tjedana",
   "modeDayList": "Popis dana",
   "lineList": "Događaji redom",
+  "lineSummary": "Svaki dan u kratkim redovima",
   "lineDayCards": "Stupac za svaki dan",
   "lineDay": "Jedan dan, sat po sat",
   "lineDays": "Dani jedan do drugoga",
@@ -111,5 +113,7 @@
   "moreAbove": "Još iznad",
   "moreBelow": "Još ispod",
   "moreLeft": "Još lijevo",
-  "moreRight": "Još desno"
+  "moreRight": "Još desno",
+  "dayContinues": "{day} se nastavlja",
+  "listColumns": "Popis u stupcima"
 }

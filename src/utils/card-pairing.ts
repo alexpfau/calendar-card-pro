@@ -65,7 +65,9 @@ const digest = (text: string) => hashText(text).slice(-DIGITS).padStart(DIGITS, 
 /** The fields that name a calendar or a list, at the root and in a profile. */
 const SOURCE_FIELDS = ['entities', 'calendars', 'todo_lists'] as const;
 
-const items = (value: unknown): ReadonlyArray<unknown> => (Array.isArray(value) ? value : []);
+/** One list may be written as its id alone. */
+const items = (value: unknown): ReadonlyArray<unknown> =>
+  Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
 
 function sourcesOf(config: unknown): Set<string> {
   const blocks = isConfigBlock(config) ? [config, ...items(config.profiles)] : [];
