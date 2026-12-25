@@ -1600,7 +1600,14 @@ describe('Stored Settings, the card opened full size (backlog item 612)', () => 
     const replaced = QuickSetup.replacements(FULL, { ...FULL, overlay: { view: 'grid' } });
     expect(
       replaced.map(({ line }) => line.text).filter((path) => path.startsWith('overlay.')),
-    ).toEqual(['overlay.view', 'overlay.days_to_show', 'overlay.toolbar.search']);
+    ).toEqual([
+      'overlay.view',
+      'overlay.days_to_show',
+      'overlay.toolbar.search',
+      // Under Also Set for Full Size there, and replaced as well.
+      'overlay.title',
+      'overlay.time_grid.start_time',
+    ]);
   });
 });
 

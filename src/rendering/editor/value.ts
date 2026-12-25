@@ -568,9 +568,14 @@ export function storedViewBlocks(
   const stored = toStoredConfig(config, new Set(), authored);
 
   return Object.fromEntries(
-    VIEW_BLOCK_KEYS.flatMap((key) =>
-      Helpers.isConfigBlock(stored[key]) ? [[key, stored[key] as Record<string, unknown>]] : [],
-    ),
+    VIEW_BLOCK_KEYS.flatMap((key) => {
+      if (!Helpers.isConfigBlock(stored[key])) return [];
+      // A line that stands for no value, a blank limit say, stays in the YAML and inherits.
+      const own = Object.entries(stored[key]).filter(
+        ([option, value]) => !ViewConfig.inheritsInView(option, value),
+      );
+      return own.length > 0 ? [[key, Object.fromEntries(own)]] : [];
+    }),
   );
 }
 
