@@ -75,6 +75,7 @@ import { type EditorWorkspace, storedPath } from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
+import type { Place } from '../../config/v8/layouts';
 import * as ViewConfig from '../../config/view';
 import { configuredCalendarName, homeAssistantName } from '../../utils/calendar-names';
 import * as Helpers from '../../utils/helpers';
@@ -90,7 +91,13 @@ export type HaTab = 'layout' | 'visibility';
  * or nothing at all for one of Home Assistant's tabs.
  */
 export type SearchTarget =
-  | { readonly kind: 'field'; readonly id: FieldId; readonly page?: PageId }
+  | {
+      readonly kind: 'field';
+      readonly id: FieldId;
+      readonly page?: PageId;
+      /** For a value one mode of a layout has of its own: the mode it opens in. */
+      readonly place?: Place;
+    }
   | { readonly kind: 'entry-field'; readonly id: FieldId; readonly key: number }
   | { readonly kind: 'button-field'; readonly id: FieldId; readonly key: number }
   /** A field of one to-do list, by the list's key. */
@@ -195,6 +202,21 @@ export interface SearchOwner {
 
 type HaFormSchemaLike = Parameters<typeof entityFieldIndex>[0][number];
 
+/** A value one mode of a layout has of its own: "Day List: 10px". */
+export interface OwnValue {
+  readonly place: Place;
+  /** The setting, whose label the row takes, and its label. */
+  readonly field: IndexedField;
+  readonly label: string;
+  /** The mode's name, and its layout's. */
+  readonly mode: string;
+  readonly layout: string;
+  readonly value: string;
+  readonly yamlPath: string;
+  /** Stored but not in use: the setting it waits on, what that needs and the row's words for it. */
+  readonly inactive?: { readonly by: FieldId; readonly needs: string; readonly tag: string };
+}
+
 /** Everything the index reads besides the fields themselves. */
 export interface SearchCtx extends SchemaCtx {
   readonly hass?: Types.Hass;
@@ -217,6 +239,8 @@ export interface SearchCtx extends SchemaCtx {
     readonly key: number;
     readonly index: number;
   }>;
+  /** What the modes of the card's layouts have of their own for a setting (`modes.ts`). */
+  readonly own?: (id: FieldId) => ReadonlyArray<OwnValue>;
   /** The editor's strings, by literal key. */
   readonly t: (key: string) => string;
   readonly describe?: Describe;
@@ -895,6 +919,39 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
 }
 
 /**
+ * A row per value a mode has of its own for a setting, which opens the setting in that mode: found
+ * as the setting is, and by the mode's name.
+ *
+ * @param place - The setting's placement
+ * @param ctx - The index's context
+ * @returns The rows, in the YAML's order
+ */
+function ownRows(place: Placed, ctx: SearchCtx): SearchEntry[] {
+  const { page, heading } = place;
+  if (page === undefined) return [];
+  return (ctx.own?.(place.id) ?? []).map((own) => ({
+    target: { kind: 'field', id: place.id, page: page.id, place: own.place },
+    label: own.label,
+    yamlPath: own.yamlPath,
+    crumbs: [own.layout, ctx.t(page.titleKey)],
+    value: own.value,
+    words: interpolate(ctx.t('state.set_mode'), { mode: own.mode }),
+    status: own.inactive ? { kind: 'inactive', by: own.inactive.by } : { kind: 'live' },
+    ...(own.inactive && { tag: own.inactive.tag, needs: own.inactive.needs }),
+    tier: 0,
+    essential: false,
+    stored: true,
+    text: folded([
+      ...fieldTexts(own.field, ctx, 'card'),
+      [own.yamlPath, 'key'],
+      [own.mode, 'heading'],
+      [ctx.t(page.titleKey), 'heading'],
+      [heading?.key && ctx.t(heading.key), 'heading'],
+    ]),
+  }));
+}
+
+/**
  * A page's own row, found by its title and the words on its title key: the titles of the panels
  * whose settings it took.
  *
@@ -1260,6 +1317,7 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (absorbingSpec(place.id, within)?.value === place.id) return;
     const row = cardRow(place, within);
     if (row) rows.push(row);
+    rows.push(...ownRows(place, ctx));
   };
   let shared: SearchCtx | undefined;
   rows.push(calendarsRow(ctx), startingLayoutRow(ctx));

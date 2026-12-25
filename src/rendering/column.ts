@@ -327,13 +327,14 @@ function renderDaySeparator(
   columnIndex: number,
   gap: string,
   lanes = false,
+  laneRow?: number,
 ): TemplateResult {
   return html`
     <div
       class="column-separator column-separator-${separator.kind}"
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
-        gridRow: lanes ? '3 / -1' : separator.kind === 'day' ? '2' : '1 / -1',
+        gridRow: lanes ? String(laneRow ?? '3 / -1') : separator.kind === 'day' ? '2' : '1 / -1',
         width: separator.width,
         backgroundColor: ColorMix.floorColor(separator.color),
         color: separator.ink,
@@ -454,6 +455,18 @@ function renderColumnEvent(
 //-----------------------------------------------------------------------------
 
 /**
+ * The row of the grid a lane's cells stand in, after the week numbers and the day headers: one
+ * each beside the track naming them, or the second of two where the names stand over them.
+ *
+ * @param index - The lane's place among those drawn, from 0
+ * @param namesOver - Whether each lane's name stands in a row of its own over its cells
+ * @returns The row
+ */
+function laneRow(index: number, namesOver: boolean): number {
+  return namesOver ? 2 * index + 4 : index + 3;
+}
+
+/**
  * One day's events in a column drawing lanes, divided among the lanes: a cell per lane, each
  * holding that lane's events as the column draws them, in the lane's row of the day's column
  * (`.column-lanes`). A cell with nothing on keeps its row, and a press there adds an event in the
@@ -468,6 +481,8 @@ function renderColumnEvent(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayLabelId - The id of the day's header, which describes a tappable event
+ * @param before - The lane headers drawn before this row of days' own
+ * @param namesOver - Whether each lane's name stands in a row of its own over its cells
  * @returns The cells
  */
 function renderColumnLaneCells(
@@ -479,6 +494,8 @@ function renderColumnLaneCells(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  before = 0,
+  namesOver = false,
 ): TemplateResult {
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const eventsClass = ViewConfig.hasEventGap(config)
@@ -495,7 +512,7 @@ function renderColumnLaneCells(
   ) => {
     const laneDay: Types.EventsByDay = { ...day, events: [...events] };
     const repeated = Presentation.repeatedCountdowns(laneDay.events, config, language);
-    const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, lane.index) : undefined;
+    const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, before + lane.index) : undefined;
     // The to-dos of the lists drawn in this lane, among its events (spec §5).
     const todos = lane && leaves?.inLane(day.todos, lane.head.key, keys) ? leaves : undefined;
     // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
@@ -521,7 +538,7 @@ function renderColumnLaneCells(
       data-lane=${lane?.head.key ?? nothing}
       role=${grouped ? 'group' : nothing}
       aria-labelledby=${grouped ? ofEvent.id : nothing}
-      style=${styleMap({ gridArea: lane ? `${lane.index + 2} / 1` : undefined })}
+      style=${styleMap({ gridArea: lane ? `${laneRow(lane.index, namesOver) - 1} / 1` : undefined })}
       .calendarCardDaySlot=${lane ? Activation.daySlot(day.timestamp, lane.head.key) : undefined}
     >
       <div class=${eventsClass}>
@@ -569,6 +586,8 @@ function renderColumnLaneCells(
  * @param heads - The lanes drawn, a row each, or none for a single stack of events
  * @param ruleWidth - The width of the rule drawn before this day, whose room its washes keep to, or
  *   undefined
+ * @param before - The lane headers drawn before this row of days' own
+ * @param namesOver - Whether each lane's name stands in a row of its own over its cells
  * @returns Rendered day column
  */
 function renderDayColumn(
@@ -582,6 +601,8 @@ function renderDayColumn(
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
   ruleWidth?: string,
+  before = 0,
+  namesOver = false,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -618,7 +639,7 @@ function renderDayColumn(
       })}
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
-        gridRow: lanes ? `2 / span ${heads.length + 1}` : '2',
+        gridRow: lanes ? `2 / span ${heads.length * (namesOver ? 2 : 1) + 1}` : '2',
         ...(ruleWidth !== undefined && {
           '--todo-day-rule-room': ruleRoom(
             gutterLength(ViewConfig.sanitizeGutter(config.day_spacing)),
@@ -652,6 +673,8 @@ function renderDayColumn(
                 hass,
                 eventsTappable,
                 dayLabelId,
+                before,
+                namesOver,
               )
             : leaves
               ? leaves.rows('column', day.todos, {
@@ -728,6 +751,7 @@ function renderColumnWeekNumber(
  * @param boundaries - Day boundaries already computed for this render pass
  * @param config - Card configuration, already resolved for the column view
  * @param offset - Tracks before the first day's, the lane track's where the grid draws lanes
+ * @param opens - Whether the first of them is the first day the card draws
  * @returns One cell per day, or one `nothing` per day when no row is warranted
  */
 function buildWeekRows(
@@ -735,9 +759,11 @@ function buildWeekRows(
   boundaries: DayBoundary[],
   config: Types.Config,
   offset = 0,
+  opens = true,
 ): Array<TemplateResult | typeof nothing> {
   const visible = boundaries.map(
-    (boundary, index) => boundary.isNewWeek && !(index === 0 && !config.show_current_week_number),
+    (boundary, index) =>
+      boundary.isNewWeek && !(opens && index === 0 && !config.show_current_week_number),
   );
 
   if (config.show_week_numbers === null || !visible.some(Boolean)) {
@@ -773,6 +799,10 @@ function buildWeekRows(
  *   across the days; none for the plain columns
  * @param scrollDayPx - The width each day keeps while the days scroll sideways, `0` while they
  *   fit
+ * @param across - The days side by side where the rest may stand in a second row, `0` where there
+ *   is never one. The first row's elements are the same with a second and without
+ * @param namesOver - Whether each lane's name stands in a row over its days, where a track at the
+ *   start would leave no room for two of them
  * @returns Rendered column grid
  */
 export function renderColumnGroupedEvents(
@@ -785,7 +815,60 @@ export function renderColumnGroupedEvents(
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
   scrollDayPx = 0,
+  across = 0,
+  namesOver = false,
 ): TemplateResult {
+  // Over all the days at once, so a week that goes on past the break starts once.
+  const boundaries = computeDayBoundaries(days);
+  const row = (from: number, to: number, tracks: number): TemplateResult =>
+    renderDayRow(
+      days.slice(from, to),
+      boundaries.slice(from, to),
+      config,
+      language,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayAdd,
+      heads,
+      scrollDayPx,
+      tracks,
+      from > 0,
+      namesOver,
+    );
+  const all = days.length;
+  if (across === 0) return row(0, all, all);
+  return html`<div class="day-rows">
+    ${all > across ? row(0, across, across) : row(0, all, all)}${
+      all > across ? row(across, all, across) : nothing
+    }
+  </div>`;
+}
+
+/**
+ * One row of days, all there are where one row holds them.
+ *
+ * @param tracks - The day tracks of the row, more than its days where the row above has more
+ * @param second - Whether it is the second of two
+ * @returns Rendered column grid
+ */
+function renderDayRow(
+  days: Types.EventsByDay[],
+  boundaries: DayBoundary[],
+  config: Types.Config,
+  language: string,
+  weatherForecasts: Types.WeatherForecasts | undefined,
+  hass: Types.Hass | null | undefined,
+  eventsTappable: boolean,
+  dayAdd: Activation.DayAddButtons | undefined,
+  heads: ReadonlyArray<LaneRender.LaneHead>,
+  scrollDayPx: number,
+  tracks: number,
+  second: boolean,
+  namesOver: boolean,
+): TemplateResult {
+  // The lane headers drawn before the row's own, so no two share an id.
+  const before = second ? heads.length : 0;
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
   const dayTrack = scrollDayPx > 0 ? `minmax(${scrollDayPx}px, 1fr)` : 'minmax(0, 1fr)';
   // While the days scroll under the lane names, the corner over the band at the names' start,
@@ -793,7 +876,7 @@ export function renderColumnGroupedEvents(
   // item 663).
   // Drawn among the day rules, in their binding, so a card whose days fit has the DOM it had.
   const corners =
-    scrollDayPx > 0 && heads.length > 0
+    scrollDayPx > 0 && heads.length > 0 && !namesOver
       ? (['week', 'head'] as const).map(
           (row) =>
             html`<span
@@ -804,11 +887,12 @@ export function renderColumnGroupedEvents(
         )
       : [];
   const gutter = gutterLength(ViewConfig.sanitizeGutter(config.day_spacing));
-  const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
   // The lane track comes first, so every day moves one track along.
-  const offset = lanes ? 1 : 0;
-  const weekRows = buildWeekRows(days, boundaries, config, offset);
+  const offset = lanes && !namesOver ? 1 : 0;
+  const weekRows = buildWeekRows(days, boundaries, config, offset, !second);
+  // A week or a month that starts with the second row has its rule on the line between the two.
+  const over = second ? resolveSeparator(boundaries[0], config, lanes) : null;
 
   const drawn = boundaries
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
@@ -816,8 +900,13 @@ export function renderColumnGroupedEvents(
       (entry): entry is { separator: DaySeparator; index: number } =>
         entry.separator !== null && entry.index > 0,
     );
-  const separators = drawn.map(({ separator, index }) =>
-    renderDaySeparator(separator, index + offset, gutter, lanes),
+  // Names over the days run across them, so each rule is drawn anew in every lane's own row.
+  const separators = drawn.flatMap(({ separator, index }) =>
+    namesOver
+      ? heads.map((_, lane) =>
+          renderDaySeparator(separator, index, gutter, lanes, laneRow(lane, namesOver)),
+        )
+      : renderDaySeparator(separator, index + offset, gutter, lanes),
   );
   // Without lanes, a day's washes keep clear of the rule drawn before it, which stands in the
   // middle of the gutter, where they start before the events' edge: on an untinted card, and on
@@ -826,13 +915,20 @@ export function renderColumnGroupedEvents(
 
   return html`
     <div
-      class=${lanes ? 'column-grid with-lanes' : 'column-grid'}
+      class=${lanes ? `column-grid with-lanes${namesOver ? ' names-over' : ''}` : 'column-grid'}
       style=${styleMap({
-        gridTemplateColumns: lanes
-          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, ${dayTrack})`
-          : `repeat(${days.length}, ${dayTrack})`,
-        gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
+        gridTemplateColumns:
+          lanes && !namesOver
+            ? `${Constants.UI.LANE_TRACK}px repeat(${tracks}, ${dayTrack})`
+            : `repeat(${tracks}, ${dayTrack})`,
+        gridTemplateRows: lanes
+          ? `auto auto repeat(${heads.length * (namesOver ? 2 : 1)}, auto)`
+          : undefined,
         columnGap: gutter,
+        ...(over &&
+          over.kind !== 'day' && {
+            '--calendar-card-day-rows-rule': `max(2px, ${over.width}) solid ${ColorMix.floorColor(over.color)}`,
+          }),
         '--calendar-card-column-header-gap': headerGap,
         ...(lanes
           ? {
@@ -855,11 +951,17 @@ export function renderColumnGroupedEvents(
                 heads.length,
                 config,
                 // The rail stands in the gutter before the first day, and each lane's line at the
-                // top of its row, across the lane track and every day.
+                // top of its row, across the lane track and every day; names over the days
+                // have no rail.
                 (index) =>
                   index === 0
-                    ? { gridColumn: '2', gridRow: '3 / -1' }
-                    : { gridColumn: '1 / -1', gridRow: String(3 + index) },
+                    ? namesOver
+                      ? null
+                      : { gridColumn: '2', gridRow: '3 / -1' }
+                    : {
+                        gridColumn: '1 / -1',
+                        gridRow: String(laneRow(index, namesOver) - +namesOver),
+                      },
               )}`
           : nothing
       }
@@ -878,10 +980,17 @@ export function renderColumnGroupedEvents(
           lanes || (!config._todoDays && config.event_background_opacity > 0)
             ? undefined
             : ruleBefore.get(index),
+          before,
+          namesOver,
         ),
       )}
       ${[...corners, ...separators]}${heads.map((head, index) =>
-        LaneRender.renderLaneHeader(head, index, 3 + index, Activation.OFF_DAYS),
+        LaneRender.renderLaneHeader(
+          head,
+          before + index,
+          laneRow(index, namesOver) - +namesOver,
+          Activation.OFF_DAYS,
+        ),
       )}
     </div>
   `;

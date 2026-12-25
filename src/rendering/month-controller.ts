@@ -29,8 +29,21 @@ import * as Search from '../utils/search';
 import * as WideLine from '../utils/wide-line';
 import * as Zone from '../utils/zone';
 
+/** The page that draws a month, and how it is loaded and drawn (`PagesController.pageLoad`). */
+export interface PageLoad {
+  /** Its key, or null for home. */
+  readonly page: string | null;
+  /** What its events are loaded with, and the identity they are kept under. */
+  readonly config: Types.Config;
+  readonly instanceId: string;
+  /** What the month draws it with. */
+  readonly drawn: Types.Config;
+}
+
 /** What the month asks of the card. */
 export interface MonthHost {
+  /** Makes a day's month the card's page without turning to it (`PagesController.adoptPage`). */
+  adoptPage(day: Date): boolean;
   cardRightToLeft(): boolean;
   config(): Types.Config;
   dayAddButtons(): Activation.DayAddButtons | undefined;
@@ -65,6 +78,8 @@ export interface MonthHost {
   monthHeightMoved(): void;
   /** Runs what a press that opens a month's day does, the author's own action included. */
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
+  /** The page that draws a day's month, and how it is loaded and drawn. */
+  pageLoad(day: Date): PageLoad;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -84,6 +99,8 @@ export interface MonthHost {
   setSpaceArmedOn(value: EventTarget | null): void;
   shadowRoot(): ShadowRoot | null;
   shownEvents(): Types.CalendarEventData[];
+  /** Of any events, those the card draws: none its filter or a condition hides. */
+  shownOf(events: Types.CalendarEventData[]): Types.CalendarEventData[];
   todoAxis(): boolean;
   todoSetup(): TodoConfig.TodoSetup;
   todosOn(start: Date, days: number): unknown[] | undefined;
@@ -111,6 +128,12 @@ export class MonthController {
    * `syncMonthCapacity`.
    */
   monthScaleLines: MonthRender.MonthScaleLines = new Map();
+
+  /**
+   * How many lines high the date's row is in a month whose calendars tint their days, for a name
+   * beside a date; one until a first measurement. See `syncMonthCapacity`.
+   */
+  monthDateLines = 1;
 
   /** The month's form, decided from the card's width by Month's wide line (`syncMonthForm`). */
   private readonly _form = new WideLine.WideForm();
@@ -349,6 +372,29 @@ export class MonthController {
     return ViewConfig.monthPageDays(this._host.config());
   }
 
+  /**
+   * The month the heading names and the arrows count from, where the month says it itself rather than
+   * by its page. Null while a page asked for is still to come, so that quick presses add up.
+   */
+  get namedMonth(): Date | null {
+    return null;
+  }
+
+  /** The month the heading names, its 1st, on the page asked for. */
+  private get _headed(): Date {
+    return (
+      this.namedMonth ?? Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()))
+    );
+  }
+
+  /**
+   * Hears that events may have changed, for the months held beside the page's own.
+   *
+   * @param _load - `live` for a change Home Assistant pushed, `reload` for a write or a refresh
+   * @param _afterWrite - The write a `reload` is for (`EventUtils.advanceWriteGeneration`)
+   */
+  monthsChanged(_load: 'live' | 'reload', _afterWrite?: number): void {}
+
   /** Whether the month's first row is the week holding its start date (`month → start: week`). */
   get monthStartsAtWeek(): boolean {
     return ViewConfig.monthStartsAtWeek(this._host.config());
@@ -363,7 +409,7 @@ export class MonthController {
    */
   monthHolds(day: Date): boolean {
     if (this.monthStartsAtWeek) return true;
-    const named = Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()));
+    const named = this._headed;
     return Zone.month(named) === Zone.month(day) && Zone.year(named) === Zone.year(day);
   }
 
@@ -413,7 +459,10 @@ export class MonthController {
       Logger.debug(`Month line capacity ${this.monthCapacity} -> ${next}`);
       this.monthCapacity = next;
     }
-    if (scalesMoved || capacityMoved) this._host.requestUpdate();
+    const dateLines = MonthRender.measureMonthDateLines(this._host.renderRoot());
+    const datesMoved = dateLines !== null && dateLines !== this.monthDateLines;
+    if (datesMoved) this.monthDateLines = dateLines;
+    if (scalesMoved || capacityMoved || datesMoved) this._host.requestUpdate();
   }
 
   /**
@@ -964,6 +1013,13 @@ export class MonthController {
   }
 
   /** Follows the list beside the weeks to the day selected, after every update. */
+  /** Has the weeks and the lists that scroll stand at their day again, wherever a reader left them. */
+  monthToStart(): void {
+    this._weekShown = null;
+    this._monthListScrolledDay = null;
+    this._days.toStart();
+  }
+
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
     if (!drawn) {
@@ -1418,7 +1474,7 @@ export class MonthController {
     const day = new Date(timestamp);
     const monthAway = (months: number): Date => {
       if (this.monthStartsAtWeek) return Dates.addDays(day, months * this.monthPageDays);
-      const named = Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()));
+      const named = this._headed;
       return MonthDay.dayInMonth(day, Zone.year(named), Zone.month(named) + months);
     };
     const target = pages
@@ -1475,7 +1531,7 @@ export class MonthController {
    * @param direction - `-1` for back, `1` for forward
    */
   private _turnMonth(direction: -1 | 1): void {
-    const named = Paging.majorityMonth(this._host.pageRange(this._host.pageRequested()));
+    const named = this._headed;
     this._host.goToPage(Zone.at(Zone.year(named), Zone.month(named) + direction, 1));
     this.headingSelection = this.monthSelection = null;
     const own = this.monthOwnDay(this._host.pageRequested(), new Date());

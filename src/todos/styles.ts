@@ -5801,11 +5801,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-block-start: 28px;
     }
 
-    /* Where the arrow stands on the weekday's line, today's count takes its place. */
-    .grid-head:has(> .todo-grid-mark):has(.column-date-content .weather)
-      .grid-day-header.today
-      .day-opens-mark {
-      display: none;
+    /* Beside a date that stays while the day's lanes scroll under it, it stays beside it. */
+    ha-card.days-scroll .grid-container.lanes-across > .grid-head > .todo-grid-mark {
+      inset-inline-start: calc(
+        var(--calendar-card-grid-day-start, 0px) + var(--todo-mark-inline, 0px)
+      );
+    }
+
+    /* On an opened day the card's heading names the day, so the count has a line of its own over the
+       names of its lanes. */
+    .grid-head:has(> .todo-grid-mark) .grid-day-named > .grid-day-undated {
+      min-block-size: 28px;
     }
 
     /* A pinned header stays where it is as the events scroll under it, so the entry does too, on
@@ -6915,6 +6921,32 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* Its place held, unseen, while its last overdue to-do's check-off is not yet confirmed. */
     .todo-grid-held {
       visibility: hidden;
+    }
+
+    /* One day's lane counts its own beside its name while three letters of that still fit, else on
+       the line under it (backlog item 773). */
+    .grid-lane-heads > .lane-header:has(> .todo-lane-mark) {
+      display: flex;
+      flex-flow: row wrap;
+      align-content: flex-start;
+      justify-content: flex-start;
+    }
+
+    .lane-header:has(> .todo-lane-mark) > .lane-name {
+      flex: 1 1 0;
+      min-inline-size: 2.2em;
+      max-inline-size: max-content;
+    }
+
+    .lane-header:has(> .todo-lane-mark) > .lane-note {
+      flex: 1 0 100%;
+    }
+
+    .todo-lane-mark {
+      flex: none;
+      margin-block: -4px;
+      font-size: var(--calendar-card-font-size-time, 0.8em);
+      line-height: 1;
     }
 
     .todo-grid-overdue .todo-entry-glyph {

@@ -1451,7 +1451,21 @@ describe('a day’s cell under what is drawn on it', () => {
       cellRules
         .filter(({ body }) => /(^|;)\s*(position|z-index)\s*:/.test(body))
         .map(({ selectors }) => selectors.join(', ')),
-    ).toEqual([]);
+    ).toEqual([
+      // A month whose calendars tint their days puts its cells at the bottom of a week that is a
+      // stacking context: painted, and hit, before what is drawn on them (backlog item 781).
+      '.month-container[data-tints] .month-day',
+      // A tinted day's lines, on the cell's own ground.
+      '.month-day.tint-first::after, .month-day.tint-second::before',
+    ]);
+    const tinted = rules.find(({ selectors }) =>
+      selectors.includes('.month-container[data-tints] .month-day'),
+    );
+    expect(tinted?.body.replace(/\s+/g, ' ').trim()).toBe('position: relative; z-index: -1;');
+    const week = rules.find(({ selectors }) =>
+      selectors.includes('.month-container[data-tints] .month-week'),
+    );
+    expect(week?.body).toMatch(/isolation:\s*isolate/);
     const ring = rules.find(({ selectors }) => selectors.includes('.month-day:focus-visible'));
     expect(ring?.body.replace(/\s+/g, ' ').trim()).toBe(
       'outline: 2px solid var(--calendar-card-focus-ring-color); outline-offset: -2px;',

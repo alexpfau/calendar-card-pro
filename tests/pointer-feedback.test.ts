@@ -288,6 +288,8 @@ describe('the rewrite', () => {
       'data-stale',
       // A list of a profile shown alone in the sidebar (backlog item 912).
       'data-tile',
+      // A month that shades its ranges' days.
+      'data-tints',
       'data-title-cut',
       'data-title-fit',
       'data-title-motion',

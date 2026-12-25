@@ -385,6 +385,10 @@ export class EventPopover extends Shell.PopoverShell {
   /** The event's day when the halves of a shared add form last agreed on it (`_switchMode`). */
   private _carriedDay?: string;
 
+  protected get _opener(): Element | undefined {
+    return this._params?.opener;
+  }
+
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
   }
@@ -807,6 +811,13 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected override _dismiss(): boolean {
     return this._requestClose('discard');
+  }
+
+  /** What was typed in a cell stays in the draft once the cell is left and its field gone. */
+  protected override _holdsInput(): boolean {
+    return (
+      super._holdsInput() || (this._dirty && [...this._typed].some((field) => !field.isConnected))
+    );
   }
 
   /**

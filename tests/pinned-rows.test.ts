@@ -403,7 +403,7 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
       column: { min_days_fallback: 'cramp', min_days_to_show: 3 },
     });
     await card.updateComplete;
-    card._handleWidthMeasured(200);
+    card._handleWidthMeasured(480);
     await card.updateComplete;
     expect(card.shadowRoot!.querySelector('ha-card')!.classList.contains('days-scroll')).toBe(true);
     widthOf('.column-grid.with-lanes > .lane-header', 72);
@@ -411,5 +411,13 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     card.requestUpdate();
     await card.updateComplete;
     expect(padding()).toBe('0px 36px 0px 108px');
+
+    // Over their days, on a narrower card, they are no strip.
+    card._handleWidthMeasured(380);
+    await card.updateComplete;
+    card.requestUpdate();
+    await card.updateComplete;
+    expect($(card, '.lane-header').parentElement!.classList.contains('names-over')).toBe(true);
+    expect(padding()).toBe('0px 36px 0px 36px');
   });
 });

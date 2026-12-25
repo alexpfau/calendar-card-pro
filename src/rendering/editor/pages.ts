@@ -748,6 +748,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading_narrow_cards',
         keyByView: { month: 'heading_month_forms' },
         fields: [
+          ['layout:column.arrange', A],
           ['layout:narrow_fit', E],
           ['layout:column.min_days_to_show', withMode('layout:narrow_fit')],
           ['layout:time_grid.min_days_to_show', withMode('layout:narrow_fit')],
@@ -1053,6 +1054,8 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:label_image_size', A],
       ['calendar:color', A],
       ['calendar:text_scale', A],
+      // Whether its all-day events draw as events in Month, or shade their days.
+      ['calendar:day_tint', A],
       // Last of how its events look: whether everyone who sees them reads their titles at all.
       ['calendar:private', A],
     ],

@@ -14,6 +14,7 @@ import type { Layout, Mode, ModeOf, SummaryIgnoredKeys, View } from './types';
 import type * as Types from '../types';
 import {
   COLUMN_ONLY_KEYS,
+  COLUMN_V8_KEYS,
   LIST_OVERRIDE_KEYS,
   LIST_V8_KEYS,
   MONTH_ONLY_KEYS,
@@ -121,7 +122,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     modes: {
       list: { view: 'list', own: LIST_V8_KEYS },
       summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
-      day_cards: { view: 'column', own: ['arrange', ...COLUMN_ONLY_KEYS] },
+      day_cards: { view: 'column', own: [...COLUMN_V8_KEYS, ...COLUMN_ONLY_KEYS] },
     },
     opens: 'list',
     shared: ['weather'],

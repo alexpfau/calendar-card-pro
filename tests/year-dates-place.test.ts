@@ -114,6 +114,21 @@ it('opens at what comes next, at its top', () => {
   expect([titles()[0], area.scrollTop]).toEqual(['2027-01-10', 0]);
 });
 
+it.each([
+  [true, 1],
+  [false, 0],
+])('scrolls the page to a day only where it may: %s', (may, times) => {
+  // Nothing in the card scrolls it, so the page does.
+  area.style.overflowY = 'visible';
+  const moved = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+  dates.show(new Date(2027, 9, 20), may);
+  draw(EVENTS);
+  expect(moved).toHaveBeenCalledTimes(times);
+  // Asked for once: a later draw doesn't scroll there either.
+  draw([...EVENTS]);
+  expect(moved).toHaveBeenCalledTimes(times);
+});
+
 it('keeps the row being read where it is as others come and go above it', async () => {
   draw(EVENTS);
   await scroll(500);

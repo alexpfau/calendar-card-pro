@@ -4,7 +4,7 @@
  *
  * The walk visits every page in every corpus state, so it is most of the warm-up's cost: about ten
  * minutes on CI's runner in one file, where a file's tests run one after another. Split into
- * `tests/editor-warm-up-corpus-<n>.test.ts`, each a ninth of the corpus on an editor of its own,
+ * `tests/editor-warm-up-corpus-<n>.test.ts`, each a twelfth of the corpus on an editor of its own,
  * the shards run side by side, in one run's workers or across CI's test jobs. What needs every
  * state at once stays in `tests/editor-warm-up.test.ts`, which also checks that each shard has its
  * file and that the shards take every state once.
@@ -144,6 +144,11 @@ export function warmValues(editor: Editor): [string, unknown][] {
  */
 export async function drawn(editor: Editor): Promise<string[]> {
   await openPanels(editor);
+  return elementsNow(editor);
+}
+
+/** {@link drawn}, off the visit every page has just had. */
+async function elementsNow(editor: Editor): Promise<string[]> {
   return elements([
     // Every page's forms, as the harness keeps them from its visit, the overview's live.
     ...formsOf(editor).map((form) => form.schema),
@@ -185,6 +190,26 @@ async function addCalendarPicker(editor: Editor): Promise<ReadonlyArray<HaFormSc
  */
 export async function drawnValues(editor: Editor): Promise<[string, unknown][]> {
   await openPanels(editor);
+  return valuesNow(editor);
+}
+
+/**
+ * {@link drawn} and {@link drawnValues} off one visit to every page, which is most of what each
+ * costs.
+ *
+ * @param editor - The editor
+ * @returns The tags and the pairs
+ */
+export async function drawnBoth(
+  editor: Editor,
+): Promise<{ tags: string[]; values: [string, unknown][] }> {
+  await openPanels(editor);
+  const values = valuesNow(editor);
+  return { tags: await elementsNow(editor), values };
+}
+
+/** {@link drawnValues}, off the visit every page has just had. */
+function valuesNow(editor: Editor): [string, unknown][] {
   const found = new Map<string, [string, unknown]>();
   const walk = (schema: ReadonlyArray<HaFormSchema>, data: unknown): void => {
     for (const node of schema) {
@@ -213,7 +238,7 @@ export async function drawnValues(editor: Editor): Promise<[string, unknown][]> 
 export const ANNA = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
 
 /** The files the corpus walk is split into, `<CORPUS_PREFIX>-<n>.test.ts`. */
-export const CORPUS_SHARDS = 9;
+export const CORPUS_SHARDS = 12;
 
 /** The corpus walk's files' prefix (`file-shards.ts`). */
 export const CORPUS_PREFIX = 'editor-warm-up-corpus';
@@ -289,11 +314,12 @@ export function corpusShard(url: string): void {
       vi.useRealTimers();
     });
 
-    // Each shard takes about a ninth of the corpus, over five workspaces since Month; the limit is
+    // Each shard takes about a twelfth of the corpus, over five workspaces since Month; the limit is
     // set for CI's slower runner under load rather than for a hang. Shards measured 41 to 44 s on
     // CI with four workspaces, and with five up to 104 s on a slower run, too near the 150 s they
     // had. Six shards timed out at 180 s on a slower run before the corpus held to-do lists, and
-    // took 140 to 156 s on CI once it did, so there are nine.
+    // took 140 to 156 s on CI once it did, so there were nine; those took up to 128 s, so there are
+    // twelve.
     it(`holds each element and each value the forms draw with every panel open, across corpus shard ${shard} of ${CORPUS_SHARDS}`, async () => {
       const taken = shardStates(shard);
       expect(taken.length, 'a shard that takes no state proves nothing').toBeGreaterThan(0);
@@ -304,8 +330,9 @@ export function corpusShard(url: string): void {
         const warm = warmed(editor);
         const held = warmValues(editor);
         const label = `${state.workspace} ${state.display} ${state.gate ?? 'fresh'}`;
-        expect(warm, label).toEqual(await drawn(editor));
-        expect(held, label).toEqual(await drawnValues(editor));
+        const { tags, values } = await drawnBoth(editor);
+        expect(warm, label).toEqual(tags);
+        expect(held, label).toEqual(values);
       }
     }, 180_000);
   });

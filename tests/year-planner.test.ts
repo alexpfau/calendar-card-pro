@@ -83,6 +83,19 @@ describe('the months’ heights', () => {
     }
   });
 
+  it('leave a line at the foot, under every bar, where a calendar shades days', () => {
+    for (const room of [936, 800, 700, 576]) {
+      for (const iconLine of [false, true]) {
+        const ask = { room, scale: 1, rows: QUIET, maxRows: 4, iconLine };
+        const { size, months } = plannerHeights({ ...ask, tinted: true });
+        expect(size.bar + size.foot).toBeLessThanOrEqual(size.bars);
+        expect(size.foot).toBeGreaterThanOrEqual(2);
+        expect(months).toEqual(plannerHeights(ask).months);
+        expect(plannerHeights(ask).size.foot).toBe(0);
+      }
+    }
+  });
+
   it('grow with the text', () => {
     expect(heights(null, { scale: 1.5 })).toMatchObject({ size: 114, total: 36 + 12 * 114 });
   });

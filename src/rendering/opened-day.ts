@@ -20,6 +20,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import * as Activation from './activation';
 import { FILL_CARD } from './card-size';
 import * as GridRender from './grid';
+import type { GridRoom } from './grid-room';
 import * as Leaves from './leaves';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
@@ -68,9 +69,6 @@ const LEAD_MINUTES = { now: 60, event: 15 } as const;
 
 /** What stays free under a card fitted to the screen, in pixels. */
 const SCREEN_FOOT = 8;
-
-/** The share of the events area the all-day band may take, as Grid's own band will (773). */
-const BAND_SHARE = 1 / 3;
 
 /** Keeps the card's top clear of Home Assistant's own header, which stays over the page. */
 const SCREEN_HEAD =
@@ -177,6 +175,7 @@ export class OpenedDayController {
     private readonly _host: OpenedDayHost,
     private readonly _pages: PagesController,
     private readonly _month: MonthController,
+    private readonly _room: GridRoom,
   ) {}
 
   /** The day asked for, `YYYY-MM-DD`, or null while none is open. */
@@ -206,15 +205,6 @@ export class OpenedDayController {
 
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
   private _unguard?: () => void;
-
-  /** The rows the all-day band has room for, or null before it was drawn (`_fitBand`). */
-  private _bandRows: number | null = null;
-
-  /** The tallest of its rows since the day was drawn at this width, which every one of them gets. */
-  private _bandRow: { readonly key: string; readonly px: number } | null = null;
-
-  /** The events area watched for its height while the day is open, which the band is a share of. */
-  private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
 
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
@@ -609,14 +599,14 @@ export class OpenedDayController {
       memo.day === day &&
       memo.events === events &&
       memo.lanes === lanes &&
-      memo.rows === this._bandRows
+      memo.rows === this._room.rows
     ) {
       return memo.resolved;
     }
     const base = this._resolve(config, day, lanes, {});
     const { hours, first } = this._hoursOf(base, events);
     const resolved = hours ? this._resolve(config, day, lanes, hours) : base;
-    this._config = { config, day, events, lanes, rows: this._bandRows, resolved, first };
+    this._config = { config, day, events, lanes, rows: this._room.rows, resolved, first };
     return resolved;
   }
 
@@ -643,7 +633,7 @@ export class OpenedDayController {
       height: 'auto',
       max_height: 'none',
       lanes,
-      ...(this._bandRows !== null && { allday_band_max_rows: this._bandRows }),
+      ...(this._room.rows !== null && { allday_band_max_rows: this._room.rows }),
     };
     return ViewConfig.resolveEffectiveConfig(
       {
@@ -957,8 +947,7 @@ export class OpenedDayController {
     if (this.dayIsOpen) this._area?.toggleAttribute('inert', this.dayPending);
     if (this.dayIsOpen && !this.dayPending) {
       this._bringOnScreen();
-      this._watchArea();
-      this._fitBand();
+      this._room.fitBand(() => this._drawn!);
       this._growToLeast();
       this._placeHours();
     }
@@ -990,49 +979,6 @@ export class OpenedDayController {
       this._held = room;
       this._host.requestUpdate();
     }
-  }
-
-  /** Hears the events area's height change on its own, as a card's slot or the window does. */
-  private _watchArea(): void {
-    const area = this._area;
-    if (this._watched?.area === area) return;
-    this._watched?.observer.disconnect();
-    this._watched = null;
-    if (!area) return;
-    const observer = new ResizeObserver(() => {
-      if (this.dayIsOpen && !this.dayPending) this._fitBand();
-    });
-    observer.observe(area);
-    this._watched = { area, observer };
-  }
-
-  /**
-   * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
-   * one, whatever the row limit says: what a day has besides its hours is hidden only where there is
-   * no room for it, and never leaves the hours without theirs.
-   *
-   * Counted in the tallest row the band has had for the day at this width, never in the tallest one
-   * drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
-   * height, a to-do could leave for want of room, and come back for the room it left, without end.
-   */
-  private _fitBand(): void {
-    const area = this._area;
-    const band = area?.querySelector<HTMLElement>('.grid-allday-band');
-    if (!area || !band || area.clientHeight <= 0) return;
-    const style = getComputedStyle(band);
-    const tracks = style.gridTemplateRows.split(' ').map(computedPx);
-    const drawn = Math.max(...tracks.filter((track) => track > 0));
-    if (!Number.isFinite(drawn)) return;
-    const key = `${this._drawn} ${area.clientWidth}`;
-    const row = Math.max(drawn, this._bandRow?.key === key ? this._bandRow.px : 0);
-    this._bandRow = { key, px: row };
-    const gap = computedPx(style.rowGap);
-    const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
-    const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
-    const rows = Math.max(1, fit);
-    if (rows === this._bandRows) return;
-    this._bandRows = rows;
-    this._host.requestUpdate();
   }
 
   /**
@@ -1183,8 +1129,6 @@ export class OpenedDayController {
 
   /** Takes this card's day off those the page's Escape leaves. */
   private _release(): void {
-    this._watched?.observer.disconnect();
-    this._watched = null;
     const at = OPENED.indexOf(this);
     if (at < 0) return;
     OPENED.splice(at, 1);

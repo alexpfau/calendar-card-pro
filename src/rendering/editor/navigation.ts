@@ -16,6 +16,7 @@
 
 import type { PageId } from './pages';
 import type { EditorWorkspace } from './workspace';
+import type { Mode } from '../../config/v8/types';
 
 /**
  * The profile a calendar's or a list's page belongs to, by its id, and the `data-focus` key of the
@@ -34,7 +35,13 @@ export type OwnerOf = (
  */
 export type Route =
   | { readonly kind: 'overview' }
-  | { readonly kind: 'page'; readonly page: PageId; readonly scope?: EditorWorkspace }
+  | {
+      readonly kind: 'page';
+      readonly page: PageId;
+      readonly scope?: EditorWorkspace;
+      /** The one mode of the layout it edits (`modes.ts`), as the YAML names it; all without. */
+      readonly mode?: Mode;
+    }
   | { readonly kind: 'layout'; readonly layout: EditorWorkspace }
   | { readonly kind: 'entry'; readonly key: number; readonly scope?: EditorWorkspace }
   /** A to-do list's page, by its first entry's key (spec §18.2). */
@@ -82,6 +89,27 @@ export const TRAIL_LIMIT = 3;
 export const OVERVIEW: NavState = { route: { kind: 'overview' }, trail: [], fromResults: false };
 
 /**
+ * A key naming a page whatever mode it edits, so what stays as the mode changes stays drawn.
+ *
+ * @param route - A page's route
+ * @returns The key
+ */
+export function pageKey(route: Extract<Route, { kind: 'page' }>): string {
+  return route.scope === undefined ? `page:${route.page}` : `page:${route.page}@${route.scope}`;
+}
+
+/**
+ * Whether two routes are one page, in one mode of its layout and another, or all of them.
+ *
+ * @param a - A route
+ * @param b - Another
+ * @returns `true` where only the mode differs, or nothing does
+ */
+export function samePage(a: Route, b: Route): boolean {
+  return a.kind === 'page' && b.kind === 'page' && pageKey(a) === pageKey(b);
+}
+
+/**
  * A key naming a route, so a render can key what it draws for it.
  *
  * @param route - The route
@@ -90,7 +118,7 @@ export const OVERVIEW: NavState = { route: { kind: 'overview' }, trail: [], from
 export function routeKey(route: Route): string {
   switch (route.kind) {
     case 'page':
-      return route.scope === undefined ? `page:${route.page}` : `page:${route.page}@${route.scope}`;
+      return route.mode === undefined ? pageKey(route) : `${pageKey(route)}/${route.mode}`;
     case 'layout':
       return `layout:${route.layout}`;
     case 'entry':
@@ -255,6 +283,11 @@ export function back(
   nav: NavState,
   ownerOf?: OwnerOf,
 ): { nav: NavState; restore: TrailEntry | undefined } {
+  // A link from the page itself to a mode's own value goes back to the page as it was.
+  const last = nav.trail[nav.trail.length - 1];
+  if (last !== undefined && samePage(last.route, nav.route) && !sameRoute(last.route, nav.route)) {
+    return returnTo(nav, ownerOf);
+  }
   const up = parentOf(nav.route, ownerOf);
   if (up === undefined) return { nav: OVERVIEW, restore: undefined };
   const saved = [...nav.trail].reverse().find((entry) => sameRoute(entry.route, up.route));
@@ -281,7 +314,12 @@ export function back(
  */
 export function jumpedFrom(nav: NavState, ownerOf?: OwnerOf): TrailEntry | undefined {
   const last = nav.trail[nav.trail.length - 1];
-  if (last === undefined || heldResults(last) || isAbove(last.route, nav.route, ownerOf)) {
+  if (
+    last === undefined ||
+    heldResults(last) ||
+    isAbove(last.route, nav.route, ownerOf) ||
+    samePage(last.route, nav.route)
+  ) {
     return undefined;
   }
   return last;

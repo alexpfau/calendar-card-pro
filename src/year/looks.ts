@@ -77,14 +77,10 @@ export class YearLooks {
     const config = this._config;
     const hass = this._hass;
     const id = event._entityId;
-    const color = getEntityAccentColorWithOpacity(
-      id,
-      config,
-      undefined,
-      event,
-      entityColors(),
-      hass,
-    );
+    // Shared by two calendars or more it has the color for that, where the card names one.
+    const shared = (event._mergedFrom?.length ?? 0) > 1 ? config.duplicate_accent_color : undefined;
+    const color =
+      shared || getEntityAccentColorWithOpacity(id, config, undefined, event, entityColors(), hass);
     const faces = yearFaces(event, color, config, this._language, hass);
     const label = resolveEntityLabel(id, config, event, hass);
     const type = label && resolveLabelType(label, event._matchedConfig?.label_type);

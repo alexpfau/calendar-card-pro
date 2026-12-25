@@ -406,6 +406,18 @@ takes it away, hands it to the first control the menu showed (`_handFocusFromMen
   home's days follow the view on screen, then goes home. With nothing to undo the button is hidden
   with `visibility`, keeping its room. Its name, `ui.common.reset`, exists from Home Assistant
   2026.2; older versions get an English name for assistive technology (`UNLOCALIZED_RESET_NAME`).
+- **`idle_return`** is the same in parts (`_bringBack`), on the devices its author names, once nobody
+  touched the card for long enough. `config/idle-return.ts` reads it and assumes nothing: without
+  devices that make sense, none returns. `IdleReturnController` says when. It has listeners and a timer
+  only on a card that can return, and reads the clock as a page wakes, whose timers stood still. Each
+  choice a device keeps goes with one part or with none (`device-choices.ts` › `PARTS`), so a new row of
+  the table has to say which.
+- **What is open above the card** is told by the dialogs themselves (`utils/open-dialogs.ts`), since Home
+  Assistant makes their elements. Each says whether it holds words somebody typed.
+- **A reload** is a card new to this page on a dashboard still in the state the page first saw, so
+  neither an edit nor a view opened again is one. What was chosen is left out before the first draw
+  (`leaveOut`) and forgotten once the dashboard is settled, since a card may only be told by then that
+  it is a preview.
 
 ## 🔍 Search Button
 

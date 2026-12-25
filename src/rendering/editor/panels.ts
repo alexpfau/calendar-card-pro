@@ -14,6 +14,7 @@ import { buildSeparatorsSchema } from './schemas/separators';
 import { buildWeatherSchema } from './schemas/weather';
 import type { EditorWorkspace } from './workspace';
 import * as Types from '../../config/types';
+import type { Place } from '../../config/v8/layouts';
 
 /**
  * Everything a schema builder is allowed to read.
@@ -61,6 +62,11 @@ export interface SchemaCtx {
    * `synthetic.ts` › `modeFor`, so the field a held mode reveals is built.
    */
   presentation?: Readonly<Record<string, string>>;
+  /**
+   * The one mode of the workspace's layout these fields are for, where a page edits one by itself
+   * (`modes.ts`): `config` is then what that mode reads. No builder asks; what writes does.
+   */
+  place?: Place;
 }
 
 /**
