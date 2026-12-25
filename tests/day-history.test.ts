@@ -610,6 +610,22 @@ describe('an opened day in the browser’s history', () => {
       expect(history.index).toBe(1);
     });
 
+    it('takes no address back that a dialog put into the day’s entry', async () => {
+      const page = await load();
+      openFull();
+      const day = page.day();
+      day.full = true;
+      await day.press();
+      // Home Assistant's More Info replaces the entry of the dialog it opens over.
+      history.replaceState(
+        { dialog: 'ha-more-info-dialog' },
+        '',
+        '/home?more-info-entity-id=sun.sun',
+      );
+      await back();
+      expect(history.search).toBe('');
+    });
+
     it('takes no step of a frame back as full size closes, before or after its day', async () => {
       document.body.append(document.createElement('iframe'));
       const page = await load();

@@ -483,7 +483,9 @@ export class DayHistory {
     const back = now !== undefined && before !== undefined ? before - now : -(asked ?? 0);
     // Only on the entries right under it, which are this page's; under full size's day, two.
     if (back < 1 || back > mark!.under.length + (mark!.by ? 2 : 1)) return;
-    const left = navigation()?.entries?.()[before ?? -1]?.url;
+    // In full size a dialog of Home Assistant's may have taken the entry over, its own address with
+    // it, such as the entity More Info shows.
+    const left = mark!.by ? undefined : navigation()?.entries?.()[before ?? -1]?.url;
     const url = left ? new URL(left) : undefined;
     const search = own ?? (url?.pathname === location.pathname ? url.search : undefined);
     if (search === undefined || search === location.search) return;

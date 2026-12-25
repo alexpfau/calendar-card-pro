@@ -192,7 +192,8 @@ it is on the page, how its day is shown again and how it is hidden.
 - **`from` on the entry is the page itself,** so the back arrow of a subview opened from a bookmark
   closes the day rather than leaving. What was written into the address while the day was open is
   kept on the way back (`_keepSearch`), before anything on the page reads it, as Home Assistant does
-  for its dialogs. A browser without the Navigation API doesn't tell it on its own Back.
+  for its dialogs. On the browser's own Back that needs the Navigation API, and isn't done
+  in full size, where a dialog over the day may have taken its entry over, address and all.
 - **A page swapped for another** by the card's own `navigate` with `navigation_replace`, or left by
   its `back` action, waits until every day open on it is stepped back over (`leaving`). A swap by anything else leaves the entry,
   and one later Back shows the dashboard once more.
