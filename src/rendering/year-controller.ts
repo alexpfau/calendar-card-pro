@@ -1,0 +1,271 @@
+/**
+ * Year in the card: it fetches Year's file once somebody shows Year, says when Year is on screen,
+ * and hands the toolbar what it has of the year. What Year draws is the file's
+ * (`src/year/view.ts`), so a card that never shows Year has this and nothing more.
+ */
+
+import type { TemplateResult } from 'lit';
+
+import * as Render from './render';
+import type * as Toolbar from './toolbar';
+import * as Config from '../config/config';
+import type * as Types from '../config/types';
+import type { YearOptions } from '../config/v8/runtime';
+import * as Paging from '../utils/paging';
+import * as TextDirection from '../utils/text-direction';
+import type { EntryVerdicts } from '../utils/visibility';
+import { YEAR_FILE, type Year, loadYear, loadedYear } from '../utils/year-loader';
+import * as Zone from '../utils/zone';
+
+/** What Year asks of the card. */
+export interface YearControllerHost {
+  calendarPx(): number;
+  cardRightToLeft(): boolean;
+  config(): Types.Config;
+  effectiveLanguage(): string;
+  /** What the calendar filter hides. */
+  hiddenCalendars(): ReadonlySet<string>;
+  /** Holds the card's first draw until the file is in. */
+  holdForYear(file: Promise<unknown>): void;
+  isBeingEdited(): boolean;
+  isConnected(): boolean;
+  /** Whether the card still waits for a width to say which layout it starts in. */
+  startIsOpen(): boolean;
+  layoutView(): Types.EffectiveView;
+  pageRequested(): string | null;
+  panelsDark(): boolean;
+  requestUpdate(): void;
+  safeHass(): Types.Hass | null;
+  setSwipeArrival(value: { page: string | null; from: -1 | 1; step?: true } | null): void;
+  shadowRoot(): ShadowRoot | null;
+  showEveryCalendar(): void;
+  showsTodos(): boolean;
+  visibility(): EntryVerdicts;
+  /** Whether the months share a height the card is given or its author wrote. */
+  yearFills(): boolean;
+  yearOptions(): YearOptions;
+}
+
+/** One card's Year. */
+export class YearController {
+  constructor(private readonly _host: YearControllerHost) {}
+
+  private _view: InstanceType<Year['YearView']> | undefined;
+  private _asked: Promise<Year> | undefined;
+  private _failed = false;
+  private _shown = false;
+
+  /** Whether Year is what the card shows, or stands behind a day opened over it. */
+  get yearShown(): boolean {
+    return (
+      this._host.layoutView() === 'year' && !this._host.showsTodos() && !this._host.startIsOpen()
+    );
+  }
+
+  /** Fetches the file where Year is on screen, and lets go of its events where it isn't any more. */
+  syncYear(): void {
+    const shown = this.yearShown && this._host.isConnected();
+    if (!shown) {
+      if (this._shown) this._view?.leave();
+      this._shown = false;
+      return;
+    }
+    this._shown = true;
+    if (this._view || this._asked || this._failed) return;
+    const here = loadedYear();
+    if (here) {
+      this._make(here);
+      return;
+    }
+    const asked = (this._asked = loadYear(import.meta.url));
+    const settled = (failed: boolean) => {
+      this._asked = undefined;
+      this._failed = failed;
+      if (this._host.isConnected()) this._host.requestUpdate();
+    };
+    asked.then(
+      (year) => {
+        this._make(year);
+        settled(false);
+      },
+      () => settled(true),
+    );
+    this._host.holdForYear(asked);
+  }
+
+  private _make({ YearView }: Year): void {
+    this._view ??= new YearView({
+      config: () => this._host.config(),
+      options: () => this._host.yearOptions(),
+      hass: () => this._host.safeHass(),
+      language: () => this._host.effectiveLanguage(),
+      viewer: () => ({ hidden: this._host.hiddenCalendars(), visibility: this._host.visibility() }),
+      connected: () => this._host.isConnected(),
+      headed: () => Config.resolveToolbar(this._host.config()).show,
+      showCalendars: () => this._host.showEveryCalendar(),
+      // Read off the card, which may be drawn before its observer has said a width.
+      widthPx: () => this._host.calendarPx() || null,
+      fills: () => this._host.yearFills(),
+      dark: () => this._host.panelsDark(),
+      root: () => this._host.shadowRoot(),
+      requestUpdate: () => this._host.requestUpdate(),
+    });
+  }
+
+  /** What stands in the card's body. */
+  drawYear(): TemplateResult {
+    const language = this._host.effectiveLanguage();
+    const hass = this._host.safeHass();
+    if (this._view) return this._view.draw();
+    if (!this._failed) return Render.renderCardContent('loading', language, hass);
+    const retry = () => {
+      this._failed = false;
+      this._host.requestUpdate();
+    };
+    return Render.renderFetchErrorNotice(
+      [{ key: 'year', names: [YEAR_FILE], retry }],
+      language,
+      hass,
+    );
+  }
+
+  /** After a render: what the year reads of what was drawn. */
+  yearDrawn(): void {
+    if (this._shown) this._view?.updated();
+  }
+
+  /** The card is another size. */
+  yearResized(): void {
+    if (this._shown) this._view?.resized();
+  }
+
+  //---------------------------------------------------------------------------
+  // THE TOOLBAR
+  //---------------------------------------------------------------------------
+
+  /**
+   * The toolbar's heading while Year shows: its months, or its years alone where the row is narrow.
+   *
+   * @param short - Whether the row has no room for the months
+   * @returns The heading
+   */
+  yearHeading(short: boolean): Toolbar.MonthHeading {
+    const language = this._host.effectiveLanguage();
+    const now = { text: String(Zone.year(new Date())), month: true };
+    const name = this._view?.heading ?? { full: [now], short: [now], range: now.text };
+    return {
+      text: short ? name.short : name.full,
+      ...(short && { spoken: Paging.monthHeadingText(name.full) }),
+      reserve: [],
+      full: [name.full],
+      short,
+      shorter: [[name.short], [name.short]],
+      range: name.range,
+      languageMark: TextDirection.languageMark(language, this._host.safeHass()),
+    };
+  }
+
+  /**
+   * ‹ › and home while Year shows, a year at a time.
+   *
+   * @param nav - What the page has
+   * @returns The same, for Year
+   */
+  yearNavigation(nav: Toolbar.DateNavigation): Toolbar.DateNavigation {
+    return {
+      ...nav,
+      homeName: Paging.todayWord(this._host.effectiveLanguage()),
+      homeConfirming: false,
+      // Before the file is here there is no year to turn.
+      inert: nav.inert || !this._view,
+      onPrevious: () => this.turnYear(-1),
+      onHome: () => this._slide(() => this._view?.showDay(new Date())),
+      onNext: () => this.turnYear(1),
+    };
+  }
+
+  /** The day the date picker opens on, or undefined before the file is here. */
+  get yearDay(): Date | undefined {
+    return this._view?.day;
+  }
+
+  /** Shows the year that holds a day picked. */
+  showYearOf(day: Date): void {
+    this._slide(() => this._view?.showDay(day));
+  }
+
+  /**
+   * Shows the next year or the one before.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   * @param slides - Whether it slides in; a swipe has a motion of its own
+   * @returns Whether there was a year to turn
+   */
+  turnYear(direction: -1 | 1, slides = true): boolean {
+    if (!this._view || this._host.isBeingEdited()) return false;
+    this._view.turn(direction);
+    if (slides) this._arrive(direction);
+    return true;
+  }
+
+  /** Whether another year is on screen than the one holding today, for the reset button. */
+  get yearAway(): boolean {
+    return this._shown && this._view?.away === true;
+  }
+
+  /** Back to the year holding today, for a reset. */
+  resetYear(): void {
+    this._view?.goHome();
+  }
+
+  private _slide(show: () => number | undefined): void {
+    if (this._host.isBeingEdited()) return;
+    const by = show();
+    if (by) this._arrive(by);
+  }
+
+  /** Has the year asked for slide in from the side it comes from, as a page does. */
+  private _arrive(by: number): void {
+    this._host.setSwipeArrival({
+      page: this._host.pageRequested(),
+      from: by > 0 !== this._host.cardRightToLeft() ? 1 : -1,
+      step: true,
+    });
+  }
+
+  //---------------------------------------------------------------------------
+  // ITS EVENTS
+  //---------------------------------------------------------------------------
+
+  get yearLoads(): boolean {
+    return this.yearShown && (this._view?.loading ?? !this._failed);
+  }
+
+  /** The calendars the year is missing. */
+  get yearFailures(): ReadonlyArray<string> {
+    return this._view?.failed ?? [];
+  }
+
+  retryYear(): void {
+    this._view?.retry();
+  }
+
+  /** Asks for the year again, for a press on refresh. */
+  refreshYear(): void {
+    if (this._shown) this._view?.refresh();
+  }
+
+  /**
+   * A calendar was written to, or changed live.
+   *
+   * @param written - The calendars a write touched
+   */
+  yearChanged(written?: ReadonlyArray<string>): void {
+    if (this._shown) this._view?.changed(written);
+  }
+
+  /** The page went to the background. */
+  restYear(): void {
+    if (this._shown) this._view?.rest();
+  }
+}

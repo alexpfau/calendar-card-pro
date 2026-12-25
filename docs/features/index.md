@@ -42,6 +42,7 @@ The editor's **Layouts** rows and their topics: **Which Events**, **Days**, **Ev
 | [Column View](/features/column-view)                 | Days side by side, and how a narrow card sheds columns                         |
 | [Grid View](/features/grid-view)                     | Days on a time axis: hours, all-day events, overlaps and dragging              |
 | [Month View](/features/month-view)                   | Six weeks at a glance, and the narrow month on a phone                         |
+| [Year View](/features/year-view)                     | Twelve months on one card, a row each                                          |
 | [Event Content & Display](/features/event-content)   | What each event shows: times, locations, countdowns, badges, past events       |
 | [Split Multi-Day Events](/features/multi-day-events) | Events that run over several days                                              |
 | [Dynamic Start Date](/features/start-date-offset)    | Starting the card on another day than today                                    |

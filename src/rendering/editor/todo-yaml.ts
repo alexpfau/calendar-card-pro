@@ -137,7 +137,7 @@ export function removeTodoList(
   if (next.view === 'todos') {
     const list = Helpers.isConfigBlock(next.toolbar) ? next.toolbar.view_switcher_layouts : [];
     const layout = (Array.isArray(list) ? list : []).find((member: unknown) =>
-      VIEWS.includes(member as Types.EffectiveView),
+      VIEWS.includes(member as Types.BlockView),
     );
     if (layout === undefined || layout === NO_TODOS.returnLayout) delete next.view;
     else next.view = layout;

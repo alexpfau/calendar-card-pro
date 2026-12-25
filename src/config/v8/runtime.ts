@@ -1,6 +1,7 @@
 /**
  * v8's configuration as the card reads it today: the one place that turns v8's layouts and modes
- * into the four views and their blocks (`list`, `column`, `time_grid`, `month`).
+ * into the views, four of them with the block v7 had for them (`list`, `column`, `time_grid`,
+ * `month`). Year came with v8 and has none: it reads its lines as they are written ({@link yearOptions}).
  *
  * Everything after the configuration is read goes on as it is: `setConfig` merges, normalizes and
  * resolves what this returns, and the renderers ask for `list`, `column`, `grid` and `month`. Only
@@ -9,8 +10,8 @@
  * comes to v8's answer: a line for the whole card goes into the block of a view that has a default
  * of its own for it, which is the one place where the two orders differ.
  *
- * What nothing draws yet is left out of the blocks and stays at the root untouched (`narrow`,
- * `year`), for the item that builds it to read from here on. `idle_return` stays there as well, where
+ * What nothing draws yet is left out of the blocks and stays at the root untouched (`narrow`), for
+ * the item that builds it to read from here on. `idle_return` stays there as well, where
  * `idle-return.ts` reads it.
  */
 
@@ -22,9 +23,11 @@ import {
   displayOptions,
   viewOf,
 } from './layouts';
+import { openingMode } from './modes';
 import { type Raw, kindOf, layoutModes, nearest, readStarts } from './resolve';
-import type { Layout, View } from './types';
+import type { Layout, Mode, View } from './types';
 import { isConfigBlock } from '../../utils/helpers';
+import { toValidNumber } from '../config';
 import type { TodoKind } from '../todo-config';
 import type * as Types from '../types';
 import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
@@ -37,7 +40,7 @@ import { VIEWS } from '../views';
 export const WEEKS_SHOWN = 4;
 
 /**
- * The mode each of today's views draws: the one its layout opens in, where the view draws that one,
+ * The mode a view draws: the one its layout opens in, where the view draws that one,
  * else the one v7's block for it speaks for, or another the view draws where the card offers only
  * that.
  *
@@ -46,6 +49,7 @@ export const WEEKS_SHOWN = 4;
  * @returns The mode
  */
 export function placeOf(config: Raw, view: Types.EffectiveView): Place {
+  if (view === 'year') return { layout: view, mode: openingMode(config, view) ?? 'planner' };
   const { place } = OLD_BLOCKS[view];
   const { layout } = place;
   const { opens, offered } = layoutModes(config, layout);
@@ -164,7 +168,10 @@ export function namedLayouts(config: Raw, views: ReadonlyArray<View>): Types.Swi
           ? agenda
           : view === 'todos'
             ? [view]
-            : [drawnBy(config, view) ?? []].flat(),
+            : // The switcher offers Year on a card that opens in it (`config.ts` › `offeredViews`).
+              view === 'year'
+              ? []
+              : [drawnBy(config, view) ?? []].flat(),
       ),
     ),
   ];
@@ -181,14 +188,45 @@ function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
 }
 
 /**
- * The view a card opens in, or that To-dos leads back to. Nothing draws Year yet; until then a card
- * that opens in it opens in List.
+ * The view a card opens in, or that To-dos leads back to.
  *
  * @param config - A configuration in v8's shape: the card's, or full size's
  * @returns The view
  */
 export function openingView(config: Raw): Types.EffectiveView {
   return drawnBy(config, readStarts(config, kindOf(config)).under) ?? 'list';
+}
+
+/** What Year goes by, as its author wrote it. */
+export interface YearOptions {
+  /** Where a year of twelve months begins: `current`, `january` or 1 to 12. */
+  readonly startMonth: unknown;
+  /** The calendars and profiles Year draws, or undefined for every one. */
+  readonly sources: ReadonlyArray<string> | undefined;
+  /** The most rows of trips a month draws, 0 for as many as it has. */
+  readonly maxRows: number;
+}
+
+/** The rows a month of the Planner draws where nobody wrote a number. */
+const YEAR_ROWS = 4;
+
+/**
+ * Reads Year's lines for the mode it is drawn in.
+ *
+ * @param config - A configuration in v8's shape
+ * @param mode - The mode
+ * @returns The options
+ */
+export function yearOptions(config: Raw, mode: Mode = placeOf(config, 'year').mode): YearOptions {
+  const line = (key: string) => nearest(config, { layout: 'year', mode }, key)?.value;
+  const sources = line('sources');
+  return {
+    startMonth: line('start_month'),
+    sources: Array.isArray(sources)
+      ? (sources as unknown[]).filter((each) => typeof each === 'string')
+      : undefined,
+    maxRows: Math.floor(toValidNumber(line('max_rows'), 0) ?? YEAR_ROWS),
+  };
 }
 
 /**

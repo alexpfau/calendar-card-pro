@@ -5261,10 +5261,15 @@ function editorOptions(): Map<string, string[]> {
 describe('editor: enumerated options offer their whole vocabulary', () => {
   /**
    * Where the editor surfaces each enumerated config key, and any value that exists only
-   * in the editor because the union spells it a way a dropdown cannot.
+   * in the editor because the union spells it a way a dropdown cannot, or that it doesn't offer.
    */
-  const EDITOR_FIELD: Record<string, { field: string; editorOnly?: readonly string[] }> = {
-    view: { field: 'view' },
+  const EDITOR_FIELD: Record<
+    string,
+    { field: string; editorOnly?: readonly string[]; unoffered?: readonly string[] }
+  > = {
+    // The editor has no page for Year yet: it shows a card that opens there as one that opens in
+    // List, and keeps the line (backlog item 777).
+    view: { field: 'view', unoffered: ['year'] },
     first_day_of_week: { field: 'first_day_of_week' },
     // The union's third member is `null`, which is not a string literal and which the
     // editor spells `none` because a dropdown cannot offer an absent value.
@@ -5325,7 +5330,11 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
 
     const aliases = new Map<string, string[]>();
     for (const match of source.matchAll(/^export type ([A-Za-z]+)\s*=\s*([^;]+);/gm)) {
-      const values = literals(match[2]);
+      // A union may name another one declared before it, as `EffectiveView` does `BlockView`.
+      const named = (match[2].match(/\b[A-Z][A-Za-z]+\b/g) ?? []).flatMap(
+        (name) => aliases.get(name) ?? [],
+      );
+      const values = [...named, ...literals(match[2])];
       if (match[2].includes('|') && values.length > 1) aliases.set(match[1], values);
     }
 
@@ -5367,8 +5376,10 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
 
   it.each(Object.entries(EDITOR_FIELD))(
     'offers every value %s accepts',
-    (option, { field, editorOnly = [] }) => {
-      const expected = [...unionValues().get(option)!, ...editorOnly].sort();
+    (option, { field, editorOnly = [], unoffered = [] }) => {
+      const expected = [...unionValues().get(option)!, ...editorOnly]
+        .filter((value) => !unoffered.includes(value))
+        .sort();
       const offered = editorOptions().get(field);
 
       expect(offered, `the editor builds no dropdown named ${field}`).toBeDefined();

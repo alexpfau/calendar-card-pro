@@ -36,6 +36,7 @@ import { dialogsAbove } from '../src/utils/open-dialogs';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
+  deprecation: vi.fn(),
   warn: vi.fn(),
   error: vi.fn(),
   info: vi.fn(),
@@ -1015,6 +1016,31 @@ describe('closing the overlay', () => {
     expect(above.close()).toBe(true);
     await settle();
     expect([closes.mock.calls.length, closed, above.isOpen()]).toEqual([1, 1, false]);
+  });
+
+  it('says that it is open to a card that may return, and listens to no typing for any other', async () => {
+    const typing = async (over: Record<string, unknown>) => {
+      document.body.replaceChildren();
+      overlay = null;
+      const listens: Array<[EventTarget, string]> = [];
+      const listen = CardOverlay.prototype.addEventListener;
+      vi.spyOn(CardOverlay.prototype, 'addEventListener').mockImplementation(function (
+        this: EventTarget,
+        ...args: Parameters<EventTarget['addEventListener']>
+      ) {
+        listens.push([this, args[0]]);
+        return listen.apply(this as CardOverlay, args as never);
+      });
+      const card = await mount(over);
+      await open(card);
+      vi.restoreAllMocks();
+      const heard = listens.filter(([on, type]) => type === 'input' && on === overlay).length;
+      expect(listens.length).toBeGreaterThan(0);
+      return [heard, dialogsAbove(card).length];
+    };
+    expect(await typing({})).toEqual([0, 0]);
+    expect(await typing({ idle_return: { minutes: 5 } })).toEqual([0, 0]);
+    expect(await typing({ idle_return: { minutes: 5, devices: 'all' } })).toEqual([1, 1]);
   });
 
   it('closes for `back` inside it, rather than leaving the page', async () => {
