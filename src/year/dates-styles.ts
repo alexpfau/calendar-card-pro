@@ -180,7 +180,7 @@ export const datesStyles = css`
   }
 
   /* What is over is paler, as past events are everywhere. */
-  .year-item.over .year-item-press > * {
+  .year-item.is-over .year-item-press > * {
     opacity: var(--calendar-card-past-event-opacity, 0.6);
   }
 

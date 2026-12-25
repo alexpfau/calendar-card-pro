@@ -108,6 +108,9 @@ const FACES = 2;
 /** How often a countdown in hours or minutes is read again. */
 const CLOCK_TICK = 60_000;
 
+/** How long a row's details may take to open and hold focus, once it has left the row. */
+const DIALOG_OPENS = 500;
+
 const ROW = '.year-item';
 
 /** What a row's keys and presses reach. */
@@ -155,6 +158,7 @@ export class YearDates {
   private _reveal: Date | undefined;
   private _place: Place | undefined;
   private _held: Held | undefined;
+  private _blur: ReturnType<typeof setTimeout> | undefined;
   /** The row whose day was opened last. */
   private _pressed: string | undefined;
   /** Whether a calendar has still to answer. */
@@ -250,6 +254,7 @@ export class YearDates {
   /** Lets go, as the card shows something else; the place is kept for the way back. */
   leave(): void {
     clearTimeout(this._tick);
+    clearTimeout(this._blur);
     this._watch(undefined);
     this._held = undefined;
     this.forget();
@@ -383,7 +388,7 @@ export class YearDates {
       <h3 class="year-dates-name" id=${id}>
         ${inLanguageDirection(name, languageMark(language, hass))}
       </h3>
-      <div class="year-items" role="list">
+      <div class="year-rows" role="list">
         ${repeat(
           of.rows,
           ({ key }) => key,
@@ -440,7 +445,7 @@ export class YearDates {
         >
       </span>`;
     return html`<div
-      class=${`year-item${tap ? ' event-tappable' : ''}${row.over ? ' over' : ''}`}
+      class=${`year-item${tap ? ' event-tappable' : ''}${row.over ? ' is-over' : ''}`}
       role="listitem"
       .calendarCardYearRow=${this._keyOf(month, row)}
       style=${styleMap({
@@ -702,6 +707,7 @@ export class YearDates {
 
   /** Holds on to a row's control while focus is on it. */
   private readonly _focused = ({ target }: Event): void => {
+    clearTimeout(this._blur);
     const control = (target as Element).closest<HTMLElement>(CONTROLS.join());
     const row = control?.closest<HTMLElement>(ROW);
     const rows = this._rows();
@@ -713,10 +719,11 @@ export class YearDates {
 
   /** Lets go of it once focus is somewhere else, but in a dialog, which gives it back. */
   private readonly _blurred = ({ target }: Event): void => {
-    queueMicrotask(() => {
+    clearTimeout(this._blur);
+    this._blur = setTimeout(() => {
       const isGone = !(target as Element).isConnected;
       if (!isGone && !deepActiveElement()?.closest(`dialog, ${ROW}`)) this._held = undefined;
-    });
+    }, DIALOG_OPENS);
   };
 
   /**

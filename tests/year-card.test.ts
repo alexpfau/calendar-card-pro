@@ -10,8 +10,10 @@ import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import { setYearImporter } from '../src/utils/year-loader';
+import { datesStyles } from '../src/year/dates-styles';
 import * as YearFile from '../src/year/index';
 import * as Planner from '../src/year/planner';
+import { yearStyles } from '../src/year/styles';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -680,6 +682,21 @@ describe('a year as a list of dates', () => {
     await year.settle();
     expect(titleOf(deep())).toBe('Far');
     expect(shown).toHaveBeenCalledOnce();
+  });
+
+  it('shares no class with the Planner, whose rules would reach its rows', async () => {
+    const own = datesStyles.cssText;
+    const planner = yearStyles.cssText.replace(own, '');
+    const reached = ({ all }: Mounted, form: string, css: string) =>
+      [...new Set(all(`${form} *`).flatMap((each) => [...each.classList]))].filter(
+        (name) => name !== 'ccp-avatar' && new RegExp(`\\.${name}(?![\\w-])`).test(css),
+      );
+    answers = () => [...BUSY, ...BUSY.map((each) => ({ ...each, summary: 'Two', uid: 'two' }))];
+    const list = await dates();
+    await list.press('.year-earlier');
+    expect(list.one('.is-over')).not.toBeNull();
+    expect(reached(list, '.year-list', planner)).toEqual([]);
+    expect(reached(await mount(), '.year-planner', own)).toEqual([]);
   });
 
   it('writes nothing of a private event into the page but what it says', async () => {

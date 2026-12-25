@@ -235,6 +235,24 @@ describe('focus', () => {
     expect(active()).toBe(area.querySelector('.year-earlier'));
   });
 
+  it('goes on once the details of a row that is gone have closed', async () => {
+    const dialog = document.createElement('dialog');
+    const close = document.createElement('button');
+    dialog.append(close);
+    document.body.append(dialog);
+    draw(EVENTS);
+    control('2027-02-10')!.focus();
+    control('2027-02-10')!.blur();
+    await vi.advanceTimersByTimeAsync(100);
+    close.focus();
+    await vi.advanceTimersByTimeAsync(600);
+    draw(without('2027-02-10'));
+    expect(document.activeElement).toBe(close);
+    close.blur();
+    draw(without('2027-02-10'));
+    expect(active()).toBe(control('2027-02-20'));
+  });
+
   it('is never taken from anything else', async () => {
     const other = document.createElement('button');
     document.body.append(other);
@@ -243,12 +261,12 @@ describe('focus', () => {
     other.focus();
     draw(without('2027-02-10'));
     expect(document.activeElement).toBe(other);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(600);
     // Nor given to a row once nothing has it, by a press on the page.
     draw(EVENTS);
     control('2027-02-10')!.focus();
     control('2027-02-10')!.blur();
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(600);
     draw(without('2027-02-10'));
     expect(active()).toBeNull();
   });
