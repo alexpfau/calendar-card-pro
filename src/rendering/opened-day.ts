@@ -26,7 +26,6 @@ import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import { deepActiveElement } from './popover-shell';
 import * as Toolbar from './toolbar';
-import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
@@ -41,6 +40,7 @@ import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
 import { hostOf, scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
+import { focusOn, guardPress } from '../utils/press-focus';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -69,14 +69,8 @@ const LEAD_MINUTES = { now: 60, event: 15 } as const;
 /** What stays free under a card fitted to the screen, in pixels. */
 const SCREEN_FOOT = 8;
 
-/** How long after a press opened or left the day another is still the same one: a double tap's. */
-const DOUBLE_TAP = 300;
-
 /** The share of the events area the all-day band may take, as Grid's own band will (773). */
 const BAND_SHARE = 1 / 3;
-
-/** What a press may still send at what it brought up (`guardPress`). */
-const GUARDED = ['pointerdown', 'mousedown', 'click'];
 
 /** Keeps the card's top clear of Home Assistant's own header, which stays over the page. */
 const SCREEN_HEAD =
@@ -1123,58 +1117,11 @@ function clock(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
-/**
- * Moves focus, with its ring only where a key asked for it. A browser that does not take the option
- * decides by the press itself, as it does everywhere else. What takes no focus of its own, as a date
- * nothing happens on, takes it this once, and is no stop of the Tab key's.
- *
- * @param element - Where focus goes
- * @param ring - Whether it shows
- */
-function focusOn(element: HTMLElement | null, ring: boolean): void {
-  if (!element) return;
-  if (element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
-    element.setAttribute('tabindex', '-1');
-    element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
-  }
-  element.focus({ preventScroll: true, focusVisible: ring } as FocusOptions);
-}
-
 /** Whether an element's middle is on the screen. */
 function onScreen(element: HTMLElement): boolean {
   const { top, bottom } = element.getBoundingClientRect();
   const middle = (top + bottom) / 2;
   return middle >= 0 && middle <= window.innerHeight;
-}
-
-/**
- * Keeps what the press that opened or left a day still sends off what it brought up: the mouse press and the
- * click a browser derives from a finger, aimed where it lifted, and the second press of a double tap.
- * A later press is a new one, and ends it. A click of no count is assistive technology's, which owes
- * nothing.
- *
- * @param root - The card's shadow root, which hears both before anything in it
- * @returns Ends it
- */
-function guardPress(root: HTMLElement | DocumentFragment | undefined): (() => void) | undefined {
-  if (!root) return undefined;
-  const pressed = performance.now();
-  const refuse = (ev: Event): void => {
-    if (ev.type === 'click' && (ev as MouseEvent).detail === 0) return;
-    if (ev.type === 'pointerdown' && performance.now() - pressed > DOUBLE_TAP) {
-      end();
-      return;
-    }
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
-  };
-  const timer = setTimeout(() => end(), Constants.TIMING.DERIVED_CLICK_WINDOW);
-  const end = (): void => {
-    clearTimeout(timer);
-    for (const type of GUARDED) root.removeEventListener(type, refuse, true);
-  };
-  for (const type of GUARDED) root.addEventListener(type, refuse, true);
-  return end;
 }
 
 /**

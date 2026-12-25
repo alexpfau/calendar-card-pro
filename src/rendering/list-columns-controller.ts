@@ -31,6 +31,7 @@ import * as Columns from '../utils/list-columns';
 import { prefersReducedMotion } from '../utils/media';
 import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
+import { focusOn, guardPress } from '../utils/press-focus';
 import { isWideAt } from '../utils/wide-line';
 
 /** The card's own padding beside the events area, which the columns run into, in CSS pixels. */
@@ -183,6 +184,8 @@ export class ListColumnsController {
   /** The area's width the columns were last laid out in. */
   private _wide = 0;
   private _watch: ResizeObserver | null = null;
+  /** Ends the guard against what a press on the switch still sends (`guardPress`). */
+  private _unguard?: () => void;
   /** Whether they were on since the card was configured. */
   private _switchedOn = false;
   private _watched = new Set<Element>();
@@ -408,6 +411,8 @@ export class ListColumnsController {
     // What is drawn there next starts at its start.
     if (this._layout && this._area) this._area.scrollLeft = 0;
     this.rest();
+    this._unguard?.();
+    this._unguard = undefined;
     this._left = this._kept = null;
     this._settledOn = undefined;
     this._pressed = 0;
@@ -729,14 +734,13 @@ export class ListColumnsController {
   }
 
   /**
-   * Hears of anything drawn that changes size by itself, a font or a picture arriving late, and of
-   * the area, which a title that wraps leaves lower on a card of one height.
+   * Hears of anything drawn that changes size by itself, a font or a picture arriving late. The
+   * area's own size `ColumnsFit` hears of.
    */
   private _observe(list: HTMLElement): void {
     if (typeof ResizeObserver === 'undefined') return;
     const watch = (this._watch ??= new ResizeObserver(() => this.refit()));
     const now = new Set<Element>(list.querySelectorAll(':scope > .list-part'));
-    now.add(list.parentElement!);
     for (const each of this._watched) if (!now.has(each)) watch.unobserve(each);
     for (const each of now) if (!this._watched.has(each)) watch.observe(each);
     this._watched = now;
@@ -886,8 +890,12 @@ export class ListColumnsController {
     if (Math.abs(by) < 1) return;
     const closed = verticalScrollerOf(row) !== this._area && this._host.closeModeMenu();
     scrollBehind(row, by);
-    const [first] = focusables(row);
-    if (closed) (first as HTMLElement | undefined)?.focus({ preventScroll: true });
+    if (!closed) return;
+    // A second tap meant for the switch would land on whatever came up under it.
+    this._unguard?.();
+    this._unguard = guardPress(this._host.renderRoot());
+    // The row itself where nothing in it can be pressed.
+    focusOn((focusables(row)[0] ?? row) as HTMLElement);
   }
 
   /** Listens to the events area drawn now, or to none. */

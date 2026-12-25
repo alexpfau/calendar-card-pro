@@ -52,7 +52,8 @@ export function columnsSize(host: ColumnsFitHost): ViewConfig.CardSize {
 export class ColumnsFit {
   /**
    * @param _host - The card
-   * @param _moved - Hears that the height a card may take moved with the screen
+   * @param _moved - Hears that the height a card may take moved with the screen, or the events area
+   *   with what stands above it: a font arriving late, a toolbar that wraps
    */
   constructor(
     private readonly _host: ColumnsFitHost,
@@ -69,6 +70,9 @@ export class ColumnsFit {
   /** What the row of the menu's button takes, as learned where the button came or went alone. */
   private _buttonPx = 0;
   private _read: { button: boolean; aroundPx: number; given: ReadonlyArray<unknown> } | null = null;
+  /** The events area while it is watched, which what stands above it leaves lower or higher. */
+  private _area: Element | null = null;
+  private _watch: ResizeObserver | null = null;
   private _taken: { readonly roomPx: number; readonly fixed: boolean } | null = null;
 
   /** Whether they fit, as last judged; by the width alone before anything is laid out. */
@@ -104,6 +108,7 @@ export class ColumnsFit {
     else {
       this._taken = this._available(card, area);
       if (!this._taken) return false;
+      this._observe(area);
       const given = [this._host.config(), px, this._host.isExpanded()];
       const roomPx = this._withButton(card, area, given);
       enough = this._givenUp.settle(
@@ -160,9 +165,20 @@ export class ColumnsFit {
     return { roomPx, fixed: fixed || keeps };
   }
 
+  /** The area alone and none of its rows, which only columns drawn have to know of. */
+  private _observe(area: Element): void {
+    if (this._area === area || typeof ResizeObserver === 'undefined') return;
+    this._watch ??= new ResizeObserver(() => this._moved());
+    if (this._area) this._watch.unobserve(this._area);
+    this._area = area;
+    this._watch.observe(area);
+  }
+
   /** Lets go of what it measures with, as the list or the card goes. */
   release(): void {
     this._room.release();
+    this._watch?.disconnect();
+    this._watch = this._area = null;
     this._read = null;
   }
 }

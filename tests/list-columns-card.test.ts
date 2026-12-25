@@ -521,6 +521,36 @@ describe('a card without the line', () => {
       },
     );
 
+    it('hears of what grows above the days, and watches no row for it', async () => {
+      const watched: Array<{ element: Element; heard: () => void }> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly heard: () => void) {}
+          observe(element: Element) {
+            watched.push({ element, heard: this.heard });
+          }
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      Object.assign(size, { height: 430, screen: 430 });
+      const card = await mount({}, { card_height: '430px' });
+      expect($(card, '.mode-switch')).not.toBeNull();
+      expect(watched.filter(({ element }) => element.closest('tr'))).toEqual([]);
+      const areaMoved = async () => {
+        for (const { element, heard } of watched) if (element === area(card)) heard();
+        await settle(card);
+      };
+      // A font arrives late and the title takes another line, on a card of the same size.
+      size.chrome += 40;
+      await areaMoved();
+      expect($(card, '.mode-switch')).toBeNull();
+      size.chrome -= 40;
+      await areaMoved();
+      expect($(card, '.mode-switch')).not.toBeNull();
+    });
+
     it('keeps the page as it was read, and the way back from it', async () => {
       const card = await mount({ columns: 2, skip_first_events: 1 });
       await openMenu(card);
@@ -1641,6 +1671,58 @@ describe('from columns to one and back', () => {
     size.scrolled = 0;
     await flip();
     expect(area(card).scrollLeft).toBe(scrollLeft);
+  });
+
+  describe('switched off where the page has to scroll', () => {
+    const off = async (more: object = {}) => {
+      screen();
+      june = { 17: 9, 18: 9, 19: 9, 20: 9 };
+      const card = await mount({ columns: 2 }, more);
+      card.fitToWidth(size.width);
+      await settle(card);
+      await press(card, 'End');
+      $(card, '.mode-button[aria-haspopup]')!.click();
+      await settle(card);
+      $(card, '.mode-switch')!.click();
+      await settle(card);
+      expect($(card, 'dialog.mode-menu')!.hasAttribute('open')).toBe(false);
+      return card;
+    };
+
+    it('keeps a second tap on the switch from what came up under it', async () => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      const card = await off();
+      const row = card.shadowRoot!.activeElement!.closest('tr')!;
+      const heard = vi.fn();
+      for (const type of ['pointerdown', 'click']) row.addEventListener(type, heard);
+      const tap = () => {
+        const init = { bubbles: true, composed: true, cancelable: true, detail: 1 };
+        for (const type of ['pointerdown', 'click']) row.dispatchEvent(new MouseEvent(type, init));
+      };
+      now.mockReturnValue(1090);
+      tap();
+      expect(heard).not.toHaveBeenCalled();
+      // A press of its own, later, is heard.
+      now.mockReturnValue(1500);
+      tap();
+      expect(heard).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives focus to the row read where nothing in it can be pressed', async () => {
+      const none = { action: 'none' };
+      const card = await off({
+        day_tap_action: none,
+        event_tap_action: none,
+        event_hold_action: none,
+      });
+      const { activeElement } = card.shadowRoot!;
+      expect(activeElement?.localName).toBe('tr');
+      expect(activeElement?.textContent).toContain('19-0');
+      // For this once, and no stop of the Tab key's.
+      expect(activeElement?.getAttribute('tabindex')).toBe('-1');
+      activeElement?.dispatchEvent(new FocusEvent('blur'));
+      expect(activeElement?.hasAttribute('tabindex')).toBe(false);
+    });
   });
 
   it('is of one width to what lays the card out, however many columns there are', async () => {
