@@ -332,6 +332,10 @@
  * Grid's lanes that scroll under one day (backlog item 773) change the card's stylesheet
  * fingerprint, in `reconfigured-from-a-list` by hand, and the line under Minimum Lane Width, which
  * the search records hold. Nothing drawn moved.
+ *
+ * An opened full size hears the page change under it (backlog item 772), one listener more in
+ * `overlay-open`, taken away as it leaves the page. No card without a day open adds one.
+ *
  * The names under Grid's dates then change that fingerprint again, `reconfigured-from-a-list` by
  * hand, and Lane Headers is found by every workspace's search.
  */

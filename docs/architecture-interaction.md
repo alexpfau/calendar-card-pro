@@ -160,6 +160,54 @@ node those events are sent to; `ripple-release.ts` then sends `ha-card` the `tou
 `feedback.ts` draws the hold indicator and records where a press was (`PressOrigin`), for the
 popover to open at.
 
+## ↩️ An Opened Day & the Browser's Back
+
+`day-history.ts` holds one `DayHistory` per page. An opened day adds one entry to the browser's
+history, at the same address, and that entry is the truth: wherever the browser lands, each card
+shows the day the entry, or one under it, stands for, or none. A card hands it a `HistoryDay`: whether
+it is on the page, how its day is shown again and how it is hidden.
+
+- **An entry is added on the press alone,** never while a Back is answered. A browser takes one
+  added unasked for a trap and skips it, and the next Back leaves the dashboard. Where a dialog
+  closes by the same press, the Day Panel's Open Day above all, the entry waits for that dialog's own
+  step back (`_settled`).
+- **The card draws first.** `leaveDay` closes the day and then steps back over its entry; it never
+  waits for the browser, which may not answer.
+- **An entry whose day is gone is stepped over** as the browser comes to it, or shortly after its
+  card alone left the page (`_lookAgain`, `_prune`): Home Assistant changes the address before it
+  takes a page away, and sets a hidden page aside and brings it back. A page can't delete an entry,
+  so Forward stays lit and does nothing; with more ahead it goes on past the entry, on its second
+  press where the browser doesn't say which way it went (no Navigation API).
+- **No step without proof that it is the card's own** (`_isProven`). The page shares its history with
+  every frame on it, a web page card's above all, and hears nothing of a frame's steps, so
+  `history.go(-1)` may take one of those back. An entry keeps how long the history was when it was
+  added. Where the history is still that long, or the page's own entries ahead make up the rest, no
+  frame has added a step over it. The second proof holds in Chromium alone: WebKit goes on listing an
+  entry a frame's step has replaced. A full history no longer grows, so there, and where neither
+  proof holds, only a drawn page without a frame will do. In doubt the entry stays, and one Back does
+  nothing. Full size closing is held to the same. A frame inside a closed shadow root can't be seen.
+- **At most eleven entries for days on top of each other** (`MOST_UNDER`), since a browser drops a
+  page's oldest entries for new ones. Past that the top entry stands for the day opened last, and
+  the day it stood for has none.
+- **The browser is heard only in a tab that has had an entry,** which `sessionStorage` notes, since a
+  reload on another view leaves entries behind it (`resume`).
+- **`from` on the entry is the page itself,** so the back arrow of a subview opened from a bookmark
+  closes the day rather than leaving. What was written into the address while the day was open is
+  kept on the way back (`_keepSearch`), before anything on the page reads it, as Home Assistant does
+  for its dialogs. On the browser's own Back that needs the Navigation API, and isn't done
+  in full size, where a dialog over the day may have taken its entry over, address and all.
+- **A page swapped for another** by the card's own `navigate` with `navigation_replace`, or left by
+  its `back` action, waits until every day open on it is stepped back over (`leaving`). A swap by anything else leaves the entry,
+  and one later Back shows the dashboard once more.
+- **At full size** the day is a level inside a dialog of Home Assistant's. Its entry and full size's
+  own are marked `dialogData`, which Home Assistant hands to the dialog from 2027.1 on
+  (`closeDialog(state)`, `frameKeepsOpen`); before that a day there has no entry. Full size closing
+  takes both (`frameCloses`).
+- **Cards are held weakly,** since a wall tablet's dashboard is rebuilt for weeks.
+
+`tests/day-history.test.ts` runs these against a stand-in for the browser's history, which fails a
+test that adds an entry while a Back is answered, and which counts a frame's steps as a browser does.
+
 ## 🪟 The Event Popover
 
 Viewing, adding, editing, moving and deleting events all happen in the card's own popover

@@ -54,6 +54,7 @@ src/
 │   ├── calendar-changes.ts       # Page-wide announcement after a write
 │   ├── calendar-writes.ts        # Feature bits; the create, update and delete commands
 │   ├── event-action-kind.ts      # What an event action amounts to, for card and editor
+│   ├── day-history.ts            # The browser's Back and an opened day: its entry in the history
 │   ├── event-actions.ts          # Event actions: the event's fields, filling them in
 │   ├── event-details.ts          # An event's popover entry, display text and permissions
 │   ├── event-map.ts              # Zone and place lookup, map tiles under a location
@@ -134,7 +135,7 @@ src/
 │   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
 │   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
-│   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
+│   ├── surface.ts                # Opaque menus, switcher and pinned ground under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events

@@ -4795,6 +4795,8 @@ export function resolveColumnFit(
     return { view: requestedView, columns: 0 };
   }
 
+  if (requestedView === 'column' && config._shown?.low) return { view: 'list', columns: 0 };
+
   // Optimistic before the first measurement to avoid flashing the fallback.
   if (measuredWidthPx === null || measuredWidthPx <= 0) {
     return { view: requestedView, columns: days };
@@ -4871,6 +4873,29 @@ export function columnFitCrams(
 
   const floor = Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view));
   return fittedColumns(view, config, measuredWidthPx, current) < floor;
+}
+
+/**
+ * Whether a width has room for a number of days side by side, however many the layout is asked for,
+ * with the band a layout on screen keeps on either side of the line.
+ *
+ * @param view - The day-column view
+ * @param config - Merged configuration, defaults already applied
+ * @param measuredWidthPx - Card width, `null` before the first measurement
+ * @param days - The number
+ * @param held - Whether it had the room when last asked
+ * @returns True where it has
+ */
+export function hasRoomForDays(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  measuredWidthPx: number | null,
+  days: number,
+  held: boolean,
+): boolean {
+  const halfBand = columnHysteresisHalfBandPx(config, view);
+  const line = computeColumnThresholdPxFor(config, days, view) + (held ? -halfBand : halfBand);
+  return measuredWidthPx !== null && measuredWidthPx >= line;
 }
 
 /**
