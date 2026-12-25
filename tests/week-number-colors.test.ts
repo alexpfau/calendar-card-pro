@@ -252,13 +252,15 @@ describe('a week mark color written as something other than text', () => {
     card.hass = { states: {}, locale: { language: 'en' }, connection: {} };
     card.events = [];
     await card.updateComplete;
+    // What the card reports of its configuration once it has drawn.
+    await vi.advanceTimersByTimeAsync(0);
     const haCard = card.shadowRoot?.querySelector('ha-card') as HTMLElement | null;
     expect(haCard, 'rendered ha-card').not.toBeNull();
     return { haCard: haCard!, warnings: warn.mock.calls.map(([message]) => String(message)) };
   }
 
   it.each(NOT_TEXT)(
-    'is reported once by setConfig and drawn as unset: %s %o',
+    'is reported once by the card and drawn as unset: %s %o',
     async (key, value) => {
       const { haCard, warnings } = await mount({ [key]: value });
       for (const property of PILL_PROPERTIES) {

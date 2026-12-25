@@ -62,6 +62,7 @@ src/
 │   ├── grid-draft.ts             # A new event drawn by drag in a grid
 │   ├── grid-move.ts              # Moving an event by drag in a grid
 │   ├── popover-model.ts          # The popover's draft: built, compared, checked, written
+│   ├── pick-watch.ts             # Lets a search's pick go once the user turns to something else
 │   ├── ripple-release.ts         # Ends the ripple's press where its own end never arrives
 │   ├── rrule.ts                  # Home Assistant's repeat rules: read, written, worded
 │   └── search-session.ts         # A search's year-wide load and its rows
@@ -117,7 +118,7 @@ src/
 │   │   ├── normalize.ts          # Comparable root and nested form values
 │   │   ├── synthetic.ts          # UI-only fields, and values invalid while typed
 │   │   ├── localize.ts           # The string hooks `ha-form` calls
-│   │   ├── hass-localize.ts      # Wraps hass.localize to name `expand` in HA's action editor
+│   │   ├── hass-localize.ts      # Names the card's own actions in HA's action editor
 │   │   ├── hass-key.ts           # Which hass each form is handed and redraws it; selectors drawn by value
 │   │   ├── strings.ts            # English editor strings
 │   │   ├── version.ts            # Build-stamped version the editor reports

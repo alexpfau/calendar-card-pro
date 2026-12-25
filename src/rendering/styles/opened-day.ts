@@ -258,6 +258,29 @@ export const openedDayStyles: CSSResult = css`
     border: 2px solid var(--calendar-card-focus-ring-color);
   }
 
+  /* So does a list's first day, a pixel under the top edge that would cut it. */
+  .day-table:first-child .day-opens-apart {
+    position: relative;
+  }
+
+  .day-table:first-child .day-opens-apart,
+  .day-table:first-child .day-opens-apart:focus-visible {
+    outline: none;
+  }
+
+  .day-table:first-child .day-opens-apart::after {
+    content: '';
+    position: absolute;
+    inset: -1px -3px -3px;
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+    pointer-events: none;
+  }
+
+  .day-table:first-child .day-opens-apart:focus-visible::after {
+    border: 2px solid var(--calendar-card-focus-ring-color);
+  }
+
   /* The 1st names its month, and its button holds both: a date row in the date's row, so the rules
      for a number in one reach it. */
   .month-date > .month-date {
