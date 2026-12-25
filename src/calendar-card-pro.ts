@@ -113,6 +113,7 @@ import { SwitcherController, type SwitcherHost } from './rendering/switcher-cont
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import { YearController, type YearControllerHost } from './rendering/year-controller';
 import type { AvatarData } from './todos/avatar';
 import type {
   TodoCalendar,
@@ -298,6 +299,9 @@ type AddForm = 'event' | 'press' | 'last';
  * How `updateEvents` uses the cache and the network; its docblock has the table.
  */
 type LoadMode = 'navigate' | 'page' | 'cache' | 'reprocess' | 'network' | 'reload' | 'live';
+
+/** What a first draw waits for. */
+type FirstPaintPart = 'todos' | 'language' | 'zone' | 'year';
 
 /** The controls a render draws in the header toolbar, before it decides on the switcher's words. */
 type ToolbarControls = Omit<Toolbar.HeaderToolbar, 'labeled' | 'large'>;
@@ -1033,6 +1037,7 @@ class CalendarCardPro extends LitElement {
     if (shown) shown.writeGeneration = writeGeneration;
     void this.refreshEvents(writeGeneration);
     this._search?.calendarsChanged();
+    this._yearWritten(changed);
     CalendarChanges.announceCalendarsChanged(this, changed, writeGeneration);
   }
 
@@ -1054,8 +1059,17 @@ class CalendarCardPro extends LitElement {
       this._markHomeStaleIfAway();
       void this.refreshEvents(detail.writeGeneration);
       this._search?.calendarsChanged();
+      this._yearWritten(detail.changed);
     }
   };
+
+  /** Has Year ask the calendars a change may have touched again. */
+  private _yearWritten(changed: CalendarChanges.ChangedCalendars): void {
+    const ids = EventUtils.calendarEntityIds(this.config.entities);
+    this._year.yearChanged(
+      ids.filter((id) => CalendarChanges.touchesCalendars(changed, [id], this.safeHass)),
+    );
+  }
 
   /**
    * Remember that home's cached events may predate a calendar change, when the card is away
@@ -1881,7 +1895,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Settles once every part the first draw waits for is in or refused, or `FIRST_PAINT_HOLD` has
-   * passed: `todos.js` on a card with lists, and the language's file on a card in any language
+   * passed: `todos.js` on a card with lists, `year.js` on one that opens in Year, and the language's file on a card in any language
    * the card does not hold (`scheduleUpdate`). Undefined once it is drawn, and on a card that
    * waits for nothing.
    */
@@ -1889,7 +1903,7 @@ class CalendarCardPro extends LitElement {
   /** Ends `_firstPaintHold` at once, whatever it still waits for. */
   private _releaseFirstPaint?: () => void;
   /** The parts `_firstPaintHold` still waits for. */
-  private readonly _firstPaintWaits = new Set<'todos' | 'language' | 'zone'>();
+  private readonly _firstPaintWaits = new Set<FirstPaintPart>();
   /**
    * When the first hold began plus `FIRST_PAINT_HOLD`: a hold begun again before the first draw,
    * for a language only a late `hass` named, waits no longer than the first would have.
@@ -2096,7 +2110,8 @@ class CalendarCardPro extends LitElement {
     OpenedDayHost &
     SummaryHost &
     DayCardsFitHost &
-    ReadingPlaceHost {
+    ReadingPlaceHost &
+    YearControllerHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       activePointerId: () => this._activePointerId,
@@ -2190,6 +2205,16 @@ class CalendarCardPro extends LitElement {
         this._kept(DeviceChoices.rememberView(of.card, view, at));
       },
       calendarPx: () => this._layoutWidth(this.offsetWidth),
+      hiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
+      holdForYear: (file) => this._holdFirstPaint('year', file),
+      startIsOpen: () => this._modes.startOpen,
+      panelsDark: () => this._panelsDark(),
+      showEveryCalendar: () => this._calendarFilter.setAllCalendars(true),
+      // A height from a dashboard's slot or the author, or one written for the events area.
+      yearFills: () =>
+        CardSize.fillsCard(this.config, 'year', this._holdsSectionsSlot) ||
+        this.config.height !== 'auto',
+      yearOptions: () => this._modes.yearOptions,
       cardPx: () => this.offsetWidth,
       columnsDay: () => this._listColumns?.scrolledDay() ?? null,
       columnsReadWindows: () => this._listColumns?.readsWholeWindows === true,
@@ -2308,6 +2333,7 @@ class CalendarCardPro extends LitElement {
       lanesDrawn: () => this._lanes.lanesDrawn,
       turnPage: (direction) => {
         if (this._day.dayIsOpen) return this._day.turnDay(direction);
+        if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
         this._pages.turnPage(direction);
         return this._pages.pageRequested !== before;
@@ -2545,6 +2571,9 @@ class CalendarCardPro extends LitElement {
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
+
+  /** Year, on a card that shows it. */
+  private readonly _year = new YearController(this._viewHost);
 
   /** List's days in columns, on a card that asks for them; every other has nothing of them. */
   private _listColumns?: ListColumnsController;
@@ -3561,9 +3590,11 @@ class CalendarCardPro extends LitElement {
    * The calendars that could not be loaded and that the card shows: the failures a viewer is
    * told about, and the only ones that keep the card from hiding, or from drawing its empty days
    * where nothing it shows answered (`_drawsDaysBesideFailures`).
-   * Fetching, the cache and the next attempt read every failure (`_failedEntities`).
+   * Fetching, the cache and the next attempt read every failure (`_failedEntities`). Year has a load
+   * of its own, and failures of its own.
    */
   private get _shownFailures(): string[] {
+    if (this._yearDrawn) return [...this._year.yearFailures];
     const hidden = this._visibility.calendars;
     if (hidden.size === 0) return this._failedEntities;
     return this._failedEntities.filter((id) => !hidden.has(id));
@@ -4556,6 +4587,11 @@ class CalendarCardPro extends LitElement {
     ).columns;
   }
 
+  /** Whether Year is what is on screen: a day opened over it isn't. */
+  private get _yearDrawn(): boolean {
+    return this._year.yearShown && !this._day.dayIsOpen;
+  }
+
   /**
    * The configuration the card's event rows are drawn with, which the title fits and the title
    * scroll read: the view's own, and in month view its day list's (`MonthDay.monthRowsConfig`),
@@ -4778,6 +4814,8 @@ class CalendarCardPro extends LitElement {
    * @returns True when it has an event to draw
    */
   private _viewHasEvents(view: Types.EffectiveView, onScreen: boolean): boolean {
+    // What Year holds is known once it was opened, so it never hides the card.
+    if (view === 'year') return true;
     if (onScreen && view !== 'month') return this.visibleEventCount > 0;
 
     const events = this._shownEvents;
@@ -4894,7 +4932,7 @@ class CalendarCardPro extends LitElement {
    * @param settles - Settles once that part is in or refused
    */
   private _holdFirstPaint(
-    part: 'todos' | 'language' | 'zone',
+    part: FirstPaintPart,
     settles: Promise<unknown>,
     current: () => boolean = () => true,
   ): void {
@@ -4934,10 +4972,7 @@ class CalendarCardPro extends LitElement {
    * @param part - The part no longer waited for
    * @param release - The hold the part joined; a later hold is left alone
    */
-  private _endFirstPaintWait(
-    part: 'todos' | 'language' | 'zone',
-    release = this._releaseFirstPaint,
-  ): void {
+  private _endFirstPaintWait(part: FirstPaintPart, release = this._releaseFirstPaint): void {
     if (!release || release !== this._releaseFirstPaint) return;
     this._firstPaintWaits.delete(part);
     if (this._firstPaintWaits.size === 0) release();
@@ -5087,7 +5122,9 @@ class CalendarCardPro extends LitElement {
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
-      return super.scheduleUpdate();
+      // Only now does a card that starts elsewhere where it is narrow know whether it shows Year.
+      this._year.syncYear();
+      return this._firstPaintHold ? this.scheduleUpdate() : super.scheduleUpdate();
     }
     // Asked again once the hold ends: a `hass` set meanwhile can name a language still to load,
     // which holds the draw for what is left of the same timeout.
@@ -5155,6 +5192,9 @@ class CalendarCardPro extends LitElement {
       // Disconnecting disposed its surfaces, and nothing else draws them afresh.
       this.requestUpdate();
     }
+
+    // Its events rest while it is off the page, and a draw asks for them.
+    if (this.hasUpdated && this._year.yearShown) this.requestUpdate();
 
     // Before the first load below, so it starts at once rather than after the hold. Asked afresh
     // here rather than when removed, so a card off the page begins no hold of its own: one put
@@ -5236,6 +5276,7 @@ class CalendarCardPro extends LitElement {
     // focus gave it is given up here (`focusCardItself`).
     Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
     this._scroll.stopAreaWatch();
+    this._year.syncYear();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener(
       'focusout',
@@ -5369,6 +5410,7 @@ class CalendarCardPro extends LitElement {
           this.requestUpdate();
         }
         this._listColumns?.refit();
+        if (this._yearDrawn) this._year.yearResized();
         this._calendarFilter.scheduleLegendFit();
         // Drawn before it had a width, as in a hidden tab, and now about to be seen.
         if (this.hasUpdated && this._cardWidthPx === null && this._drawsAtFirstWidth) {
@@ -5512,6 +5554,7 @@ class CalendarCardPro extends LitElement {
    *
    * - A grid or column card shedding day columns keeps today among the ones it draws
    *   (`visibleDayWindowStart`), so its slice moves at midnight even on fixed dates.
+   * - Year marks today, whatever days the card starts from.
    * - A window that follows today moves at midnight, and draws its new last day empty until
    *   new events arrive.
    *
@@ -5526,7 +5569,7 @@ class CalendarCardPro extends LitElement {
       this._shownColumnCount > 0 &&
       this._shownColumnCount < this.effectiveConfig.days_to_show;
 
-    return shedding || this._windowFollowsToday;
+    return shedding || this._windowFollowsToday || this._year.yearShown;
   }
 
   /**
@@ -6378,7 +6421,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * What Now & Next says above the days (backlog item 785): undefined on a card without it, and null
-   * where the days on screen don't hold today, where no days are drawn and in Month.
+   * where the days on screen don't hold today, where no days are drawn and in Month and Year.
    *
    * Listed by the Day Panel's rules with the view's own options, so it says what the card draws: its
    * titles, its duplicates and the calendars shown. The days after today are asked only for a next
@@ -6390,6 +6433,7 @@ class CalendarCardPro extends LitElement {
     const opened = this._day.dayDrawn;
     if (
       this.effectiveView === 'month' ||
+      this.effectiveView === 'year' ||
       this._showsTodos ||
       this.isInitialLoad ||
       !this.safeHass ||
@@ -6840,6 +6884,7 @@ class CalendarCardPro extends LitElement {
     ) {
       this._adoptLanguage();
     }
+    this._year.syncYear();
     // Also when a language is taken on an update of its own, once its file is in.
     if (changedProps.has('hass') || changedProps.has('config') || this._language !== drawnIn) {
       this._loadIntlLocaleData();
@@ -7087,6 +7132,7 @@ class CalendarCardPro extends LitElement {
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
     this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();
+    if (this._yearDrawn) this._year.yearDrawn();
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
@@ -7854,6 +7900,9 @@ class CalendarCardPro extends LitElement {
         this.updateEvents('cache');
       }
     }
+    // Back in view, the year is asked for again where it has grown old, as it is drawn.
+    if (document.visibilityState !== 'visible') this._year.restYear();
+    else if (this._year.yearShown) this.requestUpdate();
   };
 
   /**
@@ -8038,6 +8087,7 @@ class CalendarCardPro extends LitElement {
     // The search covers every calendar the card names, and decides itself whether this was a
     // real change to one of them (`LiveCalendars.eventChanges`).
     this._search?.calendarsChanged();
+    this._year.yearChanged();
     if (entityId !== '*' && !this._liveCalendars.has(entityId)) return;
     if (this._liveSyncTimer !== null) return;
     this._liveSyncTimer = window.setTimeout(() => {
@@ -11066,6 +11116,10 @@ class CalendarCardPro extends LitElement {
       // A to-do-only card's body is the To-dos view alone, its own loading states included, ahead
       // of the calendar's loading line and its error for a card without calendars (spec §8.5).
       content = html``;
+    } else if (this._yearDrawn && this.safeHass && this.config.entities.length) {
+      // Its events are a load of its own, which waits for none of the card's.
+      content = this._year.drawYear();
+      drawsEventTarget = true;
     } else if (this.isInitialLoad) {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
     } else if (this.safeHass && !this.config.entities.length && this._todoSetup.kind === 'none') {
@@ -11189,7 +11243,7 @@ class CalendarCardPro extends LitElement {
       this.effectiveTitle,
       content,
       handlers,
-      this.isLoading,
+      this._loadsNow,
       this.isTitlePending,
       this.effectiveView,
       this._hasTapAction,
@@ -11202,7 +11256,7 @@ class CalendarCardPro extends LitElement {
           (!!nowNext &&
             nowNextTakesPresses(nowNext, this._eventsActivatable, this._lines.namesOne)),
       ),
-      this._pages.pageLoads && !this.isInitialLoad,
+      this._pages.pageLoads && !this.isInitialLoad && !this._yearDrawn,
       this._refreshPhase,
       this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
       this._tapControl(),
@@ -11417,7 +11471,7 @@ class CalendarCardPro extends LitElement {
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(chipsShown, step),
       ...(modes && { modes }),
-      navigation: todoOnly ? undefined : this._day.dayNavigation(this._pages.dateNavigation()),
+      navigation: todoOnly ? undefined : this._navigation(),
       legend,
       viewSwitcher:
         this._switcher.fullSwitcher() ??
@@ -11449,6 +11503,14 @@ class CalendarCardPro extends LitElement {
       large: Config.resolveToolbar(this.config).size === 'large',
       ...controls,
     };
+  }
+
+  /** ‹ ⌂ ›, for the page, the day opened over it or the year. */
+  private _navigation(): Toolbar.DateNavigation | undefined {
+    const pages = this._pages.dateNavigation();
+    return pages && this._yearDrawn
+      ? this._year.yearNavigation(pages)
+      : this._day.dayNavigation(pages);
   }
 
   /**
@@ -11598,7 +11660,7 @@ class CalendarCardPro extends LitElement {
       toolbar.close !== undefined ||
       drawsEventTarget ||
       // A failed calendar's Retry.
-      (!this.isInitialLoad && this._shownFailures.length > 0) ||
+      ((!this.isInitialLoad || this._yearDrawn) && this._shownFailures.length > 0) ||
       // The events area's own tab stop, where days or lanes scroll sideways or it scrolls with
       // nothing in it to focus (backlog items 663 and 759).
       this._scroll.daysScroll ||
@@ -11625,7 +11687,7 @@ class CalendarCardPro extends LitElement {
    * @returns The notice, the line, or `nothing`
    */
   private _renderFetchErrorNotice(): TemplateResult | typeof nothing {
-    const failed = this.isInitialLoad ? [] : this._shownFailures;
+    const failed = this.isInitialLoad && !this._yearDrawn ? [] : this._shownFailures;
     // `todos.js` refused where no to-do surface is drawn to say so (`_todoSurface`): its dated
     // to-dos are missing from the days, so the to-do lists are named here.
     const todosUnsaid =
@@ -11741,6 +11803,8 @@ class CalendarCardPro extends LitElement {
       const now = new Date();
       return AddEvent.newEventDate(this._month.monthOwnDay(this._pages.pageShown, now), 1, now);
     }
+    const inYear = this._yearDrawn && this._year.yearDay;
+    if (inYear) return AddEvent.newEventDate(Dates.startOfDay(inYear), 1);
     return AddEvent.newEventDate(range.start, range.days);
   }
 
@@ -12085,6 +12149,7 @@ class CalendarCardPro extends LitElement {
     const shortDay = step ? step.month !== 'long' : this._monthFormShort();
     const day = this._day.dayHeading((chipsShown && !measured) || shortDay, step);
     if (day) return day;
+    if (this._yearDrawn) return this._year.yearHeading(shortDay || this._yearHeadingNarrow);
 
     const now = new Date();
     const language = this.effectiveLanguage;
@@ -12109,6 +12174,11 @@ class CalendarCardPro extends LitElement {
       said: this._day.dayReturned(range) ?? this._modes.sayRange(range),
       languageMark: TextDirection.languageMark(language, this.hass),
     };
+  }
+
+  /** Whether the card is narrow enough for Year to be headed by its years alone. */
+  private get _yearHeadingNarrow(): boolean {
+    return this._toolbarWidthPx !== null && this._calendarBodyWidth(this._toolbarWidthPx) < 600;
   }
 
   /**
@@ -12204,7 +12274,7 @@ class CalendarCardPro extends LitElement {
   private _headingFits(): number[] | undefined {
     const fit = this._monthFit;
     if (!fit?.fits || fit.signature !== this._monthFitSignature()) return undefined;
-    if (this._day.dayIsOpen) return fit.fits;
+    if (this._day.dayIsOpen || this._yearDrawn) return fit.fits;
     const page = this._pages.pageRange(this._pages.pageRequested, new Date());
     return HeadingFit.fitsNaming(fit.fits, fit.spares?.[Zone.month(this._headerMonth(page))] ?? 0);
   }
@@ -12427,8 +12497,10 @@ class CalendarCardPro extends LitElement {
     const zone = Zone.currentRevision();
     const page = this._pages.pageRange(requested, now);
     const opened = this._day.dayAsked;
+    const inYear = this._yearDrawn;
     const date =
       opened ??
+      (inYear ? this._year.yearDay : null) ??
       this._month.headingDayOnPage(requested, now) ??
       (view === 'month' || this._pages.carriedDay !== null ? this._pages.dateInView(now) : null) ??
       (view === 'month' ? this._month.monthOwnDay(requested, now) : this._headerMonth(page));
@@ -12464,6 +12536,10 @@ class CalendarCardPro extends LitElement {
           this._day.slideToDay(day);
           return;
         }
+        if (inYear) {
+          this._year.showYearOf(day);
+          return;
+        }
         this._pages.slidePage(() => this._pages.goToPickedDate(Paging.pageKey(day)));
         this._pages.keepHeadingDay(day);
         this.requestUpdate();
@@ -12485,6 +12561,11 @@ class CalendarCardPro extends LitElement {
   // REFRESH
   //-----------------------------------------------------------------------------
 
+  /** Whether anything on screen is still loading: the card's events, or the year's. */
+  private get _loadsNow(): boolean {
+    return this.isLoading || (this._yearDrawn && this._year.yearLoads);
+  }
+
   /**
    * The refresh button, when the configuration asks for it.
    *
@@ -12500,8 +12581,8 @@ class CalendarCardPro extends LitElement {
     return {
       label: this._haString('ui.common.refresh'),
       phase:
-        this._refreshPhase !== 'idle' ? this._refreshPhase : this.isLoading ? 'turning' : 'idle',
-      unasked: this._refreshPhase === 'idle' && this.isLoading,
+        this._refreshPhase !== 'idle' ? this._refreshPhase : this._loadsNow ? 'turning' : 'idle',
+      unasked: this._refreshPhase === 'idle' && this._loadsNow,
       onActivate: () => {
         if (this._isBeingEdited) {
           Logger.debug('Not refreshing from the toolbar while the card is being edited');
@@ -12537,6 +12618,7 @@ class CalendarCardPro extends LitElement {
     // has nothing else to load.
     this._todos?.refresh?.(this._todoHost);
     if (this._todoSetup.kind === 'todo-only') return;
+    this._year.refreshYear();
     if (this._refreshPhase !== 'idle') {
       Logger.debug('Not refreshing: the last refresh is still showing');
       return;
@@ -12616,7 +12698,9 @@ class CalendarCardPro extends LitElement {
       Logger.debug('Not retrying while the card is being edited');
       return;
     }
-    this._requestRefresh();
+    // Year asks the calendars that failed, and no other.
+    if (this._yearDrawn) this._year.retryYear();
+    else this._requestRefresh();
   }
 
   /**
@@ -13820,6 +13904,7 @@ class CalendarCardPro extends LitElement {
     return (
       this._day.dayIsOpen ||
       this._pages.pageRequested !== null ||
+      this._year.yearAway ||
       this._viewChoiceShows ||
       this._calendarFilter.legendDiffersFromStart ||
       this._calendarFilter.onlyActive !== null ||
@@ -14011,6 +14096,7 @@ class CalendarCardPro extends LitElement {
     this._month.monthFocusDay = null;
     this._pages.carriedDay = null;
     this._pages.goToPage(null);
+    this._year.resetYear();
     // Reset switches the body without the motion a press makes, so the body it draws anew fades
     // in here: another body, or the calendar on another layout or page. The calendars it shows
     // again alone do not.

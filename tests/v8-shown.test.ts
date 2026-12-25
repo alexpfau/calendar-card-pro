@@ -56,6 +56,7 @@ describe('the table of modes', () => {
       ['full_month', 'month', 'Full Month', 'The whole month', undefined],
       ['weeks', 'month', 'Weeks', 'The coming weeks', [1, 6]],
       ['day_list', 'month', 'Day List', 'A small month and its days', undefined],
+      ['planner', 'year', 'Planner', 'A row per month', undefined],
     ]);
   });
 
@@ -72,14 +73,14 @@ describe('the table of modes', () => {
       'weeks',
     ]);
     expect(offeredModes({}, 'agenda')).toEqual(['list', 'summary', 'day_cards']);
-    expect(offeredModes({ year: { mode: 'planner' } }, 'year')).toEqual([]);
+    expect(offeredModes({ year: { mode: 'dates' } }, 'year')).toEqual(['planner']);
     expect(offeredModes({ time_grid: { modes: ['day'] } }, 'time_grid')).toContain('day');
   });
 
   it('opens a layout in a mode something draws', () => {
     expect(openingMode({ agenda: { mode: 'summary' } }, 'agenda')).toBe('summary');
     expect(openingMode({ month: { mode: 'day_list' } }, 'month')).toBe('day_list');
-    expect(openingMode({}, 'year')).toBeUndefined();
+    expect(openingMode({ year: { mode: 'dates', modes: ['dates'] } }, 'year')).toBe('planner');
     expect(LAYOUT_OF.column).toEqual({ layout: 'agenda', mode: 'day_cards' });
   });
 });
@@ -177,7 +178,11 @@ describe('stored picks', () => {
         counts: { days: 31, day_cards: 32, weeks: 7, list: 2 },
         lanes: false,
       }),
-    ).toEqual({ modes: { agenda: 'day_cards' }, counts: { days: 31 }, lanes: false });
+    ).toEqual({
+      modes: { agenda: 'day_cards', year: 'planner' },
+      counts: { days: 31 },
+      lanes: false,
+    });
     for (const junk of [undefined, null, 'day', [], {}, { modes: [] }, { counts: { days: '3' } }]) {
       expect(readPicks(junk)).toBeUndefined();
     }

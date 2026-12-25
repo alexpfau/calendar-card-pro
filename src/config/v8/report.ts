@@ -83,7 +83,8 @@ function reportLayout(layout: Layout, block: Raw, where: string): void {
       isDisplayOption({ layout, mode: each }, key));
   const check = (values: Raw, path: string, readers: typeof modes) => {
     const known = readers.map((each) => viewOf({ layout, mode: each })).find((view) => view);
-    if (known) validateBlockValues(values, VIEW_BLOCKS[known]!, path);
+    const options = known && VIEW_BLOCKS[known];
+    if (options) validateBlockValues(values, options, path);
     if (shared.includes('weather')) {
       validateBlockWeather(values.weather, `${path}.weather`);
     }

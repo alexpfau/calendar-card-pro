@@ -388,7 +388,9 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
   const written = setup.rawSwitcher;
   // `view: todos` names the first layout the list writes, whether or not the card starts on To-dos.
   const onTodos = setup.kind === 'mixed' && (config.view as string) === 'todos';
-  const layout = onTodos ? setup.returnLayout : VIEWS.includes(config.view) ? config.view : 'list';
+  const layout = onTodos
+    ? setup.returnLayout
+    : (VIEWS.find((view) => view === config.view) ?? 'list');
   return {
     ...(written === undefined ? {} : { written }),
     layouts: VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
@@ -500,7 +502,7 @@ export function pressEntry(
   const list = chip.pressed
     ? state.written.filter((member) => member !== entry)
     : [...state.written, entry];
-  const first = list.find((member) => VIEWS.includes(member as Types.EffectiveView));
+  const first = list.find((member) => VIEWS.includes(member as Types.BlockView));
   // Every entry checked after the press, the starting one among them though the list leaves it
   // out (the layout the card opens in, or To-dos under `view: todos`), so it is the checkboxes
   // that say whether the press checked the last one, not the members written.
