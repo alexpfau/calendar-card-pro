@@ -143,14 +143,15 @@ export const yearStyles = css`
     font-weight: 700;
   }
 
-  /* What the year says of itself stands over its days, which stay to be read. */
+  /* What the year says of itself stands over its days, which stay to be read, and stays in sight where
+     the year opens further down. */
   .year-says {
-    position: absolute;
+    position: sticky;
     top: calc(var(--year-dates) + var(--year-weekday) + 2px);
-    inset-inline: 0;
     z-index: 2;
     display: flex;
     justify-content: center;
+    height: 0;
     pointer-events: none;
   }
 
@@ -162,6 +163,7 @@ export const yearStyles = css`
   }
 
   .year-says > span {
+    height: max-content;
     max-width: 80%;
     padding: 5px 16px;
     border-radius: 16px;

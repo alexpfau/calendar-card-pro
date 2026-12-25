@@ -77,7 +77,7 @@ interface Worked {
   readonly list: DatesList;
 }
 
-/** The row a reader is at, among those drawn, and where it stands on the screen. */
+/** The row a reader is at, among those drawn, and how far below the top of what scrolls it. */
 interface Place {
   readonly rows: ReadonlyArray<string>;
   readonly at: number;
@@ -127,6 +127,8 @@ export class YearDates {
   private _width = 0;
   /** Whether the next draw keeps the place. */
   private _keeps = false;
+  /** Whether something else was drawn since. */
+  private _back = false;
   private _scroller: Element | Window | undefined;
   private _frame = 0;
   /** Draws again while a countdown reads in hours or minutes. */
@@ -172,12 +174,12 @@ export class YearDates {
     this._open = false;
   }
 
-  /** Lets go, as the card shows something else. */
+  /** Lets go, as the card shows something else; the place is kept for the way back. */
   leave(): void {
     clearTimeout(this._tick);
     this._watch(undefined);
-    this._place = this._worked = this._reveal = undefined;
-    this.fold();
+    this._worked = undefined;
+    this._back = true;
   }
 
   //---------------------------------------------------------------------------
@@ -196,9 +198,9 @@ export class YearDates {
     const { list } = this._work(draw, language, hass);
     this._loading = draw.loading;
     if (list.months.length === 0) {
-      return draw.loading
+      return draw.says === undefined
         ? renderCardContent('loading', language, hass)
-        : html`<p class="year-dates-says" role="status">${draw.says ?? nothing}</p>`;
+        : html`<p class="year-dates-says" role="status">${draw.says}</p>`;
     }
     const reveal = this._reveal && this._rowFor(list, this._reveal);
     if (list.current && reveal?.row.over) this._open = true;
@@ -454,8 +456,12 @@ export class YearDates {
       this._bring(list, reveal, settled);
       this._put = this._position;
       if (settled) this._reveal = undefined;
+    } else if (this._back) {
+      // The other layout left the events area where it was read; a page stays where it is.
+      if (this._area && !this._place) this._area.scrollTop = 0;
+      else if (this._area) this._restore();
     } else if (this._keeps) this._restore();
-    this._keeps = false;
+    this._keeps = this._back = false;
     this._remember();
     clearTimeout(this._tick);
     if (this._countsHours) {
@@ -577,7 +583,7 @@ export class YearDates {
     const held = deepActiveElement()?.closest(ROW);
     const focused = held ? rows.indexOf(held as HTMLElement) : -1;
     if (focused > at && topOf(focused) < window.innerHeight) at = focused;
-    return { rows: rows.map((row) => row.dataset.row ?? ''), at, top: topOf(at) };
+    return { rows: rows.map((row) => row.dataset.row ?? ''), at, top: topOf(at) - this._portTop() };
   }
 
   private _remember(): void {
@@ -597,7 +603,7 @@ export class YearDates {
         .reverse()
         .find((key) => rows.has(key));
     const row = left === undefined ? undefined : rows.get(left);
-    if (row) this._scrollBy(row.getBoundingClientRect().top - place.top);
+    if (row) this._scrollBy(row.getBoundingClientRect().top - this._portTop() - place.top);
   }
 
   private _watch(scroller: Element | Window | undefined): void {

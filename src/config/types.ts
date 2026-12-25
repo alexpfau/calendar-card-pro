@@ -117,6 +117,8 @@ export interface Config {
     /** Whether whole months are loaded beside the weeks. */
     readonly wholeMonth?: boolean;
     readonly atMost?: Readonly<Partial<Record<EffectiveView, number>>>;
+    /** Whether the height is too low for Day Cards, which draw List instead (`DayCardsFit`). */
+    readonly low?: boolean;
   };
   event_type: EventType;
   language?: string;

@@ -896,6 +896,8 @@ tap_action:
   [narrow form](/features/month-view#the-narrow-month), as on a phone, the day's list shows every
   event and scrolls them, while the weeks stay put. A "+N more" with an arrow floats at its foot
   while events are still below, and a tap on it scrolls down.
+- **It is solid under any theme.** Where a theme makes its cards see-through, full size stands on
+  the theme's page color, so the dashboard behind it does not show through.
 - **Nothing chosen in it is kept.** A layout picked or a calendar hidden there lasts until it
   closes, and the card it opened from stays as it was.
 - **Its size** is the whole screen on a phone, below 600 pixels wide or 500 tall, and otherwise

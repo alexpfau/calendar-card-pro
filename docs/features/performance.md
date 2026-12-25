@@ -110,12 +110,14 @@ choices made on its toolbar:
 - **The layout and the hidden calendars a device chose,** with the
   [view switcher](/features/header-toolbar#switching-between-layouts) and the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars), in the browser's
-  storage, for that exact configuration of the card, including the layout keys a dashboard
-  stores with it. A change to the configuration, even resizing the card in a sections dashboard,
-  starts them over, and a configuration changed back to exactly what it was finds them again. Two
-  cards with identical configurations share them. A browser keeps these choices for at most 50
-  configurations, each holding a layout, hidden calendars or both, and drops the least recently
-  changed first. One that refuses storage keeps them only while the page stays open.
+  storage, for that card, also after an edit; see
+  [What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). Two cards with
+  identical configurations share them. Nothing is stored until someone chooses something. From then on
+  the browser also keeps short fingerprints of how the cards on a dashboard are set up, to know a card
+  again after an edit; no name, no action and no condition can be read from them. It keeps at most 100
+  cards and drops the ones not seen for longest first. A browser that refuses storage keeps the
+  choices only while the page stays open.
+- **What v7.3 noted for the upgrade** is read once and removed.
 
 ### How Search Loads
 

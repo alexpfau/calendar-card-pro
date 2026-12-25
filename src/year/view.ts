@@ -11,13 +11,13 @@ import { type YearHeading, yearHeading } from './heading';
 import { type PlannerHeights, plannerHeights } from './heights';
 import { type YearMonth, yearMonths } from './months';
 import { renderPlanner } from './planner';
+import { Reading } from './reading';
 import { yearStyles } from './styles';
 import { fittingForm, weekdayForms } from './weekdays';
 import { entryFiltered } from '../config/profiles';
 import type { Config, Hass } from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
 import type { DayAddButtons } from '../rendering/activation';
-import { FADE } from '../rendering/edge-fade';
 import { renderCalendarsHidden } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
@@ -36,6 +36,10 @@ export interface YearHost {
   hass(): Hass | null | undefined;
   language(): string;
   viewer(): YearViewer;
+  /** Whether the card is on a page. */
+  connected(): boolean;
+  /** Whether a heading over the year names it. */
+  headed(): boolean;
   /** Whether a press on an event does anything. */
   eventsTappable(): boolean;
   /** How a day is drawn as a button, or undefined where a press on one does nothing of its own. */
@@ -106,11 +110,7 @@ export class YearView {
   private _turned = 0;
   private _look: Look | undefined;
   private _heights: PlannerHeights | undefined;
-  /** The day whose month has still to be brought into view, as on opening and on home. */
-  private _toDay: Date | undefined;
-  /** The day last brought into view, and where that left the Planner. */
-  private _broughtTo: Date | undefined;
-  private _put = 0;
+  private readonly _reading = new Reading();
   private _styled: ShadowRoot | undefined;
   /** Whether the page went to the background since the year was last looked at. */
   private _resting = false;
@@ -169,13 +169,10 @@ export class YearView {
   private _go(turned: number, day?: Date): void {
     if (turned !== this._turned) this._dates.fold();
     this._turned = turned;
-    this._bring(day ?? this.day);
+    this._dates.show(day ?? this.day);
+    const isToday = day !== undefined && getLocalDateKey(day) === getLocalDateKey(new Date());
+    this._reading.bring(isToday ? undefined : day);
     this._host.requestUpdate();
-  }
-
-  private _bring(day: Date): void {
-    this._toDay = this._broughtTo = day;
-    this._dates.show(day);
   }
 
   /**
@@ -193,27 +190,18 @@ export class YearView {
     return this._form.narrow;
   }
 
-  /** The day read in the form drawn, or undefined where nobody has scrolled it from its start. */
-  private get _dayInView(): Date | undefined {
-    if (this._asDates) return this._dates.dayInView();
-    const area = this._area;
-    if (!area) return undefined;
-    // Where nobody has scrolled it, it is still read at the day it was brought to.
-    if (Math.abs(area.scrollTop - this._put) < 1) return this._broughtTo;
-    const top = area.scrollTop + (this._heights?.dates ?? 0) - 1;
-    const rows = [...area.querySelectorAll<HTMLElement>('.year-month')];
-    const at = rows.findIndex(({ offsetTop }) => offsetTop >= top);
-    const now = new Date();
-    if (at === this._monthOf(now)) return now;
-    const month = this._months()[at];
-    return month && firstOf(month);
-  }
-
-  /** The place of a day's month in the year shown, or -1. */
-  private _monthOf(day: Date): number {
-    return this._months().findIndex(
-      ({ year, month }) => year === Zone.year(day) && month === Zone.month(day),
-    );
+  /** Has the form drawn now go on where the other one was read. */
+  private _changeForm(asDates: boolean): void {
+    if (asDates === this._asDates) return;
+    if (this._asDates) this._reading.bring(this._dates.dayInView());
+    else if (this._asDates === false) {
+      const { day } = this._reading;
+      const isShown = this._months().some(
+        ({ year, month }) => year === Zone.year(day) && month === Zone.month(day),
+      );
+      this._dates.show(isShown ? day : this.day);
+    }
+    this._asDates = asDates;
   }
 
   /** The card's configuration with Year's own lines over it. */
@@ -271,14 +259,15 @@ export class YearView {
   /** Lets go, as the card shows something else or leaves the page. */
   leave(): void {
     this._events.leave();
+    this._reading.forget();
     this._dates.leave();
-    this._asDates = undefined;
     this._area?.style.removeProperty(PINNED_HEAD_HEIGHT_PROPERTY);
   }
 
   private _ask(months: ReadonlyArray<YearMonth>): boolean {
     const hass = this._host.hass();
-    if (!hass) return false;
+    // A card off the page is drawn once more as it goes, and asks for nothing.
+    if (!hass || !this._host.connected()) return false;
     // A draw in the background, for a state that changed, is nobody looking again.
     if (this._resting && document.visibilityState === 'hidden') return true;
     this._resting = false;
@@ -329,27 +318,26 @@ export class YearView {
     const says = (text: string) => inLanguageDirection(text, languageMark(language, hass));
     const width = this._host.widthPx();
     const asDates = this.drawsDates;
-    if (asDates !== this._asDates) {
-      // The other form goes on where this one was read.
-      this._bring(this._dayInView ?? this.day);
-      this._asDates = asDates;
-    }
+    this._changeForm(asDates);
     if (this._filtered) {
+      // What isn't drawn is neither asked for nor said to have failed.
+      this.leave();
       return renderCalendarsHidden(language, hass, () => this._host.showCalendars());
     }
 
     const months = this._months();
     const asked = this._ask(months);
     const { loading } = this;
-    const failed = this._events.failed.length > 0;
     const events = this._events.events(this._host.viewer());
     const drawn = this._events.drawn(events);
     const empty = asked && !loading && drawn.length === 0;
-    const none = empty ? says(failed ? words.noEventsLoaded : words.yearEmpty) : undefined;
     const name = this.heading.range;
+    const said = this._says(loading, empty, words, says);
     if (asDates) {
+      const failed = this.failed.length > 0;
+      const config = this._config;
       return html`<div class=${this._host.dark() ? 'year dark' : 'year'}>
-        ${this._dates.draw({ months, events: drawn, config: this._config, name, loading, failed, says: none })}
+        ${this._dates.draw({ months, events: drawn, config, name, loading, failed, says: said })}
       </div>`;
     }
     const look = this._look ?? this._guess(width);
@@ -376,6 +364,7 @@ export class YearView {
         weekdays: fittingForm(
           weekdayForms(words.daysOfWeek, language),
           day - SIDES,
+          day - 1,
           widthsIn(look.family, weekdaySize),
         ),
         firstDay: getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale),
@@ -384,9 +373,21 @@ export class YearView {
         language,
         name,
         loading,
-        says: none,
+        says: said,
       })}
     </div>`;
+  }
+
+  /** What the year says over its days: that it is empty, or which one is on its way. */
+  private _says(
+    loading: boolean,
+    empty: boolean,
+    words: ReturnType<typeof getTranslations>,
+    says: (text: string) => string,
+  ): string | undefined {
+    if (empty) return says(this.failed.length > 0 ? words.noEventsLoaded : words.yearEmpty);
+    if (!loading || this._host.headed()) return undefined;
+    return says(`${this.heading.range} · ${words.loading}`);
   }
 
   /** What a first draw goes by, before anything of it can be measured. */
@@ -453,14 +454,7 @@ export class YearView {
     }
     const { dates, scrolls } = this._heights!;
     this._pinned(area, scrolls ? dates : 0);
-    const day = this._toDay;
-    if (!day) return;
-    this._toDay = undefined;
-    const month = planner.querySelectorAll<HTMLElement>('.year-month')[this._monthOf(day)];
-    // Just far enough to have the day's month whole above the fade.
-    const under = month ? month.offsetTop + month.offsetHeight + FADE - area.clientHeight : 0;
-    area.scrollTop = Math.max(0, Math.ceil(under));
-    this._put = area.scrollTop;
+    this._reading.place(area, this._months(), dates);
   }
 
   /** Says how much of the events area what stays at its top takes. */

@@ -9,6 +9,7 @@ import type { TemplateResult } from 'lit';
 import type * as Activation from './activation';
 import * as Render from './render';
 import type * as Toolbar from './toolbar';
+import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
 import * as Paging from '../utils/paging';
@@ -31,6 +32,8 @@ export interface YearControllerHost {
   holdForYear(file: Promise<unknown>): void;
   isBeingEdited(): boolean;
   isConnected(): boolean;
+  /** Whether the card still waits for a width to say which layout it starts in. */
+  startIsOpen(): boolean;
   layoutView(): Types.EffectiveView;
   pageRequested(): string | null;
   panelsDark(): boolean;
@@ -57,7 +60,8 @@ export class YearController {
 
   /** Whether Year is what the card shows, or stands behind a day opened over it. */
   get yearShown(): boolean {
-    return this._host.layoutView() === 'year' && !this._host.showsTodos();
+    const host = this._host;
+    return host.layoutView() === 'year' && !host.showsTodos() && !host.startIsOpen();
   }
 
   /** Fetches the file where Year is on screen, and lets go of its events where it isn't any more. */
@@ -79,7 +83,7 @@ export class YearController {
     const settled = (failed: boolean) => {
       this._asked = undefined;
       this._failed = failed;
-      this._host.requestUpdate();
+      if (this._host.isConnected()) this._host.requestUpdate();
     };
     asked.then(
       (year) => {
@@ -101,6 +105,8 @@ export class YearController {
       viewer: () => ({ hidden: host.hiddenCalendars(), visibility: host.visibility() }),
       eventsTappable: () => host.eventsTappable(),
       dayButtons: () => host.dayAddButtons(),
+      connected: () => host.isConnected(),
+      headed: () => Config.resolveToolbar(host.config()).show,
       showCalendars: () => host.showEveryCalendar(),
       // Read off the card, which may be drawn before its observer has said a width.
       widthPx: () => host.calendarPx() || null,
@@ -185,6 +191,8 @@ export class YearController {
       ...nav,
       homeName: Paging.todayWord(this._host.effectiveLanguage()),
       homeConfirming: false,
+      // Before the file is here there is no year to turn.
+      inert: nav.inert || !this._view,
       onPrevious: () => this.turnYear(-1),
       onHome: () => this._slide(() => this._view?.showDay(new Date())),
       onNext: () => this.turnYear(1),

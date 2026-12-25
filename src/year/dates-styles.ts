@@ -3,6 +3,7 @@
 import { css } from 'lit';
 
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
+import { PINNED_GROUND } from '../rendering/styles/pinned';
 
 export const datesStyles = css`
   /* Every size is one at the card's own text size and grows with it: 1em here is an event's title,
@@ -71,7 +72,8 @@ export const datesStyles = css`
     }
   }
 
-  /* A month's name stays at the top of an area that scrolls while its rows pass under it. */
+  /* A month's name stays at the top of an area that scrolls while its rows pass under it, on the
+     ground of everything that stays there (styles/pinned.ts). */
   .year-dates-name {
     position: sticky;
     top: 0;
@@ -81,10 +83,12 @@ export const datesStyles = css`
     font-size: 1.15em;
     font-weight: 700;
     line-height: 1.3;
+    ${PINNED_GROUND}
   }
 
   .content-container[data-scrolled-under] .year-dates-name {
-    background: var(--calendar-card-background-color, var(--card-background-color));
+    --calendar-card-pinned-color: var(--calendar-card-ground-card);
+    --calendar-card-pinned-ground: var(--calendar-card-ground);
   }
 
   .year-dates-month + .year-dates-month {

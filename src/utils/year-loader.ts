@@ -62,6 +62,7 @@ import {
 } from '../rendering/presentation';
 import { renderRowLock } from '../rendering/private-lock';
 import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
+import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
@@ -104,6 +105,7 @@ const cardKit = () => ({
   todayWord,
   verticalScrollerOf,
   FADE,
+  PINNED_GROUND,
   PINNED_HEAD_HEIGHT_PROPERTY,
   WideEvents,
   WideForm,
