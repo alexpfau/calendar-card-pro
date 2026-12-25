@@ -828,6 +828,8 @@ export const ENTITY_VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.Effect
   // A calendar's own, with no card-level namesake: the lane its events are drawn in, which only
   // a layout drawing lanes has (`Lanes.LANE_VIEWS`).
   lane: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  // An event is a bar in these two and stands on its own days, which is what a shade replaces.
+  day_tint: new Set<Types.EffectiveView>(['month', 'year']),
 };
 
 /**
@@ -1358,6 +1360,17 @@ export function resolveTimeGridOption<K extends keyof typeof TIME_GRID_DEFAULTS>
   }
 
   return TIME_GRID_DEFAULTS[key] as TimeGridOptionValue<K>;
+}
+
+/**
+ * Whether the events area has a height of its own: `height` with a length, which its content then
+ * scrolls in. `max_height` only caps it.
+ *
+ * @param config - The configuration drawn
+ * @returns True for a length
+ */
+export function fixedHeight(config: Pick<Types.Config, 'height'>): boolean {
+  return config.height != null && config.height !== '' && config.height !== 'auto';
 }
 
 /**

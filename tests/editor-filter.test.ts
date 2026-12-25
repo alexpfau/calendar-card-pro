@@ -253,14 +253,16 @@ describe('editor filter: the per-calendar settings', () => {
     const config = buildConfig({ entities: ['calendar.birthdays'] });
     const schema = entitySchema(config);
 
-    // Whole as a list card's editor draws it, which withholds the time grid's own controls. The
+    // Whole as a list card's editor draws it, which withholds the other layouts' own controls. The
     // accent color is one control with the mode choosing its source, so one row, the mode's. Its
     // profile's own settings are not among them, as the page builds none (DESIGN A28).
     const profiles = ['show_in_legend', 'hidden_by_default', 'lane', 'visibility'];
     const hits = calendarHits(config, 'birthdays', schema);
     expect(hits).toEqual(
       essentialFirst(
-        fieldNames(schema).filter((name) => name !== 'multiday_banners' && name !== 'accent_color'),
+        fieldNames(schema).filter(
+          (name) => !['multiday_banners', 'day_tint', 'accent_color'].includes(name),
+        ),
       ),
     );
     expect(hits.filter((name) => profiles.includes(name))).toEqual([]);
@@ -513,6 +515,7 @@ describe('editor: the order of the two panels', () => {
       'label_image_size',
       'color',
       'text_scale',
+      'day_tint',
       'private',
       '# page.which_events',
       'days_of_week',

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CalendarEventData } from '../src/config/types';
 import { type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from '../src/year/place';
-import type { MonthPlan, YearRun } from '../src/year/plan';
+import type { MonthPlan, YearRun, YearTint } from '../src/year/plan';
 
 const DAY = 40;
 const SIZES: PlaceSizes = {
@@ -51,6 +51,7 @@ const plan = (
 ): MonthPlan => ({
   month: { year: 2026, month: 11, days: 31, startsOn: 2 },
   runs,
+  tints: [],
   days: Array.from({ length: 31 }, (_, at) => ({
     once: (once[at + 1] ?? []).map((each) => event(each)),
     repeats: (repeats[at + 1] ?? []).map((each) => event(each)),
@@ -202,6 +203,9 @@ describe('what repeats', () => {
     expect(icons(2, 38.6)).toEqual([2, 12, 6]);
     expect(icons(5, 38.6)).toEqual([2, 12, 6]);
     expect(icons(5, 34)).toEqual([1, 14, 14]);
+    // Clear of the weekday by what is over, never by what an icon would need.
+    const gap = (day: number) => place(plan([], {}, { 4: ['Bins'] }), 4, { day }).icons[0].gap;
+    expect([gap(40), gap(36), gap(34)]).toEqual([3, 2, 1]);
   });
 
   it('has its icon on every day of it on the marks’ line too, where a title ends before it', () => {
@@ -232,5 +236,79 @@ describe('what repeats', () => {
       })),
     }));
     expect(place({ ...month, days } as MonthPlan).names).toHaveLength(1);
+  });
+});
+
+describe('days a calendar shades', () => {
+  const tint = (summary: string, from: number, to: number, more: Partial<YearTint> = {}) => ({
+    ...run(summary, from, to),
+    stretches: [{ from, to, place: 0, count: 1 }],
+    shared: false,
+    ...more,
+  });
+  const names = (tints: YearTint[], month: MonthPlan, most = 4) =>
+    place({ ...month, tints }, most).tints.map(({ name }) =>
+      name
+        ? [
+            name.row ?? 'date',
+            Math.round(name.x),
+            Math.round(Math.min(name.width, WORDS.title(name.text))),
+          ]
+        : null,
+    );
+
+  it('take no row, and have their name in the lowest one, inside their days', () => {
+    // 14 px of face and 5 beside it, then five letters.
+    expect(names([tint('Break', 3, 10)], plan())).toEqual([[0, 84, 30]]);
+    const two = plan([run('One', 1, 12), run('Two', 1, 12)]);
+    expect(names([tint('Break', 1, 20)], two)).toEqual([[1, 487, 30]]);
+    expect(place({ ...two, tints: [tint('Break', 1, 20)] }).bars.map(({ row }) => row)).toEqual([
+      0, 1,
+    ]);
+  });
+
+  it('go up a row, then to the marks’ line, and keep clear of a title after a bar', () => {
+    const lower = plan([run('Up', 1, 2), run('Down', 1, 12)]);
+    expect(names([tint('Break', 1, 12)], lower)[0]![0]).toBe(0);
+    const full = plan([run('Over all of it', 1, 12)], { 1: ['Mia'] });
+    expect(names([tint('Break', 1, 12)], full)[0]![0]).toBe('date');
+    // The bar ends at 79, its title 5 px on after 132 px of words.
+    const titled = plan([run('A title after its bar', 1, 2)]);
+    expect(names([tint('Break', 1, 12)], titled)).toEqual([[0, 79 + 5 + 126 + 8, 30]]);
+  });
+
+  it('run on past their days where nothing is in the way, else are cut, else are counted', () => {
+    expect(names([tint('First day of school', 5, 5)], plan())).toEqual([[0, 164, 114]]);
+    // The next trip begins at 280, and nothing else is free.
+    const near = plan([run('Trip', 8, 31)], { 5: ['Mia'], 6: ['Leo'] });
+    expect(names([tint('First day of school', 5, 5)], near)).toEqual([[0, 164, 90]]);
+    const none = plan([run('Trip', 6, 31)], { 5: ['Mia'], 6: ['Leo'] });
+    expect(names([tint('First day of school', 5, 5)], none)).toEqual([null]);
+  });
+
+  it('let the shorter one choose first, and never share a place', () => {
+    const [long, short] = names([tint('Break', 1, 12), tint('Mia', 1, 2)], plan());
+    expect(short).toEqual([0, 4, 18]);
+    expect(long![1]).toBe(4 + 19 + 18 + 8);
+  });
+
+  it('show each face of an event several share, or one where its name has no more room', () => {
+    const shared = event('Boating', {
+      _mergedFrom: ['calendar.anna', 'calendar.ben'].map((entityId) => ({ entityId })),
+    });
+    const faces = (from: number, to: number, month = plan()) =>
+      place({ ...month, tints: [tint('Boating', from, to, { event: shared })] }).tints[0].name!
+        .faces;
+    expect(faces(1, 10)).toBe(2);
+    // 68 px up to the next trip: two faces and all of the name are 72, one and all of it 61.
+    expect(faces(5, 5, plan([run('Next', 7, 31)], { 6: ['Mia'] }))).toBe(1);
+  });
+
+  it('leave a day’s own title its place, and take one from what repeats', () => {
+    const month = plan([run('Trip', 1, 31)], { 1: ['Mia'] }, { 3: ['Bins'], 20: ['Bins'] });
+    const placed = place({ ...month, tints: [tint('Break', 1, 8)] });
+    expect(placed.marks[0].title?.text).toBe('Mia');
+    expect(placed.tints[0].name!.x).toBeGreaterThan(placed.marks[0].x + 16);
+    expect(placed.names.map(({ day }) => day)).toEqual([20]);
   });
 });

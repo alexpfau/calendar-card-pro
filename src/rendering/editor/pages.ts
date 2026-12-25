@@ -1054,6 +1054,8 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:label_image_size', A],
       ['calendar:color', A],
       ['calendar:text_scale', A],
+      // Whether its all-day events draw as events in Month, or shade their days.
+      ['calendar:day_tint', A],
       // Last of how its events look: whether everyone who sees them reads their titles at all.
       ['calendar:private', A],
     ],

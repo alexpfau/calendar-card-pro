@@ -63,10 +63,8 @@ through every day.
 The mode Month opens in always stays checked under Viewers Can Pick, and so does the one a
 narrow card opens in, marked **Narrow Start**.
 
-Month's pages show and edit the value its three modes share. A mode can have one of its own in YAML,
-such as `month → day_list → event_gap`. The setting then says so under it, "Day List Has Its Own:
-4px", with a **Remove** that takes that line alone. A line that does nothing in its mode, such as
-`month → day_list → min_day_width`, stands under Stored Settings only.
+Month's topics open on what its three modes share. To give one mode a value of its own, pick it in
+the bar at the top; see [One Mode at a Time](#one-mode-at-a-time).
 
 A tap on
 an event opens its details; to change that, choose another action under **Event Tap Action** on
@@ -371,6 +369,49 @@ empty_day_color: '#607d8b'
 
 **→ [Options With No Effect in Grid View](/reference/configuration#options-with-no-effect-in-grid-view)** and
 **[Options With No Effect in Column View](/reference/configuration#options-with-no-effect-in-column-view)** — the scoped options.
+
+### One Mode at a Time
+
+Month has three modes, and each can look different: a tighter Day List on the phone, say, beside a
+roomy Full Month on the wall. The bar at the top of each of Month's topics says what an edit
+changes, and stays in view as you scroll:
+
+**Editing: All of Month · Full Month · Weeks · Day List (1)**
+
+- **All of Month**, where a topic opens, changes every mode except one with a value of its own. Such
+  a value stands under its setting, as in **Day List: 10px**, and a press on it opens that mode.
+- **Full Month, Weeks or Day List** changes that mode alone, and the bar takes the primary color. The
+  number beside a mode is how many settings it has of its own on this topic.
+
+In one mode, a setting it takes from elsewhere says where from, such as **8px · From Month**. Change
+it, and it reads **Set for Day List**, with a reset that names what comes back: **Reset to 6px, as in
+Month**. **Only What's Set Here** hides everything else.
+
+The example's Day List has a gap of its own, and the other two modes share the 6px:
+
+```yaml
+month:
+  event_gap: 6px
+  day_list:
+    event_gap: 10px
+```
+
+The preview draws the mode you edit. On a narrow card, Full Month and Weeks give way to the Day List
+and use its settings, which their pages say.
+
+::: details Where Else a Mode's Own Values Show
+
+- Month's own page names the modes with values of their own under **Set for one mode**.
+- [Stored Settings](#stored-settings) lists each under Month, with **Open in Day List** and
+  **Remove**. A line that does nothing in its mode, such as `month → day_list → min_day_width`, is
+  listed there only.
+- [Search](#search) shows a mode's own value as a result of its own.
+- **Pick From Preview** opens the mode that draws the part you pick. A small month is the Day List's,
+  also where Full Month or Weeks gave way to it.
+- Only what a mode can hold is on its pages. Whole-card settings, and the ones that belong to all of
+  Month, are under **All of Month**.
+
+:::
 
 ### Card Height
 

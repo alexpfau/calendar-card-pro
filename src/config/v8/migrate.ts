@@ -446,7 +446,9 @@ function writeFor(
 function keepLaneWidth(at: Block, now: Raw): void {
   const { place } = OLD_BLOCKS.grid;
   if (nearest(now, place, 'lanes')?.value !== true) return;
-  if (nearest(now, place, 'min_lane_width') !== undefined) return;
+  // A width the card can't use is none: it reads the layout's own there.
+  const line = nearest(now, place, 'min_lane_width');
+  if (toValidNumber(line?.value, Number.MIN_VALUE) !== undefined) return;
   writeFor(at, 'grid', 'min_lane_width', V7_LAYOUT_DEFAULTS.grid.min_lane_width);
 }
 

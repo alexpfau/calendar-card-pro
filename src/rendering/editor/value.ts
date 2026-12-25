@@ -330,7 +330,9 @@ function stripLayoutWeather(
   const held = Helpers.isConfigBlock(authored) ? authored.weather : undefined;
   if (Object.keys(weather).length === 0) return undefined;
   const shared = sharedWeather(config, view);
-  if (shared !== undefined && !Helpers.isConfigBlock(held)) {
+  // An empty line of its own already keeps the shared forecast out, so none of it comes along.
+  const inherits = !Helpers.isConfigBlock(authored) || !Helpers.hasOwn(authored, 'weather');
+  if (shared !== undefined && inherits) {
     const whole = Config.mergeConfig(shared, weather);
     return deepEqual(whole, shared) ? undefined : whole;
   }
@@ -398,6 +400,21 @@ const BLOCK_STRIPPERS: Readonly<
 };
 
 /**
+ * A layout's block as it is stored after a change to it: the lines the YAML holds, and of the
+ * changed ones those its save keeps ({@link toStoredConfig}).
+ *
+ * @param config - Merged configuration, the block in it
+ * @param view - The layout
+ * @param authored - The block as the YAML holds it
+ * @returns The block to store, or `undefined` for none
+ */
+export const storedBlock = (
+  config: Readonly<Types.Config>,
+  view: Types.EffectiveView,
+  authored?: unknown,
+): Record<string, unknown> | undefined => BLOCK_STRIPPERS[view](config, authored);
+
+/**
  * Removes the config keys that v3.0.0 deleted from the runtime.
  *
  * @param draft - Config being prepared for writing, mutated in place
@@ -462,7 +479,7 @@ function retainDayLineValues(
   // What the line brought before this edit, which the editor showed: judged from the edit's own
   // values, a tint turned off would leave the gap it brought written.
   const before = authored ?? {};
-  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(before, {
+  const brought: Readonly<Record<string, unknown>> = LayoutLines.lineDefaultsOf(before, {
     ...Config.DEFAULT_CONFIG,
     ...before,
   } as Types.Config);
@@ -519,7 +536,8 @@ export function toStoredConfig(
   const blocks = ViewConfig.VIEWS.flatMap((view) => {
     const blockKey = ViewConfig.viewBlockFor(view)?.blockKey;
     if (blockKey === undefined) return [];
-    const block = BLOCK_STRIPPERS[view](config, authored?.[blockKey]);
+    const before = authored && LayoutLines.writtenBefore(asRaw(config), authored, view);
+    const block = BLOCK_STRIPPERS[view](config, before);
     delete draft[blockKey];
     return [[blockKey, block] as const];
   });

@@ -204,15 +204,18 @@ lanes: true
 - Events that overlap within one lane share its slice, arranged as
   [`overlap_layout`](/features/grid-view#overlapping-events) says. A lane never takes room from
   another.
-- All-day events stay in the [all-day band](/features/grid-view#all-day-events) every lane
-  shares, above the hours.
+- Over several days, all-day events stay in the
+  [all-day band](/features/grid-view#all-day-events) every lane shares, above the hours. On one day
+  alone, each lane has its own all-day events and to-dos under its name, and its own "+N more".
 - Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
   out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
   avatar stands alone. On a card so low that the names scroll out of view with the date, as under
   very large text, the events keep their avatars.
 - On one day alone, a lane with nothing on says **Nothing scheduled**, once its calendars and
-  to-do lists have loaded.
-- `lane_headers: never` leaves the names out, and each event shows whose it is again:
+  to-do lists have loaded, and a lane whose lists hold overdue to-dos counts them beside its name.
+  Press the count to see them.
+- `lane_headers: never` leaves the names out, each event shows whose it is again, and one day's
+  all-day events share one band:
 
 ```yaml
 view: grid
@@ -220,6 +223,17 @@ lanes: true
 time_grid:
   lane_headers: never
 ```
+
+::: details All-Day Events of Several People on One Day
+
+- An event several people share, drawn once with
+  [`filter_duplicates`](/features/filtering#filtering-duplicate-events), is one bar across their lanes where these stand side
+  by side. Where someone else's lane is between them, it is drawn once on each side.
+- An event of a calendar with `event_type: all_day`, which has no lane, crosses every lane, even where
+  someone's calendar holds it too, and stays in view while the lanes scroll.
+- `allday_band_max_rows` counts the rows of each lane.
+
+:::
 
 In the visual editor, **Lane Headers** is on Grid's **Event Appearance** page, once **Calendar Lanes**
 is on.
@@ -284,7 +298,8 @@ a lane is recognized at a glance.
 - Under a header, an event in a lane its profile holds alone leaves its avatar to the header, and
   keeps its calendar's own label, so an icon still tells Anna's work events from her own. In a
   lane several profiles share, each event keeps its avatar and label, so Ben's events there still
-  read as Ben's. So does every event in grid view with `lane_headers: never`, and in its all-day band.
+  read as Ben's. So does every event in grid view with `lane_headers: never`, and in an all-day band the
+  lanes share.
 - A profile whose calendars and lists all write `show_avatar: false` heads its lane with its first
   calendar's label instead, or its initials in a circle of its color, the same letters its chip
   shows: **SB** for Shifts & Bookings.
@@ -331,8 +346,7 @@ time_grid:
 - **One day in grid view** always shows every lane, each at least `64` wide, or the
   `min_lane_width` you set as long as they all fit.
   Lanes that don't fit wait at the side under a fade: swipe over the hours, use Shift with a mouse
-  wheel, or Tab to an event in one of them. The date, the all-day events and the hours stay where
-  they are. A swipe over the lanes stops at the last one; to change the day, swipe on its date or
+  wheel, or Tab to an event in one of them. The date and the hours stay where they are. A swipe over the lanes stops at the last one; to change the day, swipe on its date or
   press ‹ or ›, and the same lanes stay in view.
 - A `min_lane_width` at the top level sets list view's; grid view keeps its own 56px unless
   `time_grid:` sets another.
@@ -403,14 +417,16 @@ profiles:
 drawn, and stay in the sidebar and the To-dos view. A to-do's
 [avatar and label](/features/todos#showing-whose-list-it-is) follow an event's there: the avatar
 left to the header of a lane its profile holds alone, kept in a lane several share and in Grid. A
-to-do with a date alone stays in Grid's all-day band, which the lanes share.
+to-do with a date alone stays in Grid's all-day band, which the lanes share, or on one day alone in
+its lane's part of it.
 
 ## 📋 Shared Events
 
 With [`filter_duplicates`](/features/filtering#filtering-duplicate-events), an event on several
 calendars is shown once in each lane that holds it, each from its own calendar, so a dinner on
 Anna's and Ben's calendars is in both their lanes. Copies within one lane are shown once, as
-always, and so is an all-day event in a grid's all-day band.
+always, and so is an all-day event in a grid's all-day band, as one bar across the lanes that hold it
+where one day shows them.
 
 Every lane option is in the [configuration reference](/reference/configuration#core-settings),
 and a profile's `lane` with the [profile options](/reference/configuration#profiles).

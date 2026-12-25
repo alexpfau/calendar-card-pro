@@ -147,8 +147,9 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // washes became the card's own tokens (backlog item 732 too), each wash a rule paints reads one
   // of two properties, set on the card, on the Day Panel's rows and on an event, and those carry
   // the fallback in place of each rule's own. And the mode menu's Auto while it applies, whose fills
-  // are the primary color's (backlog item 763). And a failed lane's Retry with the shade of its days
-  // (backlog item 770).
+  // are the primary color's (backlog item 763). And the lines under a calendar's tinted days and its
+  // names on them (backlog item 781). And a failed lane's Retry with the shade of its days (backlog
+  // item 770).
   it('gives each a fallback', () => {
     expect(covered).toEqual([
       '.allday-badge { --badge-ink }',
@@ -188,6 +189,10 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.event-interactive { --calendar-card-wash-hover }',
       '.event-interactive { --calendar-card-wash-pressed }',
       '.event-now { --calendar-card-now-ink }',
+      '.event.month-tint-beside .own-color { --calendar-card-title-ink }',
+      '.event.month-tint-beside { --calendar-card-accent-ink }',
+      '.event.month-tint-name .own-color { --calendar-card-title-ink }',
+      '.event.month-tint-name { --calendar-card-accent-ink }',
       '.fetch-error { --calendar-card-toolbar-fill }',
       '.fetch-error { --calendar-card-toolbar-fill-hover }',
       '.fetch-error { --calendar-card-toolbar-fill-pressed }',
@@ -215,6 +220,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.month-bar-start-label.own-color { --calendar-card-title-ink }',
       '.month-container { --calendar-card-month-header-rule }',
       '.month-container { --calendar-card-month-rule }',
+      '.month-day.tint-first::after { --calendar-card-month-foot-line }',
+      '.month-day.tint-second::before { --calendar-card-month-foot-line }',
       '.now-next { --calendar-card-now-ink }',
       '.now-next { --calendar-card-toolbar-fill }',
       '.now-next { --calendar-card-toolbar-fill-hover }',

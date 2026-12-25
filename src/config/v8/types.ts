@@ -226,9 +226,7 @@ export interface IdleReturn {
 }
 
 /** One calendar under `profiles[].calendars`. */
-export type ProfileCalendar = Types.ProfileCalendarEntry & {
-  day_tint?: unknown;
-};
+export type ProfileCalendar = Types.ProfileCalendarEntry;
 
 /** What v7 has at the root and v8 does not, or has with another meaning. */
 type OldRootKeys =

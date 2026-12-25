@@ -107,11 +107,15 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   vi.stubGlobal('localStorage', memoryStorage());
+  // Whether something to focus shows is asked at every render, and happy-dom works out a computed
+  // style for each answer: most of what a year of renders costs, for nothing a key depends on.
+  vi.spyOn(Element.prototype, 'checkVisibility').mockReturnValue(true);
   asked = [];
 });
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });

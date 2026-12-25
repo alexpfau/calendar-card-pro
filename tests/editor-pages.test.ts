@@ -1,7 +1,7 @@
 /**
  * The overview and its pages as the editor draws them: the overview's blocks in order, Settings
  * For compact or full, the named radio groups, Quick Setup's banner, focus across a move, the
- * Escape guard, and a stylesheet that pins nothing in place.
+ * Escape guard, and a stylesheet that pins nothing in place but the bar of modes.
  *
  * The predicates behind these are tested without a DOM in `editor-overview.test.ts`,
  * `editor-navigation.test.ts` and `editor-escape.test.ts`; this file holds the element to them.
@@ -455,12 +455,12 @@ describe('a nested field’s own data', () => {
 });
 
 describe('the stylesheet', () => {
-  it('pins nothing in place', () => {
+  it('pins nothing in place but the bar saying which mode is edited', () => {
     const sticky = declarations(styles.cssText).filter(
       ({ property, value }) => property === 'position' && /\bsticky\b/.test(value),
     );
     expect(declarations(styles.cssText).length).toBeGreaterThan(100);
-    expect(sticky).toEqual([]);
+    expect(sticky.flatMap(({ selectors }) => selectors)).toEqual(['.mode-slot']);
   });
 
   // A folded value takes at most 45% of its row, so a setting's name keeps the rest to wrap in.

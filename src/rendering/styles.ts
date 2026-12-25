@@ -690,13 +690,13 @@ const frameStyles = css`
   }
 
   /* A grid whose lanes scroll sideways under one day (backlog item 773) turns the day from its
-     date, its all-day events and the card's heading, and leaves the lanes to the browser: the
+     date, a band its lanes share and the card's heading, and leaves the lanes to the browser: the
      events area hands its own axis back over what the card restricts, the head's rows take it
      again. */
   ha-card.swipe-head,
   ha-card.swipe-head .grid-head,
   ha-card.swipe-head .grid-head *,
-  ha-card.swipe-head .grid-allday-row * {
+  ha-card.swipe-head .grid-allday-row:not(:has(.grid-band-lanes)) * {
     touch-action: pan-y;
     touch-action: pan-y pinch-zoom;
   }

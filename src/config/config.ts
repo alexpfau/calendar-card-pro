@@ -1810,6 +1810,8 @@ export function normalizeEntities(
           year_field: item.year_field,
           year_pattern: item.year_pattern,
           split_multiday_events: item.split_multiday_events,
+          // Only `true` tints a calendar's days.
+          day_tint: item.day_tint === true ? true : undefined,
           multiday_banners: item.multiday_banners,
           event_type: item.event_type,
           days_of_week: item.days_of_week,

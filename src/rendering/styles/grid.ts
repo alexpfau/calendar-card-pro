@@ -226,12 +226,13 @@ export const gridStyles: CSSResult = css`
     z-index: 4;
   }
 
-  /* One day whose lanes scroll (backlog item 773): its date and its all-day events stay in view
-     beside the hour axis, as wide as the day's part of the card, while the lanes pass under them
-     (ScrollController._holdDayHead). */
+  /* One day whose lanes scroll (backlog item 773): its date stays in view beside the hour axis, as
+     wide as the day's part of the card, while the lanes pass under it
+     (ScrollController._holdDayHead), and so does an all-day event no single lane holds. */
   ha-card.days-scroll .grid-container.lanes-across > .grid-head > :not(.grid-day-named),
   ha-card.days-scroll .grid-container.lanes-across > .grid-head .grid-day-header,
-  ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > * {
+  ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > :not(.grid-band-lanes),
+  ha-card.days-scroll .grid-container.lanes-across .grid-band-whole {
     position: sticky;
     inset-inline-start: var(--calendar-card-grid-day-start, 0px);
     justify-self: start;
@@ -239,8 +240,10 @@ export const gridStyles: CSSResult = css`
   }
 
   ha-card.days-scroll .grid-container.lanes-across > .grid-head > .grid-day-header,
-  ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > * {
+  ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > :not(.grid-band-lanes),
+  ha-card.days-scroll .grid-container.lanes-across .grid-band-whole {
     inline-size: 100%;
+    box-sizing: border-box;
   }
 
   ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {
@@ -610,6 +613,17 @@ export const gridStyles: CSSResult = css`
     z-index: 2;
     /* Keeps the rows at their own height should anything else in its row be taller. */
     align-content: start;
+  }
+
+  /* One day's band in its lanes (backlog item 773): a column a lane, each under its lane's name and
+     as wide as the lane's events in the hours: the gaps are what keeps those off their lane's edges
+     and each other. */
+  .grid-band-lanes {
+    grid-column: 2;
+    display: grid;
+    gap: 2px calc(2 * var(--calendar-card-grid-event-gap));
+    align-content: start;
+    padding-inline: var(--calendar-card-grid-event-gap);
   }
 
   .grid-banner {

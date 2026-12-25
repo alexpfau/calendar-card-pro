@@ -60,6 +60,7 @@ export const YEAR = {
     'src/year/grid-keys.ts',
     'src/year/heading.ts',
     'src/year/heights.ts',
+    'src/year/icons.ts',
     'src/year/holds.ts',
     'src/year/looks.ts',
     'src/year/months.ts',

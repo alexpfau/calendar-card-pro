@@ -830,7 +830,8 @@ dimmed where it is the top row's only control, and appears the moment something 
 a glance at the card says whether someone left it on a choice of their own. It is drawn only on a card with something it could undo: the date
 navigation, the view switcher, the calendar filter, or an `expand` action.
 
-The card never goes back by itself. A layout and hidden calendars stay until someone presses the
+The card never goes back by itself, except where you ask for it with
+[`idle_return`](#returning-to-the-start-by-itself). A layout and hidden calendars stay until someone presses the
 button, also when [the card is edited](#what-each-device-remembers), and a page until then, an edit
 or a reload. A press forgets what the device
 remembered, its layout and its hidden calendars, on that device only, and loads nothing again
@@ -859,6 +860,81 @@ English. Nothing else in the toolbar changes.
 ::: tip Nothing Resets While You Edit
 In the card editor's preview, and on a dashboard in edit mode, the button is hidden and does
 nothing. What each device remembers is kept for when editing ends.
+:::
+
+## 🏠 Returning to the Start by Itself
+
+A wall tablet can go back to how you set it up once nobody has touched the card for a while, so
+whoever comes next finds today, in the layout you chose, with everybody shown. Name the minutes and
+the devices it is for:
+
+```yaml
+type: custom:calendar-card-pro
+title: Family
+entities:
+  - calendar.family
+toolbar:
+  show: true
+idle_return:
+  minutes: 5
+  devices: all
+```
+
+::: warning Name Your Devices
+`devices: all` includes the phones that show this card. Without `devices`, nothing goes back anywhere.
+:::
+
+| Option                  | Type                     | Default                    | Description                                                                   |
+| ----------------------- | ------------------------ | -------------------------- | ----------------------------------------------------------------------------- |
+| `idle_return → minutes` | number                   | -                          | Whole minutes without a touch, at least 1. Without it, nothing goes back      |
+| `idle_return → to`      | string or list           | `[view, today, calendars]` | What goes back: any of `view`, `today` and `calendars`                        |
+| `idle_return → devices` | `all` or conditions list | -                          | Every device, or those that meet all of the conditions. Without it, no device |
+
+- **`view`** brings back the layout, how it is drawn, the days or weeks it shows, the lanes and
+  columns, and the sidebar as they start. It closes an opened day and folds a compact card. What was
+  chosen in [full size](#opening-the-card-full-size) goes too.
+- **`today`** goes back to the days the card opens with, as the home button does, and scrolls the card
+  to its start.
+- **`calendars`** shows the calendars as you set them up, those that
+  [start hidden](#starting-a-calendar-hidden) hidden again.
+- **A reload does the same,** on these devices alone. It is how people often clear a shared screen.
+
+To name only the wall, give it a Home Assistant login of its own and write a condition. `devices` takes
+Home Assistant's conditions, as a [profile's `visibility`](/features/people#who-sees-a-profile) does,
+and a device has to meet all of them:
+
+```yaml
+idle_return:
+  minutes: 5
+  devices:
+    - condition: user
+      users:
+        - 8a1c3f2e9b0d4c6a
+    - condition: screen
+      media_query: '(min-width: 1000px)'
+```
+
+A user means every device signed in as that user, a phone too, so the second condition narrows it to
+large screens.
+
+::: details When It Waits
+
+- **While somebody is there:** a finger on the screen, the keyboard's focus, or text typed and not
+  saved, for as long as it stands there. That holds in the card and in anything it opened.
+- **While something is open:** an event's details, a day, a menu or full size. After three times the
+  minutes, and 15 at least, it is closed first, a search with its words too.
+- **While the dashboard is being edited,** and in the card editor's preview.
+- **Until Home Assistant has answered** a condition only it can judge, such as a template. An answer that
+  comes after a reload has drawn the card counts the next time.
+
+:::
+
+::: details What Stays
+
+- The sidebar's width, the order of a list and whether the + adds an event or a to-do. The
+  [reset button](#resetting-the-card) clears those as well.
+- Everything on devices you didn't name, and on other cards.
+
 :::
 
 ## 🔘 Your Own Buttons

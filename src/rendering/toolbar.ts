@@ -62,10 +62,12 @@ import { type ModeMenu, renderModeMenu } from './mode-menu';
 import { renderPictogram } from './pictogram';
 import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS } from './view-pictograms';
+import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import type { View } from '../config/v8/types';
 import { UNLOCALIZED_ADD_EVENT_NAME } from '../interaction/add-event';
 import { startSwitcherSwipe } from '../interaction/switcher-swipe';
+import { prefersReducedMotion } from '../utils/media';
 import type { MonthHeadingText } from '../utils/paging';
 import { type SwitchSide, switchSide } from '../utils/switch-motion';
 import * as TextDirection from '../utils/text-direction';
@@ -322,6 +324,8 @@ export interface MonthHeading {
   range: string;
   /** What is announced in its place, where a press said more than the dates; the dates otherwise. */
   said?: string;
+  /** Whether they changed as a reader scrolled on, which nobody announces. */
+  unsaid?: boolean;
   /**
    * The mark the dates are drawn between, in the tooltip and the hidden live region, where the
    * card's language runs against the dashboard. Both are laid out in the dashboard's direction,
@@ -1641,7 +1645,10 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
       (form) => html`<span class="toolbar-month-probe">${renderOverlaid(form)}</span>`,
     )}</span
   >`;
-  const live = html`<span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite"
+  const live = html`<span
+    id="toolbar-range-text"
+    class="toolbar-range-text"
+    aria-live=${heading.unsaid ? 'off' : 'polite'}
     >${TextDirection.inLanguageDirection(heading.said ?? heading.range, heading.languageMark ?? '')}</span
   >`;
   const drawn = renderHeadingText(heading.text);
@@ -1698,6 +1705,39 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     </span>
     ${measure}${live}
   </div>`;
+}
+
+/** The heading's slide under way in each text, which the next one ends. */
+const monthSlides = new WeakMap<HTMLElement, ReadonlyArray<Animation>>();
+
+/**
+ * Slides the month's name in, once a reader moved into another month: up from below as time goes
+ * forward, down as it goes back. The words alone, never the picker's arrow beside them, and nothing
+ * for a viewer who asked for less motion.
+ *
+ * @param root - What the heading is drawn in
+ * @param forward - Whether the month is a later one
+ */
+export function slideMonth(root: ParentNode, forward: boolean): void {
+  const text = root.querySelector<HTMLElement>('.toolbar-month-text');
+  if (!text || prefersReducedMotion() || typeof text.animate !== 'function') return;
+  for (const slide of monthSlides.get(text) ?? []) slide.cancel();
+  const slide = (part: HTMLElement, by: number, opacity: number): Animation => {
+    const motion = part.animate(
+      [
+        { transform: `translateY(${by}em)`, opacity },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: TIMING.MONTH_SLIDE, easing: 'ease-out' },
+    );
+    motion.finished?.catch(() => undefined);
+    return motion;
+  };
+  const by = forward ? 0.8 : -0.8;
+  // The mark the controls beside the month are centered by stays where it is meanwhile, or a draw
+  // during the slide would set them by it (`_syncHeadingMiddle`).
+  const cap = text.querySelector<HTMLElement>('.toolbar-month-cap');
+  monthSlides.set(text, [slide(text, by, 0), ...(cap ? [slide(cap, -by, 1)] : [])]);
 }
 
 /**

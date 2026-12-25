@@ -263,8 +263,20 @@ export function read(
   };
 }
 
-/** A card as its choices see it, and which of them it reads, as far as its configuration says. */
+const devices = new WeakMap<Raw, ReturnType<typeof deviceNow>>();
+
+/**
+ * {@link deviceNow}, worked out once for a card: the comparison asks it of the same one for every
+ * state of a device's storage, and nothing in it depends on that.
+ */
 function deviceOf(raw: Raw) {
+  let known = devices.get(raw);
+  if (known === undefined) devices.set(raw, (known = deviceNow(raw)));
+  return known;
+}
+
+/** A card as its choices see it, and which of them it reads, as far as its configuration says. */
+function deviceNow(raw: Raw) {
   const step = upgrade(raw);
   const { merged, todos } = configure(toRuntime(step.config as Raw));
   const toolbar = Config.resolveToolbar(merged);

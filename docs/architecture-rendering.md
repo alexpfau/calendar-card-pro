@@ -39,7 +39,16 @@ the warning names a fault to fix.
   hides behind "+N more", is `utils/month-layout.ts`, from the lines the card measures fit under a
   date. In a grid whose days hold three lines or fewer, `monthLastLines` ends a busy day's last line
   with its next item and "+N", one form for the whole grid; a bar that found no line there goes on as
-  pieces. Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
+  pieces. A calendar's `day_tint` takes its all-day events out of those lines (`utils/month-tints.ts`):
+  each is a wash behind its days (`renderTint`), and each day's cell draws the line at its own foot
+  (`tintFoot`), over whatever color the day has and under its focus ring. Which wash and which line a
+  range has goes by the day, not by the range (`tintStretches`, Year's too), so what several
+  leave no line on the day they meet has one again after it. Only such a card's weeks
+  are stacking contexts, with the washes at the bottom and the cells over them. A range's name is the
+  event's own bar without fill, placed last (`tintNames`) on lines that neither the week's events
+  nor its to-dos hold, which the to-do file says (`TodoLeaves.monthHolds`). A range without room for
+  its name is kept apart from what the layout hides (`MonthWeek.unnamed`), and the first "+N" of its
+  days counts it, the to-dos' own included. Below `month → min_day_width` a day, it draws the narrow form instead: each day a number
   and a capsule of one segment per event, which grows to six and then narrows them, and under the
   weeks the selected day's list. A day's list,
   there and in the panel "+N more" opens (`day-panel.ts`), is List's rows from one day model,
@@ -317,11 +326,15 @@ layout engine.
   (`eventsByLane`). With lanes on, `groupEventsByDay` merges duplicates only within a lane
   (`drawsInLane`), and the fit counts a grid day as wide as its lanes (`ViewConfig.laneFit`).
   Lanes never send Grid to the list: one day holds them all and scrolls sideways
-  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date, its all-day band and the
+  (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date and the
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out.
+  and hands each event and to-do what its lane's header shows, to leave out. `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  height that is given, for Grid and an opened day alike, though not under a hand moving an event. One day's named lanes
+  divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
+  lanes as their columns in place of the days, an event several lanes hold spans neighbors
+  (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).
   A lane whose every calendar failed says so in its header, through `LanesController.tellFailures`
   and `Render.renderLaneFailure` in List and Columns alike, and the notice at the card's foot leaves
   out what a lane told (`toldInLanes`).
@@ -448,7 +461,7 @@ state on the card and nowhere else.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
-  takes a third of the area, in rows as tall as the tallest it has held that day (`_fitBand`).
+  takes a third of the area, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
