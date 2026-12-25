@@ -1258,14 +1258,20 @@ export const monthStyles: CSSResult = css`
     border-radius: 6px;
   }
 
-  /* The rule under the day's name, across the list whatever stands beside the name, and the list's
-     own rather than its rows' box's, whose fade would take it along where the box scrolls. A
-     border, so forced colors keep it. */
+  /* The rule under the day's name, across the list whatever stands beside the name, once a row has
+     scrolled under it (edge-fade.ts); its room is there at rest, so nothing moves. The list's own
+     rather than its rows' box's, whose fade would take it along. A border, so forced colors keep
+     it, and hidden rather than transparent, which they would draw. */
   .month-day-list::before {
     content: '';
     order: 1;
     flex: none;
     border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+    visibility: hidden;
+  }
+
+  .month-day-list:has(> .month-day-list-rows[data-scrolled-under])::before {
+    visibility: visible;
   }
 
   /* An add button's ring, drawn 2px inside its box, and its hover wash keep 4px off the day's

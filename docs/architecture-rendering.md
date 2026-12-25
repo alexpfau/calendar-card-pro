@@ -208,6 +208,10 @@ place over it.
 - **Left out:** text fields of several lines, which scroll inside a tile of their own; a fade there
   would pale the line being typed and the field around it.
 
+While something of a region has scrolled past its top, the region carries `data-scrolled-under`. The
+rule under the day's name over a narrow month's list shows by it, so a list at rest has none. Give
+another line under a fixed heading the same attribute rather than a scroll listener of its own.
+
 ## 📐 Grid Geometry & Fitting
 
 Grid view splits pure geometry from browser measurement, so the arithmetic is testable without a

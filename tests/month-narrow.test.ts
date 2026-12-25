@@ -1453,13 +1453,18 @@ describe('the list fitted to its room', () => {
       'padding-block: 2px 7px',
       'border-radius: 6px',
     ]);
-    // The rule under the day's name takes the last of the header's 10px.
+    // The rule under the day's name takes the last of the header's 10px, seen only once a row has
+    // scrolled under it.
     expect(rule('.month-day-list::before')).toEqual([
       "content: ''",
       'order: 1',
       'flex: none',
       'border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25))',
+      'visibility: hidden',
     ]);
+    expect(
+      rule('.month-day-list:has(> .month-day-list-rows[data-scrolled-under])::before'),
+    ).toEqual(['visibility: visible']);
     // An add button's ring, drawn 2px inside its box, and its wash keep 4px off the day's name
     // (backlog item 532), from room of its own: the content clips a box reaching past the weeks.
     // The wash is a layer of its own, positioned and isolated behind the name, that stops 4px
