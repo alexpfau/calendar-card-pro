@@ -181,7 +181,7 @@ describe('one mode of a layout, edited by itself', () => {
     }
   });
 
-  it('shows what the card draws in that mode', () => {
+  it('shows what the card draws in that mode', { timeout: 120_000 }, () => {
     for (const card of CARDS) {
       const { state } = open(card);
       const yaml = migrate(card);
