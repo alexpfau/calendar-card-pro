@@ -1,0 +1,192 @@
+/**
+ * Where a month's events stand in the Planner (`src/year/place.ts`): rows and "+N", titles beside and
+ * inside, one mark a day, and what repeats with its name once a month. Every letter is 6 px wide here.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import type { CalendarEventData } from '../src/config/types';
+import { type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from '../src/year/place';
+import type { MonthPlan, YearRun } from '../src/year/plan';
+
+const DAY = 40;
+const SIZES: PlaceSizes = {
+  day: DAY,
+  scale: 1,
+  face: 16,
+  barFace: 14,
+  icon: 14,
+  icons: 'beside',
+};
+const WORDS = {
+  title: (text: string) => text.length * 6,
+  name: (text: string) => text.length * 6,
+  weekday: () => 20,
+  faces: (event: CalendarEventData) => event._mergedFrom?.length ?? 1,
+  more: (count: number) => `+${count} more`,
+};
+
+const event = (summary: string, more: Partial<CalendarEventData> = {}) =>
+  ({
+    summary,
+    start: {},
+    end: {},
+    _entityId: 'calendar.anna',
+    ...more,
+  }) as CalendarEventData;
+const run = (summary: string, from: number, to: number, more: Partial<YearRun> = {}): YearRun => ({
+  event: event(summary),
+  from,
+  to,
+  before: false,
+  after: false,
+  ...more,
+});
+
+/** A month of 31 days from a Tuesday. */
+const plan = (
+  runs: YearRun[] = [],
+  once: Record<number, string[]> = {},
+  repeats: Record<number, string[]> = {},
+): MonthPlan => ({
+  month: { year: 2026, month: 11, days: 31, startsOn: 2 },
+  runs,
+  days: Array.from({ length: 31 }, (_, at) => ({
+    once: (once[at + 1] ?? []).map((each) => event(each)),
+    repeats: (repeats[at + 1] ?? []).map((each) => event(each)),
+  })),
+});
+const place = (month: MonthPlan, most = 4, sizes: Partial<PlaceSizes> = {}): PlacedMonth =>
+  placeMonth(month, most, { ...SIZES, ...sizes }, WORDS);
+
+describe('trips', () => {
+  it('stand in the first row with room, as many rows as share a day', () => {
+    const runs = [run('One', 1, 10), run('Two', 3, 5), run('Three', 6, 8), run('Four', 11, 12)];
+    expect(rowsOf(runs)).toBe(2);
+    expect(rowsOf([])).toBe(1);
+    expect(place(plan(runs)).bars.map(({ run: { event: at }, row }) => [at.summary, row])).toEqual([
+      ['One', 0],
+      ['Four', 0],
+      ['Two', 1],
+      ['Three', 1],
+    ]);
+  });
+
+  it('cover their days, up to the edge where they go on', () => {
+    const [bar] = place(plan([run('Winter break', 23, 31, { after: true })])).bars;
+    expect([bar.x, bar.width, bar.arrows]).toEqual([22 * DAY + 1, 9 * DAY - 1, true]);
+  });
+
+  it('have their title inside, else after their end, else cut to at least three letters', () => {
+    const titled = (runs: YearRun[]) =>
+      place(plan(runs)).bars.map(({ inside, after }) =>
+        inside
+          ? ['inside', Math.round(inside.width)]
+          : after
+            ? ['after', Math.round(after.width)]
+            : [],
+      );
+    // Two days hold a face and 43 px of words.
+    expect(titled([run('Skiing', 4, 5)])).toEqual([['inside', 51]]);
+    expect(titled([run('Weekend at the lake', 4, 5)])[0][0]).toBe('after');
+    // Too little after it for a title that can be read.
+    const close = titled([run('Weekend at the lake', 4, 5), run('Trip', 7, 9)]);
+    expect(close[0]).toEqual(['inside', 51]);
+    // Nothing follows a trip that goes on.
+    expect(titled([run('Weekend at the lake', 30, 31, { after: true })])[0][0]).toBe('inside');
+    expect(titled([run('Weekend at the lake', 31, 31, { after: true })])).toEqual([[]]);
+  });
+
+  it('that find no row are counted over their days, never one alone', () => {
+    const runs = [run('A', 1, 10), run('B', 1, 9), run('C', 2, 4), run('D', 3, 6), run('E', 8, 9)];
+    const { bars, pills } = place(plan(runs), 3);
+    expect(bars.map(({ run: { event: at }, row }) => `${at.summary}${row}`)).toEqual([
+      'A0',
+      'B1',
+      'E2',
+    ]);
+    expect(pills.map(({ from, to, events }) => [from, to, events.length])).toEqual([[2, 6, 2]]);
+    expect([place(plan(runs), 0).pills, rowsOf(runs)]).toEqual([[], 4]);
+    // One row alone would leave no place to say so.
+    expect(place(plan(runs), 1).pills[0].events).toHaveLength(4);
+  });
+
+  it('are counted with words and dots only where those fit', () => {
+    const pill = (to: number, day: number) =>
+      place(plan([run('A', 1, 9), run('B', 1, to), run('C', 1, to)]), 2, { day }).pills[0];
+    // "A" keeps the first row; "+2 more" is 42 px.
+    expect(pill(9, 40)).toMatchObject({ words: true, dots: true });
+    expect(pill(2, 30)).toMatchObject({ words: true, dots: false });
+    expect(pill(1, 17)).toMatchObject({ words: false, width: 24, x: 0 });
+  });
+});
+
+describe('what happens once', () => {
+  it('is one mark on its day, with its title up to the next one', () => {
+    const { marks } = place(plan([], { 3: ['Mia', 'Ben'], 5: ['In-service day'], 30: ['Leo'] }));
+    expect(marks.map(({ day, event: at, title }) => [day, at.summary, title?.text])).toEqual([
+      [3, 'Mia', 'Mia'],
+      [5, 'In-service day', 'In-service day'],
+      [30, 'Leo', 'Leo'],
+    ]);
+    expect(marks[0].x).toBe(2.5 * DAY - 8);
+    // From the title's start to 5 px before the next mark.
+    expect(marks[0].title!.width).toBe(2 * DAY - 16 - 2 * 5);
+  });
+
+  it('leaves a title out that has no room, but never a short one that has', () => {
+    const titles = (once: Record<number, string[]>) =>
+      place(plan([], once), 4, { day: 24 }).marks.map(({ title }) => title?.text);
+    expect(titles({ 1: ['Grandfather'], 2: ['Leo'] })).toEqual([undefined, 'Leo']);
+    expect(titles({ 1: ['Leo'], 3: ['Mia'] })).toEqual(['Leo', 'Mia']);
+    expect(titles({ 1: ['Grandfather'], 3: ['Mia'] })).toEqual([undefined, 'Mia']);
+  });
+
+  it('draws several faces only where they stay clear of the next day', () => {
+    const both = event('Party', { _mergedFrom: [{}, {}] as never });
+    const month = plan([], { 2: ['x'], 3: ['y'] });
+    const days = month.days.map((each, at) => (at === 0 ? { ...each, once: [both] } : each));
+    const facesAt = (day: number) => place({ ...month, days }, 4, { day }).marks[0].faces;
+    expect([facesAt(40), facesAt(24)]).toEqual([2, 1]);
+  });
+});
+
+describe('what repeats', () => {
+  const EVERY = { 3: ['Bins'], 10: ['Bins'], 17: ['Bins'], 24: ['Bins'] };
+
+  it('has an icon on every day and its name once, on the first with room', () => {
+    const { icons, names } = place(plan([], { 3: ['Mia'] }, EVERY));
+    expect(icons.map(({ day }) => day)).toEqual([3, 10, 17, 24]);
+    expect(names.map(({ day, text }) => [day, text])).toEqual([[10, 'Bins']]);
+    expect(place(plan([], { 3: ['Mia'], 9: ['Leo'] }, EVERY)).names[0].day).toBe(17);
+  });
+
+  it('is told apart by its calendar and its title', () => {
+    const { names } = place(plan([], {}, { 3: ['Bins'], 10: ['Paper', 'Bins'] }));
+    expect(names.map(({ day, text }) => [day, text])).toEqual([
+      [3, 'Bins'],
+      [10, 'Paper'],
+    ]);
+  });
+
+  it('puts as many icons in a day as it has room for beside the weekday, one at least', () => {
+    const icons = (count: number, day: number) => {
+      const each = Array.from({ length: count }, (_, at) => `R${at}`);
+      const [placed] = place(plan([], {}, { 4: each }), 4, { day }).icons;
+      return [placed.events.length, Math.round(placed.size), Math.round(placed.step)];
+    };
+    expect(icons(1, 36)).toEqual([1, 14, 14]);
+    expect(icons(2, 60)).toEqual([2, 14, 14]);
+    expect(icons(2, 44)).toEqual([2, 14, 8]);
+    expect(icons(2, 38.6)).toEqual([2, 12, 6]);
+    expect(icons(5, 38.6)).toEqual([2, 12, 6]);
+    expect(icons(5, 34)).toEqual([1, 14, 14]);
+  });
+
+  it('stands on the marks’ line where there is no other, on days without a mark', () => {
+    const { icons, names } = place(plan([], { 3: ['Mia'] }, EVERY), 4, { day: 20, icons: 'line' });
+    expect(icons.map(({ day }) => day)).toEqual([10, 17, 24]);
+    // Its name stands after the icon, not on it.
+    expect(names[0].x).toBeGreaterThan(icons[0].x! + 14);
+  });
+});

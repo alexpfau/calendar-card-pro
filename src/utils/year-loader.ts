@@ -4,19 +4,25 @@
  */
 
 import { css, html, nothing } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { calendarName } from './calendar-names';
 import { fullDaySpan, getLocalDateKey, reachesFullDay } from './dates';
+import { entityColors } from './entity-colors';
 import {
   calendarEntityIds,
   entryOf,
   getCacheDuration,
+  getEntityAccentColorWithOpacity,
   groupEventsByDay,
   processEvents,
+  resolveEntityLabel,
 } from './events';
 import { withoutPadding } from './events-room';
 import { resolveBannerRuns } from './grid';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
+import { isGlyphLabel, resolveLabelType } from './helpers';
 import { KitFile } from './kit-file';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
@@ -28,6 +34,7 @@ import { WideForm } from './wide-line';
 import * as Zone from './zone';
 import { entryFiltered } from '../config/profiles';
 import { WideEvents } from '../interaction/wide-events';
+import { drawAvatar, profileAvatar, profileById, resolveAvatar } from '../rendering/avatar';
 import { FADE } from '../rendering/edge-fade';
 import { monthDayTitle } from '../rendering/month';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
@@ -44,6 +51,7 @@ import type * as YearFile from '../year/index';
  */
 const cardKit = () => ({
   css,
+  guard,
   html,
   nothing,
   styleMap,
@@ -52,14 +60,18 @@ const cardKit = () => ({
   WideEvents,
   WideForm,
   calendarEntityIds,
+  calendarName,
   compareBars,
   configEntryHidden,
   daysInMonth,
+  drawAvatar,
+  entityColors,
   entryFiltered,
   entryHidden,
   entryOf,
   fullDaySpan,
   getCacheDuration,
+  getEntityAccentColorWithOpacity,
   getFirstDayOfWeek,
   getLocalDateKey,
   getTranslations,
@@ -67,6 +79,7 @@ const cardKit = () => ({
   groupEventsByDay,
   inLanguageDirection,
   intlLocales,
+  isGlyphLabel,
   languageMark,
   monthChoiceLabel,
   monthDayTitle,
@@ -74,9 +87,14 @@ const cardKit = () => ({
   monthHeadingParts,
   monthHeadingYear,
   processEvents,
+  profileAvatar,
+  profileById,
   reachesFullDay,
   renderCalendarsHidden,
+  resolveAvatar,
   resolveBannerRuns,
+  resolveEntityLabel,
+  resolveLabelType,
   todayTileFill,
   todayTileInk,
   withoutPadding,

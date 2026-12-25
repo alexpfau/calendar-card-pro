@@ -1,0 +1,81 @@
+/**
+ * How each calendar's events look in Year: their color, whose they are and the icon of what
+ * repeats. Read once per calendar entry and draw, since a year holds hundreds of events of a few
+ * entries, and told apart by value, so a year is drawn again only where one of them changed.
+ */
+
+import { yearFaces } from './faces';
+import type { CalendarEventData, Config, EntityConfig, Hass } from '../config/types';
+import { resolveAvatar } from '../rendering/avatar';
+import type { AvatarData } from '../todos/avatar';
+import { entityColors } from '../utils/entity-colors';
+import { getEntityAccentColorWithOpacity, resolveEntityLabel } from '../utils/events';
+import { isGlyphLabel, resolveLabelType } from '../utils/helpers';
+
+/** How an event looks. */
+export interface EventLook {
+  readonly color: string;
+  /** Whose it is, one at least. */
+  readonly faces: ReadonlyArray<AvatarData>;
+  /** What stands for it where it repeats: its calendar's own icon, else its first face. */
+  readonly icon: AvatarData;
+}
+
+/** The looks of one draw. */
+export class YearLooks {
+  constructor(
+    private readonly _config: Config,
+    private readonly _language: string,
+    private readonly _hass: Hass | null | undefined,
+  ) {}
+
+  private readonly _known = new Map<EntityConfig | string, EventLook>();
+
+  /**
+   * An event's look.
+   *
+   * @param event - The event
+   * @returns Its color, faces and icon
+   */
+  of(event: CalendarEventData): EventLook {
+    // An event of several calendars is several people's, told apart by who they are.
+    const key =
+      (event._mergedFrom?.length ?? 0) > 1
+        ? (event._mergedFrom ?? [])
+            .map(({ config, entityId }) => `${this._config.entities.indexOf(config!)} ${entityId}`)
+            .join()
+        : (event._matchedConfig ?? event._entityId ?? '');
+    const known = this._known.get(key);
+    if (known) return known;
+    const look = this._read(event);
+    this._known.set(key, look);
+    return look;
+  }
+
+  /** Everything read so far, as text two draws can be compared by. */
+  get said(): string {
+    return JSON.stringify([...this._known.values()]);
+  }
+
+  private _read(event: CalendarEventData): EventLook {
+    const config = this._config;
+    const hass = this._hass;
+    const id = event._entityId;
+    const color = getEntityAccentColorWithOpacity(
+      id,
+      config,
+      undefined,
+      event,
+      entityColors(),
+      hass,
+    );
+    const faces = yearFaces(event, color, config, this._language, hass);
+    const label = resolveEntityLabel(id, config, event, hass);
+    const type = label && resolveLabelType(label, event._matchedConfig?.label_type);
+    const isPicture = type === 'icon' || type === 'image' || (type && isGlyphLabel(label!));
+    const own = isPicture
+      ? resolveAvatar({ name: faces[0].name, avatar: label, color }, hass, this._language)
+      : undefined;
+    return { color, faces, icon: own ?? faces[0] };
+  }
+}

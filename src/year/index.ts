@@ -16,5 +16,4 @@
  */
 export const STAMP = 'YEAR_STAMP';
 
-export { planYear } from './plan';
 export { YearView } from './view';
