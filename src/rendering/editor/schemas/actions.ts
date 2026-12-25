@@ -156,7 +156,7 @@ function fullSizeToolbarControls(
 ): HaFormSchema[] {
   return [
     ...(lists ? [bool('todos')] : []),
-    ...(calendars ? [select(language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend')] : []),
+    select(language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend'),
     bool('add_event'),
     ...(calendars ? [bool('view_switcher'), bool('mode_button')] : []),
     bool('reset'),

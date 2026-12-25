@@ -124,6 +124,24 @@ Where a heading shortens its month, on a narrow card or in the
 days carry: "Dez 2026" in German rather than "Dez. 2026", and in Portuguese rather than "Dez. de 2026".
 There is nothing to set.
 
+### The Calendar Filter Needs Something to Choose
+
+The [calendar filter](/features/header-toolbar#showing-hiding-calendars) is on by default with the
+toolbar. It now shows only where a card has two or more calendars or to-do lists to hide:
+
+- **A card with one calendar loses the filter's button**, and its chip under `legend: chips`. If a
+  device hides that calendar, or the card starts it hidden, the button stays there.
+- **A card with one profile draws the button under `legend: chips` too**, in place of its one chip.
+  The menu lists that profile's calendars and lists directly.
+- **A card of to-do lists alone gains the button** from two lists on, where it had none before when
+  each profile held a single list. `legend: false` takes it away:
+
+```yaml
+toolbar:
+  show: true
+  legend: false
+```
+
 ### Four Rare Lines Mean Something Else
 
 Beyond the changes above, v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual

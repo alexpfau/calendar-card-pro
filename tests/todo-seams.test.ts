@@ -927,7 +927,7 @@ describe('◧ and the sidebar', () => {
     expect($(card, '.todos-button')).not.toBeNull();
     card.setConfig({
       type: 'custom:calendar-card-pro',
-      entities: [ANNA],
+      entities: [ANNA, 'calendar.ben'],
       view: 'list',
       toolbar: { show: true, legend: 'menu' },
     });

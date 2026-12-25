@@ -1940,7 +1940,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.add_event.todos': 'Add Button',
   'toolbar.legend': 'Calendar Filter',
   'toolbar.legend.helper':
-    'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
+    'Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on.',
   // A second line under Calendar Filter's forms on a card with to-do lists.
   'toolbar.legend.helper_todos':
     'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',

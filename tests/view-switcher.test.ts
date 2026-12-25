@@ -71,7 +71,7 @@ const SWITCHER_AND_ADD: Types.ToolbarConfig = { ...SWITCHER_ONLY, add_event: tru
  * shedding down to two, has a case of its own below.
  */
 const BASE: Partial<Types.Config> = {
-  entities: ['calendar.anna'],
+  entities: ['calendar.anna', 'calendar.ben'],
   days_to_show: 7,
   column: { min_days_to_show: 7 },
   toolbar: SWITCHER_ONLY,
@@ -1465,7 +1465,12 @@ describe('words or pictograms', () => {
     for (const button of commands) {
       expect(button.querySelector('.toolbar-button-label')).toBeNull();
       expect(button.querySelector('svg.toolbar-button-icon')).not.toBeNull();
-      expect(button.getAttribute('aria-label')).toBe(button.getAttribute('title'));
+      // The filter's button also says how many it lists.
+      expect(button.getAttribute('aria-label')).toBe(
+        button.classList.contains('legend-button')
+          ? 'Calendar filter, 2 calendars'
+          : button.getAttribute('title'),
+      );
     }
     // The views beside them are words at this width.
     expect(actionRowWords(card).words).toBe(3);
@@ -1484,7 +1489,12 @@ describe('words or pictograms', () => {
     ['add', 'ui.components.calendar.event.add', '.add-event-button', 'Add event'],
     ['reset', 'ui.common.reset', '.reset-button', 'Reset'],
     ['refresh', 'ui.common.refresh', '.refresh-button', 'Refresh'],
-    ['the folded filter', 'ui.components.calendar.my_calendars', '.legend-button', 'Calendars'],
+    [
+      'the folded filter',
+      'ui.components.calendar.my_calendars',
+      '.legend-button',
+      'Calendar filter, 2 calendars',
+    ],
   ])(
     'names the views in words while %s has no words of its own, which it is named in English',
     async (_name, missing, selector, english) => {
