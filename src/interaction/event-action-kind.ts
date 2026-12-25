@@ -10,7 +10,9 @@
 import {
   BACK_ACTION,
   CARD_ACTION_VALUES,
+  DAY_PANEL_ACTION,
   EVENT_DETAILS_ACTION,
+  OPEN_DAY_ACTION,
   OVERLAY_ACTION,
 } from '../config/constants';
 import * as Types from '../config/types';
@@ -25,8 +27,8 @@ export type EventActionKind = 'details' | 'forward' | 'none';
  * What an event action amounts to.
  *
  * `details` opens the dialog. `none`, a missing or bare action, and the card's own actions
- * (`expand`, `refresh`, `add-event`, `reset`, `back`) are nothing on an event: none of them is
- * about the event, and a press on an event reaches the card's own anyway when the event has no
+ * (`expand`, `refresh`, `add-event`, `reset`, `back`) are nothing on an event, as a day's
+ * `open-day` and `day-panel` are: none of them is about the event, and a press on an event reaches the card's own anyway when the event has no
  * action of its own. Every other action is Home Assistant's, including ones it adds after this
  * was written.
  *
@@ -38,6 +40,8 @@ export function eventActionKind(action: Types.ActionConfig | null | undefined): 
   if (typeof name !== 'string' || name === '' || name === 'none') return 'none';
   if (name === EVENT_DETAILS_ACTION) return 'details';
   if ((CARD_ACTION_VALUES as ReadonlyArray<string>).includes(name)) return 'none';
+  // A day's alone (`day-actions.ts`), which Home Assistant would refuse with an error.
+  if (name === OPEN_DAY_ACTION || name === DAY_PANEL_ACTION) return 'none';
   return 'forward';
 }
 

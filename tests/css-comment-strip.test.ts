@@ -279,7 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(343_000);
+    expect(saved).toBeLessThan(345_000);
+    // The notes on what a day that opens shows of it, its way back and Grid's "+N" among the hours
+    // (backlog item 772) moved it from 343,000 to 345,000.
     // The note on what follows an all-day badge wrapping before the badge is cut (backlog item 771)
     // moves it to 343,000: the reading went to 342,055, taken with stripComments after the last
     // comment was written.

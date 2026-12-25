@@ -16,6 +16,7 @@
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
   "openFullSize": "Åbn i fuld størrelse",
+  "openDay": "Åbn dagen",
   "moreEvents": "+{count} mere",
   "eventCount": "{count} begivenheder",
   "eventCountOne": "{count} begivenhed",
