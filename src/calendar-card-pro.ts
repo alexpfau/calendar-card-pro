@@ -180,7 +180,7 @@ const TODO_NOTES_FEATURE = 64;
 
 /**
  * What the heading row's spacing gives up beside the mode button's pictogram: the row's gap, half
- * the one before the arrows, and 4px on either side of the month's caret (`styles/mode-menu.ts`).
+ * the one before the arrows, and 8px of the blank around the month's caret (`styles/mode-menu.ts`).
  */
 const HEADING_TIGHT = 20;
 
@@ -4996,7 +4996,7 @@ class CalendarCardPro extends LitElement {
     ].filter((threshold): threshold is number => typeof threshold === 'number');
     // The month is drawn in the heading row, the calendar column's beside a docked sidebar.
     const heading = this._monthFit
-      ? [this._monthFit.fullFromPx, ...(this._monthFit.fits ?? [])]
+      ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
       : [];
     const band = (width: number | null): string =>
       width === null
@@ -11438,7 +11438,9 @@ class CalendarCardPro extends LitElement {
     const now = new Date();
     const language = this.effectiveLanguage;
     const page = this._pages.pageRange(this._pages.pageRequested, now);
-    const form = chipsShown ? 'long' : (step?.month ?? (this._monthFormShort() ? 'short' : 'long'));
+    // Without a mode button the date is weighed alone, once it is short.
+    const shared = step ?? (this._monthFormShort() ? this._headingStep() : undefined);
+    const form = chipsShown ? 'long' : (shared?.month ?? 'long');
     const range = Paging.rangeLabel(page, language, now);
 
     return {
@@ -11447,9 +11449,9 @@ class CalendarCardPro extends LitElement {
       reserve: Paging.monthHeadings(language, form),
       full: Paging.monthHeadings(language, 'long'),
       short: form !== 'long',
-      ...(step && {
-        wraps: !chipsShown && step.wraps,
-        tight: !chipsShown && step.mode === 'icon',
+      ...(shared && {
+        wraps: !chipsShown && shared.wraps,
+        tight: !chipsShown && step?.mode === 'icon' && !step.wraps,
         shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
       }),
       range,
@@ -11498,7 +11500,9 @@ class CalendarCardPro extends LitElement {
       this.effectiveLanguage,
       // The heading row's inline padding follows the view, and an opened day names itself.
       // Beside chips, which leave its name less room, it is measured anew.
-      this._day.dayIsOpen ? `day ${this._chipsBeside}` : this.effectiveView,
+      this._day.dayAsked
+        ? `day ${this._chipsBeside} ${Zone.year(this._day.dayAsked)}`
+        : this.effectiveView,
       String(this._toolbarFontGeneration),
       this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
@@ -11534,26 +11538,28 @@ class CalendarCardPro extends LitElement {
   private _dayModeLeftOut = false;
 
   /**
+   * The widths the heading row gives way at, for the month it names now (`HeadingFit.fitsNaming`), or
+   * undefined until they are measured. What is drawn and what a resize looks out for read the same.
+   */
+  private _headingFits(): number[] | undefined {
+    const fit = this._monthFit;
+    if (!fit?.fits || fit.signature !== this._monthFitSignature()) return undefined;
+    if (this._day.dayIsOpen) return fit.fits;
+    const page = this._pages.pageRange(this._pages.pageRequested, new Date());
+    return HeadingFit.fitsNaming(fit.fits, fit.spares?.[Zone.month(this._headerMonth(page))] ?? 0);
+  }
+
+  /**
    * How the heading row shares its width between the date and the mode button now
-   * (`HeadingFit.headingStep`): in full until a measurement says what fits.
+   * (`HeadingFit.headingStep`): in full until a measurement says what fits. Without a button the
+   * shorter dates are measured once the full one does not fit, so until then it is the short one.
    */
   private _headingStep(): HeadingFit.HeadingStep & { wraps: boolean } {
-    const fit = this._monthFit;
-    if (
-      !fit?.fits ||
-      this._toolbarWidthPx === null ||
-      fit.signature !== this._monthFitSignature()
-    ) {
-      return { ...HeadingFit.HEADING_STEPS[0], wraps: false };
+    const fits = this._headingFits();
+    if (!fits || this._toolbarWidthPx === null) {
+      return { ...HeadingFit.HEADING_STEPS[this._monthFormShort() ? 1 : 0], wraps: false };
     }
-    const spare = this._day.dayIsOpen
-      ? 0
-      : fit.spares?.[
-          Zone.month(
-            this._headerMonth(this._pages.pageRange(this._pages.pageRequested, new Date())),
-          )
-        ];
-    return HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fit.fits, spare);
+    return HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fits);
   }
 
   /**
@@ -11632,18 +11638,18 @@ class CalendarCardPro extends LitElement {
     const widths = (selector: string): number[] =>
       [...row.querySelectorAll<HTMLElement>(selector)].map((el) => widthOf(el));
     const [long, short, bare] = widths('.toolbar-month-probe');
-    const [word, brief, icon] = widths('.mode-measure > .mode-button');
-    const between = navigation ? 8 : 0;
-    const fits =
-      icon === undefined
-        ? this._dayModeLeftOut
-          ? this._monthFit?.fits
-          : undefined
+    // Without one the date alone gives way.
+    const [word = 0, brief = 0, icon = 0] = widths('.mode-measure > .mode-button');
+    const between = navigation && icon > 0 ? 8 : 0;
+    const fits = this._dayModeLeftOut
+      ? this._monthFit?.fits
+      : short === undefined
+        ? undefined
         : HeadingFit.headingFits({
             months: { long, short, bare },
             modes: { full: word, brief, icon },
             rest: headingWidth - room + navigationRoom + between - 0.5,
-            tight: navigation ? HEADING_TIGHT : 0,
+            tight: navigation && icon > 0 ? HEADING_TIGHT : 0,
           });
     // How much narrower than the widest each month is, short, so its year goes only where it must.
     const shorts = [...(row.querySelectorAll('.toolbar-month-probe')[1]?.children ?? [])].map(

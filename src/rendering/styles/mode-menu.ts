@@ -51,28 +51,41 @@ export const modeMenuStyles = css`
     padding-inline: 10px 4px;
   }
 
-  /* Beside the pictogram the row closes up, to keep the date its year: the caret stands nearer the
-     words and the button's edge, and the group at the row's end takes the row's gap, since the caret
-     has room of its own around it. HEADING_TIGHT in calendar-card-pro.ts counts what this gives. */
-  .toolbar-heading.tight:not(.wraps) > .toolbar-heading-end {
+  /* Beside the pictogram the row closes up, to keep the date its year. The group at the row's end
+     takes the row's gap, and the date's button, which reaches as far as it does elsewhere while there
+     is room, gives up the blank ends around its caret where there is not: the last 4px first, then
+     5px of the caret's own box, whose picture stays as large and in its middle. HEADING_TIGHT in
+     calendar-card-pro.ts counts a pixel less than that gives, so rounding never cuts the year. */
+  .toolbar-heading.tight > .toolbar-heading-end {
     margin-inline-start: -8px;
-  }
-
-  .tight .mode-menu-slot + .date-navigation {
-    margin-inline-start: 4px;
   }
 
   .tight .toolbar-month-button {
     padding-inline-end: 0;
   }
 
-  /* A pixel more than is counted, so half a pixel of rounding never cuts the year short. */
-  .tight .toolbar-month-icon {
-    margin-inline: -4px -1px;
+  .tight .toolbar-month-label::after {
+    content: '';
+    flex: 0 9999 auto;
+    width: 4px;
   }
 
-  .tight .toolbar-month.with-picker .toolbar-month-reserve {
-    padding-inline-end: 20px;
+  .tight .toolbar-month-icon {
+    flex: 0 9999 auto;
+    min-width: 19px;
+  }
+
+  .tight .mode-menu-slot + .date-navigation {
+    margin-inline-start: 4px;
+  }
+
+  /* Closer together, no control answers a press meant for its neighbor. */
+  .tight .mode-control::before {
+    inset-inline: 0 -2px;
+  }
+
+  .tight .mode-menu-slot + .date-navigation > .date-navigation-segment:first-child::before {
+    inset-inline-start: -2px;
   }
 
   /* The button in each of its forms, out of the flow, for the card to measure whichever is drawn

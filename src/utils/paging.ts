@@ -684,17 +684,19 @@ const dayHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();
  * @param language - Card language
  * @param form - Their weekdays and months in full or short
  * @param now - The current moment
+ * @param day - The day drawn: one of another year is written with it, and so are these
  * @returns The headings, in that form
  */
 export function dayHeadings(
   language: string,
   form: MonthForm,
   now: Date,
+  day = now,
 ): ReadonlyArray<MonthHeadingText> {
-  const key = `${language}|${form}|${Zone.year(now)}|${form === 'short' ? shortMonths(language).join() : ''}`;
+  const year = Zone.year(now) + (Zone.year(day) === Zone.year(now) ? 0 : 1);
+  const key = `${language}|${form}|${Zone.year(now)}|${year}|${form === 'short' ? shortMonths(language).join() : ''}`;
   let headings = dayHeadingSets.get(key);
   if (!headings) {
-    const year = Zone.year(now);
     const heading = (date: Date) => dayHeadingParts(date, language, form, now);
     const longest = (dates: Date[]) =>
       dates.reduce((best, date) =>

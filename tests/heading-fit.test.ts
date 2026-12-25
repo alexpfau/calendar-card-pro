@@ -1,7 +1,7 @@
 /** How the heading row shares its width between the date and the mode button (`utils/heading-fit.ts`). */
 import { describe, expect, it } from 'vitest';
 
-import { HEADING_STEPS, headingFits, headingStep } from '../src/utils/heading-fit';
+import { HEADING_STEPS, fitsNaming, headingFits, headingStep } from '../src/utils/heading-fit';
 import { monthHeadingText, monthHeadings } from '../src/utils/paging';
 
 describe('the heading row', () => {
@@ -35,7 +35,7 @@ describe('the heading row', () => {
 
   it('leaves the year out only from a month too wide for it, and gives no other step a narrower one', () => {
     const at = (width: number, spare: number) => {
-      const { month, mode } = headingStep(width, fits, spare);
+      const { month, mode } = headingStep(width, fitsNaming(fits, spare));
       return `${month} ${mode}`;
     };
     // The year's widest month needs 215; one 10px narrower keeps its year down to 205.
