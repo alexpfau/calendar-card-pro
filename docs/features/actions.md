@@ -33,7 +33,7 @@ The button is `toolbar → add_event`, on by default once the toolbar is shown; 
 - **Not confirmed yet.** If the connection drops after you press **Add**, Home Assistant might already have saved the event. Close the popover and check the calendar once it reconnects before adding it again.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
 - **The calendar** is a picker offering this card's calendars that accept new events, and only those; a calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide is left out while they hide it. It starts on the first of them in `profiles`, `calendar.anna` above, passing over any the [calendar filter](/features/header-toolbar#showing-hiding-calendars) is hiding, so hiding a calendar never opens a new event in it, though it stays in the picker. If the filter hides all of them, the first is chosen anyway. Check more calendars in it to [add the event to each of them](#adding-to-several-calendars). On a card with only one, the popover names it.
-- **The time** is on the hour, for an hour: today at the current hour when the days on screen include today, and otherwise the start of the first of them, so a card looking at next week, or paged to it, does not suggest today. A month starts it on the day it opens with, its `start_date`, or today for Tomorrow, Start of Week or no `start_date`, and paged to another month on today where the month its heading names holds it, and otherwise on its 1st, never a day of the month before that its first week shows.
+- **The time** is on the hour, for an hour: today at the current hour when the days on screen include today, and otherwise 9:00 on the first of them, so a card looking at next week, or paged to it, does not suggest today. A month starts it on the day it opens with, its `start_date`, or today for Tomorrow, Start of Week or no `start_date`, and paged to another month on today where the month its heading names holds it, and otherwise on its 1st, never a day of the month before that its first week shows.
 
 ::: tip Pressing the Button Is Not a Tap on the Card
 The button does not trigger the card's `tap_action` or `hold_action`, so it can sit on a card that expands or navigates when tapped. Keyboard users keep the card's own `tap_action` too: Tab to the card itself and press Enter, as [beside tappable events](#where-you-can-tap).
@@ -122,7 +122,7 @@ A tap on a day can add an event on it, so a new event starts on the right day wi
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_list_tap_add.mp4#t=0.001" width="740" height="769" loop muted playsinline controls preload="auto" aria-label="Two days of a family's list on a tablet: a tap on Thursday's date opens the popover there with a new event on Thursday at 10:00, Plumber is typed as the title, and Add saves it between the trash collection and Grandma time"></video><br>
 
-A tap beside Thursday's date opens a new event that day at the hour it is now, and Add saves it.
+A tap beside Thursday's date opens a new event that day, and Add saves it.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -180,8 +180,8 @@ A tap has to stay put. A press that moves is a scroll, or a
 
 ### Which Day, Hour & Calendar
 
-The new event starts on the day you tapped, at the hour it is now: a tap on today opens at the
-current hour, as the add button does, and a tap on another day at the same hour that day. In
+The new event starts on the day you tapped: today at the current hour, and any other day at 9:00,
+as the add button does. In
 grid view a tap in the time grid starts at the quarter hour you tapped instead, rounded down,
 whatever `slot_minutes` the grid draws its lines at, and a tap in the all-day band adds an
 all-day event on that day. A timed one lasts an hour. That is only a starting point: the popover
