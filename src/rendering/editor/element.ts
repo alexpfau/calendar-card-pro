@@ -279,7 +279,8 @@ function allConditions(
  * conditions had one and the card still reads it, by the entity or the state. `{}` asks nothing.
  */
 function asksSomething(item: object): boolean {
-  if ('condition' in item) return typeof item.condition === 'string' && item.condition !== '';
+  if ('condition' in item)
+    return typeof item.condition === 'string' && item.condition.trim() !== '';
   return ['entity', 'entity_id', 'state', 'state_not'].some((key) => key in item);
 }
 

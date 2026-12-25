@@ -237,6 +237,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // A Summary day's "+N" is a filled chip, a step up its gray (backlog item 769).
       'card | .summary-more:hover | fill',
       'card | .summary-more:active | fill',
+      // The way back in the toolbar's row steps its own tint, as Close does.
+      'card | .day-way-back.in-row:hover | color-mix(in srgb, var(--primary-color) 22%, var(--calendar-card-toolbar-fill))',
+      'card | .day-way-back.in-row:active | color-mix(in srgb, var(--primary-color) 30%, var(--calendar-card-toolbar-fill))',
       // A date that opens its day on a day that adds (backlog item 772).
       'card | .day-opens-apart:hover | wash as an image',
       'card | .day-opens-apart:active | wash as an image',

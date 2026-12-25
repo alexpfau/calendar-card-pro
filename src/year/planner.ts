@@ -88,7 +88,7 @@ export interface PlannerPress {
   key(ev: KeyboardEvent): void;
   focus(ev: FocusEvent): void;
   /** Opens a month in Month, or undefined where that isn't offered. */
-  month?(first: Date): void;
+  month?(first: Date, keyboard: boolean): void;
   /** Lists what had no row. */
   more(events: ReadonlyArray<CalendarEventData>, from: Date, days: number, pill: HTMLElement): void;
 }
@@ -221,7 +221,7 @@ function renderMonthName(draw: PlannerDraw, at: number, first: Date) {
     @keyup=${(ev: KeyboardEvent) => space(ev, (on) => spaceOn.delete(on) && list(on))}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
-      if (press.month) press.month(first);
+      if (press.month) press.month(first, ev.detail === 0);
       else list(ev.currentTarget as HTMLElement);
     }}
   >

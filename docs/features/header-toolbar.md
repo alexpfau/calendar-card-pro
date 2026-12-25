@@ -81,8 +81,8 @@ configuration reference.
 
 The date navigation lets anyone look ahead or back without editing the card. Arrows at the end
 of the month's row page through the days, the month opens a date picker, and the house between
-the arrows returns to the days the card opens with. It comes with the toolbar, and on a touch
-screen a swipe pages too.
+the arrows returns to the days the card opens with, or scrolls back up to them. It comes with the
+toolbar, and on a touch screen a swipe pages too.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_swipe.mp4#t=0.001" width="390" height="685" loop muted playsinline controls preload="auto" aria-label="A two-day list card on a phone: two swipes to the left page forward to Wednesday and then Friday, and two swipes to the right page back to Monday"></video><br>
 

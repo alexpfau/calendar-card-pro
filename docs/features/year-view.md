@@ -105,7 +105,9 @@ In the twelve rows a day is small, so a press shows what doesn't fit:
   listed wherever you press it.
 - **A press on "+3 more"** lists those three.
 - **A press on a month's name** goes to that month in [Month view](/features/month-view), on a card
-  whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it.
+  whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it. **← Year**
+  leads back, as Escape and the browser's Back do, and a day opened there leads back to the month
+  first. The card still remembers Year, so a reload shows the year.
 
 A press on a day lists it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
 says; with `add-event`, the day's name at the top of that list adds an event there.
