@@ -559,6 +559,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Narrow Cards',
     '',
     [
+      'layout:column.arrange A C',
       'layout:narrow_fit E CG',
       'layout:column.min_days_to_show W C',
       'layout:time_grid.min_days_to_show W G',
@@ -873,8 +874,8 @@ describe('the page registry places every built field exactly once', () => {
     // then Mode Button, on both toolbars.
     // Then the modes of Month viewers can pick (backlog item 775).
     // Then List's columns with the height it takes in one (item 768).
-    expect(BUILT.size).toBe(316);
-    expect(PLACED).toHaveLength(316);
+    expect(BUILT.size).toBe(317);
+    expect(PLACED).toHaveLength(317);
   });
 
   it('has no field built but unplaced', () => {

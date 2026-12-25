@@ -204,7 +204,8 @@ describe('Layout panel structure', () => {
       'Height in One Column',
       ...LANES,
     ]);
-    expect(layoutOutline('column')).toEqual([...expected, ...DENSITY, ...LANES]);
+    const [fit, ...rest] = DENSITY;
+    expect(layoutOutline('column')).toEqual([...expected, fit, 'Rows of Days', ...rest, ...LANES]);
   });
 });
 
