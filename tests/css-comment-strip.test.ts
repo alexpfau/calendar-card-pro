@@ -279,7 +279,10 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(342_000);
+    expect(saved).toBeLessThan(346_000);
+    // The notes on Month's modes, its low cards' weeks alone, a short grid's last lines and the rule
+    // under a day's name (backlog item 775) move it to 346,000: the reading went to 342,560, taken
+    // with stripComments after the last comment was written.
     // The notes on forced colors' outline for a selected layout and the filtered dot, a lane's
     // initials in a wide script and the filter menu's width with a profile's chevron (DESIGN A45,
     // A46) move it to 342,000: the reading went to 340,891, taken with stripComments after the
