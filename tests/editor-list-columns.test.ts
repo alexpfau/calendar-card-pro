@@ -1,0 +1,103 @@
+/**
+ * List's days in columns in the visual editor (backlog item 768): the choice on List's own Size &
+ * Spacing, the height a narrower card takes, what each writes, and the new cards that start with it.
+ */
+import { describe, expect, it } from 'vitest';
+
+import {
+  changeField,
+  editLayout,
+  lastPages as lastConfig,
+  mountEditor,
+  openPageOf,
+  valueOf,
+} from './helpers/editor-host';
+import { getEntitySuggestion, getStubConfig } from '../src/config/config';
+import {
+  buildQuickSetupConfig,
+  initialAnswers,
+  isFreshCard,
+  startedWith,
+} from '../src/rendering/editor/quick-setup';
+import { universeIndex } from '../src/rendering/editor/universe';
+
+const COLUMNS = 'layout:list.columns';
+const HEIGHT = 'layout:list.narrow_card_height';
+const card = (list?: object) => ({
+  type: 'custom:calendar-card-pro',
+  config_version: 8,
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+  ...(list && { agenda: { list } }),
+});
+const listOf = (editor: Parameters<typeof lastConfig>[0]) =>
+  (lastConfig(editor).agenda as { list?: Record<string, unknown> } | undefined)?.list;
+
+describe('the choice', () => {
+  it('is List’s own, with the height once there may be columns', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'list');
+    await openPageOf(editor, COLUMNS);
+    expect(valueOf(editor, COLUMNS)).toBeUndefined();
+    await changeField(editor, COLUMNS, 'auto');
+    expect(listOf(editor)).toEqual({ columns: 'auto' });
+    await changeField(editor, HEIGHT, 'auto');
+    expect(listOf(editor)).toEqual({ columns: 'auto', narrow_card_height: 'auto' });
+  });
+
+  it('writes a number as one, though Home Assistant’s dropdown answers in text', async () => {
+    const editor = await mountEditor(card());
+    await editLayout(editor, 'list');
+    for (const [picked, written] of [
+      ['3', 3],
+      [2, 2],
+      ['1', 1],
+    ] as const) {
+      await changeField(editor, COLUMNS, picked);
+      expect(listOf(editor)).toEqual({ columns: written });
+    }
+  });
+
+  it('is on no other layout’s pages', () => {
+    for (const workspace of ['shared', 'column', 'grid', 'month'] as const) {
+      const { fields } = universeIndex('en', workspace);
+      expect([COLUMNS, HEIGHT].filter((id) => fields.has(id as never))).toEqual([]);
+    }
+  });
+});
+
+describe('a new card', () => {
+  const states = {
+    'calendar.anna': {
+      state: 'off',
+      attributes: { start_time: '2099-01-01 08:00:00', end_time: '2099-01-01 09:00:00' },
+    },
+  };
+
+  it('runs its list in columns, from the card picker', () => {
+    const starter = getStubConfig({ states });
+    expect(starter.agenda).toEqual({ list: { columns: 'auto' } });
+    const [agenda, hours] = getEntitySuggestion({ states } as never, 'calendar.anna')!;
+    expect(agenda.config.agenda).toEqual({ list: { columns: 'auto' } });
+    expect(hours.config.agenda).toBeUndefined();
+  });
+
+  it('is still one the picker made, as earlier versions wrote it too', () => {
+    const starter = getStubConfig({ states });
+    const { agenda: _agenda, ...before } = starter;
+    for (const written of [starter, { ...before, config_version: 7 }]) {
+      expect(startedWith(written)).toEqual(['calendar.anna']);
+      expect(isFreshCard(written)).toBe(true);
+    }
+    // One whose columns somebody chose is theirs.
+    expect(startedWith({ ...starter, agenda: { list: { columns: 3 } } })).toEqual([]);
+  });
+
+  it('gets them from Quick Setup where the story opens in a list without lanes', () => {
+    const list = (story: Parameters<typeof initialAnswers>[1]) =>
+      buildQuickSetupConfig({}, initialAnswers({}, story, {})).list as
+        Record<string, unknown> | undefined;
+    expect(list('simple_agenda')).toEqual({ columns: 'auto' });
+    expect(list('birthdays_and_holidays')).toMatchObject({ columns: 'auto' });
+    expect(list('family_wall')?.columns).toBeUndefined();
+  });
+});

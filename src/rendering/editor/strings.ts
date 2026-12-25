@@ -467,6 +467,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.no_event_actions': 'both event actions are set to Nothing',
   'gate.when.events_limit': 'Compact Mode limits the events',
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
+  'gate.when.list_columns': 'the list may run in columns',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -1486,6 +1487,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_lanes: 'Calendars Side by Side',
   heading_overlapping_events: 'Overlapping Events',
   heading_card_size: 'Card Size & Spacing',
+  // How many columns a wide List's days run in, and the card's height while it has one.
+  heading_list_columns: 'List in Columns',
   // A List card's height while it is compact, which follows Card Height while unset.
   heading_compact_card: 'Compact Mode',
   // Month's narrow form's height, which follows Card Height while unset.
@@ -1668,6 +1671,22 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.overlap_layout.option.columns.label': 'Side by side',
   'time_grid.max_simultaneous_events': 'Most Events Side By Side',
   'time_grid.max_simultaneous_events.helper': 'The rest collapse into a +N block at the edge.',
+
+  // --- The list's own block ---------------------------------------------------
+  //
+  // Options stored in `agenda.list:` alone, labeled under `list` (`schemas/common.ts` › `blockScope`).
+  'list.columns': 'Columns Side by Side',
+  'list.columns.helper':
+    'On a card at least 594px wide the days run in columns, as text does in a newspaper. A narrower card keeps one column.',
+  'list.columns.aliases': 'two columns, multiple columns, wide card, tablet',
+  'list.columns.option.1.label': 'One column',
+  'list.columns.option.auto.label': 'As many as fit',
+  'list.columns.option.2.label': 'Up to 2',
+  'list.columns.option.3.label': 'Up to 3',
+  'list.columns.option.4.label': 'Up to 4',
+  'list.narrow_card_height': 'Height in One Column',
+  'list.narrow_card_height.helper':
+    'For a card too narrow for columns, as on a phone. Unset, it follows Card Height. auto makes the card as tall as its events.',
 
   // --- The month's own block --------------------------------------------------
   //

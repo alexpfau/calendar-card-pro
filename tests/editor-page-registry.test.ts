@@ -512,6 +512,13 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:additional_card_spacing A',
     ],
   ],
+  // How many columns a wide List's days run in, and the card's height while they stand in one.
+  [
+    'Size & Spacing',
+    'List in Columns',
+    '',
+    ['layout:list.columns A L', 'layout:list.narrow_card_height A L'],
+  ],
   // A List card's height while it is compact, which takes Card Height while its own are unset.
   [
     'Size & Spacing',
@@ -855,8 +862,8 @@ describe('the page registry places every built field exactly once', () => {
     // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
     // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
     // Then Full Size's Size (backlog item 891), and the List Switcher (904).
-    expect(BUILT.size).toBe(310);
-    expect(PLACED).toHaveLength(310);
+    expect(BUILT.size).toBe(312);
+    expect(PLACED).toHaveLength(312);
   });
 
   it('has no field built but unplaced', () => {
@@ -1349,13 +1356,18 @@ describe('the registry heads what the builders used to', () => {
     ]);
     const spacing = PAGES.find((page) => page.id === 'size_spacing')!.headings.map((h) => h.key);
     // Only headings Grid draws nothing under come between, so Hour Labels follows its height there:
-    // List's compact heights, Month's narrow ones and the event rows Grid does not space.
+    // List's columns and compact heights, Month's narrow ones and the event rows Grid does not space.
     expect(
       spacing.slice(
         spacing.indexOf('heading_card_size') + 1,
         spacing.indexOf('heading_hour_labels'),
       ),
-    ).toEqual(['heading_compact_card', 'heading_narrow_month', 'heading_event_rows']);
+    ).toEqual([
+      'heading_list_columns',
+      'heading_compact_card',
+      'heading_narrow_month',
+      'heading_event_rows',
+    ]);
     expect(under('day_header', 'weekend_colors')).toContain(
       'layout:time_grid.weekend_background_color',
     );

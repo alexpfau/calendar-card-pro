@@ -40,13 +40,13 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
 setting has a value for every layout:
 
-| Topic                | What it holds                                                                                                                                                              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Which Events**     | Days to Show and Start Date, Grid's hours, duplicates, event order, past events, all-day and multi-day events, empty days and Compact Mode                                 |
-| **Days**             | How each day announces itself: its date, week numbers, today and its indicator, past days and weekends, and Grid's and Month's shading                                     |
-| **Event Appearance** | What each event shows, Grid's now line and overlapping events, and how each part looks, Month's day text included                                                          |
-| **Size & Spacing**   | The card's height and spacing, Grid's hour height and hour labels, a compact list's and the narrow month's heights, what each layout draws on a narrow card, and the rules |
-| **Weather**          | This layout's forecast in the day header and beside each event, Month's beside its events only, and the weather entity every layout shares                                 |
+| Topic                | What it holds                                                                                                                                                                                |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Which Events**     | Days to Show and Start Date, Grid's hours, duplicates, event order, past events, all-day and multi-day events, empty days and Compact Mode                                                   |
+| **Days**             | How each day announces itself: its date, week numbers, today and its indicator, past days and weekends, and Grid's and Month's shading                                                       |
+| **Event Appearance** | What each event shows, Grid's now line and overlapping events, and how each part looks, Month's day text included                                                                            |
+| **Size & Spacing**   | The card's height and spacing, Grid's hour height and hour labels, a list's columns, a compact list's and the narrow month's heights, what each layout draws on a narrow card, and the rules |
+| **Weather**          | This layout's forecast in the day header and beside each event, Month's beside its events only, and the weather entity every layout shares                                                   |
 
 **Which Events** opens with **Date Range**: Days to Show, and Start Date's choices, which write
 the existing `start_date` option. Tomorrow writes `today+1`, Start of Week writes
@@ -223,6 +223,7 @@ profiles:
         show_avatar: false
 agenda:
   list:
+    columns: auto
     month_separator_label: true
     split_multiday_events: false
 ```
@@ -373,7 +374,11 @@ which size the events area alone. The editor shows those two, as **Events Area H
 **Events Area Maximum Height**, only on a card that already holds one. See
 [Card Dimensions & Scrolling](/features/layout-appearance#card-dimensions-scrolling).
 
-On List's page, **Compact Mode** below it holds **Compact Height** and **Compact Maximum Height**,
+On List's page, **Columns Side by Side** below it lets a wide card run its days in
+[columns](/features/list-view#list-in-columns), as cards you add now do. Once it does, **Height in One
+Column** sets how tall the card is where it is too narrow for them.
+
+On List's page, **Compact Mode** below that holds **Compact Height** and **Compact Maximum Height**,
 the card's height and its cap while a list is compact. Until set, the first follows the Height
 and the second the Maximum Height that Card Height sets; see
 [Compact & Expanded Heights](/features/list-view#compact-expanded-heights).

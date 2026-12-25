@@ -2333,6 +2333,12 @@ export interface ViewBlock {
   /** Defaults for `onlyKeys`, which have no top-level default to fall back to. */
   readonly onlyDefaults: Readonly<Record<string, string | number | boolean>>;
 
+  /**
+   * Keys of its own that only v8's shape writes there, which no line of an older card may wake: the
+   * upgrade reads `onlyKeys` alone.
+   */
+  readonly v8Keys?: ReadonlyArray<string>;
+
   /** Options whose shipped default differs in this view. */
   readonly defaultOverrides: Readonly<Record<string, unknown>>;
 
@@ -2345,6 +2351,7 @@ export const VIEW_BLOCKS: Readonly<Partial<Record<Types.EffectiveView, ViewBlock
     blockKey: 'list',
     overrideKeys: LIST_OVERRIDE_KEYS,
     onlyKeys: LIST_ONLY_KEYS,
+    v8Keys: LIST_V8_KEYS,
     onlyDefaults: {},
     // Empty by definition, not by omission. A divergent default is a view disagreeing
     // with the shipped card-level value, and the card-level values *are* list's — every
@@ -2420,8 +2427,20 @@ export const OVERRIDE_BLOCK_BY_VIEW: Readonly<
  * would write a key nothing reads.
  */
 const BLOCK_ONLY_KEYS: ReadonlySet<string> = new Set(
-  Object.values(VIEW_BLOCKS).flatMap((block) => block.onlyKeys as ReadonlyArray<string>),
+  Object.values(VIEW_BLOCKS).flatMap(({ onlyKeys, v8Keys = [] }) => [...onlyKeys, ...v8Keys]),
 );
+
+/**
+ * Whether an option lives in a view's own block alone, with no top-level counterpart.
+ *
+ * @param key - The option
+ * @param view - The view
+ * @returns `true` for one of the block's own
+ */
+export function isBlockOnly(key: string, view: Types.EffectiveView): boolean {
+  const block = VIEW_BLOCKS[view];
+  return !!block && (block.onlyKeys.includes(key) || !!block.v8Keys?.includes(key));
+}
 
 /**
  * Where an edit to an option belongs when the editor is configuring a given view.
@@ -2454,7 +2473,7 @@ export function routeForKey(key: string, view: Types.EffectiveView): ConfigRoute
     return 'top-level';
   }
 
-  return block.overrideKeys.includes(key) || block.onlyKeys.includes(key) ? 'block' : 'top-level';
+  return block.overrideKeys.includes(key) || isBlockOnly(key, view) ? 'block' : 'top-level';
 }
 
 /**
@@ -3304,11 +3323,11 @@ function misplacedInBlock(config: Record<string, unknown>, block: ViewBlock): Mi
   const findings: MisplacedOption[] = [];
 
   for (const key of Object.keys(values)) {
-    if (ownKeys.has(key)) continue;
-    // List's own and Summary's, which v8's configuration names and `runtime.ts` hands on here.
+    if (ownKeys.has(key) || block.v8Keys?.includes(key)) continue;
+    // Summary's, which v8's configuration names and `runtime.ts` hands on in List's block.
     if (
       block === VIEW_BLOCKS.list &&
-      ([...LIST_V8_KEYS, ...LIST_SUMMARY_KEYS] as ReadonlyArray<string>).includes(key)
+      (LIST_SUMMARY_KEYS as ReadonlyArray<string>).includes(key)
     ) {
       continue;
     }

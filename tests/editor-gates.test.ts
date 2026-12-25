@@ -102,6 +102,9 @@ const LIST_ONLY = [
   'weather:weather.event.own_line',
   // What a list does once its lanes no longer fit: Columns and Grid shed days instead.
   'layout:lanes_fallback',
+  // Its days in columns, and the card's height while they stand in one.
+  'layout:list.columns',
+  'layout:list.narrow_card_height',
 ];
 
 /** Offered only in Columns. */
@@ -435,6 +438,8 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   month_separator_label: [true, false],
   lanes: [true, false],
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
+  // A number as text counts, and what is none of them reads as one column.
+  'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
   'month.start': [undefined, 'month', 'week', 'Week'],
   'entity.accent_color': [undefined, '#ff0000', 'home-assistant'],
   'entity.label_type': [undefined, 'none', 'text', 'icon', 'image'],
@@ -1032,9 +1037,10 @@ describe('the universe', () => {
     // which are its profile's (DESIGN A28); Month never offered the Lane. Then every workspace
     // gained Full Size's Size (backlog item 891).
     // Every card scope gained the To-dos page's List Switcher (backlog item 904).
+    // List gained its days in columns and the height a card too narrow for them takes (item 768).
     expect(sizes).toEqual({
       shared: { card: 184, calendar: 39 },
-      list: { card: 215, calendar: 40 },
+      list: { card: 217, calendar: 40 },
       column: { card: 206, calendar: 39 },
       grid: { card: 203, calendar: 38 },
       month: { card: 148, calendar: 33 },
@@ -1421,6 +1427,11 @@ describe('the gate table', () => {
         kind: 'mode-value',
         fields: ['layout:maximum_height'],
         requires: [p('layout:height_mode', 'maximum', ['maximum'])],
+      },
+      list_columns: {
+        kind: 'gate',
+        fields: ['layout:list.narrow_card_height'],
+        requires: [p('layout:list.columns', 'auto', ['auto', 2, 3, 4, '3'])],
       },
       month_weeks: {
         kind: 'mode-value',

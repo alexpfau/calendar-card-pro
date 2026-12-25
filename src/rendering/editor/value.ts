@@ -17,6 +17,7 @@ import { WEEKS_SHOWN } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
+import { columnsLimit } from '../../utils/list-columns';
 
 /**
  * Options stored as whole objects rather than option by option.
@@ -293,7 +294,8 @@ export function stripListDefaults(
       continue;
     }
 
-    result[key] = value;
+    // Home Assistant's dropdown answers in text.
+    result[key] = key === 'columns' && typeof value === 'string' ? columnsWritten(value) : value;
   }
 
   return Object.keys(result).length > 0 ? result : undefined;
@@ -357,6 +359,12 @@ function sharedWeather(
 ): Record<string, unknown> | undefined {
   const shared = LayoutLines.fromAgenda(asRaw(config), view, 'weather')?.value;
   return Helpers.isConfigBlock(shared) ? shared : undefined;
+}
+
+/** List's `columns` as it is written: `auto`, or a number. */
+function columnsWritten(value: string): unknown {
+  const most = columnsLimit(value);
+  return most === undefined || most === Infinity ? value : most;
 }
 
 /**

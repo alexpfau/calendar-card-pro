@@ -209,6 +209,9 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
     return [];
   }
   const starter = Config.pickerStarter(ids);
+  // As v7 wrote it, whose lists had one column.
+  const oneColumn: Record<string, unknown> = { ...starter };
+  delete oneColumn.agenda;
   const matches = (expected: Record<string, unknown>) =>
     Object.keys(expected).every(
       (key) =>
@@ -220,9 +223,9 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
   const shapes = [
     ...(written.config_version === RELEASED_PICKER_VERSION
       ? []
-      : [starter, colorOnCalendars(starter)]),
+      : [starter, oneColumn, colorOnCalendars(oneColumn)]),
     ...(written.config_version === RELEASED_PICKER_VERSION || isWorking(written)
-      ? [releasedStarter(starter)]
+      ? [releasedStarter(oneColumn)]
       : []),
   ];
   return shapes.some((shape) => matches(nestedOf(shape))) ? ids : [];
@@ -492,6 +495,12 @@ export function buildQuickSetupConfig(
       continue;
     }
     desired[key] = block;
+  }
+
+  // A new list uses the width it has, unless its people already stand side by side in lanes.
+  const list = Helpers.isConfigBlock(desired.list) ? desired.list : {};
+  if ((shell.view ?? 'list') === 'list' && (list.lanes ?? desired.lanes) !== true) {
+    desired.list = { columns: 'auto', ...list };
   }
 
   // A story that draws no forecast of its own shows the chosen entity's in the layout it starts

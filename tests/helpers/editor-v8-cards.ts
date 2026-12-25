@@ -22,6 +22,10 @@ export const V8_HAND: ReadonlyArray<Raw> = [
     agenda: { list: { compact_events_to_show: 3, columns: 'auto' }, compact_events_to_show: 9 },
   }),
   card({
+    agenda: { list: { columns: 2, card_height: '600px', narrow_card_height: 'auto' } },
+    overlay: { agenda: { list: { columns: 'auto' } } },
+  }),
+  card({
     view: 'year',
     year: { mode: 'dates', sources: ['calendar.anna'] },
     narrow: { below: 500 },

@@ -98,7 +98,7 @@ export function valueSource(
   // A line for all of Agenda or the whole card counts over a default of the layout's own.
   return keys.some(
     (key) =>
-      block.onlyKeys.includes(key) ||
+      ViewConfig.isBlockOnly(key, view) ||
       (ViewConfig.hasDivergentDefault(key, view) && !inheritsLine(config, view, key)),
   )
     ? 'default'
@@ -339,7 +339,7 @@ export function nestedSchema(node: HaFormSchema, dataPath: ReadonlyArray<string>
  */
 function isOnlyKey(key: string, workspace: EditorWorkspace): boolean {
   const view = viewForWorkspace(workspace);
-  return view !== undefined && !!ViewConfig.viewBlockFor(view)?.onlyKeys.includes(key);
+  return view !== undefined && ViewConfig.isBlockOnly(key, view);
 }
 
 /**

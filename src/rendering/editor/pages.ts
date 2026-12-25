@@ -674,6 +674,15 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
+        // A wide List's days in columns, and what Card Height is while they stand in one. Right under
+        // the card's size, which the columns fill, and before what only a folded card takes.
+        key: 'heading_list_columns',
+        fields: [
+          ['layout:list.columns', A],
+          ['layout:list.narrow_card_height', A],
+        ],
+      },
+      {
         // A List card's height while it is compact, which takes Card Height while unset.
         key: 'heading_compact_card',
         fields: [

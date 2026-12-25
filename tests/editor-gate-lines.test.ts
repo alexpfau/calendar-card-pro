@@ -79,6 +79,7 @@ describe('the gate lines’ clauses', () => {
       'month_label separators:month_separator_width': 'gate.when.month_rule',
       'month_label_style separators:month_separator_width': 'gate.when.month_rule',
       'month_label_style separators:month_separator_label': 'gate.when.on',
+      'list_columns layout:list.columns': 'gate.when.list_columns',
       'week_numbers day_header:week_number_mode': 'gate.when.week_numbers',
       'indicator_color day_header:today_indicator_style': 'gate.when.indicator_shown',
       'indicator_size day_header:today_indicator_style': 'gate.when.indicator_marker',
@@ -144,6 +145,7 @@ describe('the gate lines’ clauses', () => {
       'gate.when.on': '{label} is on',
       'gate.when.pressed': '{part} is pressed',
       'gate.when.weather_entity': 'a Weather Entity is chosen',
+      'gate.when.list_columns': 'the list may run in columns',
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',
     });

@@ -57,6 +57,9 @@ agenda:
 | `agenda → list → columns`            | string or number | -                      | `auto` for as many columns as the card is wide enough for, or `2`, `3` or `4` for that many at most. `1`, or no line, keeps the list in one |
 | `agenda → list → narrow_card_height` | string           | inherits `card_height` | The card's height while the list has one column. `auto` lets the card be as tall as its events                                              |
 
+In the visual editor it is **Columns Side by Side**, on List's Size & Spacing. Cards you add from Home
+Assistant's card picker, or set up with Quick Setup, start with `auto`.
+
 - **While every day fits, each column starts with a new day**, and the days are spread so that the
   card is as low as it can be.
 - **A day too long for its column goes on at the top of the next**, under its date again, in gray
