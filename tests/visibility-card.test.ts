@@ -17,8 +17,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { storeBeforeV8 } from './helpers/device-choice';
 import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { storeBeforeV8 } from './helpers/device-choice';
 import { spyOnPopovers } from './popover-spy';
 import type * as Types from '../src/config/types';
 import { SearchSession } from '../src/interaction/search-session';
