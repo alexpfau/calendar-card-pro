@@ -5147,7 +5147,9 @@ class CalendarCardPro extends LitElement {
     // The guard's fold holds at the width it was recorded at, and only there.
     if (widthPx !== this._toolbarWidthPx) this._startFoldGuard = null;
     this._toolbarWidthPx = widthPx;
-    if ((crossed || replanned || outgrew) && Config.resolveToolbar(this.config).show) {
+    const unlaid = this._headerUnlaid;
+    this._headerUnlaid = false;
+    if ((crossed || replanned || outgrew || unlaid) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
     }
   }
@@ -11711,6 +11713,15 @@ class CalendarCardPro extends LitElement {
     return this._calendarBodyWidth(this._toolbarWidthPx) < fit.fullFromPx;
   }
 
+  /**
+   * Whether the header was last drawn before it was laid out: the card had its width, and its
+   * `ha-card`, which lays out what it holds only once it has drawn itself, had not. What an update
+   * measures of the header (the date, the chips, the words) is not there then, and a card at full
+   * size whose events are at hand draws no second time. The next width delivered, the same or not,
+   * comes after that layout and draws again.
+   */
+  private _headerUnlaid = false;
+
   /** What the mode button says, which its width and so the date's room follow. */
   private _modeWord = '';
 
@@ -11785,6 +11796,7 @@ class CalendarCardPro extends LitElement {
     const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
     const headingWidth = this._calendarBodyWidth(widthOf(this));
     const full = widthOf(probe);
+    this._headerUnlaid = headingWidth > 0 && rowBox.width <= 0;
     const monthBox = month.getBoundingClientRect();
     const blockBox = (
       month.closest<HTMLElement>('.toolbar-identity') ?? month
