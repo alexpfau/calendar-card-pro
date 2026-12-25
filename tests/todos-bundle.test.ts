@@ -250,6 +250,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A to-do is a snippet of a Summary's day, and the strings count what has ended (backlog item
   // 769).
   206: ['4a831e0a5ce79ace'],
+  // The Day List beside a small month brings words of its own (backlog item 775).
+  207: ['05202fd20e4c5017'],
 };
 
 describe('the kit version', () => {

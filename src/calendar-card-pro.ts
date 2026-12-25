@@ -1894,6 +1894,7 @@ class CalendarCardPro extends LitElement {
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
       goToPage: (start) => this._pages.goToPage(start),
+      goToPickedDate: (day) => this._pages.goToPickedDate(day),
       hass: () => this.hass,
       haString: (key) => this._haString(key),
       holdIndicator: () => this._holdIndicator,
@@ -1924,6 +1925,9 @@ class CalendarCardPro extends LitElement {
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
+      monthHeightMoved: () => {
+        if (this._todoSetup.kind !== 'none') this._reconcileDock();
+      },
       monthTapLists: () =>
         this._monthCellPress(this._pressesWhere(() => false, false).date, false) === 'panel',
       pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
@@ -3813,9 +3817,17 @@ class CalendarCardPro extends LitElement {
       this._sidebarDecided ? this._sidebarShown : true,
       (calendarPx) => this._layoutRoomy(view, calendarPx),
       baseline,
+      this._monthOpensSidebarFrom,
     );
     this._sidebarDecided = true;
     return before !== `${this._docked}${this._sidebarShown}`;
+  }
+
+  /** From which card a month opens the sidebar by itself: later where a list stands beside its weeks. */
+  private get _monthOpensSidebarFrom(): number {
+    return ViewConfig.monthMode(this.config) === 'day_list' || this._month.monthTooLow
+      ? 1200
+      : 1000;
   }
 
   /**
@@ -4695,6 +4707,7 @@ class CalendarCardPro extends LitElement {
     this._month.stopMonthProbes();
     this._summary.stop();
     this._month.stopMonthRoom();
+    this._month.stopMonthDays();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
     this._datePicker?.close();
@@ -6351,6 +6364,7 @@ class CalendarCardPro extends LitElement {
     if (listFocusTaken && !todosPlaceListFocus) this._month.keepMonthListFocus();
     this._month.keepMonthFormFocus();
     if (calendarShown) this._month.syncMonthListFit();
+    this._month.syncMonthDays();
     this._summary.sync();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time; on a card with lists it goes with the anchor this update took
@@ -6632,7 +6646,12 @@ class CalendarCardPro extends LitElement {
       // The card catches a width change that reflows every title at once; each title catches
       // its own. A transform animation resizes neither, so this cannot re-arm itself.
       this._titleScrollObserver.observe(this);
+      // A list of a month's days holds hundreds of titles, each as wide as the list leaves it: its
+      // days are watched as one.
+      const days = this.renderRoot.querySelector('.month-days > .month-days-run');
+      if (days) this._titleScrollObserver.observe(days);
       titles.forEach((title) => {
+        if (days?.contains(title)) return;
         this._titleScrollObserver?.observe(title);
         const summary = title.parentElement;
         if (summary) {
@@ -6998,6 +7017,7 @@ class CalendarCardPro extends LitElement {
       this._month.monthNarrow ? 'narrow' : 'wide',
       this._holdsSectionsSlot,
       !this.isExpanded,
+      view === 'month' && this._month.listsBeside,
     );
   }
 
@@ -12871,6 +12891,7 @@ class CalendarCardPro extends LitElement {
             true,
             (px) => this._layoutRoomy(this._layoutView, px),
             this._configuredSidebarWidth(width, this._layoutView),
+            this._monthOpensSidebarFrom,
           )) ||
       // A mode drawn other than the author's would draw, where the sidebar shows it. The sidebar
       // first, as the To-dos view is made before `◧` reads its rail: made again later in the render

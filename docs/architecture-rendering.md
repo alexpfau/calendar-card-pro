@@ -62,6 +62,11 @@ each renderer.
   again by `syncMonthHeights` whenever the card's box changes, since a slot that only grows taller
   updates nothing. A small month reads the Day List's lines, whichever mode it stands in for
   (`ViewConfig.smallMonthConfig`), on the weeks that mode shows.
+- **`month-days.ts`** is the Day List beside the weeks (`MonthController.listsBeside`), which runs
+  through every day of the page. The list leads: a reader's scroll makes the day at its top the
+  selected one, and only a day chosen, a page turned or a change above that day moves the list. A day
+  read is marked on the weeks' cells directly, by places measured once per layout, and the card draws again, at rest, only where the home
+  button has to change, so scrolling renders nothing.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a

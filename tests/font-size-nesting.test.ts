@@ -932,8 +932,9 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
  * A month in both its forms: wide, then narrow with the list of a day that has events under
  * it, keeping room for fewer than that day holds so it ends in "+N more" beside its hidden probe,
  * then the list of a day with none, so the narrow form's and the day list's sizes are reached in
- * every pass a month draws; the busiest day's list as the overlay draws it, scrolling; and last the
- * weeks alone, as on a card too low for a list, with the line under them.
+ * every pass a month draws; the busiest day's list as the overlay draws it, scrolling; the weeks
+ * alone, as on a card too low for a list, with the line under them; and last the list beside them, its
+ * empty days emptied by the filter.
  */
 function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types.Config) {
   const dayLists = MonthDay.monthDayLists(
@@ -947,6 +948,8 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
     (best, list, index) => (list.length > dayLists[best].length ? index : best),
     0,
   );
+  // A list of all the days beside the weeks says no more than one of a week, the busiest day first.
+  const oneWeek = { ...effective, month: { ...effective.month, start: 'week' as const, weeks: 1 } };
   return html`${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null)}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: {
@@ -973,6 +976,19 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
   )}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: { selected: Dates.addDays(rowsStart, busiest), dayLists, short: true, tapLists: true },
+  })}
+  ${Render.renderMonthGroupedEvents(days, rowsStart, oneWeek, 'en', 4, null, false, {
+    narrow: {
+      selected: rowsStart,
+      dayLists: dayLists.slice(busiest),
+      beside: {
+        days: true,
+        scrolled: () => undefined,
+        emptied: () => Render.renderCalendarsHidden('en', null, () => undefined),
+        next: () => undefined,
+        back: () => undefined,
+      },
+    },
   })}`;
 }
 
@@ -1088,7 +1104,8 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
-const ANALYSES = new Map<readonly Declaration[], ReturnType<typeof analyzeAllUncached>>();
+/** The shipped stylesheet’s analysis, kept; a changed one is read once, and too large to keep. */
+let shipped: ReturnType<typeof analyzeAllUncached> | undefined;
 
 function analyzeAllUncached(declarations: readonly Declaration[]) {
   const runs = PASSES.map((pass) => ({ pass, ...analyze(pass.root, declarations, pass.label) }));
@@ -1102,8 +1119,9 @@ function analyzeAllUncached(declarations: readonly Declaration[]) {
 
 /** Run the analysis over every pass and merge the results, once per set of declarations. */
 function analyzeAll(declarations: readonly Declaration[] = DECLARATIONS) {
-  if (!ANALYSES.has(declarations)) ANALYSES.set(declarations, analyzeAllUncached(declarations));
-  return ANALYSES.get(declarations)!;
+  return declarations === DECLARATIONS
+    ? (shipped ??= analyzeAllUncached(declarations))
+    : analyzeAllUncached(declarations);
 }
 
 /** A font size measured against the parent's: it defers to whatever sizes the parent. */
@@ -1395,6 +1413,13 @@ describe('every piece of text is sized by its own option', () => {
       'month-first-day in day': ['day_font_size'],
       // Under a small month too low for a day's list, what a press on a date does.
       'span in month-hint': ['time_font_size'],
+      // The Day List beside a small month: the way on at its end in the event font, the way back in the time's
+      // size, and a day the filter emptied in the event font, its button in the toolbar's own.
+      'month-day-list-more in month-days-day': ['event_font_size'],
+      'span in month-day-list-more': ['event_font_size'],
+      'month-days-back in month-days-day': ['time_font_size'],
+      'p in calendars-hidden': ['event_font_size'],
+      'toolbar-button in calendars-hidden': ['--ha-font-size-m'],
       // A month day's list: the day named as the weekday names are, in the form shown and in
       // the full name read out, and its "no events" in the event font, as the list's rows set
       // their titles, in the box its rows take. Its "+N more" in the time's size, listed and in
