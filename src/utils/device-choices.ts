@@ -432,6 +432,9 @@ const drafts = new WeakMap<object, Draft>();
 
 const draftOf = ({ around }: ChoosingCard): Draft | undefined => around && drafts.get(around.cards);
 
+/** Whether a card's dashboard is settled in this page's memory alone, for the cards on it. */
+export const isDrafted = (card: ChoosingCard): boolean => draftOf(card) !== undefined;
+
 /** A storage whose card memory is the draft's: read from it, written to it alone. */
 const drafting = (draft: Draft): ChoiceStorage => ({
   getItem: (name) => (name === CARD_MEMORY_STORAGE_KEY ? draft.text : draft.storage.getItem(name)),
