@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
+import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -26,7 +27,6 @@ import { grow, oneLine, startTime } from '../src/todos/popover';
 import { LINGER } from '../src/todos/store';
 import { todoStyles } from '../src/todos/styles';
 import { FOLD_IDLE_MS, MOVED_GUARD_MS } from '../src/todos/view';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -198,10 +198,7 @@ const selected = (card: Card) => $(card, '.todo-rail [aria-current="true"]')?.da
 
 /** Every card's entry in what the device stores for to-dos. */
 function choices(): Record<string, unknown>[] {
-  const stored = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{}') as object;
-  return Object.values(
-    Object.values(stored).find((member) => typeof member === 'object') ?? {},
-  ) as Record<string, unknown>[];
+  return storedChoices();
 }
 
 /** A row's key, as the view writes it. */
@@ -429,10 +426,10 @@ describe('the To-dos view', () => {
       .click();
     await settle([card]);
     expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toContain('"listSorts"');
+    expect(localStorage.getItem(CHOICES_KEY)).toContain(`"listSorts.${CHORES}"`);
     await press(card, '.reset-button');
     expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('keeps the rail one Tab stop after the arrows moved it and a board card chose a list', async () => {
@@ -1187,7 +1184,7 @@ describe('the To-dos view', () => {
     expect(start()).toEqual(calendar);
 
     // Back on the calendar, the chips again, beside the same button.
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     expect($$(card, '.toolbar-heading .legend-chip').length).toBeGreaterThan(0);
     expect(start()).toEqual(calendar);
   });
@@ -1598,7 +1595,7 @@ describe('the To-dos view', () => {
         },
       }),
     });
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     expect($(card, '.todo-view')).toBeNull();
     expect(writes.filter(([name]) => name === 'height')).toEqual([['height', null]]);
   });
@@ -1876,7 +1873,7 @@ describe('the ways in', () => {
       await settle([card]);
       expect($<HTMLDialogElement>(card, '.layout-menu')!.open).toBe(false);
     };
-    expect($(card, pill)?.dataset.view).toBe('list');
+    expect($(card, pill)?.dataset.view).toBe('agenda');
     await swipe(pill, -65);
     expect($(card, pill)?.dataset.view).toBe('month');
     await swipe(pill, -65);
@@ -1887,7 +1884,7 @@ describe('the ways in', () => {
 
     await swipe(pill, 65);
     await press(card, todos);
-    expect($(card, pill)?.dataset.view).toBe('list');
+    expect($(card, pill)?.dataset.view).toBe('agenda');
     await swipe(todos, 65);
     expect($(card, '.todo-view-surface')).toBeNull();
     expect($(card, pill)?.dataset.view).toBe('month'); // The prior offered entry, not the pill.
@@ -2023,13 +2020,13 @@ describe('the To-dos view kept for the full-size card (backlog item 464)', () =>
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
     await selectSort(card, 'Alphabetical');
-    const saved = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
+    const saved = localStorage.getItem(CHOICES_KEY);
     const inner = await fullSize(card, at);
     expect($(inner, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
     await selectSort(inner, 'Due date');
     expect($(inner, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
     expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBe(saved);
+    expect(localStorage.getItem(CHOICES_KEY)).toBe(saved);
   });
 
   it('offers no To-dos on the card, with a switcher, a minimal one or none, and offers it full size', async () => {
@@ -2122,7 +2119,7 @@ describe('an overlay drawn without a toolbar', () => {
       'toolbar-button close-button',
     ]);
     // Back on the calendar, the overlay's own layout, Grid by default: Close stays last.
-    await press(inner, '.todo-title-end [data-view="grid"]');
+    await press(inner, '.todo-title-end [data-view="time_grid"]');
     expect($$(inner, '.todo-title-end > *').map((each) => each.className)).toEqual([
       'view-switcher',
       'toolbar-button close-button',
@@ -4060,7 +4057,7 @@ describe('All on a card with room (backlog item 545)', () => {
     await press(card, '[data-view="todos"]');
     await measure(card);
     expect(drawn(card)).toEqual([9, 10]);
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     expect($(card, '.todo-view')).toBeNull();
     await press(card, '[data-view="todos"]');
     expect($(card, 'ha-card')).toBe(haCard);

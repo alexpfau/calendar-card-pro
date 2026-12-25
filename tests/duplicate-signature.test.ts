@@ -71,8 +71,6 @@ function survivors(events: Types.CalendarEventData[]): Types.CalendarEventData[]
     entities: ['calendar.personal'],
     filter_duplicates: true,
     days_to_show: 7,
-    // One row an event, so the rows left are the events kept.
-    split_multiday_events: false,
   } as Partial<Types.Config>);
   config.entities = Config.normalizeEntities(config.entities);
 

@@ -653,7 +653,6 @@ export class Session {
           sidebarList: frame.sidebarList,
           add: frame.addMode,
           listSorts: frame.listSorts,
-          hiddenLists: [...frame.hiddenLists],
         }
       : this.host.stored(TODO_CHOICE_MEMBERS);
   }

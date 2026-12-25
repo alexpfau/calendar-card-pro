@@ -252,6 +252,25 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   206: ['4a831e0a5ce79ace'],
   // The Day List beside a small month brings words of its own (backlog item 775).
   207: ['05202fd20e4c5017'],
+  // The card's strings name the modes, and the mode menu is a kind of menu (backlog item 763).
+  208: ['a28968f43260cf66'],
+  // The strings name Agenda's Summary for the mode menu (backlog item 769).
+  209: ['996aa80bc6fda1de'],
+  // A day's rows may be drawn in runs, one in each of List's columns it goes through, the leaves say
+  // what a row draws, and the card's strings gain the words for that (backlog item 768).
+  210: ['e45e6136e4e9ab85'],
+  // The lists the filter hides are the filter's own choices, no longer a to-do choice.
+  211: ['ceb374976b23d448'],
+  // An event says whether the card keeps its title to itself (backlog item 769).
+  212: ['421c37d84d269464'],
+  // The card says when the page the calendar was asked for is loaded (backlog item 938).
+  213: ['a5994a43ab7c30b5'],
+  // The strings name the menu's switch for List's columns (backlog item 768).
+  214: ['425408d5b925b297'],
+  // An event over several days stands once in Agenda's Summary, and says where (backlog item 769).
+  215: ['aeb7eaedc85fec6b'],
+  // A day's date stays whole over the lanes that scroll under it (backlog item 773).
+  216: ['cc206bcb281312ac'],
 };
 
 describe('the kit version', () => {

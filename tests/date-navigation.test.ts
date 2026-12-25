@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
+import { LIST_ALONE, pickView } from './helpers/pick-view';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -227,9 +228,7 @@ async function press(card: CardUnderTest, which: 'previous' | 'home' | 'next'): 
 }
 
 async function switchTo(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
-  root(card)
-    .querySelector<HTMLButtonElement>(`.view-switcher-segment[data-view="${view}"]`)!
-    .click();
+  await pickView(card, view);
   await settle(card);
   expect(card.effectiveView).toBe(view);
 }
@@ -247,8 +246,16 @@ function range(card: CardUnderTest): string {
 }
 
 /** The month the heading shows. */
+/** The month heading as drawn, in whichever form. */
 function month(card: CardUnderTest): string {
-  return root(card).querySelector('.toolbar-month-text')!.textContent!.trim();
+  const text = root(card).querySelector('.toolbar-month-text')!;
+  return (text.querySelector('[aria-hidden="true"]') ?? text).textContent!.trim();
+}
+
+/** The month heading as assistive technology hears it. */
+function heardMonth(card: CardUnderTest): string {
+  const text = root(card).querySelector('.toolbar-month-text')!;
+  return (text.querySelector('.label-name') ?? text).textContent!.trim();
 }
 
 function monthButton(card: CardUnderTest): HTMLButtonElement {
@@ -376,7 +383,11 @@ function stubHeadingLayout(): void {
     if (this.localName === 'calendar-card-pro-dev') return box(0, layout.card);
     if (this.classList.contains('toolbar-heading')) return box(0, layout.card);
     if (this.classList.contains('toolbar-month')) return box(0, layout.probe);
-    if (this.classList.contains('toolbar-month-probe')) return box(0, layout.probe);
+    if (this.classList.contains('toolbar-month-probe')) {
+      // The month in full, then short, then short without its year.
+      const form = [...this.parentElement!.children].indexOf(this);
+      return box(0, layout.probe * (1 - form / 4));
+    }
     if (this.classList.contains('date-navigation')) {
       return box(layout.card - layout.navigation, layout.navigation);
     }
@@ -407,6 +418,24 @@ function stubHeadingLayout(): void {
       (element as HTMLElement).classList?.contains(cls),
     );
     return name ? ({ ...style, ...stubbed[name] } as CSSStyleDeclaration) : style;
+  });
+}
+
+/** Lays each measured date out at ten pixels a letter and the caret's 36, the mode button at 60, its icon at 50. */
+function measureByLetters(): void {
+  const boxes = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+  const laidOut = boxes.getMockImplementation()!;
+  const rect = (width: number) => new DOMRect(0, 0, width, 40);
+  boxes.mockImplementation(function (this: HTMLElement) {
+    const letters = (element: Element) => element.textContent!.trim().length * 10;
+    if (this.classList.contains('toolbar-month-probe')) {
+      return rect(Math.max(...[...this.children].map(letters)) + 36);
+    }
+    if (this.parentElement?.classList.contains('toolbar-month-probe')) return rect(letters(this));
+    if (this.parentElement?.classList.contains('mode-measure')) {
+      return rect(this.dataset.form === 'icon' ? 50 : 60);
+    }
+    return laidOut.call(this);
   });
 }
 
@@ -489,7 +518,7 @@ describe('the date navigation', () => {
   it('sets the month and the arrows in the heading row, last in the header, under the action row', async () => {
     const card = await mount({
       title: 'Family',
-      toolbar: { ...NAVIGATION_ONLY, add_event: true, reset: true },
+      toolbar: { ...NAVIGATION_ONLY, mode_button: true, add_event: true, reset: true },
     });
     const header = root(card).querySelector('.header-container')!;
 
@@ -509,6 +538,7 @@ describe('the date navigation', () => {
       'toolbar-month with-picker',
     ]);
     expect(childClasses(header.querySelector('.toolbar-heading-end')!)).toEqual([
+      'mode-menu-slot',
       'date-navigation',
     ]);
     const actions = header.querySelector('.toolbar-actions')!;
@@ -600,6 +630,7 @@ describe('the date navigation', () => {
   it('draws the month as plain text without navigation, the dates in its tooltip', async () => {
     const card = await mount({
       toolbar: { ...NAVIGATION_ONLY, navigation: false, add_event: true },
+      ...LIST_ALONE,
     });
     const heading = root(card).querySelector('.toolbar-heading')!;
 
@@ -913,9 +944,7 @@ describe('the date navigation', () => {
     await press(card, 'next');
     const fetches = callApi.mock.calls.length;
 
-    root(card)
-      .querySelector<HTMLButtonElement>('.view-switcher-segment[data-view="grid"]')!
-      .click();
+    await pickView(card, 'grid');
     await settle(card);
     expect(card.effectiveView).toBe('grid');
     expect(range(card)).toBe(`Jun 22${TO}28`);
@@ -1170,7 +1199,7 @@ describe('the date navigation', () => {
       vi.setSystemTime(new Date(2026, 11, 30, 10));
       expect(getLocalDateKey(headingDatePicker(list).date)).toBe(home);
       await switchTo(list, 'column');
-      expect(range(list)).toBe(label);
+      expect(range(list)).toBe(`Day Cards, ${label}`);
     },
   );
 
@@ -1205,7 +1234,7 @@ describe('the date navigation', () => {
     await pick(list, '2026-12-23');
     vi.setSystemTime(new Date(2026, 11, 30, 10));
     await switchTo(list, 'column');
-    expect(range(list)).toBe(`Dec 30${TO}Jan 3`);
+    expect(range(list)).toBe(`Day Cards, Dec 30${TO}Jan 3`);
   });
 
   it('does not mark Wide Month after paging in another layout', async () => {
@@ -1284,7 +1313,7 @@ describe('the date navigation', () => {
     expect(card._newEventDate().getTime()).toBe(NOW.getTime());
 
     await press(card, 'next');
-    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 22).getTime());
+    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 22, 9).getTime());
   });
 
   it('keeps the card off the button role while it holds the navigation', async () => {
@@ -1608,10 +1637,8 @@ describe('a layout that pages through weeks (#1473)', () => {
       days_to_show: 5,
       toolbar: { ...BASE.toolbar, view_switcher: true },
     });
-    const choose = async (view: string): Promise<void> => {
-      root(card)
-        .querySelector<HTMLButtonElement>(`.view-switcher-segment[data-view="${view}"]`)!
-        .click();
+    const choose = async (view: Types.EffectiveView): Promise<void> => {
+      await pickView(card, view);
       await settle(card);
       expect(card.effectiveView).toBe(view);
     };
@@ -1935,7 +1962,7 @@ describe("the month's short form", () => {
   const probe = (card: CardUnderTest): Element => root(card).querySelector('.toolbar-month-probe')!;
 
   it('shortens the month where every month in full does not fit beside the arrows, and only there', async () => {
-    const card = await mount();
+    const card = await mount(LIST_ALONE);
 
     await measure(card, fullFrom() - 1);
     expect(heading(card).className).toBe('card-toolbar toolbar-heading short-month');
@@ -1960,7 +1987,7 @@ describe("the month's short form", () => {
     // month room in full.
     const width = fullFrom();
     layout.navigation = 140;
-    const card = await mount({ toolbar: { ...NAVIGATION_ONLY, size: 'large' } });
+    const card = await mount({ ...LIST_ALONE, toolbar: { ...NAVIGATION_ONLY, size: 'large' } });
     await measure(card, width);
     expect(heading(card).className).toBe('card-toolbar toolbar-heading short-month large-controls');
     expect(month(card)).toBe('Jun 2026');
@@ -1968,7 +1995,9 @@ describe("the month's short form", () => {
     // Back to the usual size: the first render draws the month in full rather than in the form
     // measured beside the large arrows, and the measurement after it agrees.
     layout.navigation = 100;
-    card.setConfig(buildConfig({ ...BASE, toolbar: { ...NAVIGATION_ONLY, size: 'normal' } }));
+    card.setConfig(
+      buildConfig({ ...BASE, ...LIST_ALONE, toolbar: { ...NAVIGATION_ONLY, size: 'normal' } }),
+    );
     await card.updateComplete;
     expect(heading(card).className).toBe('card-toolbar toolbar-heading');
     expect(month(card)).toBe('June 2026');
@@ -1976,19 +2005,93 @@ describe("the month's short form", () => {
     expect(month(card)).toBe('June 2026');
   });
 
+  it('is measured once the header is laid out, where the first draw came before that', async () => {
+    // At full size the card has its width at once, while `ha-card` lays out what it holds only
+    // after it has drawn itself. With its events at hand the card has no other reason to draw again.
+    const boxes = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    const laidOut = boxes.getMockImplementation()!;
+    let laid = false;
+    boxes.mockImplementation(function (this: HTMLElement) {
+      const unlaid = !laid && this.closest('.toolbar-heading');
+      return unlaid ? new DOMRect(0, 0, 0, 0) : laidOut.call(this);
+    });
+    layout.card = fullFrom() - 1;
+    const card = await mount({ ...LIST_ALONE });
+    await measure(card, layout.card);
+    expect(month(card)).toBe('June 2026');
+
+    laid = true;
+    await measure(card, layout.card);
+    expect(month(card)).toBe('Jun 2026');
+  });
+
   it("keeps the gap before the row's end without the arrows, where the end group stays empty", async () => {
     // The group at the row's end is drawn without navigation too, so the month still loses the
     // gap before it, and is shortened rather than cut off in the band of widths that gap costs.
     const card = await mount({
+      ...LIST_ALONE,
       toolbar: { ...NAVIGATION_ONLY, navigation: false, add_event: true },
     });
     expect(root(card).querySelector('.date-navigation')).toBeNull();
 
     await measure(card, layout.probe + HEADING_GAP - 1);
     expect(month(card)).toBe('Jun 2026');
+    expect(heardMonth(card)).toBe('June 2026');
 
     await measure(card, layout.probe + HEADING_GAP);
     expect(month(card)).toBe('June 2026');
+    expect(heardMonth(card)).toBe('June 2026');
+  });
+
+  it('keeps the year beside the mode button’s pictogram for each month it fits, moving no control', async () => {
+    measureByLetters();
+    Object.assign(layout, { probe: 200, navigation: 80 });
+    const card = await mount({
+      language: 'fi',
+      toolbar: { ...NAVIGATION_ONLY, mode_button: true },
+    });
+    const row = () => root(card).querySelector('.toolbar-heading')!;
+    const button = () =>
+      root(card).querySelector<HTMLElement>('.mode-menu-slot .mode-button')!.dataset.form;
+
+    // "Kesä 2026" needs 252 there, "Heinä 2026" 262 and the widest, "Marras 2026", 272.
+    await measure(card, 256);
+    expect(month(card)).toBe('Kesä 2026');
+    expect(button()).toBe('icon');
+    expect(row().classList.contains('tight')).toBe(true);
+
+    for (let week = 0; week < 3; week++) {
+      segments(card)[2].click();
+      await settle(card);
+    }
+    expect(month(card)).toBe('Heinä');
+    expect(heardMonth(card)).toBe('Heinäkuu 2026');
+    expect(button()).toBe('icon');
+    expect(row().classList.contains('tight')).toBe(true);
+
+    // A resize over this month's own limit is enough, far from the widest month's.
+    await measure(card, 263);
+    expect(month(card)).toBe('Heinä 2026');
+    await measure(card, 260);
+    expect(month(card)).toBe('Heinä');
+    await measure(card, 263);
+    expect(month(card)).toBe('Heinä 2026');
+  });
+
+  it('leaves the year out without a mode button too, where the short month does not fit with it', async () => {
+    measureByLetters();
+    Object.assign(layout, { probe: 200, navigation: 80 });
+    const card = await mount({ language: 'fi', toolbar: NAVIGATION_ONLY });
+
+    // "Kesä 2026" needs 214 beside the arrows and their gap.
+    await measure(card, 215);
+    expect(month(card)).toBe('Kesä 2026');
+    expect(root(card).querySelector('.toolbar-heading')!.classList.contains('tight')).toBe(false);
+    await measure(card, 211);
+    expect(month(card)).toBe('Kesä');
+    expect(heardMonth(card)).toBe('Kesäkuu 2026');
+    await measure(card, 215);
+    expect(month(card)).toBe('Kesä 2026');
   });
 
   it('never shortens the month while the chips show', async () => {
@@ -2012,7 +2115,11 @@ describe("the month's short form", () => {
     expect(chipsFrom).toBeGreaterThan(fullFrom());
 
     try {
-      const card = await mount({ toolbar: { ...NAVIGATION_ONLY, legend: 'chips' } });
+      const card = await mount({
+        entities: ['calendar.anna', 'calendar.ben'],
+        toolbar: { ...NAVIGATION_ONLY, legend: 'chips' },
+        ...LIST_ALONE,
+      });
       await measure(card, chipsFrom + 100);
       await runFrames(card);
       expect(heading(card).className).toBe('card-toolbar toolbar-heading chips-shown');
@@ -2022,7 +2129,7 @@ describe("the month's short form", () => {
       // with them is in full, though it would be short without them.
       await measure(card, fullFrom() - 1);
       expect(heading(card).className).toBe('card-toolbar toolbar-heading chips-shown');
-      expect(root(card).querySelectorAll('.toolbar-heading .legend-chip')).toHaveLength(1);
+      expect(root(card).querySelectorAll('.toolbar-heading .legend-chip')).toHaveLength(2);
       expect(month(card)).toBe('June 2026');
       expect(childTexts(reserve(card))).toEqual(MONTHS_2000);
 
@@ -2065,7 +2172,7 @@ describe("the view switcher's words", () => {
     );
   }
 
-  const ALL_LABELS = ['List', 'Columns', 'Grid', 'Month'];
+  const ALL_LABELS = ['Agenda', 'Grid', 'Month'];
 
   it('are drawn from their own threshold, whatever the navigation', async () => {
     for (const navigation of [true, false]) {

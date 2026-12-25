@@ -10,10 +10,10 @@ import * as Activation from './activation';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
 import { MonthDays, READ } from './month-days';
-import * as Overlay from './overlay';
+import type * as Overlay from './overlay';
 import { todoLeaves } from './todo-seam';
 import { asksForToolbar } from '../config/config';
-import { UI } from '../config/constants';
+import { TIMING, UI } from '../config/constants';
 import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
@@ -91,9 +91,6 @@ export interface MonthHost {
   weatherForecasts(): Types.WeatherForecasts;
 }
 
-/** Whether a press on the day a narrow month has selected already opens it. */
-const SECOND_PRESS_OPENS: boolean = false;
-
 /**
  * One card's month. The card makes it once and tells it when it has rendered (`updated`), when its
  * width was measured and when it leaves the page, in the order it always did; it asks for a render of
@@ -169,6 +166,10 @@ export class MonthController {
    * for the configuration, width and font they were drawn by. Null while no height was too low for them.
    */
   private _besideLeast: { readonly by: ReadonlyArray<unknown>; readonly px: number } | null = null;
+
+  /** What Full Month and the list beside the weeks wait for once the card gave them up. */
+  private readonly _fullMonthLeft = new EventsRoom.GivenUp();
+  private readonly _besideLeft = new EventsRoom.GivenUp();
 
   /** The list that runs through the days beside the weeks, and the day read in it. */
   private readonly _days = new MonthDays({
@@ -871,22 +872,34 @@ export class MonthController {
     const config = this._host.config();
     const fills = this._host.holdsSectionsSlot();
     const asked = ViewConfig.monthMode(config);
-    const judged =
-      asked === 'full_month' && !this._form.narrow && (fills || this._host.inPanelView());
-    const besideOpen = !this._besideForm.narrow && (asked === 'day_list' || judged);
+    // Whatever mode is drawn, as the mode menu leaves out what the card is too low for.
+    const judged = !this._form.narrow && (fills || this._host.inPanelView());
+    const lowMonth = asked === 'full_month' && judged;
+    const besideOpen = !this._besideForm.narrow && (asked === 'day_list' || lowMonth);
     let fits = true;
     let beside = this._besideFits;
     if (judged || besideOpen) {
       const root = this._host.renderRoot();
       const card = root.querySelector<HTMLElement>('ha-card');
       const area = root.querySelector<HTMLElement>('.content-container');
-      const size = ViewConfig.resolveCardSize(config, 'month', judged ? 'wide' : 'narrow');
+      const size = ViewConfig.resolveCardSize(
+        config,
+        'month',
+        judged && asked !== 'day_list' ? 'wide' : 'narrow',
+      );
       const height = fills ? null : EventsRoom.roomHeight(size, asksForToolbar(config));
       const px = card && area ? this._room.read(card, area, height) : null;
       if (px === null) return;
       if (judged) {
         const held = this._roomRead && this._fullMonthFits;
-        fits = EventsRoom.hasRoom(px, held, EventsRoom.MONTH_ROOM_LINE);
+        const wide = root.querySelector('.month-container:not(.month-narrow)') !== null;
+        fits = this._fullMonthLeft.settle(
+          EventsRoom.hasRoom(px, held, EventsRoom.MONTH_ROOM_LINE),
+          wide,
+          px,
+          [config, this._monthWidthPx],
+          '',
+        );
       }
       this._roomRead = judged;
       if (besideOpen) beside = this._besideFitsIn(px);
@@ -920,11 +933,9 @@ export class MonthController {
     // What the weeks need depends on their width and font too: with another it is measured again.
     const date = root.querySelector('.month-narrow .month-date > .day:not(.month-first)');
     const font = date && getComputedStyle(date);
-    const by = [
-      this._host.config(),
-      this._monthWidthPx,
-      ...(font ? [font.fontSize, font.lineHeight, font.fontFamily] : []),
-    ];
+    const look = font ? [font.fontSize, font.lineHeight, font.fontFamily] : [];
+    const given = [this._host.config(), this._monthWidthPx];
+    const by = [...given, ...look];
     if (!by.every((each, index) => each === this._besideLeast?.by[index])) this._besideLeast = null;
     const weeks = root.querySelector<HTMLElement>('.month-tall > .month-weeks');
     if (weeks) {
@@ -935,7 +946,8 @@ export class MonthController {
     const line = this._scrollAsked === 'on' ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
     const least = this._besideLeast && this._besideLeast.px + (held ? 0 : line.enter - line.stay);
     this._besideRead = true;
-    return EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);
+    const fits = EventsRoom.hasRoom(px, held, line) && (least === null || px >= least);
+    return this._besideLeft.settle(fits, weeks !== null, px, given, look.join('|'));
   }
 
   /** Follows the list beside the weeks to the day selected, after every update. */
@@ -1459,16 +1471,30 @@ export class MonthController {
     this._host.requestUpdate();
   }
 
+  /** The narrow month's day pressed last, and when. */
+  private _pressedLast: { readonly day: number; readonly at: number } | null = null;
+
   /**
-   * A narrow month's day was pressed: selected, which its list shows. Without room for the list the
-   * press opens at once, as a wide month's does.
+   * A narrow month's day was pressed: selected, which its list shows. On the day selected already the
+   * press does what one on the date over the list does, but not as the second half of a double tap,
+   * which selects alone, nor from the keyboard. Beside a list of every day the marked day follows the
+   * reader, so a press there always goes to that day. Without room for the list the press opens at
+   * once, as a wide month's does.
    *
    * @param timestamp - The day's local midnight
    * @param cell - What was pressed
    * @param keyboard - Whether a key or assistive technology pressed it, which `none` still answers
    */
   pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
-    const again = SECOND_PRESS_OPENS && this.monthSelectedDay().getTime() === timestamp;
+    const last = this._pressedLast;
+    const at = Date.now();
+    // A key's or a reader's press is no half of a double tap.
+    if (!keyboard) this._pressedLast = { day: timestamp, at };
+    const again =
+      !keyboard &&
+      this.listsMonthDay &&
+      this.monthSelectedDay().getTime() === timestamp &&
+      !(last?.day === timestamp && at - last.at < TIMING.DOUBLE_PRESS);
     if (!this.weeksAlone && !again) this.selectMonthDay(timestamp);
     else this._host.pressMonthCell(timestamp, cell, keyboard);
   }

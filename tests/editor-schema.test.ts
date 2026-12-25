@@ -39,6 +39,7 @@ import {
   appliesToView,
   describeColumnLayoutBands,
   entityScopeFor,
+  fitAtWidth,
   resolveColumnFit,
   resolveEffectiveConfig,
 } from '../src/config/view';
@@ -1367,24 +1368,22 @@ describe('editor: displayed view and the Layout panel', () => {
         .filter(({ node, dataPath }) => 'selector' in node && dataPath[0] === 'month')
         .map(({ node }) => node.name);
 
-    const always = [
-      'narrow_card_height',
-      'narrow_card_max_height',
-      'min_day_width',
-      'start',
-      'weekend_background_color',
-      'today_background_color',
-      'cell_event_font_size',
-      'cell_time_font_size',
-    ];
-    expect(own(buildConfig({ view: 'month' }))).toEqual(always);
-    // Weeks Shown only from the start date's week: a calendar month always draws six.
-    expect(own(buildConfig({ view: 'month', month: { weeks: 4 } }))).toEqual(always);
-    expect(own(buildConfig({ view: 'month', month: { start: 'week' } }))).toEqual([
-      ...always.slice(0, 4),
-      'weeks',
-      ...always.slice(4),
-    ]);
+    // In every mode: viewers can pick another than the one it opens in.
+    for (const month of [{}, { start: 'week' }, { start: 'day_list' }] as const) {
+      expect(own(buildConfig({ view: 'month', month }))).toEqual([
+        'narrow_card_height',
+        'narrow_card_max_height',
+        'min_day_width',
+        'start',
+        'modes',
+        'weeks',
+        'scroll',
+        'weekend_background_color',
+        'today_background_color',
+        'cell_event_font_size',
+        'cell_time_font_size',
+      ]);
+    }
     // Month's, and nobody else's: the block is read only where Month is the view.
     expect(own(buildConfig({ view: 'grid', month: { min_day_width: 90 } }))).toEqual([]);
   });
@@ -1487,6 +1486,33 @@ describe('editor: the width table', () => {
 
     const rows = widthTableRows(ctx(config));
     expect(rows[rows.length - 1].layout).toBe('2 columns, scrolling sideways');
+  });
+
+  it('says that Grid’s lanes scroll below what they need, down to the width of a day without', () => {
+    const lanes = (count: number) =>
+      buildConfig({
+        view: 'grid',
+        days_to_show: 2,
+        entities: Array.from({ length: count }, (_, at) => `calendar.person_${at}`),
+        lanes: true,
+      });
+    const rows = (count: number) =>
+      widthTableRows({ ...ctx(lanes(count)), view: 'grid' }).map((row) => row.layout);
+
+    expect(rows(8)).toEqual(['2 columns', '1 column', '1 column, lanes scroll', 'as a list']);
+    // One lane needs no more than its day.
+    expect(rows(1)).toEqual(['2 columns', '1 column', 'as a list']);
+    const [, day, scrolls, list] = widthTableRows({ ...ctx(lanes(8)), view: 'grid' });
+    const { bands, fallbackBelowPx } = describeColumnLayoutBands(lanes(8), 'grid');
+    expect(day.width).toBe(`≥ ${bands[1].minWidthPx} px`);
+    expect(scrolls.width).toBe(`≥ ${fallbackBelowPx} px`);
+    expect(list.width).toBe(`< ${fallbackBelowPx} px`);
+    expect(fitAtWidth(lanes(8), 'grid', fallbackBelowPx)).toEqual({
+      kind: 'days',
+      days: 1,
+      lanes: 'scroll',
+    });
+    expect(fitAtWidth(lanes(8), 'grid', bands[1].minWidthPx)).toEqual({ kind: 'days', days: 1 });
   });
 
   it('says "1 column" rather than "1 columns"', () => {
@@ -2896,6 +2922,7 @@ describe('editor: the Card & Header panel', () => {
         'legend',
         'add_event',
         'view_switcher',
+        'mode_button',
         'reset',
         'refresh',
         'search',
@@ -2918,6 +2945,7 @@ const FULL_SIZE_CONTROLS = [
   'legend',
   'add_event',
   'view_switcher',
+  'mode_button',
   'reset',
   'refresh',
   'search',

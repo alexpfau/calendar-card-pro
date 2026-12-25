@@ -10,6 +10,7 @@ import { mdiCalendarBlankOutline, mdiFormatListChecks } from '@mdi/js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { storedChoices } from './helpers/device-choice';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
@@ -18,7 +19,6 @@ import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import * as TodoLists from '../src/todos/config';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 
 // The card's own load of todos.js never settles here, so the lists are named and colored from
 // the configuration, as a card is before todos.js arrives.
@@ -186,13 +186,7 @@ async function press(card: Card, element: HTMLElement): Promise<void> {
 
 /** The lists the device remembers as hidden, every card's entry together. */
 function storedLists(): unknown[] {
-  const text = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
-  if (text === null) return [];
-  const value = JSON.parse(text) as Record<string, unknown>;
-  const cards = Object.values(value).find((member) => typeof member === 'object') as object;
-  return Object.values(cards).flatMap(
-    (entry) => (entry as { hiddenLists?: unknown[] }).hiddenLists ?? [],
-  );
+  return storedChoices().flatMap(({ hiddenLists }) => (hiddenLists as unknown[]) ?? []);
 }
 
 describe('a list that belongs to a calendar, in the filter', () => {
@@ -285,7 +279,7 @@ describe('a list that belongs to a calendar, in the filter', () => {
     // A list named as its person reads To-dos; another keeps its name.
     expect(split(card)).toEqual([
       ['Calendar', P_ANNA, true],
-      ['To-dos', CHORES, true],
+      ['To-do', CHORES, true],
       ['Homework', HOMEWORK, true],
     ]);
     // Their to-dos alone, hidden: the person is partly shown, the ring stays while Homework shows.
@@ -293,7 +287,7 @@ describe('a list that belongs to a calendar, in the filter', () => {
     expect(head(card, P_ANNA).indeterminate).toBe(true);
     expect(split(card)).toEqual([
       ['Calendar', P_ANNA, true],
-      ['To-dos', CHORES, false],
+      ['To-do', CHORES, false],
       ['Homework', HOMEWORK, true],
     ]);
     await press(card, $(card, `.legend-menu-split [data-calendar="${HOMEWORK}"] input`)!);
@@ -538,7 +532,7 @@ describe('a profile split into its calendars and lists, in the filter’s menu (
       ['Anna', 'A'],
       ['Calendar', 'calendar'],
       ['Ben', 'calendar'],
-      ['To-dos', 'list'],
+      ['To-do', 'list'],
       ['Leo', 'L'],
       // On its own after the profiles, with its own mark.
       ['Not assigned', undefined],
@@ -702,7 +696,7 @@ describe('calendars and lists named alike in a profile’s split (backlog item 8
     expect(split(card).map(([label]) => label)).toEqual([
       'Calendar',
       'Leo',
-      'To-dos',
+      'To-do',
       'Homework',
       'calendar.ben_home',
       'calendar.ben_work',

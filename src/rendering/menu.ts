@@ -26,7 +26,7 @@ const ROWS =
 //-----------------------------------------------------------------------------
 
 /** Which menu a dialog is, so the card can close one without the other. */
-export type MenuKind = 'legend' | 'overflow' | 'layout' | 'todos' | 'choice';
+export type MenuKind = 'legend' | 'overflow' | 'layout' | 'mode' | 'todos' | 'choice';
 
 /**
  * What the controller needs of a menu besides its dialog: which menu it is, and the classes of

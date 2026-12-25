@@ -3,10 +3,10 @@
  * left, what it shows and what ends it. Under every DST project too, since the day shown, the page
  * it comes back to and its hours are all counted in local days (`opened-day.dst.test.ts`).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
-import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import * as GridModel from '../src/utils/grid';
 
 vi.mock('../src/utils/logger', () => ({
@@ -67,6 +67,43 @@ describe('a press on a day', () => {
     expect(() => off.date(19)).toThrow('no control');
   });
 
+  it('finds Grid’s events as they lay, one over another, on the way back', async () => {
+    const card = await cardWithDays(
+      { view: 'grid', time_grid: { start_time: '08:00', end_time: '18:00' }, ...OPENS },
+      900,
+      [
+        [18, 9, 11, 'Workshop'],
+        [18, 9.5, 11, 'Call'],
+      ],
+    );
+    // The ten hours are drawn lower in the opened day than in the week.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() =>
+      card.day() ? 520 : 585,
+    );
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-scale-probe')
+        ? ({ fontSize: '14px', height: '3px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    onTestFinished(() => void vi.restoreAllMocks());
+    const laid = () =>
+      [...card.root.querySelectorAll('.grid-event')].map(
+        (event) => event.getAttribute('style')?.match(/inset-inline-start: ?calc\((\d+)%/)?.[1],
+      );
+    const before = laid();
+    expect(before).toEqual(['0', '6']);
+
+    await card.pressDate(18);
+    expect(laid()).toEqual(['0', '50']);
+    await card.click('.day-way-back');
+    expect(laid()).toEqual(before);
+    // Nor does the next measurement move them.
+    card.element.requestUpdate();
+    await card.settle();
+    expect(laid()).toEqual(before);
+  });
+
   it('loads nothing for a day of the page it is on', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     const before = card.loads();
@@ -84,6 +121,87 @@ describe('a press on a day', () => {
     expect(card.heading()).toBe('Thursday, March 19');
     await card.click('.day-way-back');
     expect(card.focused()).toMatch(/month-day-list-header/);
+  });
+
+  describe('on the day a narrow month has selected already', () => {
+    const narrow = (rest: Record<string, unknown>) => cardWithDays({ view: 'month', ...rest }, 380);
+    const later = () => vi.advanceTimersByTimeAsync(500);
+
+    it('opens the day, but not as a double tap, which selects it', async () => {
+      const card = await narrow({});
+      await card.pressDate(19);
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs()]).toEqual([null, []]);
+      expect(card.root.querySelector('.month-selected')!.getAttribute('aria-label')).toContain(
+        'March 19',
+      );
+      await later();
+      await card.pressDate(19);
+      expect(card.day()).toBe('2026-03-19');
+      await card.click('.day-way-back');
+      // Another day is selected first, however soon.
+      await card.pressDate(20);
+      expect(card.day()).toBeNull();
+    });
+
+    it('opens the day the month came up with, on the first press', async () => {
+      const card = await narrow({});
+      await card.pressDate(16);
+      expect(card.day()).toBe('2026-03-16');
+    });
+
+    it('runs what it is set to on the first tap of two, once', async () => {
+      const go = { action: 'navigate', navigation_path: '/trip/{date}' };
+      const card = await narrow({ day_tap_action: go });
+      await card.pressDate(16);
+      await card.pressDate(16);
+      expect(card.actions()).toHaveLength(1);
+    });
+
+    it('takes no key for the first half of a double tap', async () => {
+      const card = await narrow({});
+      card.date(16).focus();
+      await card.key('Enter');
+      expect(card.day()).toBeNull();
+      await card.pressDate(16);
+      expect(card.day()).toBe('2026-03-16');
+    });
+
+    it('does nothing where the author turned a day’s tap off', async () => {
+      const card = await narrow({ day_tap_action: { action: 'none' } });
+      await card.pressDate(19);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs(), card.actions()]).toEqual([null, [], []]);
+    });
+
+    it('opens the panel where a day’s tap is the panel', async () => {
+      const card = await narrow({ day_tap_action: { action: 'day-panel' } });
+      await card.pressDate(19);
+      expect(card.dialogs()).toEqual([]);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs().length]).toEqual([null, 1]);
+    });
+
+    it('opens the day where a day’s tap adds, as the date over the list does', async () => {
+      const card = await narrow({ day_tap_action: { action: 'add-event' } });
+      await card.pressDate(19);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs()]).toEqual(['2026-03-19', []]);
+    });
+
+    it('selects it again from the keyboard, as before', async () => {
+      const card = await narrow({});
+      await card.pressDate(19);
+      await later();
+      card.date(19).focus();
+      for (const key of ['Enter', ' ']) {
+        await card.key(key);
+        expect([card.day(), card.dialogs()]).toEqual([null, []]);
+      }
+    });
   });
 
   it('leaves the press to the card’s tap where that runs, and wins over it once written', async () => {
@@ -144,6 +262,56 @@ describe('a press on a day', () => {
     event.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
     event.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
     expect(heard).toEqual(['click', 'pointerdown', 'click']);
+  });
+
+  // A browser sends a tap's mouse events and click up to 80 ms after it, by then to what the opened
+  // day has under the finger.
+  const OPENINGS: ReadonlyArray<readonly [string, Record<string, unknown>, number, string?]> = [
+    ['the day a narrow month has selected', { view: 'month' }, 380],
+    ['the date over its list', { view: 'month' }, 380, '.month-day-list-header'],
+    ['a wide month’s day', { view: 'month' }, 900],
+    ['List’s date', { view: 'list' }, 900],
+    ['Day Cards’ date', { view: 'column' }, 900],
+    ['Grid’s date', { view: 'grid' }, 900],
+    [
+      'a date in the list beside a month',
+      { config_version: 8, view: 'month', month: { mode: 'day_list', scroll: 'on' } },
+      1000,
+      '[data-day="2026-03-16"] .month-day-list-header',
+    ],
+  ];
+  it.each(
+    OPENINGS.flatMap(([name, over, width, selector]) =>
+      ['touch', 'mouse', 'pen'].map((pointerType) => ({
+        name,
+        over,
+        width,
+        selector,
+        pointerType,
+      })),
+    ),
+  )('keeps the late click of a $pointerType on $name off the day it opens', async (opening) => {
+    const { over, width, selector, pointerType } = opening;
+    const events: DayEvents = [[16, 9, 11, 'Workshop']];
+    const card = await cardWithDays({ ...over, start_date: '2026-03-16' }, width, events);
+    const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+    const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType };
+    const target = selector ? card.root.querySelector<HTMLElement>(selector)! : card.date(16);
+    target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    target.dispatchEvent(new PointerEvent('pointerup', pointer));
+    await vi.advanceTimersByTimeAsync(80);
+    await card.settle();
+    expect(card.day()).toBe('2026-03-16');
+
+    const event = () => card.root.querySelector<HTMLElement>('.grid-event')!;
+    event().dispatchEvent(new MouseEvent('mousedown', { ...at, detail: 1 }));
+    event().dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    await card.settle();
+    expect(card.dialogs()).toEqual([]);
+    // The next press is one of its own.
+    await vi.advanceTimersByTimeAsync(250);
+    await card.clickOn(event());
+    expect(card.dialogs()).toHaveLength(1);
   });
 
   it.each(['list', 'grid', 'month'])(
@@ -424,6 +592,48 @@ describe('paging an opened day', () => {
     expect(card.focusedDay()).toBe('Tuesday, March 31, 2026');
   });
 
+  it('puts the events area back where it was scrolled, and brings another day into it', async () => {
+    const card = await cardWithDays({ view: 'grid', ...OPENS });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const place = Element.prototype.getBoundingClientRect;
+    // A date the scroll has taken partly out of the area, above its top.
+    let top = 60;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === area) return new DOMRect(0, 100, 900, 400);
+      if (this.matches('.day-add-button')) return new DOMRect(0, top, 100, 40);
+      return place.call(this);
+    });
+    const at = () => card.root.querySelector<HTMLElement>('.content-container')!.scrollTop;
+    area.scrollTop = 53;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(53);
+
+    // Nor where a deeper scroll leaves the header over the screen until it is pinned again.
+    top = -130;
+    const brought = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: brought,
+    });
+    area.scrollTop = 190;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(190);
+    expect(brought).not.toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    top = 60;
+    area.scrollTop = 53;
+
+    await card.pressDate(19);
+    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await card.click('.day-way-back');
+    expect(at()).toBe(13);
+    vi.restoreAllMocks();
+  });
+
   it('holds back what is drawn while another day loads', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     await card.pressDate(19);
@@ -515,6 +725,64 @@ describe('what an opened day shows', () => {
     expect(await drawn(lanes({ day: { lanes: true } }, false))).toBe(true);
   });
 
+  it('draws every lane where two have room, and scrolls those that don’t fit', async () => {
+    const people = Array.from({ length: 8 }, (_, at) => ({
+      entity: `calendar.person_${at}`,
+      lane: `Person ${at}`,
+    }));
+    const opened = async (width: number) => {
+      const card = await cardWithDays(
+        { view: 'list', lanes: true, entities: people, ...OPENS },
+        width,
+      );
+      await card.pressDate(19);
+      const track = card.root.querySelector<HTMLElement>('.grid-container')!.style;
+      return { lanes: card.element._day.dayConfig.lanes, track: track.gridTemplateColumns };
+    };
+    const phone = await opened(366);
+    expect(phone.lanes).toBe(true);
+    expect(Number(/minmax\((\d+)px/.exec(phone.track)?.[1])).toBeGreaterThanOrEqual(8 * 64);
+    expect(await opened(900)).toEqual({
+      lanes: true,
+      track: 'max-content repeat(1, minmax(0, 1fr))',
+    });
+    // No room for two: everyone's events in one day.
+    expect((await opened(200)).lanes).toBe(false);
+  });
+
+  it('settles on one number of rows where the row that would not fit is the tallest', async () => {
+    const card = await cardWithDays({ view: 'grid', ...OPENS });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    Object.defineProperty(area, 'clientHeight', { value: 202, configurable: true });
+    const day = card.element._day;
+    const computed = window.getComputedStyle.bind(window);
+    // Two banners and, where a third row is let in, a to-do's pill, a little taller.
+    const rows = () => day.dayConfig?.allday_band_max_rows ?? 3;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-allday-band')
+        ? ({
+            gridTemplateRows: rows() >= 3 ? '16.4px 16.4px 18.8px' : '16.4px 16.4px',
+            rowGap: '3px',
+            paddingTop: '3px',
+            paddingBottom: '3px',
+          } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    // One frame throughout, so a day that never settles fails here rather than hanging the run.
+    Object.defineProperty(document.timeline, 'currentTime', { value: 1, configurable: true });
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      Object.defineProperty(document.timeline, 'currentTime', { value: null, configurable: true });
+    });
+    await card.pressDate(22);
+    const settled: number[] = [];
+    for (let draw = 0; draw < 4; draw += 1) {
+      day._fitBand();
+      settled.push(rows());
+    }
+    expect(new Set(settled).size).toBe(1);
+  });
+
   it('gives the all-day band what a third of the area holds', async () => {
     const written = { time_grid: { allday_band_max_rows: 15 } };
     const card = await cardWithDays({ view: 'month', ...OPENS, ...written });
@@ -590,7 +858,7 @@ describe('what an opened day shows', () => {
   it('keeps its date row, with the way back over it, on a card without a heading', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false }, ...OPENS });
     await card.pressDate(19);
-    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('List');
+    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('Agenda');
     expect(card.root.querySelector('.grid-day-header .day')!.textContent!.trim()).toBe('19');
     expect(card.focused()).toMatch(/day-way-back/);
   });
@@ -599,7 +867,7 @@ describe('what an opened day shows', () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     await card.pressDate(19);
     const date: Date = card.element._newEventDate();
-    expect([date.getMonth(), date.getDate()]).toEqual([2, 19]);
+    expect([date.getMonth(), date.getDate(), date.getHours()]).toEqual([2, 19, 9]);
   });
 });
 

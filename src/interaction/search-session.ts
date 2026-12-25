@@ -84,8 +84,6 @@ export interface SearchHost {
    * a person's new picture in Home Assistant is a new one, so the rows draw it (backlog item 850).
    */
   faces?: unknown;
-  /** A calendar's name on this card. */
-  nameOf(entityId: string): string;
   /** A calendar's name where it could not be loaded. */
   failedNameOf(entityId: string): string;
   /**

@@ -613,6 +613,7 @@ describe('Card & Header on a card with lists', () => {
       'card:toolbar.todos: Sidebar Button',
       'card:toolbar.add_event: Add Button',
       'card:toolbar.view_switcher: View Switcher',
+      'card:toolbar.mode_button: Mode Button',
       'card:toolbar.legend: Calendar Filter',
       'card:toolbar.reset: Reset',
       'card:toolbar.refresh: Refresh',
@@ -624,7 +625,7 @@ describe('Card & Header on a card with lists', () => {
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
     ].map((each) => each.textContent?.trim());
     expect(hint).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     // Calendar Filter's forms say it hides lists too.
     expect(
@@ -634,7 +635,7 @@ describe('Card & Header on a card with lists', () => {
         ),
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
-      'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
+      'Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on.',
       'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
     ]);
 
@@ -660,6 +661,7 @@ describe('Card & Header on a card with lists', () => {
     expect(controls(editor)).toEqual([
       'card:toolbar.todos: Sidebar Button',
       'card:toolbar.add_event: Add Button',
+      'card:toolbar.legend: Calendar Filter',
       'card:toolbar.reset: Reset',
       'card:toolbar.refresh: Refresh',
       'card:toolbar.search: Search',
@@ -672,7 +674,7 @@ describe('Card & Header on a card with lists', () => {
         ),
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
-      'Appears once the card has a calendar: View Switcher, Calendar Filter, Date Navigation.',
+      'Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.',
     ]);
     const hint = [
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
@@ -702,12 +704,13 @@ describe('Card & Header on a card with lists', () => {
     expect(chips(alone)).toEqual([
       'actions:overlay.toolbar.todos',
       'actions:overlay.toolbar.add_event',
+      'actions:overlay.toolbar.legend',
       'actions:overlay.toolbar.reset',
       'actions:overlay.toolbar.refresh',
       'actions:overlay.toolbar.search',
     ]);
     expect(gated(alone)).toEqual([
-      'Appears once the card has a calendar: View Switcher, Calendar Filter, Date Navigation.',
+      'Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.',
     ]);
 
     const beside = await mountEditor(mixed(overlay));
@@ -716,6 +719,7 @@ describe('Card & Header on a card with lists', () => {
       'actions:overlay.toolbar.todos',
       'actions:overlay.toolbar.add_event',
       'actions:overlay.toolbar.view_switcher',
+      'actions:overlay.toolbar.mode_button',
       'actions:overlay.toolbar.legend',
       'actions:overlay.toolbar.reset',
       'actions:overlay.toolbar.refresh',
@@ -1068,7 +1072,7 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     const group = editor.shadowRoot!.querySelector('.page-group[data-heading="heading_toolbar"]')!;
     const hints = [...group.querySelectorAll('p.hint')].map((each) => each.textContent?.trim());
     expect(hints).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     expect(hints).toContain(
       'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',

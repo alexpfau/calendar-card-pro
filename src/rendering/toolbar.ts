@@ -44,7 +44,7 @@ import {
   mdiRefresh,
   mdiUndoVariant,
 } from '@mdi/js';
-import { TemplateResult, html, nothing, svg } from 'lit';
+import { TemplateResult, html, nothing } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { repeat } from 'lit/directives/repeat.js';
 
@@ -58,9 +58,12 @@ import {
   renderOnlyLine,
 } from './legend';
 import * as Menu from './menu';
+import { type ModeMenu, renderModeMenu } from './mode-menu';
+import { renderPictogram } from './pictogram';
 import { setSurfaceColor, surfaceColor } from './surface';
-import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
+import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS } from './view-pictograms';
 import * as Types from '../config/types';
+import type { View } from '../config/v8/types';
 import { UNLOCALIZED_ADD_EVENT_NAME } from '../interaction/add-event';
 import { startSwitcherSwipe } from '../interaction/switcher-swipe';
 import type { MonthHeadingText } from '../utils/paging';
@@ -225,30 +228,32 @@ export interface TodosButton {
   onActivate: () => void;
 }
 
-/** One view the switcher offers. */
+/** One entry of the switcher: a layout, whichever of its modes is drawn, or To-do. */
 export interface ViewOption {
-  view: Types.SwitcherEntry;
-  /** The view's name in the card's language. */
+  view: View;
+  /** Its name in the card's language. */
   label: string;
+  /** The view its pictogram shows, where that is not the layout's own: the minimal switcher's. */
+  drawnAs?: Types.EffectiveView;
 }
 
 /** What the card hands the wrapper when it should draw the view switcher. */
 export interface ViewSwitcher {
-  /** Every view, in the switcher's order. */
+  /** Every entry, in the switcher's order. */
   views: ReadonlyArray<ViewOption>;
   /**
-   * The entry marked as current: the layout drawn, which is List where a narrow card draws the
-   * list in place of the layout asked for and the switcher offers List, or To-dos while that view
+   * The entry marked as current: the layout drawn, which is Agenda where a narrow card draws the
+   * list in place of the layout asked for and the switcher offers it, or To-do while that view
    * shows.
    */
-  selected: Types.SwitcherEntry;
+  selected: View;
   /** Position in the swipe order when the marked layout is a stand-in for the requested one. */
-  swipeFrom?: Types.EffectiveView;
+  swipeFrom?: View;
   /**
    * The layout under the To-dos view, which the collapsed switcher's pill always shows and names;
    * `selected` where it is a layout.
    */
-  layout?: Types.EffectiveView;
+  layout?: View;
   /** The switcher's name in the card's language, "Layout", for its group and its menu. */
   name: string;
   /** The collapsed switcher's name and tooltip, the selected view's included: "Layout: Month". */
@@ -269,7 +274,9 @@ export interface ViewSwitcher {
    * layout, so it has no menu and never collapses.
    */
   fixed?: boolean;
-  onSelect: (view: Types.SwitcherEntry, side?: SwitchSide) => void;
+  /** Overdue to-dos in words, which the To-do entry beside the pill says and marks with a dot. */
+  overdue?: string;
+  onSelect: (view: View, side?: SwitchSide) => void;
   /**
    * The split pill's press while To-dos shows, which returns to the calendar and picks nothing:
    * the pill shows the layout drawn, the list where it stands in for a held pick, so a press on
@@ -293,8 +300,16 @@ export interface MonthHeading {
    * (`_syncMonthFit`), whichever form is drawn.
    */
   full: ReadonlyArray<MonthHeadingText>;
-  /** True while the short form is drawn, because the full one does not fit. */
+  /** True while a shorter form is drawn, because the full one does not fit. */
   short: boolean;
+  /** The heading in full, which assistive technology hears while a shorter form is drawn. */
+  spoken?: string;
+  /** True beside the mode button's pictogram, where the row's spacing closes up. */
+  tight?: boolean;
+  /** True where even the shortest leaves the controls beside it no room, which then stand below. */
+  wraps?: boolean;
+  /** Every month in its shorter forms, measured as {@link full} is, once the full one does not fit. */
+  shorter?: ReadonlyArray<ReadonlyArray<MonthHeadingText>>;
   /**
    * What follows the heading's words on their line, where the heading names a single day: what
    * that day's own header would say besides its date (`opened-day.ts`).
@@ -305,6 +320,8 @@ export interface MonthHeading {
    * technology announces when they change.
    */
   range: string;
+  /** What is announced in its place, where a press said more than the dates; the dates otherwise. */
+  said?: string;
   /**
    * The mark the dates are drawn between, in the tooltip and the hidden live region, where the
    * card's language runs against the dashboard. Both are laid out in the dashboard's direction,
@@ -362,6 +379,8 @@ export interface HeaderToolbar {
   heading?: MonthHeading;
   /** Previous, home and next beside the month, which then opens a date picker. */
   navigation?: DateNavigation;
+  /** The mode button before them, where the layout on screen has something to choose. */
+  modes?: ModeMenu;
   /**
    * The calendar filter: chips in the middle of the heading row, or, folded, a button leading the
    * action row.
@@ -471,10 +490,28 @@ const LAYOUT_MENU: Menu.MenuParts = {
   page: 'layout-menu-page',
 };
 
-/** The card string naming each view in the switcher. */
+/** The view whose pictogram stands for each layout in the switcher. */
+const ENTRY_PICTOGRAMS = {
+  agenda: 'list',
+  time_grid: 'grid',
+  month: 'month',
+  // Until Year has a view of its own.
+  year: 'month',
+} as const satisfies Record<Exclude<View, 'todos'>, Types.EffectiveView>;
+
+/** The card string naming each entry of the switcher, but Year, which nothing draws yet. */
+export const ENTRY_LABEL_KEYS = {
+  agenda: 'viewAgenda',
+  time_grid: 'viewGrid',
+  month: 'viewMonth',
+  year: 'viewMonth',
+  todos: 'viewTodos',
+} as const satisfies Record<View, keyof Types.Translations>;
+
+/** The card string naming each view by itself, List and Day Cards by their modes. */
 export const VIEW_LABEL_KEYS = {
   list: 'viewList',
-  column: 'viewColumns',
+  column: 'modeDayCards',
   grid: 'viewGrid',
   month: 'viewMonth',
 } as const satisfies Record<Types.EffectiveView, keyof Types.Translations>;
@@ -1052,12 +1089,12 @@ function renderCloseButton(button: CloseButton): TemplateResult {
 }
 
 /**
- * Render a view's pictogram, in the current text color.
+ * Render an entry's pictogram, in the current text color.
  *
- * @param view - The view to draw
+ * @param option - The switcher's entry
  * @returns The icon
  */
-function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
+function renderEntryPictogram({ view, drawnAs }: ViewOption): TemplateResult {
   if (view === 'todos') {
     return html`<svg
       class="view-switcher-icon"
@@ -1069,19 +1106,7 @@ function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
       <path d=${TODOS_PICTOGRAM.path}></path>
     </svg>`;
   }
-  return html`<svg
-    class="view-switcher-icon"
-    viewBox=${VIEW_PICTOGRAM_VIEWBOX}
-    aria-hidden="true"
-    focusable="false"
-  >
-    <g fill="currentColor">
-      ${VIEW_PICTOGRAMS[view].map(
-        ([x, y, width, height, rx, opacity]) =>
-          svg`<rect x=${x} y=${y} width=${width} height=${height} rx=${rx} opacity=${opacity ?? nothing}></rect>`,
-      )}
-    </g>
-  </svg>`;
+  return renderPictogram(VIEW_PICTOGRAMS[drawnAs ?? ENTRY_PICTOGRAMS[view]]);
 }
 
 /**
@@ -1140,7 +1165,7 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
         ${
           labeled
             ? html`<span class="toolbar-button-label">${option.label}</span>`
-            : renderViewPictogram(option.view)
+            : renderEntryPictogram(option)
         }${pressed ? SURFACE_PROBES : nothing}
       </button>`;
     })}
@@ -1270,7 +1295,7 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
       Menu.pressMenuButton(ev, dialog, switcher.inert, LAYOUT_MENU);
     }
   };
-  const pick = (view: Types.SwitcherEntry) => (ev: MouseEvent) => {
+  const pick = (view: View) => (ev: MouseEvent) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
     const opener = dialog?.previousElementSibling;
@@ -1279,6 +1304,9 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
     if (ev.detail === 0 && opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     switcher.onSelect(view);
   };
+
+  const shown = switcher.views.find((option) => option.view === switcher.selected);
+  const pictogram = shown ? renderEntryPictogram(shown) : nothing;
 
   return html`<div class="view-switcher-collapsed">
     <button
@@ -1299,9 +1327,7 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
       ${
         // The raised split pill's stand-ins share its pictogram's binding, so a card without lists
         // draws the pill exactly as before.
-        switcher.pillPressed === 'true'
-          ? html`${renderViewPictogram(switcher.selected)}${SURFACE_PROBES}`
-          : renderViewPictogram(switcher.selected)
+        switcher.pillPressed === 'true' ? html`${pictogram}${SURFACE_PROBES}` : pictogram
       }
       <svg class="view-switcher-caret" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d=${mdiMenuDown}></path>
@@ -1332,7 +1358,7 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
             ?autofocus=${selected}
             @click=${pick(option.view)}
           >
-            ${renderViewPictogram(option.view)}
+            ${renderEntryPictogram(option)}
             <span class="layout-menu-label">${option.label}</span>
             ${
               selected
@@ -1395,7 +1421,9 @@ const popupWhile = directive(
  */
 function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): TemplateResult {
   const showing = switcher.selected === 'todos';
-  const layout = switcher.layout ?? (switcher.selected as Types.EffectiveView);
+  const layout = switcher.layout ?? switcher.selected;
+  const overdue = showing ? undefined : switcher.overdue;
+  const name = overdue === undefined ? todos.label : `${todos.label}, ${overdue}`;
   const onClick = (ev: Event) => {
     ev.stopPropagation();
     switcher.onSelect('todos', switcherSide(ev.currentTarget));
@@ -1417,14 +1445,14 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
       showing,
     )}<button
       type="button"
-      class=${`view-switcher-segment icon-only todos-entry${showing ? ' selected' : ''}`}
+      class=${`view-switcher-segment icon-only todos-entry${showing ? ' selected' : ''}${overdue === undefined ? '' : ' overdue'}`}
       data-view="todos"
       aria-pressed=${showing ? 'true' : 'false'}
-      aria-label=${todos.label}
-      title=${todos.label}
+      aria-label=${name}
+      title=${name}
       @click=${onClick}
     >
-      ${renderViewPictogram('todos')}${showing ? SURFACE_PROBES : nothing}
+      ${renderEntryPictogram(todos)}${showing ? SURFACE_PROBES : nothing}
     </button>
   </div>`;
 }
@@ -1609,11 +1637,20 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     >${renderOverlaid(heading.reserve)}</span
   >`;
   const measure = html`<span class="toolbar-month-measure" aria-hidden="true"
-    ><span class="toolbar-month-probe">${renderOverlaid(heading.full)}</span></span
+    ><span class="toolbar-month-probe">${renderOverlaid(heading.full)}</span>${heading.shorter?.map(
+      (form) => html`<span class="toolbar-month-probe">${renderOverlaid(form)}</span>`,
+    )}</span
   >`;
   const live = html`<span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite"
-    >${range}</span
+    >${TextDirection.inLanguageDirection(heading.said ?? heading.range, heading.languageMark ?? '')}</span
   >`;
+  const drawn = renderHeadingText(heading.text);
+  // A shorter form is only drawn; the full one is what the button is called and what is read out.
+  const words =
+    heading.spoken === undefined
+      ? drawn
+      : html`<span aria-hidden="true">${drawn}</span
+          ><span class="label-name">${heading.spoken}</span>`;
 
   if (!nav) {
     return html`<div class="toolbar-month">
@@ -1621,7 +1658,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
       <span class="toolbar-month-slot">
         <span class="toolbar-month-label" title=${range}
           ><bdi class="toolbar-month-text"
-            ><span class="toolbar-month-cap"></span>${renderHeadingText(heading.text)}</bdi
+            ><span class="toolbar-month-cap"></span>${words}</bdi
           ></span
         >
       </span>
@@ -1647,9 +1684,14 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         @click=${openPicker}
       >
         <span class="toolbar-month-label"
-          ><bdi class="toolbar-month-text"
-            ><span class="toolbar-month-cap"></span>${renderHeadingText(heading.text)}</bdi
-          ><svg class="toolbar-month-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          ><bdi class="toolbar-month-text"><span class="toolbar-month-cap"></span>${words}</bdi
+          ><svg
+            class="toolbar-month-icon"
+            viewBox="0 0 24 24"
+            preserveAspectRatio=${heading.tight ? 'xMidYMid slice' : nothing}
+            aria-hidden="true"
+            focusable="false"
+          >
             <path d=${mdiMenuDown}></path></svg
         ></span>
       </button>
@@ -1799,6 +1841,13 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
   const todos = toolbar.body === 'todos';
   const chips = drawsLegendChips(toolbar) ? toolbar.legend : undefined;
   const heading = toolbar.heading;
+  // One binding before the arrows' own, so a card with nothing to choose draws the row as before.
+  const end = (nav: DateNavigation | undefined) =>
+    toolbar.modes
+      ? html`${renderModeMenu(toolbar.modes)}${nav ? renderDateNavigation(nav) : nothing}`
+      : nav
+        ? renderDateNavigation(nav)
+        : nothing;
   const className = [
     'card-toolbar',
     'toolbar-heading',
@@ -1809,6 +1858,9 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     heading || todos ? '' : 'no-month',
     todos ? 'todos-body' : '',
     heading?.short ? 'short-month' : '',
+    // Neither fits beside the other at their shortest (`HeadingFit`).
+    heading?.wraps ? 'wraps' : '',
+    heading?.tight && toolbar.navigation ? 'tight' : '',
     toolbar.large ? 'large-controls' : '',
   ]
     .filter((cls) => cls !== '')
@@ -1825,7 +1877,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
         </div>
         ${chips ? renderLegendChips(chips) : nothing}
         <div class="toolbar-heading-end">
-          ${toolbar.navigation ? renderDateNavigation(toolbar.navigation) : nothing}
+          ${end(toolbar.navigation)}
           ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
         </div>
       </div>
@@ -1837,7 +1889,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     </div>
     ${chips ? renderLegendChips(chips) : nothing}
     <div class="toolbar-heading-end">
-      ${toolbar.navigation ? renderDateNavigation(toolbar.navigation) : nothing}
+      ${end(toolbar.navigation)}
       ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
     </div>
   </div>`;
@@ -1859,7 +1911,7 @@ function onlyLine(toolbar: HeaderToolbar): TemplateResult | typeof nothing {
 
 /**
  * Whether the header toolbar is drawn at all: only while it holds a control. Its heading row, and
- * the month in it, come with it.
+ * the month in it, come with it. The mode button counts but over an opened day (`ModeMenu.alone`).
  *
  * @param toolbar - The controls the card wants
  * @returns True when `renderHeaderToolbar` draws it
@@ -1871,6 +1923,7 @@ export function drawsToolbar(toolbar: HeaderToolbar): boolean {
     toolbar.viewSwitcher ||
     toolbar.todos ||
     toolbar.navigation ||
+    toolbar.modes?.alone ||
     toolbar.reset ||
     toolbar.refresh ||
     toolbar.search ||

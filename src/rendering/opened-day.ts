@@ -24,9 +24,7 @@ import * as Leaves from './leaves';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
-import { deepActiveElement } from './popover-shell';
 import * as Toolbar from './toolbar';
-import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
@@ -34,13 +32,17 @@ import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
+import { deepActiveElement } from '../utils/focus';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
+import type { HeadingStep } from '../utils/heading-fit';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import { hostOf, scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
+import { focusOn, guardPress } from '../utils/press-focus';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -60,23 +62,14 @@ const LEAST_HOURS = 4;
 /** What stays over the hour the hours open at, so its label is whole, in pixels. */
 const LEAD_ROOM = 8;
 
-/** A lane's least width in a day drawn alone, in pixels; one narrower and the lanes are not drawn. */
-const LEAST_LANE = 64;
-
 /** What the hours leave above the event or the moment they open at, in minutes. */
 const LEAD_MINUTES = { now: 60, event: 15 } as const;
 
 /** What stays free under a card fitted to the screen, in pixels. */
 const SCREEN_FOOT = 8;
 
-/** How long after a press opened or left the day another is still the same one: a double tap's. */
-const DOUBLE_TAP = 300;
-
 /** The share of the events area the all-day band may take, as Grid's own band will (773). */
 const BAND_SHARE = 1 / 3;
-
-/** What a press may still send at what it brought up (`guardPress`). */
-const GUARDED = ['pointerdown', 'mousedown', 'click'];
 
 /** Keeps the card's top clear of Home Assistant's own header, which stays over the page. */
 const SCREEN_HEAD =
@@ -94,6 +87,8 @@ export interface OpenedDayHost {
   cardRightToLeft(): boolean;
   /** The declarations the view behind writes for the card's own height, none where it has none. */
   cardSize(): Record<string, string>;
+  /** Has List's columns draw a day they left out as read. */
+  columnsShow(day: string): void;
   config(): Types.Config;
   effectiveLanguage(): string;
   emptyDays(): MonthRender.EmptyDays;
@@ -107,7 +102,7 @@ export interface OpenedDayHost {
   isBeingEdited(): boolean;
   isConnected(): boolean;
   isInitialLoad(): boolean;
-  /** Whether the author wants a day in lanes, or undefined where nothing written for Grid says. */
+  /** Whether this viewer or the author wants a day in lanes; undefined where neither says for Grid. */
   laneChoice(): boolean | undefined;
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
@@ -205,6 +200,9 @@ export class OpenedDayController {
 
   /** The rows the all-day band has room for, or null before it was drawn (`_fitBand`). */
   private _bandRows: number | null = null;
+
+  /** The tallest of its rows since the day was drawn at this width, which every one of them gets. */
+  private _bandRow: { readonly key: string; readonly px: number } | null = null;
 
   /** The events area watched for its height while the day is open, which the band is a share of. */
   private _watched: { readonly area: HTMLElement; readonly observer: ResizeObserver } | null = null;
@@ -365,6 +363,16 @@ export class OpenedDayController {
   }
 
   /**
+   * Opens a day for something on it that takes focus itself, a to-do a search picked.
+   *
+   * @param day - The day
+   */
+  openDayFor(day: Date): void {
+    this.openDay(day, true);
+    this._focus = null;
+  }
+
+  /**
    * Opens the day the card this one was opened from had open: before this one is drawn, with no press
    * to it here and no focus of its own, which is the dialog's to place.
    *
@@ -452,8 +460,8 @@ export class OpenedDayController {
       this._behind?.day !== key &&
       !this._host.monthHolds(day);
     if (elsewhere || !Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
-      this._pages.goToPickedDate(key);
-    }
+      this._pages.goToDay(day);
+    } else this._host.columnsShow(key);
     if (this._host.layoutView() === 'month') {
       this._month.headingSelection = null;
       this._month.monthSelection = MonthDay.monthSelectionOf(
@@ -534,19 +542,21 @@ export class OpenedDayController {
   /**
    * Has the events of a day loaded: nothing where the page behind the day already loaded them,
    * which every day opened from it is on; else the page of the view behind that holds the day, so
-   * going back waits for nothing; else, for a day that view leaves out, a page starting on it.
+   * going back waits for nothing, loaded further for a day that view leaves out.
    *
    * @param day - The day
    */
   private _load(day: Date): void {
-    if (!this._pages.loadCovers(day)) this._pages.goToPickedDate(FormatUtils.getLocalDateKey(day));
-    if (!this._pages.loadCovers(day)) this._pages.goToPage(Dates.startOfDay(day));
+    if (!this._pages.loadCovers(day)) this._pages.goToDay(day);
+    if (!this._pages.loadCovers(day) && !this._pages.loadThrough(day)) {
+      this._pages.goToPage(Dates.startOfDay(day));
+    }
     this.settleDay();
   }
 
   /** Draws the day asked for once the events held are those of its page. Before every render. */
   settleDay(): void {
-    if (this._asked !== null && this._pages.pageRequested === this._pages.pageShown) {
+    if (this._asked !== null && !this._pages.pageLoads) {
       this._drawn = this._asked;
     }
   }
@@ -656,31 +666,41 @@ export class OpenedDayController {
 
   /**
    * Whether the day draws lanes: as the author wrote for Grid's day, else where the card names any,
-   * with `lane:` on a profile or `lanes` on in a view. Either way only where every one of them has
-   * room, so nobody is missing from the day.
+   * with `lane:` on a profile or `lanes` on in a view. Either way only where two of them have room.
+   * Every one is drawn, and those that don't fit scroll into view, so nobody is missing from the
+   * day.
    *
    * @param config - The card's configuration
    * @returns True for lanes
    */
   private _drawsLanes(config: Types.Config): boolean {
-    const named =
+    return this._namesLanes(config) && this._lanesFit;
+  }
+
+  /** Whether the opened day draws lanes, or undefined where fewer than two would. */
+  get dayLanes(): boolean | undefined {
+    if (!this.dayIsOpen || !this._lanesFit) return undefined;
+    return this._namesLanes(this._host.config());
+  }
+
+  /** Whether the day is asked for in lanes. */
+  private _namesLanes(config: Types.Config): boolean {
+    return (
       this._host.laneChoice() ??
       (config._profiles?.profiles.some((profile) => typeof profile.lane === 'string') ||
         ViewConfig.VIEWS.some((view) =>
           Lanes.lanesOn(ViewConfig.resolveEffectiveConfig(config, view), view),
-        ));
-    if (!named) return false;
-    const own = { lanes: true, days_to_show: 1, min_lane_width: LEAST_LANE };
+        ))
+    );
+  }
+
+  /** Whether there are two lanes or more, and room for two: any more scroll into view. */
+  private get _lanesFit(): boolean {
     const fit = this._host.fitConfig();
-    const day = {
-      ...fit,
-      ...own,
-      time_grid: { ...blockOf(fit), ...own, min_days_fallback: 'list' },
-    };
+    const day = { ...fit, lanes: true, time_grid: { ...blockOf(fit), lanes: true } };
     return (
       Lanes.laneUniverse(day, 'grid').length >= 2 &&
-      ViewConfig.resolveColumnFit('grid', day as Types.Config, this._host.measuredWidthPx(), null)
-        .view === 'grid'
+      ViewConfig.dayHoldsLanes(day as Types.Config, this._host.measuredWidthPx())
     );
   }
 
@@ -711,18 +731,29 @@ export class OpenedDayController {
    * besides its date, its forecast, its week and its date in a second calendar.
    *
    * @param short - Whether it takes the language's short form
+   * @param step - How it shares the row with the mode button, where one is drawn
    * @returns The heading
    */
-  dayHeading(short: boolean): Toolbar.MonthHeading | undefined {
+  dayHeading(
+    short: boolean,
+    step?: HeadingStep & { readonly wraps: boolean },
+  ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
+    const shortest = Paging.dayHeadings(language, 'short', now, day);
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
+      ...(short && {
+        spoken: Paging.monthHeadingText(Paging.dayHeadingParts(day, language, 'long', now)),
+      }),
       reserve: [],
-      full: Paging.dayHeadings(language, now),
+      full: Paging.dayHeadings(language, 'long', now, day),
       short,
+      // A day has no shorter form than the short one.
+      shorter: [shortest, shortest],
+      ...(step && { wraps: step.wraps, tight: step.mode === 'icon' }),
       range: MonthRender.monthDayTitle(day, language),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),
@@ -731,19 +762,19 @@ export class OpenedDayController {
 
   /**
    * The range the heading says to a screen reader: on the way back from a day the view's name and
-   * its range, so the return is said once; its range alone from the next page on.
+   * its range, so the return is said once; from the next page on what the view says itself.
    *
    * @param range - The view's range
-   * @returns What to say
+   * @returns What to say, or undefined where the view was not just come back to
    */
-  dayReturned(range: string): string {
+  dayReturned(range: string): string | undefined {
     const back = this._returned;
-    if (!back) return range;
+    if (!back) return undefined;
     if (back.page === this._pages.pageRequested && back.view === this._host.layoutName()) {
       return `${back.view}, ${range}`;
     }
     this._returned = null;
-    return range;
+    return undefined;
   }
 
   /**
@@ -917,13 +948,13 @@ export class OpenedDayController {
     const card = this._card;
     if (this._onScreen || !card || card.offsetHeight <= 0) return;
     this._onScreen = true;
-    const column = scrollerOf(card);
+    const column = verticalScrollerOf(card);
     const above = column ? column.getBoundingClientRect().top : 0;
     // Home Assistant's header covers the page's top, never a column's own.
     const head = column ? SCREEN_FOOT : computedPx(getComputedStyle(card).scrollMarginTop);
     const top = card.getBoundingClientRect().top - above;
     if (top < head - SCREEN_FOOT) {
-      scrollPage(card, top - head);
+      scrollBehind(card, top - head);
       this._broughtTo = card.getBoundingClientRect().top;
     }
     const height = column ? column.clientHeight : window.innerHeight;
@@ -953,6 +984,10 @@ export class OpenedDayController {
    * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
    * one, whatever the row limit says: what a day has besides its hours is hidden only where there is
    * no room for it, and never leaves the hours without theirs.
+   *
+   * Counted in the tallest row the band has had for the day at this width, never in the tallest one
+   * drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
+   * height, a to-do could leave for want of room, and come back for the room it left, without end.
    */
   private _fitBand(): void {
     const area = this._area;
@@ -960,8 +995,11 @@ export class OpenedDayController {
     if (!area || !band || area.clientHeight <= 0) return;
     const style = getComputedStyle(band);
     const tracks = style.gridTemplateRows.split(' ').map(computedPx);
-    const row = Math.max(...tracks.filter((track) => track > 0));
-    if (!Number.isFinite(row)) return;
+    const drawn = Math.max(...tracks.filter((track) => track > 0));
+    if (!Number.isFinite(drawn)) return;
+    const key = `${this._drawn} ${area.clientWidth}`;
+    const row = Math.max(drawn, this._bandRow?.key === key ? this._bandRow.px : 0);
+    this._bandRow = { key, px: row };
     const gap = computedPx(style.rowGap);
     const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
     const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
@@ -1023,7 +1061,7 @@ export class OpenedDayController {
   /** Puts focus where the day, or the view it came back to, starts, once that is drawn. */
   private _settleFocus(): void {
     const focus = this._focus;
-    if (!focus || this._pages.pageRequested !== this._pages.pageShown) return;
+    if (!focus || this._pages.pageLoads) return;
     const root = this._host.renderRoot();
     if (!root) return;
     this._focus = null;
@@ -1038,14 +1076,24 @@ export class OpenedDayController {
     const area = this._area;
     const behind = this._behind;
     this._behind = null;
-    if (area && behind && behind.page === this._pages.pageRequested) {
+    const returned = behind?.page === this._pages.pageRequested;
+    if (area && behind && returned) {
+      // As in `_placeHours`: what is pinned only once measured would take the place along with it.
+      area.style.setProperty('overflow-anchor', 'none');
       area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => area.style.removeProperty('overflow-anchor')),
+      );
     }
     // The list beside a month's weeks goes to its place first, which the date is looked for in.
     this._month.syncMonthDays();
     const target = this._dateOn(Paging.pageStart(focus.day));
-    if (area && target) {
+    // The day it was opened on stands where it stood; one turned to since may be out of sight. A
+    // header that stays at the area's top reads as out of sight until it is measured again, so its
+    // place is never asked of it.
+    const stands = returned && behind?.day === focus.day;
+    if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);
     }
@@ -1053,11 +1101,13 @@ export class OpenedDayController {
     // What the opening moved the dashboard by goes back, unless the reader moved it since.
     if (card && behind && this._broughtTo !== null) {
       const top = card.getBoundingClientRect().top;
-      if (Math.abs(top - this._broughtTo) < 1) scrollPage(card, top - behind.at);
+      if (Math.abs(top - this._broughtTo) < 1) scrollBehind(card, top - behind.at);
     }
     if (card && target && !onScreen(target)) {
-      if (behind?.day === focus.day) scrollPage(card, card.getBoundingClientRect().top - behind.at);
-      if (!onScreen(target)) target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+      if (behind?.day === focus.day)
+        scrollBehind(card, card.getBoundingClientRect().top - behind.at);
+      if (!stands && !onScreen(target))
+        target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
     focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
   }
@@ -1079,6 +1129,8 @@ export class OpenedDayController {
     for (const element of area.querySelectorAll<HTMLElement>(Activation.DAYS_NAMED)) {
       const drawn = Activation.dayControlOn(element) ?? Activation.dayNamedBy(element);
       if (drawn === undefined) continue;
+      // The date of a List day going on in another column, which is for the eye alone.
+      if (element.querySelector(':scope > [aria-hidden="true"] .date-again')) continue;
       // Any moment of the day: a day as grouped is stamped with its first event's.
       const at = Dates.startOfDay(new Date(drawn)).getTime();
       if (at === day.getTime()) own = element;
@@ -1127,12 +1179,6 @@ export class OpenedDayController {
 // HELPERS
 //-----------------------------------------------------------------------------
 
-/** The element whose shadow root an element is in, or null in the document itself. */
-function hostOf(element: Element): Element | null {
-  const root = element.getRootNode();
-  return root instanceof ShadowRoot ? root.host : null;
-}
-
 /** A card's own options for Grid, or none. */
 function blockOf(config: Types.Config): Partial<Types.TimeGridOverrides> {
   return Helpers.isConfigBlock(config.time_grid) ? config.time_grid : {};
@@ -1149,85 +1195,11 @@ function clock(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
-/**
- * Moves focus, with its ring only where a key asked for it. A browser that does not take the option
- * decides by the press itself, as it does everywhere else. What takes no focus of its own, as a date
- * nothing happens on, takes it this once, and is no stop of the Tab key's.
- *
- * @param element - Where focus goes
- * @param ring - Whether it shows
- */
-function focusOn(element: HTMLElement | null, ring: boolean): void {
-  if (!element) return;
-  if (element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
-    element.setAttribute('tabindex', '-1');
-    element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true });
-  }
-  element.focus({ preventScroll: true, focusVisible: ring } as FocusOptions);
-}
-
 /** Whether an element's middle is on the screen. */
 function onScreen(element: HTMLElement): boolean {
   const { top, bottom } = element.getBoundingClientRect();
   const middle = (top + bottom) / 2;
   return middle >= 0 && middle <= window.innerHeight;
-}
-
-/** The column a dashboard scrolls the card in, or null where the page scrolls it. */
-function scrollerOf(card: HTMLElement): Element | null {
-  let node: Element | null = card;
-  while ((node = node.parentElement ?? hostOf(node))) {
-    if (node === document.body || node === document.documentElement) return null;
-    if (
-      node.scrollHeight > node.clientHeight &&
-      /auto|scroll/.test(getComputedStyle(node).overflowY)
-    ) {
-      return node;
-    }
-  }
-  return null;
-}
-
-/**
- * Scrolls what the card scrolls with: the page, or a column of its own a dashboard draws.
- *
- * @param card - The card
- * @param by - How far down, in pixels
- */
-function scrollPage(card: HTMLElement, by: number): void {
-  const column = scrollerOf(card);
-  if (column) column.scrollTop += by;
-  else window.scrollBy({ top: by, behavior: 'instant' });
-}
-
-/**
- * Keeps what the press that opened or left a day still sends off what it brought up: the mouse press and the
- * click a browser derives from a finger, aimed where it lifted, and the second press of a double tap.
- * A later press is a new one, and ends it. A click of no count is assistive technology's, which owes
- * nothing.
- *
- * @param root - The card's shadow root, which hears both before anything in it
- * @returns Ends it
- */
-function guardPress(root: HTMLElement | DocumentFragment | undefined): (() => void) | undefined {
-  if (!root) return undefined;
-  const pressed = performance.now();
-  const refuse = (ev: Event): void => {
-    if (ev.type === 'click' && (ev as MouseEvent).detail === 0) return;
-    if (ev.type === 'pointerdown' && performance.now() - pressed > DOUBLE_TAP) {
-      end();
-      return;
-    }
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
-  };
-  const timer = setTimeout(() => end(), Constants.TIMING.DERIVED_CLICK_WINDOW);
-  const end = (): void => {
-    clearTimeout(timer);
-    for (const type of GUARDED) root.removeEventListener(type, refuse, true);
-  };
-  for (const type of GUARDED) root.addEventListener(type, refuse, true);
-  return end;
 }
 
 /**

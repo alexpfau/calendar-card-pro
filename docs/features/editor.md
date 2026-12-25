@@ -40,13 +40,13 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
 setting has a value for every layout:
 
-| Topic                | What it holds                                                                                                                                                              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Which Events**     | Days to Show and Start Date, Grid's hours, duplicates, event order, past events, all-day and multi-day events, empty days and Compact Mode                                 |
-| **Days**             | How each day announces itself: its date, week numbers, today and its indicator, past days and weekends, and Grid's and Month's shading                                     |
-| **Event Appearance** | What each event shows, Grid's now line and overlapping events, and how each part looks, Month's day text included                                                          |
-| **Size & Spacing**   | The card's height and spacing, Grid's hour height and hour labels, a compact list's and the narrow month's heights, what each layout draws on a narrow card, and the rules |
-| **Weather**          | This layout's forecast in the day header and beside each event, Month's beside its events only, and the weather entity every layout shares                                 |
+| Topic                | What it holds                                                                                                                                                                                |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Which Events**     | Days to Show and Start Date, Grid's hours, duplicates, event order, past events, all-day and multi-day events, empty days and Compact Mode                                                   |
+| **Days**             | How each day announces itself: its date, week numbers, today and its indicator, past days and weekends, and Grid's and Month's shading                                                       |
+| **Event Appearance** | What each event shows, Grid's now line and overlapping events, and how each part looks, Month's day text included                                                                            |
+| **Size & Spacing**   | The card's height and spacing, Grid's hour height and hour labels, a list's columns, a compact list's and the narrow month's heights, what each layout draws on a narrow card, and the rules |
+| **Weather**          | This layout's forecast in the day header and beside each event, Month's beside its events only, and the weather entity every layout shares                                                   |
 
 **Which Events** opens with **Date Range**: Days to Show, and Start Date's choices, which write
 the existing `start_date` option. Tomorrow writes `today+1`, Start of Week writes
@@ -54,8 +54,21 @@ the existing `start_date` option. Tomorrow writes `today+1`, Start of Week write
 `today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
 Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
-Month's page also holds **First Week** and **Weeks Shown**, which show
-[the coming weeks](/features/month-view#the-coming-weeks) rather than a calendar month. A tap on
+Month's page starts with **Modes**: **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
+Pick** which of them the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
+offers, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
+Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
+through every day.
+
+The mode Month opens in always stays checked under Viewers Can Pick, and so does the one a
+narrow card opens in, marked **Narrow Start**.
+
+Month's pages show and edit the value its three modes share. A mode can have one of its own in YAML,
+such as `month → day_list → event_gap`. The setting then says so under it, "Day List Has Its Own:
+4px", with a **Remove** that takes that line alone. A line that does nothing in its mode, such as
+`month → day_list → min_day_width`, stands under Stored Settings only.
+
+A tap on
 an event opens its details; to change that, choose another action under **Event Tap Action** on
 Taps & Refresh.
 
@@ -223,8 +236,8 @@ profiles:
         show_avatar: false
 agenda:
   list:
+    columns: auto
     month_separator_label: true
-    split_multiday_events: false
 ```
 
 | Step                  | What it asks                                                                                                                                                                                                                                                             |
@@ -314,7 +327,7 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   Month's heights sit on its Size & Spacing, its shading on Days, and the text sizes of its days
   on Event Appearance, beside the sizes its rows take. Month's page names its two forms and the
   two places it lists a day's events once, and every Month page uses the same four names: the
-  **Wide Month**, the **Narrow Month**, the **Day List** under the narrow weeks, and the **Day
+  **Wide Month**, the **Narrow Month**, the **Day List** under or beside the narrow weeks, and the **Day
   Panel** "+N more" opens in either form; see [Month View](/features/month-view).
 - **A topic page names its layout** under its title. **Also for: List · Columns · Month · Layout
   Defaults** opens the same topic in another layout, and **Continue with**, at its foot, opens the
@@ -373,7 +386,11 @@ which size the events area alone. The editor shows those two, as **Events Area H
 **Events Area Maximum Height**, only on a card that already holds one. See
 [Card Dimensions & Scrolling](/features/layout-appearance#card-dimensions-scrolling).
 
-On List's page, **Compact Mode** below it holds **Compact Height** and **Compact Maximum Height**,
+On List's page, **Columns Side by Side** below it lets a wide card run its days in
+[columns](/features/list-view#list-in-columns), as cards you add now do. Once it does, **Height in One
+Column** sets how tall the card is where it is too narrow for them.
+
+On List's page, **Compact Mode** below that holds **Compact Height** and **Compact Maximum Height**,
 the card's height and its cap while a list is compact. Until set, the first follows the Height
 and the second the Maximum Height that Card Height sets; see
 [Compact & Expanded Heights](/features/list-view#compact-expanded-heights).
@@ -420,7 +437,7 @@ which layout they are about, and a calendar's page is about every layout the car
 | **Whole Card · Events, Weather & Language**            | after a card icon       | On a layout's topic: a whole-card setting at home on that page; its row opens it there                                                                                 |
 | **Not in Grid**                                        | after a card icon       | A whole-card setting that layout draws nothing for, such as Open Links; under Layout Defaults, any setting a layout draws nothing for                                  |
 | **Day List & Day Panel**                               | after Month's icon      | On Month's pages: a setting that acts on the narrow month's Day List and the Day Panel "+N more" opens in either form, never on the weeks, listed after the weeks' own |
-| **Wide Month**                                         | after Month's icon      | On Month's pages: a setting only the wide month's days draw, such as Show Month or the long-event banners                                                              |
+| **Wide Month**                                         | after Month's icon      | On Month's pages: a setting only the wide month's days draw, such as the banners of long timed events                                                                  |
 | **Only in List**                                       | after the layout's icon | On a calendar's page: a setting only some of the card's layouts use as they are set up, such as Compact Events to Show                                                 |
 | **Also Applies to Entry 2**                            | after a calendars icon  | A calendar's name, shared by its entries under every profile                                                                                                           |
 | **From Layout Defaults**, **From the Card**            | after ↳                 | Nothing is stored here; the value comes from Layout Defaults, or the card                                                                                              |
@@ -487,6 +504,9 @@ Private** sets `private: true` on that calendar as one undo step; see
   keeps its place where that means the same in v8, and moves into its layout's block where it was
   written under `list:` or `column:`.
 - Comments go, as with every card Home Assistant's visual editors save.
+- A line `card_id` comes with it, such as `card_id: k3f9x2ab`. It tells a card from others much like
+  it, so each device keeps [what it remembers](/features/header-toolbar#what-each-device-remembers)
+  when you edit several at once. You never have to set it.
 - What the card never drew goes too, without a notice:
   - [deprecated options](#deprecated-options)
   - an entry naming no calendar or to-do list
@@ -1237,7 +1257,7 @@ a search result opens one.
 - A profile's chip, its row in the filter's menu, the row heading its split there, and the header
   of its lane open the profile's page; a list's row in that split opens the list's page. A lane
   several profiles share by name opens **Calendar Lanes** on Event Appearance. The filter's button or row of chips,
-  and **Only** in its menu, open the **Calendar Filter** chip. The view switcher opens **View Switcher offers**, its layouts, just
+  and **Only** in its menu, open the **Calendar Filter** chip. The mode button and its menu open the **Mode Button** chip. The view switcher opens **View Switcher offers**, its layouts, just
   under the chips. A part only one layout has, such as
   the Grid's hour labels, opens on that layout's page; any other opens under the layout the
   preview shows. On Full-Size Settings, where the preview shows the full-size card, a part of its

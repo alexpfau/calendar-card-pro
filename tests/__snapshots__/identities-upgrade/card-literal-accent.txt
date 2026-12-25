@@ -1,14 +1,5 @@
 {
-  "chips": [
-    {
-      "id": "profile:leo",
-      "name": "Leo",
-      "color": "#009ac7",
-      "face": true,
-      "sources": null,
-      "state": "true"
-    }
-  ],
+  "chips": [],
   "menu": [],
   "filter": [
     "profile:leo"

@@ -30,6 +30,7 @@ import {
   TemplateResult,
   css,
   html,
+  noChange,
   nothing,
   render as renderInto,
   unsafeCSS,
@@ -45,6 +46,7 @@ import { Announcer } from './announce';
 import * as Audit from './audit';
 import * as Buttons from './buttons';
 import * as CalendarList from './calendar-list';
+import { withCardId } from './card-id';
 import * as Chips from './chips';
 import * as Colors from './colors';
 import * as CreateInHa from './create-in-ha';
@@ -70,7 +72,7 @@ import * as FullSize from './full-size';
 import { CALENDAR_GATE, HAS_CALENDAR, whenClause, whenText } from './gates';
 import { type HaFormSchema, warmSchema } from './ha-form';
 import * as HassKey from './hass-key';
-import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
+import { HA_ACTION_LABEL_PREFIX, LocalizerRelay, withCardActionLabels } from './hass-localize';
 import * as HiddenDetails from './hidden-details';
 import { History, type Snapshot } from './history';
 import * as LabelChoices from './label-choices';
@@ -185,6 +187,7 @@ import * as DayLine from '../../config/day-line';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
+import { spelledOut } from '../../config/v8/resolve';
 import * as ViewConfig from '../../config/view';
 import { resolveAvatar } from '../../rendering/avatar-shape';
 import { holdPicture, settlePictures } from '../../rendering/picture';
@@ -219,23 +222,27 @@ const REVIEW_SHOWN = 5;
 const CONDITIONS_EDITOR = 'ha-card-conditions-editor';
 
 /**
- * Whether Home Assistant's own Visibility editor can edit a calendar's conditions here.
+ * Whether Home Assistant's Visibility editor declares a property.
  *
- * The one Home Assistant element this editor names besides its three components, because no
- * selector reaches it: the `condition` selector edits an automation's conditions, which have no
- * user, screen, time or location. It is defined wherever Home Assistant's card editor is open,
- * which imports it to draw every card's Visibility tab, and has kept its name and these two
- * properties since 2023.11. Checked rather than assumed, through Lit's own record of an element's
- * properties: a Home Assistant that renames it, or drops either property, gets the YAML box
- * instead (AGENTS.md, _Editor_).
- *
- * @returns True to show it
+ * @param property - The property
+ * @returns True where it is defined and declares it
  */
-function conditionsEditorDefined(): boolean {
+function conditionsEditorTakes(property: 'conditions' | 'hass'): boolean {
   const element = customElements.get(CONDITIONS_EDITOR) as
     { elementProperties?: ReadonlyMap<PropertyKey, unknown> } | undefined;
-  const properties = element?.elementProperties;
-  return !!properties?.has('hass') && properties.has('conditions');
+  return element?.elementProperties?.has(property) === true;
+}
+
+/**
+ * The `hass` Home Assistant's Visibility editor is handed: `hass` as it is up to 2026.12. From
+ * 2027.1 the element declares none and reads what it needs from Home Assistant's contexts, so its
+ * property is left alone.
+ *
+ * @param hass - The editor's `hass`
+ * @returns The value for its `hass` binding
+ */
+function conditionsEditorHass(hass: Types.Hass | undefined): unknown {
+  return conditionsEditorTakes('hass') ? hass : noChange;
 }
 
 /** Whether every item, and every item under an `and`, `or` or `not`, is a condition. */
@@ -710,6 +717,9 @@ type PlanOwner =
 
 const CARD: PlanOwner = { kind: 'card' };
 
+/** Viewers Can Pick, drawn as a checkbox per mode of Month. */
+const MONTH_MODES_FIELD = 'layout:month.modes' as FieldId;
+
 /** The toolbar's Open Full Size chip, which leads to what it opens the card with while pressed. */
 const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
 
@@ -754,7 +764,11 @@ export class CalendarCardProEditor extends LitElement {
     // last input in the editor was a pointer, and the stylesheet hides those rings then.
     this.addEventListener('pointerdown', () => this.toggleAttribute('pointer', true), true);
     this.addEventListener('keydown', () => this.toggleAttribute('pointer', false), true);
+    this.addEventListener('context-request', (event) => this._localizerRelay.relay(event));
   }
+
+  /** Names the card's actions where Home Assistant's forms ask for its localizer themselves. */
+  private readonly _localizerRelay = new LocalizerRelay(() => this._drawnLanguage ?? 'en');
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -887,7 +901,8 @@ export class CalendarCardProEditor extends LitElement {
       for (const element of root.querySelectorAll<HTMLElement & { hass?: unknown }>(
         '[data-hass="live"]',
       )) {
-        element.hass = element.localName === CONDITIONS_EDITOR ? this.hass : live;
+        if (element.localName !== CONDITIONS_EDITOR) element.hass = live;
+        else if (conditionsEditorTakes('hass')) element.hass = this.hass;
       }
     }
   }
@@ -981,6 +996,7 @@ export class CalendarCardProEditor extends LitElement {
 
   protected override updated(): void {
     this._pruneKept();
+    this._localizerRelay.refresh();
     // A switch row is fitted once Home Assistant has drawn it, as the observer reports its size.
     this._watchSizes();
     // A title that is a template is rendered by Home Assistant, which says what is wrong with it.
@@ -1008,7 +1024,8 @@ export class CalendarCardProEditor extends LitElement {
     for (const each of this._warmed.keys()) {
       if (/^ha-\S+ /.test(each) && !drawn.has(each)) this._warmed.delete(each);
     }
-    const key = [...keys, ...held].join('\n');
+    // Sorted, since a page that names the same elements in another order needs nothing more.
+    const key = [...keys, ...held].sort().join('\n');
     if (key === this._warmKey) {
       // A render while it is drawn feeds it as a skipped one would.
       this._feedLive(this);
@@ -1039,7 +1056,7 @@ export class CalendarCardProEditor extends LitElement {
               held.length > 0
                 ? html`<ha-card-conditions-editor
                     data-hass="live"
-                    .hass=${this.hass}
+                    .hass=${conditionsEditorHass(this.hass)}
                     .conditions=${held.map((each) => JSON.parse(each))}
                   ></ha-card-conditions-editor>`
                 : nothing
@@ -2872,7 +2889,8 @@ export class CalendarCardProEditor extends LitElement {
    * A form whose selectors read states or name the card's actions gets the live feed: Home
    * Assistant's action dropdown labels each option from its own string table, so the card's
    * `expand` action would otherwise render as a raw lowercase key, and `withCardActionLabels`
-   * answers for it. Every other form gets the steady feed, which a new `hass` leaves as it was.
+   * answers for it. From Home Assistant 2027.1 the dropdown asks for that table itself, which
+   * `_localizerRelay` answers. Every other form gets the steady feed, which a new `hass` leaves as it was.
    *
    * @param schema - The form's schema
    * @param language - The editor's language
@@ -3571,14 +3589,22 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _report(config: Types.Config): void {
     const stored = Value.toStoredConfig(config, this._authoredRootKeys, this._rawConfig);
+    // Open Day chosen while it was the default is no choice against a card's tap set later.
+    if (!Helpers.hasOwn(stored, 'day_tap_action')) this._authoredRootKeys.delete('day_tap_action');
+    this._store(stored);
+  }
+
+  /**
+   * Adopts what an edit made and tells Home Assistant, where it moved anything.
+   *
+   * @param stored - The YAML after the edit
+   */
+  private _store(stored: Record<string, unknown>): void {
+    const moved = !Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {});
+    const written = moved ? withCardId(stored) : stored;
     // A pruned override must stop owning its value locally too, before any HA echo.
-    this._adopt(stored);
-
-    if (Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {})) {
-      return;
-    }
-
-    this._send(stored);
+    this._adopt(written);
+    if (moved) this._send(written);
   }
 
   /**
@@ -3637,6 +3663,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     this._config = {
       ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(this._rawConfig),
       ...(this._rawConfig as unknown as Types.Config),
     };
     if (!Array.isArray(this._config.entities)) this._config.entities = [];
@@ -3732,11 +3759,13 @@ export class CalendarCardProEditor extends LitElement {
         ? this._renderStartDate(field, ctx, show)
         : Chips.isSwitcherLayoutsField(field.id)
           ? this._renderSwitcherLayouts(field, ctx, show)
-          : Chips.isLegendField(field.id)
-            ? this._renderLegendAlone(field, ctx, show)
-            : field.id in Chips.CHIP_LABELS
-              ? this._renderLoneChip(field, ctx)
-              : undefined;
+          : field.id === MONTH_MODES_FIELD
+            ? this._renderMonthModes(field, ctx, show)
+            : Chips.isLegendField(field.id)
+              ? this._renderLegendAlone(field, ctx, show)
+              : field.id in Chips.CHIP_LABELS
+                ? this._renderLoneChip(field, ctx)
+                : undefined;
     if (composed !== undefined) return this._jumpedCardField(field, ctx, composed);
     const workspace = ctx.workspace ?? ctx.view;
     const slot = `field.${workspace}.${field.id}`;
@@ -4461,6 +4490,7 @@ export class CalendarCardProEditor extends LitElement {
         onPress: () => this._resetField(field, owner, action, label, heading),
       });
     }
+    const modes = owner.kind === 'card' ? this._modeNotes(field, ctx) : [];
     if (why !== undefined) {
       return this._settingShow(
         field,
@@ -4472,11 +4502,80 @@ export class CalendarCardProEditor extends LitElement {
         actions,
         ctx,
         why,
+        modes,
       );
     }
     // A control with no head row of its own (the overview's) says its facts on the line under it.
-    return { line: ShownView.fieldLine({ notes: [], calendars, actions, facts }) };
+    return { line: ShownView.fieldLine({ notes: [], calendars, modes, actions, facts }) };
   }
+
+  /**
+   * What Month's modes set for themselves of a setting on Month's pages, which shows and edits the
+   * line they share: each says so under it, with a Remove that takes that line alone.
+   *
+   * @param field - The setting
+   * @param ctx - Schema context
+   * @param chip - Whether it is one chip of a group, whose line names it
+   * @returns A note per line, in the YAML's order
+   */
+  private _modeNotes(
+    field: IndexedField,
+    ctx: SchemaCtx,
+    chip = false,
+  ): NonNullable<ShownView.FieldLine['modes']> {
+    if (Workspace.viewForWorkspace(this._workspace) !== 'month') return [];
+    const t = this._t(ctx);
+    const colors = this._cardColors(ctx).specs;
+    // A color drawn inside its mode's control has no line of its own.
+    const isIts = (id: FieldId | undefined): boolean =>
+      id === field.id ||
+      (id !== undefined && colors.get(id)?.value === id && colors.get(id)?.mode === field.id);
+    return this._modeLines(this._rawConfig, this._config!)
+      .filter((line) => isIts(line.field))
+      .map((line) => {
+        const mode = this._monthModeName(line.forMode!, ctx);
+        const own = Audit.anyField(line.field!, ctx.language) ?? field;
+        const label = t('audit.in_layout', {
+          label: fieldLabel(own, ctx.language),
+          layout: mode,
+        });
+        const value = Audit.outsideOptions(own.node, line.value)
+          ? t('value.from_yaml', { value: String(line.value) })
+          : this._auditWord(own, line.value, ctx);
+        const remove = {
+          label: t('reset.remove'),
+          name: t('audit.remove_named', { label }),
+          focus: `remove-mode:${line.text}`,
+          kind: 'remove' as const,
+          resetKeys: line.text,
+          onPress: () => {
+            this._commit(this._string(ctx, 'history.remove', { name: label }), undefined, () =>
+              this._applyReset({ kind: 'path', path: line.path }, []),
+            );
+            this._say(`${this._string(ctx, 'status.removed', { name: label })}.`);
+            this._focusSoon([`[data-field="${field.id}"]`, '.page-title']);
+          },
+        };
+        return {
+          text: chip
+            ? t('summary.pair', { label, value })
+            : t('state.layout_own', { layout: mode, value }),
+          remove,
+        };
+      });
+  }
+
+  /** The lines of Month's modes, read again only once the configuration changes. */
+  private _modeLines = Helpers.memoizeLast(
+    (
+      raw: Readonly<Record<string, unknown>>,
+      config: Readonly<Types.Config>,
+    ): ReadonlyArray<Audit.AuditLine> =>
+      Audit.monthModeLines({ raw, config, entryKeys: [] }).filter(
+        ({ field, path: [, , mode, key] }) =>
+          field !== undefined && !Plan.MONTH_UNREAD_IN_MODE[mode].includes(key),
+      ),
+  );
 
   /**
    * What one of a to-do list's settings shows besides its control (spec §18.2): Set while its entry
@@ -4638,6 +4737,7 @@ export class CalendarCardProEditor extends LitElement {
     actions: ReadonlyArray<ShownView.LineButton>,
     ctx: SchemaCtx,
     why: Extract<Plan.FieldState, { kind: 'live' }>['why'],
+    modes: ShownView.FieldLine['modes'] = [],
   ): FieldShow {
     const t = this._t(ctx);
     const label = fieldLabel(field, ctx.language);
@@ -4749,7 +4849,13 @@ export class CalendarCardProEditor extends LitElement {
       switchRow: isSwitch,
       describedBy: helper ? helpId : undefined,
       facts: ShownView.spokenFacts(facts, quiet),
-      line: ShownView.fieldLine({ notes: [], calendars, actions: [] }),
+      // Folded, only what a mode of the layout has for itself, which the value beside it leaves out.
+      line: ShownView.fieldLine({
+        notes: [],
+        calendars: open ? calendars : undefined,
+        modes,
+        actions: [],
+      }),
     };
   }
 
@@ -4977,7 +5083,7 @@ export class CalendarCardProEditor extends LitElement {
                   ? { ...head, control: draw(field, { ...show, line: nothing }) }
                   : head,
               )}
-              ${show.open ? draw(field, show) : show.switchRow ? show.line : nothing}
+              ${show.open ? draw(field, show) : show.line}
               ${
                 head.help
                   ? ShownView.settingHelp(head.help.id, fieldHelper(field, ctx)!, head.help.open)
@@ -6967,7 +7073,7 @@ export class CalendarCardProEditor extends LitElement {
     const lines = Audit.fullSizeLines(this._rawConfig.overlay, this._config!);
     if (lines.length === 0) return nothing;
     return lines.map((line, at) => {
-      const { label, value } = this._fullSizeLineWords(line, line, ctx);
+      const { label, value } = this._fullSizeLineWords(line, { ...line, mode: line.forMode }, ctx);
       const next = lines[at + 1] ?? lines[at - 1];
       return keyed(
         line.text,
@@ -6980,6 +7086,7 @@ export class CalendarCardProEditor extends LitElement {
             warning:
               line.unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
           }),
+          ...this._startWarning(line, ctx),
           remove: {
             label: t('reset.remove'),
             name: t('history.remove', { name: label }),
@@ -7004,7 +7111,11 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _fullSizeLineWords(
     line: Pick<Audit.AuditLine, 'text' | 'value'>,
-    by: { readonly field?: FieldId; readonly view?: Types.EffectiveView | 'agenda' },
+    by: {
+      readonly field?: FieldId;
+      readonly view?: Types.EffectiveView | 'agenda';
+      readonly mode?: Audit.MonthMode;
+    },
     ctx: SchemaCtx,
   ): { label: string; value: string } {
     const t = this._t(ctx);
@@ -7022,7 +7133,10 @@ export class CalendarCardProEditor extends LitElement {
         ? name
         : t('audit.in_layout', {
             label: name,
-            layout: t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
+            layout:
+              by.mode !== undefined
+                ? this._monthModeName(by.mode, ctx)
+                : t(by.view === 'agenda' ? 'layouts.agenda' : `view.option.${by.view}.label`),
           });
     const value =
       field === undefined
@@ -7031,6 +7145,27 @@ export class CalendarCardProEditor extends LitElement {
           ? t('value.from_yaml', { value: String(line.value) })
           : this._auditWord(field, line.value, ctx);
     return { label, value };
+  }
+
+  /** What Month opens in where the mode a line names is one viewers can't pick, as its warning. */
+  private _startWarning(
+    { applies }: Pick<Audit.AuditLine, 'applies'>,
+    ctx: SchemaCtx,
+  ): { warning?: string } {
+    if (applies === undefined) return {};
+    const mode = this._string(ctx, `month.start.option.${String(applies)}.label`);
+    return { warning: this._string(ctx, 'audit.start_left_out', { mode }) };
+  }
+
+  /**
+   * One of Month's modes by the name its page gives it: "Day List".
+   *
+   * @param mode - The mode
+   * @param ctx - Schema context
+   * @returns Its name
+   */
+  private _monthModeName(mode: Audit.MonthMode, ctx: SchemaCtx): string {
+    return this._string(ctx, `month.start.option.${LayoutLines.START_OF[mode]}.label`);
   }
 
   /**
@@ -8139,7 +8274,7 @@ export class CalendarCardProEditor extends LitElement {
           },
         ];
       }
-      const pressed = Chips.isPressed(Routing.atPath(data, field.dataPath, field.node.name));
+      const pressed = this._chipPressed(field, data);
       const state = Plan.stateOf(field, pctx);
       const stateKind = state?.words?.kind;
       const words = stateKind === 'layout-default' ? t('state.default') : Shown.stateText(state, t);
@@ -8171,7 +8306,12 @@ export class CalendarCardProEditor extends LitElement {
                 this._writeFieldValue(
                   WriteFrames.CARD_OWNER,
                   id,
-                  Chips.pressValue(id, pressed, this._legendForms.get(id)),
+                  Chips.pressValue(
+                    id,
+                    pressed,
+                    this._legendForms.get(id),
+                    this._switcherBeside(field, data),
+                  ),
                 ),
               `field:${id}`,
             ),
@@ -8283,17 +8423,21 @@ export class CalendarCardProEditor extends LitElement {
                   this._open({ kind: 'entry', key }, `calendar-link:chips:${kind}:${key}`),
               })),
           };
+    const modes = heading.fields.flatMap(([id]) => {
+      const field = chips.some((chip) => chip.id === id) && pctx.present.fields.get(id);
+      return field ? this._modeNotes(field, ctx, true) : [];
+    });
     const jumped = chips.some(
       ({ id }) => this._jump?.target.kind === 'field' && this._jump.target.id === id,
     );
     return html`${jumped ? this._jumpTo(ctx, group) : group}
       ${
         facts.length === 0
-          ? ShownView.fieldLine({ notes: [], actions, calendars })
-          : calendars === undefined
+          ? ShownView.fieldLine({ notes: [], actions, calendars, modes })
+          : calendars === undefined && modes.length === 0
             ? html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>`
             : html`<div class="chip-source">${ShownView.factLine(facts, actions)}</div>
-                ${ShownView.fieldLine({ notes: [], actions: [], calendars })}`
+                ${ShownView.fieldLine({ notes: [], actions: [], calendars, modes })}`
       }
       ${
         absent.length > 0 && view !== undefined
@@ -8323,7 +8467,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The hint under a group of chips. A toolbar on a card with to-do lists, the card's own or the
+   * The hint under a group of chips. A toolbar's says what Mode Button is and when it comes by
+   * itself. One on a card with to-do lists, the card's own or the
    * full-size card's, names the Sidebar Button and the Add Button too, after the controls' own
    * hint, or in its place on a card with lists alone, which draws no Date Navigation (spec §18.4).
    *
@@ -8336,12 +8481,39 @@ export class CalendarCardProEditor extends LitElement {
     const t = this._t(ctx);
     if (kind === 'parts') return t('chip.hint');
     const config = this._config!;
+    const hint = `${t('toolbar.controls.hint')} ${t('toolbar.mode_button.helper')}`;
     if (!Todos.todosApply(config) || !placed.some(([id]) => Todos.isSidebarButton(id))) {
-      return t('toolbar.controls.hint');
+      return hint;
     }
     return Todos.todoOnly(config)
       ? t('toolbar.controls.hint_todos')
-      : `${t('toolbar.controls.hint')} ${t('toolbar.controls.hint_todos')}`;
+      : `${hint} ${t('toolbar.controls.hint_todos')}`;
+  }
+
+  /**
+   * Whether a chip is pressed: its field is on, or Mode Button follows a View Switcher that is.
+   *
+   * @param field - The chip's field
+   * @param data - Form data
+   * @returns `true` for a pressed chip
+   */
+  private _chipPressed(field: IndexedField, data: Record<string, unknown>): boolean {
+    const value = Routing.atPath(data, field.dataPath, field.node.name);
+    return value === 'auto' && Chips.isModeButton(field.id)
+      ? this._switcherBeside(field, data)
+      : Chips.isPressed(value);
+  }
+
+  /**
+   * Whether View Switcher is pressed in the toolbar a control belongs to, which Mode Button
+   * follows.
+   *
+   * @param field - A toolbar control
+   * @param data - Form data
+   * @returns `true` while it is
+   */
+  private _switcherBeside(field: IndexedField, data: Record<string, unknown>): boolean {
+    return Chips.isPressed(Routing.atPath(data, field.dataPath, 'view_switcher'));
   }
 
   /**
@@ -8505,8 +8677,8 @@ export class CalendarCardProEditor extends LitElement {
       })),
       notes: [
         { text: this._string(ctx, 'toolbar.legend.helper') },
-        // On a card with to-do lists and a calendar it hides lists from the calendar too.
-        ...(Chips.isLegendField(id) && Todos.todosMixed(this._config!)
+        // On a card with to-do lists it hides lists too.
+        ...(Chips.isLegendField(id) && Todos.todosApply(this._config!)
           ? [{ text: this._string(ctx, 'toolbar.legend.helper_todos') }]
           : []),
       ],
@@ -8557,7 +8729,7 @@ export class CalendarCardProEditor extends LitElement {
     const id = field.id;
     const workspace = ctx.workspace ?? ctx.view;
     const all = this._formDataFor(this._config!, workspace, this._pending);
-    const pressed = Chips.isPressed(Routing.atPath(all, field.dataPath, field.node.name));
+    const pressed = this._chipPressed(field, all);
     const name = fieldLabel(field, ctx.language);
     const label = this._string(ctx, Chips.chipLabelKey(id, Todos.todosApply(this._config!)));
     return ChipsView.chipGroup(
@@ -8576,7 +8748,12 @@ export class CalendarCardProEditor extends LitElement {
                 this._writeFieldValue(
                   WriteFrames.CARD_OWNER,
                   id,
-                  Chips.pressValue(id, pressed, this._legendForms.get(id)),
+                  Chips.pressValue(
+                    id,
+                    pressed,
+                    this._legendForms.get(id),
+                    this._switcherBeside(field, all),
+                  ),
                   workspace,
                 ),
               `field:${id}`,
@@ -8585,6 +8762,61 @@ export class CalendarCardProEditor extends LitElement {
       ],
       false,
     );
+  }
+
+  /**
+   * Viewers Can Pick: a checkbox per mode of Month, checked for each the mode menu offers. The one
+   * Month opens in stays checked, focusable and `aria-disabled`, its reason after its name.
+   *
+   * @param field - `layout:month.modes`
+   * @param ctx - Schema context
+   * @param show - Its state words and the line under it
+   * @returns The checkboxes
+   */
+  private _renderMonthModes(field: IndexedField, ctx: SchemaCtx, show?: FieldShow): TemplateResult {
+    const workspace = ctx.workspace ?? ctx.view;
+    const all = this._formDataFor(this._config!, workspace, this._pending);
+    const { modes, start } = all.month as { modes: string[]; start: string };
+    const narrow = LayoutLines.narrowMonthStart(this._rawConfig);
+    const isNarrow = (mode: string) => mode === narrow && mode !== start;
+    const name = fieldLabel(field, ctx.language);
+    return ChipsView.qualifier({
+      qualifies: field.id,
+      field: field.id,
+      legend: groupName(name, show),
+      named: { describedBy: show?.describedBy },
+      kind: 'checkbox',
+      choices: ViewConfig.MONTH_DEFAULTS.modes.map((mode) => ({
+        value: mode,
+        label: this._string(ctx, `month.start.option.${mode}.label`),
+        checked: mode === start || mode === narrow || modes.includes(mode),
+        kept:
+          mode === start
+            ? this._string(ctx, 'month.start')
+            : isNarrow(mode)
+              ? this._string(ctx, 'chip.kept_narrow')
+              : undefined,
+      })),
+      notes: ViewConfig.MONTH_DEFAULTS.modes.filter(isNarrow).map((mode) => ({
+        text: this._string(ctx, 'month.modes.narrow', {
+          mode: this._string(ctx, `month.start.option.${mode}.label`),
+        }),
+      })),
+      line: show?.line,
+      onPick: (mode) => {
+        const picked = modes.includes(mode)
+          ? modes.filter((each) => each !== mode)
+          : [...modes, mode];
+        // A list written now offers the narrow start at every width, as its checkbox says.
+        const next = narrow === undefined ? picked : [...new Set([...picked, narrow])];
+        this._commit(
+          this._string(ctx, 'history.change', { setting: name }),
+          undefined,
+          () => this._writeFieldValue(WriteFrames.CARD_OWNER, field.id, next, workspace),
+          `field:${field.id}`,
+        );
+      },
+    });
   }
 
   /**
@@ -13221,6 +13453,27 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * Whether Home Assistant's own Visibility editor can edit a profile's conditions here.
+   *
+   * The one Home Assistant element this editor names besides its three components, because no
+   * selector reaches it: the `condition` selector edits an automation's conditions, which have no
+   * user, screen, time or location. It is defined wherever Home Assistant's card editor is open,
+   * which imports it to draw every card's Visibility tab, and has kept its name and `conditions`
+   * since 2023.11. Checked rather than assumed, through Lit's own record of an element's
+   * properties: a Home Assistant that renames it, or drops `conditions`, gets the YAML box instead
+   * (AGENTS.md, _Editor_). So does an editor below nothing that answers for Home Assistant's
+   * localizer, where the element takes no `hass`: it fails without one.
+   *
+   * @returns True to show it
+   */
+  private _conditionsEditorUsable(): boolean {
+    return (
+      conditionsEditorTakes('conditions') &&
+      (conditionsEditorTakes('hass') || this._localizerRelay.answersFor(this))
+    );
+  }
+
+  /**
    * A profile's Who Sees It: Home Assistant's own Visibility editor where it is defined and
    * declares what the editor sets, else the conditions as YAML (AGENTS.md, the one exception).
    * Its conditions hold for every calendar and list under it, its chip and its lane. The editor
@@ -13247,7 +13500,7 @@ export class CalendarCardProEditor extends LitElement {
       this._writeProfile(id, this._string(ctx, 'profiles.who_sees_it'), { visibility: next });
     };
     const editor =
-      conditions !== undefined && conditionsEditorDefined()
+      conditions !== undefined && this._conditionsEditorUsable()
         ? html`<div
             class="field entity-visibility"
             data-focus="profile-visibility"
@@ -13262,7 +13515,7 @@ export class CalendarCardProEditor extends LitElement {
               id,
               html`<ha-card-conditions-editor
                 data-hass="live"
-                .hass=${this.hass}
+                .hass=${conditionsEditorHass(this.hass)}
                 .conditions=${conditions}
                 @value-changed=${(event: CustomEvent) => {
                   event.stopPropagation();
@@ -13277,7 +13530,8 @@ export class CalendarCardProEditor extends LitElement {
             )}
           </div>`
         : (() => {
-            if (this.isConnected && !conditionsEditorDefined()) awaitConditionsEditor(this);
+            if (this.isConnected && !conditionsEditorTakes('conditions'))
+              awaitConditionsEditor(this);
             return this._renderPeopleField(
               ctx,
               'profile-visibility',
@@ -17020,7 +17274,7 @@ export class CalendarCardProEditor extends LitElement {
     // Each profile's conditions, which its page hands Home Assistant's Visibility editor, or the
     // YAML box it draws where that editor is missing or cannot show them
     // (`_renderProfileVisibility`).
-    const conditionsEditor = conditionsEditorDefined();
+    const conditionsEditor = this._conditionsEditorUsable();
     for (const profile of this._profileList()) {
       const head = Profiles.headOf(this._rawConfig, profile.id);
       const conditions = this._conditionsFor(`profile:${profile.id}`, profile.id, head.visibility);
@@ -17378,7 +17632,13 @@ export class CalendarCardProEditor extends LitElement {
             [toolbar.navigation && toolbar.search, 'toolbar.controls.search'],
             [toolbar.addEvent, 'toolbar.controls.add_event'],
             [Config.switcherOffers(merged).length > 0, 'toolbar.view_switcher'],
-            [toolbar.legend !== false, 'toolbar.legend'],
+            [toolbar.modeButton, 'toolbar.mode_button'],
+            // Drawn from two calendars or lists on (`FilterController.offersFilter`).
+            [
+              toolbar.legend !== false &&
+                answers.calendars.length + Todos.todoSetupOf(merged).lists.length > 1,
+              'toolbar.legend',
+            ],
             [toolbar.reset, 'toolbar.controls.reset'],
             [toolbar.refresh, 'toolbar.controls.refresh'],
             [toolbar.overlay, 'toolbar.controls.overlay'],
@@ -17525,9 +17785,11 @@ export class CalendarCardProEditor extends LitElement {
         ? undefined
         : group.kind === 'agenda'
           ? t('layouts.agenda')
-          : group.kind === 'layout'
-            ? this._layoutName(ctx)(group.workspace)
-            : undefined;
+          : line.forMode !== undefined
+            ? this._monthModeName(line.forMode, ctx)
+            : group.kind === 'layout'
+              ? this._layoutName(ctx)(group.workspace)
+              : undefined;
     const setting = layout === undefined ? label : t('audit.in_layout', { label, layout });
     const to =
       next === undefined || next === null || next === ''
@@ -17708,7 +17970,7 @@ export class CalendarCardProEditor extends LitElement {
     // The working form of exactly what is sent (backlog item 821), so the editor holds the
     // entries in the order, and under the profiles, that Home Assistant's echo will hand back.
     const nested = Profiles.toNested(
-      QuickSetup.buildQuickSetupConfig(session.opening, session.answers, session.found),
+      withCardId(QuickSetup.buildQuickSetupConfig(session.opening, session.answers, session.found)),
     );
     const stored = Profiles.toWorking(nested);
     this._quickSetup = undefined;
@@ -18192,7 +18454,7 @@ export class CalendarCardProEditor extends LitElement {
   private _auditWord(field: IndexedField, value: unknown, ctx: SchemaCtx): string {
     const word = Summary.wordValue(
       field,
-      this._throughMode(field, value),
+      this._throughMode(field, spelledOut(field.node.name, value)),
       ctx.language,
       this._describe,
     );
@@ -18407,14 +18669,18 @@ export class CalendarCardProEditor extends LitElement {
         ...(unused !== undefined && {
           warning: unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
         }),
+        ...this._startWarning(line, ctx),
       });
     }
     if (line.profileHeld && (group.kind === 'entry' || group.kind === 'todo_list')) {
       return this._auditProfileHeldRow(line, group, groupKey, ctx, { open, toggle, yaml });
     }
     if (line.field === undefined) return kept();
-    if (line.forAgenda) {
-      const by = { field: line.field, view: 'agenda' as const };
+    if (line.forAgenda || line.forMode !== undefined) {
+      const by =
+        line.forMode === undefined
+          ? { field: line.field, view: 'agenda' as const }
+          : { field: line.field, view: 'month' as const, mode: line.forMode };
       const { label, value } = this._fullSizeLineWords(line, by, ctx);
       return AuditView.auditRow({
         path: line.text,
@@ -18579,6 +18845,7 @@ export class CalendarCardProEditor extends LitElement {
             when: whenText(line.inactive.gate, data, ctx.language, labelOf) ?? '',
           })
         : undefined,
+      ...this._startWarning(line, ctx),
       menu: {
         name: t('summary.pair', { label: named, value }),
         stripName: this._string(ctx, 'calendars.actions', { name: named }),
@@ -18824,7 +19091,11 @@ export class CalendarCardProEditor extends LitElement {
     for (const key of Object.keys(next)) {
       if (!Helpers.hasOwn(before, key)) this._authoredRootKeys.add(key);
     }
-    const merged = { ...Config.DEFAULT_CONFIG, ...next } as Types.Config;
+    const merged = {
+      ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(next),
+      ...next,
+    } as Types.Config;
     const serialized = Value.toStoredConfig(merged, this._authoredRootKeys, next);
     const stored: Record<string, unknown> = {};
     for (const key of Object.keys(next)) {
@@ -18834,9 +19105,7 @@ export class CalendarCardProEditor extends LitElement {
         stored[key] = serialized[key];
       }
     }
-    this._adopt(stored);
-    if (Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {})) return;
-    this._send(stored);
+    this._store(stored);
   }
 
   /**
@@ -18855,7 +19124,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!this._prepareForWrite()) return;
 
     // A first write can migrate a pre-v5 card; move within what that produced.
-    const next = make(this._rawConfig) ?? structuredClone(this._rawConfig);
+    const next = withCardId(make(this._rawConfig) ?? structuredClone(this._rawConfig));
     if (left !== undefined) this._authoredRootKeys.delete(left);
     if (added !== undefined) this._authoredRootKeys.add(added);
 

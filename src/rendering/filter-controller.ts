@@ -10,6 +10,7 @@ import { drawAvatar, profileAvatar } from './avatar';
 import * as ChipStrip from './chip-strip';
 import * as Legend from './legend';
 import type * as Overlay from './overlay';
+import { focusCard } from './render';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Profiles from '../config/profiles';
@@ -19,12 +20,18 @@ import type { SearchSession } from '../interaction/search-session';
 import type { TodoHost, TodoPeopleFilter, TodoRoster, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import * as CalendarNames from '../utils/calendar-names';
+import {
+  CARD_MEMORY_STORAGE_KEY,
+  type Choices,
+  choicesInText,
+  wasEdited,
+} from '../utils/card-memory';
 import { computedPx } from '../utils/content-box';
+import * as DeviceChoices from '../utils/device-choices';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
-import * as TodoChoice from '../utils/todo-choice';
 import * as ToolbarFold from '../utils/toolbar-fold';
 import * as ViewChoice from '../utils/view-choice';
 import * as Visibility from '../utils/visibility';
@@ -48,9 +55,11 @@ export interface FilterHost {
   calendarBodyWidth(cardPx: number): number;
   calendarName(entityId: string): string;
   config(): Types.Config;
-  configFingerprint(): string | null;
+  /** The card as its device's choices see it, or null where it remembers nothing. */
+  choosing(): DeviceChoices.ChoosingCard | null;
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
+  dayIsOpen(): boolean;
   layoutView(): Types.EffectiveView;
   element(): HTMLElement;
 
@@ -60,14 +69,16 @@ export interface FilterHost {
   hass(): Types.Hass | undefined;
   isBeingEdited(): boolean;
   isConnected(): boolean;
+  /** What the mode button beside the chips says, or '' where there is none. */
+  modeWord(): string;
   overlayFrame(): Overlay.OverlayFrame | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
   safeHass(): Types.Hass | null;
   searchSession(): SearchSession | null;
   showsTodos(): boolean;
-  storeTodoChoice(patch: TodoChoice.TodoChoice): boolean;
-  todoChoice(fingerprint: string | null): TodoChoice.TodoChoice;
+  /** Notes whether the storage took a choice, and says it back. */
+  kept(stored: boolean): boolean;
   todoHost(): TodoHost;
   todoRoster(): TodoRoster;
   todos(): TodoRuntime | null | undefined;
@@ -84,9 +95,6 @@ export interface FilterHost {
  */
 export class FilterController {
   constructor(private readonly _host: FilterHost) {}
-
-  /** Whether storage holds the lists this card hides, as `_hiddenMatchesStorage` its calendars. */
-  listsMatchStorage = true;
 
   /**
    * The calendars this device hid with the legend, by entity id; only ever calendars the legend
@@ -121,7 +129,7 @@ export class FilterController {
    * What the filter's Only shows on this device (backlog item 823): a chip's key, the key of Not
    * assigned (`ViewChoice.ONLY_UNASSIGNED`), or null for everyone the chips show. A selection of its
    * own beside `hiddenCalendars`, which it never changes, so leaving it brings the chips back as
-   * they were. Read and written beside them (`ViewChoice.readStoredFilter`), reset with them, and
+   * they were. Read and written beside them (`startFromDevice`), reset with them, and
    * taken up from another card or tab as they are. Read through `onlyActive`, which drops one the
    * card no longer offers.
    */
@@ -174,10 +182,9 @@ export class FilterController {
   private _legendFitRaf: number | null = null;
 
   /**
-   * What of the legend held focus as the coming render began: a chip, by its calendar's id, or
-   * the filter's button (`handFocusFromChips`).
+   * What of the legend held focus as the coming render began (`handFocusFromChips`).
    */
-  private _chipFocusBefore: { chip: string } | 'button' | null = null;
+  private _chipFocusBefore: LegendPart | null = null;
 
   /**
    * The chip whose focus the filter's button took when the chips folded, kept while the button
@@ -189,19 +196,16 @@ export class FilterController {
    * Starts from what this device remembers for a newly set configuration, or from the calendars and
    * lists the configuration starts hidden where it chose nothing, or its storage cannot be read.
    *
-   * @param fingerprint - The configuration's fingerprint
-   * @param hiddenLists - The lists the device's to-do choice hides, or undefined for no choice
+   * @param choices - The device's choices for the card, or undefined where they cannot be read
    */
-  startFromDevice(fingerprint: string, hiddenLists: ReadonlyArray<string> | undefined): void {
-    this.listsMatchStorage = true;
-    const start = this._startHiddenCalendars();
-    const stored = this.wantsLegend
-      ? ViewChoice.readStoredFilter(fingerprint, ViewChoice.deviceStorage(), start)
-      : undefined;
-    this._startHiding([...(stored?.hidden ?? start), ...(hiddenLists ?? this._startHiddenLists())]);
-    this._hiddenMatchesStorage = stored !== undefined;
+  startFromDevice(choices: Choices | undefined): void {
+    const start = this._startHidden();
+    const card = this._host.choosing();
+    const chosen = card && choices && this.wantsLegend;
+    this._startHiding(chosen ? DeviceChoices.chosenHidden(card, choices, start) : start);
+    this._hiddenMatchesStorage = this.wantsLegend && choices !== undefined;
     // What Only shows on this device, read with the chips' choices (backlog item 823).
-    this._only = this.wantsOnly ? (stored?.only ?? null) : null;
+    this._only = this.wantsOnly ? (DeviceChoices.chosenOnly(choices ?? {}) ?? null) : null;
   }
 
   /**
@@ -237,7 +241,7 @@ export class FilterController {
    */
   resetChoices(stored: boolean | undefined): void {
     if (stored !== undefined) this._hiddenMatchesStorage = stored;
-    const start = [...this._startHiddenCalendars(), ...this._startHiddenLists()];
+    const start = this._startHidden();
     // Only goes with the chips' choices (backlog item 823), which the card forgot.
     const leftOnly = this._only !== null;
     this._only = null;
@@ -247,6 +251,13 @@ export class FilterController {
       this._announceHiddenCalendars(start, this._hiddenMatchesStorage);
     }
     if (leftOnly) this._host.searchSession()?.visibilityChanged();
+  }
+
+  /** Whether the filter's menu is open, where someone may still be choosing whom to show. */
+  get menuOpen(): boolean {
+    // Asked while a configuration is set as well, before the card has drawn anything.
+    const root = this._host.renderRoot() as HTMLElement | DocumentFragment | undefined;
+    return root?.querySelector('dialog.legend-menu[open]') != null;
   }
 
   /** Drops the pass waiting for the next frame, for a card leaving the page. */
@@ -267,12 +278,11 @@ export class FilterController {
   readonly handleLegendChanged = (ev: Event): void => {
     const detail = (ev as CustomEvent<Legend.LegendChange>).detail;
     if (!detail || detail.source === this._host.element() || !this.wantsLegend) return;
-    if (detail.fingerprint !== this._host.configFingerprint()) return;
+    if (detail.fingerprint !== this._host.choosing()?.key) return;
 
     this._adoptHiddenCalendars(detail.hidden);
     if (detail.only !== undefined) this._adoptOnly(detail.only);
     this._hiddenMatchesStorage = detail.stored;
-    if (detail.listsStored !== undefined) this.listsMatchStorage = detail.listsStored;
   };
 
   /**
@@ -280,39 +290,33 @@ export class FilterController {
    * `handleLegendChanged` does for a card on the same page. A tab that kept its own stale
    * set would write it back on its next press, over a reset made in the other tab.
    *
-   * Only this configuration's hidden set counts: a write that changed another card's choice,
-   * or only the switcher's view, leaves this card as it is (`hiddenCalendarsChange`).
+   * Only this card's own choices count: a write that changed another card's, or only this one's
+   * layout, leaves the filter as it is, and so does one that settled an edit of this card. Read from
+   * the event's own before and after.
    *
    * @param ev - The `storage` event, fired on `window` for another tab's write
    */
   readonly handleStorageChanged = (ev: Event): void => {
-    const fingerprint = this._host.configFingerprint();
     const change = ev as StorageEvent;
-    if (!this.wantsLegend || fingerprint === null) return;
+    const card = this._host.choosing();
+    if (!this.wantsLegend || card === null) return;
+    const { key } = card;
     const storage = ViewChoice.deviceStorage();
     if (storage === null || change.storageArea !== storage) return;
+    // Another tab cleared the storage (`key` null): every choice went with it.
+    const cleared = change.key === null;
+    if (!cleared && (change.key !== CARD_MEMORY_STORAGE_KEY || wasEdited(key))) return;
 
-    // Hidden calendars and hidden lists live under two keys; a write to either keeps the other's.
-    const lists = new Set(this._host.todoSetup().lists);
-    const current = [...this.hiddenCalendars];
-    let hidden: string[] | undefined;
-    if (change.key === TodoChoice.TODO_CHOICE_STORAGE_KEY) {
-      if (lists.size === 0) return;
-      hidden = [...current.filter((id) => !lists.has(id)), ...this._storedHiddenLists()];
-    } else {
-      // Only rides the same entry (backlog item 823).
-      const only = this.wantsOnly ? ViewChoice.onlyChoiceChange(change, fingerprint) : undefined;
-      if (only !== undefined) this._adoptOnly(only.only ?? null);
-      hidden = ViewChoice.hiddenCalendarsChange(change, fingerprint, this._startHiddenCalendars());
-      if (hidden === undefined) return;
-      // Another tab cleared storage (`key` null): its lists went with it.
-      hidden = [
-        ...hidden,
-        ...(change.key === null
-          ? this._storedHiddenLists()
-          : current.filter((id) => lists.has(id))),
-      ];
+    const before = choicesInText(change.oldValue, key);
+    const after = cleared ? {} : choicesInText(change.newValue, key);
+    const only = DeviceChoices.chosenOnly(after);
+    if (this.wantsOnly && (cleared || only !== DeviceChoices.chosenOnly(before))) {
+      this._adoptOnly(only ?? null);
     }
+    const start = this._startHidden();
+    const hidden = DeviceChoices.chosenHidden(card, after, start);
+    const was = new Set(DeviceChoices.chosenHidden(card, before, start));
+    if (!cleared && sameCalendars(was, hidden)) return;
     this._adoptHiddenCalendars(hidden);
     this._hiddenMatchesStorage = true;
   };
@@ -324,25 +328,14 @@ export class FilterController {
    * only, or when the storage cannot be read: neither says anything about this card.
    */
   resyncHiddenCalendars(): void {
-    const fingerprint = this._host.configFingerprint();
-    if (!this.wantsLegend || fingerprint === null || !this._hiddenMatchesStorage) {
-      return;
-    }
-    const stored = ViewChoice.readStoredFilter(
-      fingerprint,
-      ViewChoice.deviceStorage(),
-      this._startHiddenCalendars(),
-    );
-    if (stored === undefined) return;
-    if (this.wantsOnly) this._adoptOnly(stored.only ?? null);
+    const card = this._host.choosing();
+    if (!this.wantsLegend || card === null || !this._hiddenMatchesStorage) return;
+    const chosen = DeviceChoices.chosenOn(card);
+    if (!chosen || chosen.edited) return;
+    const { choices } = chosen;
+    if (this.wantsOnly) this._adoptOnly(DeviceChoices.chosenOnly(choices) ?? null);
 
-    const calendars = this._hideableIds();
-    // Lists storage did not take stay as this card holds them, as the calendars would.
-    const lists = new Set(this._host.todoSetup().lists);
-    const heldLists = this.listsMatchStorage
-      ? this._storedHiddenLists()
-      : [...this.hiddenCalendars].filter((id) => lists.has(id));
-    const next = [...stored.hidden, ...heldLists].filter((id) => calendars.has(id));
+    const next = this._keptHidden(DeviceChoices.chosenHidden(card, choices, this._startHidden()));
     const current = this.hiddenCalendars;
     if (next.length === current.size && next.every((id) => current.has(id))) return;
     this._adoptHiddenCalendars(next);
@@ -402,35 +395,15 @@ export class FilterController {
 
   /**
    * Whether the card offers Only (backlog items 823, 782): on every card with a legend and two or
-   * more profiles, but one of plain lists, which draws no filter to choose Only in
-   * (`plainListsCard`), and one without lists where fewer than two profiles hold a calendar, which
-   * leaves Only nothing to leave out.
+   * more profiles, but one without lists where fewer than two profiles hold a calendar, which leaves
+   * Only nothing to leave out.
    */
   get wantsOnly(): boolean {
     const config = this._host.config();
     return (
       this.wantsLegend &&
       (config._profiles?.profiles.length ?? 0) > 1 &&
-      !this.plainListsCard &&
       (this._host.todoSetup().kind !== 'none' || Profiles.filterUnits(config.entities).length > 1)
-    );
-  }
-
-  /**
-   * Whether the card is lists alone, each profile one list and no one else: what an older card of
-   * lists upgrades to. It draws no filter, as such a card drew none: the sidebar's own blocks
-   * already show them. A profile that groups lists, links a person, or holds none (someone to-dos
-   * are assigned to) needs one.
-   */
-  get plainListsCard(): boolean {
-    return (
-      this._host.todoSetup().kind === 'todo-only' &&
-      (this._host
-        .config()
-        ._profiles?.profiles.every(
-          (profile) => profile.lists.length === 1 && profile.person === undefined,
-        ) ??
-        false)
     );
   }
 
@@ -676,11 +649,7 @@ export class FilterController {
    */
   get legendDiffersFromStart(): boolean {
     const hidden = this.activeHiddenCalendars;
-    const start = new Set(
-      this._host.isBeingEdited()
-        ? []
-        : [...this._startHiddenCalendars(), ...this._startHiddenLists()],
-    );
+    const start = new Set(this._host.isBeingEdited() ? [] : this._startHidden());
     if (sameCalendars(hidden, [...start])) return false;
     return this._visibleFilterKeys(new Set([...hidden, ...start]), this._splitSources).some(
       (key) => Profiles.keyHidden(hidden, key) !== Profiles.keyHidden(start, key),
@@ -789,11 +758,9 @@ export class FilterController {
     ];
   }
 
-  /** The lists this device hides with the filter, which the to-do choice keeps. */
-  private _storedHiddenLists(): string[] {
-    return (
-      this._host.todoChoice(this._host.configFingerprint()).hiddenLists ?? this._startHiddenLists()
-    );
+  /** Every key the filter starts with hidden: calendars, profiles and lists. */
+  private _startHidden(): string[] {
+    return [...this._startHiddenCalendars(), ...this._startHiddenLists()];
   }
 
   /**
@@ -814,11 +781,24 @@ export class FilterController {
   /**
    * Whether the configuration asks for the calendar legend, in either form, and leaves it a
    * calendar to list. A card whose every calendar is left out with `show_in_legend: false` has
-   * no legend: nothing drawn, no hidden calendars read, and nothing for a reset to undo.
+   * no legend: nothing drawn, no hidden calendars read, and nothing for a reset to undo. One with a
+   * single thing to hide reads them, since this device may have hidden it (`offersFilter`).
    */
   get wantsLegend(): boolean {
     const toolbar = Config.resolveToolbar(this._host.config());
     return toolbar.show && toolbar.legend !== false && this.filterIds.length > 0;
+  }
+
+  /**
+   * Whether the card has a filter for anyone: two calendars or lists to hide, or one that is hidden
+   * or starts so, which has to stay in reach. What this viewer's conditions leave of them decides
+   * whether it is drawn (`filterLegend`).
+   */
+  get offersFilter(): boolean {
+    if (!this.wantsLegend) return false;
+    const split = this._splitSources;
+    const count = this.filterIds.reduce((sum, id) => sum + (split.get(id)?.length ?? 1), 0);
+    return count > 1 || this.hiddenCalendars.size > 0 || this._startHidden().length > 0;
   }
 
   /** Whether the configuration asks for the legend as chips, which fold where they do not fit. */
@@ -833,7 +813,12 @@ export class FilterController {
    * names it: the name the configuration gives it, else Home Assistant's. While the card is
    * being edited every calendar is shown and nothing
    * toggles. Folded into a button under `menu`, and under `chips` while they did not all fit
-   * at this width (`syncLegendFit`).
+   * at this width (`syncLegendFit`) or fewer than two profiles have one, since a chip turns a whole
+   * profile on and off.
+   *
+   * None where this viewer has a single calendar or list to hide, unless it is hidden, or starts
+   * so, and has to stay in reach. An open menu that just showed it keeps its button until it closes.
+   * A profile that holds nothing counts too: what is assigned to it is hidden with it.
    *
    * @returns Legend description for the wrapper, or undefined for none
    */
@@ -959,14 +944,41 @@ export class FilterController {
     const chips = projection
       ? [...calendars, ...own].sort((a, b) => rankOf(a) - rankOf(b))
       : [...calendars, ...own];
-    const signature = this.legendSignature(Legend.legendItems({ calendars: chips, lists: loose }));
-    const folded = !this._wantsLegendChips || this._legendFoldedFor(signature);
+    const items = Legend.legendItems({ calendars: chips, lists: loose });
+    const startsHidden = new Set(this._startHidden());
+    const chosen = this.onlyActive;
+    if (
+      items.length < 2 &&
+      chosen === null &&
+      !items.some((item) => !item.shown || Profiles.keyHidden(startsHidden, item.id)) &&
+      !this.menuOpen
+    ) {
+      return undefined;
+    }
+    const drawn = chips.length + loose.length;
+    // Only one of several, or the to-dos nobody took, is something to show alone.
+    const offersOnly = this.wantsOnly && (drawn > 1 || chosen !== null || this._offersUnassigned);
+    const signature = this.legendSignature(items);
+    const folded =
+      !this._wantsLegendChips ||
+      (projection ? chips.length : drawn) < 2 ||
+      this._legendFoldedFor(signature);
     // A strip is judged for these chips at the width they were measured at (`syncLegendFit`).
     const scrolls = !folded && this._legendStrip === signature;
-    // Folded, or beside a strip, the button counts what it lists, since neither shows them all;
-    // one alone keeps the plain name, which "1 calendars" would read worse than.
-    const counts = chips.length + loose.length;
-    const counted = (folded || scrolls) && counts > 1;
+    // Folded, or beside a strip, the button counts the calendars its menu offers, each in a
+    // profile's split its own, since neither shows them all. One alone keeps the plain name, which
+    // "1 calendars" would read worse than, and so does a menu that offers anything else: a to-do
+    // list, or a person holding nothing.
+    const onlyCalendars =
+      loose.length === 0 &&
+      chips.every(
+        (chip) =>
+          !chip.listish &&
+          !chip.bare &&
+          !chip.parts?.length &&
+          (!Profiles.isProfileUnit(chip.id) || units.has(chip.id)),
+      );
+    const counted = (folded || scrolls) && items.length > 1 && onlyCalendars;
 
     return {
       calendars: chips,
@@ -987,17 +999,21 @@ export class FilterController {
       folded,
       ...(scrolls && { scrolls, strip: this._chipStrip }),
       ...(counted && {
-        totalName: translations.filterTotal.replace('{count}', String(counts)),
+        totalName: translations.filterTotal.replace('{count}', String(items.length)),
       }),
-      startsHidden: new Set([...this._startHiddenCalendars(), ...this._startHiddenLists()]),
+      startsHidden,
       hiddenName: translations.filterHidden,
       scopeText: lists.length > 0 ? translations.filterScopeLists : translations.filterScope,
       status: this._status,
       inert: this._host.isBeingEdited(),
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
-      ...(this.wantsOnly && { only: this._legendOnly(translations, chips.length) }),
+      ...(offersOnly && { only: this._legendOnly(translations, chips.length) }),
       onToggle: (id) => this.toggleCalendar(id),
+      // Grid counts its days anew by who is left (`_syncGridLanes`).
+      onClosed: () => {
+        if (this._host.isConnected()) this._host.requestUpdate();
+      },
       onSetMany: (many, shown) => this.showCalendars(many, shown),
       onDisclose: (id, open) => {
         this._legendOpened = new Map([...this._legendOpened, [id, open]]);
@@ -1083,13 +1099,12 @@ export class FilterController {
     // keeps the key it has while they show it.
     const verdicts = this._host.visibility();
     const split = this._splitSources.has(id);
+    const seen = entries.filter(
+      (entry) => !Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+    );
     const entityIds = [
       ...new Set(
-        entries
-          .filter(
-            (entry) =>
-              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
-          )
+        seen
           .map((entry) => (entry as Types.EntityConfig | null)?.entity)
           .filter((entity): entity is string => typeof entity === 'string'),
       ),
@@ -1105,7 +1120,7 @@ export class FilterController {
               id: key,
               name: CalendarNames.calendarName(
                 entity,
-                { entities: entries as Types.EntityConfig[] },
+                { entities: seen as Types.EntityConfig[] },
                 this._host.hass(),
               ),
               color: EventUtils.getEntryAccentColor(
@@ -1186,14 +1201,16 @@ export class FilterController {
       // The month beside the chips, which keeps the room of its widest name, follows all of
       // these, as the chips' own width follows the language and the fonts.
       this._host.effectiveLanguage(),
-      // The heading row's inline padding follows the view, the one behind an opened day's too, so
-      // opening a day never folds them.
-      this._host.layoutView(),
+      // The heading row's inline padding follows the view. An opened day's own name stands beside
+      // them, so a fold it causes ends with it.
+      this._host.dayIsOpen() ? 'day' : this._host.layoutView(),
       String(this._host.toolbarFontGeneration()),
       this._host.wantsNavigation() ? 'navigation' : '',
       String(this._host.config().title_font_size ?? ''),
       // The chips and the arrows beside them are larger under `large`.
       Config.resolveToolbar(this._host.config()).size,
+      // The mode button beside them, as wide as what it says.
+      this._host.modeWord(),
       ...calendars.map(
         (calendar) =>
           `${calendar.id}\u0001${calendar.name}${'sources' in calendar ? `\u0001${calendar.sources}` : ''}`,
@@ -1252,7 +1269,7 @@ export class FilterController {
       id,
     );
     const next = Profiles.withKeysShown(this.hiddenCalendars, [id], !shown, this._splitSources);
-    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`);
+    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`, shown ? [id] : []);
   }
 
   /**
@@ -1263,6 +1280,7 @@ export class FilterController {
    * @param shown - True to show them, false to hide them
    */
   showCalendars(ids: ReadonlyArray<string>, shown: boolean): void {
+    // Every key of a profile's chip comes at once, so none of them was hidden by itself.
     const next = Profiles.withKeysShown(this.hiddenCalendars, ids, shown, this._splitSources);
     this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`);
   }
@@ -1321,9 +1339,14 @@ export class FilterController {
    *
    * @param next - Entity ids of the calendars to hide, each one the legend lists
    * @param message - What changed, for the log
+   * @param pressed - The key whose own chip or row was pressed to hide it: one calendar of a profile
+   *   is hidden by itself, also where that leaves the set the profile's name alone
    */
-  private _hideCalendars(next: ReadonlySet<string>, message: string): void {
-    const fingerprint = this._host.configFingerprint();
+  private _hideCalendars(
+    next: ReadonlySet<string>,
+    message: string,
+    pressed: ReadonlyArray<string> = [],
+  ): void {
     if (this._host.isBeingEdited()) {
       Logger.debug('Not hiding calendars while the card is being edited');
       return;
@@ -1335,9 +1358,6 @@ export class FilterController {
     this._status = '';
     if (leftOnly) {
       this._only = null;
-      if (fingerprint !== null) {
-        ViewChoice.writeOnlyChoice(fingerprint, undefined);
-      }
     }
     this._adoptHiddenCalendars([...next]);
     if (leftOnly) {
@@ -1345,29 +1365,32 @@ export class FilterController {
       this._status = this._shownNow();
       this._onlyChanged();
     }
-    if (fingerprint !== null) {
-      // The configured start is forgotten rather than stored, so a reset and a choice that came
-      // back to it read alike, and a card that starts nothing hidden stores no empty list.
-      // Hidden lists go to the to-do choice, so the legacy set keeps calendars alone.
-      const lists = new Set(this._host.todoSetup().lists);
-      const calendars = new Set([...next].filter((id) => !lists.has(id)));
-      if (lists.size > 0) {
-        // Forgotten at the configured start, as the calendars are; an identity's lists that start
-        // hidden are stored as shown, an empty list, once shown.
-        const hidden = [...next].filter((id) => lists.has(id));
-        this.listsMatchStorage = this._host.storeTodoChoice({
-          hiddenLists: sameCalendars(new Set(hidden), this._startHiddenLists())
-            ? undefined
-            : hidden,
-        });
-      }
-      this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(
-        fingerprint,
-        sameCalendars(calendars, this._startHiddenCalendars()) ? undefined : [...calendars],
-      );
-    }
+    this._remember(pressed);
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);
+  }
+
+  /**
+   * Remembers what the filter shows on this device, the chips' choices and Only in one write. Only
+   * what differs from the configured start is stored, so a reset and a choice that came back to it
+   * read alike.
+   *
+   * @param pressed - The keys hidden just now
+   */
+  private _remember(pressed?: ReadonlyArray<string>): void {
+    const card = this._host.choosing();
+    if (card === null) return;
+    const only = this._only ?? undefined;
+    this._hiddenMatchesStorage = this._host.kept(
+      DeviceChoices.rememberFilter(
+        card,
+        this.hiddenCalendars,
+        this._startHidden(),
+        only,
+        undefined,
+        pressed,
+      ),
+    );
   }
 
   /**
@@ -1379,14 +1402,11 @@ export class FilterController {
    * @param said - Whether the picker's status says what it shows now, after a press there
    */
   setOnly(key: string | null, said = false): void {
-    const fingerprint = this._host.configFingerprint();
     if (this._host.isBeingEdited() || !this.wantsOnly) return;
     if (key === this._only) return;
     this._only = key;
     if (said) this._status = this._shownNow();
-    if (fingerprint !== null) {
-      ViewChoice.writeOnlyChoice(fingerprint, key ?? undefined);
-    }
+    this._remember();
     this._announceHiddenCalendars([...this.hiddenCalendars], this._hiddenMatchesStorage);
     Logger.debug(key === null ? 'Showed everyone' : `Showed only ${key}`);
     this._onlyChanged();
@@ -1445,14 +1465,13 @@ export class FilterController {
    * @param stored - Whether `localStorage` took the change
    */
   private _announceHiddenCalendars(hidden: string[], stored: boolean): void {
-    const fingerprint = this._host.configFingerprint();
-    if (fingerprint === null) return;
+    const card = this._host.choosing();
+    if (card === null) return;
     const change: Legend.LegendChange = {
-      fingerprint,
+      fingerprint: card.key,
       hidden,
       only: this._only,
       stored,
-      ...(this._host.todoSetup().lists.length > 0 && { listsStored: this.listsMatchStorage }),
       source: this._host.element(),
     };
     window.dispatchEvent(new CustomEvent(Legend.LEGEND_CHANGED_EVENT, { detail: change }));
@@ -1582,8 +1601,8 @@ export class FilterController {
 
   /**
    * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
-   * less every month in full, which the month keeps the room of while the chips show, and the
-   * arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
+   * less every month in full, which the month keeps the room of while the chips show, the mode
+   * button, drawn in full beside them, and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
    * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
    * the chips' box, which never shrinks below nothing: a month and arrows that already overflow
    * the row would otherwise read as no room at all, and say nothing about how much wider the card
@@ -1594,7 +1613,9 @@ export class FilterController {
    */
   private _legendChipsRoom(lane: HTMLElement): number | null {
     const row = lane.parentElement;
-    const probe = row?.querySelector<HTMLElement>('.toolbar-month-probe');
+    const probes = row?.querySelectorAll<HTMLElement>('.toolbar-month-probe') ?? [];
+    // An opened day's name takes its short form before they fold.
+    const probe = probes[this._host.dayIsOpen() ? probes.length - 1 : 0];
     if (!row || !probe) return null;
     const rowWidth = row.getBoundingClientRect().width;
     const month = probe.getBoundingClientRect().width;
@@ -1602,6 +1623,7 @@ export class FilterController {
 
     const rowStyle = getComputedStyle(row);
     const laneStyle = getComputedStyle(lane);
+    const modes = row.querySelector<HTMLElement>('.mode-button');
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
@@ -1612,6 +1634,7 @@ export class FilterController {
       computedPx(rowStyle.paddingRight) -
       (month + monthMargin) -
       (navigation?.getBoundingClientRect().width ?? 0) -
+      (modes ? modes.getBoundingClientRect().width + (navigation ? 8 : 0) : 0) -
       2 * computedPx(rowStyle.columnGap) -
       computedPx(laneStyle.paddingLeft) -
       computedPx(laneStyle.paddingRight) -
@@ -1659,58 +1682,105 @@ export class FilterController {
   }
 
   /**
-   * The part of the legend holding focus: a chip, by its calendar's id, or the filter's button. A
-   * button that shows everyone and goes with the press, Only's × or the emptied days' Show all,
-   * reads as the filter's button, which takes its focus.
+   * The part of the legend holding focus: a chip, by its calendar's id, a control of a menu row, by
+   * the row's and which of the row's it is, or the filter's button. A button that shows everyone and
+   * goes with the press, Only's × or the emptied days' Show all, reads as the filter's button, which
+   * takes its focus.
    * Focus anywhere else forgets which chip the button took focus from.
    *
    * @returns The part, or null where focus is elsewhere
    */
-  private _focusedLegendPart(): { chip: string } | 'button' | null {
+  private _focusedLegendPart(): LegendPart | null {
     const active = this._host.focusedInCard();
     if (active instanceof HTMLElement && active.classList.contains('legend-chip')) {
       return { chip: active.dataset.calendar ?? '' };
     }
     if (active?.matches('.legend-button')) return 'button';
     this._chipFoldedFrom = null;
+    if (active?.closest('dialog.legend-menu')) {
+      return { row: menuRowKey(active), control: active.classList[0] ?? '' };
+    }
     return active?.matches('.legend-only-clear, .calendars-hidden-show') ? 'button' : null;
   }
 
   /**
-   * Hands focus across where the render just made folded the legend's chips into the filter's
-   * button, or unfolded them, while one held it: a chip's to the button, and the button's back to
-   * the chip it came from, else the first chip, so a keyboard is not dropped at the start of the
-   * page (backlog item 670); a button drawn again elsewhere takes it back. Focus that survived
-   * the render is left alone.
+   * Hands focus on where the render just made took the part of the legend that held it, so a
+   * keyboard is never dropped at the start of the page (backlog item 670). Focus that survived the
+   * render is left alone. Otherwise it goes, in this order, to:
+   *
+   * - in an open menu, the same control of the same row, that row's checkbox, the first checkbox,
+   *   or the menu itself
+   * - the filter's button, for what held it as one, also where it is drawn again elsewhere, as the
+   *   To-dos view's is (backlog item 708)
+   * - the chip that held it, or the one the button took it from as the chips folded, else the first
+   * - the filter's button, which the chips folded into
+   * - the row's next control, else the card itself, where the whole filter went
    */
   handFocusFromChips(): void {
     const before = this._chipFocusBefore;
     this._chipFocusBefore = null;
     if (before === null) return;
     const root = this._host.renderRoot();
+    const card = root.querySelector<HTMLElement>('ha-card');
     const active = this._host.focusedInCard();
-    if (active !== null && active !== root.querySelector('ha-card')) return;
-    if (before === 'button') {
-      // A button drawn again in another place, as the To-dos view's moves between the filter's
-      // place and its room (backlog item 708), takes focus back.
-      const redrawn = root.querySelector<HTMLElement>('.legend-button');
-      if (redrawn !== null) {
-        redrawn.focus({ preventScroll: true });
-        return;
-      }
-      const chips = [
-        ...root.querySelectorAll<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chip'),
-      ];
-      const target =
-        chips.find((chip) => chip.dataset.calendar === this._chipFoldedFrom) ?? chips[0];
-      this._chipFoldedFrom = null;
-      target?.focus({ preventScroll: true });
+    if (active !== null && active !== card) return;
+
+    const focus = (target: HTMLElement): void => target.focus({ preventScroll: true });
+    const menu = root.querySelector<HTMLDialogElement>('dialog.legend-menu[open]');
+    if (typeof before === 'object' && 'row' in before && menu) {
+      const controls = [...menu.querySelectorAll<HTMLElement>('input, button')];
+      const own = controls.filter((control) => menuRowKey(control) === before.row);
+      focus(
+        own.find((control) => control.classList.contains(before.control)) ??
+          own[0] ??
+          controls.find((control) => control.matches('.legend-menu-check')) ??
+          menu,
+      );
       return;
     }
-    if (root.querySelector('.toolbar-legend:not([data-motion]) .legend-chip') !== null) return;
+
     const button = root.querySelector<HTMLElement>('.legend-button');
-    if (button === null) return;
-    this._chipFoldedFrom = before.chip;
-    button.focus({ preventScroll: true });
+    const chip = typeof before === 'object' && 'chip' in before ? before.chip : null;
+    if (button && chip === null) {
+      focus(button);
+      return;
+    }
+    const chips = [
+      ...root.querySelectorAll<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chip'),
+    ];
+    const from = chip ?? this._chipFoldedFrom;
+    this._chipFoldedFrom = null;
+    const next = chips.find((each) => each.dataset.calendar === from) ?? chips[0];
+    if (next) {
+      focus(next);
+      return;
+    }
+    if (button) {
+      this._chipFoldedFrom = chip;
+      focus(button);
+      return;
+    }
+    const control = root.querySelector<HTMLElement>(
+      '.toolbar-start > button, .view-switcher-segment[aria-pressed="true"], .view-switcher-pill, .toolbar-end > button',
+    );
+    if (control) focus(control);
+    else focusCard(card);
   }
+}
+
+/** A part of the legend that can hold focus. */
+type LegendPart = { chip: string } | { row: string | undefined; control: string } | 'button';
+
+/**
+ * The row of the filter's menu a control is in, by the calendar, list or profile it is for.
+ *
+ * @param control - A checkbox or a button in the menu
+ * @returns The row's key, or undefined for a control of no row, as Show all
+ */
+function menuRowKey(control: Element): string | undefined {
+  const row = control.closest('.legend-menu-row, .legend-menu-only-row, .legend-menu-person-head');
+  const keyed = row?.matches('[data-calendar], [data-person]')
+    ? row
+    : row?.querySelector('[data-calendar], [data-person]');
+  return keyed?.getAttribute('data-calendar') ?? keyed?.getAttribute('data-person') ?? undefined;
 }

@@ -414,12 +414,12 @@ describe('the rows a card asks a Sections dashboard for', () => {
       12,
     ],
     [
-      'a month whose switcher offers only itself',
+      'a month whose switcher offers only itself, beside which the mode button stands',
       {
         view: 'month',
         toolbar: { show: true, ...NO_CONTROLS, view_switcher: true, view_switcher_layouts: [] },
       },
-      10,
+      12,
     ],
     [
       'a month with the toolbar and a height',

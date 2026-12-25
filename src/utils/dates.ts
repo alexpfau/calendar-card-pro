@@ -172,6 +172,28 @@ export function fullDaySpan(
 }
 
 /**
+ * Whether an event runs for more than a week, as school holidays do.
+ *
+ * Read off the wall clock from its start to its end, as {@link reachesFullDay} is, not counted in the
+ * dates it touches: from noon to noon a week on is exactly a week, over eight dates, and so is an
+ * all-day event of seven.
+ *
+ * @param start - Event start, as Home Assistant sent it
+ * @param end - Event end, as Home Assistant sent it
+ * @returns True once the end is past the start's time of day a week on
+ */
+export function runsLong(
+  start: Types.CalendarEventData['start'],
+  end: Types.CalendarEventData['end'],
+): boolean {
+  const at = ({ dateTime, date }: typeof start) =>
+    dateTime ? Zone.parse(dateTime) : parseAllDayDate(date ?? '');
+  const [from, to] = [at(start), at(end)];
+  const datesLater = getCalendarDayDiff(from, to);
+  return datesLater > 7 || (datesLater === 7 && wallClock(to) > wallClock(from));
+}
+
+/**
  * Whether a timed interval is a full day or longer on the wall clock: it ends on a later date,
  * at or after its start's time of day there. The card's one answer to that question, for the
  * day counter and banners (`fullDaySpan`) and for a duration (`format.ts` › `durationParts`).

@@ -249,47 +249,60 @@ function entryOf(element: Element): { group: string; selector: string } | undefi
   return { group, selector: group.split(', ').find((each) => element.matches(each))! };
 }
 
-/** The renders: a mixed card's sidebar in each mode, its To-dos view, and a card of lists alone. */
-async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
+/**
+ * The renders: a mixed card's sidebar in each mode, its To-dos view, and a card of lists alone. One
+ * at a time, each taken off the page before the next is drawn: they share their lists, so every card
+ * left there would draw again with each one after it.
+ */
+async function* renders(at: Home): AsyncGenerator<{ name: string; card: Card }> {
   const mixed = { todo_lists: [CHORES, SHOPPING], view: 'month', toolbar: { show: true } };
-  const drawn: Array<{ name: string; card: Card }> = [];
   const lists = await mount({ ...mixed, todos: { sidebar: 'open' } }, at);
-  drawn.push({ name: 'sidebar, Lists', card: lists });
+  yield { name: 'sidebar, Lists', card: lists };
+  lists.remove();
   const alone = await mount(
     { ...mixed, todos: { sidebar: 'open', sidebar_list_switcher: true } },
     at,
   );
   await press(alone, `[data-choice="list:${CHORES}"]`);
-  drawn.push({ name: 'sidebar, one list', card: alone });
+  yield { name: 'sidebar, one list', card: alone };
+  alone.remove();
   const today = await mount({ ...mixed, todos: { sidebar: 'open', sidebar_mode: 'today' } }, at);
-  drawn.push({ name: 'sidebar, Today', card: today });
+  yield { name: 'sidebar, Today', card: today };
+  today.remove();
   const view = await mount(mixed, at);
   await press(view, '[data-view="todos"]');
-  drawn.push({ name: 'To-do view, All', card: view });
+  yield { name: 'To-do view, All', card: view };
+  view.remove();
   // Chores' pane, whose done to-do folds under its open ones.
   const pane = await mount(mixed, at);
   await press(pane, '[data-view="todos"]');
   await press(pane, `[data-group="board:${CHORES}"] .todo-route`);
-  drawn.push({ name: 'To-do view, a list', card: pane });
+  yield { name: 'To-do view, a list', card: pane };
+  pane.remove();
   const completed = await mount(mixed, at);
   await press(completed, '[data-view="todos"]');
   await press(completed, '.todo-tile[data-at="completed"]');
-  drawn.push({ name: 'To-do view, Completed', card: completed });
+  yield { name: 'To-do view, Completed', card: completed };
+  completed.remove();
   // Without a switcher, the minimal one takes its slot; without a toolbar, the title row's end.
   const minimal = await mount({ ...mixed, toolbar: { show: true, view_switcher: false } }, at);
-  drawn.push({ name: 'the minimal switcher', card: minimal });
+  yield { name: 'the minimal switcher', card: minimal };
+  minimal.remove();
   const titleRow = await mount({ ...mixed, toolbar: { show: false } }, at);
   await press(titleRow, '[data-view="todos"]');
-  drawn.push({ name: 'the title row', card: titleRow });
+  yield { name: 'the title row', card: titleRow };
+  titleRow.remove();
   // Calendar Filter as chips, a chip for each list's own profile beside the calendar's; its menu
   // is drawn above.
   const chips = await mount({ ...mixed, toolbar: { show: true, legend: 'chips' } }, at);
-  drawn.push({ name: 'the filter’s chips', card: chips });
+  yield { name: 'the filter’s chips', card: chips };
+  chips.remove();
   // Calendar Filter's menu with Anna's split open: her calendar's row and a row for each list
   // under her, which v7.1's link_calendar puts there.
   const split = await mount(
     {
       ...mixed,
+      entities: [ANNA, 'calendar.ben'],
       todo_lists: [
         { entity: CHORES, link_calendar: ANNA },
         { entity: SHOPPING, link_calendar: ANNA },
@@ -299,9 +312,11 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
     at,
   );
   await press(split, '.legend-menu-disclose');
-  drawn.push({ name: 'the filter’s menu, a split open', card: split });
+  yield { name: 'the filter’s menu, a split open', card: split };
+  split.remove();
   const listsAlone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING] }, at);
-  drawn.push({ name: 'lists alone', card: listsAlone });
+  yield { name: 'lists alone', card: listsAlone };
+  listsAlone.remove();
   // The calendar's days: List's rows, its overdue entry and "+N more"; a wide month's lines, its
   // entry on a free track, a "+N more" of to-dos and the date-row mark; a narrow month's Day List
   // and its entry. On lists of their own, so the errands reach no render above. List's events are
@@ -315,11 +330,14 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
     1200,
     SATURDAY_ERRANDS,
   );
-  drawn.push({ name: 'List’s days', card: list });
+  yield { name: 'List’s days', card: list };
+  list.remove();
   const month = await mount(closed, busy, 1200, SATURDAY_ERRANDS);
-  drawn.push({ name: 'a wide month’s days', card: month });
+  yield { name: 'a wide month’s days', card: month };
+  month.remove();
   const narrow = await mount(closed, busy, 375, SATURDAY_ERRANDS);
-  drawn.push({ name: 'a narrow month’s days', card: narrow });
+  yield { name: 'a narrow month’s days', card: narrow };
+  narrow.remove();
   // Grid's band pills and overdue entry, its markers, one standing for two, and, with one band
   // row its "+N more" takes, the overdue entry after today's date, laid out as a browser would;
   // last, and on lists of its own, so nothing above is laid out so.
@@ -328,15 +346,16 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
     ...SATURDAY_ERRANDS,
     ...GRID_ERRANDS,
   ]);
-  drawn.push({ name: 'Grid’s days', card: grid });
+  yield { name: 'Grid’s days', card: grid };
+  grid.remove();
   const oneRow = await mount(
     { ...closed, view: 'grid', days_to_show: 3, time_grid: { allday_band_max_rows: 1 } },
     home(),
     1200,
     [...SATURDAY_ERRANDS, ...GRID_ERRANDS],
   );
-  drawn.push({ name: 'Grid’s days, one band row', card: oneRow });
-  return drawn;
+  yield { name: 'Grid’s days, one band row', card: oneRow };
+  oneRow.remove();
 }
 
 /**
@@ -356,8 +375,8 @@ function themingTodoClasses(): string[] {
 }
 
 /**
- * Twelve cards drawn, several pressed into place: about 1 s alone, and over 5 s on a loaded CI runner,
- * so the two tests that draw them all take longer than the default.
+ * Sixteen cards drawn, several pressed into place: seconds on a loaded machine, so the two tests
+ * that draw them all get longer than the default.
  */
 const RENDERS_TIMEOUT = 30_000;
 
@@ -372,7 +391,7 @@ describe('Pick From Preview’s to-do parts', () => {
       const unmapped: string[] = [];
       const absorbed = new Set<string>();
       let elements = 0;
-      for (const { name, card } of await renders(at)) {
+      for await (const { name, card } of renders(at)) {
         const root = card.shadowRoot!;
         for (const element of root.querySelectorAll('*')) {
           for (const each of element.classList) classes.add(each);
@@ -587,28 +606,13 @@ describe('Pick From Preview’s to-do parts', () => {
     { timeout: RENDERS_TIMEOUT },
     async () => {
       const at = home();
-      // Every part of one list the renders draw, as the picker finds it under the pointer, and
-      // every chip whose profile is a list's alone, which opens that list.
-      const parts = new Map<Element, PickedPart>();
-      for (const { card } of await renders(at)) {
-        for (const element of card.shadowRoot!.querySelectorAll('*')) {
-          const part = partOn(pathOf(element), card);
-          if (part === undefined) continue;
-          const chip = 'calendar' in part.target && listShown(part.element) !== undefined;
-          if ('todoList' in part.target || chip) parts.set(part.element, part);
-        }
-      }
-      expect(parts.size).toBeGreaterThan(0);
-
-      // The editor of the same card picks each, and opens the page of the list it names.
       const editor = await mountEditor(
         { entities: [ANNA], todo_lists: [CHORES, SHOPPING], toolbar: { show: true } },
         { hass: at.hass },
       );
       const keys = [CHORES, SHOPPING];
-      const opened = new Map<string, Set<string>>();
-      const mismatched: string[] = [];
-      for (const part of parts.values()) {
+      /** The page a pick of a part opens, as the list it is, else by its own name. */
+      const opens = async (part: PickedPart) => {
         // Each from the overview, so a pick that opens nothing reads as the overview, never as the
         // page an earlier pick left open.
         await goOverview(editor);
@@ -616,19 +620,44 @@ describe('Pick From Preview’s to-do parts', () => {
         await editor.updateComplete;
         const page =
           editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
-        const list = keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ?? `(${page})`;
-        const selector = entryOf(part.element)!.selector;
-        opened.set(selector, new Set([...(opened.get(selector) ?? []), list]));
-        // Each part opens its own list, as a viewer reads it off the part.
-        // A list's folded done to-dos say only how many: they are the list whose pane holds them.
-        const pane = part.element.closest('.todo-view')?.querySelector('.todo-pane-title');
-        const shown = listShown(part.element) ?? (pane ? listShown(pane) : undefined);
-        if (shown !== list)
-          mismatched.push(`${selector} "${words(part.element)}": ${list}, not ${shown}`);
+        return keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ?? `(${page})`;
+      };
+      // Every part of one list the renders draw, as the picker finds it under the pointer, and
+      // every chip whose profile is a list's alone, which opens that list. The editor finds the page
+      // by the list a part names (`todoListOf`), so each part is held to the list a viewer reads off
+      // it, and one of each kind and list is picked there.
+      const opened = new Map<string, Map<string | undefined, string>>();
+      const mismatched: string[] = [];
+      let parts = 0;
+      for await (const { card } of renders(at)) {
+        const seen = new Set<Element>();
+        for (const element of card.shadowRoot!.querySelectorAll('*')) {
+          const part = partOn(pathOf(element), card);
+          if (part === undefined || seen.has(part.element)) continue;
+          const chip = 'calendar' in part.target && listShown(part.element) !== undefined;
+          if (!('todoList' in part.target) && !chip) continue;
+          seen.add(part.element);
+          parts++;
+          const selector = entryOf(part.element)!.selector;
+          // A list's folded done to-dos say only how many: they are the list whose pane holds them.
+          const pane = part.element.closest('.todo-view')?.querySelector('.todo-pane-title');
+          const shown = listShown(part.element) ?? (pane ? listShown(pane) : undefined);
+          const named = todoListOf(part.element);
+          const pages = opened.get(selector) ?? new Map<string | undefined, string>();
+          opened.set(selector, pages);
+          if (!pages.has(named)) pages.set(named, await opens(part));
+          const list = pages.get(named);
+          if (shown !== list) {
+            mismatched.push(`${selector} "${words(part.element)}": ${list}, not ${shown}`);
+          }
+        }
       }
+      expect(parts).toBeGreaterThan(100);
       expect(mismatched).toEqual([]);
       expect(
-        Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
+        Object.fromEntries(
+          [...opened].map(([selector, pages]) => [selector, [...pages.values()].sort()]),
+        ),
       ).toEqual({
         // Calendar Filter's chips and profile rows are profiles' (backlog item 821), opened as
         // profiles; a list's row in a profile's split is the list's.
@@ -781,8 +810,10 @@ describe('Pick From Preview’s to-do parts', () => {
       'ha-card': 'page › card_header › heading.general',
       '.header-container': 'page › card_header › heading.general',
       '.card-toolbar': 'page › card_header › heading_toolbar',
-      // Every profile is one list and no one else, so its toolbar draws no Calendar Filter, as an
-      // older card of lists drew none (backlog item 821).
+      // Two lists are two things to hide, so the toolbar draws its Calendar Filter.
+      '.legend-button': 'page › card_header › heading_toolbar',
+      '.legend-menu': 'page › card_header › heading_toolbar',
+      '.legend-menu-row.todo-list': 'todo_list › heading.name_and_look',
       '.todos-button': 'page › card_header › heading_toolbar',
       '.todo-view': 'overview › calendars',
       '.todo-rail': 'overview › calendars',

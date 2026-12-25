@@ -16,8 +16,13 @@ const ANNA = 'calendar.anna';
 /** Monday, March 16, 2026, 10:00. */
 const NOW = new Date(2026, 2, 16, 10);
 
-/** `[day of March, from hour, to hour, title]`; days past 31 fall in April, and to 0 is all day. */
-const EVENTS: ReadonlyArray<readonly [number, number, number, string]> = [
+/**
+ * `[day of March, from hour, to hour, title]`, a half hour as `.5`; days past 31 fall in April, and
+ * to 0 is all day.
+ */
+export type DayEvents = ReadonlyArray<readonly [number, number, number, string]>;
+
+const EVENTS: DayEvents = [
   [16, 6, 7, 'Early run'],
   [16, 11, 12, 'Call'],
   [16, 21, 22, 'Late film'],
@@ -62,7 +67,11 @@ const onDialog = (ev: Event) => {
   dialogs.push({ tag: dialogTag, params: dialogParams });
 };
 
-function hass(): Types.Hass {
+/** An hour of a day of March, on the wall clock. */
+const moment = (day: number, hour: number) =>
+  new Date(2026, 2, day, Math.floor(hour), (hour % 1) * 60);
+
+function hass(events: DayEvents): Types.Hass {
   return {
     states: {
       [ANNA]: {
@@ -88,14 +97,14 @@ function hass(): Types.Hass {
     formatEntityState: (_stateObj: unknown, value?: string) => String(value ?? ''),
     callApi: vi.fn(async () => {
       calls += 1;
-      return EVENTS.map(([day, from, to, summary], index) => ({
+      return events.map(([day, from, to, summary], index) => ({
         uid: `e${index}`,
         summary,
         ...(to === 0
           ? { start: { date: `2026-03-${day}` }, end: { date: `2026-03-${day + 1}` } }
           : {
-              start: { dateTime: new Date(2026, 2, day, from).toISOString() },
-              end: { dateTime: new Date(2026, 2, day, to).toISOString() },
+              start: { dateTime: moment(day, from).toISOString() },
+              end: { dateTime: moment(day, to).toISOString() },
             }),
       }));
     }),
@@ -129,7 +138,11 @@ export function stopDays(): void {
 }
 
 /** One mounted card, and its days as a person finds them. */
-export async function cardWithDays(over: Record<string, unknown>, width = 900) {
+export async function cardWithDays(
+  over: Record<string, unknown>,
+  width = 900,
+  events: DayEvents = EVENTS,
+) {
   const config = {
     entities: [ANNA],
     days_to_show: 7,
@@ -140,7 +153,7 @@ export async function cardWithDays(over: Record<string, unknown>, width = 900) {
   const before = ReportingResizeObserver.instances.length;
   const element = document.createElement('calendar-card-pro-dev') as MountedCard;
   element.setConfig(config);
-  element.hass = hass();
+  element.hass = hass(events);
   document.body.append(element);
   const root: ShadowRoot = element.shadowRoot;
 

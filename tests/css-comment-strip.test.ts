@@ -279,7 +279,12 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(350_000);
+    expect(saved).toBeLessThan(355_000);
+    // The notes on the heading row closing up beside the mode button's pictogram move it to
+    // 355,000: the reading went to 354,094.
+    // The notes on List's days in columns, their breaks, the date that goes on and the foot
+    // (backlog item 768) move it to 354,000: the reading went to 352,728.
+    // The notes on the mode menu and the first frame (backlog item 763) move it to 352,000.
     // The notes on the Day List beside the weeks (backlog item 775) move it to 350,000.
     // The notes on Agenda's Summary, its date, its lines and "+N" (backlog item 769) move it to 349,000.
     // The notes on Month's modes, its low cards' weeks alone, a short grid's last lines and the rule

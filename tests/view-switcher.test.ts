@@ -15,7 +15,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { choiceKey } from './helpers/device-choice';
+import { CHOICES_KEY, choiceKey, readView } from './helpers/device-choice';
+import { entryOf, pickView } from './helpers/pick-view';
 import { computeColumnThresholdPx } from './helpers/view-oracle';
 import { withoutComments } from './helpers/without-comments';
 import { expectTapControl } from './tap-control';
@@ -30,7 +31,6 @@ import {
 import { cardStyles } from '../src/rendering/styles';
 import * as Toolbar from '../src/rendering/toolbar';
 import { VIEW_PICTOGRAMS } from '../src/rendering/view-pictograms';
-import { VIEW_CHOICE_STORAGE_KEY, readViewChoice } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -71,7 +71,7 @@ const SWITCHER_AND_ADD: Types.ToolbarConfig = { ...SWITCHER_ONLY, add_event: tru
  * shedding down to two, has a case of its own below.
  */
 const BASE: Partial<Types.Config> = {
-  entities: ['calendar.anna'],
+  entities: ['calendar.anna', 'calendar.ben'],
   days_to_show: 7,
   column: { min_days_to_show: 7 },
   toolbar: SWITCHER_ONLY,
@@ -271,7 +271,7 @@ describe('layout trial in the paired editor preview', () => {
     const card = await mount({ toolbar: SWITCHER_AND_ADD }, { flag: 'preview' });
     card.editMode = true;
     card.setLayoutPreviewSwitching(true);
-    await measure(card, 200);
+    await measure(card, 180);
     const root = card.shadowRoot!;
     root.querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
     expect(root.querySelector('dialog.layout-menu[open]')).not.toBeNull();
@@ -381,7 +381,7 @@ function segments(card: CardUnderTest): HTMLButtonElement[] {
 
 function segment(card: CardUnderTest, view: Types.EffectiveView): HTMLButtonElement {
   return card.shadowRoot!.querySelector<HTMLButtonElement>(
-    `.view-switcher-segment[data-view="${view}"]`,
+    `.view-switcher-segment[data-view="${entryOf(view)}"]`,
   )!;
 }
 
@@ -403,17 +403,11 @@ function expectAllPressable(card: CardUnderTest): void {
 
 /** Pick a view from the collapsed switcher's menu: open it with the pill, then press the row. */
 async function pickFromMenu(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
-  card.shadowRoot!.querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
-  await card.updateComplete;
-  card
-    .shadowRoot!.querySelector<HTMLButtonElement>(`.layout-menu-row[data-view="${view}"]`)!
-    .click();
-  await card.updateComplete;
+  await pickView(card, view);
 }
 
 async function press(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
-  segment(card, view).click();
-  await card.updateComplete;
+  await pickView(card, view);
 }
 
 /** Which view the content area draws, read from the card's own class. */
@@ -479,7 +473,7 @@ describe('swiping across the view switcher', () => {
       flick(list, towardNext);
       await card.updateComplete;
       expect(drawnView(card)).toBe('grid');
-      expect(readViewChoice(cardFingerprint(configFor(raw)))).toBe('grid');
+      expect(readView(cardFingerprint(configFor(raw)))).toBe('grid');
       flick(list, towardNext);
       list.dispatchEvent(
         new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
@@ -518,18 +512,16 @@ describe('swiping across the view switcher', () => {
   });
 
   it('can swipe past a picked layout that still draws as List', async () => {
-    const card = await mount({
-      toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', 'column', 'grid'] },
-    });
+    const card = await mount({ time_grid: { min_days_to_show: 7 } });
     await measure(card, NARROW);
     flick(segment(card, 'list'), -65);
     await card.updateComplete;
-    expect(card.requestedView).toBe('column');
+    expect(card.requestedView).toBe('grid');
     expect(drawnView(card)).toBe('list');
 
     flick(segment(card, 'list'), -65);
     await card.updateComplete;
-    expect(drawnView(card)).toBe('grid');
+    expect(card.effectiveView).toBe('month');
   });
 
   it('ignores mouse drags, screen edges, scrolls, cancel and multiple contacts', async () => {
@@ -557,7 +549,12 @@ describe('swiping across the view switcher', () => {
 const originalResizeObserver = globalThis.ResizeObserver;
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // The clock is held as well: a dashboard's card and its preview are drawn one after the other, and
+  // compared, so a minute passing between them would move Grid's now line in one alone.
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'Date'],
+    now: new Date('2026-06-17T10:00:00Z'),
+  });
   handleAction.mockClear();
   callApi.mockReset();
   callApi.mockResolvedValue([]);
@@ -600,15 +597,14 @@ describe('the view switcher', () => {
     expect(card.shadowRoot!.querySelector('.card-toolbar')).toBeNull();
   });
 
-  it('offers List, Columns, Grid and Month in that order, the configured view marked', async () => {
+  it('offers Agenda, Grid and Month in that order, the configured one marked', async () => {
     const card = await mount({ view: 'column' });
     await measure(card, WIDE);
 
     expect(switcher(card)!.getAttribute('role')).toBe('group');
     expect(describeSegments(card)).toEqual([
-      { view: 'list', pressed: 'false' },
-      { view: 'column', pressed: 'true' },
-      { view: 'grid', pressed: 'false' },
+      { view: 'agenda', pressed: 'true' },
+      { view: 'time_grid', pressed: 'false' },
       { view: 'month', pressed: 'false' },
     ]);
     // Native buttons, so each is a tab stop and Enter and Space need no handling of ours.
@@ -653,7 +649,7 @@ describe('the view switcher', () => {
   it("draws each view's pictogram in the text color", async () => {
     const card = await mount();
     // Room for the pictograms, not for the words.
-    await measure(card, 300);
+    await measure(card, 200);
     const icon = segment(card, 'grid').querySelector('svg.view-switcher-icon')!;
 
     expect(icon.getAttribute('viewBox')).toBe('0 0 48 32');
@@ -806,71 +802,85 @@ describe('the view switcher', () => {
 });
 
 describe('narrow cards', () => {
+  /** A Grid that keeps its seven days, so a phone draws a list in its place. */
+  const WIDE_GRID: Partial<Types.Config> = { time_grid: { min_days_to_show: 7 } };
+
   it('keeps a view the card is too narrow for pressable, and marks the list that stands in', async () => {
-    // The switcher marks what draws, so it never says Columns over a list (backlog item 663);
+    // The switcher marks what draws, so it never says Grid over a list (backlog item 663);
     // the pick is still remembered, and drawn once there is room.
-    const config = configFor();
-    const card = await mount();
+    const config = configFor(WIDE_GRID);
+    const card = await mount(WIDE_GRID);
     await measure(card, NARROW);
     expectAllPressable(card);
 
-    await press(card, 'column');
+    await press(card, 'grid');
     expect(drawnView(card)).toBe('list');
     expect(describeSegments(card)).toEqual([
-      { view: 'list', pressed: 'true' },
-      { view: 'column', pressed: 'false' },
-      { view: 'grid', pressed: 'false' },
+      { view: 'agenda', pressed: 'true' },
+      { view: 'time_grid', pressed: 'false' },
       { view: 'month', pressed: 'false' },
     ]);
-    expect(readViewChoice(cardFingerprint(config))).toBe('column');
+    expect(readView(cardFingerprint(config))).toBe('grid');
     expectAllPressable(card);
   });
 
-  it('draws the marked view once the card is wide enough for it', async () => {
-    const card = await mount();
+  it('draws the picked view once the card is wide enough for it', async () => {
+    const card = await mount(WIDE_GRID);
     await measure(card, NARROW);
-    await press(card, 'column');
+    await press(card, 'grid');
     expect(drawnView(card)).toBe('list');
 
     await measure(card, WIDE);
-    expect(drawnView(card)).toBe('column');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
+    expect(drawnView(card)).toBe('grid');
+    expect(segment(card, 'grid').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('marks the list while it stands in for a remembered view, and the view once it is back', async () => {
-    const card = await mount();
+  it('marks Agenda while its list stands in for a remembered view, and the view once it is back', async () => {
+    const card = await mount(WIDE_GRID);
     await measure(card, WIDE);
-    await press(card, 'column');
+    await press(card, 'grid');
 
     await measure(card, NARROW);
     expect(drawnView(card)).toBe('list');
-    expect(card.requestedView).toBe('column');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('false');
+    expect(card.requestedView).toBe('grid');
+    expect(segment(card, 'grid').getAttribute('aria-pressed')).toBe('false');
     expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await measure(card, WIDE);
-    expect(drawnView(card)).toBe('column');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
+    expect(drawnView(card)).toBe('grid');
+    expect(segment(card, 'grid').getAttribute('aria-pressed')).toBe('true');
     expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('makes the list the choice when the list standing in for a pick is pressed', async () => {
-    // List is marked already, but the press still lets the pick go: on a card whose `view` is
+  it('makes Agenda the choice when it is pressed with its list standing in for a pick', async () => {
+    // Agenda is marked already, but the press still lets the pick go: on a card whose `view` is
     // List, it is the way back to it (backlog item 663).
-    const config = configFor();
+    const config = configFor(WIDE_GRID);
+    const card = await mount(WIDE_GRID);
+    await measure(card, WIDE);
+    await press(card, 'grid');
+    await measure(card, NARROW);
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
+
+    segment(card, 'list').click();
+    await card.updateComplete;
+    expect(readView(cardFingerprint(config))).toBeUndefined();
+    expect(card.requestedView).toBe('list');
+
+    await measure(card, WIDE);
+    expect(drawnView(card)).toBe('list');
+  });
+
+  it('leaves Day Cards out of the menu where they cannot be drawn, and holds a pick of them', async () => {
     const card = await mount();
     await measure(card, WIDE);
     await press(card, 'column');
     await measure(card, NARROW);
-    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
-
-    await press(card, 'list');
-    expect(readViewChoice(cardFingerprint(config))).toBeUndefined();
-    expect(card.requestedView).toBe('list');
-    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
-
-    await measure(card, WIDE);
     expect(drawnView(card)).toBe('list');
+    const modes = [...card.shadowRoot!.querySelectorAll<HTMLElement>('[data-mode]')];
+    expect(modes.map((row) => row.dataset.mode)).toEqual(['list', 'summary']);
+    await measure(card, WIDE);
+    expect(drawnView(card)).toBe('column');
   });
 
   /**
@@ -916,8 +926,9 @@ describe('narrow cards', () => {
     const card = await mount({ view: 'column' });
     await measure(card, inBand);
     expect(drawnView(card)).toBe('list');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('false');
-    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
+    const mode = (name: string) =>
+      card.shadowRoot!.querySelector(`[data-mode="${name}"]`)!.getAttribute('aria-checked');
+    expect([mode('list'), mode('day_cards')]).toEqual(['true', 'false']);
 
     await press(card, 'column');
     expect(drawnView(card)).toBe('column');
@@ -976,8 +987,8 @@ describe('narrow cards', () => {
 
       expect(drawnView(card)).toBe('list');
       expect(describeSegments(card)).toEqual([
-        { view: 'column', pressed: 'true' },
-        { view: other, pressed: 'false' },
+        { view: 'agenda', pressed: 'true' },
+        { view: entryOf(other), pressed: 'false' },
       ]);
       expectAllPressable(card);
 
@@ -985,7 +996,8 @@ describe('narrow cards', () => {
       expect(card.effectiveView).toBe(other);
       expect(segment(card, other).getAttribute('aria-pressed')).toBe('true');
 
-      await press(card, 'column');
+      segment(card, 'column').click();
+      await card.updateComplete;
       expect(drawnView(card)).toBe('list');
       expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
     },
@@ -999,11 +1011,7 @@ describe('narrow cards', () => {
 
     for (const width of [NARROW, WIDE]) {
       await measure(card, width);
-      expect(segments(card).map((button) => button.dataset.view)).toEqual([
-        'list',
-        'column',
-        'grid',
-      ]);
+      expect(segments(card).map((button) => button.dataset.view)).toEqual(['agenda', 'time_grid']);
       expectAllPressable(card);
     }
   });
@@ -1168,10 +1176,10 @@ describe('what a device remembers', () => {
     const card = await mount({ view: 'grid' });
     await measure(card, WIDE);
     await press(card, 'list');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).not.toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).not.toBeNull();
 
     await press(card, 'grid');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('ignores a remembered view once the switcher is turned off', async () => {
@@ -1204,15 +1212,14 @@ describe.each<'preview' | 'editMode'>(['preview', 'editMode'])('while %s is set'
 
     expect(drawnView(card)).toBe('column');
     expect(describeSegments(card)).toEqual([
-      { view: 'list', pressed: 'false' },
-      { view: 'column', pressed: 'true' },
-      { view: 'grid', pressed: 'false' },
+      { view: 'agenda', pressed: 'true' },
+      { view: 'time_grid', pressed: 'false' },
       { view: 'month', pressed: 'false' },
     ]);
 
     await press(card, 'grid');
     expect(drawnView(card)).toBe('column');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it("shows the configured view over a remembered one, and leaves the dashboard's fit alone", async () => {
@@ -1352,14 +1359,13 @@ describe('words or pictograms', () => {
         expect(button.querySelector('svg.view-switcher-icon')).not.toBeNull();
         expect(button.classList.contains('icon-only')).toBe(true);
       }
-      expect(segment(card, 'column').getAttribute('aria-label')).toBe('Columns');
-      expect(segment(card, 'column').getAttribute('title')).toBe('Columns');
+      expect(segment(card, 'column').getAttribute('aria-label')).toBe('Agenda');
+      expect(segment(card, 'column').getAttribute('title')).toBe('Agenda');
 
       // Words, and only words: no pictogram beside them, and nothing to name them twice.
       await measure(card, threshold);
       expect(segments(card).map((button) => button.textContent!.trim())).toEqual([
-        'List',
-        'Columns',
+        'Agenda',
         'Grid',
         'Month',
       ]);
@@ -1379,50 +1385,50 @@ describe('words or pictograms', () => {
    * out rather than worked out, so a change to the rule shows up as a change to this table.
    */
   it.each<[string, Types.ToolbarConfig, number, number, number]>([
-    ['the switcher alone', { view_switcher: true }, WITH_SWITCHER, 4, 4],
-    ['the switcher and add', { view_switcher: true, add_event: true }, WITH_SWITCHER + ICON, 5, 4],
-    ['the switcher and reset', { view_switcher: true, reset: true }, WITH_SWITCHER + ICON, 5, 4],
+    ['the switcher alone', { view_switcher: true }, WITH_SWITCHER, 3, 3],
+    ['the switcher and add', { view_switcher: true, add_event: true }, WITH_SWITCHER + ICON, 4, 3],
+    ['the switcher and reset', { view_switcher: true, reset: true }, WITH_SWITCHER + ICON, 4, 3],
     [
       'the switcher, add and the folded filter',
       { view_switcher: true, add_event: true, legend: 'menu' },
       WITH_SWITCHER + 2 * ICON + GAP,
-      6,
-      4,
+      5,
+      3,
     ],
     [
       'the switcher, add and reset',
       { view_switcher: true, add_event: true, reset: true },
       WITH_SWITCHER + 2 * ICON,
-      6,
-      4,
+      5,
+      3,
     ],
     [
       'the switcher, reset and refresh',
       { view_switcher: true, reset: true, refresh: true },
       WITH_SWITCHER + 2 * ICON + GAP,
-      6,
-      4,
+      5,
+      3,
     ],
-    ['every command', EVERY_COMMAND, WITH_SWITCHER + 5 * ICON + 3 * GAP, 9, 4],
+    ['every command', EVERY_COMMAND, WITH_SWITCHER + 5 * ICON + 3 * GAP, 8, 3],
     [
       'the switcher and add, the filter drawn as chips',
       { view_switcher: true, add_event: true, legend: 'chips' },
       WITH_SWITCHER + ICON,
-      5,
       4,
+      3,
     ],
     // Fewer layouts on offer: each one left out gives back its word and the segment's padding.
     [
       'a switcher offering the list and month',
       { view_switcher: true, view_switcher_layouts: ['list', 'month'] },
-      WITH_SWITCHER - (2 * PADDING + WORD.column) - (2 * PADDING + WORD.grid),
+      WITH_SWITCHER - (2 * PADDING + WORD.time_grid),
       2,
       2,
     ],
     [
       'a switcher offering grid, beside the list the card opens in, and add',
       { view_switcher: true, view_switcher_layouts: ['grid'], add_event: true },
-      WITH_SWITCHER - (2 * PADDING + WORD.column) - (2 * PADDING + WORD.month) + ICON,
+      WITH_SWITCHER - (2 * PADDING + WORD.month) + ICON,
       3,
       2,
     ],
@@ -1459,10 +1465,15 @@ describe('words or pictograms', () => {
     for (const button of commands) {
       expect(button.querySelector('.toolbar-button-label')).toBeNull();
       expect(button.querySelector('svg.toolbar-button-icon')).not.toBeNull();
-      expect(button.getAttribute('aria-label')).toBe(button.getAttribute('title'));
+      // The filter's button also says how many it lists.
+      expect(button.getAttribute('aria-label')).toBe(
+        button.classList.contains('legend-button')
+          ? 'Calendar filter, 2 calendars'
+          : button.getAttribute('title'),
+      );
     }
     // The views beside them are words at this width.
-    expect(actionRowWords(card).words).toBe(4);
+    expect(actionRowWords(card).words).toBe(3);
 
     // Without the switcher, the row has no words at all.
     document.body.innerHTML = '';
@@ -1478,7 +1489,12 @@ describe('words or pictograms', () => {
     ['add', 'ui.components.calendar.event.add', '.add-event-button', 'Add event'],
     ['reset', 'ui.common.reset', '.reset-button', 'Reset'],
     ['refresh', 'ui.common.refresh', '.refresh-button', 'Refresh'],
-    ['the folded filter', 'ui.components.calendar.my_calendars', '.legend-button', 'Calendars'],
+    [
+      'the folded filter',
+      'ui.components.calendar.my_calendars',
+      '.legend-button',
+      'Calendar filter, 2 calendars',
+    ],
   ])(
     'names the views in words while %s has no words of its own, which it is named in English',
     async (_name, missing, selector, english) => {
@@ -1487,7 +1503,7 @@ describe('words or pictograms', () => {
 
       // The views are the card's own words, so a command Home Assistant cannot name does not
       // take them away.
-      expect(actionRowWords(card).words).toBe(4);
+      expect(actionRowWords(card).words).toBe(3);
       // The command is named for assistive technology in English, and shows no tooltip: an
       // English word on a card in another language would be worse than none.
       const button = part(card, selector);
@@ -1600,8 +1616,7 @@ describe('words or pictograms', () => {
     await card.updateComplete;
     await card.updateComplete;
     expect(segments(card).map((button) => button.textContent!.trim())).toEqual([
-      'Liste',
-      'Spalten',
+      'Agenda',
       'Zeitraster',
       'Monat',
     ]);
@@ -1612,8 +1627,7 @@ describe('words or pictograms', () => {
     await measure(card, WIDE);
 
     expect(segments(card).map((button) => button.textContent!.trim())).toEqual([
-      'Liste',
-      'Spalten',
+      'Agenda',
       'Zeitraster',
       'Monat',
     ]);
@@ -1628,6 +1642,7 @@ describe('the resolved toolbar the card reads', () => {
       navigation: false,
       addEvent: false,
       viewSwitcher: true,
+      modeButton: true,
       switcherViews: ['list', 'column', 'grid', 'month'],
       reset: false,
       refresh: false,
@@ -1645,6 +1660,7 @@ describe('the resolved toolbar the card reads', () => {
       navigation: true,
       addEvent: true,
       viewSwitcher: true,
+      modeButton: true,
       switcherViews: ['list', 'column', 'grid', 'month'],
       reset: false,
       refresh: true,
@@ -1816,9 +1832,8 @@ describe("the selected segment's surface", () => {
     await measure(card, WIDE);
 
     expect(inlineColors(card)).toEqual([
-      ['list', 'rgb(97, 94, 92)'],
-      ['column', ''],
-      ['grid', ''],
+      ['agenda', 'rgb(97, 94, 92)'],
+      ['time_grid', ''],
       ['month', ''],
     ]);
   });
@@ -1860,9 +1875,8 @@ describe("the selected segment's surface", () => {
     await measure(card, WIDE);
 
     expect(inlineColors(card)).toEqual([
-      ['list', ''],
-      ['column', ''],
-      ['grid', ''],
+      ['agenda', ''],
+      ['time_grid', ''],
       ['month', ''],
     ]);
   });
@@ -1885,9 +1899,8 @@ describe("the selected segment's surface", () => {
       await measure(card, WIDE);
 
       expect(inlineColors(card)).toEqual([
-        ['list', 'rgb(28, 28, 28)'],
-        ['column', ''],
-        ['grid', ''],
+        ['agenda', 'rgb(28, 28, 28)'],
+        ['time_grid', ''],
         ['month', ''],
       ]);
     },
@@ -1920,9 +1933,8 @@ describe("the selected segment's surface", () => {
 
     expect(drawnView(card)).toBe('grid');
     expect(inlineColors(card)).toEqual([
-      ['list', ''],
-      ['column', ''],
-      ['grid', 'rgb(97, 94, 92)'],
+      ['agenda', ''],
+      ['time_grid', 'rgb(97, 94, 92)'],
       ['month', ''],
     ]);
   });
@@ -1959,7 +1971,7 @@ describe("the selected segment's surface", () => {
     await card.updateComplete;
 
     expect(surfaceOf(card, 'grid')).toBe('rgb(97, 94, 92)');
-    expect(segments(card).map((button) => button.style.backgroundColor)).toEqual(['', '', '', '']);
+    expect(segments(card).map((button) => button.style.backgroundColor)).toEqual(['', '', '']);
     expect(declaredSelected('background')).toBe('var(--calendar-card-toolbar-selected)');
     expect(declaredSelected('background-color')).toBe(
       'var( --calendar-card-toolbar-selected-surface, var(--calendar-card-toolbar-selected) )',
@@ -2027,7 +2039,7 @@ describe("the selected segment's surface", () => {
  * the views. The planner's thresholds are pinned in `toolbar-fold.test.ts`; this pins the card.
  */
 describe('collapsing on a narrow card', () => {
-  /** The reported card's toolbar: the filter folded, add, four layouts, reset, refresh, search. */
+  /** The reported card's toolbar: the filter folded, add, three layouts, reset, refresh, search. */
   const REPORTED: Partial<Types.Config> = {
     entities: ['calendar.anna', 'calendar.ben'],
     toolbar: {
@@ -2046,7 +2058,7 @@ describe('collapsing on a narrow card', () => {
   const menu = (card: CardUnderTest) =>
     card.shadowRoot!.querySelector<HTMLDialogElement>('dialog.layout-menu');
   const rows = (card: CardUnderTest) =>
-    Array.from(card.shadowRoot!.querySelectorAll<HTMLButtonElement>('.layout-menu-row'));
+    Array.from(card.shadowRoot!.querySelectorAll<HTMLButtonElement>('.layout-menu-row[data-view]'));
 
   /** A width as the browser reports it, with no settle delay run and nothing else updating. */
   async function observe(card: CardUnderTest, width: number): Promise<void> {
@@ -2062,22 +2074,22 @@ describe('collapsing on a narrow card', () => {
     await card.updateComplete;
   }
 
-  it('collapses below 396px and draws the segments again from it, through the observer alone', async () => {
+  it('collapses below 362px and draws the segments again from it, through the observer alone', async () => {
     const card = await mount(REPORTED);
-    await measure(card, 396);
+    await measure(card, 362);
     expect(switcher(card)).not.toBeNull();
     expect(pill(card)).toBeNull();
     // The filter and add, both drawn: two controls cannot fold, so the switcher is next.
     expect(card.shadowRoot!.querySelectorAll('.toolbar-start > .toolbar-button')).toHaveLength(2);
 
-    await observe(card, 395);
+    await observe(card, 361);
     expect(switcher(card)).toBeNull();
     expect(pill(card)).not.toBeNull();
     expect(card.shadowRoot!.querySelectorAll('.toolbar-start > .toolbar-button')).toHaveLength(2);
 
-    await observe(card, 396);
+    await observe(card, 362);
     expect(pill(card)).toBeNull();
-    expect(describeSegments(card)).toHaveLength(4);
+    expect(describeSegments(card)).toHaveLength(3);
   });
 
   it('draws it collapsed before the card has a width, so the first width only gives room back', async () => {
@@ -2088,16 +2100,16 @@ describe('collapsing on a narrow card', () => {
 
   it('names the switcher in either form, and the button by the view it holds', async () => {
     const card = await mount(REPORTED);
-    await measure(card, 396);
+    await measure(card, 362);
     expect(switcher(card)!.getAttribute('aria-label')).toBe('Layout');
 
-    await measure(card, 360);
+    await measure(card, 350);
     const button = pill(card)!;
     expect(button.tagName).toBe('BUTTON');
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.getAttribute('aria-label')).toBe('Layout: List');
-    expect(button.getAttribute('title')).toBe('Layout: List');
+    expect(button.getAttribute('aria-label')).toBe('Layout: Agenda');
+    expect(button.getAttribute('title')).toBe('Layout: Agenda');
     // The selected view's own pictogram, the one its segment draws, and the caret.
     expect(button.querySelector('svg.view-switcher-icon')!.querySelectorAll('rect')).toHaveLength(
       VIEW_PICTOGRAMS.list.length,
@@ -2113,7 +2125,7 @@ describe('collapsing on a narrow card', () => {
 
   it('opens a menu of every view, in the switcher’s order, the selected one marked', async () => {
     const card = await mount(REPORTED);
-    await measure(card, 360);
+    await measure(card, 350);
     await openMenu(card);
 
     expect(menu(card)!.open).toBe(true);
@@ -2130,9 +2142,8 @@ describe('collapsing on a narrow card', () => {
         row.querySelector('.layout-menu-check') !== null,
       ]),
     ).toEqual([
-      ['list', 'List', 'option', 'true', false, true, true],
-      ['column', 'Columns', 'option', 'false', false, false, false],
-      ['grid', 'Grid', 'option', 'false', false, false, false],
+      ['agenda', 'Agenda', 'option', 'true', false, true, true],
+      ['time_grid', 'Grid', 'option', 'false', false, false, false],
       ['month', 'Month', 'option', 'false', false, false, false],
     ]);
     // It picks one value, so it reads as a list of options rather than a group of toggles.
@@ -2141,49 +2152,49 @@ describe('collapsing on a narrow card', () => {
 
   it('switches to the view picked, closes, and shows that view on the button', async () => {
     const card = await mount(REPORTED);
-    await measure(card, 360);
+    await measure(card, 350);
     await openMenu(card);
-    rows(card)[2].click();
+    rows(card)[1].click();
     await card.updateComplete;
 
     expect(menu(card)!.open).toBe(false);
     expect(card.requestedView).toBe('grid');
-    expect(pill(card)!.dataset.view).toBe('grid');
+    expect(pill(card)!.dataset.view).toBe('time_grid');
     expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: Grid');
     // A key's pick hands focus back to the button.
     expect(card.shadowRoot!.activeElement).toBe(pill(card));
   });
 
   it('shows the list a narrow card draws, not the view asked for in its place', async () => {
-    const card = await mount(REPORTED);
-    await measure(card, 360);
+    const card = await mount({ ...REPORTED, time_grid: { min_days_to_show: 7 } });
+    await measure(card, 350);
     await openMenu(card);
     rows(card)[1].click();
     await card.updateComplete;
 
     expect(drawnView(card)).toBe('list');
-    expect(card.requestedView).toBe('column');
-    expect(pill(card)!.dataset.view).toBe('list');
-    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: List');
+    expect(card.requestedView).toBe('grid');
+    expect(pill(card)!.dataset.view).toBe('agenda');
+    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: Agenda');
   });
 
   it("names the button in the card's language", async () => {
     const card = await mount({ ...REPORTED, language: 'de' });
-    await measure(card, 360);
-    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: Liste');
+    await measure(card, 350);
+    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: Agenda');
   });
 
   it('opens nothing while the card is being edited, and shows the configured view', async () => {
     const card = await mount({ ...REPORTED, view: 'grid' }, { flag: 'editMode' });
-    await measure(card, 360);
-    expect(pill(card)!.dataset.view).toBe('grid');
+    await measure(card, 350);
+    expect(pill(card)!.dataset.view).toBe('time_grid');
     await openMenu(card);
     expect(menu(card)!.open).toBe(false);
   });
 
   it('moves between the rows with the arrows, Home and End, wrapping at either end', async () => {
     const card = await mount(REPORTED);
-    await measure(card, 360);
+    await measure(card, 350);
     await openMenu(card);
     const key = (from: HTMLElement, name: string) => {
       const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
@@ -2194,15 +2205,15 @@ describe('collapsing on a narrow card', () => {
 
     rows(card)[0].focus();
     expect(key(rows(card)[0], 'ArrowDown')).toBe(true);
-    expect(focused()).toBe('column');
+    expect(focused()).toBe('time_grid');
     key(rows(card)[1], 'End');
     expect(focused()).toBe('month');
-    key(rows(card)[3], 'ArrowDown');
-    expect(focused()).toBe('list');
+    key(rows(card)[2], 'ArrowDown');
+    expect(focused()).toBe('agenda');
     key(rows(card)[0], 'ArrowUp');
     expect(focused()).toBe('month');
-    key(rows(card)[3], 'Home');
-    expect(focused()).toBe('list');
+    key(rows(card)[2], 'Home');
+    expect(focused()).toBe('agenda');
     // Every other key keeps its meaning.
     expect(key(rows(card)[0], 'Tab')).toBe(false);
     expect(key(rows(card)[0], 'a')).toBe(false);
@@ -2210,24 +2221,24 @@ describe('collapsing on a narrow card', () => {
 
   it('hands focus across when the switcher changes form under it', async () => {
     const card = await mount(REPORTED);
-    await measure(card, 396);
+    await measure(card, 362);
     segment(card, 'list').focus();
 
-    await observe(card, 395);
+    await observe(card, 361);
     expect(card.shadowRoot!.activeElement).toBe(pill(card));
 
-    await observe(card, 396);
+    await observe(card, 362);
     expect(card.shadowRoot!.activeElement).toBe(segment(card, 'list'));
   });
 
   it('closes its menu once the switcher draws its segments again', async () => {
     const card = await mount(REPORTED);
-    await measure(card, 360);
+    await measure(card, 350);
     await openMenu(card);
     const dialog = menu(card)!;
     expect(dialog.open).toBe(true);
 
-    await measure(card, 396);
+    await measure(card, 362);
     expect(dialog.open).toBe(false);
     expect(pill(card)).toBeNull();
   });

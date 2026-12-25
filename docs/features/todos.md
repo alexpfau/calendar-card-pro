@@ -581,7 +581,8 @@ Where the sidebar fits, it starts the same way with or without a toolbar: Automa
 opens it, except on a Month card under about 1,000 px, or 1,200 px in its Day List, and beside Columns or Grid where they would
 drop below three days beside it, such as a week of columns under about 760 px; authors can choose
 Open or Closed instead. A
-toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
+toolbar adds the sidebar button, so each viewer can change it, and
+[their device remembers](/features/header-toolbar#what-each-device-remembers). The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
 
 - **Today** shows what is **Overdue** from earlier days, what is due **Today**, and what is
@@ -1460,7 +1461,7 @@ todos:
   each has to do it.
 - **Assigned to** shows on a list that keeps notes, on a card with two or more profiles, and offers
   every profile, one that is a single list included. A card of two plain lists, each its own
-  profile, therefore offers **Assigned to** with both, though it draws no filter and so no Only.
+  profile, therefore offers **Assigned to** with both.
   **Priority** shows on every list that keeps notes while it is on. In the add form's **Which
   list?**, both appear once a list is picked.
 - Outside the details, a to-do nobody is assigned is **Not assigned**: in the filter's
@@ -1677,7 +1678,8 @@ up or down to put a list in your own order, or onto another list to move it ther
 
 The toolbar's [search](/features/header-toolbar#searching-the-card) finds to-dos as well as events,
 by their title and their notes, so a household can check whether milk is already on a list before
-adding it. A pick opens the to-do's details, where it can be checked off, edited or moved.
+adding it. A pick shows the to-do in its list or on its day, or opens its details where the card has
+neither.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -1708,14 +1710,18 @@ toolbar:
   the event ringed. A card of to-do lists alone finds its to-dos.
 - **Checked to-dos are found where the card shows them:** in its To-dos view's **Completed**, or on
   their days with `show_completed`. A card with neither finds open to-dos only.
-- Picking a to-do closes search and highlights and focuses its row, without opening details.
+- Picking a to-do closes search and highlights and focuses its row.
   The card goes to its list in the To-dos view if offered, then falls back to the sidebar's Lists
   mode, or to the calendar day that shows it. A day that holds it only behind **+N more**, or
   in Grid inside a marker that gathers several, opens its Day Panel with the to-do highlighted
   there. A completed result is revealed in the list too. Pressing or typing anything before it
   appears lets the pick go, so focus stays where you put it.
   The sidebar returns to its usual rows when the highlight ends or you open search again.
-  One that can't appear in any of these places leaves focus on the search button. One deleted
+  One on a day the layout leaves out, past a compact card's limit for example, has its
+  [day opened](/features/actions#opening-a-day) for it, or its
+  [Day Panel](/features/month-view#the-day-panel) on a card too low for a day. One that can't appear in any of these places,
+  such as one without a due date on a card whose lists have no place of their own, opens its
+  [details](#checking-off-editing), where it can be checked off, edited or moved. One deleted
   elsewhere in the meantime is announced as no longer available.
 - Checked to-dos are listed by when they were checked, where Home Assistant says, from 2025.12;
   the others follow in their lists' order.
@@ -1828,10 +1834,11 @@ Without a toolbar, each list adds from **Add to-do** on its card under All and o
 card draws no row above the lists unless it has a title. With a toolbar, **+** adds an item and its
 magnifier [searches the lists](#searching-to-dos).
 
-Where each profile holds one list and links no Home Assistant person, the card draws no calendar
-filter. With a profile that holds two lists, links a person or holds none, someone to assign
-to-dos to, a toolbar draws the filter and
-[Only](/features/header-toolbar#showing-one-profile-with-only) with it.
+With two or more lists, a toolbar draws the
+[calendar filter](/features/header-toolbar#showing-hiding-calendars) too, which hides a list on this
+device, and with two or more profiles
+[Only](/features/header-toolbar#showing-one-profile-with-only) with it. To turn it off, write
+`legend: false` under `toolbar:`, or press **Calendar Filter** off under Card & Header › Toolbar.
 
 To start one from a list, pick it under **By entity** in Home Assistant's **Add Card** and choose
 **To-dos** (Home Assistant 2026.6 and later). See

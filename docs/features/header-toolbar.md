@@ -164,7 +164,9 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   holds wider than the card, scroll sideways and keep scrolling until the end. Once the scroll
   settles, start a new finger swipe past that same edge to turn the page. The swipe that reaches
   the edge never turns the page. In a crammed grid or column card, the new page opens at its first
-  day, and in scrolling list lanes at the first lane.
+  day, and in scrolling list lanes at the first lane. Where one day of a grid
+  [scrolls its lanes](/features/lanes#how-narrow-a-lane-may-be), a swipe over the hours never turns
+  the day; one on the date does.
 - The [To-dos view](/features/todos) takes no swipe: a flick on it, its heading included, leaves
   the calendar behind it on the page it was on.
 - At midnight a paged card stays on its dates while its own days move on.
@@ -183,16 +185,17 @@ does nothing, and the card shows the days it opens with.
 
 ## 🔀 Switching Between Layouts
 
-The view switcher lets each device show the card as List, Columns, Grid or Month without editing
-it, so a wall tablet can show Grid while a phone keeps List. It comes with the toolbar, wherever
-the card offers more than one layout.
+The view switcher lets each device show the card as Agenda, Grid or Month without editing it, so a
+wall tablet can show Grid while a phone keeps Agenda. Agenda is List, its Summary or Day Cards, the
+Columns layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The
+switcher comes with the toolbar, wherever the card offers more than one layout.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_view_switcher.mp4#t=0.001" width="800" height="728" loop muted playsinline controls preload="auto" aria-label="Two days of a family's calendar on a tablet in Grid; a tap on Columns lays the same two days out side by side, a tap on List stacks them under their dates, and a tap on Grid brings back the time grid"></video><br>
 
 Each press redraws the same two days: as Columns, then as List, then as Grid again.
 
-It offers all four layouts by default. `view_switcher_layouts` offers those it names, and the
-layout in `view` always, whether the list names it or not:
+It offers every layout by default. `view_switcher_layouts` offers those it names, and the layout in
+`view` always, whether the list names it or not; `list` and `column` both come under Agenda:
 
 ```yaml
 toolbar:
@@ -215,25 +218,24 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 :::
 
 - **The configured `view` is where the card starts.** Each device remembers its own switch in its
-  browser, never in the configuration. A change to the card's configuration returns every device
-  to `view`, and the [reset button](#resetting-the-card) returns one.
+  browser, never in the configuration. It stays when the card is edited, unless the edit changes
+  `view` itself, and the [reset button](#resetting-the-card) returns one device to `view`. See
+  [What Each Device Remembers](#what-each-device-remembers).
 - **Horizontal buttons give the change a direction.** The new layout slides in from the side of
   the button you chose. That direction reverses in right-to-left layouts. A choice from the
   collapsed menu still fades in, and neither transition plays when the system asks for less motion.
 - **Swipe across the switcher** on a touchscreen to move to the next or previous offered layout,
-  including To-dos if offered. This works on the folded button too, without opening its menu.
-  When a folded layout button sits beside To-dos, swiping still follows the full order;
-  tapping the layout button from To-dos returns to the layout it shows.
+  including To-do if offered. This works on the folded button too, without opening its menu.
+  When a folded layout button sits beside To-do, swiping still follows the full order;
+  tapping the layout button from To-do returns to the layout it shows.
   Swiping stops at either end, and a vertical swipe still scrolls the dashboard.
-  If a layout doesn't fit, a swipe may select it while List stays on screen.
-  The next swipe continues from that layout's place in the order.
 - **The same days, nothing reloaded.** List, Columns and Grid start on the same date, since
   `start_date` is shared, and Month opens the month holding it. `days_to_show` is shared too,
   unless a layout sets its own; see
   [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
   Options set in a layout's own `list:`, `column:`, `time_grid:` or `month:` block come with it.
 - **Columns and Grid need room.** On a card too narrow for even their fewest days, one by
-  default, they draw as a list until the card is wide enough again, and the switcher marks List
+  default, they draw as a list until the card is wide enough again, and the switcher marks Agenda
   meanwhile. Columns keeps every day instead where the toolbar has no date navigation. See
   [Column View](/features/column-view) and [Grid View](/features/grid-view).
 - **On a phone it folds into one button.** Where the top row has no room for a pictogram per
@@ -241,7 +243,7 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   a small arrow, so the top row stays on one line. A tap opens a menu of the layouts, each with its
   pictogram and name, the one on screen checked. It folds only once the add button and your own
   buttons have moved into their menu, and comes back as the card widens.
-- **To-dos joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
+- **To-do joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
   opens the [To-dos view](/features/todos#the-to-dos-view) in the card's place. A
   `view_switcher_layouts` you write offers it where it names `todos`; one without `todos` leaves
   the card [without a To-dos view](/features/todos#without-a-to-dos-view), unless `view: todos`
@@ -264,9 +266,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   [date navigation](#paging-through-dates) has moved to. Month always draws six whole weeks; see
   [Month View](/features/month-view).
 - **A layout too narrow to draw stays picked.** Where the card draws a list in its place, the
-  switcher marks List, so it always marks what you see, and the layout you picked comes back once
+  switcher marks Agenda, so it always marks what you see, and the layout you picked comes back once
   the card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable
-  at any width; pressing List there makes List your pick. A switcher that does not offer List
+  at any width; pressing Agenda there makes it your pick. A switcher that does not offer Agenda
   keeps marking the layout picked.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
@@ -293,6 +295,72 @@ you are editing.
 
 On a dashboard in edit mode, the switcher stays inactive and the card shows its configured `view`.
 On a dashboard outside edit mode, Columns and Grid follow their normal width and paging rules.
+:::
+
+## 🗓️ Choosing How a Layout Is Drawn
+
+The mode button stands at the end of the heading row, beside the arrows, and names how the layout is
+drawn now: "List", "5 Days", "5 Days · Lanes". Press it to draw the layout another way, on this
+device only. It comes with the [view switcher](#switching-between-layouts), so a toolbar has it unless
+the switcher is off. `mode_button` turns it on or off by itself, here on a card without a switcher:
+
+```yaml
+toolbar:
+  show: true
+  view_switcher: false
+  mode_button: true
+```
+
+| Option                  | Type              | Default | Description                                                                                      |
+| ----------------------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `toolbar → mode_button` | boolean or string | `auto`  | `auto`: there while `view_switcher` is on; `true`: always there; `false`: never, switcher or not |
+
+In the visual editor it is the **Mode Button** chip beside **View Switcher**, under Card & Header ›
+Toolbar. It goes on and off with View Switcher until you press it yourself. Full-Size Settings has
+one for the card opened full size, which follows the switcher there.
+
+| Layout     | What the menu offers                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Agenda** | **List**, events in order; **[Summary](/features/summary-view)**, each day in short lines; or **Day Cards**, a column per day; and **List in Columns** |
+| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile                                                            |
+| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days                                                               |
+
+Below the modes, a line sets how many days or weeks are drawn:
+
+- **− and +** draw one fewer or one more, at once. + stops at what fits the card.
+- **Auto** goes back to the number set for the card, `days_to_show` or the Month layout's `weeks`.
+- **A number you asked for is kept** where fewer fit. The menu then says "7 where there is room",
+  and the days come back by themselves on a wider card.
+
+While the list is drawn and has room for two columns or more, the switch **List in Columns** runs its
+days [side by side](/features/list-view#list-in-columns), or down one column again.
+
+Each device remembers its choices: a mode for each layout, a number for each mode, Lanes for Grid
+and List in Columns. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
+edit of the card only the one it is about; see
+[What Each Device Remembers](#what-each-device-remembers).
+
+::: details More About Modes
+
+- **The button is there only where there is something to choose.** A card too narrow for a second
+  mode or for columns has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
+  is set to Weeks, whose number it then holds. A mode that needs a wider or a taller card is left out
+  of the menu, whose last line names it; a pick waits until there is room.
+- **Without it the card stays as you set it:** each layout opens in its own mode, with its own number
+  of days or weeks, and what a device picked before is left out. A list under a layout's `modes` says
+  what the menu offers where there is one; it doesn't bring the button.
+- **Your place comes along.** Day opens the day in view, today where the card is at home, and the
+  menu names it before you press.
+- **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes could be drawn.
+  Turning it on or off there counts for all of Grid.
+- **On a narrow card** the date takes its short month first, "Dec 2026", then the button shows a
+  pictogram of the mode instead of its name. The year goes only where the two still don't fit.
+- **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's
+  `min_days_to_show` where it is set.
+- **Changing the mode rarely loads anything.** Weeks loads the ones past the month. Asking for more
+  days than the card is set to loads them once you stop pressing.
+- **While the dashboard is edited** the button shows the card's own mode and opens nothing.
+
 :::
 
 ## 🔄 Refreshing the Events
@@ -370,6 +438,22 @@ on and off, and while it is pressed, **Calendar Filter shows**, under the contro
 or **Chips**. Pressed on again, it comes back in the form the card had or was last given there
 while the editor is open, else as a menu.
 
+**What a card draws of it depends on what there is to hide:**
+
+| On the card                                                        | `legend: menu`                     | `legend: chips`                                                   |
+| ------------------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------- |
+| One calendar or list                                               | Nothing                            | Nothing                                                           |
+| One profile with two or more                                       | The button, a row for each         | The same: a chip could only turn the whole card off               |
+| Two profiles with one each                                         | The button, a row for each profile | Two chips                                                         |
+| Three or more profiles, one with several calendars, or to-do lists | The button, a row for each profile | Chips, with the button beside them for what a chip can't do alone |
+
+- **Only what the filter offers counts**, so a profile
+  [left out of it](#leaving-a-calendar-out-of-the-filter) or one this viewer
+  [can't see](/features/people#who-sees-a-profile) doesn't. A profile with no calendar or list of
+  its own does count: hiding it hides the to-dos assigned to it.
+- **Whatever is hidden stays in reach.** A card with a single calendar keeps the button while this
+  device hides it, and always where it [starts hidden](#starting-a-calendar-hidden).
+
 - **Each chip is a switch.** A press hides that profile's events, and its to-dos, and turns its
   chip gray, and another press shows them again. A profile is one chip however many calendars it
   holds, and the chips follow the order the profiles are written in.
@@ -422,10 +506,10 @@ while the editor is open, else as a menu.
 
 :::
 
-Each device remembers which calendars it hides, as it remembers its
-[layout](#switching-between-layouts). A change to the card's configuration shows every calendar
-again on every device, except one that [starts hidden](#starting-a-calendar-hidden), and the
-[reset button](#resetting-the-card) does the same on one.
+Each device remembers which calendars it hides, also after the card is edited; see
+[What Each Device Remembers](#what-each-device-remembers). The
+[reset button](#resetting-the-card) shows every calendar again on one device, except one that
+[starts hidden](#starting-a-calendar-hidden).
 
 ::: details More About the Filter
 
@@ -472,8 +556,7 @@ tablet each worker sees what is theirs in one press, and the next one switches i
 
 It is chosen in the calendar filter's menu on a card whose toolbar shows the filter and that has two
 or more [profiles](/features/people), and needs no option of its own. A card without to-do lists needs
-two profiles that each hold a calendar. A card of plain lists alone,
-each profile one list and nothing else, draws no filter and so no Only. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
+two profiles that each hold a calendar. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -527,14 +610,11 @@ toolbar:
 - **The chips keep their own choices.** Only shows everyone again exactly as the chips were. A
   press on a chip, a checkbox, **Show all** or **Hide all** leaves Only: that chip turns from what
   it showed, and every other chip comes back as it was.
-- **Each device remembers Only**, with the chips, in the browser's storage under this card's
-  configuration. A change to the configuration starts every device over with everyone shown, and
-  the [reset button](#resetting-the-card) does the same on one.
+- **Each device remembers Only**, with the chips. It stays when the card is edited, for as long as
+  the card holds that profile, and the [reset button](#resetting-the-card) shows everyone again.
 
 ::: details More About Only
 
-- A card of lists alone, each profile one list and no Home Assistant person, draws no filter; see
-  [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 - Only works after each profile's [visibility conditions](/features/people#who-sees-a-profile): it
   never shows what they hide from this viewer.
 - A profile [left out of the filter](#leaving-a-calendar-out-of-the-filter) hides under Only too,
@@ -589,7 +669,8 @@ blue without a chip of their own.
 
 - **Its events and to-dos show,** even on a device that hid the profile before it was left out,
   unless [Only](#showing-one-profile-with-only) shows another profile alone.
-- **A card whose every profile is left out has no filter,** exactly as with `legend: false`.
+- **A card whose every profile is left out has no filter,** exactly as with `legend: false`, and
+  neither has one left with a single calendar or list to hide.
 - **In the visual editor** it is the **Show in Calendar Filter** switch on the profile's page,
   under **Calendar Filter & Lane**, offered while the toolbar shows a filter.
 
@@ -647,6 +728,55 @@ presses it.
 
 :::
 
+## 📱 What Each Device Remembers
+
+What someone chooses on the card, the layout and
+[how it is drawn](#choosing-how-a-layout-is-drawn), what the filter hides, Only and the
+[to-do sidebar](/features/todos#the-sidebar), is remembered in that browser. Other devices don't
+see it, and your YAML never changes. What a search opens to show its result, the To-dos view or the
+sidebar for example, is not a choice: the next time, the card starts where it did.
+
+**Editing the card keeps these choices.** Give the card a new title, add a calendar or change a
+color, and the wall tablet still shows the layout someone picked on it. Only a choice about the
+very setting you change starts over, on every device:
+
+| When you change                                                | This starts over                             |
+| -------------------------------------------------------------- | -------------------------------------------- |
+| `view`                                                         | the layout picked                            |
+| a layout's `mode`                                              | the mode picked for that layout              |
+| its days, `days_to_show`, or `month → weeks → count`           | the number asked for there                   |
+| `time_grid → lanes`                                            | Lanes turned on or off in Grid               |
+| `agenda → list → columns`                                      | List in Columns turned on or off             |
+| a profile's [`hidden_by_default`](#starting-a-calendar-hidden) | whether that profile is hidden, no other one |
+| `todos → sidebar`                                              | the sidebar open or closed                   |
+| `todos → sidebar_mode`                                         | Today or Lists                               |
+| `todos → sidebar_width`                                        | the sidebar's width                          |
+| `todos → default_sort`                                         | each list's order                            |
+
+The full-size card's own choices answer the same way to what you set under `overlay`. A layout picked
+on a card narrow enough to start as `narrow` says answers to that start and not to `view`.
+
+A calendar hidden by itself, inside its profile, stays hidden when you move it to another profile. A
+choice also goes when what it is about leaves the card, such as a profile you remove. Take an edit
+back within a day, and what it cleared is there again. To bring one device back to how the card is set up, use the [reset button](#resetting-the-card).
+
+::: details When a Device Starts Over
+
+- **When the card can't tell which card you edited.** Home Assistant doesn't say, so the card
+  recognizes it by what stayed the same. Where two cards on a dashboard are nearly alike, or you
+  replace most of a card at once, it starts over rather than give one card the other's choices. A
+  card saved in v8's visual editor has a `card_id` that settles it, unless another card on the
+  dashboard has the same one, as a duplicate does. You can change a duplicate's in YAML. Two cards
+  that are the same in everything else share their choices, whatever their ids say.
+- **On another dashboard.** A card you copy or move to a dashboard is a new card there, unless its
+  configuration is exactly the same.
+- **On a dashboard Home Assistant or a template puts together**, such as a generated view or a card
+  inside a template card. Any edit starts such a card over.
+- **On a device that hadn't shown the dashboard since it was updated to v8** when you edited the
+  card. From then on it keeps its choices.
+
+:::
+
 ## ↩️ Resetting the Card
 
 The reset button undoes, in one press, every choice made on this device. It is for a card
@@ -677,6 +807,7 @@ One press brings back all of these at once:
 - **The days the card opens with,** clearing any Wide Month date mark, as the home button does.
 - **The configured `view`,** from a layout the [view switcher](#switching-between-layouts)
   picked. Where the card is too narrow for it, List stands in for it, as it always does.
+- **The modes, days, lanes and columns** picked in [the mode menu](#choosing-how-a-layout-is-drawn).
 - **Every calendar,** from any the [calendar filter](#showing-hiding-calendars) hid, except one
   that [starts hidden](#starting-a-calendar-hidden), which is hidden again.
 - **A compact card collapsed,** after a tap or hold with the
@@ -690,7 +821,8 @@ a glance at the card says whether someone left it on a choice of their own. It i
 navigation, the view switcher, the calendar filter, or an `expand` action.
 
 The card never goes back by itself. A layout and hidden calendars stay until someone presses the
-button or the card is edited, and a page until then or a reload. A press forgets what the device
+button, also when [the card is edited](#what-each-device-remembers), and a page until then, an edit
+or a reload. A press forgets what the device
 remembered, its layout and its hidden calendars, on that device only, and loads nothing again
 unless the card's own days are due for a refresh anyway.
 
@@ -710,7 +842,7 @@ English. Nothing else in the toolbar changes.
   back to the configured layout.
 - Another card with the same configuration shows its calendars as configured again at once, as
   it does after a press on the filter, including one open in another tab of the same browser. Its layout stays
-  until that card is reset, reloaded or edited.
+  until that card is reset or reloaded.
 
 :::
 
@@ -847,10 +979,12 @@ toolbar:
   listed, the past's oldest left out first.
 - **Picking an event,** with a press, or with the arrow keys and Enter, pages the card to that day
   in the layout on screen and rings the event in the theme's primary color for two seconds. The
-  [home button](#paging-through-dates) brings the card back, as after any page.
+  [home button](#paging-through-dates) brings the card back, as after any page. Where the page leaves
+  the event out, past a compact card's limit for example, its [day opens](/features/actions#opening-a-day)
+  in the card and the ring is there.
 - **To-dos** are found by their title and their notes, among the upcoming events by due date,
   then those without one and those checked off. Picking one closes search and highlights the
-  to-do in its list or on its calendar day. The To-dos view finds the same as a layout, and an
+  to-do in its list or on its calendar day, or opens its details where the card shows neither. The To-dos view finds the same as a layout, and an
   event picked there returns the card to its layout first. See
   [Searching To-dos](/features/todos#searching-to-dos).
 - **Each result shows who it is for,** as its row does: an event's
@@ -897,12 +1031,14 @@ calendar answers, the search finds the events the card already holds.
   shows.
 - **A result** shows its calendar's color, its title, and its day, time and location, with what
   you typed marked. The past is set off from the upcoming events by a thin line.
-- **Where the page cannot show a picked event,** the card turns to that day all the same and rings
-  nothing: past a compact card's limit, in a column the card is too narrow for, and for an event
-  that has ended on the days the card opens with while `show_past_events` is off. A pick closes
-  the panel and lines the card up with its pages as the date picker does.
-- Page elsewhere before the result's day has loaded, and nothing is ringed when you come back
-  to it.
+- **Where the page leaves a picked event out,** its day opens over it: past a compact card's limit,
+  in a column the card is too narrow for, on a Saturday a working week leaves out, and for an event
+  that has ended on the days the card opens with while `show_past_events` is off. The way back leads
+  to the layout, on that day's page. The [Day Panel](/features/month-view#the-day-panel) shows it
+  instead where it waits behind a "+N more", and where the page leaves it out on a card too low for a
+  day. A pick closes the panel and lines the card up with its pages as the date picker does.
+- Press a key, click or page elsewhere before the result's day has loaded, and nothing opens or is
+  ringed. Where its calendar fails to load, the line that names it has a **Retry**, with focus on it.
 
 :::
 

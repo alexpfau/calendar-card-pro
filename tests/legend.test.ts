@@ -30,7 +30,14 @@ import {
 } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { VIEW_CHOICE_BEFORE_V8, storeBeforeV8 } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  VIEW_CHOICE_BEFORE_V8,
+  readHidden,
+  readView,
+  storeBeforeV8,
+} from './helpers/device-choice';
+import { LIST_ALONE } from './helpers/pick-view';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -40,11 +47,6 @@ import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legen
 import { MENU_CHECK_TINT } from '../src/rendering/menu-look';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
-import {
-  VIEW_CHOICE_STORAGE_KEY,
-  readHiddenCalendars,
-  readViewChoice,
-} from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 // A card with to-do lists loads todos.js, which never arrives here: its lists are named from the
@@ -147,6 +149,7 @@ const BASE: Partial<Types.Config> = {
   ],
   days_to_show: 3,
   toolbar: LEGEND_ONLY,
+  ...LIST_ALONE,
 };
 
 interface CardUnderTest extends HTMLElement {
@@ -323,7 +326,7 @@ function unkey(id: string | undefined): string | undefined {
  */
 function remembered(card: CardUnderTest): Array<string | undefined> {
   const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
-  return readHiddenCalendars(fingerprint).map(unkey);
+  return readHidden(fingerprint).map(unkey);
 }
 
 function chip(card: CardUnderTest, id: string): HTMLButtonElement {
@@ -487,8 +490,12 @@ function stubLayout(): void {
     const classes = this.classList;
 
     if (classes.contains('toolbar-heading')) return box(0, rowEnd);
-    if (classes.contains('toolbar-month') || classes.contains('toolbar-month-probe')) {
-      return box(monthStart, monthStart + layout.probe);
+    if (classes.contains('toolbar-month')) return box(monthStart, monthStart + layout.probe);
+    if (classes.contains('toolbar-month-probe')) {
+      // The date in full, then short, then short without its year, which a day's name has none of.
+      const forms = [...this.parentElement!.children].map((probe) => probe.textContent);
+      const form = forms.indexOf(this.textContent);
+      return box(monthStart, monthStart + layout.probe * (1 - form / 4));
     }
     if (classes.contains('date-navigation')) return box(arrowsStart, arrowsStart + arrows);
     if (classes.contains('toolbar-legend')) return box(laneStart, laneEnd);
@@ -946,7 +953,7 @@ describe('a hidden calendar', () => {
     expect(titles(card)).toContain('Dentist');
     // The preview moves nothing either.
     expect(localStorage.getItem(VIEW_CHOICE_BEFORE_V8)).toContain(BEN);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
 
     // Leaving the editor brings the device's choice back, from the same events.
     const events = card.events;
@@ -1006,10 +1013,10 @@ describe('the hidden calendars a device remembers', () => {
 
     await press(card, ANNA);
 
-    expect(readViewChoice(fingerprint)).toBe('grid');
+    expect(readView(fingerprint)).toBe('grid');
     expect(remembered(card)).toEqual([ANNA]);
     await press(card, ANNA);
-    expect(readViewChoice(fingerprint)).toBe('grid');
+    expect(readView(fingerprint)).toBe('grid');
     expect(remembered(card)).toEqual([]);
   });
 
@@ -1050,6 +1057,7 @@ describe('the hidden calendars a device remembers', () => {
 
   it('are not read for a card without the legend', async () => {
     const config = configFor({
+      ...LIST_ALONE,
       toolbar: { show: true, add_event: false, view_switcher: false, legend: false },
     });
     storeBeforeV8(config, { hidden: [BEN] });
@@ -1235,6 +1243,27 @@ describe('chips too wide for the heading row', () => {
     expect(button.querySelector('path')!.getAttribute('d')).toBe(mdiCalendarFilter);
   });
 
+  it('come back after a day whose name left them no room', async () => {
+    stubLayout();
+    Object.assign(layout, { card: 600, chips: 200, probe: 100 });
+    const card = await mount({ title: 'Family', view: 'month', toolbar: FOLDING });
+    const { _day: day } = card as unknown as {
+      _day: { openDay(day: Date): void; leaveDay(): void };
+    };
+    expect(chips(card)).toHaveLength(3);
+
+    // Wide in its short form too.
+    layout.probe = 720;
+    day.openDay(new Date(2026, 5, 17));
+    await settle(card);
+    expect([chips(card).length, legendButton(card) !== null]).toEqual([0, true]);
+
+    layout.probe = 100;
+    day.leaveDay();
+    await settle(card);
+    expect(chips(card)).toHaveLength(3);
+  });
+
   /**
    * The width at which the switcher names its views in words beside the fullest action row: five
    * commands (the folded filter and add, then reset, refresh and search), a gap between each two
@@ -1295,7 +1324,7 @@ describe('chips too wide for the heading row', () => {
     expect(legendButton(menu)!.getAttribute('title')).toBe('My calendars');
     expect(
       root(menu).querySelectorAll('.view-switcher-segment .toolbar-button-label'),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
     expect(headingRow(menu).className).toBe(row.heading);
 
     for (const selector of ['.toolbar-actions', '.toolbar-heading']) {
@@ -2678,12 +2707,12 @@ describe("the menu's Show all and Hide all", () => {
     const card = await mountMenu();
     await open(card);
     const heard = recordAnnouncements();
-    const stored = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
+    const stored = localStorage.getItem(CHOICES_KEY);
 
     await pressAction(card, 'show-all');
 
     expect(heard).toEqual([]);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBe(stored);
+    expect(localStorage.getItem(CHOICES_KEY)).toBe(stored);
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
 
     // The control: the same probe hears Hide all.
@@ -2731,7 +2760,7 @@ describe("the menu's Show all and Hide all", () => {
 
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
     expect(heard).toEqual([]);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('close the menu before Show all lets hide_when_empty hide the card', async () => {

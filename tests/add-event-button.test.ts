@@ -27,6 +27,7 @@ import { mdiPlus } from '@mdi/js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { LIST_ALONE } from './helpers/pick-view';
 import { spyOnPopovers } from './popover-spy';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
@@ -236,7 +237,7 @@ describe('newEventDate', () => {
   const start = new Date(2026, 5, 15);
   const at = (day: number, hour = 0, ms = 0) => new Date(2026, 5, day, hour, 0, 0, ms);
 
-  it('offers now while today is one of the days shown, and the first day otherwise', () => {
+  it('offers now while today is one of the days shown, and the first day at 9:00 otherwise', () => {
     expect({
       'first day': AddEvent.newEventDate(start, 2, at(15)),
       'last moment shown': AddEvent.newEventDate(start, 2, new Date(at(17).getTime() - 1)),
@@ -246,9 +247,9 @@ describe('newEventDate', () => {
     }).toEqual({
       'first day': at(15),
       'last moment shown': new Date(at(17).getTime() - 1),
-      'first moment not shown': start,
-      'day after the last': start,
-      'day before the first': start,
+      'first moment not shown': at(15, 9),
+      'day after the last': at(15, 9),
+      'day before the first': at(15, 9),
     });
   });
 });
@@ -277,6 +278,7 @@ describe('add-event button rendering', () => {
       entities: [READ_ONLY, WRITABLE],
       toolbar: ADD_ONLY,
       title: 'Family',
+      ...LIST_ALONE,
     });
     const row = header(card);
     const [actions, heading] = Array.from(row.children);
@@ -347,7 +349,10 @@ describe('add-event button rendering', () => {
     ],
     ['leads the row while the filter shows as chips', 'chips', ['add-event-button']],
   ] as const)('%s', async (_name, legend, expected) => {
-    const card = await mount({ entities: [WRITABLE], toolbar: { ...ADD_ONLY, legend } });
+    const card = await mount({
+      entities: [WRITABLE, WRITABLE_2],
+      toolbar: { ...ADD_ONLY, legend },
+    });
     const start = card.shadowRoot!.querySelector('.toolbar-actions > .toolbar-start')!;
     // A child's own class: a `.toolbar-button` is told apart by its second.
     const kinds = Array.from(start.children).map((child) =>
@@ -635,12 +640,12 @@ describe('pressing the add-event button', () => {
     [
       'the first day, when the days shown end before today',
       { start_date: '2026-06-15', days_to_show: 2 },
-      new Date(2026, 5, 15),
+      new Date(2026, 5, 15, 9),
     ],
     [
       'the first day, when the days shown start after today',
       { start_date: '2026-07-01' },
-      new Date(2026, 6, 1),
+      new Date(2026, 6, 1, 9),
     ],
   ])('starts a new event on %s', async (_name, overrides, expected) => {
     vi.useFakeTimers({ toFake: ['Date'] });

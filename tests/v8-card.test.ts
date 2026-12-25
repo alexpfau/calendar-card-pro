@@ -7,7 +7,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
-import { VIEW_CHOICE_BEFORE_V8, choiceKey } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  VIEW_CHOICE_BEFORE_V8,
+  choiceKey,
+  readHidden,
+  readView,
+  storedChoices,
+  writeRaw,
+} from './helpers/device-choice';
 import { configure, migrate } from './helpers/v8-candidate';
 import type { Raw } from './helpers/v8-cards';
 import type { Card } from '../scripts/v7-oracle/comparison.mjs';
@@ -19,8 +27,6 @@ import { readStarts } from '../src/config/v8/resolve';
 import { toRuntime } from '../src/config/v8/runtime';
 import { shapeOf } from '../src/config/v8/shape';
 import type { OverlayFrame, OverlayParams } from '../src/rendering/overlay';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
-import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -46,11 +52,15 @@ interface CardUnderTest extends HTMLElement {
   updateEvents(force?: boolean): Promise<void>;
   _openOverlay(): void;
   _resetToConfiguration(): void;
+  readonly _switcher: { chooseLayout(view: string): void };
 }
 
 const create = () => document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 /** What one configuration resolves to, as text: its own objects aside. */
 const text = (value: unknown) => JSON.stringify(value);
+/** The configuration as a card has read it, before what its mode menu adds. */
+const readBy = (card: CardUnderTest) =>
+  (card as unknown as { _modes: { _card: Types.Config } })._modes._card;
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -72,7 +82,7 @@ describe('the card reads what the comparison with v7.3 judged', () => {
       const judged = configure(toRuntime(upgraded));
       const card = create();
       card.setConfig(raw);
-      expect([raw, text(card.config)]).toEqual([raw, text(judged.merged)]);
+      expect([raw, text(readBy(card))]).toEqual([raw, text(judged.merged)]);
 
       let params: OverlayParams | undefined;
       card.addEventListener('show-dialog', (event) => {
@@ -90,7 +100,7 @@ describe('the card reads what the comparison with v7.3 judged', () => {
       full.setConfig(params!.config as Raw);
       const frame = params!.todos ? { todos: params!.todos } : {};
       const wanted = configure(toRuntime(composed), frame as never);
-      expect([raw, text(full.config)]).toEqual([raw, text(wanted.merged)]);
+      expect([raw, text(readBy(full))]).toEqual([raw, text(wanted.merged)]);
     }
   });
 });
@@ -250,14 +260,18 @@ describe('what a device keeps for an older card', () => {
   const store = () => v7.store(v7.fingerprint(v7.migrate(RAW).config), CHOICE, localStorage);
   const records = (name: string): Raw =>
     (JSON.parse(localStorage.getItem(name) ?? '{"choices":{}}') as Raw).choices;
-  const KEPT = { view: 'time_grid', hidden: CHOICE.hidden };
 
-  it('is carried over by the first load, and found by every later one, saved or not', async () => {
+  /** Written down once the card has drawn, a second later. */
+  const written = () =>
+    vi.waitFor(() => expect(records(VIEW_CHOICE_BEFORE_V8)).toEqual({}), { timeout: 3000 });
+
+  it('shows from the first draw on, and is found by every later one, saved or not', async () => {
     store();
     const card = await mount(RAW);
     expect(card.effectiveView).toBe('grid');
-    expect(records(VIEW_CHOICE_BEFORE_V8)).toEqual({});
-    expect(records(VIEW_CHOICE_STORAGE_KEY)[choiceKey(RAW)]).toMatchObject(KEPT);
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
+    await written();
+    expect([readView(choiceKey(RAW)), readHidden(choiceKey(RAW))]).toEqual(['grid', CHOICE.hidden]);
     card.remove();
     const saved = JSON.parse(text(migrate(RAW))) as Raw;
     expect((await mount(saved)).effectiveView).toBe('grid');
@@ -268,18 +282,39 @@ describe('what a device keeps for an older card', () => {
     const card = await mount(RAW, true);
     expect(card.effectiveView).toBe('list');
     expect(Object.values(records(VIEW_CHOICE_BEFORE_V8))).toHaveLength(1);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     // As a keystroke configures it again, on the page by now.
     card.setConfig({ ...RAW });
     await card.updateComplete;
     expect(card.effectiveView).toBe('list');
     expect(Object.values(records(VIEW_CHOICE_BEFORE_V8))).toHaveLength(1);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     card.preview = false;
     await card.updateComplete;
     card.fitToWidth(1000);
     expect(card.effectiveView).toBe('grid');
-    expect(records(VIEW_CHOICE_BEFORE_V8)).toEqual({});
+    await written();
+  });
+
+  it('is only read by a card on the page that is told a moment later that it is a preview', async () => {
+    store();
+    const card = create();
+    document.body.appendChild(card);
+    const writes = vi.fn();
+    const real = localStorage;
+    vi.stubGlobal('localStorage', {
+      getItem: (name: string) => real.getItem(name),
+      setItem: writes,
+      removeItem: writes,
+    });
+    card.setConfig(RAW);
+    card.preview = true;
+    card.hass = hass();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(writes.mock.calls.filter(([name]) => !String(name).startsWith('cache_data'))).toEqual(
+      [],
+    );
+    expect(card.effectiveView).toBe('list');
   });
 
   it('stays where it was while the storage has no room, until a Reset forgets it', async () => {
@@ -289,11 +324,14 @@ describe('what a device keeps for an older card', () => {
       getItem: (name: string) => real.getItem(name),
       removeItem: (name: string) => real.removeItem(name),
       setItem(name: string, value: string) {
-        if (name === VIEW_CHOICE_STORAGE_KEY) throw new Error('full');
+        if (name === CHOICES_KEY) throw new Error('full');
         real.setItem(name, value);
       },
     });
     const card = await mount(RAW);
+    // It shows all the same.
+    expect(card.effectiveView).toBe('grid');
+    await new Promise((resolve) => setTimeout(resolve, 1200));
     expect(Object.values(records(VIEW_CHOICE_BEFORE_V8))).toHaveLength(1);
     card.remove();
     vi.unstubAllGlobals();
@@ -302,11 +340,11 @@ describe('what a device keeps for an older card', () => {
     later._resetToConfiguration();
     await later.updateComplete;
     expect(later.effectiveView).toBe('list');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     expect(localStorage.getItem(VIEW_CHOICE_BEFORE_V8)).toBeNull();
   });
 
-  it('is read once there is room, by a card configured again as it was', async () => {
+  it('is gone for good after a Reset, on a storage with no room too', async () => {
     store();
     const real = localStorage;
     vi.stubGlobal('localStorage', {
@@ -317,13 +355,57 @@ describe('what a device keeps for an older card', () => {
       },
     });
     const card = await mount(RAW);
-    expect(card.effectiveView).toBe('list');
-    vi.unstubAllGlobals();
-    card.setConfig({ ...RAW });
-    card.fitToWidth(1000);
+    card._resetToConfiguration();
     await card.updateComplete;
-    expect(card.effectiveView).toBe('grid');
+    expect(card.effectiveView).toBe('list');
+    expect(real.getItem(VIEW_CHOICE_BEFORE_V8)).toBeNull();
+    card.remove();
+    expect((await mount(RAW)).effectiveView).toBe('list');
+  });
+
+  it('goes with the viewer’s next choice, made before it was written down', async () => {
+    store();
+    const card = await mount(RAW);
+    card._switcher.chooseLayout('month');
+    expect([readView(choiceKey(RAW)), readHidden(choiceKey(RAW))]).toEqual([
+      'month',
+      CHOICE.hidden,
+    ]);
     expect(records(VIEW_CHOICE_BEFORE_V8)).toEqual({});
+  });
+
+  it('counts where this version has only nonsense about the card', async () => {
+    store();
+    writeRaw(choiceKey(RAW), 'view', 'notAChoice');
+    const card = await mount(RAW);
+    expect(card.effectiveView).toBe('grid');
+    await written();
+    expect(readView(choiceKey(RAW))).toBe('grid');
+  });
+
+  it('is read once for a configuration, however often Home Assistant hands it over', async () => {
+    store();
+    const card = await mount(RAW);
+    await written();
+    const read = vi.fn();
+    const real = localStorage;
+    vi.stubGlobal('localStorage', {
+      getItem(name: string) {
+        read(name);
+        return real.getItem(name);
+      },
+      setItem: (name: string, value: string) => real.setItem(name, value),
+      removeItem: (name: string) => real.removeItem(name),
+    });
+    const choices = () =>
+      read.mock.calls.filter(([name]) => !String(name).startsWith('cache_data'));
+    card.setConfig(RAW);
+    card.setConfig(structuredClone(RAW));
+    await card.updateComplete;
+    expect(choices()).toEqual([]);
+    // The control: another configuration does read them.
+    card.setConfig({ ...RAW, title: 'Hall' });
+    expect(choices()).not.toEqual([]);
   });
 
   it('keeps a record’s good members where another is broken', async () => {
@@ -336,10 +418,8 @@ describe('what a device keeps for an older card', () => {
     );
     const card = await mount(RAW);
     expect(card.shadowRoot!.textContent).toMatch(/Dentist|Standup/);
-    expect(records(VIEW_CHOICE_STORAGE_KEY)[choiceKey(RAW)]).toEqual({
-      hidden,
-      at: expect.any(Number),
-    });
+    await written();
+    expect(storedChoices()).toEqual([{ hidden }]);
   });
 
   it(
@@ -364,7 +444,8 @@ describe('what a device keeps for an older card', () => {
       });
       document.body.replaceChildren();
       await mount(raw);
-      expect(reads.size).toBeGreaterThanOrEqual(6);
+      // This version’s store and v7’s among them.
+      expect([...reads]).toEqual(expect.arrayContaining([CHOICES_KEY, VIEW_CHOICE_BEFORE_V8]));
       const { config } = v7.migrate(raw);
       const keys = [choiceKey(raw), v7.fingerprint(config), v7.fingerprint(raw)];
       const path = location.pathname;
@@ -431,6 +512,78 @@ describe('what a device keeps for an older card', () => {
       Object.entries({ ...localStorage }).filter(([name]) => !name.startsWith('cache_data')),
     );
     expect(after).toEqual(before);
-    expect(after).not.toHaveProperty(TODO_CHOICE_STORAGE_KEY);
+    expect(after).not.toHaveProperty(CHOICES_KEY);
   });
+});
+
+describe('nothing a storage holds keeps a card from drawing', () => {
+  const RAW: Raw = {
+    entities: ['calendar.anna', 'calendar.ben'],
+    todo_lists: ['todo.anna'],
+    toolbar: { show: true, view_switcher: true, legend: 'chips' },
+  };
+  const TITLES = ['Trip', 'Dentist'];
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-11-18T10:00:00Z'), toFake: ['Date'] });
+  });
+  /** Throws for whoever makes text or a number of it. */
+  const HOSTILE = { toString: null, valueOf: null };
+  const NAMES = [
+    'view',
+    'constructor',
+    'mode.agenda',
+    'surface',
+    'filter.profile:anna',
+    'only',
+    'sidebarOpen',
+  ];
+  const TODO_NAMES = [
+    'sidebarMode',
+    'width./',
+    'listSorts.todo.anna',
+    'sidebarList',
+    'destination',
+  ];
+
+  const all = (names: string[], value: unknown) =>
+    Object.fromEntries(names.map((name) => [name, value]));
+
+  const draws = async () => {
+    const card = await mount(RAW);
+    // The first one waits for `todos.js`.
+    await vi.waitFor(() => {
+      const drawn = card.shadowRoot!.textContent!;
+      expect(TITLES.filter((title) => drawn.includes(title))).toEqual(TITLES);
+    });
+    card._switcher.chooseLayout('month');
+    card._resetToConfiguration();
+    await card.updateComplete;
+    card.remove();
+  };
+
+  it('and none does without one', async () => {
+    await draws();
+  });
+
+  it('whatever a choice, a card’s record, a dashboard or the whole entry is', async () => {
+    const key = choiceKey(RAW);
+    const entry = (cards: unknown, dashboards: unknown = {}) =>
+      JSON.stringify({ version: 1, at: 1, cards, dashboards });
+    for (const value of [HOSTILE, null, 'constructor', []]) {
+      const choices = all([...NAMES, ...TODO_NAMES], { value });
+      for (const text of [
+        entry({ [key]: { seen: 1, choices } }),
+        entry({ [key]: { seen: 1, choices: all(NAMES, value) } }),
+        entry({ [key]: { seen: 1, choices: all(NAMES, { value: 'month', against: value }) } }),
+        entry({ [key]: { seen: value, choices: value, outline: value, earlier: value } }),
+        entry({ [key]: value }, { home: value }),
+        entry(value, value),
+        JSON.stringify(value),
+        '{"version":',
+      ]) {
+        localStorage.setItem(CHOICES_KEY, text);
+        await draws();
+      }
+    }
+  }, 30_000);
 });

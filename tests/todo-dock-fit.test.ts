@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
-import { choiceKey } from './helpers/device-choice';
+import { choiceKey, readWidth, writeView } from './helpers/device-choice';
+import { pickView } from './helpers/pick-view';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -21,9 +22,7 @@ import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { HOLD_MS } from '../src/todos/drag';
 import { todoStyles } from '../src/todos/styles';
-import { readSidebarWidth } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
-import { writeViewChoice } from '../src/utils/view-choice';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -149,12 +148,12 @@ describe('the sidebar width', () => {
     const card = await mount({ view: 'list', todos: { sidebar_width: 340 } }, home());
     await widen([card], 1040);
     expect(divider(card)).toBeNull();
-    expect(recorder.storageCalls).not.toContain('getItem calendar_card_pro_sidebar_width_v8');
+    expect(recorder.storageCalls).not.toContain('getItem calendar_card_pro_card_memory');
   });
 
   it('uses the YAML default, previews mouse moves, snaps to the baseline, and resets', async () => {
     const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
-    const key = JSON.stringify([location.pathname, cardFingerprint(config)]);
+    const key = cardFingerprint(config);
     const card = await mount(config, home());
     await widen([card], 1040);
     expect(displayedWidth(card)).toBe('301px');
@@ -176,14 +175,14 @@ describe('the sidebar width', () => {
     expect(displayedWidth(card)).toBe('301px');
     await move(355);
     expect(displayedWidth(card)).toBe('356px');
-    expect(readSidebarWidth(key)).toBeUndefined();
+    expect(readWidth(key)).toBeUndefined();
     await resizeKey(card, 'Escape');
     expect(displayedWidth(card)).toBe('301px');
     pointer('pointerdown', 300);
     pointer('pointerup', 420);
     await settle([card]);
     expect(displayedWidth(card)).toBe('421px');
-    expect(readSidebarWidth(key)).toBe(421);
+    expect(readWidth(key)).toBe(421);
     expect(separator.hasAttribute('data-custom')).toBe(true);
     expect(separator.querySelector('.todo-resize-tick')).toBeNull();
     pointer('pointerdown', 420);
@@ -198,20 +197,20 @@ describe('the sidebar width', () => {
     separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle([card]);
     expect(displayedWidth(card)).toBe('301px');
-    expect(readSidebarWidth(key)).toBeUndefined();
+    expect(readWidth(key)).toBeUndefined();
   });
 
   it('uses logical arrow directions in RTL, batches keyboard changes, and returns to Automatic', async () => {
     const config = { ...WIDTH_CARD, language: 'he' };
-    const key = JSON.stringify([location.pathname, cardFingerprint(config)]);
+    const key = cardFingerprint(config);
     const card = await mount(config, home());
     await widen([card], 1040);
     divider(card)!.style.direction = 'rtl';
     await resizeKey(card, 'ArrowLeft', true);
     expect(displayedWidth(card)).toBe('349px');
-    expect(readSidebarWidth(key)).toBeUndefined();
+    expect(readWidth(key)).toBeUndefined();
     vi.advanceTimersByTime(400);
-    expect(readSidebarWidth(key)).toBe(349);
+    expect(readWidth(key)).toBe(349);
     await resizeKey(card, 'Home');
     expect(displayedWidth(card)).toBe('180px');
     await resizeKey(card, 'ArrowLeft', true);
@@ -226,7 +225,7 @@ describe('the sidebar width', () => {
     await resizeKey(card, 'Enter');
     expect(displayedWidth(card)).toBe('301px');
     vi.advanceTimersByTime(400);
-    expect(readSidebarWidth(key)).toBeUndefined();
+    expect(readWidth(key)).toBeUndefined();
   });
 
   it('can narrow from Automatic at 760 px and restores that same 256 px default', async () => {
@@ -295,11 +294,11 @@ describe('the sidebar width', () => {
       await settle([same]);
       const writes = recorder.storageCalls
         .slice(calls)
-        .filter((call) => /^(set|remove)Item calendar_card_pro_sidebar_width/.test(call));
+        .filter((call) => /^(set|remove)Item calendar_card_pro_card_memory/.test(call));
       expect(writes).toHaveLength(1);
       await widen([same], 1040);
       expect(displayedWidth(same)).toBe('310px');
-      expect(readSidebarWidth(JSON.stringify([path, cardFingerprint(config)]))).toBeUndefined();
+      expect(readWidth(cardFingerprint(config), path)).toBeUndefined();
     } finally {
       history.replaceState(null, '', path);
     }
@@ -415,7 +414,7 @@ describe('the sidebar’s own edge', () => {
     await settle([card]);
   };
   const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
-  const key = () => JSON.stringify([location.pathname, cardFingerprint(config)]);
+  const key = () => cardFingerprint(config);
 
   it('sits on the sidebar’s edge in both reading directions', () => {
     const rules = declarations(todoStyles(css).cssText).filter((decl) =>
@@ -482,7 +481,7 @@ describe('the sidebar’s own edge', () => {
     expect(displayedWidth(card)).toBe('351px');
     press(separator, 'pointerup', 300 + sign * 50, { pointerType: 'mouse' });
     await settle([card]);
-    expect(readSidebarWidth(key())).toBe(351);
+    expect(readWidth(key())).toBe(351);
   });
 
   it.each([
@@ -520,7 +519,7 @@ describe('the sidebar’s own edge', () => {
     press(separator, 'pointerup', 300 + sign * 63, { pointerType });
     await settle([card]);
     expect(displayedWidth(card)).toBe('361px');
-    expect(readSidebarWidth(key())).toBe(361);
+    expect(readWidth(key())).toBe(361);
     expect(separator.classList.contains('resizing')).toBe(false);
     expect(prevented(separator, 'touchmove')).toBe(false);
   });
@@ -560,7 +559,7 @@ describe('the sidebar’s own edge', () => {
     // A second finger.
     press(separator, 'pointerdown', 300, { isPrimary: false });
     await still();
-    expect(readSidebarWidth(key())).toBeUndefined();
+    expect(readWidth(key())).toBeUndefined();
   });
 
   it('does not reset on a double-tap, but shows the way back when the hold takes', async () => {
@@ -592,7 +591,7 @@ describe('the sidebar’s own edge', () => {
     await settle([card]);
     expect(displayedWidth(card)).toBe('301px');
     expect(separator.hasAttribute('data-custom')).toBe(false);
-    expect(readSidebarWidth(key())).toBeUndefined();
+    expect(readWidth(key())).toBeUndefined();
   });
 
   it('offers the mouse reset hint only after resting on the grip and removes it on leaving', async () => {
@@ -672,7 +671,7 @@ describe('the sidebar’s own edge', () => {
     press(separator, 'pointerup', 360);
     await settle([card]);
     expect(displayedWidth(card)).toBe('301px');
-    expect(readSidebarWidth(key())).toBeUndefined();
+    expect(readWidth(key())).toBeUndefined();
   });
 
   it('keeps a drag through a child’s lost capture, and follows one whose capture failed', async () => {
@@ -1004,7 +1003,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     await settle([card]);
     expect(card._pages.pageRequested).toBe('2026-06-17');
 
-    card.shadowRoot!.querySelector<HTMLButtonElement>('[data-view="column"]')!.click();
+    await pickView(card, 'column');
     await settle([card]);
     expect(drawn(card)).toMatchObject({ view: 'column', docked: false });
     expect(card._pages.pageRequested).toBeNull();
@@ -1019,10 +1018,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     };
     const layout = { ...plain, todo_lists: [CHORES] };
     // This device picked List; the editor's preview draws the configured Columns.
-    writeViewChoice(
-      choiceKey({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }),
-      'list',
-    );
+    writeView(choiceKey({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }), 'list');
     const card = await mount(layout, hass);
     expect(card.requestedView).toBe('list');
     card.preview = true;
@@ -1100,7 +1096,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     const card = await mount({ ...KEEPS_EVERY_DAY, todo_lists: [CHORES] }, hass);
     await widen([card], 960);
     expect(drawn(card)).toEqual({ view: 'column', days: 7, docked: false });
-    card.shadowRoot!.querySelector<HTMLElement>('[data-view="grid"]')!.click();
+    await pickView(card, 'grid');
     await settle([card]);
     expect(drawn(card)).toMatchObject({ view: 'grid', docked: true });
     (card as unknown as { _resetToConfiguration(): void })._resetToConfiguration();
@@ -1113,7 +1109,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     const hass = home();
     const card = await mount({ ...KEEPS_EVERY_DAY, todo_lists: [CHORES] }, hass);
     await widen([card], 960);
-    card.shadowRoot!.querySelector<HTMLElement>('[data-view="grid"]')!.click();
+    await pickView(card, 'grid');
     await settle([card]);
     expect(drawn(card)).toMatchObject({ view: 'grid', docked: true });
     const grid = drawn(card);
@@ -1152,7 +1148,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     const hass = home();
     const layout = { ...KEEPS_EVERY_DAY, view: 'grid', todo_lists: [CHORES] };
     // This device picked Columns; the preview draws the configured Grid.
-    writeViewChoice(
+    writeView(
       choiceKey({ type: 'custom:calendar-card-pro', entities: [ANNA], ...layout }),
       'column',
     );

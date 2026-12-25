@@ -102,6 +102,9 @@ const LIST_ONLY = [
   'weather:weather.event.own_line',
   // What a list does once its lanes no longer fit: Columns and Grid shed days instead.
   'layout:lanes_fallback',
+  // Its days in columns, and the card's height while they stand in one.
+  'layout:list.columns',
+  'layout:list.narrow_card_height',
 ];
 
 /** Offered only in Columns. */
@@ -173,6 +176,8 @@ const MONTH_ONLY = [
   'layout:month.cell_event_font_size',
   'layout:month.cell_time_font_size',
   'layout:month.min_day_width',
+  'layout:month.modes',
+  'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
 ];
@@ -409,9 +414,11 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   filter_duplicates: [true, false, 'ignore_location', 'merge_locations'],
   'toolbar.show': [true, false],
   'toolbar.view_switcher': [true, false],
+  'toolbar.mode_button': ['auto', true, false],
   'toolbar.legend': [false, 'menu', 'chips'],
   'overlay.toolbar.show': [true, false],
   'overlay.toolbar.view_switcher': [true, false],
+  'overlay.toolbar.mode_button': ['auto', true, false],
   weather_entity: [undefined, '', 'weather.home'],
   'weather.position': [undefined, 'none', 'date', 'event', 'both'],
   'weather.date.show_uv_index': [undefined, true, false],
@@ -435,7 +442,10 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   month_separator_label: [true, false],
   lanes: [true, false],
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
-  'month.start': [undefined, 'month', 'week', 'Week'],
+  // A number as text counts, and what is none of them reads as one column.
+  'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
+  'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
+  'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
   'entity.accent_color': [undefined, '#ff0000', 'home-assistant'],
   'entity.label_type': [undefined, 'none', 'text', 'icon', 'image'],
   'entity.label': [undefined, 'A', 'mdi:star', 'home-assistant', '/local/a.png', 'person.anna'],
@@ -1031,13 +1041,16 @@ describe('the universe', () => {
     // (DESIGN §5, §8). Then every calendar lost its chip, Hidden by Default, Lane and conditions,
     // which are its profile's (DESIGN A28); Month never offered the Lane. Then every workspace
     // gained Full Size's Size (backlog item 891).
-    // Every card scope gained the To-dos page's List Switcher (backlog item 904).
+    // Every card scope gained the To-dos page's List Switcher (backlog item 904), then Mode Button,
+    // on the card's toolbar and Full Size's.
+    // List gained its days in columns and the height a card too narrow for them takes (item 768).
+    // Month gained the modes viewers can pick (backlog item 775).
     expect(sizes).toEqual({
-      shared: { card: 184, calendar: 39 },
-      list: { card: 215, calendar: 40 },
-      column: { card: 206, calendar: 39 },
-      grid: { card: 203, calendar: 38 },
-      month: { card: 148, calendar: 33 },
+      shared: { card: 186, calendar: 39 },
+      list: { card: 219, calendar: 40 },
+      column: { card: 208, calendar: 39 },
+      grid: { card: 205, calendar: 38 },
+      month: { card: 152, calendar: 33 },
     });
   });
 
@@ -1313,6 +1326,7 @@ describe('the gate table', () => {
           'card:toolbar.legend',
           'card:toolbar.add_event',
           'card:toolbar.view_switcher',
+          'card:toolbar.mode_button',
           'card:toolbar.reset',
           'card:toolbar.refresh',
           'card:toolbar.search',
@@ -1333,6 +1347,7 @@ describe('the gate table', () => {
           'actions:overlay.toolbar.legend',
           'actions:overlay.toolbar.add_event',
           'actions:overlay.toolbar.view_switcher',
+          'actions:overlay.toolbar.mode_button',
           'actions:overlay.toolbar.reset',
           'actions:overlay.toolbar.refresh',
           'actions:overlay.toolbar.search',
@@ -1421,11 +1436,6 @@ describe('the gate table', () => {
         kind: 'mode-value',
         fields: ['layout:maximum_height'],
         requires: [p('layout:height_mode', 'maximum', ['maximum'])],
-      },
-      month_weeks: {
-        kind: 'mode-value',
-        fields: ['layout:month.weeks'],
-        requires: [p('layout:month.start', 'week', ['week'])],
       },
       fewer_days: {
         kind: 'mode-value',

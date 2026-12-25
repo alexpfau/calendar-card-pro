@@ -30,14 +30,17 @@ import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
-import { type OpenDateField, openDateFieldPicker, renderDateField } from './date-field';
+import { type OpenDateField, renderDateField } from './date-field';
+import { openDateFieldPicker } from './date-field-picker';
 import type { DatePicker } from './date-picker';
+import { EVENT_POPOVER_TAG } from './dialog-names';
 import { FADE, fadeEdges } from './edge-fade';
 import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
+import { SWITCH_KNOB, SWITCH_ON, SWITCH_TRACK } from './switch-look';
 import { fieldStep } from '../config/minute-step';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
@@ -60,10 +63,8 @@ import * as Zone from '../utils/zone';
 // CONSTANTS
 //-----------------------------------------------------------------------------
 
-/** The popover's element name; the production build drops `-dev`, as it does for the card. */
-export const EVENT_POPOVER_TAG = 'calendar-card-pro-dev-event-popover';
-
 export { BEAK_EDGE } from './popover-shell';
+export { EVENT_POPOVER_TAG } from './dialog-names';
 
 /**
  * The title's row of avatars (A43): a sheet of its own, adopted beside the profiles' only while the
@@ -3045,28 +3046,17 @@ export class EventPopover extends Shell.PopoverShell {
     .switch {
       justify-self: start;
       appearance: none;
-      width: 34px;
-      height: 20px;
+      ${SWITCH_TRACK}
       margin: 0;
-      border-radius: 10px;
       background: var(--button);
       position: relative;
       cursor: pointer;
     }
     .switch::after {
-      content: '';
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-      transition: left 0.15s;
+      ${SWITCH_KNOB}
     }
     .switch:checked {
-      background: #34c759;
+      background: ${SWITCH_ON};
     }
     .switch:checked::after {
       left: 16px;

@@ -22,6 +22,10 @@ export const V8_HAND: ReadonlyArray<Raw> = [
     agenda: { list: { compact_events_to_show: 3, columns: 'auto' }, compact_events_to_show: 9 },
   }),
   card({
+    agenda: { list: { columns: 2, card_height: '600px', narrow_card_height: 'auto' } },
+    overlay: { agenda: { list: { columns: 'auto' } } },
+  }),
+  card({
     view: 'year',
     year: { mode: 'dates', sources: ['calendar.anna'] },
     narrow: { below: 500 },
@@ -69,6 +73,12 @@ export const V8_HAND: ReadonlyArray<Raw> = [
   }),
   card({ event_font_size: '14px', show_empty_days: false, now_next: true }),
   card({ view: 'month', month: { mode: 'weeks', modes: ['weeks'], weeks: { count: 3 } } }),
+  card({
+    view: 'month',
+    month: { mode: 'day_list', scroll: 'off', day_list: { event_gap: '4px' } },
+  }),
+  // A bare `on`, which YAML reads as a boolean.
+  card({ view: 'month', month: { scroll: true }, overlay: { month: { mode: 'day_list' } } }),
   card({ month: { modes: ['full_month', 'day_list'] }, overlay: { month: { mode: 'weeks' } } }),
   card({
     view: 'time_grid',

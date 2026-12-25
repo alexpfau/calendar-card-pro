@@ -175,15 +175,19 @@ describe("the card's tap, while the card hosts controls", () => {
   it("takes Home Assistant's word for an action a button of the card's own runs", async () => {
     const labels: Record<string, string> = {};
     for (const action of ['refresh', 'reset', 'back', 'add-event']) {
-      const card = await mount({ title: 'Family', tap_action: { action } as Types.ActionConfig });
+      const card = await mount({
+        title: 'Family',
+        tap_action: { action } as Types.ActionConfig,
+        toolbar: { ...REFRESH_ONLY, mode_button: true },
+      });
       labels[action] = control(card)?.getAttribute('aria-label') ?? '(no control)';
       card.remove();
     }
 
-    // Reset runs only while there is something to reset, so a fresh card offers no tap at all.
+    // Reset is offered for the mode menu, which the toolbar's button brings.
     expect(labels).toEqual({
       refresh: 'Aktualisieren',
-      reset: '(no control)',
+      reset: 'Zurücksetzen',
       back: 'Zurück',
       'add-event': 'Termin hinzufügen',
     });

@@ -137,6 +137,8 @@ export interface CalendarParts {
   /** Grid painted, moved or took away a new or dragged event's block outside an update. */
   previewed(host: TodoHost): void;
   panelClosed(host: TodoHost, lost?: Date): void;
+  /** Whether a to-do is on the calendar day it is due, in the lanes the layout draws. */
+  holds(host: TodoHost, row: RowModel): boolean;
   /** Where Grid holds a to-do a search picked that it draws no pill or marker for (`GridParts`). */
   gridHolder(host: TodoHost, key: string): { readonly anchor: HTMLElement } | 'wait' | null;
 }
@@ -883,7 +885,8 @@ export function createCalendar(
     rows: TodoRows,
   ): unknown => {
     const day = todos as CalendarDay;
-    const items = itemsOf(layout, day, rows);
+    const every = itemsOf(layout, day, rows);
+    const items = rows.part ? every.slice(rows.part.from, rows.part.to) : every;
     const count = items.length;
     // A List day holding only today's overdue entry, which its date draws, as the page adds one: its
     // date beside a row holding nothing.
@@ -903,7 +906,7 @@ export function createCalendar(
     const edit = html`<span hidden id=${`${prefix}-edit`}
       >${day.session.ha('ui.components.todo.item.edit', 'Edit item')}</span
     >`;
-    const firstTodo = items.findIndex((item) => item.kind !== 'event');
+    const firstTodo = items.indexOf(every.find((item) => item.kind !== 'event')!);
     const isEvent = (at: number) => items[at]?.kind === 'event';
     const key = keyOf(rows.events as readonly CalendarEventData[]);
     return repeat(
@@ -1394,6 +1397,11 @@ export function createCalendar(
       return (laneSplit(todos as CalendarDay, lanes).get(lane)?.length ?? 0) > 0;
     },
     rows: rowsLeaf,
+    rowAt: (todos, events, row) => {
+      const day = todos as CalendarDay;
+      const item = mergeDay(events, day.todos, day.key, day.latestFirst)[row];
+      return item?.kind === 'todo' ? item.todo.row.key : item?.index;
+    },
     summary: summaryLeaf,
     count: (todos) => (todos as CalendarDay).todos.length,
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),
@@ -1782,6 +1790,12 @@ export function createCalendar(
     previewed(host) {
       const session = sessionOf(host);
       if (session) grid.measure(session);
+    },
+    holds(host, row) {
+      const session = sessionOf(host);
+      const on = session && row.due.dayKey && project(session).days.get(row.due.dayKey);
+      if (!on) return false;
+      return drawnOn(session, host.calendar())(on).some((todo) => todo.row.key === row.key);
     },
     gridHolder(host, key) {
       const session = sessionOf(host);

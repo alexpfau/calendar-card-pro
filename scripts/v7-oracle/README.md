@@ -37,7 +37,7 @@ Then change `FROZEN` in `tests/v7-oracle.test.ts` to the new commit. It stands a
 node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts
 node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --allow 2,35
 node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --cards ~/private/dashboard.json
-node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --allow 2,9,14,33,35,E2,E4,S7 --gate
+node scripts/v7-oracle/compare.mjs src/config/my-candidate.ts --allow 2,9,14,35,E2,E4,S7 --gate
 ```
 
 The first line says which cards were compared, and whether that was the gate run. It exits 1 on any difference that no allowed changed default explains, and 2 where it has no card to compare. Differences are grouped by cause, which for an option is where v7.3 took its value from, with one example each; `--list` names every card and option. `--no-memory` leaves out what a device remembers, most of an ordinary run. In a test, call `compare` and `report` from `comparison.mjs`.
@@ -113,6 +113,7 @@ node scripts/v7-oracle/corpus.mjs --docs v7.0.0 --docs v7.1.0 --docs v7.2.0-beta
 Each of these needs a test of its own.
 
 - **The new format itself:** that the output says `config_version: 8` and has v8's shape, and what the new stores on a device are called. Only what the new reader makes of them is compared.
+- **The mode button** (`toolbar.mode_button`), which v7.3 has not: when it is there is tested in `tests/mode-menu.test.ts`.
 - **Day against Several Days.** A Time Grid that shows one day answers the same in either mode.
 - **A card with old and new lines together.** v7.3 cannot say what the new ones mean, so a mode, a forecast or a fit written in v8's words beside older lines is never judged here. Compare such a card's old lines alone, and test the rest on its own.
 - **What the viewer sees rather than what the card says.** Full Size opens on To-dos where the card it opens from shows them, whatever is configured; here it answers the layout alone. The filter and Only it takes over from that card are not compared either.

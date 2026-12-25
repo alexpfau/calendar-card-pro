@@ -162,14 +162,14 @@ export function todoFieldApplies(id: FieldId, config: Readonly<Types.Config>): b
 }
 
 /**
- * The toolbar controls a to-do-only card withholds, since they act on calendars: Calendar Filter,
- * View Switcher and its layouts, and Date Navigation (spec §18.4). Search stays: it finds the
- * card's to-dos (backlog items 530 and 608).
+ * The toolbar controls a to-do-only card withholds, since they act on calendars: View Switcher and
+ * its layouts, Mode Button, and Date Navigation (spec §18.4). Search stays: it finds the card's to-dos
+ * (backlog items 530 and 608). So does Calendar Filter, which hides the card's lists.
  */
 export const CALENDAR_TOOLBAR_FIELDS: ReadonlyArray<FieldId> = [
-  'card:toolbar.legend',
   'card:toolbar.view_switcher',
   'card:toolbar.view_switcher_layouts',
+  'card:toolbar.mode_button',
   'card:toolbar.navigation',
 ];
 

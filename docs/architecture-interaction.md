@@ -68,7 +68,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   clear outward move of a new contact only when all horizontal scroll owners below the card
   were already at that edge and are still there (`scroll-edge.ts`, `_touchMove`). A scroll
   container whose days fit counts as resting at both edges. A contact that starts away from an
-  edge, or while it is bouncing past one, cannot page. The swipe's motion runs through the Web
+  edge, or while it is bouncing past one, cannot page. Over one day whose lanes scroll nothing pages
+  from the lanes at all (`SwipeController.swipesFrom`): the day's date, its all-day band and the
+  card's heading do, under `swipe-head`. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
 - **Drawing.** With `day_tap_action: add-event` and a calendar that takes new events
   (`GridEditsController.drawsNewEvents`), a hold on an empty grid slot, or a mouse dragged
@@ -338,7 +340,12 @@ owned by the card's `SearchSession`.
   the list has been fitted in a render after the pick, a wide one rings the bar or line where it
   draws one (`monthDrawsRing`), and otherwise opens the day's panel, once the search panel has
   gone, with the row rung and focused. A ring whose row a later fit leaves out of the list goes to
-  the panel the same way.
+  the panel the same way. Where the page holds the event nowhere, `_showLeftOut` has its day loaded,
+  opens it inside the card, and the ring goes on there; where that hides it behind a "+N", or the
+  card has no room for a day, the day's panel takes it. Neither opens for an event the card does not
+  hold: focus goes to its calendar's own Retry where that failed. A row merged from several calendars answers to
+  each one's copy (`isRingTarget`). A press, a key or focus moved out of the card lets a waiting pick
+  go (`interaction/pick-watch.ts`), so nothing opens over what the user went on to.
 - **To-dos** come from `todos.js` as finished rows (`TodoRuntime.searchTodos`), folded and headed
   through the kit's `search` functions, so the card only matches them with its events
   (`findRows` › `SearchRow.todo`): open dated ones among the upcoming events, then the undated and
@@ -346,8 +353,13 @@ owned by the card's `SearchSession`.
   draw of them is unchanged, so the card, asking after each of its updates, tells a change from a
   redraw by identity (`_syncSearchBody`, `todosChanged`). After the panel closes, a pick reveals
   the row in its To-dos view list, in the sidebar's Lists mode or on its calendar day
-  (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. A row deleted meanwhile
-  is announced as unavailable. Both bodies search alike (backlog item 673): an event picked in the
+  (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. Grid tells a to-do it has
+  not measured yet from one no day it draws has (`GridParts.holder`): the latter's day is opened for
+  it (`openDayFor`, which leaves focus to the to-do), or its panel on a card too low for one, once
+  the day's events are in, which may take the to-do's place. A to-do
+  no calendar day holds (`CalendarParts.holds`) opens its details. The five seconds a reveal has
+  count from when the page is loaded (`TodoHost.settled`). A row deleted meanwhile is announced as
+  unavailable. Both bodies search alike (backlog item 673): an event picked in the
   To-dos view returns the card to its layout before paging (`_pickSearchResult`). Only a card of
   lists alone loads no events (`SearchHost.todosOnly`).
 - **Closing.** The panel closes before anything takes its magnifier away.

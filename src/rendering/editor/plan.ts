@@ -86,7 +86,7 @@ import {
   todosMixed,
 } from './todos';
 import { universeIndex } from './universe';
-import { deepEqual, toStoredConfig } from './value';
+import { dayTapShown, deepEqual, toStoredConfig } from './value';
 import { type EditorWorkspace, isLayoutCopyPath, storedPath, viewForWorkspace } from './workspace';
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
@@ -279,21 +279,29 @@ export const MONTH_DAY_LIST_ENTRY_OPTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The options Month reads in the Wide Month's days alone: the bars long timed events are drawn as,
- * and the month's name beside a 1st, which only a wide day draws. The Narrow Month's dots, the Day
+ * The options Month reads in the Wide Month's days alone: the bars long timed events are drawn as.
+ * The Narrow Month's dots, the Day
  * List and the Day Panel read none of them. Measured by rendering each in both forms, with the
  * panel open from each, and pinned in `tests/editor-month-day-list.test.ts`. The two font sizes
  * of the wide days (`month.cell_event_font_size`, `month.cell_time_font_size`) act there alone
  * too, and say so in their labels, so they carry no mark.
  */
-export const MONTH_WIDE_ONLY_OPTIONS: ReadonlySet<string> = new Set([
-  'multiday_banners',
-  'show_month',
-  'month_font_size',
-  'month_color',
-  'today_month_color',
-  'weekend_month_color',
-]);
+export const MONTH_WIDE_ONLY_OPTIONS: ReadonlySet<string> = new Set(['multiday_banners']);
+
+/**
+ * The options a mode of Month never reads from its own block, though its layout has them: nothing in
+ * the Day List draws a Wide Month's day, and Weeks stands beside no list that scrolls.
+ */
+export const MONTH_UNREAD_IN_MODE: Readonly<Record<string, ReadonlyArray<string>>> = {
+  full_month: [],
+  weeks: ['scroll'],
+  day_list: [
+    ...MONTH_WIDE_ONLY_OPTIONS,
+    'min_day_width',
+    'cell_event_font_size',
+    'cell_time_font_size',
+  ],
+};
 
 /** A calendar's options Month reads in the Wide Month's days alone ({@link MONTH_WIDE_ONLY_OPTIONS}). */
 export const MONTH_WIDE_ONLY_ENTRY_OPTIONS: ReadonlySet<string> = new Set(['multiday_banners']);
@@ -805,7 +813,7 @@ function cardCounterpart(
   if (key === undefined) return undefined;
   if (option === 'show_weather') {
     return ViewConfig.showsEventWeatherIn(
-      LayoutLines.drawn(config) as Types.Config,
+      LayoutLines.paged(config) as Types.Config,
       viewForWorkspace(workspace),
     );
   }
@@ -1766,7 +1774,11 @@ function resetTargetFor(field: IndexedField, ctx: PlanCtx): Reset.ResetTarget {
 function afterReset(ctx: PlanCtx, result: Reset.ResetResult): PlanCtx {
   const { state, clearAdded } = result;
   const raw = LayoutLines.settled(toStoredConfig(state.config, state.authoredRootKeys, ctx.raw));
-  const config = { ...Config.DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
+  const config = {
+    ...Config.DEFAULT_CONFIG,
+    ...dayTapShown(raw),
+    ...raw,
+  } as unknown as Types.Config;
   if (!Array.isArray(config.entities)) config.entities = [];
   const added = new Set([...ctx.added].filter((key) => !clearAdded.includes(key)));
   const next: PlanCtx = {

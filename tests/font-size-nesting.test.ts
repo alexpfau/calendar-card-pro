@@ -39,6 +39,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FROZEN_NOW, WEATHER, buildConfig } from './fixtures';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
+import { LAYOUT_NAMES } from '../src/config/v8/layouts';
+import { LAYOUT_OF, modeRow } from '../src/config/v8/modes';
 import * as ViewConfig from '../src/config/view';
 import * as LaneRender from '../src/rendering/lanes';
 import * as MonthRender from '../src/rendering/month';
@@ -644,7 +646,7 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
   ['no time', { show_time: false }],
   // Each day in one line of snippets, its "+N" filled in as the card fills it once it has measured
   // them. The other views draw their days as ever.
-  ["Agenda's Summary", { [SUMMARY]: true }],
+  ["Agenda's Summary", { [SUMMARY]: true, split_multiday_events: true, list: { mode: 'summary' } }],
   // One all-day band row, which the 18th's two all-day events give to Grid's "+N more".
   ['one band row', { time_grid: { allday_band_max_rows: 1 } }],
   // One calendar drawn larger: its events write their scaled sizes on themselves, and a wide
@@ -888,7 +890,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
               heads.length > 0 ? { heads, scrolls: false } : undefined,
               (config as unknown as Record<string, unknown>)[SUMMARY]
                 ? {
-                    beyond: ({ events }) => ({ count: events[0]?._isEmptyDay ? 0 : 1, ended: 0 }),
+                    ended: ({ events }) => (events[0]?._isEmptyDay ? 0 : 1),
                     more: () => undefined,
                   }
                 : undefined,
@@ -1023,8 +1025,8 @@ function headerToolbar(view: (typeof VIEWS)[number], config: Types.Config): Tool
         }
       : undefined,
     viewSwitcher: {
-      views: VIEWS.map((option) => ({ view: option, label: option })),
-      selected: view,
+      views: LAYOUT_NAMES.map((option) => ({ view: option, label: option })),
+      selected: LAYOUT_OF[view].layout,
       name: 'Layout',
       currentName: `Layout: ${view}`,
       collapsed: Boolean(options.buttons?.length),
@@ -1053,6 +1055,40 @@ function headerToolbar(view: (typeof VIEWS)[number], config: Types.Config): Tool
           onSetAll: () => undefined,
         }
       : undefined,
+    modes: {
+      label: 'Weeks',
+      pictogram: modeRow('weeks').pictogram,
+      form: 'full',
+      name: 'Mode: Weeks',
+      inert: false,
+      alone: true,
+      rows: [
+        {
+          mode: 'weeks',
+          label: 'Weeks',
+          line: 'The coming weeks',
+          pictogram: modeRow('weeks').pictogram,
+          checked: true,
+          leadsOn: true,
+        },
+      ],
+      count: {
+        name: 'Weeks',
+        spoken: 'Weeks, 4',
+        value: 4,
+        auto: { label: 'Auto', spoken: 'Automatic', on: false },
+        fewer: { label: 'Fewer weeks', possible: true },
+        more: { label: 'More weeks', possible: false },
+        room: '6 where there is room',
+      },
+      toggle: { label: 'Lanes', on: true },
+      missing: 'Needs a wider card: Full Month',
+      said: '',
+      onPick: () => undefined,
+      onStep: () => undefined,
+      onAuto: () => undefined,
+      onToggle: () => undefined,
+    },
     addEvent: { label: 'Add event', onActivate: () => undefined },
     customButtons: options.buttons?.length
       ? options.buttons.map((button) => ({
@@ -1402,6 +1438,12 @@ describe('every piece of text is sized by its own option', () => {
       'legend-menu-action in legend-menu-actions': ['--ha-font-size-m'],
       'legend-menu-label in legend-menu-row': ['--ha-font-size-m'],
       'legend-menu-scope in legend-menu': ['fixed 12px'],
+      'mode-note in layout-menu-list': ['--ha-font-size-m'],
+      'mode-note in layout-menu': ['--ha-font-size-m'],
+      'mode-line in layout-menu-label': ['--ha-font-size-m'],
+      'mode-count-value in mode-count': ['--ha-font-size-m'],
+      'mode-count-name in mode-count': ['--ha-font-size-m'],
+      'mode-control in mode-count': ['--ha-font-size-m'],
       'month in column-date-content': ['month_font_size'],
       'month in date-column': ['month_font_size'],
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
@@ -1447,6 +1489,7 @@ describe('every piece of text is sized by its own option', () => {
       'span in event-weather-text': ['weather.event.font_size'],
       'span in grid-axis-sizer': ['time_font_size'],
       'span in location': ['location_font_size'],
+      'span in mode-control': ['--ha-font-size-m'],
       'span in now-time': ['time_font_size'],
       'span in time-actual': ['time_font_size'],
       'span in time-text': ['time_font_size'],

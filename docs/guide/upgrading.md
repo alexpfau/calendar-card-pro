@@ -20,6 +20,16 @@ turn such a card back but your own copy of its YAML, so keep one before you edit
 2. Copy everything into a file.
 3. To go back, install v7 again and paste the card's old YAML in the same editor.
 
+### Editing a Card No Longer Resets Every Device
+
+Until v7, any edit of a card brought every device back to how the card was set up. Now each device
+keeps the layout, hidden calendars and other choices made on it, and an edit takes only the choice
+about the setting you changed; see
+[What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). To bring a device
+back, turn on the [reset button](/features/header-toolbar#resetting-the-card), `toolbar → reset`, and
+press it there. Choices made with v7 come along, unless you edit the card before the device has shown
+it with v8.
+
 ### A Tap on a Day Opens It
 
 In every layout, a tap on a day's date, and in a wide month anywhere on the day, shows
@@ -28,9 +38,11 @@ such a tap did nothing until you gave it something to do. A card with a `day_tap
 `tap_action` that does something, keeps it; with `day_tap_action: add-event`, only the date opens the
 day, and the rest of it goes on adding. A `hold_action` alone does not turn it off.
 
+In a narrow month a tap still selects a day, and a tap on the day already selected now opens it.
+
 **If you chose Nothing for Day Tap Action in v7's visual editor,** the card opens days now too: the
-editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, write
-it yourself:
+editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, choose
+Nothing again on the **Taps & Refresh** page, or write it yourself:
 
 ```yaml
 day_tap_action:
@@ -53,27 +65,14 @@ The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as e
 The panel lists the whole day, events that are over included, and ends in **Open Day**, except on a
 card whose height leaves no room for a day.
 
-### A List Shows a Trip on Every Day It Covers
+### A Trip on Each of Its Days Says Which Day It Is
 
-An event over several days had one row in a List, on its first day in view. It now has a row on
-every day, and [later days are short](/features/multi-day-events#how-each-day-is-shown): the title
-and "Day 2 of 3". The card grows by a row for each of those days, and each counts toward
-[an event limit and a skip](/features/multi-day-events#limits-count-every-day). To keep one row:
-
-```yaml
-split_multiday_events: false
-```
-
-The same line in the list's own block, `list:` or v8's `agenda → list`, does it too. A card or a
-calendar that already writes it for the list stays as it is. Three more things
-change on a card that shows a trip on each of its days:
-
-- **`show_end_time: false` now holds for a trip.** The day it begins reads "16:00". In one row, a
-  List names the end whatever the option says: "16:00 until Sunday, Dec 13 at 17:00".
-- **`show_multiday_allday_time` covers every day of an all-day trip.** It used to be
-  `show_single_allday_time` where a trip was split. A card that hides only the second now shows the
-  day on each row; write `show_multiday_allday_time: false` as well to hide it.
-- **Columns name the day.** "All day" becomes "Day 2 of 3", and the last day "Until 17:00 · day 3 of 3".
+Where a card shows a long event on every day it covers, as Columns do by default and a List does with
+`split_multiday_events: true`, [each day now says which one it is](/features/multi-day-events#how-each-day-is-shown),
+"Day 2 of 3" in place of "All day", and in a List the later days are short, without the location,
+description or countdown. To hide the time row on the days of an all-day trip, write
+`show_multiday_allday_time: false`, where `show_single_allday_time` did it before. A List without that
+line shows a long event once, as it did.
 
 ### Week Numbers No Longer Make the Month Narrow Sooner
 
@@ -103,6 +102,66 @@ A card with a fixed height, a menu, a popover or the to-do sidebar now
 [fades where more waits](/features/layout-appearance#where-more-waits), at the top as well as the
 bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
 the list's foot says the same. There is nothing to set, and no layout moves.
+
+### Grid Keeps Everyone on a Narrow Card
+
+A Grid with [lanes](/features/lanes) turned into a list where one day had no room for every lane, as
+on a phone in a big family. It now stays a Grid: it shows one day with every lane in it, and you
+[swipe sideways to see the rest](/features/lanes#how-narrow-a-lane-may-be).
+
+If you would rather see the list on such a card, set the fewest days Grid may show to two:
+
+```yaml
+time_grid:
+  lanes: true
+  min_days_to_show: 2
+```
+
+### A Low Card Keeps Its To-do Sidebar Inside
+
+Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and
+nothing scrolled to the rest: up to six rows on a Sections dashboard, or a small `card_height` or
+`card_max_height`. The sidebar and the calendar now end inside the card, and each scrolls. The sidebar shows
+fewer to-dos at once there. Every taller card, and every card that grows with its events, stays as it was.
+
+### List & Day Cards Share One Entry
+
+The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
+Month. List and Day Cards are two ways to draw the Agenda, and a
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date picks between
+them, along with the number of days or weeks and Grid's lanes. A card that turns the view switcher off
+gets no mode button either. To take it away beside a switcher, or to have it without one:
+
+```yaml
+toolbar:
+  show: true
+  mode_button: false # or true, where view_switcher is false
+```
+
+### A Shortened Month Has No Dot
+
+Where a heading shortens its month, on a narrow card or in the
+[month's name in a list](/features/layout-appearance#naming-the-month-on-its-rule), it now uses the short name the
+days carry: "Dez 2026" in German rather than "Dez. 2026", and in Portuguese rather than "Dez. de 2026".
+There is nothing to set.
+
+### The Calendar Filter Needs Something to Choose
+
+The [calendar filter](/features/header-toolbar#showing-hiding-calendars) is on by default with the
+toolbar. It now shows only where a card has two or more calendars or to-do lists to hide:
+
+- **A card with one calendar loses the filter's button**, and its chip under `legend: chips`. If a
+  device hides that calendar, or the card starts it hidden, the button stays there.
+- **A card with one profile draws the button under `legend: chips` too**, in place of its one chip.
+  The menu lists that profile's calendars and lists directly.
+- **A card of to-do lists alone gains the button** from two lists on, where it had none before when
+  each profile held a single list. `legend: false` takes it away:
+
+```yaml
+toolbar:
+  show: true
+  legend: false
+```
 
 ### Four Rare Lines Mean Something Else
 
@@ -157,9 +216,18 @@ overlay:
 ### The Visual Editor Saves a New Format
 
 The editor opens a card from any earlier version without a word and without a change. The first
-change you make and save writes the whole card in v8's format, with `config_version: 8` and a block
-per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
+change you make and save writes the whole card in v8's format, with `config_version: 8`, a
+`card_id` and a block per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
 looks as it did. v7 can't show a card saved this way; see [Before You Try v8](#before-you-try-v8).
+
+### One More File for Manual Installs
+
+What a press on the card opens, an event's details, a day's panel, search, the date picker and full
+size, now comes in a file of its own, `dialogs.js`, beside `calendar-card-pro.js`. An install
+through the Marketplace or HACS downloads it for you. A manual install needs three files where v7
+needed two, all from the same release: `calendar-card-pro.js`, `dialogs.js` and `editor.js`. Without
+`dialogs.js`, or with one from another release, the card draws as usual, but a press only shows
+"Couldn't load: dialogs.js". See [Installation](/guide/installation#manual-installation).
 
 ## 🪪 Upgrading to Profiles in v7.2
 

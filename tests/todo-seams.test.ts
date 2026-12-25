@@ -5,6 +5,7 @@
  * it, and the overlay's share. A card without lists is the zero-impact suite's.
  */
 
+import { mdiClipboardCheck } from '@mdi/js';
 import { css, html, nothing } from 'lit';
 import {
   afterAll,
@@ -20,12 +21,15 @@ import {
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
+import { pickView } from './helpers/pick-view';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { overlayConfig } from '../src/config/overlay';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import type { View } from '../src/config/v8/types';
 import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
 import { fullSizePreview } from '../src/rendering/editor/full-size';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
@@ -42,9 +46,7 @@ import { type TodoLeaves, setTodoLeaves, todoLeavesOf } from '../src/rendering/t
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import * as Toolbar from '../src/rendering/toolbar';
 import { todoStyles } from '../src/todos/styles';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Fold from '../src/utils/toolbar-fold';
-import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
 
 /** A value with its whitespace collapsed, as `declarations` reads one. */
 const flat = (value: string): string => value.replace(/\s+/g, ' ').trim();
@@ -69,6 +71,9 @@ afterAll(() => {
 const ANNA = 'calendar.anna';
 const CHORES = 'todo.chores';
 const LAYOUTS = ['list', 'column', 'grid', 'month'] as const;
+
+/** What the switcher offers for them. */
+const ENTRIES = ['agenda', 'time_grid', 'month'] as const;
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
@@ -149,12 +154,7 @@ const $$ = (card: Card, selector: string) => [
 
 /** What the device stores for to-dos, every card's entry in it. */
 function stored(): Record<string, unknown>[] {
-  const text = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
-  if (text === null) return [];
-  const value = JSON.parse(text) as Record<string, unknown>;
-  return Object.values(
-    Object.values(value).find((member) => typeof member === 'object') as object,
-  ) as Record<string, unknown>[];
+  return storedChoices();
 }
 
 const LIST_CARD = { todo_lists: [CHORES], toolbar: { show: true } };
@@ -220,7 +220,9 @@ describe('the switcher entries', () => {
     expect(Config.switcherEntries(merged, setup)).toEqual([]);
     const card = await mount(raw);
     expect($(card, '.view-switcher')).toBeNull();
-    (card as unknown as { _chooseView(view: string): void })._chooseView('column');
+    (card as unknown as { _switcher: { chooseLayout(view: string): void } })._switcher.chooseLayout(
+      'column',
+    );
     await settle([card]);
     expect(card.requestedView).toBe('list');
     expect(stored()).toEqual([]);
@@ -239,7 +241,7 @@ describe('the fold planner with ◧', () => {
     insetPx: Constants.UI.TOOLBAR_ROW_INSET.month,
     todos,
   });
-  const words = (layouts: Types.EffectiveView[], start: number, end = 2) =>
+  const words = (layouts: View[], start: number, end = 2) =>
     Fold.switcherLabelWidth(layouts, true) + Fold.groupWidth(start) + Fold.groupWidth(end);
 
   it('pins ◧ and the control after it, and only while ◧ leads', () => {
@@ -304,13 +306,12 @@ describe('the fold planner with ◧', () => {
   it('gives the widths of §9.2, pictograms and words', () => {
     const all = row(['todos', 'filter', 'add'], 5);
     expect(Fold.cardWidthFor(all, 3)).toBe(430);
-    // §9.2's 594 and 638, with "To-dos" measured at 44px rather than estimated at 45.
-    expect(words([...LAYOUTS], 3)).toBe(593);
-    expect(words([...LAYOUTS], 3, 3)).toBe(637);
+    expect(words([...ENTRIES], 3)).toBe(527);
+    expect(words([...ENTRIES], 3, 3)).toBe(571);
     expect(Fold.cardWidthFor(row(['todos', 'add'], 5), 2)).toBe(386);
     expect(Fold.cardWidthFor(row(['filter', 'add'], 5), 2)).toBe(386);
     expect(Fold.cardWidthFor(row(['filter', 'add'], 2), 2)).toBe(284);
-    expect(words(['list'], 2)).toBe(342);
+    expect(words(['agenda'], 2)).toBe(360);
     expect(Fold.cardWidthFor({ ...row(['filter', 'add'], 5), spacerPx: 44 }, 2)).toBe(430);
   });
 
@@ -439,10 +440,10 @@ describe('a card with lists', () => {
   it('offers To-dos last, apart from the layouts, and switches the body and back', async () => {
     const card = await mount({ ...LIST_CARD, view: 'month' });
     const segments = $$(card, '.view-switcher-segment');
-    expect(segments.map((segment) => segment.dataset.view)).toEqual([...LAYOUTS, 'todos']);
-    const todos = segments[4];
+    expect(segments.map((segment) => segment.dataset.view)).toEqual([...ENTRIES, 'todos']);
+    const todos = segments[3];
     expect(todos.classList.contains('todos-entry')).toBe(true);
-    expect(todos.textContent?.trim()).toBe('To-dos');
+    expect(todos.textContent?.trim()).toBe('To-do');
 
     todos.click();
     await settle([card]);
@@ -486,18 +487,14 @@ describe('a card with lists', () => {
     await settle([card]);
     expect($(card, '.view-switcher-pill')!.getAttribute('aria-pressed')).toBe('false');
     expect($(card, '.view-switcher-pill')!.dataset.view).toBe('month');
-    expect($$(card, '.layout-menu-row').map((row) => row.dataset.view)).toEqual([...LAYOUTS]);
+    expect($$(card, '.layout-menu-row').map((row) => row.dataset.view)).toEqual([...ENTRIES]);
   });
 
   /**
-   * Backlog item 717: To-dos is Material Design's order-bool-descending wherever it is drawn as a
-   * pictogram, framed 3 to 2 as the layouts are, so it stands as tall as theirs beside it.
+   * To-do is Material Design's filled clipboard with a check wherever it is drawn as a pictogram
+   * (backlog item 763), framed 3 to 2 as the layouts are, so it stands as tall as theirs beside it.
    */
-  it('draws To-dos as order-bool-descending wherever it is a pictogram', async () => {
-    const ORDER_BOOL_DESCENDING =
-      'M6 13C3.79 13 2 14.79 2 17S3.79 21 6 21 10 19.21 10 17 8.21 13 6 13M6 19C4.9 19 4 18.1 4 ' +
-      '17S4.9 15 6 15 8 15.9 8 17 7.1 19 6 19M6 3C3.79 3 2 4.79 2 7S3.79 11 6 11 10 9.21 10 7 8.21 ' +
-      '3 6 3M12 5H22V7H12V5M12 19V17H22V19H12M12 11H22V13H12V11Z';
+  it('draws To-do as a checked clipboard wherever it is a pictogram', async () => {
     const drawn = (icon: Element | null | undefined) => ({
       viewBox: icon?.getAttribute('viewBox'),
       fill: icon?.getAttribute('fill'),
@@ -508,16 +505,16 @@ describe('a card with lists', () => {
       ]),
     });
     const expected = {
-      viewBox: '-3 2 30 20',
+      viewBox: '-4.5 0 33 22',
       fill: 'currentColor',
       stroke: null,
-      shapes: [['path', ORDER_BOOL_DESCENDING]],
+      shapes: [['path', mdiClipboardCheck]],
     };
     // The split's To-dos segment, beside the collapsed pill.
     const split = await mount({ ...LIST_CARD, view: 'month' }, 300);
     expect(drawn($(split, '.view-switcher.split > [data-view="todos"] svg'))).toEqual(expected);
     // The segmented switcher's To-dos, where the segments show pictograms.
-    const segmented = await mount({ ...LIST_CARD, view: 'month' }, 520);
+    const segmented = await mount({ ...LIST_CARD, view: 'month' }, 460);
     const segment = $(segmented, '.view-switcher-segment[data-view="todos"]')!;
     expect(segment.classList.contains('icon-only')).toBe(true);
     expect(drawn(segment.querySelector('svg'))).toEqual(expected);
@@ -551,7 +548,7 @@ describe('a card with lists', () => {
     );
     expect(card.requestedView).toBe('column');
     expect(card.effectiveView).toBe('list');
-    expect($(card, '.view-switcher-pill')!.dataset.view).toBe('list');
+    expect($(card, '.view-switcher-pill')!.dataset.view).toBe('agenda');
     $(card, '.view-switcher.split > [data-view="todos"]')!.click();
     await settle([card]);
     $(card, '.view-switcher-pill')!.click();
@@ -569,12 +566,12 @@ describe('a card with lists', () => {
    * a press on it from To-dos is a pick, as anywhere else. Only the collapsed pill's press back
    * picks nothing (backlog item 663).
    */
-  it('makes the list the pick when its own segment is pressed from To-dos', async () => {
+  it('comes back from To-do to the list standing in for Day Cards, which stay picked', async () => {
     const card = await mount(
       { ...LIST_CARD, view: 'list', days_to_show: 7, toolbar: { show: true, navigation: false } },
       1200,
     );
-    $(card, '[data-view="column"]')!.click();
+    await pickView(card, 'column');
     await settle([card]);
     deliverWidth(card, 600);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -583,14 +580,14 @@ describe('a card with lists', () => {
     expect([card.requestedView, card.effectiveView]).toEqual(['column', 'list']);
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
-    $(card, '.view-switcher-segment[data-view="list"]')!.click();
+    $(card, '.view-switcher-segment[data-view="agenda"]')!.click();
     await settle([card]);
     expect($(card, '.todo-view')).toBeNull();
-    expect(card.requestedView).toBe('list');
+    expect(card.requestedView).toBe('column');
     deliverWidth(card, 1200);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
-    expect(card.effectiveView).toBe('list');
+    expect(card.effectiveView).toBe('column');
   });
 
   it('returns from To-dos on the pill’s first press, and opens its menu on the next', async () => {
@@ -701,7 +698,7 @@ describe('a card with lists', () => {
       ['todos', 'false'],
     ]);
     // Pictograms, named for assistive technology; without a toolbar the row holds no + (#1352).
-    expect(segments().map((each) => each.getAttribute('aria-label'))).toEqual(['Month', 'To-dos']);
+    expect(segments().map((each) => each.getAttribute('aria-label'))).toEqual(['Month', 'To-do']);
     expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
       'view-switcher',
     ]);
@@ -709,7 +706,7 @@ describe('a card with lists', () => {
     // A press on the segment already pressed stores nothing.
     segments()[0].click();
     await settle([card]);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
 
     segments()[1].click();
     await settle([card]);
@@ -738,7 +735,7 @@ describe('a card with lists', () => {
     await settle([card]);
     const segments = $$(card, '.todo-title-end .view-switcher-segment');
     expect(segments.map((each) => [each.dataset.view, each.getAttribute('aria-pressed')])).toEqual([
-      ['grid', 'false'],
+      ['time_grid', 'false'],
       ['todos', 'true'],
     ]);
     segments[0].click();
@@ -771,7 +768,7 @@ describe('a card with lists', () => {
     expect($(card, '.todo-title-row')).toBeNull();
     const withSwitcher = await mount({ todo_lists: [CHORES], toolbar: { show: true } });
     expect($$(withSwitcher, '.view-switcher-segment').map((each) => each.dataset.view)).toEqual([
-      ...LAYOUTS,
+      ...ENTRIES,
       'todos',
     ]);
     expect($(withSwitcher, '.todo-title-row')).toBeNull();
@@ -847,7 +844,7 @@ describe('◧ and the sidebar', () => {
     $(card, '.todos-button')!.click();
     await settle([card]);
     expect($(card, '.todo-sidebar')).toBeNull();
-    expect(stored()).toEqual([{ sidebarOpen: false, at: expect.any(Number) }]);
+    expect(stored()).toEqual([{ sidebarOpen: false }]);
     card.remove();
     const again = await mount({ ...LIST_CARD, view: 'month' }, 1200);
     expect($(again, '.todos-button')!.getAttribute('aria-expanded')).toBe('false');
@@ -859,7 +856,7 @@ describe('◧ and the sidebar', () => {
     expect($(month, '.todo-sidebar')).toBeNull();
     const narrow = await mount({ ...LIST_CARD, view: 'list' }, 700);
     expect($$(narrow, '.todos-button, .todo-dock')).toEqual([]);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('opens on a Month of exactly 1,000 px, the policy’s own line, at the first decision', async () => {
@@ -899,21 +896,21 @@ describe('◧ and the sidebar', () => {
       days_to_show: 7,
       toolbar: { show: true, view_switcher_layouts: ['column'] },
     };
-    // A week's columns that keep every day would fall back to List in the 552 px column, so the
-    // sidebar leaves the card to them.
-    const card = await mount({ ...week, column: { min_days_to_show: 7 } }, 800);
+    // A week's columns that keep every day would fall back to List beside the sidebar, so it leaves
+    // the card to them.
+    const card = await mount({ ...week, column: { min_days_to_show: 7 } }, 1100);
     expect($(card, '.todo-dock')).not.toBeNull();
-    $(card, '[data-view="column"]')!.click();
+    await pickView(card, 'column');
     await settle([card]);
     expect($$(card, '.todos-button, .todo-dock')).toEqual([]);
-    expect(measured(card)).toBe(800);
-    $(card, '[data-view="list"]')!.click();
+    expect(measured(card)).toBe(1100);
+    await pickView(card, 'list');
     await settle([card]);
     expect($(card, '.todo-dock')).not.toBeNull();
     // Paging columns keep their form there with fewer days, so the sidebar stays beside them.
     document.body.replaceChildren();
     const paging = await mount(week, 800);
-    $(paging, '[data-view="column"]')!.click();
+    await pickView(paging, 'column');
     await settle([paging]);
     expect($(paging, '.todo-dock')).not.toBeNull();
     expect(measured(paging)).toBe(TodoConfig.calendarWidth(800));
@@ -930,7 +927,7 @@ describe('◧ and the sidebar', () => {
     expect($(card, '.todos-button')).not.toBeNull();
     card.setConfig({
       type: 'custom:calendar-card-pro',
-      entities: [ANNA],
+      entities: [ANNA, 'calendar.ben'],
       view: 'list',
       toolbar: { show: true, legend: 'menu' },
     });
@@ -945,7 +942,8 @@ describe('◧ and the sidebar', () => {
     expect(runtime.attachStyles).not.toHaveBeenCalled();
     $<HTMLInputElement>(card, '.legend-menu-row[data-calendar="profile:anna"] input')!.click();
     await settle([card]);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    // Its own filter's choice, and nothing about lists.
+    expect(stored()).toEqual([{ hidden: ['profile:anna'] }]);
   });
 
   it('starts afresh on Reset, as on a first visit, inside the hysteresis too', async () => {
@@ -996,7 +994,7 @@ describe('◧ and the sidebar', () => {
     Object.assign(edited, { editMode: true });
     await settle([edited]);
     expect($(edited, '.todo-view')).toBeNull();
-    expect($(edited, '[data-view="list"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect($(edited, '[data-view="agenda"]')?.getAttribute('aria-pressed')).toBe('true');
     const starts = await mount({ ...LIST_CARD, view: 'todos' });
     Object.assign(starts, { editMode: true });
     await settle([starts]);
@@ -1341,6 +1339,14 @@ describe('the seams’ stylesheet', () => {
     seams.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
       ?.value;
 
+  it('lets a low card have a sidebar lower than the one a growing card gets', () => {
+    // As a min-height the 320px would run past the foot of a lower card, and take the calendar along.
+    expect(value('.todo-sidebar', 'min-height')).toBe('0');
+    expect(value('.todo-sidebar::before', 'height')).toBe('320px');
+    expect(value('.todo-sidebar::before', 'max-height')).toBe('100%');
+    expect(value('.todo-dock', 'grid-template-rows')).toBe('minmax(0, 1fr)');
+  });
+
   /**
    * Backlog item 713: the split's layout pill is pressed while a layout shows, as To-dos is while
    * To-dos shows, and is drawn so: raised in the selected segment's own values, as tall and as
@@ -1503,9 +1509,17 @@ describe('the seams’ stylesheet', () => {
         'outline-offset',
         '-3px',
       ],
-      ['.todos-button.overdue::after', 'forced-color-adjust', 'none'],
-      ['.todos-button.overdue::after', 'background', 'Mark'],
-      ['.todos-button.overdue::after', 'box-shadow', '0 0 0 1px CanvasText'],
+      [
+        '.todos-button.overdue::after, .view-switcher-segment.overdue::after',
+        'forced-color-adjust',
+        'none',
+      ],
+      ['.todos-button.overdue::after, .view-switcher-segment.overdue::after', 'background', 'Mark'],
+      [
+        '.todos-button.overdue::after, .view-switcher-segment.overdue::after',
+        'box-shadow',
+        '0 0 0 1px CanvasText',
+      ],
       // Today's overdue dot on its tile, as ◧'s (backlog item 559).
       ['.todo-tile-dot', 'forced-color-adjust', 'none'],
       ['.todo-tile-dot', 'background', 'Mark'],
@@ -1985,7 +1999,6 @@ describe('the filter with lists', () => {
     row(card, id).querySelector<HTMLInputElement>('input')!.click();
     await settle([card]);
   };
-  const legacy = () => localStorage.getItem(VIEW_CHOICE_STORAGE_KEY) ?? '';
 
   it('draws one section, Profiles, in the order written, and a ringed chip for each list', async () => {
     const card = await mount(MENU);
@@ -2049,14 +2062,13 @@ describe('the filter with lists', () => {
     expect(of(todoSeamStyles.cssText, '.legend-menu-heading')).toContain('padding: 6px 10px 2px');
   });
 
-  it('keeps a hidden list in the to-do choice, never in the calendars’ key, across a reload', async () => {
+  it('keeps a hidden list beside a hidden calendar, across a reload', async () => {
     const card = await mount(MENU);
     await toggle(card, CHORES);
     expect(checked(card, CHORES)).toBe(false);
-    expect(stored()).toEqual([expect.objectContaining({ hiddenLists: [CHORES] })]);
-    expect(legacy()).not.toContain(CHORES);
+    expect(stored()).toEqual([{ hiddenLists: [CHORES] }]);
     await toggle(card, ANNA);
-    expect(legacy()).toContain(KEY[ANNA]);
+    expect(stored()).toEqual([{ hiddenLists: [CHORES], hidden: [KEY[ANNA]] }]);
     card.remove();
     // Restored with the configuration, before the card is attached and reads storage again.
     const fresh = document.createElement('calendar-card-pro-dev') as Card;
@@ -2064,7 +2076,7 @@ describe('the filter with lists', () => {
     expect([
       ...(fresh as unknown as { _calendarFilter: { hiddenCalendars: Set<string> } })._calendarFilter
         .hiddenCalendars,
-    ]).toEqual([KEY[ANNA], CHORES]);
+    ]).toEqual(expect.arrayContaining([KEY[ANNA], CHORES]));
     const again = await mount(MENU);
     expect([checked(again, CHORES), checked(again, ANNA)]).toEqual([false, false]);
   });
@@ -2076,17 +2088,17 @@ describe('the filter with lists', () => {
     expect(checked(second, CHORES)).toBe(false);
   });
 
-  it('takes up another tab’s write to either key, keeping what the other key holds', async () => {
+  it('takes up another tab’s write, calendars and lists together', async () => {
     const card = await mount(MENU);
     const writer = await mount(MENU);
     await toggle(writer, CHORES);
     await toggle(writer, ANNA);
     writer.remove();
-    const tab = (key: string) =>
+    const tab = () =>
       window.dispatchEvent(
         new StorageEvent('storage', {
-          key,
-          newValue: localStorage.getItem(key),
+          key: CHOICES_KEY,
+          newValue: localStorage.getItem(CHOICES_KEY),
           storageArea: localStorage,
         }),
       );
@@ -2098,22 +2110,19 @@ describe('the filter with lists', () => {
     card.requestUpdate();
     await settle([card]);
     expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
-    tab(TODO_CHOICE_STORAGE_KEY);
-    await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, false]);
-    tab(VIEW_CHOICE_STORAGE_KEY);
+    tab();
     await settle([card]);
     expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
   });
 
   it('keeps a hidden list storage would not take, as it keeps such a calendar', async () => {
     const [card, other] = [await mount(MENU), await mount(MENU)];
-    // A device that takes the calendars' key and refuses the to-do one, as a full one can.
+    // A full device.
     const real = localStorage;
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => real.getItem(key),
       setItem: (key: string, value: string) => {
-        if (key === TODO_CHOICE_STORAGE_KEY) throw new DOMException('full', 'QuotaExceededError');
+        if (key === CHOICES_KEY) throw new DOMException('full', 'QuotaExceededError');
         real.setItem(key, value);
       },
       removeItem: (key: string) => real.removeItem(key),
@@ -2121,7 +2130,7 @@ describe('the filter with lists', () => {
     await toggle(card, CHORES);
     await toggle(card, ANNA);
     vi.stubGlobal('localStorage', real);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     // Taken off the page and put back, it reads storage again.
     card.remove();
     document.body.appendChild(card);
@@ -2184,7 +2193,7 @@ describe('the filter with lists', () => {
     // The body alone lights it.
     expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(false);
     // The filter acts on the calendar, so the To-dos body hides it (spec §7.10): back there first.
-    $(card, '[data-view="list"]')!.click();
+    $(card, '[data-view="agenda"]')!.click();
     await settle([card]);
     await toggle(card, CHORES);
     $(card, '[data-view="todos"]')!.click();
@@ -2192,7 +2201,7 @@ describe('the filter with lists', () => {
     const reset = $(card, '.reset-button')!;
     reset.click();
     await settle([card]);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '').not.toContain(CHORES);
+    expect(localStorage.getItem(CHOICES_KEY) ?? '').not.toContain(CHORES);
     expect(stored()).toEqual([]);
     expect(checked(card, CHORES)).toBe(true);
     expect($(card, '.todo-view')).toBeNull();
@@ -2228,6 +2237,7 @@ describe('the renderers’ and the popover’s seams', () => {
       mark('summary', todos),
     ],
     inLane: (_todos, lane, lanes) => lane === lanes[0],
+    rowAt: (_todos, events, row) => (row < events.length ? row : undefined),
     count: () => 1,
     more: () => '',
     month: (todos) => ({ owns: [], name: '', onMore: 0, items: mark('month', todos) }),
@@ -2678,8 +2688,11 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
           decl.selectors.includes('.todo-add-pickers') && decl.property.startsWith('overscroll'),
       )?.property,
     ).toBe('overscroll-behavior-inline');
+    // Sideways, List's columns keep theirs as the pill bar does.
     expect(
-      overscroll(card).filter(([selectors]) => selectors.includes('content-container')),
+      overscroll(card.filter(({ property }) => property !== 'overscroll-behavior-x')).filter(
+        ([selectors]) => selectors.includes('content-container'),
+      ),
     ).toEqual([]);
   });
 

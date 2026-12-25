@@ -25,7 +25,7 @@ Find the change you are making, open the files named, and read the page beside t
 | One layout only                                       | `rendering/render.ts`, `rendering/column.ts`, `rendering/grid.ts` or `rendering/month.ts`, its styles in `rendering/styles/`, and `rendering/grid-controller.ts` or `rendering/month-controller.ts` for what it measures and keeps | [Rendering & Views](/architecture-rendering)                                                         |
 | What a tap, hold, swipe or drag does                  | `calendar-card-pro.ts`, `rendering/swipe-controller.ts`, `rendering/grid-edits-controller.ts`, `interaction/actions.ts`, `interaction/grid-draft.ts`, `interaction/grid-move.ts`                                                   | [Gesture Model](#gesture-model), then [Interaction & Event Writes](/architecture-interaction)        |
 | Adding, editing, moving or deleting events            | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `rendering/grid-edits-controller.ts` for a dragged event           | [Interaction & Event Writes](/architecture-interaction)                                              |
-| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/filter-controller.ts`, `rendering/legend.ts`, `utils/paging.ts`                                                                                                | [Toolbar & Navigation](/architecture-toolbar)                                                        |
+| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/switcher-controller.ts`, `rendering/modes-controller.ts`, `rendering/filter-controller.ts`, `rendering/legend.ts`, `utils/paging.ts`                           | [Toolbar & Navigation](/architecture-toolbar)                                                        |
 | A configuration option or the editor                  | `config/`, `rendering/editor/`, then the module that reads the option                                                                                                                                                              | [Configuration Layers](#configuration-layers-editor-adoption), [Adding an Option](#adding-an-option) |
 | To-do lists: their loading, writes or surfaces        | `todos/`, `config/todo-config.ts`, `utils/todos-loader.ts`                                                                                                                                                                         | [The To-do File](#the-to-do-file), [To-do Lists](#to-do-lists)                                       |
 | Translations                                          | `translations/` for the card, `rendering/editor/translations/` for the editor                                                                                                                                                      | [Adding Translations](/contributing#adding-translations)                                             |
@@ -44,7 +44,7 @@ src/
 │   ├── constants.ts              # Application constants and defaults
 │   ├── todo-config.ts            # What a card knows of its lists before `todos.js`; the dock
 │   ├── types.ts                  # TypeScript interface definitions
-│   ├── v8/                       # v8's configuration: shape, upgrade, which value wins
+│   ├── v8/                       # v8's configuration: shape, upgrade, which value wins, and the modes
 │   ├── view.ts                   # View blocks, defaults, density, fallback, the load window
 │   └── views.ts                  # The views, in order, free of imports
 ├── interaction/                  # User interaction handling
@@ -63,6 +63,7 @@ src/
 │   ├── grid-draft.ts             # A new event drawn by drag in a grid
 │   ├── grid-move.ts              # Moving an event by drag in a grid
 │   ├── popover-model.ts          # The popover's draft: built, compared, checked, written
+│   ├── pick-watch.ts             # Lets a search's pick go once the user turns to something else
 │   ├── ripple-release.ts         # Ends the ripple's press where its own end never arrives
 │   ├── rrule.ts                  # Home Assistant's repeat rules: read, written, worded
 │   └── search-session.ts         # A search's year-wide load and its rows
@@ -94,6 +95,7 @@ src/
 │   │   ├── stories.ts            # The Example Stories Quick Setup starts from
 │   │   ├── preview.ts            # Configurations previewed before a change is made
 │   │   ├── calendar-list.ts      # Entries grouped by calendar, and the list's operations
+│   │   ├── card-id.ts            # The id a card gets with its first change
 │   │   ├── split.ts              # Split This Calendar: when an entry can split, and what it writes
 │   │   ├── split-review.ts       # Where an entry's upcoming events land after a split
 │   │   ├── calendar-days.ts      # The card's week and clock rules, as Split's review reads them
@@ -118,7 +120,7 @@ src/
 │   │   ├── normalize.ts          # Comparable root and nested form values
 │   │   ├── synthetic.ts          # UI-only fields, and values invalid while typed
 │   │   ├── localize.ts           # The string hooks `ha-form` calls
-│   │   ├── hass-localize.ts      # Wraps hass.localize to name `expand` in HA's action editor
+│   │   ├── hass-localize.ts      # Names the card's own actions in HA's action editor
 │   │   ├── hass-key.ts           # Which hass each form is handed and redraws it; selectors drawn by value
 │   │   ├── strings.ts            # English editor strings
 │   │   ├── version.ts            # Build-stamped version the editor reports
@@ -150,9 +152,16 @@ src/
 │   ├── summary.ts                # Agenda's Summary: a day's snippets and "+N" beside List's date
 │   ├── summary-controller.ts     # What a Summary's lines hold: measures, plans and writes each day
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
+│   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
+│   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
+│   ├── switcher-controller.ts    # The view switcher: what it offers and what a press does
+│   ├── modes-controller.ts       # How each layout is drawn on this device: mode, days, lanes
+│   ├── mode-menu.ts              # The mode button beside the date, and its menu
+│   ├── pictogram.ts              # A layout's or a mode's picture, in the toolbar
+│   ├── switch-look.ts            # The card's switch, shared by the popover and the mode menu
 │   ├── pages-controller.ts       # The page shown, the one asked for, and every way to another
 │   ├── leaves.ts                 # Leaf renderers shared across the views
 │   ├── picture.ts                # Every <img> the card draws, decoded before it paints
@@ -167,6 +176,7 @@ src/
 │       ├── lanes.ts              # Lanes in List and Columns
 │       ├── grid.ts               # Grid, its banners and its now indicator
 │       ├── month.ts              # Month, wide and narrow, and its day list
+│       ├── mode-menu.ts          # The mode button and its menu
 │       ├── summary.ts            # Agenda's Summary: its date, its lines and "+N"
 │       ├── day-press.ts          # A day that answers a tap: its button and its wash, in every view
 │       ├── opened-day.ts         # The way back from an opened day, and the marks of a date that opens
@@ -210,6 +220,9 @@ src/
 │   ├── strings.ts                # The English to-do strings, and the others read from the card's language file
 │   ├── styles.ts                 # The to-do surfaces' one stylesheet
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
+├── year/                         # `year.js`: only a card that shows Year loads it
+│   ├── index.ts                  # What the file gives the card, and its stamp
+│   └── months.ts                 # The twelve months a year holds, as plain numbers
 ├── translations/                 # Localization support
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
@@ -233,10 +246,13 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
+    ├── heading-fit.ts            # How the date and the mode button share the heading row
     ├── summary-days.ts           # The days of a Summary that List leaves out: those that are over
     ├── summary-fit.ts            # What a Summary day's lines hold, and where a cut title ends
     ├── month-day.ts              # A month day's list and the selected day
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at
+    ├── list-columns.ts           # Which day, or part of one, stands in which of List's columns
+    ├── events-room.ts            # How tall the events area could be, whatever it draws now
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
     ├── media.ts                  # Media queries, where a browser may not answer
@@ -246,6 +262,7 @@ src/
     ├── event-age.ts              # Ages & anniversary counts: `YEAR=` markers and `year_pattern` / `year_field`
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
+    ├── page-scroll.ts            # What an element is scrolled up and down by: the page, or a column of it
     ├── paging.ts                 # Paging through dates: page length, home, the range's name
     ├── helpers.ts                # Generic utilities (color, ID generation)
     ├── entity-colors.ts          # Calendar colors from HA's entity registry, over WebSocket
@@ -260,15 +277,20 @@ src/
     ├── title-motion.ts           # Pure per-title timing and cohort admission state
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
-    ├── view-choice.ts            # Per-device view choice and hidden calendars
-    ├── card-memory.ts            # What a device's viewers chose, kept across an edit (not wired yet)
+    ├── view-choice.ts            # Configuration fingerprints, and the storage choices are kept in
+    ├── device-choices.ts         # What a viewer can choose, and the setting each choice answers to
+    ├── card-memory.ts            # What a device's viewers chose, kept across an edit
     ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
     ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
-    ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
+    ├── todo-choice.ts            # The to-do choices, and the two the card reads itself
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card
     ├── todos-loader.ts           # Loads `todos.js` beside the card, with the card's kit
+    ├── kit-file.ts               # Fetches a file that is handed what it shares with the card
+    ├── dialogs-loader.ts         # Fetches `dialogs.js` once the card has drawn, or for a press
+    ├── year-loader.ts            # Fetches `year.js` when a card first shows Year
+    ├── focus.ts                  # Where focus is, through every shadow root
     ├── links.ts                  # Web addresses in an event's text, as link pieces
     ├── weather.ts                # Weather data fetching and processing
     └── weather-i18n.ts           # Condition text in the card's language
@@ -279,7 +301,8 @@ src/
 The card renders the same agenda in one of four layouts, and this is the structural fact most
 worth holding on to before changing anything under `rendering/`:
 
-- **`view: list`** stacks days vertically, each day a row. It is the default.
+- **`view: list`** stacks days vertically, each day a row. It is the default. A wide one may run them
+  in columns instead (`agenda.list.columns`), the same rows in the same order.
 - **`view: column`** lays days side by side, one column each.
 - **`view: grid`** positions timed events against a shared hour axis, with all-day events in a
   band above it.
@@ -392,19 +415,21 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 
 The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, one
 file per card language, `calendar-card-pro-de.js` and so on, the editor, `editor.js`, one file per
-editor language, `editor-de.js` and so on, the to-do file, `todos.js`, and the time-zone file,
-`zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
+editor language, `editor-de.js` and so on, the to-do file, `todos.js`, the dialogs' file,
+`dialogs.js`, Year, `year.js`, and the time-zone file, `zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
 someone opens it, which keeps the editor off every dashboard load; the editor fetches only the
-language it is drawn in, only a card with to-do lists fetches `todos.js`, and only a card that
-shows a time zone other than the browser's fetches `zone.js`.
+language it is drawn in, only a card with to-do lists fetches `todos.js`, only a card that shows Year
+fetches `year.js`, and only a card that shows a time zone other than the browser's fetches `zone.js`. Every card fetches `dialogs.js`, but
+only once it has drawn.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
 carrying its own cache-busting query onto it, where neither module graph sees it. A plain dynamic
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given, and the card finds its language file, `todos.js` and `zone.js` the same way
-(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/zone-loader.ts`).
+was given, and the card finds its language file, `todos.js`, `dialogs.js`, `year.js` and `zone.js` the same way
+(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/kit-file.ts`,
+`utils/zone-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
 
 One thing crosses between them at runtime: the holder of avatar pictures and picture labels
@@ -465,8 +490,43 @@ changed later, in the configuration or in Home Assistant's profile, keeps the ol
 the new file is in, then draws once (`_adoptLanguage`). `translations/registry.ts` imports every
 language, for the tests and the gates; the card does not import it.
 
-The event popover and the search panel ship inside the card's file: every HACS user downloads every
-release asset, so a file of their own would spare nobody its bytes.
+### The Dialogs' File
+
+What the card opens over the page is `dialogs.js`, built from `src/dialogs/index.ts`: the event
+popover, the Day Panel, search, the date picker and full size, with the shell they share. None of it
+draws before a press, and it was a tenth of the card's file.
+
+- **Fetched once the card has drawn.** The first card on a page to have drawn its events asks for it
+  once the browser is idle (`utils/dialogs-loader.ts` › `fetchWhenIdle`), once per page, so hardly
+  any press waits. A preview asks for nothing.
+- **A press before that waits** (`CalendarCardPro._withDialogs`), with `aria-busy` on what was
+  pressed, and opens once the file is in. Any other press or key lets it go, as does focus moving
+  out of the card (`interaction/pick-watch.ts`), and so does the card leaving the page or taking
+  another configuration. What was pressed is asked for again as it opens (`again`): an event as the
+  calendar holds it by then, and nothing where the card shows it no longer. A press that never opens
+  lets go of what it held, such as a to-do's session or Grid's block for a new event. A card opens a
+  dialog through `_showDialog` or `_withDialogs` alone.
+- **A file that can't be loaded** is said in Home Assistant's own notice, and the next press tries
+  again under a URL of its own, since WebKit refuses a module's URL once it failed. After ten seconds
+  a press is given up and so is its attempt, though the file is taken whenever it comes. The console
+  says why there was none.
+- **Nothing of the card in it.** The dialogs' modules import the card's as any module does, and a
+  test runs them so. The build leaves those imports out and hands them over as a kit
+  (`scripts/file-kits.mjs`, `cardKit` in the loader), Lit first of all. It fails on a name the kit
+  lacks or no dialog asks for, on a module of the card's inside `dialogs.js`, and on one of the
+  dialogs' inside the card.
+- **Both files of one build.** Each carries a stamp of the dialogs' sources, and the card refuses a
+  file with another, such as one a manual update left behind.
+- **Shortened names.** The dialogs extend Lit's element across two files, so the build keeps their
+  shortened members off Lit's own short names, and `check:bundle` runs the built card and opens
+  every dialog, since nothing but the built files shows such a clash.
+
+### Year's File
+
+The layout Year is `year.js`, built from `src/year/index.ts`. A card asks for it when it first shows
+Year (`utils/year-loader.ts`), once per page, and a card that never does loads nothing for it. It is
+built and checked as the dialogs' file is: its modules import the card's, the build hands those over
+as a kit, and a stamp ties it to the card it was built with.
 
 ### The To-do File
 

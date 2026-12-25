@@ -17,7 +17,13 @@
 import type { TemplateResult } from 'lit';
 
 import type { CalendarDay } from './calendar';
-import { DATE_PARTS, layoutScale, placeDateMark } from './date-line';
+import {
+  DATE_PARTS,
+  type DateButton,
+  fitDateButtons,
+  layoutScale,
+  placeDateMark,
+} from './date-line';
 import {
   type Box,
   type GridBandPlan,
@@ -98,6 +104,8 @@ const NO_HEAD: Head = { place: [], block: [], inline: [] };
 /** One card's Grid, between its render and its measurement. */
 interface GridState {
   input?: TodoGridInput;
+  /** The days composed last, whether or not Grid has drawn and measured them yet. */
+  shown: ReadonlyArray<CalendarDay>;
   days: ReadonlyArray<CalendarDay | undefined>;
   timed: ReadonlyArray<Timed | undefined>;
   /** What was composed last, and whether it moved since the card asked. */
@@ -138,7 +146,7 @@ export interface GridParts {
   /**
    * Where Grid holds a to-do it draws no pill or marker of its own for: the day's "+N more" that
    * counts it, or the collapsed marker it joined. `wait` until the page has drawn and measured its
-   * day; null where Grid draws it alone, or does not draw it.
+   * days, and where Grid draws it alone; null in another layout, and where no day drawn has it.
    */
   holder(session: Session, key: string): { readonly anchor: HTMLElement } | 'wait' | null;
 }
@@ -165,6 +173,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         head: NO_HEAD,
         sizes: new WeakMap(),
         observed: new Set(),
+        shown: [],
         entries: new Set(),
       };
       states.set(session, state);
@@ -805,6 +814,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     });
     // The overdue entry takes the slot beside today's number, or a second line under the dates.
     const marks = [...root.querySelectorAll<HTMLElement>('.todo-grid-mark')];
+    const buttons = new Map<Element, DateButton>();
     if (marks.length > 0) {
       const place: MarkPlace[] = [];
       const inline: number[] = [];
@@ -833,6 +843,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         const rtl = getComputedStyle(header).direction === 'rtl';
         const found = placeDateMark(cell, date, width, box.height, rtl, laid);
         watched.push(...found.parts);
+        if (found.button !== undefined) buttons.set(date, found.button);
         if (found.place === 'date') {
           place[column] = 'date';
           inline[column] = found.inline;
@@ -869,6 +880,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       state.head = NO_HEAD;
       changed = true;
     }
+    fitDateButtons(root, buttons);
     observe(session, state, watched);
     for (const layer of layersIn(session)) layer.removeAttribute('data-stale');
     if (changed) session.host.requestUpdate();
@@ -892,7 +904,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       // its row until something moves; one that comes where no row is kept moves the band, once
       // Home Assistant holds its overdue to-do (`entryWanted`). The
       // card hands only the days Grid draws, so a to-do leaving a day before them moves nothing.
-      const shown = [...days];
+      const shown = (state.shown = [...days]);
       const key = shown
         .map(
           (day) =>
@@ -923,11 +935,13 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const state = states.get(session);
       const root = session.host.root();
       if (session.host.calendar().view !== 'grid') return null;
-      if (!state?.input || !state.band || !root) return 'wait';
-      const column = state.days.findIndex((day) => day?.todos.some((todo) => todo.row.key === key));
+      const on = (day: CalendarDay | undefined) => day?.todos.find((todo) => todo.row.key === key);
+      if (!state?.shown.some(on)) return null;
+      if (!state.input || !state.band || !root) return 'wait';
+      const column = state.days.findIndex(on);
       const day = state.days[column];
-      if (!day) return 'wait';
-      const todo = day.todos.find((each) => each.row.key === key)!;
+      const todo = on(day);
+      if (!day || !todo) return 'wait';
       // The band's "+N more" in the day's column, after the hour axis (`renderBandMore`).
       const more = () => {
         const button = [...root.querySelectorAll<HTMLElement>('.grid-more')].find(
@@ -937,7 +951,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       };
       if (todo.minute === null) {
         const pills = state.band.columns[column]?.pills ?? [];
-        return pills.some((pill) => pill.todo.row.key === key) ? null : more();
+        return pills.some((pill) => pill.todo.row.key === key) ? 'wait' : more();
       }
       const times = state.timed[column];
       if (!times?.slotted.some((slot) => slot.todo.row.key === key)) return null;
@@ -946,7 +960,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       if (placed.plan.hidden.includes(key)) return more();
       const groups = placed.plan.markers.filter((marker) => marker.ids.length > 1);
       const at = groups.findIndex((marker) => marker.ids.includes(key));
-      if (at < 0) return null;
+      if (at < 0) return 'wait';
       // Drawn in the plan's order, one layer a day.
       const group = root.querySelectorAll<HTMLElement>(
         `.todo-grid-day[data-column="${column}"] .todo-grid-group`,

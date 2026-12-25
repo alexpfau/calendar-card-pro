@@ -239,11 +239,6 @@ describe('Wide Month on Month’s pages', CORPUS, () => {
     expect(ids(month, (field, ctx) => stateOf(field, ctx)?.wideMonth === true)).toEqual([
       'calendar:multiday_banners',
       'content:multiday_banners',
-      'day_header:month_color',
-      'day_header:month_font_size',
-      'day_header:show_month',
-      'day_header:today_month_color',
-      'day_header:weekend_month_color',
     ]);
     // A setting is marked one way at most.
     expect(
@@ -272,10 +267,11 @@ describe('Wide Month on Month’s pages', CORPUS, () => {
   it('says it under the setting, and nowhere but on Month’s pages', async () => {
     const editor = await mountEditor({ entities: ['calendar.anna'], view: 'month' });
     await editLayout(editor, 'month');
+    await openPageOf(editor, 'content:multiday_banners');
+    expect(factsOf(editor, 'content:multiday_banners')).toContain('Wide Month');
+    // The control: the month's name beside a 1st, which both forms draw.
     await openPageOf(editor, 'day_header:show_month');
-    expect(factsOf(editor, 'day_header:show_month')).toContain('Wide Month');
-    // The control: a date setting both forms draw.
-    expect(factsOf(editor, 'day_header:day_font_size')).not.toContain('Wide Month');
+    expect(factsOf(editor, 'day_header:show_month')).not.toContain('Wide Month');
     document.body.replaceChildren();
     for (const workspace of ['list', 'shared'] as const) {
       expect(
@@ -350,11 +346,15 @@ describe('Month’s four names on its pages', () => {
       document.body.replaceChildren();
       return found;
     };
-    const month = (await lines('month')).find((line) => line.startsWith('Month draws one of'));
+    const month = (await lines('month')).find((line) =>
+      line.startsWith('Full Month and Weeks draw'),
+    );
     for (const name of ['Wide Month', 'Narrow Month', 'Day List', 'Day Panel']) {
       expect(month).toContain(name);
     }
-    expect((await lines('list')).some((line) => line.startsWith('Month draws one of'))).toBe(false);
+    expect((await lines('list')).some((line) => line.startsWith('Full Month and Weeks draw'))).toBe(
+      false,
+    );
   });
 
   it('finds a marked setting by its mark’s words, in Month alone', async () => {

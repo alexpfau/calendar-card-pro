@@ -49,14 +49,13 @@ export type AutoSwitch = 'auto' | 'on' | 'off' | boolean;
 /** `agenda.list`. */
 export interface AgendaListBlock extends Types.ListOverrides {
   /** Side-by-side columns of days on a wide card; one column where unwritten. */
-  columns?: 'auto' | 1 | 2 | 3 | 4;
+  columns?: Types.ListColumns;
   narrow_card_height?: string;
 }
 
 /** What Agenda's modes share and Summary's lines have no place for (`SUMMARY_IGNORED_KEYS`). */
 export type SummaryIgnoredKeys =
   | 'weather'
-  | 'split_multiday_events'
   | 'lanes'
   | 'lane_separator_width'
   | 'lane_separator_color'
@@ -140,8 +139,9 @@ export interface TimeGridBlock extends TimeGridDayBlock, Modes<'time_grid'> {
   days?: TimeGridDaysBlock;
 }
 
-/** The options of Month that have a place of their own in v8, or that only its Day List reads. */
-type MonthMovedKeys = 'start' | 'weeks' | 'narrow_card_height' | 'narrow_card_max_height';
+/** The options of Month that have a place of their own in v8, or that not every mode reads. */
+type MonthMovedKeys =
+  'start' | 'modes' | 'weeks' | 'scroll' | 'narrow_card_height' | 'narrow_card_max_height';
 
 /** `month.full_month`, and what Month's modes share. */
 export type MonthModeBlock = Omit<Types.MonthOverrides, MonthMovedKeys>;

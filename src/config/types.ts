@@ -15,6 +15,8 @@ import type { VisibilityCondition } from '../utils/visibility';
 export interface Config {
   // Core settings
   config_version?: number;
+  /** The id the visual editor gave the card, which tells it from others (`card-pairing.ts`). */
+  card_id?: string;
   entities: Array<string | EntityConfig>;
   view: EffectiveView;
   start_date?: string;
@@ -97,6 +99,24 @@ export interface Config {
   readonly _todoDays?: {
     readonly dayLine: Readonly<Record<'list' | 'column', boolean>>;
     readonly scale: number;
+  };
+  /**
+   * Set by the card, never written: how many of Grid's lanes the calendar filter leaves, which take
+   * room in each day (`ViewConfig.laneFit`). Absent where Grid draws no lanes.
+   */
+  readonly _gridLanes?: number;
+  /**
+   * Set by the card for what its mode menu adds, never written (`config/v8/shown.ts`): the views a
+   * pick there can reach beyond the switcher's, the days and weeks to load for them, and the most
+   * days a view draws at once, whatever fits.
+   */
+  readonly _shown?: {
+    readonly reach?: ReadonlyArray<EffectiveView>;
+    readonly days?: number;
+    readonly weeks?: number;
+    /** Whether whole months are loaded beside the weeks. */
+    readonly wholeMonth?: boolean;
+    readonly atMost?: Readonly<Partial<Record<EffectiveView, number>>>;
   };
   event_type: EventType;
   language?: string;
@@ -383,7 +403,7 @@ export interface Config {
   refresh_on_navigate: boolean;
 
   // List view
-  list?: ListOverrides & SummaryBlock;
+  list?: ListBlock & SummaryBlock;
 
   // Column view
   column?: ColumnOverrides;
@@ -682,9 +702,9 @@ export interface SharedViewOverrides {
 /**
  * The `list:` block — every shared override, plus list's own presentation keys.
  *
- * List has no key of its own without a top-level counterpart, so unlike the other two
+ * v7's List has no key of its own without a top-level counterpart, so unlike the other two
  * views it declares no view-only members: everything here is an override of a card-level
- * key. The twelve below are list-only in `VIEW_SCOPE`, which is why no other view can
+ * key. v8's two are {@link ListBlock}'s. The twelve below are list-only in `VIEW_SCOPE`, which is why no other view can
  * override them and why they never entered the shared set.
  */
 export interface ListOverrides extends SharedViewOverrides {
@@ -712,6 +732,19 @@ export interface ListOverrides extends SharedViewOverrides {
   // Lanes side by side: how narrow one may be, and what the list does once they no longer fit.
   min_lane_width?: number;
   lanes_fallback?: LanesFallback;
+}
+
+/** How many columns of days a wide List draws side by side; one where unwritten. */
+export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
+
+/**
+ * List's block as the views read it: its overrides, and the two options only v8's `agenda.list`
+ * writes, which `config/v8/runtime.ts` hands over in it.
+ */
+export interface ListBlock extends ListOverrides {
+  columns?: ListColumns;
+  /** The card's height while it draws one column. */
+  narrow_card_height?: string;
 }
 
 /** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */
@@ -1007,10 +1040,10 @@ export type MonthPinnedKeys =
   | 'event_icon_vertical_alignment';
 
 /**
- * Which week a month's first row is (`month → start`): the week of the 1st of the month, or the
- * week holding the start date.
+ * What a month opens in, as `month → mode` says it: `month`, Full Month, from the week of the 1st;
+ * `week`, Weeks, from the week holding the start date; `day_list`, the small month and its days.
  */
-export type MonthStart = 'month' | 'week';
+export type MonthStart = 'month' | 'week' | 'day_list';
 
 /**
  * The `month:` block — the shared options a month grid reads, plus its own height, width, tint
@@ -1041,9 +1074,16 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
   /**
    * Which week the month's first row is: `month`, the week of the 1st of the month holding the
    * start date, or `week`, the week holding the start date itself, so the month shows the coming
-   * weeks and pages by them rather than by calendar month.
+   * weeks and pages by them rather than by calendar month. `day_list` is the small month and its
+   * list at every width.
    */
   start?: MonthStart;
+
+  /** The editor's: the modes viewers can pick (`month → modes`), which the card reads itself. */
+  modes?: ReadonlyArray<string>;
+
+  /** Whether the Day List beside the small month runs through every day (`monthScroll`). */
+  scroll?: 'auto' | 'on' | 'off';
 
   /** How many weeks the month draws under `start: week`, 1 to 6. */
   weeks?: number;
@@ -1470,6 +1510,11 @@ export interface ToolbarConfig {
    * opens in is always offered, and the switcher is drawn only where two or more are.
    */
   view_switcher_layouts?: EffectiveView[];
+  /**
+   * The mode button beside the date, whose menu holds how a layout is drawn, its days or weeks and
+   * Grid's lanes: `auto`, with the view switcher and never without it, or on or off by itself.
+   */
+  mode_button?: boolean | 'auto';
   /**
    * A button that brings the card back to its configuration on this device: the days it opens
    * with, `view`, every calendar shown and a compact card collapsed. At the end of the action
@@ -2142,6 +2187,36 @@ export interface CalendarEventData {
    * title instead.
    */
   _privateTitle?: boolean;
+  /**
+   * Set on a row whose event carries a birth or anniversary year (`utils/event-age.ts`), by
+   * `groupEventsByDay`. Agenda's Summary tells a birthday by it.
+   */
+  _yearKnown?: boolean;
+  /**
+   * Set on a row that keeps its event's title to itself: a private event's, and one whose title the
+   * card's text replacement replaces or removes whole. Nothing drawn may tell what the event is by
+   * other means, its place among the day's events included.
+   */
+  _titleWithheld?: boolean;
+  /** Set on what Agenda's Summary has on one day of several alone (`summary-days.ts` › `standOnce`). */
+  _standsOnce?: StandsOnce;
+}
+
+/**
+ * An event over several days that Agenda's Summary has once: on its first day in view as List does,
+ * or on the next of its days with room for it.
+ */
+export interface StandsOnce {
+  /** What tells it from the card's others, those alike in all but their order included. */
+  readonly key: string;
+  /** The later dates it may stand on, and how it is drawn there. */
+  readonly days: ReadonlyArray<string>;
+  later?: CalendarEventData;
+  /**
+   * Its row on its `first` day in view, or the same `away` from it, how it would read `later`, and
+   * its row on the day it `came` to.
+   */
+  readonly at: 'first' | 'away' | 'later' | 'came';
 }
 
 /**
@@ -2289,6 +2364,21 @@ export interface EventsByDay {
    * everything but its leaves (`rendering/todo-seam.ts`). Absent on every other day.
    */
   todos?: unknown;
+  /** The run of the day's rows drawn, where List's columns divide it. Absent on a day drawn whole. */
+  _part?: DayRun;
+}
+
+/** A run of a List day's rows, its to-dos' among them, in one of its columns. */
+export interface DayRun {
+  /** The first row, and the one after the last. */
+  readonly from: number;
+  readonly to: number;
+  /**
+   * What stands in for the day's date where the run starts after its first row: the date `again`,
+   * for the eye alone, since the day's own is read before it; or `opens`, the first the page has
+   * of the day.
+   */
+  readonly date?: 'again' | 'opens';
 }
 
 /**
@@ -2701,9 +2791,9 @@ export interface Translations {
    * "{duration} kvar") or the event as the subject ("termina en {duration}").
    */
   timeLeft: string;
-  /** The header toolbar's view switcher, one name per view. */
+  /** The header toolbar's view switcher, one name per layout; `viewList` names Agenda's List. */
+  viewAgenda: string;
   viewList: string;
-  viewColumns: string;
   viewGrid: string;
   viewMonth: string;
   /**
@@ -2721,6 +2811,58 @@ export interface Translations {
    * "Layout: {view}", "Layout: Month".
    */
   layoutCurrent: string;
+  /**
+   * The modes a layout is drawn in, on the button beside the date and in its menu
+   * (`config/v8/modes.ts`), where a phone's heading row has room for a short word alone.
+   */
+  modeSummary: string;
+  modeDayCards: string;
+  modeDay: string;
+  /** Grid's mode for more than one day, said before the number: "Several Days, 5 Days". */
+  modeSeveral: string;
+  /**
+   * The same with its number, a form per plural category the language needs from 1 to 31, by its
+   * CLDR name: `one=1 Day|other={count} Days` (`intl-locales.ts` › `countedText`).
+   */
+  modeDays: string;
+  modeFullMonth: string;
+  modeWeeks: string;
+  /** Weeks with their number, 1 to 6, written as {@link modeDays}. */
+  modeWeekCount: string;
+  /** Month's small month with a day's list. */
+  modeDayList: string;
+  /** What each mode shows, in a line under its name. */
+  lineList: string;
+  lineSummary: string;
+  lineDayCards: string;
+  lineDay: string;
+  lineDays: string;
+  /** Under several days where the card has room for one. */
+  lineOneDay: string;
+  lineFullMonth: string;
+  lineWeeks: string;
+  lineDayList: string;
+  /** The menu's switch for a lane per person. */
+  lanes: string;
+  /** The menu's switch for List's days in columns. */
+  listColumns: string;
+  /** Before the number of days in the menu, and the button that goes back to the author's. */
+  days: string;
+  auto: string;
+  /** The same written out, for assistive technology: "Days, 5, Automatic". */
+  automatic: string;
+  fewerDays: string;
+  moreDays: string;
+  fewerWeeks: string;
+  moreWeeks: string;
+  /** Under a number the card has no room for: "7 where there is room". */
+  whereRoom: string;
+  /** The menu's last line, naming the modes left out at this width, `{modes}` joined by commas. */
+  widerCard: string;
+  /** The same for a mode the card is too low for. */
+  tallerCard: string;
+  /** The button's name for assistive technology: "Mode: Day Cards". */
+  modeNow: string;
   /**
    * The name and tooltip of the toolbar's button that opens the card full size
    * (`toolbar.overlay`), and of a button of the configuration's own that does with no name of its

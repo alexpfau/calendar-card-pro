@@ -16,10 +16,11 @@
  * Assistant's calendar API does.
  */
 
+import { render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { choiceKey } from './helpers/device-choice';
+import { CHOICES_KEY, choiceKey, writeHidden } from './helpers/device-choice';
 import { drawnText } from './helpers/drawn-text';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { templateConnection } from './helpers/template-connection';
@@ -35,7 +36,6 @@ import * as EventUtils from '../src/utils/events';
 import * as LiveCalendars from '../src/utils/live-calendars';
 import * as Logger from '../src/utils/logger';
 import type * as Search from '../src/utils/search';
-import { VIEW_CHOICE_STORAGE_KEY, writeHiddenCalendars } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -102,6 +102,8 @@ function defaultCalendars(): Record<string, RawEvent[]> {
 
 /** Calendars whose year-wide request fails, and requests held until a test lets them answer. */
 const failing = new Set<string>();
+/** Calendars whose pages fail to load, the year-wide window apart. */
+const failingPages = new Set<string>();
 let holdWide = false;
 const held: Array<() => void> = [];
 /** Months whose page requests are held: a page that has not loaded yet. */
@@ -117,7 +119,7 @@ const callApi = vi.fn(async (_method: string, path: string) => {
   if (!wide && heldMonths.has(params.get('start')!.slice(0, 7))) {
     await new Promise<void>((resolve) => held.push(resolve));
   }
-  if (wide && failing.has(id)) throw new Error(`${id} is down`);
+  if ((wide ? failing : failingPages).has(id)) throw new Error(`${id} is down`);
   const at = (point: RawEvent['start']) => Date.parse(point.dateTime ?? `${point.date}T00:00:00Z`);
   return (calendars[id] ?? []).filter((e) => at(e.start) < end && at(e.end) > start);
 });
@@ -428,6 +430,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   calendars = defaultCalendars();
   failing.clear();
+  failingPages.clear();
   holdWide = false;
   held.length = 0;
   heldMonths.clear();
@@ -929,11 +932,11 @@ describe('what a term finds', () => {
 
     // Keyed by the configuration in v8's shape, as the card keys it, and by Ben's profile.
     const fingerprint = choiceKey(config);
-    writeHiddenCalendars(fingerprint, ['profile:ben'], localStorage);
+    writeHidden(fingerprint, ['profile:ben']);
     window.dispatchEvent(
       new StorageEvent('storage', {
-        key: VIEW_CHOICE_STORAGE_KEY,
-        newValue: localStorage.getItem(VIEW_CHOICE_STORAGE_KEY),
+        key: CHOICES_KEY,
+        newValue: localStorage.getItem(CHOICES_KEY),
         storageArea: localStorage,
       }),
     );
@@ -1467,12 +1470,16 @@ describe('picking a result', () => {
       expect(root(card).querySelector('.grid-event.search-ring')).not.toBeNull();
     });
 
-    it('rings nothing for an event only the "+N" strip stands for, and lets the ring go at once', async () => {
+    it('lists the day in its Day Panel for an event only the "+N" strip stands for', async () => {
+      const asked: string[] = [];
+      document.addEventListener('show-dialog', (event) =>
+        asked.push((event as CustomEvent).detail.dialogTag),
+      );
       const card = await pickOverlap('Overlap check');
       expect(root(card).querySelector('.grid-event-overflow, .grid-overflow')).not.toBeNull();
       expect(ringed(card)).toBeNull();
-      expect(focused(card)).toBe(magnifier(card));
-      expect((card as unknown as { _searchRing: unknown })._searchRing).toBeNull();
+      expect(asked[asked.length - 1]).toBe('calendar-card-pro-dev-day');
+      expect(root(card).querySelector('.day-way-back')).toBeNull();
     });
   });
 
@@ -1531,7 +1538,7 @@ describe('picking a result', () => {
     });
   });
 
-  it('pages all the same and rings nothing where the page does not draw the event', async () => {
+  it('opens the day of an event its page leaves out, and rings it there', async () => {
     calendars[ANNA].push(
       timed('2026-12-08T08:00:00Z', '2026-12-08T09:00:00Z', 'Breakfast', { uid: 'b-1' }),
     );
@@ -1542,11 +1549,266 @@ describe('picking a result', () => {
     await pickWithKeyboard(card, 'check');
     await afterClose(card);
 
+    // Past the card's one event a day: the day draws every one, and nothing about the card changed.
     expect(root(card).querySelector('.toolbar-month-text')!.textContent!.trim()).toBe(
-      'December 2026',
+      'Tuesday, December 8',
     );
-    expect(ringed(card)).toBeNull();
-    expect(focused(card)).toBe(magnifier(card));
+    expect(root(card).querySelector('.day-way-back')).not.toBeNull();
+    expect(ringed(card)).toContain('Dentist check-up');
+    expect((focused(card) as HTMLElement | null)?.textContent).toContain('Dentist check-up');
+    expect((card as unknown as { isExpanded: boolean }).isExpanded).toBe(false);
+  });
+
+  it('lists its day in the Day Panel instead on a card too low for a day', async () => {
+    calendars[ANNA].push(
+      timed('2026-12-08T08:00:00Z', '2026-12-08T09:00:00Z', 'Breakfast', { uid: 'b-1' }),
+    );
+    const card = await mount(configFor({ compact_events_to_show: 1, card_height: '140px' }));
+    Object.defineProperty(root(card).querySelector('.content-container')!, 'clientHeight', {
+      value: 90,
+    });
+    const asked: string[] = [];
+    card.addEventListener('show-dialog', (event) =>
+      asked.push((event as CustomEvent).detail.dialogTag),
+    );
+    await openSearch(card);
+    asked.length = 0;
+    await pickWithKeyboard(card, 'check');
+    await afterClose(card);
+    expect(root(card).querySelector('.day-way-back')).toBeNull();
+    expect(asked).toEqual(['calendar-card-pro-dev-day']);
+  });
+
+  /** Gives the card the height the browser would measure for one too low for a day. */
+  function makeLow(card: CardUnderTest): void {
+    Object.defineProperty(root(card).querySelector('.content-container')!, 'clientHeight', {
+      value: 90,
+    });
+  }
+
+  /** Every Day Panel the card asks for from now on. */
+  function dayPanels(card: CardUnderTest): DayPanelParams[] {
+    const asked: DayPanelParams[] = [];
+    card.addEventListener('show-dialog', (event) => {
+      const { dialogTag, dialogParams } = (event as CustomEvent).detail;
+      if (dialogTag === DAY_PANEL_TAG) asked.push(dialogParams);
+    });
+    return asked;
+  }
+
+  /** What a panel lists, drawn. */
+  function panelRows(params: DayPanelParams): HTMLElement {
+    const drawn = document.createElement('div');
+    render(params.source.rows(), drawn);
+    return drawn;
+  }
+
+  describe('on a Saturday a working week leaves out', () => {
+    const WORKING_WEEK: Partial<Types.Config> = {
+      view: 'grid',
+      days_to_show: 5,
+      start_date: 'start_of_week',
+      first_day_of_week: 'monday',
+      event_tap_action: { action: 'details' },
+    };
+    const TOOLBAR: Types.ToolbarConfig = { ...SEARCH_ON, view_switcher: false };
+    beforeEach(() => {
+      calendars[ANNA].push(
+        timed('2027-02-27T10:00:00Z', '2027-02-27T11:00:00Z', 'Travel', { uid: 't-1' }),
+        timed('2026-06-20T10:00:00Z', '2026-06-20T11:00:00Z', 'Market', { uid: 'm-1' }),
+      );
+    });
+
+    it.each([
+      ['travel', 'Saturday, February 27, 2027', ['22', '23', '24', '25', '26']],
+      ['market', 'Saturday, June 20', ['15', '16', '17', '18', '19']],
+    ])('rings %s in its day, and goes back to its week', async (term, heading, week) => {
+      const card = await mount(configFor(WORKING_WEEK, TOOLBAR));
+      await openSearch(card);
+      await pickWithKeyboard(card, term);
+      await afterClose(card);
+      expect(month(card)).toBe(heading);
+      expect(ringed(card)?.toLowerCase()).toContain(term);
+      expect(focused(card)?.closest('.search-ring')).not.toBeNull();
+
+      root(card).querySelector<HTMLElement>('.day-way-back')!.click();
+      await settle(card);
+      const days = [...root(card).querySelectorAll('.grid-day-header .day')];
+      expect(days.map((day) => day.textContent!.trim())).toEqual(week);
+    });
+
+    it.each([undefined, '150px'])(
+      'finds a Sunday that starts the week, before the days it draws (%s)',
+      async (card_height) => {
+        calendars[ANNA].push(
+          timed('2026-06-21T10:00:00Z', '2026-06-21T11:00:00Z', 'Fair', { uid: 'f-1' }),
+        );
+        const card = await mount(
+          configFor(
+            {
+              ...WORKING_WEEK,
+              first_day_of_week: 'sunday',
+              start_date: 'start_of_week+1',
+              ...(card_height && { card_height }),
+            },
+            TOOLBAR,
+          ),
+        );
+        if (card_height) makeLow(card);
+        const panels = dayPanels(card);
+        const week = () =>
+          [...root(card).querySelectorAll('.grid-day-header .day')].map((day) =>
+            day.textContent!.trim(),
+          );
+        await openSearch(card);
+        await pickWithKeyboard(card, 'fair');
+        await afterClose(card);
+        if (card_height) {
+          expect(panelRows(panels[0]).querySelector('.search-ring')?.textContent).toContain('Fair');
+        } else {
+          expect(month(card)).toBe('Sunday, June 21');
+          expect(ringed(card)).toContain('Fair');
+          root(card).querySelector<HTMLElement>('.day-way-back')!.click();
+          await settle(card);
+        }
+        expect(week()).toEqual(['15', '16', '17', '18', '19']);
+      },
+    );
+
+    it('loads its day before a card too low for one lists it in the Day Panel', async () => {
+      const card = await mount(configFor({ ...WORKING_WEEK, card_height: '150px' }, TOOLBAR));
+      makeLow(card);
+      const panels = dayPanels(card);
+      await openSearch(card);
+      await pickWithKeyboard(card, 'travel');
+      await afterClose(card);
+      expect(panels).toHaveLength(1);
+      expect(panelRows(panels[0]).querySelector('.search-ring')?.textContent).toContain('Travel');
+    });
+  });
+
+  describe('that its page leaves out', () => {
+    const CAPPED: Partial<Types.Config> = {
+      compact_events_to_show: 1,
+      event_tap_action: { action: 'details' },
+    };
+    beforeEach(() => {
+      calendars[ANNA].push(
+        timed('2026-12-08T08:00:00Z', '2026-12-08T09:00:00Z', 'Breakfast', { uid: 'b-1' }),
+      );
+    });
+
+    it.each([
+      ['a press', '140px'],
+      ['a key', undefined],
+      ['focus moved', undefined],
+      ['focus moved', '140px'],
+    ])('opens nothing once %s came before its page did (%s)', async (input, card_height) => {
+      const card = await mount(configFor({ ...CAPPED, ...(card_height && { card_height }) }));
+      if (card_height) makeLow(card);
+      const panels = dayPanels(card);
+      // December's weeks, which begin in November.
+      heldMonths.add('2026-11');
+      await openSearch(card);
+      await pickWithKeyboard(card, 'check');
+      await afterClose(card);
+
+      expect(held.length).toBeGreaterThan(0);
+      const elsewhere = document.createElement('input');
+      document.body.appendChild(elsewhere);
+      if (input === 'a press') {
+        elsewhere.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      } else if (input === 'a key') {
+        elsewhere.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      }
+      if (input === 'focus moved') elsewhere.focus();
+      const kept = deepActive();
+      held.forEach((answer) => answer());
+      await settle(card);
+      expect(month(card)).toBe('December 2026');
+      expect(ringed(card)).toBeNull();
+      expect(panels).toEqual([]);
+      expect(deepActive()).toBe(kept);
+    });
+
+    it('opens nothing over another task with motion reduced, where search closes at once', async () => {
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        matches: media.includes('reduce'),
+        media,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      onTestFinished(() => void vi.unstubAllGlobals());
+      const card = await mount(configFor(CAPPED));
+      heldMonths.add('2026-11');
+      await openSearch(card);
+      await pickWithKeyboard(card, 'check');
+      await afterClose(card);
+      const elsewhere = document.createElement('input');
+      document.body.appendChild(elsewhere);
+      elsewhere.focus();
+      held.forEach((answer) => answer());
+      await settle(card);
+      expect(month(card)).toBe('December 2026');
+      expect(deepActive()).toBe(elsewhere);
+    });
+
+    it('offers the picked event’s own calendar again beside another that failed', async () => {
+      const CLARA = 'calendar.clara';
+      calendars[CLARA] = [];
+      calendars[BEN].push(
+        timed('2026-12-08T10:00:00Z', '2026-12-08T11:00:00Z', 'Choir', { uid: 'c-1' }),
+      );
+      const card = await mount(configFor({ ...CAPPED, entities: [ANNA, BEN, CLARA] }));
+      await openSearch(card);
+      failingPages.add(ANNA).add(BEN);
+      await pickWithKeyboard(card, 'choir');
+      await afterClose(card);
+      expect(root(card).querySelectorAll('.fetch-error-retry')).toHaveLength(2);
+      expect(focused(card)?.getAttribute('aria-label')).toContain('Ben');
+    });
+
+    it.each([undefined, '140px'])(
+      'offers its calendar again where that failed, and opens nothing without it (%s)',
+      async (card_height) => {
+        calendars[BEN].push(
+          timed('2026-12-08T10:00:00Z', '2026-12-08T11:00:00Z', 'Choir', { uid: 'c-1' }),
+        );
+        const card = await mount(configFor({ ...CAPPED, ...(card_height && { card_height }) }));
+        if (card_height) makeLow(card);
+        const panels = dayPanels(card);
+        await openSearch(card);
+        failingPages.add(ANNA);
+        await pickWithKeyboard(card, 'check');
+        await afterClose(card);
+        expect(month(card)).toBe('December 2026');
+        expect(panels).toEqual([]);
+        expect(focused(card)?.getAttribute('aria-label')).toContain('Anna');
+        expect(focused(card)?.classList.contains('fetch-error-retry')).toBe(true);
+      },
+    );
+
+    it('rings another calendar’s copy of it in the row its day merges both into', async () => {
+      const shared = (uid: string) =>
+        timed('2026-12-08T12:00:00Z', '2026-12-08T13:00:00Z', 'Parent evening', { uid });
+      calendars[ANNA].push(shared('p-anna'));
+      calendars[BEN].push(shared('p-ben'));
+      const card = await mount(
+        configFor({
+          ...CAPPED,
+          filter_duplicates: false,
+          time_grid: { filter_duplicates: true },
+        }),
+      );
+      const panels = dayPanels(card);
+      await openSearch(card);
+      await pickWithKeyboard(card, 'parent evening', 2);
+      await afterClose(card);
+      expect(month(card)).toBe('Tuesday, December 8');
+      expect(root(card).querySelectorAll('.grid-event.search-ring')).toHaveLength(1);
+      expect(ringed(card)).toContain('Parent evening');
+      expect(panels).toEqual([]);
+    });
   });
 
   it('ends one ring at the next pick, and rings only the second', async () => {

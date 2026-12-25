@@ -17,6 +17,7 @@ import { WEEKS_SHOWN } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
+import { columnsLimit } from '../../utils/list-columns';
 
 /**
  * Options stored as whole objects rather than option by option.
@@ -31,6 +32,36 @@ export const ATOMIC_KEYS = [
   'event_tap_action',
   'event_hold_action',
 ] as const;
+
+/**
+ * What a day's tap is on a card that writes none while its own tap is set: the card's, wherever that
+ * runs, else Open Day (`day-press.ts`). An action of the editor's own, which its field shows and
+ * offers there and which is never written: choosing it takes the line away.
+ */
+export const CARD_TAP_ACTION = 'card-tap';
+
+/**
+ * Whether the card's own tap is set to do something. Whether it then runs can hang on the layout, on
+ * a calendar's rights or on what there is to reset, which is why the field names both outcomes.
+ *
+ * @param action - `tap_action`
+ * @returns `true` for any action but Nothing
+ */
+export const cardTapIsSet = (action: unknown): boolean =>
+  Helpers.isConfigBlock(action) && typeof action.action === 'string' && action.action !== 'none';
+
+/**
+ * A day's tap as a merged configuration holds it for the forms.
+ *
+ * @param raw - The configuration as stored
+ * @returns What stands in for the default, or nothing where the default or a written line applies
+ */
+export function dayTapShown(
+  raw: Readonly<Record<string, unknown>>,
+): { day_tap_action: Types.ActionConfig } | undefined {
+  if (Helpers.hasOwn(raw, 'day_tap_action') || !cardTapIsSet(raw.tap_action)) return undefined;
+  return { day_tap_action: { action: CARD_TAP_ACTION } };
+}
 
 /** The nested groups of a `weather:` block, each defaulted option by option. */
 const WEATHER_GROUPS = ['date', 'event'] as const;
@@ -263,7 +294,12 @@ export function stripListDefaults(
       continue;
     }
 
-    result[key] = value;
+    if (key !== 'columns') result[key] = value;
+    else {
+      // Home Assistant's dropdown answers in text, and names what holds without a line.
+      const written = typeof value === 'string' ? columnsWritten(value) : value;
+      if (written !== NO_COLUMNS) result[key] = written;
+    }
   }
 
   return Object.keys(result).length > 0 ? result : undefined;
@@ -327,6 +363,15 @@ function sharedWeather(
 ): Record<string, unknown> | undefined {
   const shared = LayoutLines.fromAgenda(asRaw(config), view, 'weather')?.value;
   return Helpers.isConfigBlock(shared) ? shared : undefined;
+}
+
+/** What the form calls one column where no line says so, and viewers may turn columns on. */
+const NO_COLUMNS = 'one';
+
+/** List's `columns` as it is written: `auto`, or a number. */
+function columnsWritten(value: string): unknown {
+  const most = columnsLimit(value);
+  return most === undefined || most === Infinity ? value : most;
 }
 
 /**
@@ -511,9 +556,16 @@ export function toStoredConfig(
   if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
+    // What stands in for the card's tap is never written; a line that says so in YAML is left alone.
+    const standsIn =
+      key === 'day_tap_action' && Helpers.isConfigBlock(value) && value.action === CARD_TAP_ACTION;
+    if (standsIn && !holdsLine(authored, key, value)) continue;
+    // Open Day is the default, but only written does it go before a tap of the card's own.
+    const chosen =
+      key === 'day_tap_action' && authoredRootKeys.has(key) && cardTapIsSet(config.tap_action);
     if (
       value !== undefined &&
-      (!deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))
+      (chosen || !deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))
     ) {
       stored[key] = value;
     }
@@ -755,20 +807,23 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
     // What Weeks shows where nobody wrote a count, whichever mode the month is in.
     weeks: WEEKS_SHOWN,
     ...(config.month ?? {}),
+    // A bare `on` or `off` is a boolean in YAML, which no choice of the dropdown is.
+    scroll: ViewConfig.monthScroll(config as Types.Config),
   };
 }
 
 /**
  * Builds the `list:` block as the form should show it.
  *
- * List has no block-only keys or divergent defaults to fill in. The workspace projection
- * resolves inherited field values separately; this block contains only stored overrides.
+ * List has no divergent defaults to fill in, and of its own keys only `columns` has a value where no
+ * line says one: one column. The workspace projection resolves inherited field values separately.
  *
  * @param config - Merged configuration, defaults already applied
- * @returns The stored block, unprojected
+ * @returns The stored block, unprojected, with the columns it draws, as the dropdown names them
  */
 export function listFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
-  return { ...((config.list ?? {}) as Record<string, unknown>) };
+  const block = (config.list ?? {}) as Record<string, unknown>;
+  return { ...block, columns: String(block.columns ?? NO_COLUMNS) };
 }
 
 /**
@@ -826,6 +881,13 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
           key,
           ViewConfig.VIEWS.filter((view) => view === config.view || named.includes(view)),
         ];
+      }
+      // Whether it is set or follows the switcher, which its chip works out (`chips.ts`): resolved,
+      // a press on View Switcher would write it.
+      if (key === 'mode_button') {
+        const written = Helpers.isConfigBlock(config.toolbar) && config.toolbar.mode_button;
+        const set = Helpers.isConfigBlock(config.toolbar) && typeof written === 'boolean';
+        return [key, set ? written : 'auto'];
       }
       const value = toolbar[resolvedName(key)];
       return [key, key === 'legend' && value === false ? LEGEND_OFF : value];

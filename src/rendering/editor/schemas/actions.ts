@@ -6,7 +6,9 @@ import * as Config from '../../../config/config';
 import {
   ADD_EVENT_ACTION,
   CARD_ACTION_VALUES,
+  DAY_PANEL_ACTION,
   EVENT_DETAILS_ACTION,
+  OPEN_DAY_ACTION,
 } from '../../../config/constants';
 import { MINUTE_STEPS } from '../../../config/minute-step';
 import { OVERLAY_SIZES } from '../../../config/overlay';
@@ -18,6 +20,7 @@ import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
+import { CARD_TAP_ACTION, cardTapIsSet } from '../value';
 import { blockScope, bool, multiSelect, number, select } from './common';
 
 /**
@@ -63,12 +66,23 @@ export const ACTION_OPTIONS: ReadonlyArray<string> = [...CARD_ACTIONS, ...HA_ACT
 export const EVENT_ACTIONS = [EVENT_DETAILS_ACTION] as const;
 
 /**
+ * Actions only a day takes: `open-day`, the default, opens the tapped day inside the card, and
+ * `day-panel` lists it in the Day Panel.
+ */
+export const DAY_ACTIONS = [OPEN_DAY_ACTION, DAY_PANEL_ACTION] as const;
+
+/**
  * Every action the card names itself in Home Assistant's dropdowns, which have no string for
- * them: the card's own and the event's own. The label wrapper answers for exactly these, and
+ * them: the card's own, the event's own and the day's own. The label wrapper answers for exactly these, and
  * `check:i18n` roots their strings on this list, so an action leaving it takes its string's
  * reachability with it rather than leaving a translated name for an option nothing offers.
  */
-export const LABELED_ACTIONS: ReadonlyArray<string> = [...CARD_ACTIONS, ...EVENT_ACTIONS];
+export const LABELED_ACTIONS: ReadonlyArray<string> = [
+  ...CARD_ACTIONS,
+  ...EVENT_ACTIONS,
+  ...DAY_ACTIONS,
+  CARD_TAP_ACTION,
+];
 
 /**
  * Every action the event tap and hold dropdowns offer: the event's own first, then Home
@@ -85,7 +99,7 @@ export const EVENT_ACTION_OPTIONS: ReadonlyArray<string> = [
 ];
 
 /**
- * Every action the day tap dropdown offers: adding an event on the day first, then Home
+ * Every action the day tap dropdown offers: the day's own first, adding an event on it, then Home
  * Assistant's, which run with the tapped day's date and times filled in.
  *
  * Home Assistant's selector, as for an event, since it is what shows each action's own keys
@@ -94,9 +108,13 @@ export const EVENT_ACTION_OPTIONS: ReadonlyArray<string> = [
  * are nothing (`dayActionKind`).
  */
 export const DAY_ACTION_OPTIONS: ReadonlyArray<string> = [
+  ...DAY_ACTIONS,
   ADD_EVENT_ACTION,
   ...HA_ACTIONS.filter((action) => action !== 'toggle'),
 ];
+
+/** The same on a card whose own tap is set, which a day takes until it is given one. */
+const DAY_ACTIONS_OR_CARD_TAP: ReadonlyArray<string> = [CARD_TAP_ACTION, ...DAY_ACTION_OPTIONS];
 
 /**
  * String key naming one card-specific action in the editor's own table.
@@ -138,9 +156,9 @@ function fullSizeToolbarControls(
 ): HaFormSchema[] {
   return [
     ...(lists ? [bool('todos')] : []),
-    ...(calendars ? [select(language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend')] : []),
+    select(language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend'),
     bool('add_event'),
-    ...(calendars ? [bool('view_switcher')] : []),
+    ...(calendars ? [bool('view_switcher'), bool('mode_button')] : []),
     bool('reset'),
     bool('refresh'),
     bool('search'),
@@ -175,6 +193,7 @@ function fullSizeToolbarControls(
  * @param calendars - Whether the card has a calendar, or no list at all: what that toolbar's
  *   calendar controls wait on, and the presses, locks and refresh that act on events
  * @param lists - Whether the card has to-do lists, which gives that toolbar its Sidebar Button
+ * @param cardTaps - Whether the card's own tap is set, which a day then takes until given one
  * @returns The panel's schema
  */
 const actionsSchema = Helpers.memoizeLast(
@@ -187,6 +206,7 @@ const actionsSchema = Helpers.memoizeLast(
     todos: boolean,
     calendars: boolean,
     lists: boolean,
+    cardTaps: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -204,7 +224,12 @@ const actionsSchema = Helpers.memoizeLast(
     // to load (`todos.ts` › `CALENDAR_FIELDS`).
     ...(calendars
       ? [
-          { name: 'day_tap_action', selector: { ui_action: { actions: DAY_ACTION_OPTIONS } } },
+          {
+            name: 'day_tap_action',
+            selector: {
+              ui_action: { actions: cardTaps ? DAY_ACTIONS_OR_CARD_TAP : DAY_ACTION_OPTIONS },
+            },
+          },
           { name: 'event_tap_action', selector: { ui_action: { actions: EVENT_ACTION_OPTIONS } } },
           {
             name: 'event_hold_action',
@@ -270,5 +295,6 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     todosMixed(ctx.config),
     !todoOnly(ctx.config),
     todosApply(ctx.config),
+    cardTapIsSet(ctx.config.tap_action),
   );
 }

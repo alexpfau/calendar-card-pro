@@ -909,7 +909,9 @@ describe('the selected day', () => {
     expect(selected(card)).toEqual(['18']);
     expect(reset().getAttribute('aria-disabled')).toBe('true');
     // Selecting today is no change from what the card shows by itself.
+    await tap(card, day(card, 12));
     await tap(card, day(card, 18));
+    expect(selected(card)).toEqual(['18']);
     expect(reset().getAttribute('aria-disabled')).toBe('true');
   });
 
@@ -922,7 +924,7 @@ describe('the selected day', () => {
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
       .map(({ dialogParams }) => (dialogParams as PopoverParams).times);
     expect(added).toEqual([
-      { allDay: false, start: new Date(2026, 10, 12, 10), end: new Date(2026, 10, 12, 11) },
+      { allDay: false, start: new Date(2026, 10, 12, 9), end: new Date(2026, 10, 12, 10) },
     ]);
   });
 
@@ -944,7 +946,7 @@ describe('the selected day', () => {
     const starts = dialogs
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
       .map(({ dialogParams }) => (dialogParams as PopoverParams).times?.start);
-    expect(starts).toEqual([new Date(2026, 10, 18, 10), new Date(2026, 11, 1)]);
+    expect(starts).toEqual([new Date(2026, 10, 18, 10), new Date(2026, 11, 1, 9)]);
   });
 
   it('adds on its day from the empty list, and opens it by its name, where day_tap_action adds', async () => {
@@ -960,7 +962,7 @@ describe('the selected day', () => {
     const starts = dialogs
       .filter(({ dialogTag }) => dialogTag === EVENT_POPOVER_TAG)
       .map(({ dialogParams }) => (dialogParams as PopoverParams).times?.start);
-    expect(starts).toEqual([new Date(2026, 10, 19, 10)]);
+    expect(starts).toEqual([new Date(2026, 10, 19, 9)]);
     await tap(card, header);
     expect(root(card).querySelector('.day-way-back')).not.toBeNull();
     expect(dialogs).toHaveLength(1);
@@ -1363,7 +1365,6 @@ describe('the list fitted to its room', () => {
 
   it('names its day on one line, shortening the weekday before the date and keeping its number', async () => {
     const card = await mount({}, 375);
-    await tap(card, day(card, 18));
     const date = list(card).querySelector('.month-day-list-date')!;
     // Read out in full; shown in the longest form that fits, which is not read out.
     expect(text(date.querySelector(':scope > .month-day-list-name'))).toBe(
@@ -1453,13 +1454,18 @@ describe('the list fitted to its room', () => {
       'padding-block: 2px 7px',
       'border-radius: 6px',
     ]);
-    // The rule under the day's name takes the last of the header's 10px.
+    // The rule under the day's name takes the last of the header's 10px, seen only once a row has
+    // scrolled under it.
     expect(rule('.month-day-list::before')).toEqual([
       "content: ''",
       'order: 1',
       'flex: none',
       'border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25))',
+      'visibility: hidden',
     ]);
+    expect(
+      rule('.month-day-list:has(> .month-day-list-rows[data-scrolled-under])::before'),
+    ).toEqual(['visibility: visible']);
     // An add button's ring, drawn 2px inside its box, and its wash keep 4px off the day's name
     // (backlog item 532), from room of its own: the content clips a box reaching past the weeks.
     // The wash is a layer of its own, positioned and isolated behind the name, that stops 4px
@@ -2201,7 +2207,7 @@ describe('the day panel', () => {
     expect(opened).toHaveLength(1);
     const params = opened[0].dialogParams as PopoverParams;
     expect(params.entry).toBeUndefined();
-    expect(params.times?.start).toEqual(new Date(2026, 10, 10, 10));
+    expect(params.times?.start).toEqual(new Date(2026, 10, 10, 9));
     expect(params.anchor?.rect).toEqual({ left: 540, top: 120, right: 740, bottom: 144 });
   });
 

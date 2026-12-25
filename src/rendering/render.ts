@@ -25,6 +25,7 @@ import {
 import * as TextScale from './text-scale';
 import { type EventRun, todoLeaves } from './todo-seam';
 import * as Toolbar from './toolbar';
+import { DEFAULT_CONFIG } from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -312,7 +313,8 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * @param refreshPhase Where a refresh someone asked for stands; the corner shows it where no
  * refresh button does
  * @param swipePaging Whether a swipe pages the card, which hands the browser only vertical
- * panning on the card, its toolbar's rows and its body (`swipe-paging`)
+ * panning on the card, its toolbar's rows and its body (`swipe-paging`), or from the heading and
+ * the day's date alone, over lanes that scroll (`swipe-head`)
  * @param tapControl The control standing in for the card's tap while it hosts controls
  * @param weatherStale Whether the forecast drawn is out of date (`weather-stale`), which dims it
  * @param lanesScroll Whether a list's lanes scroll sideways (`lanes-scroll`), which the events
@@ -329,6 +331,8 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * fades (`edge-fade.ts`)
  * @param wayBack The way back from an opened day (`opened-day.ts`), which stands in the title's
  * place over the heading, or under the title where the card draws no heading
+ * @param listColumns Whether List's days stand in columns (`list-in-columns`), or in more of them
+ * than are in view, which the events area scrolls sideways (`columns-scroll`)
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -371,7 +375,7 @@ export function renderMainCardStructure(
   hostsControls: boolean = false,
   contentPending: boolean = false,
   refreshPhase: Toolbar.RefreshPhase = 'idle',
-  swipePaging: boolean = false,
+  swipePaging: boolean | 'head' = false,
   tapControl?: TapControl,
   weatherStale: boolean = false,
   lanesScroll: boolean = false,
@@ -382,6 +386,7 @@ export function renderMainCardStructure(
   unknownEmptyDays: boolean = false,
   areaPins?: FadeOptions['pins'],
   wayBack?: TemplateResult,
+  listColumns?: 'beside' | 'scroll',
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -435,10 +440,11 @@ export function renderMainCardStructure(
   // WebKit gives a scroller none: where days or lanes scroll sideways in it (backlog item 663), and
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
   // group there, so a screen reader says what the stop is, and wherever more waits past an edge.
-  const scrollsHere = daysScroll || lanesScroll || scrollsAlone;
+  const columnsScroll = listColumns === 'scroll';
+  const scrollsHere = daysScroll || lanesScroll || columnsScroll || scrollsAlone;
   const scrollStop = scrollsHere ? '0' : nothing;
   const fades = fadeEdges({
-    axis: daysScroll || lanesScroll ? 'both' : 'y',
+    axis: columnsScroll ? 'x' : daysScroll || lanesScroll ? 'both' : 'y',
     name: areaName,
     group: scrollsHere,
     pins: areaPins,
@@ -450,10 +456,12 @@ export function renderMainCardStructure(
     'calendar-card-pro',
     ViewConfig.viewCssClass(effectiveView),
     isPointerInteractive ? 'card-interactive' : '',
-    swipePaging ? 'swipe-paging' : '',
+    swipePaging === 'head' ? 'swipe-head' : swipePaging ? 'swipe-paging' : '',
     weatherStale ? 'weather-stale' : '',
     lanesScroll ? 'lanes-scroll' : '',
     daysScroll ? 'days-scroll' : '',
+    listColumns ? 'list-in-columns' : '',
+    columnsScroll ? 'columns-scroll' : '',
   ]
     .filter((cls) => cls !== '')
     .join(' ');
@@ -1111,6 +1119,9 @@ export function renderDay(
   const eventGap = ViewConfig.hasEventGap(config);
   const repeatedCountdowns = Presentation.repeatedCountdowns(day.events, config, language);
   const leaves = todoLeaves(day.todos);
+  const run = day._part;
+  const first = run?.from ?? 0;
+  const events = run ? day.events.slice(first, run.to) : day.events;
   // An event's row at its place among the day's rows, which a day of events alone numbers as
   // its events; a day holding to-dos too has the leaves place its events among them.
   const eventRow = (index: number, at = index, rows?: number, run?: EventRun) => {
@@ -1162,6 +1173,7 @@ export function renderDay(
         'with-event-gap': eventGap,
         ...(summary && { 'summary-day': true }),
       })}
+      aria-label=${run?.date === 'again' ? goesOnName(day, language) : nothing}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
       ${
@@ -1177,8 +1189,9 @@ export function renderDay(
                 event: eventRow,
                 date: dateCell,
                 gap: eventGap,
+                part: run,
               })
-            : repeat(day.events, rowKeys(), (_event, index) => eventRow(index))
+            : repeat(events, rowKeys(), (_event, at) => eventRow(first + at, at, events.length))
       }
     </table>
   `;
@@ -1239,6 +1252,9 @@ function listDate(
   dayLabelId?: string,
   summaryDate?: SummaryDate,
 ): ListDate {
+  if (day._part?.date) {
+    return dateGoingOn(day, day._part.date, config, language, isToday, hass, dayAdd, dayLabelId);
+  }
   const indicator = summaryDate ? nothing : Leaves.renderTodayIndicator(config, isToday);
   const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
   const parts = renderDateColumn(
@@ -1269,6 +1285,114 @@ function listDate(
     id: dayAdd || apart ? nothing : (dayLabelId ?? nothing),
     date: apart ? html`<div class="date-label" id=${dayLabelId}>${date}</div>` : date,
     after,
+  };
+}
+
+/** Says in full that a day goes on. */
+const goesOnName = (day: Types.EventsByDay, language: string): string =>
+  Localize.getTranslations(language).dayContinues.replace(
+    '{day}',
+    Paging.longDayName(new Date(day.timestamp), language),
+  );
+
+/**
+ * A list day's date at the top of the column its rows go on in: weekday, number and month again, in
+ * the secondary text color where the author set none, and a bent rule from the column's top into
+ * the number. Today's number keeps today's ink, without its tile, and the forecast and the overdue
+ * entry stand by the date itself alone.
+ *
+ * Where the day's own date is read before it, it is for the eye, and a press alone: out of the Tab
+ * order and out of what is read, where the run's table says the day goes on. Where the page opens inside the day it is the day's date, a heading
+ * saying that the day goes on.
+ *
+ * @param day - The day
+ * @param as - Which of the two it is
+ * @param config - Card configuration
+ * @param language - Language code for translations
+ * @param isToday - Whether the day is today
+ * @param hass - Home Assistant instance
+ * @param dayAdd - How to draw the day's button, or undefined for none
+ * @param dayLabelId - The id the date carries
+ * @returns The cell's id, its date and what follows the date
+ */
+function dateGoingOn(
+  day: Types.EventsByDay,
+  as: NonNullable<Types.DayRun['date']>,
+  config: Types.Config,
+  language: string,
+  isToday: boolean,
+  hass?: Types.Hass | null,
+  dayAdd?: Activation.DayAddButtons,
+  dayLabelId?: string,
+): ListDate {
+  const moment = new Date(day.timestamp);
+  const tile = isToday && Leaves.isTileIndicator(config);
+  const { day: number } = Leaves.ownDateColors(
+    config,
+    FormatUtils.isWeekendDate(moment, hass),
+    isToday,
+    tile,
+  );
+  const plain = {
+    ...config,
+    today_indicator: false,
+    ...(tile && number ? { today_day_color: number } : {}),
+  };
+  const paled = (['weekday', 'day', 'month'] as const).filter(
+    (part) => config[`${part}_color`] === DEFAULT_CONFIG[`${part}_color`],
+  );
+  // Where the page opens inside the day its heading reads the date, unless a button does.
+  const forTheEye = as === 'opens' && !dayAdd ? 'true' : nothing;
+  const date = html`<div
+    class="date-again"
+    aria-hidden=${forTheEye}
+    style=${styleMap(
+      Object.fromEntries(
+        paled.map((part) => [`--calendar-card-color-${part}`, 'var(--secondary-text-color)']),
+      ),
+    )}
+  >
+    <span class="again-rule" aria-hidden="true"></span>
+    ${Leaves.renderDateContent(moment, plain, language, isToday, nothing, hass)}
+  </div>`;
+  if (as === 'again') {
+    return {
+      id: nothing,
+      date: html`<div
+        class=${dayAdd ? dayButtonClass(dayAdd) : 'day-again'}
+        aria-hidden="true"
+        .calendarCardDayAdd=${dayAdd ? day.timestamp : undefined}
+      >
+        ${date}
+      </div>`,
+      after: nothing,
+    };
+  }
+  const said = goesOnName(day, language);
+  // A button that names its day is the heading, so the date is said once.
+  if (dayAdd && !dayAdd.label) {
+    const button = { ...dayAdd, name: () => dayAdd.name?.(day.timestamp, said) ?? said };
+    return {
+      id: nothing,
+      date: html`<div role="heading" aria-level="2">
+        ${renderDayAddButton(date, day.timestamp, button, dayLabelId)}
+      </div>`,
+      after: nothing,
+    };
+  }
+  return {
+    id: nothing,
+    date: html`<div
+        class="label-name"
+        role="heading"
+        aria-level="2"
+        lang=${language}
+        id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+      >
+        ${said}
+      </div>
+      ${renderDayAddButton(date, day.timestamp, dayAdd, dayLabelId)}`,
+    after: nothing,
   };
 }
 
@@ -1792,6 +1916,109 @@ function namesMonthOf(heading: Date | undefined, timestamp: number): boolean {
   return Zone.year(day) === Zone.year(heading) && Zone.month(day) === Zone.month(heading);
 }
 
+/** What stands above a list day, and what the rule between it and the day before reads. */
+export interface ListDayLead {
+  readonly separator: TemplateResult | typeof nothing;
+  /** The day before, or undefined where no rule parts the two. */
+  readonly prevDay: Types.EventsByDay | undefined;
+  readonly boundaryInfo: { readonly isNewWeek: boolean; readonly isNewMonth: boolean };
+  /** Whether what stands above is a rule, which keeps the days' distance itself. */
+  readonly rules: boolean;
+}
+
+/**
+ * The month rule, the week rule or the week's number above a list day.
+ *
+ * @param days - The days drawn, in order
+ * @param index - The day
+ * @param config - Card configuration
+ * @param language - Language code for translations
+ * @param hass - Home Assistant instance
+ * @param headingMonth - A day in the month the toolbar's heading names right above the list, or
+ *   undefined while no heading is drawn there
+ * @param laned - Whether the list draws lanes
+ * @param top - Whether the day stands at the top of a column after the first, where nothing is left
+ *   to part it from: the week's number and the month's name stay, the rules go
+ * @returns What stands there
+ */
+export function listDayLead(
+  days: Types.EventsByDay[],
+  index: number,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+  headingMonth?: Date,
+  laned = false,
+  top = false,
+): ListDayLead {
+  const day = days[index];
+  const prevDay = index > 0 ? days[index - 1] : undefined;
+  const weekNumber = day.weekNumber ?? null;
+  const isNewWeek = !prevDay || day.weekNumber !== prevDay.weekNumber;
+  const isNewMonth = prevDay && day.monthNumber !== prevDay.monthNumber;
+  const isFirstWeek = index === 0;
+  const boundaryInfo = { isNewWeek, isNewMonth: Boolean(isNewMonth) };
+
+  let separator: TemplateResult | typeof nothing = nothing;
+  let rules = false;
+
+  // Built only where a month rule is drawn; both paths below draw it at the rule's start. The
+  // first day has no rule above it, and gets one with its month's name all the same, so every
+  // block of days sits under its own month's name: a list whose first days have no events
+  // otherwise read under the month of the page's first day, which a toolbar names. Not where
+  // the toolbar's heading right above already names that month, which would say it twice.
+  const monthLabel =
+    (isNewMonth || (isFirstWeek && !namesMonthOf(headingMonth, day.timestamp))) &&
+    config.month_separator_label === true &&
+    !ViewConfig.isZeroLength(config.month_separator_width)
+      ? renderMonthLabel(new Date(day.timestamp), config, language, hass)
+      : undefined;
+
+  if (top && index > 0) {
+    if (isNewWeek && config.show_week_numbers !== null) {
+      separator = renderWeekRow(weekNumber, false, config, true, monthLabel);
+    } else if (monthLabel) {
+      separator = renderMonthSeparator(config, monthLabel, true);
+    }
+    return { separator, prevDay: undefined, boundaryInfo, rules: false };
+  }
+
+  if (
+    isNewMonth &&
+    !ViewConfig.isZeroLength(config.month_separator_width) &&
+    (!isNewWeek || config.show_week_numbers === null)
+  ) {
+    separator = renderMonthSeparator(config, monthLabel);
+    rules = true;
+  } else if (isNewWeek) {
+    // Under lanes the first week's number stands in the row naming them, so the first week
+    // takes the path it takes where that number is off, and the number is drawn where its
+    // rule would be (renderLaneWeekNumber).
+    if (
+      isFirstWeek &&
+      config.show_week_numbers !== null &&
+      (!config.show_current_week_number || laned)
+    ) {
+      const rule = monthLabel
+        ? renderMonthSeparator(config, monthLabel, true)
+        : renderWeekSeparator(config, isFirstWeek);
+      separator =
+        laned && config.show_current_week_number && weekNumber !== null
+          ? html`${renderLaneWeekNumber(weekNumber)}${rule}`
+          : rule;
+    } else if (config.show_week_numbers !== null) {
+      separator = renderWeekRow(weekNumber, Boolean(isNewMonth), config, isFirstWeek, monthLabel);
+    } else {
+      separator =
+        isFirstWeek && monthLabel
+          ? renderMonthSeparator(config, monthLabel, true)
+          : renderWeekSeparator(config, isFirstWeek);
+      rules = separator !== nothing;
+    }
+  }
+  return { separator, prevDay, boundaryInfo, rules };
+}
+
 /**
  * Render grouped events with week and month separators. Uses a precedence system for different separator types.
  *
@@ -1819,79 +2046,15 @@ export function renderGroupedEvents(
   const dates = summary && summaryDates(days, config, language, headingMonth);
   const body = html`
     ${days.map((day, index) => {
-      const prevDay = index > 0 ? days[index - 1] : undefined;
-      const weekNumber = day.weekNumber ?? null;
-
-      let isNewWeek = false;
-
-      if (!prevDay) {
-        isNewWeek = true;
-      } else {
-        const currentWeekNumber = day.weekNumber;
-        const prevWeekNumber = prevDay.weekNumber;
-
-        isNewWeek = currentWeekNumber !== prevWeekNumber;
-      }
-
-      const isNewMonth = prevDay && day.monthNumber !== prevDay.monthNumber;
-      const isFirstWeek = index === 0;
-
-      const boundaryInfo = {
-        isNewWeek,
-        isNewMonth: Boolean(isNewMonth),
-      };
-
-      let separator: TemplateResult | typeof nothing = nothing;
-
-      // Built only where a month rule is drawn; both paths below draw it at the rule's start. The
-      // first day has no rule above it, and gets one with its month's name all the same, so every
-      // block of days sits under its own month's name: a list whose first days have no events
-      // otherwise read under the month of the page's first day, which a toolbar names. Not where
-      // the toolbar's heading right above already names that month, which would say it twice.
-      const monthLabel =
-        (isNewMonth || (isFirstWeek && !namesMonthOf(headingMonth, day.timestamp))) &&
-        config.month_separator_label === true &&
-        !ViewConfig.isZeroLength(config.month_separator_width)
-          ? renderMonthLabel(new Date(day.timestamp), config, language, hass)
-          : undefined;
-
-      if (
-        isNewMonth &&
-        !ViewConfig.isZeroLength(config.month_separator_width) &&
-        (!isNewWeek || config.show_week_numbers === null)
-      ) {
-        separator = renderMonthSeparator(config, monthLabel);
-      } else if (isNewWeek) {
-        // Under lanes the first week's number stands in the row naming them, so the first week
-        // takes the path it takes where that number is off, and the number is drawn where its
-        // rule would be (renderLaneWeekNumber).
-        if (
-          isFirstWeek &&
-          config.show_week_numbers !== null &&
-          (!config.show_current_week_number || laneHeads)
-        ) {
-          const rule = monthLabel
-            ? renderMonthSeparator(config, monthLabel, true)
-            : renderWeekSeparator(config, isFirstWeek);
-          separator =
-            laneHeads && config.show_current_week_number && weekNumber !== null
-              ? html`${renderLaneWeekNumber(weekNumber)}${rule}`
-              : rule;
-        } else if (config.show_week_numbers !== null) {
-          separator = renderWeekRow(
-            weekNumber,
-            Boolean(isNewMonth),
-            config,
-            isFirstWeek,
-            monthLabel,
-          );
-        } else {
-          separator =
-            isFirstWeek && monthLabel
-              ? renderMonthSeparator(config, monthLabel, true)
-              : renderWeekSeparator(config, isFirstWeek);
-        }
-      }
+      const { separator, prevDay, boundaryInfo } = listDayLead(
+        days,
+        index,
+        config,
+        language,
+        hass,
+        headingMonth,
+        laneHeads !== undefined,
+      );
 
       return html`
         ${separator}
@@ -1961,6 +2124,10 @@ function renderEventButton(
   </div>`;
 }
 
+/** The class a day's button takes: bounded by itself where the rest of its day adds an event. */
+const dayButtonClass = (dayAdd: Activation.DayAddButtons): string =>
+  dayAdd.apart ? 'day-opens-apart' : 'day-add-button';
+
 /**
  * A list day's date, inside the button that runs `day_tap_action` on the day while a tap on a
  * day runs something.
@@ -1985,7 +2152,7 @@ function renderDayAddButton(
 ): TemplateResult {
   if (!dayAdd) return content;
   return html`<div
-    class=${dayAdd.apart ? 'day-opens-apart' : 'day-add-button'}
+    class=${dayButtonClass(dayAdd)}
     role="button"
     tabindex="0"
     aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}

@@ -156,6 +156,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // The language drawn in and the one whose file is awaited, which follow the configuration.
     '_drawnLanguage',
     '_awaitedLanguage',
+    // Home Assistant's localizer as its elements were last handed it, which follows that language.
+    '_localizerRelay',
     '_kept',
     '_keptOwnerKeys',
     '_drawn',
@@ -169,6 +171,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_actions',
     // Stored Settings' groups, made again once what they read moves.
     '_audit',
+    // The lines of Month's modes, read again once the configuration moves.
+    '_modeLines',
     // Each calendar's forms across its layouts, made again once the configuration moves.
     '_entriesAcross',
     // Every profile's color by configuration object, read again for each new one.

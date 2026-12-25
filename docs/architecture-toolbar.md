@@ -106,6 +106,8 @@ the configuration.
   once; the days stay those of `PagesController.pageShown`, dimmed, until the new page's events land, and the
   request generation discards the responses of pages passed by. Storage is under
   [What the Browser Stores](/architecture-data#what-the-browser-stores).
+- **List's columns** turn by what was read rather than by the page's days
+  (`ListColumnsController.turnColumns`; see [List in Columns](/architecture-rendering#list-in-columns)).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
@@ -116,7 +118,7 @@ the configuration.
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
-- **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `_chooseView`): a
+- **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `SwitcherController.chooseLayout`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
   among themselves on the same days. Month opens that day's month with the day selected and as
@@ -135,6 +137,12 @@ the configuration.
 
 ## 🔀 View Switcher
 
+The switcher (`rendering/switcher-controller.ts`) offers layouts, and To-do beside them: Agenda, Grid
+and Month, each a `View` of `config/v8/types.ts`. List and Columns are two modes of Agenda, so
+`LAYOUT_OF` (`config/v8/modes.ts`) maps the views to entries, and a press on an entry draws the mode
+this device last had it in. Which view that is, and everything about modes, is
+[the mode menu's](#mode-menu).
+
 There are three views at once: the configured `view`, the requested view (`requestedView`, the
 device's choice, else `view`) and the effective view the width fit makes of it (`_effectiveView`).
 
@@ -147,14 +155,14 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   `view` and answers none where that comes to fewer than two, as one layout draws no switcher. A
   layout left off the list leaves the load too, which is how a card avoids Month's six weeks.
   Neither option ever writes the other: the list never turns the switcher off.
-- **Per configuration.** `utils/view-choice.ts` stores the choice under a fingerprint of the
-  configuration in v8's shape (`choice-carry.ts` › `keyOf`), so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
-  never deleted on edit, since no card learns which configuration it replaced.
+- **Kept across an edit.** The layout and its mode are two choices of the device
+  (`utils/device-choices.ts` › `rememberView`), each forgotten when the author changes the setting it
+  answers to and by no other edit; see [Choices Across an Edit](/architecture-data#choices-across-an-edit).
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
-  layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and List
+  layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and Agenda
   is marked, so the bar never says one layout over another (backlog item 663). The pick is held
   (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
-  always has the way back from Month. Where List is not offered, the pick stays marked, as nothing
+  always has the way back from Month. Where Agenda is not offered, the pick stays marked, as nothing
   else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
 - **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
   stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
@@ -183,6 +191,64 @@ device's choice, else `view`) and the effective view the width fit makes of it (
 - **While editing**, the switcher shows `view` and ignores presses, and a width measured then never
   overwrites the dashboard's fit.
 
+## 🗓️ Mode Menu
+
+How a layout is drawn, how many days or weeks of it, and Grid's lanes, chosen beside the date
+(backlog item 763).
+
+- **One table.** `config/v8/modes.ts` › `MODES` has a row per mode: its layout, its name and line,
+  how it is counted and within what limits, and its pictogram, with lanes too. **A new mode joins by a row there**, its strings, and its view in
+  `layouts.ts`; the menu, the button, the count, what is kept and what is loaded follow. A mode
+  without a row is read and kept, and offered to nobody.
+- **List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
+  them changes the configuration and not the view: `SwitcherController.chooseLayout` takes the mode
+  as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines`.
+- **Picks are configuration.** `config/v8/shown.ts` lays what a device picked over the author's
+  configuration in v8's shape, before `toRuntime` makes the views' blocks of it, so everything
+  downstream reads a card as if its author had written the pick. The card's `config` is that result
+  (`ModesController.settleShown`); the author's stays with the controller. A card nobody can pick
+  anything on gets its own object back.
+- **The button comes with the switcher** (`resolveToolbar` › `modeButton`, `toolbar.mode_button`).
+  Without it `ModesController.keepsPicks` is false: stored picks are not read, a layout a device
+  picked opens in the author's mode, and only the modes the layouts open in are loaded for.
+- **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
+  lacks, width or height, which the menu's last line names.
+- **What a configuration can't say** goes along as `_shown`: the views a pick can reach and the days
+  and weeks to load for them, so a pick fetches nothing, Weeks from a
+  whole month aside, and the most days a view draws at once.
+  Fewer days than the author's are the author's days with fewer in view, as on a narrow card, and
+  Day is one of them; more days are a longer `days_to_show`.
+- **Kept** as choices of the device (`utils/device-choices.ts`), each on its own: `mode.` and a
+  layout, `count.` and a mode for the number asked for, never the number drawn, and `lanes`. A mode
+  equal to the author's is not kept. While the card is edited picks go to the preview's own set,
+  which is kept nowhere. See
+  [Choices Across an Edit](/architecture-data#choices-across-an-edit).
+- **`narrow`** starts a card narrower than its `below` elsewhere, once, at the first width measured
+  (`decideStart`). A device's own pick wins, and is then kept even where it is the author's view.
+- **The first frame** already names the right mode: a card with a toolbar takes its first width before
+  it draws, or as a hidden one is shown (`_drawsAtFirstWidth`), and the settled width after it. The
+  first earns no hysteresis. A card with `narrow` loads until its width has settled, since that says
+  which layout it starts in (`ModesController.startOpen`).
+- **More or fewer days** are loaded once, a moment after the last press
+  (`PagesController.loadPageSoon`), and as a whole: an event over the end of the days held would
+  otherwise be drawn as it was.
+- **Lanes and the filter.** Grid's days are fitted to the lanes the filter leaves
+  (`LanesController.gridLanesFitted`), counted anew once its menu closes, and at once after a chip.
+- **Over an opened day** (`opened-day.ts`) the switcher and the modes read the view behind it
+  (`_layoutHost`), and the menu holds Lanes alone. The day's name comes first there: without room for
+  both on one line the button goes.
+- **The row's width** is shared by `utils/heading-fit.ts`: the date takes its short month first, then
+  the button drops "· Lanes" and then its name for the mode's pictogram, and the date's year goes last; below that
+  the controls stand under the date. Beside the pictogram the row's spacing closes up by `HEADING_TIGHT`.
+  The year's widest month decides every step but the last, so paging moves no control; each month keeps
+  its year as long as it fits itself. A resize looks out for the same widths the drawing uses
+  (`_headingFits`). Without the button the date gives way alone, by the same steps. Every form is drawn once out of sight and measured
+  (`_syncMonthFit`).
+- **The menu** is one of the toolbar's (`menu.ts`), a `menu` of `menuitemradio` rows, a group with
+  Auto, fewer and more, and `menuitemcheckbox` switches. A press keeps it open unless it holds modes
+  alone, and an item at its end is `aria-disabled` and keeps focus. A press is announced once with
+  the new range (`sayRange`), inside the open menu as well, since a modal one silences the page.
+
 ## 🏷️ Calendar Filter
 
 The filter (`legend`) changes what is drawn, never what is loaded.
@@ -195,19 +261,26 @@ controller's.
 - **Display only.** `_shownEvents` is `events` without the hidden calendars, a set replaced rather
   than mutated. Grouping, counts and the now-boundary timer read it; the cache, the page store, the
   request identity and the failure notice stay on `events`, so a press fetches nothing.
-- **Synced.** The set shares the switcher's `view-choice.ts` entry. Cards on one page follow
-  `LEGEND_CHANGED_EVENT`, other tabs the `storage` event (`hiddenCalendarsChange`). The switcher's
-  view is not synced, and is written as a patch of its own half so a stale tab cannot overwrite it.
+- **Synced.** Cards on one page follow `LEGEND_CHANGED_EVENT`, other tabs the `storage` event
+  (`handleStorageChanged`). The switcher's view is not synced, and each choice is stored by its own
+  name, so a press on the filter never writes a layout.
 - **Only what it lists can hide.** A stored set and an announced one pass through
   `legendCalendarIds`, which leaves out a calendar with `show_in_legend: false`, and a press comes
   only from a chip or row it drew, or from the menu's Show all and Hide all, which act on that same
   list (`setAllCalendars`). A calendar with no chip therefore can never be hidden, whatever a
   device remembers, and a legend left with no calendar is no legend (`wantsLegend`).
+- **Drawn from two things to hide.** `filterLegend` counts the calendars and lists this viewer's
+  filter holds (`Legend.legendItems`), not profiles, and gives none for a single one, unless it is
+  hidden or starts so. The device's choice is therefore read on a card of one calendar as well
+  (`wantsLegend`), and `offersFilter` is the same count by configuration, for Reset. The menu that
+  shows the last hidden one keeps its button until it closes, and `handFocusFromChips` then hands
+  focus on. Fewer than two chips are always `folded`, and one profile's menu lists its members
+  directly (`directRows` in `legend.ts`), which `hiddenNames` names alike.
 - **Nothing stored is the configured start.** A device that has chosen nothing hides the
-  calendars `startHiddenCalendarIds` names (`hidden_by_default`), so the stored entry tells no
-  `hidden` (the start) from an empty one (every calendar shown). `_hideCalendars` forgets the
-  entry whenever the set is the start, so a card that starts nothing hidden never stores an empty
-  list, and reset and every reader pass the start in (`_startHiddenCalendars`).
+  calendars `startHiddenCalendarIds` names (`hidden_by_default`). Only what differs from the start is
+  stored, one choice for each key, `hidden` or `shown` (`rememberFilter`), so a profile added later
+  starts as its author wrote it, and one whose start is edited loses its own choice alone. Every
+  reader passes the start in (`_startHidden`).
 - **Chips fit, scroll or fold by measurement.** `syncLegendFit` reads the chips after a render
   and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
   while the first three and their gaps fit the strip scroll in it (`_legendStrip`,
@@ -231,9 +304,10 @@ controller's.
   toolbar, the row's label signature and `legendMenuMayStayOpen` all ask it, never `folded`.
 - **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
   `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `hiddenCalendars`, which it never
-  changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
+  changes; it is a choice of its own, `only`, written with the chips' in one go, travels in
   `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists on every
-  card with two or more profiles that is not lists alone (`wantsOnly`, backlog item 782), and `onlyActive`
+  card with two or more profiles (`wantsOnly`, backlog item 782), its buttons only where the menu
+  lists two or offers Not assigned, and `onlyActive`
   drops a choice the card no longer offers. While it is on, `activeHiddenCalendars` is
   `_onlyHidden`: every unit, list and profile but the chip's members (`_chipMembers`: its key and
   the lists under its profile), listed or not, so a calendar left out of the filter hides too.
@@ -270,8 +344,8 @@ controller's.
 
 ## 📋 Menus
 
-The filter's menu, the start group's overflow menu and the collapsed switcher's menu of views are
-modal `<dialog>` elements run by one controller, `rendering/menu.ts`, each its own `MenuKind`. `showModal()` puts them in the top layer, past `ha-card`'s
+The filter's menu, the start group's overflow menu, the mode menu and the collapsed switcher's menu
+of layouts are modal `<dialog>` elements run by one controller, `rendering/menu.ts`, each its own `MenuKind`. `showModal()` puts them in the top layer, past `ha-card`'s
 `overflow: hidden`.
 
 - **Opening.** A menu grows out of its button's edge, under the button's middle, from

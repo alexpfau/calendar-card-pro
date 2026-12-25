@@ -44,6 +44,7 @@ export const FULL_SIZE_TOOLBAR_KEYS: ReadonlyArray<string> = [
   'legend',
   'add_event',
   'view_switcher',
+  'mode_button',
   'view_switcher_layouts',
   'reset',
   'refresh',
@@ -263,6 +264,8 @@ export function fullSizeSource(
   // How large the overlay is drawn is its own, never the card's (`overlaySize`).
   if (path.length === 1 && path[0] === 'size') return 'default';
   const held = atPath(raw, path);
+  // The mode button comes with the full-size card's own switcher, unless the card sets it.
+  if (path.join('.') === 'toolbar.mode_button' && typeof held !== 'boolean') return 'default';
   if (held === undefined || path[0] === FULL_SIZE_KEY) {
     return atPath(cardOnly(raw), path) === undefined ? 'card' : 'default';
   }

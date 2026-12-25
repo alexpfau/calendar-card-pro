@@ -1,14 +1,5 @@
 {
-  "chips": [
-    {
-      "id": "profile:anna",
-      "name": "Anna",
-      "color": "var(--primary-color, #03a9f4)",
-      "face": true,
-      "sources": null,
-      "state": "true"
-    }
-  ],
+  "chips": [],
   "menu": [],
   "filter": [
     "profile:anna"

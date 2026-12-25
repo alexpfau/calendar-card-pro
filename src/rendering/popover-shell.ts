@@ -31,8 +31,10 @@ import {
   applyPointerFeedback,
   noteSources,
 } from './pointer-feedback';
+import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
+import { deepActiveElement } from '../utils/focus';
 import * as Logger from '../utils/logger';
 
 //-----------------------------------------------------------------------------
@@ -115,7 +117,6 @@ const UNMEASURED_HEIGHT = 420;
  */
 export const GHOST_MS = 700;
 
-const DOUBLE_PRESS_MS = 500;
 const DOUBLE_PRESS_MOUSE_RADIUS = 4;
 const DOUBLE_PRESS_TOUCH_RADIUS = 12;
 const PRESS_EVENTS = [
@@ -1220,17 +1221,6 @@ function lineTakes(field: HTMLInputElement | HTMLTextAreaElement, key: string): 
   return !(field.selectionStart === end && field.selectionEnd === end);
 }
 
-/**
- * The element focus is on, through every shadow root, or null for none.
- *
- * @returns The element
- */
-export function deepActiveElement(): Element | null {
-  let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
-}
-
 //-----------------------------------------------------------------------------
 // ELEMENT
 //-----------------------------------------------------------------------------
@@ -2188,7 +2178,7 @@ export abstract class PopoverShell extends LitElement {
     const view = this.ownerDocument.defaultView;
     if (!view) return;
     const { clientX, clientY } = origin;
-    const until = Date.now() + DOUBLE_PRESS_MS;
+    const until = Date.now() + TIMING.DOUBLE_PRESS;
     const root = this.getRootNode();
     const form = root instanceof ShadowRoot && root.host instanceof PopoverShell ? root.host : this;
     const onFormAction = (ev: MouseEvent): boolean => {
@@ -2249,9 +2239,9 @@ export abstract class PopoverShell extends LitElement {
         }
         if (pressBlocked) {
           // WebKit can deliver a touch tap's click as a mouse event with a different pointer ID.
-          clickUntil = now + DOUBLE_PRESS_MS;
+          clickUntil = now + TIMING.DOUBLE_PRESS;
           clearTimeout(timer);
-          timer = setTimeout(expire, DOUBLE_PRESS_MS);
+          timer = setTimeout(expire, TIMING.DOUBLE_PRESS);
         }
       }
       // WebKit can send a touch tap's click to a button beside where the finger landed, so a click
@@ -2267,7 +2257,7 @@ export abstract class PopoverShell extends LitElement {
     for (const type of PRESS_EVENTS)
       view.addEventListener(type, stop, { capture: true, passive: false });
     view.addEventListener('blur', clear);
-    timer = setTimeout(expire, DOUBLE_PRESS_MS);
+    timer = setTimeout(expire, TIMING.DOUBLE_PRESS);
   }
 
   /**

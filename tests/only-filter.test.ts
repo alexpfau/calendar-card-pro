@@ -10,7 +10,13 @@
 import { render } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
-import { choiceKey } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  choiceKey,
+  readOnly,
+  storedChoices,
+  writeOnly,
+} from './helpers/device-choice';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -30,13 +36,7 @@ import * as Constants from '../src/config/constants';
 import type { DayPanelParams } from '../src/rendering/day-panel';
 import { LEGEND_CHANGED_EVENT, type LegendChange } from '../src/rendering/legend';
 import { rowShown } from '../src/todos/session';
-import {
-  ONLY_UNASSIGNED,
-  VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
-  readStoredFilter,
-  writeOnlyChoice,
-} from '../src/utils/view-choice';
+import { ONLY_UNASSIGNED, configFingerprint } from '../src/utils/view-choice';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -112,7 +112,7 @@ async function titles(card: Card) {
   await press(card, '[data-view="todos"]');
   await press(card, '.todo-rail [data-at="all"]');
   const seen = drawn(card);
-  await press(card, '[data-view="list"]');
+  await press(card, '[data-view="agenda"]');
   return seen;
 }
 
@@ -373,16 +373,13 @@ describe('Only', () => {
     const toolbar = { show: true, legend: 'chips', reset: true };
     const { card } = await cafe({ toolbar }, at);
     await onlyFromMenu(card, 'Maya');
-    const stored = JSON.parse(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)!);
-    expect(Object.values(stored.choices)).toEqual([
-      expect.objectContaining({ only: 'profile:maya' }),
-    ]);
+    expect(storedChoices()).toEqual([expect.objectContaining({ only: 'profile:maya' })]);
     card.remove();
     const again = await cafe({ toolbar }, at);
     expect(await titles(again.card)).toEqual(['Descale the machine', 'Prepare the party']);
     await press(again.card, '.reset-button');
     expect(await titles(again.card)).toHaveLength(JOBS.length + BENS.length);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(storedChoices().some((choices) => 'only' in choices)).toBe(false);
   });
 
   it('starts over under a changed configuration, as the chips do', async () => {
@@ -419,7 +416,7 @@ describe('Only', () => {
           : profile,
       ),
     };
-    writeOnlyChoice(choiceKey({ type: 'custom:calendar-card-pro', ...config }), 'profile:cafe');
+    writeOnly(choiceKey({ type: 'custom:calendar-card-pro', ...config }), 'profile:cafe');
     const card = await mount(config, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([card]);
@@ -490,7 +487,8 @@ describe('Only', () => {
     expect(Object.keys(chips(two))).toHaveLength(2);
     expect($(two, '.legend-button')).toBeNull();
     // Leo holds nothing, so Only has nobody to leave out.
-    const empty = await card([anna, { id: 'leo', name: 'Leo' }], 'menu');
+    const both = { ...anna, calendars: [ANNA, 'calendar.ben'] };
+    const empty = await card([both, { id: 'leo', name: 'Leo' }], 'menu');
     expect($(empty, '.legend-button')).not.toBeNull();
     expect($(empty, '.legend-menu-only')).toBeNull();
     expect($(await card([anna, ben], 'menu'), '.legend-menu-only')).not.toBeNull();
@@ -535,6 +533,7 @@ describe('Only', () => {
         config_version: 7,
         profiles: [
           { id: 'anna', name: 'Anna', calendars: [ANNA] },
+          { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
           { id: 'trips', name: 'Trips', show_in_legend: false, calendars: ['calendar.leo'] },
         ],
         entities: undefined,
@@ -548,10 +547,10 @@ describe('Only', () => {
     expect(hidden()).toEqual([]);
     expect(button().classList).not.toContain('filtered');
     await onlyFromMenu(card, 'Anna');
-    expect(hidden()).toEqual(['profile:trips']);
+    expect(hidden()).toEqual(['profile:ben', 'profile:trips']);
     expect(button().classList).toContain('filtered');
     expect(button().getAttribute('aria-label')).toMatch(/\. Only Anna$/);
-    // Every row of the menu is shown, and Show all still has a profile to bring back.
+    // Show all has a profile to bring back that the menu does not list.
     const showAll = $(card, '[data-action="show-all"]')!;
     expect(showAll.hasAttribute('aria-disabled')).toBe(false);
     showAll.click();
@@ -560,7 +559,7 @@ describe('Only', () => {
     expect(button().classList).not.toContain('filtered');
   });
 
-  it('is not offered on a card of plain lists, which draws no filter, a stored choice ignored', async () => {
+  it('is offered on a card of two plain lists, and a choice left on the device counts', async () => {
     // Each profile one list and no one else: what an older card of lists upgrades to.
     const at = home();
     const plain = { entities: [], todo_lists: [CHORES, ERRANDS], toolbar: { show: true } };
@@ -570,20 +569,23 @@ describe('Only', () => {
     await settle([first]);
     const all = rows(first);
     expect(all).toBeGreaterThan(0);
-    expect($(first, '.legend-button, .legend-chip')).toBeNull();
-    const fingerprint = (first as unknown as { _configFingerprint: string })._configFingerprint;
+    expect($(first, '.legend-button')).not.toBeNull();
+    expect($(first, '.legend-chip')).toBeNull();
     first.remove();
 
-    // A choice left on the device, as another card once wrote it, chooses nothing here.
-    expect(writeOnlyChoice(fingerprint, 'profile:chores')).toBe(true);
+    const profiles = (first as unknown as { config: { _profiles: { profiles: { id: string }[] } } })
+      .config._profiles.profiles;
+    const only = `profile:${profiles[0].id}`;
+    expect(writeOnly(choiceKey({ type: 'custom:calendar-card-pro', ...plain }), only)).toBe(true);
     const again = await mount(plain, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([again]);
     expect(
       (again as unknown as { _calendarFilter: { onlyActive: string | null } })._calendarFilter
         .onlyActive,
-    ).toBeNull();
-    expect(rows(again)).toBe(all);
+    ).toBe(only);
+    expect(rows(again)).toBeLessThan(all);
+    expect(rows(again)).toBeGreaterThan(0);
   });
 
   it('is not offered on a card with lists and one profile, Only being that profile', async () => {
@@ -655,7 +657,7 @@ describe('one Only table on every surface (DESIGN A4)', () => {
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-rail [data-at="all"]');
     const view = drawn(card).sort();
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     return { days, sidebar, view };
   }
 
@@ -777,11 +779,11 @@ describe('the rule for a row', () => {
 describe('Only’s device memory', () => {
   it('keeps Only beside the view and the hidden calendars, and forgets it alone', () => {
     const fingerprint = configFingerprint({ a: 1 });
-    expect(writeOnlyChoice(fingerprint, ONLY_UNASSIGNED)).toBe(true);
-    expect(readStoredFilter(fingerprint)?.only).toBe(ONLY_UNASSIGNED);
-    expect(writeOnlyChoice(fingerprint, undefined)).toBe(true);
-    expect(readStoredFilter(fingerprint)?.only).toBeUndefined();
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(writeOnly(fingerprint, ONLY_UNASSIGNED)).toBe(true);
+    expect(readOnly(fingerprint)).toBe(ONLY_UNASSIGNED);
+    expect(writeOnly(fingerprint, undefined)).toBe(true);
+    expect(readOnly(fingerprint)).toBeUndefined();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 });
 

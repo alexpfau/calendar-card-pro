@@ -65,8 +65,11 @@ describe('buildQuickSetupConfig', () => {
     // A card from the picker as it writes it now, and as the v7.2 betas wrote it, the color on
     // the calendar (backlog item 895).
     const now = pickerStarter(['calendar.ben', 'calendar.family']);
+    // The betas knew no columns.
+    const before = { ...now };
+    delete before.agenda;
     const beta = {
-      ...now,
+      ...before,
       profiles: [
         { calendars: [{ entity: 'calendar.ben', color: '#1e88e5' }] },
         { calendars: [{ entity: 'calendar.family', color: '#f4511e' }] },
@@ -321,7 +324,12 @@ describe('buildQuickSetupConfig', () => {
       // A story's event tap that opens details is the default, which the card leaves unwritten.
       const opensByDefault = (key: string, value: unknown) =>
         key === 'event_tap_action' && (value as { action?: unknown }).action === 'details';
-      const written = Object.entries(shell).filter(([key, value]) => !opensByDefault(key, value));
+      // A card that opens in its list, without lanes, starts with its days in columns.
+      const list = shell.view === undefined &&
+        shell.lanes !== true && { list: { columns: 'auto', ...(shell.list as object) } };
+      const written = Object.entries({ ...shell, ...list }).filter(
+        ([key, value]) => !opensByDefault(key, value),
+      );
 
       for (const [key, value] of written) {
         if (key === 'weather_entity') continue;
@@ -532,10 +540,16 @@ describe('what a story does with a card written by hand', () => {
     view: 'time_grid',
     agenda: { event_gap: '9px', modes: ['summary'], summary: { lines: 2 }, list: { tomorrow: 1 } },
     time_grid: { mode: 'day', lanes_switch: false, hour_height: '66px', day: { slot_minutes: 30 } },
-    month: { scroll: 'on', weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
+    month: {
+      mode: 'weeks',
+      scroll: 'on',
+      weeks: { event_gap: '1px', scroll: 'off' },
+      day_list: { event_gap: '2px', scroll: 'on', narrow_scroll: 'off' },
+    },
     year: { max_rows: 4 },
     overlay: {
       external_tool: { on: true },
+      month: { day_list: { scroll: 'auto', event_gap: '3px' } },
       event_font_size: '20px',
       year: { max_rows: 3 },
       agenda: { summary: { lines: 5 } },
@@ -552,23 +566,53 @@ describe('what a story does with a card written by hand', () => {
     expect(Profiles.toNested(built)).toMatchObject({
       agenda: { summary: { lines: 2 }, list: { tomorrow: 1 } },
       time_grid: { lanes_switch: false },
-      month: { scroll: 'on', weeks: { event_gap: '1px' }, day_list: { event_gap: '2px' } },
       year: { max_rows: 4 },
       overlay: {
+        month: { day_list: { scroll: 'auto', event_gap: '3px' } },
         external_tool: { on: true },
         year: { max_rows: 3 },
         agenda: { summary: { lines: 5 } },
       },
     });
+    // What Month's modes have for themselves stays; the line they share is its page's to set.
+    expect(Profiles.toNested(built).month).toEqual({
+      weeks: card.month.weeks,
+      day_list: card.month.day_list,
+    });
     expect(listed).toEqual(
       expect.arrayContaining([
         'view',
+        'month.mode',
         'agenda.event_gap',
         'time_grid.mode',
         'time_grid.hour_height',
+        'month.scroll',
         'overlay.event_font_size',
       ]),
     );
+  });
+
+  it('keeps a forecast each mode of Month has for itself, whole, on the card and full size', () => {
+    const forecast = { position: 'event', event: { show_temp: false }, later: { on: true } };
+    const month = {
+      mode: 'full_month',
+      weeks: { weather: forecast, scroll: 'auto', later: { on: true } },
+      day_list: { weather: forecast, event_gap: '7px', scroll: 'off', narrow_scroll: 'on' },
+    };
+    const opening = opened({
+      config_version: 8,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      weather: { entity: 'weather.home' },
+      view: 'month',
+      month,
+      overlay: { view: 'month', month },
+    });
+    const built = Profiles.toNested(
+      buildQuickSetupConfig(opening, initialAnswers(opening, 'simple_agenda', {})),
+    );
+    for (const surface of [built, built.overlay as Record<string, unknown>]) {
+      expect(surface.month).toMatchObject({ weeks: month.weeks, day_list: month.day_list });
+    }
   });
 
   it.each(STORIES.map((story) => story.id))('says of %s every line that goes', (id) => {

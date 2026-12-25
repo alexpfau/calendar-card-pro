@@ -37,18 +37,26 @@ import {
   openPageOf,
   openPanels,
   pagesOf,
+  pressReset,
+  resetButton,
+  resultRows,
+  searchFor,
   valueOf,
 } from './helpers/editor-host';
+import { announce, consumer, provider } from './helpers/ha-context';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import {
   HA_ACTION_LABEL_PREFIX,
+  LOCALIZER_CONTEXT,
+  LocalizerRelay,
   withCardActionLabels,
 } from '../src/rendering/editor/hass-localize';
 import { walkSchema } from '../src/rendering/editor/panels';
 import {
   ACTION_OPTIONS,
   CARD_ACTIONS,
+  DAY_ACTIONS,
   DAY_ACTION_OPTIONS,
   EVENT_ACTIONS,
   EVENT_ACTION_OPTIONS,
@@ -99,6 +107,8 @@ const EXPECTED_EVENT_ACTIONS = [
  * on a day, so they are not offered.
  */
 const EXPECTED_DAY_ACTIONS = [
+  'open-day',
+  'day-panel',
   'add-event',
   'more-info',
   'navigate',
@@ -189,10 +199,13 @@ describe('card action options', () => {
   it('defines an English label for every card action', () => {
     // Reconciled against CARD_ACTIONS rather than listed again, so a second card action
     // added later is covered without anyone remembering this file.
-    for (const action of [...CARD_ACTIONS, ...EVENT_ACTIONS]) {
+    for (const action of [...CARD_ACTIONS, ...EVENT_ACTIONS, ...DAY_ACTIONS]) {
       expect(EDITOR_STRINGS[cardActionLabelKey(action)]).toBeTruthy();
     }
     expect([...EVENT_ACTIONS]).toEqual(['details']);
+    expect([...DAY_ACTIONS]).toEqual(['open-day', 'day-panel']);
+    expect(EDITOR_STRINGS[cardActionLabelKey('open-day')]).toBe('Open Day');
+    expect(EDITOR_STRINGS[cardActionLabelKey('day-panel')]).toBe('Open Day Panel');
     expect(EDITOR_STRINGS[cardActionLabelKey('details')]).toBe('Show Event Details');
     expect(EDITOR_STRINGS[cardActionLabelKey('expand')]).toBe('Toggle Compact/Expanded View');
     expect(EDITOR_STRINGS[cardActionLabelKey('refresh')]).toBe('Refresh Events');
@@ -309,6 +322,186 @@ describe('editor wiring', () => {
     }
 
     expect(asked).not.toContain(`${HA_ACTION_LABEL_PREFIX}expand`);
+  });
+});
+
+type Localize = (key: string) => string;
+
+/** The name a component was last handed for an action. */
+const labelOf = (asking: { got: unknown[] }, action: string) =>
+  (asking.got[asking.got.length - 1] as { localize: Localize }).localize(
+    `${HA_ACTION_LABEL_PREFIX}${action}`,
+  );
+
+/**
+ * The same names where Home Assistant's action editor takes its localizer from a Lit context, as
+ * it does from 2027.1, rather than off the `hass` a form is handed.
+ */
+describe('the localizer Home Assistant’s components ask for themselves', () => {
+  const i18n = (word = 'HA') => ({
+    language: 'en',
+    localize: (key: string) => `${word}:${key}`,
+  });
+
+  async function mounted(config: Partial<Types.Config> = {}) {
+    document.body.innerHTML = '';
+    const home = document.body.appendChild(document.createElement('div'));
+    const element = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+      ...config,
+    });
+    home.append(element);
+    await openPageOf(element, 'actions:tap_action');
+    const form = formOf(element, 'actions:tap_action') as unknown as Element;
+    return { home, element, form };
+  }
+
+  it('names the card’s actions, and leaves the rest of the answer as it came', async () => {
+    const { home, form } = await mounted();
+    const value = i18n();
+    provider(home, LOCALIZER_CONTEXT, value);
+
+    for (const subscribe of [true, false]) {
+      const asking = consumer(form, LOCALIZER_CONTEXT, subscribe);
+      expect(labelOf(asking, 'overlay')).toBe('Open Full Size');
+      expect(labelOf(asking, 'details')).toBe('Show Event Details');
+      expect(labelOf(asking, 'navigate')).toBe(`HA:${HA_ACTION_LABEL_PREFIX}navigate`);
+      expect(asking.got).toEqual([{ ...value, localize: expect.any(Function) }]);
+    }
+  });
+
+  it('stays subscribed: a new localizer is named too, and a component that leaves is let go', async () => {
+    const { home, form } = await mounted();
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    home18n.set(i18n('HA2'));
+    expect(asking.got).toHaveLength(2);
+    expect(labelOf(asking, 'overlay')).toBe('Open Full Size');
+    expect(labelOf(asking, 'navigate')).toBe(`HA2:${HA_ACTION_LABEL_PREFIX}navigate`);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // Home Assistant asks again with the callback it holds when an element between gains a
+    // provider, and the component asks again when it is put back: still one subscription.
+    const [held] = home18n.subscriptions.keys();
+    for (const callback of [held, undefined]) {
+      asking.ask(callback);
+      expect([...home18n.subscriptions.keys()]).toEqual([held]);
+    }
+
+    asking.leave();
+    expect(home18n.subscriptions.size).toBe(0);
+  });
+
+  it('follows the editor into another language', async () => {
+    const { home, element, form } = await mounted();
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    expect(labelOf(asking, 'back')).toBe('Go Back');
+
+    element.setConfig({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+      language: 'de',
+    } as unknown as Types.Config);
+    await element.updateComplete;
+    expect(labelOf(asking, 'back')).toBe('Zurück');
+    expect(asking.got).toHaveLength(2);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // An editor that draws again in the same language hands on nothing new.
+    element.requestUpdate();
+    await element.updateComplete;
+    expect(asking.got).toHaveLength(2);
+  });
+
+  it('hands on an answer it does not know, and any other context, exactly as they came', async () => {
+    const { home, form } = await mounted();
+    const unknown = { translate: () => '' };
+    const home18n = provider(home, LOCALIZER_CONTEXT, unknown);
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    for (const value of [undefined, null, 'en', { localize: 'en' }]) home18n.set(value);
+    expect(asking.got[0]).toBe(unknown);
+    expect(asking.got.slice(1)).toEqual([undefined, null, 'en', { localize: 'en' }]);
+
+    const other = i18n();
+    provider(home, 'something-else', other);
+    expect(consumer(form, 'something-else').got[0]).toBe(other);
+  });
+
+  it('wraps an answer once below two editors, so a replayed request is not taken for a new one', () => {
+    document.body.innerHTML = '<div><section><p><b></b></p></section></div>';
+    const [home, outer, inner, form] = [
+      ...document.body.querySelectorAll<HTMLElement>('div, section, p, b'),
+    ];
+    const outerRelay = new LocalizerRelay(() => 'de');
+    const innerRelay = new LocalizerRelay(() => 'en');
+    outer.addEventListener('context-request', (event) => outerRelay.relay(event));
+    inner.addEventListener('context-request', (event) => innerRelay.relay(event));
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form, LOCALIZER_CONTEXT);
+    // The nearest editor names them.
+    expect(labelOf(asking, 'back')).toBe('Go Back');
+    const [held] = home18n.subscriptions.keys();
+
+    announce(inner, LOCALIZER_CONTEXT);
+    expect([...home18n.subscriptions.keys()]).toEqual([held]);
+    home18n.set(i18n('HA2'));
+    expect(labelOf(asking, 'back')).toBe('Go Back');
+    expect(labelOf(asking, 'navigate')).toBe(`HA2:${HA_ACTION_LABEL_PREFIX}navigate`);
+    asking.leave();
+    expect(home18n.subscriptions.size).toBe(0);
+  });
+
+  it('hands nothing on to a component that left while the language was handed on', () => {
+    document.body.innerHTML = '<div><section><p></p><b></b></section></div>';
+    const [home, editor, first, second] = [
+      ...document.body.querySelectorAll<HTMLElement>('div, section, p, b'),
+    ];
+    let language = 'en';
+    const relay = new LocalizerRelay(() => language);
+    editor.addEventListener('context-request', (event) => relay.relay(event));
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    let leaving: (() => void) | undefined;
+    const staying = consumer(first, LOCALIZER_CONTEXT, true, () => leaving?.());
+    const gone = consumer(second, LOCALIZER_CONTEXT);
+
+    leaving = () => gone.leave();
+    language = 'de';
+    relay.refresh();
+    expect(labelOf(staying, 'back')).toBe('Zurück');
+    expect(gone.got).toHaveLength(1);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // Nor is it held on to: the next language finds the one that stayed.
+    leaving = undefined;
+    language = 'en';
+    relay.refresh();
+    expect(staying.got).toHaveLength(3);
+    expect(gone.got).toHaveLength(1);
+  });
+
+  it('lets a request through whose callback cannot be replaced', async () => {
+    const { home, form } = await mounted();
+    const value = i18n();
+    provider(home, LOCALIZER_CONTEXT, value);
+    const errors: unknown[] = [];
+    const heard = (event: Event) => errors.push(event);
+    window.addEventListener('error', heard);
+
+    const got: unknown[] = [];
+    const request = new Event('context-request', { bubbles: true, composed: true });
+    Object.defineProperties(request, {
+      context: { value: LOCALIZER_CONTEXT },
+      callback: { value: (answer: unknown) => got.push(answer) },
+    });
+    form.dispatchEvent(request);
+    window.removeEventListener('error', heard);
+
+    expect(got).toEqual([value]);
+    expect(errors).toEqual([]);
   });
 });
 
@@ -491,6 +684,7 @@ describe('the event tap action in the editor', () => {
           'show',
           'navigation',
           'view_switcher',
+          'mode_button',
           'reset',
           'refresh',
           'search',
@@ -504,6 +698,7 @@ describe('the event tap action in the editor', () => {
       show: true,
       navigation: true,
       view_switcher: true,
+      mode_button: 'auto',
       reset: false,
       add_event: true,
       refresh: true,
@@ -658,7 +853,14 @@ describe('the day tap action in the editor', () => {
 
   const last = (reported: ReadonlyArray<Record<string, unknown>>) => reported[reported.length - 1];
 
-  it('stores Add Event, Home Assistant’s actions and Nothing whole', async () => {
+  const offeredActions = (element: Awaited<ReturnType<typeof mountEditor>>) => {
+    const node = formOf(element, 'actions:day_tap_action')!.schema.find(
+      ({ name }) => name === 'day_tap_action',
+    ) as unknown as { selector: { ui_action: { actions: ReadonlyArray<string> } } };
+    return node.selector.ui_action.actions;
+  };
+
+  it('stores Add Event, Home Assistant’s actions and Nothing whole, and Open Day as no key', async () => {
     const script = {
       action: 'perform-action',
       perform_action: 'script.add_shift',
@@ -679,6 +881,90 @@ describe('the day tap action in the editor', () => {
 
     await changeField(element, 'actions:day_tap_action', { action: 'none' });
     expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: { action: 'none' } });
+  });
+
+  it('leaves a day to the card’s own tap until one is chosen, and stores Open Day chosen there', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({ tap_action });
+    // Nothing is written for a day, which the card's tap runs on: the field says so, and offers it.
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'card-tap' });
+    expect(offeredActions(element)[0]).toBe('card-tap');
+    await changeField(element, 'card:title', 'Family');
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action, title: 'Family' });
+
+    // Only written does it go before the card's tap, so the default is kept as a line here.
+    const opens = { action: 'open-day' };
+    await changeField(element, 'actions:day_tap_action', opens);
+    expect(last(reported)).toMatchObject({ tap_action, day_tap_action: opens });
+    await changeField(element, 'card:title', 'Home');
+    expect(last(reported)).toMatchObject({ tap_action, day_tap_action: opens, title: 'Home' });
+  });
+
+  it('tells Nothing chosen from a day left to the card’s tap', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({ tap_action });
+    const nothing = { action: 'none' };
+    await changeField(element, 'actions:day_tap_action', nothing);
+    expect(last(reported)).toMatchObject({ day_tap_action: nothing });
+    await changeField(element, 'actions:day_tap_action', { action: 'card-tap' });
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action });
+    await changeField(element, 'actions:day_tap_action', nothing);
+    // Kept once the card has no tap of its own, where a day without the line opens.
+    await changeField(element, 'actions:tap_action', nothing);
+    expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: nothing });
+  });
+
+  it('says in Reset and in Stored Settings what a day does without its line', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({
+      tap_action,
+      day_tap_action: { action: 'open-day' },
+    });
+    await openPageOf(element, 'actions:day_tap_action');
+    const reset = (await resetButton(element, 'day_tap_action'))!;
+    expect(reset.textContent).toContain('Same as Card Tap Action, Else Open Day');
+    await pressReset(element, 'actions:day_tap_action');
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'card-tap' });
+  });
+
+  it('stores the same for the same presses, reopened in between or not', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({});
+    await changeField(element, 'actions:day_tap_action', { action: 'day-panel' });
+    await changeField(element, 'actions:day_tap_action', { action: 'open-day' });
+    expect(last(reported)).toEqual({ profiles: PROFILES });
+    await changeField(element, 'actions:tap_action', tap_action);
+    expect(last(reported)).toEqual({ profiles: PROFILES, tap_action });
+  });
+
+  it('is found by the names and the YAML values of its own actions', async () => {
+    const { element } = await mount({});
+    const found = async (editor: typeof element, words: string) => {
+      await searchFor(editor, words);
+      return resultRows(editor).some(({ id }) => id === 'actions:day_tap_action');
+    };
+    for (const words of ['open day panel', 'day-panel']) {
+      expect(await found(element, words), words).toBe(true);
+    }
+    expect(await found(element, 'else open day')).toBe(false);
+    const own = await mount({ tap_action: { action: 'navigate', navigation_path: '/there' } });
+    expect(await found(own.element, 'else open day')).toBe(true);
+  });
+
+  it('leaves an action of the same name alone in the YAML', async () => {
+    const written = { action: 'card-tap', data: { id: 'kept' } };
+    const { element, reported } = await mount({ hold_action: written, day_tap_action: written });
+    await changeField(element, 'card:title', 'Family');
+    expect(last(reported)).toMatchObject({ hold_action: written, day_tap_action: written });
+  });
+
+  it('writes nothing for a day once the card’s own tap is gone', async () => {
+    const tap_action = { action: 'navigate', navigation_path: '/there' };
+    const { element, reported } = await mount({ tap_action });
+    await changeField(element, 'actions:tap_action', { action: 'none' });
+    expect(last(reported)).toEqual({ profiles: PROFILES });
+    expect(valueOf(element, 'actions:day_tap_action')).toEqual({ action: 'open-day' });
   });
 
   it('shows a stored action of Home Assistant’s as stored', async () => {

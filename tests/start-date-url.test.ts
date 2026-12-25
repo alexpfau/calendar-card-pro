@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { LIST_ALONE } from './helpers/pick-view';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import * as Logger from '../src/utils/logger';
@@ -506,14 +507,18 @@ describe('a card that starts on the day the page URL names', () => {
   it('starts Month on the week holding the URL day under month → start: week', async () => {
     await mount('/family/month?date=2026-08-13', {
       view: 'month',
-      month: { start: 'week' },
+      month: { start: 'week', modes: ['weeks'] },
     } as Partial<Types.Config>);
     // Thursday August 13 is in the week from Monday August 10.
     expect(lastStart()).toBe('2026-08-10');
   });
 
   it("runs a layout's own day count from the URL day", async () => {
-    await mount('/family/day?date=2026-06-22', { days_to_show: 7, list: { days_to_show: 2 } });
+    await mount('/family/day?date=2026-06-22', {
+      days_to_show: 7,
+      list: { days_to_show: 2 },
+      ...LIST_ALONE,
+    });
     expect(fetched()).toEqual([['2026-06-22', '2026-06-24']]);
   });
 
@@ -523,6 +528,7 @@ describe('a card that starts on the day the page URL names', () => {
       list: { days_to_show: 2 },
       column: { days_to_show: 4 },
       toolbar: { ...BASE.toolbar, view_switcher: true, view_switcher_layouts: ['list', 'column'] },
+      agenda: { modes: ['list', 'day_cards'] },
     } as Partial<Types.Config>);
     expect(fetched()).toEqual([['2026-06-22', '2026-06-26']]);
   });

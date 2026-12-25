@@ -279,11 +279,12 @@
  * description and no listener is in any record. `reconfigured-from-a-list` takes the fingerprint
  * by hand.
  *
- * v8 keeps a device's choices in stores of its own, under the configuration in v8's shape
- * (`utils/choice-carry.ts`): the records name the new store, and an older card reads the old one
- * once more, for what it could carry over. A key Full Size never read, such as `overlay.todos`, no
- * longer makes it another card, so those variants record what the plain card does. No line of any
- * card's DOM moved.
+ * v8 keeps a device's choices in one entry of its own (`utils/card-memory.ts`), where v7 had two
+ * stores, and reads v7's while it has nothing on the card: the storage lines name them, and
+ * `choices-then-reset` and `todo-key-stored` show what is written, each choice beside the setting it
+ * was made against. A key Full Size never read, such as `overlay.todos`, no longer makes it another
+ * card, so those variants record what the plain card does. No line of any card's DOM moved.
+ * `reconfigured-from-a-list` takes its two blocks by hand.
  *
  * Month's modes (backlog item 775) change every record's card stylesheet fingerprint, and in the
  * narrow month alone its DOM: a 1st names its month, "Jun 1", and the weeks' template stands less
@@ -301,6 +302,36 @@
  * own default where it assumed `add-event`. The locale is read less, each card asking less often
  * what a day is called. The editor warms the new default's action beside the others.
  * `reconfigured-from-a-list` takes the same lines by hand.
+ *
+ * The switcher's v8 entries and the mode button (backlog item 763), on purpose, on every card with
+ * a toolbar. The switcher offers Agenda, Grid and Month, by v8's names in `data-view`, where it
+ * offered List, Columns, Grid and Month, so a menu row's observer goes too. Beside the date stand
+ * the mode button, its menu of the entry's modes (for Agenda, List and Day Cards) and the hidden
+ * copies its forms are measured on, and the heading measures the date's shorter forms. The
+ * remembered choices are read more often, from the one store there was, and the card's stylesheet
+ * fingerprint changes. A card without a toolbar takes the fingerprint alone, and none asks for
+ * another day of events. `reconfigured-from-a-list` is merged: its old record, with what the card
+ * that had lists changed in between the two trees.
+ *
+ * The marks of a date that opens its day then stood clear of the weather and of the header's top edge:
+ * the stylesheet's fingerprint alone moves.
+ *
+ * List's days in columns (backlog item 768) change the card's stylesheet fingerprint in every record
+ * and nothing else: a list without the option draws, reads and watches what it did.
+ * The closed outline of a list's first date (backlog item 772) changes only the card's stylesheet
+ * fingerprint, in `reconfigured-from-a-list` by hand.
+ *
+ * What a card's configuration gets wrong is reported once it has drawn, not in `setConfig`. Every
+ * card record takes one timer of 0 ms by `CalendarCardPro.updated` for each configuration, which
+ * renumbers the timers after it, `reconfigured-from-a-list` by hand. Nothing drawn moved.
+ *
+ * The editor then gained List's Columns Side by Side and Height in One Column, under a heading of
+ * their own on List's Size & Spacing, which every workspace's search finds. The hidden warm-up form
+ * meets List's group before the toolbar's, so its nodes come in another order.
+ *
+ * Grid's lanes that scroll under one day (backlog item 773) change the card's stylesheet
+ * fingerprint, in `reconfigured-from-a-list` by hand, and the line under Minimum Lane Width, which
+ * the search records hold. Nothing drawn moved.
  *
  * An opened full size hears the page change under it (backlog item 772), one listener more in
  * `overlay-open`, taken away as it leaves the page. No card without a day open adds one.
@@ -339,7 +370,6 @@ import { adoptTodoSeams } from '../src/rendering/todo-styles';
 import { LINGER } from '../src/todos/store';
 import * as EventUtils from '../src/utils/events';
 import { LIVE_SUPPORT_STORAGE_KEY } from '../src/utils/live-calendars';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -1628,6 +1658,8 @@ describe('a card without a to-do list, against the same build', () => {
       byUrl: [
         'src/calendar-card-pro.ts',
         'src/translations/language-file.ts',
+        // What a press opens, on every card (`dialogs.js`), and Year where it is opened (`year.js`).
+        'src/utils/kit-file.ts',
         'src/utils/todos-loader.ts',
         'src/utils/zone-loader.ts',
       ],
@@ -1748,7 +1780,7 @@ describe('a card without a to-do list, against the same build', () => {
       ({ hass }) => Object.keys(hass.states).filter((id) => id.startsWith('todo.')),
     ],
     ['a list asked for', 'a read of hass', ({ hass }) => 'todo.chores' in hass.states],
-    ['a read key', 'storage', () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY)],
+    ['a read key', 'storage', () => localStorage.getItem('calendar_card_pro_todo_choice')],
     ['a session’s key', 'storage', () => sessionStorage.setItem('calendar_card_pro_todo', '1')],
     [
       'a list under a neutral key',

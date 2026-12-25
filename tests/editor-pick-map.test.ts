@@ -344,15 +344,11 @@ describe('Pick From Preview part map', () => {
       '.grid-day-body ⊃ div.grid-day-plane',
       '.grid-day-body ⊃ div.grid-event-backdrop-rules',
       '.grid-event-overflow ⊃ button.grid-event-overflow-label',
-      // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
-      // Every chip is a profile's, which opens the profile (backlog item 821), its face, the
-      // profile's emoji or icon, included: the chip, never the labels' page.
       '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
       '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
       '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-glyph',
-      // The filter's menu: its two buttons and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
       '.legend-menu ⊃ button.legend-menu-only',
@@ -366,6 +362,22 @@ describe('Pick From Preview part map', () => {
       '.legend-menu-row[data-calendar^="profile:"] ⊃ svg.ccp-avatar-glyph',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
+      '.mode-button ⊃ span',
+      '.mode-button ⊃ svg.mode-button-caret',
+      '.mode-button ⊃ svg.view-switcher-icon',
+      '.mode-menu ⊃ button.mode-control.mode-auto',
+      '.mode-menu ⊃ div.mode-rule',
+      '.mode-menu ⊃ span.custom-menu-label',
+      '.mode-menu ⊃ span.layout-menu-page',
+      '.mode-menu ⊃ span.layout-menu-surface',
+      '.mode-menu ⊃ span.mode-count-name',
+      '.mode-menu ⊃ span.mode-count-value',
+      '.mode-menu ⊃ span.mode-line',
+      '.mode-menu ⊃ span.mode-switch-track',
+      '.mode-menu ⊃ span.toolbar-range-text',
+      '.mode-menu ⊃ svg.layout-menu-check',
+      '.mode-menu ⊃ svg.toolbar-button-icon',
+      '.mode-menu ⊃ svg.view-switcher-icon',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',
       '.month-container ⊃ div.month-probe',
       '.month-date ⊃ span.day',
@@ -390,10 +402,9 @@ describe('Pick From Preview part map', () => {
       '.time-countdown ⊃ span.time-countdown-words',
       '.time-left ⊃ span.time-countdown-words',
       '.today-indicator-container ⊃ ha-icon.today-indicator.dot',
+      '.view-switcher ⊃ span.toolbar-button-label',
       '.view-switcher ⊃ span.view-switcher-probe',
       '.view-switcher ⊃ span.view-switcher-probe.view-switcher-page',
-      '.view-switcher ⊃ svg.view-switcher-icon',
-      // The collapsed switcher: its button's pictogram and caret, and its menu's rows and frame.
       '.view-switcher-collapsed ⊃ span.layout-menu-label',
       '.view-switcher-collapsed ⊃ span.layout-menu-page',
       '.view-switcher-collapsed ⊃ span.layout-menu-surface',
@@ -429,7 +440,8 @@ describe('Pick From Preview part map', () => {
         ).toContain(target.field);
       }
     }
-    // The parts that name their setting: the switcher, Layouts in Switcher; a line between two
+    // The parts that name their setting: the switcher, Layouts in Switcher; the mode
+    // button and its menu, Mode Button; a line between two
     // lanes, its width; a lane's header, its empty part of a day and the lanes' band and rail,
     // Calendar Lanes; a title and a time,
     // each at the size it is drawn at, the Wide Month's days at theirs; Grid's own parts, each at
@@ -440,6 +452,7 @@ describe('Pick From Preview part map', () => {
       ),
     ).toEqual([
       '.view-switcher, .view-switcher-collapsed card:toolbar.view_switcher_layouts',
+      '.mode-button, .mode-menu card:toolbar.mode_button',
       '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
       '.lane-rule separators:lane_separator_width',
       '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',

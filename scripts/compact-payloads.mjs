@@ -569,6 +569,14 @@ export function validateDayjsUsage(code, id = 'source.ts') {
           ts.isIdentifier(node.arguments[0]) &&
           node.arguments[0].text === 'href'
         ) &&
+        // `dialogs.js` and `year.js`, the same way: they are handed what they use of the card, Day.js
+        // included.
+        !(
+          id.replace(/\\/g, '/').endsWith('/src/utils/kit-file.ts') &&
+          node.arguments.length === 1 &&
+          ts.isIdentifier(node.arguments[0]) &&
+          node.arguments[0].text === 'href'
+        ) &&
         // `zone.js`, by the URL `zoneModuleUrl` builds beside the card, handed to its loader as
         // `href` the same way; the time-zone engine imports nothing at all.
         !(

@@ -94,7 +94,9 @@ export const todoSeamStyles: CSSResult = css`
     transform: scaleX(-1);
   }
 
-  .todos-button.overdue::after {
+  /* On ◧, and where a narrow card has no ◧ on the To-do half of its folded switcher. */
+  .todos-button.overdue::after,
+  .view-switcher-segment.overdue::after {
     content: '';
     position: absolute;
     top: 5px;
@@ -105,6 +107,11 @@ export const todoSeamStyles: CSSResult = css`
     /* Its ink comes with todos.js, as the overdue class does, which only that file's counts set. */
     background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
     box-shadow: 0 0 0 2px var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  .view-switcher-segment.overdue::after {
+    top: 1px;
+    inset-inline-end: 3px;
   }
 
   /* A hairline before To-dos, inside its start padding, so it costs the switcher no width. */
@@ -265,6 +272,7 @@ export const todoSeamStyles: CSSResult = css`
   .todo-dock {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 16px;
     flex: 1 1 auto;
     min-height: 0;
@@ -297,9 +305,19 @@ export const todoSeamStyles: CSSResult = css`
 
   .todo-sidebar {
     position: relative;
-    min-height: 320px;
+    min-height: 0;
     border-radius: var(--ha-card-border-radius, 12px);
     background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  }
+
+  /* The least the sidebar takes on a card that grows. Not its min-height, which a card with a lower
+     height of its own could not take back: both columns would run past its foot, where nothing
+     scrolls to them. */
+  .todo-sidebar::before {
+    content: '';
+    display: block;
+    height: 320px;
+    max-height: 100%;
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
@@ -513,7 +531,8 @@ export const todoSeamStyles: CSSResult = css`
       outline-offset: -3px;
     }
 
-    .todos-button.overdue::after {
+    .todos-button.overdue::after,
+    .view-switcher-segment.overdue::after {
       forced-color-adjust: none;
       background: Mark;
       box-shadow: 0 0 0 1px CanvasText;

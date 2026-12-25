@@ -159,14 +159,20 @@ function familyOf(appearance: Appearance): FamilyId | undefined {
 const APPROVED_MAP: ReadonlyArray<
   readonly [page: string, heading: string, family: string, fields: ReadonlyArray<string>]
 > = [
+  // Month's modes, before anything else its page asks, each with what it has of its own.
   [
     'Which Events',
-    'Date Range',
+    'Modes',
     '',
-    // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP. Month's
-    // First Week follows it, with Weeks Shown, Month's count of days, as its value.
-    ['content:days_to_show E SLCG', 'layout:month.start E M', 'layout:month.weeks W M'],
+    [
+      'layout:month.start E M',
+      'layout:month.modes A M',
+      'layout:month.weeks A M',
+      'layout:month.scroll A M',
+    ],
   ],
+  // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
+  ['Which Events', 'Date Range', '', ['content:days_to_show E SLCG']],
   // Grid's hours bound which events it draws, as the dates do.
   [
     'Which Events',
@@ -238,6 +244,7 @@ const APPROVED_MAP: ReadonlyArray<
       'card:toolbar.todos T',
       'card:toolbar.add_event T',
       'card:toolbar.view_switcher T',
+      'card:toolbar.mode_button T',
       'card:toolbar.legend T',
       'card:toolbar.reset T',
       'card:toolbar.refresh T',
@@ -512,6 +519,13 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:additional_card_spacing A',
     ],
   ],
+  // How many columns a wide List's days run in, and the card's height while they stand in one.
+  [
+    'Size & Spacing',
+    'List in Columns',
+    '',
+    ['layout:list.columns A L', 'layout:list.narrow_card_height A L'],
+  ],
   // A List card's height while it is compact, which takes Card Height while its own are unset.
   [
     'Size & Spacing',
@@ -708,6 +722,7 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:overlay.toolbar.todos T',
       'actions:overlay.toolbar.add_event T',
       'actions:overlay.toolbar.view_switcher T',
+      'actions:overlay.toolbar.mode_button T',
       'actions:overlay.toolbar.legend T',
       'actions:overlay.toolbar.reset T',
       'actions:overlay.toolbar.refresh T',
@@ -854,9 +869,12 @@ describe('the page registry places every built field exactly once', () => {
     // Then Show Avatar on a calendar and on a list, and a list's Text Scale (backlog item 821).
     // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
     // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
-    // Then Full Size's Size (backlog item 891), and the List Switcher (904).
-    expect(BUILT.size).toBe(310);
-    expect(PLACED).toHaveLength(310);
+    // Then Full Size's Size (backlog item 891), and the List Switcher (904),
+    // then Mode Button, on both toolbars.
+    // Then the modes of Month viewers can pick (backlog item 775).
+    // Then List's columns with the height it takes in one (item 768).
+    expect(BUILT.size).toBe(316);
+    expect(PLACED).toHaveLength(316);
   });
 
   it('has no field built but unplaced', () => {
@@ -1073,7 +1091,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(26);
+    expect(modes).toHaveLength(25);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(
@@ -1314,6 +1332,7 @@ describe('the registry heads what the builders used to', () => {
       'card:toolbar.todos',
       'card:toolbar.add_event',
       'card:toolbar.view_switcher',
+      'card:toolbar.mode_button',
       'card:toolbar.legend',
       'card:toolbar.reset',
       'card:toolbar.refresh',
@@ -1349,13 +1368,18 @@ describe('the registry heads what the builders used to', () => {
     ]);
     const spacing = PAGES.find((page) => page.id === 'size_spacing')!.headings.map((h) => h.key);
     // Only headings Grid draws nothing under come between, so Hour Labels follows its height there:
-    // List's compact heights, Month's narrow ones and the event rows Grid does not space.
+    // List's columns and compact heights, Month's narrow ones and the event rows Grid does not space.
     expect(
       spacing.slice(
         spacing.indexOf('heading_card_size') + 1,
         spacing.indexOf('heading_hour_labels'),
       ),
-    ).toEqual(['heading_compact_card', 'heading_narrow_month', 'heading_event_rows']);
+    ).toEqual([
+      'heading_list_columns',
+      'heading_compact_card',
+      'heading_narrow_month',
+      'heading_event_rows',
+    ]);
     expect(under('day_header', 'weekend_colors')).toContain(
       'layout:time_grid.weekend_background_color',
     );

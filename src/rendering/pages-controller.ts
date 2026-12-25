@@ -13,6 +13,7 @@ import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
@@ -38,6 +39,8 @@ export interface PagesHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   cardDayKey(now: Date): string;
+  /** Resolves once the card has drawn what it was asked to. */
+  cardDrawn(): Promise<unknown>;
   effectiveConfig(): Types.Config;
   /** The configuration last worked out for the view on screen, with the days it asks for. */
   effectiveConfigCache(): { readonly configuredDays: number } | undefined;
@@ -52,6 +55,16 @@ export interface PagesHost {
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
+  /** Turns the page where List's days run in columns; false for any other view. */
+  turnColumns(direction: -1 | 1): boolean;
+  /** Brings List's columns back to the page's first. */
+  columnsToStart(): void;
+  /** Whether List's columns turn whole windows, whose limits count from their first day. */
+  columnsReadWindows(): boolean;
+  /** Puts the column of a day picked first in List's columns. */
+  columnsToDay(day: string): void;
+  /** The day List's columns were scrolled to, or null on their first. */
+  columnsDay(): Date | null;
   searchRing(): { readonly page: string | null } | null;
   setHomeStale(value: boolean): void;
   setSwipeArrival(
@@ -298,12 +311,20 @@ export class PagesController {
     const cached = this._loadConfigs.pages.get(page ?? '');
     if (cached) return cached;
 
-    const load = ViewConfig.loadConfig(
+    let load = ViewConfig.loadConfig(
       this.configForPage(page),
       this._host.cardFirstWeekday(),
       page === null,
       now,
     );
+    const through = this._through;
+    if (
+      through?.config === this._host.config() &&
+      through.page === page &&
+      through.days > load.days_to_show
+    ) {
+      load = { ...load, days_to_show: through.days };
+    }
     this._loadConfigs.pages.set(page ?? '', load);
     return load;
   }
@@ -316,6 +337,46 @@ export class PagesController {
    * @returns Whether it does
    */
   loadCovers(day: Date): boolean {
+    return Paging.rangeContains(this._loadWindow(), day);
+  }
+
+  /**
+   * Has the page asked for loaded further, in whole weeks, for a day after its load that its layout
+   * leaves out, as a working week does a Saturday. The page stays the one it is, so the layout is
+   * found as it was.
+   *
+   * @param day - The day
+   * @returns Whether it is being loaded; not for a day before the page
+   */
+  loadThrough(day: Date): boolean {
+    const past = FormatUtils.getCalendarDayDiff(this._loadWindow().start, day);
+    if (past < 0) return false;
+    this._through = {
+      config: this._host.config(),
+      page: this.pageRequested,
+      days: (Math.floor(past / 7) + 1) * 7,
+    };
+    this._loadConfigs?.pages.delete(this.pageRequested ?? '');
+    this.loadPage();
+    return true;
+  }
+
+  /** The page `loadThrough` last loaded further, and how many days it asked for. */
+  private _through: { config: Types.Config; page: string | null; days: number } | null = null;
+
+  /** Whether the events held are still those of another page than the one asked for, or of less. */
+  get pageLoads(): boolean {
+    if (this.pageRequested !== this.pageShown) return true;
+    const through = this._through;
+    return (
+      through?.config === this._host.config() &&
+      through.page === this.pageShown &&
+      (this.loadedWindowShown?.days ?? Infinity) < through.days
+    );
+  }
+
+  /** The days the page asked for is loaded with. */
+  private _loadWindow(): Paging.PageRange {
     const load = this.loadConfigForPage(this.pageRequested);
     let window = this._loadWindows.get(load);
     if (!window) {
@@ -327,7 +388,7 @@ export class PagesController {
       window = { start, days: FormatUtils.getCalendarDayDiff(start, end) };
       this._loadWindows.set(load, window);
     }
-    return Paging.rangeContains(window, day);
+    return window;
   }
 
   /** The days each load spans, by the configuration it is asked with, which names its own day. */
@@ -471,6 +532,30 @@ export class PagesController {
     };
   }
 
+  /** The dates a page covers, in the card's language, as the heading's tooltip has them. */
+  rangeShown(now: Date = new Date()): string {
+    return Paging.rangeLabel(
+      this.pageRange(this.pageRequested, now),
+      this._host.effectiveLanguage(),
+      now,
+    );
+  }
+
+  /**
+   * The day this page opens as one day: the date in view, or at home the one day home would show,
+   * today where its days hold it.
+   *
+   * @param now - The current moment
+   * @returns The day, at its first moment
+   */
+  dayForOneDay(now: Date = new Date()): Date {
+    const day = this.dateInView(now);
+    if (day !== null) return day;
+    return this.turnsByWeek
+      ? Paging.homeWeekPage(this.weekWindow(now), 1, now).start
+      : Paging.homeRange(this.homeWindowStart(now), this.viewDays, 1, now).start;
+  }
+
   /**
    * The date navigation, when the configuration asks for it.
    *
@@ -547,6 +632,7 @@ export class PagesController {
       this._month.monthFocusDay = null;
       this._host.requestUpdate();
     }
+    this._host.columnsToStart();
     this.goToPage(null);
     if (!away || this.pageRequested !== null) return;
 
@@ -573,11 +659,20 @@ export class PagesController {
    * the other layouts move.
    *
    * From the page asked for rather than the one shown, so quick presses add up while a page
-   * is still loading.
+   * is still loading. List's columns turn by the days read (`ListColumnsController.turnColumns`).
    *
    * @param direction - `-1` for back, `1` for forward
    */
   turnPage(direction: -1 | 1): void {
+    if (!this._host.turnColumns(direction)) this.turnWholePage(direction);
+  }
+
+  /**
+   * Moves by the page's own days, as `turnPage` does in every view but List's columns.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   */
+  turnWholePage(direction: -1 | 1): void {
     const from = this.pageRange(this.pageRequested);
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
       const month = Paging.majorityMonth(from);
@@ -636,6 +731,30 @@ export class PagesController {
     }
     // The day picked, for a change of width to cut the page again around (`_refitPage`).
     if (weekly) this.carriedDay = this.pageRequested === value ? null : value;
+    this._host.columnsToDay(value);
+  }
+
+  /**
+   * Opens the page a day is found on: the picked date's (`goToPickedDate`), but for a day its week's
+   * window leaves out before its first, as a week from Monday to Friday does a Sunday it starts
+   * with, the last page before the day. That page's load reaches on to the day (`loadThrough`), and
+   * the way back from it leads to the day before it.
+   *
+   * @param day - Any moment of the day
+   */
+  goToDay(day: Date): void {
+    let on = day;
+    if (this.turnsByWeek) {
+      const pageOf = (date: Date) =>
+        Paging.weekPageStart(
+          date,
+          this.weekWindow(),
+          this._weekColumns,
+          this._host.cardFirstWeekday(),
+        );
+      while (FormatUtils.getCalendarDayDiff(pageOf(on), day) < 0) on = Dates.addDays(on, -1);
+    }
+    this.goToPickedDate(Paging.pageKey(on));
   }
 
   /**
@@ -714,12 +833,47 @@ export class PagesController {
    * is due or missing. Home after a calendar changed while the card was away is fetched.
    */
   loadPage(): void {
+    this.dropLoadSoon();
     if (this.pageRequested === null && this._host.homeStale()) {
       this._host.setHomeStale(false);
       this._host.updateEvents('network');
       return;
     }
     this._host.updateEvents('page');
+  }
+
+  private _loadSoon?: ReturnType<typeof setTimeout>;
+
+  /** Counts up as a load is asked for or dropped, so one still waiting for its draw can tell. */
+  private _loadsAsked = 0;
+
+  /**
+   * Loads the page once no press has asked for another number of days for a moment. As a whole and
+   * past the cache: what was loaded for this number earlier may hold an event deleted since.
+   *
+   * The moment begins once the press is drawn. Where a draw takes longer than the wait, on a slow
+   * tablet, the wait ran out behind it and Safari loaded before it took the next press.
+   */
+  loadPageSoon(): void {
+    this.dropLoadSoon();
+    const asked = this._loadsAsked;
+    void Promise.resolve()
+      .then(() => this._host.cardDrawn())
+      .catch(() => undefined)
+      .then(() => {
+        if (asked !== this._loadsAsked) return;
+        this._loadSoon = setTimeout(() => {
+          if (this.pageRequested === null) this._host.setHomeStale(false);
+          this._host.updateEvents('network');
+        }, Constants.TIMING.COUNT_LOAD_DELAY);
+      });
+  }
+
+  /** Forgets that load: another reads the same configuration, or the card left the page. */
+  dropLoadSoon(): void {
+    this._loadsAsked += 1;
+    clearTimeout(this._loadSoon);
+    this._loadSoon = undefined;
   }
 
   /**
@@ -755,7 +909,7 @@ export class PagesController {
     ) {
       return Paging.pageStart(this.carriedDay);
     }
-    return page === null ? null : Paging.pageStart(page);
+    return this._host.columnsDay() ?? (page === null ? null : Paging.pageStart(page));
   }
 
   /**
@@ -764,7 +918,9 @@ export class PagesController {
    * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
    * way. Any other view opens on the page starting that day, or on a layout that pages through
    * weeks on the page of its week's window that holds it. A page that draws what home does is
-   * home (`goToPage`), which keeps the day for the next switch (`carriedDay`).
+   * home (`goToPage`), which keeps the day for the next switch (`carriedDay`). List's columns open
+   * on the window the arrows would reach the day in where its limits count from the first day, so
+   * that none counts again from the day.
    *
    * The day is kept as a date, never as today's token, since the page it came from stays on its
    * dates at midnight.
@@ -775,6 +931,10 @@ export class PagesController {
     this._month.monthSelection = null;
     this._month.monthFocusDay = null;
     this.carriedDay = null;
+    if (day !== null && !this.turnsByWeek && this._host.columnsReadWindows()) {
+      this.goToPickedDate(Paging.pageKey(day));
+      return;
+    }
     this.goToPage(
       day !== null && this.turnsByWeek
         ? Paging.weekPageStart(

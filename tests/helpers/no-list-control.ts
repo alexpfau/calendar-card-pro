@@ -174,7 +174,7 @@ function linesOf(record: CardRecord, seeded: ReadonlySet<string>): string[] {
   // Stored as JSON inside a JSON string, a key's quotes are escaped.
   return `${dom}\n${JSON.stringify(rest, null, 1)}`
     .replace(
-      /(\\?")([0-9a-z]+)(\\?":\{\\?"(?:view|hidden|only|at)\\?")/g,
+      /(\\?")([0-9a-z]+)(\\?":\{\\?"(?:choices|outline|seen|earlier)\\?")/g,
       (all, open, key, rest) => (seeded.has(key) ? all : `${open}[this card]${rest}`),
     )
     .split('\n');

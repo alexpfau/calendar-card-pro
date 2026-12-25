@@ -14,17 +14,18 @@ import { mdiCheck, mdiRefresh, mdiUndoVariant } from '@mdi/js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { choiceKey } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  choiceKey,
+  readHidden,
+  readView,
+  writeHidden,
+  writeView,
+} from './helpers/device-choice';
+import { LIST_ALONE, pickView } from './helpers/pick-view';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
-import {
-  VIEW_CHOICE_STORAGE_KEY,
-  readHiddenCalendars,
-  readViewChoice,
-  writeHiddenCalendars,
-  writeViewChoice,
-} from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -266,16 +267,7 @@ async function pressNext(card: CardUnderTest): Promise<void> {
 }
 
 async function pressView(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
-  // Whichever form the switcher draws: a card not measured draws it collapsed, a menu of views.
-  const segment = root(card).querySelector<HTMLButtonElement>(
-    `.view-switcher-segment[data-view="${view}"]`,
-  );
-  if (segment) {
-    segment.click();
-  } else {
-    root(card).querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
-    root(card).querySelector<HTMLButtonElement>(`.layout-menu-row[data-view="${view}"]`)!.click();
-  }
+  await pickView(card, view);
   await settle(card);
 }
 
@@ -314,8 +306,8 @@ function watchChoiceWrites(): () => string[] {
   const set = vi.spyOn(localStorage, 'setItem');
   const remove = vi.spyOn(localStorage, 'removeItem');
   return () => [
-    ...set.mock.calls.filter(([key]) => key === VIEW_CHOICE_STORAGE_KEY).map(() => 'set'),
-    ...remove.mock.calls.filter(([key]) => key === VIEW_CHOICE_STORAGE_KEY).map(() => 'remove'),
+    ...set.mock.calls.filter(([key]) => key === CHOICES_KEY).map(() => 'set'),
+    ...remove.mock.calls.filter(([key]) => key === CHOICES_KEY).map(() => 'remove'),
   ];
 }
 
@@ -356,7 +348,7 @@ describe('the reset button', () => {
   });
 
   it('is drawn only on a card with something it could undo', async () => {
-    const nothingToUndo = await mount({ toolbar: COMMANDS_ONLY });
+    const nothingToUndo = await mount({ toolbar: COMMANDS_ONLY, ...LIST_ALONE });
     expect(resetButton(nothingToUndo)).toBeNull();
     expect(root(nothingToUndo).querySelector('.refresh-button')).not.toBeNull();
 
@@ -364,14 +356,29 @@ describe('the reset button', () => {
       ['navigation', { ...COMMANDS_ONLY, navigation: true }, {}],
       ['the view switcher', { ...COMMANDS_ONLY, view_switcher: true }, {}],
       ['the legend', { ...COMMANDS_ONLY, legend: 'menu' }, {}],
+      [
+        'the mode menu',
+        { ...COMMANDS_ONLY, mode_button: true },
+        { agenda: { modes: ['list', 'day_cards'] } } as never,
+      ],
+      ['the lanes of an opened day', { ...COMMANDS_ONLY, mode_button: true }, { time_grid: {} }],
       ['an expand tap', COMMANDS_ONLY, { tap_action: { action: 'expand' } }],
       ['an expand hold', COMMANDS_ONLY, { hold_action: { action: 'expand' } }],
     ];
     for (const [name, toolbar, extra] of reasons) {
       document.body.innerHTML = '';
-      const card = await mount({ toolbar, ...extra });
+      const card = await mount({ toolbar, ...LIST_ALONE, ...extra });
       expect(resetButton(card), name).not.toBeNull();
     }
+
+    // Modes a card offers without its button are none a viewer can change, so none to undo.
+    document.body.innerHTML = '';
+    const buttonless = await mount({
+      toolbar: COMMANDS_ONLY,
+      ...LIST_ALONE,
+      ...({ agenda: { modes: ['list', 'day_cards'] } } as never as object),
+    });
+    expect(resetButton(buttonless)).toBeNull();
 
     document.body.innerHTML = '';
     const hidden = await mount({ toolbar: { ...EVERYTHING, show: false } });
@@ -381,14 +388,14 @@ describe('the reset button', () => {
   it('is drawn for the legend in either form, without navigation or the switcher', async () => {
     for (const legend of ['menu', 'chips'] as const) {
       document.body.innerHTML = '';
-      const card = await mount({ toolbar: { ...COMMANDS_ONLY, legend } });
+      const card = await mount({ toolbar: { ...COMMANDS_ONLY, legend }, ...LIST_ALONE });
       expect(resetButton(card), legend).not.toBeNull();
       expect(root(card).querySelector('.date-navigation'), legend).toBeNull();
       expect(root(card).querySelector('.view-switcher'), legend).toBeNull();
     }
 
     document.body.innerHTML = '';
-    const noLegend = await mount({ toolbar: COMMANDS_ONLY });
+    const noLegend = await mount({ toolbar: COMMANDS_ONLY, ...LIST_ALONE });
     expect(resetButton(noLegend)).toBeNull();
   });
 
@@ -396,6 +403,7 @@ describe('the reset button', () => {
     // Every calendar left out of the filter leaves the legend nothing to hide, so the card has
     // nothing for a reset to undo, exactly as with `legend: false` above.
     const allOut = await mount({
+      ...LIST_ALONE,
       toolbar: { ...COMMANDS_ONLY, legend: 'chips' },
       entities: [
         { entity: ANNA, show_in_legend: false },
@@ -404,13 +412,23 @@ describe('the reset button', () => {
     });
     expect(resetButton(allOut)).toBeNull();
 
-    // The control: one calendar still listed is a legend, and a reason to reset.
+    // One left is nothing to choose from, so there is no filter either.
     document.body.innerHTML = '';
     const oneListed = await mount({
+      ...LIST_ALONE,
       toolbar: { ...COMMANDS_ONLY, legend: 'chips' },
       entities: [{ entity: ANNA, show_in_legend: false }, BEN],
     });
-    expect(resetButton(oneListed)).not.toBeNull();
+    expect(resetButton(oneListed)).toBeNull();
+
+    // The control: two still listed are a legend, and a reason to reset.
+    document.body.innerHTML = '';
+    const twoListed = await mount({
+      ...LIST_ALONE,
+      toolbar: { ...COMMANDS_ONLY, legend: 'chips' },
+      entities: [{ entity: ANNA, show_in_legend: false }, BEN, 'calendar.leo'],
+    });
+    expect(resetButton(twoListed)).not.toBeNull();
   });
 
   it('leads the end of the action row, with refresh after it and search last', async () => {
@@ -668,13 +686,13 @@ describe('what reset undoes', () => {
 
     await pressView(card, 'grid');
     expect(drawnView(card)).toBe('grid');
-    expect(readViewChoice(fingerprint)).toBe('grid');
+    expect(readView(fingerprint)).toBe('grid');
     expect(lit(card)).toBe(true);
 
     await pressReset(card);
     expect(drawnView(card)).toBe('list');
     expect(card.requestedView).toBe('list');
-    expect(readViewChoice(fingerprint)).toBeUndefined();
+    expect(readView(fingerprint)).toBeUndefined();
     expect(lit(card)).toBe(false);
   });
 
@@ -688,7 +706,7 @@ describe('what reset undoes', () => {
 
     await pressReset(card);
     expect(titles(card)).toContain('Football');
-    expect(readHiddenCalendars(fingerprint)).toEqual([]);
+    expect(readHidden(fingerprint)).toEqual([]);
     expect(lit(card)).toBe(false);
   });
 
@@ -721,9 +739,9 @@ describe('what reset undoes', () => {
     await pressReset(card);
 
     expect(writes()).toEqual(['remove']);
-    expect(readViewChoice(fingerprint)).toBeUndefined();
-    expect(readHiddenCalendars(fingerprint)).toEqual([]);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(readView(fingerprint)).toBeUndefined();
+    expect(readHidden(fingerprint)).toEqual([]);
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     expect(drawnView(card)).toBe('list');
     expect(range(card)).toBe(home);
     expect(card.isExpanded).toBe(false);
@@ -733,15 +751,15 @@ describe('what reset undoes', () => {
 
   it('keeps what this device chose for another configuration', async () => {
     const other = fingerprintFor({ title: 'Family' });
-    writeViewChoice(other, 'grid');
-    writeHiddenCalendars(other, [BEN_KEY]);
+    writeView(other, 'grid');
+    writeHidden(other, [BEN_KEY]);
     const card = await mount();
 
     await pressView(card, 'grid');
     await pressReset(card);
 
-    expect(readViewChoice(other)).toBe('grid');
-    expect(readHiddenCalendars(other)).toEqual([BEN_KEY]);
+    expect(readView(other)).toBe('grid');
+    expect(readHidden(other)).toEqual([BEN_KEY]);
   });
 
   it('lights up for an expansion only where the expansion shows, and clears it anyway', async () => {
@@ -902,16 +920,16 @@ describe('reset beside other cards and while editing', () => {
 
   it('is drawn hidden and does nothing while the card is edited, and loses nothing', async () => {
     const fingerprint = fingerprintFor();
-    writeViewChoice(fingerprint, 'grid');
-    writeHiddenCalendars(fingerprint, [BEN_KEY]);
+    writeView(fingerprint, 'grid');
+    writeHidden(fingerprint, [BEN_KEY]);
     const card = await mount({}, { flag: 'editMode' });
 
     expect(drawnView(card)).toBe('list');
     expect(lit(card)).toBe(false);
     resetButton(card)!.click();
     await settle(card);
-    expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([BEN_KEY]);
+    expect(readView(fingerprint)).toBe('grid');
+    expect(readHidden(fingerprint)).toEqual([BEN_KEY]);
 
     card.editMode = false;
     await settle(card);
@@ -950,15 +968,15 @@ describe('the reset card action', () => {
     await pressView(card, 'column');
     expect(drawnView(card)).toBe('column');
     // Remembered for this configuration, so the reads below can see them forgotten.
-    expect(readViewChoice(fingerprint)).toBe('column');
-    expect(readHiddenCalendars(fingerprint)).toEqual([BEN_KEY]);
+    expect(readView(fingerprint)).toBe('column');
+    expect(readHidden(fingerprint)).toEqual([BEN_KEY]);
 
     const writes = watchChoiceWrites();
     await tapCard(card);
 
     expect(writes()).toEqual(['remove']);
-    expect(readViewChoice(fingerprint)).toBeUndefined();
-    expect(readHiddenCalendars(fingerprint)).toEqual([]);
+    expect(readView(fingerprint)).toBeUndefined();
+    expect(readHidden(fingerprint)).toEqual([]);
     expect(drawnView(card)).toBe('list');
     expect(range(card)).toBe(home);
     expect(titles(card)).toContain('Football');
@@ -1047,7 +1065,7 @@ describe('the reset card action', () => {
     expect(card.requestedView).toBe('column');
 
     await tapCard(card);
-    expect(readViewChoice(fingerprint)).toBeUndefined();
+    expect(readView(fingerprint)).toBeUndefined();
     expect(card.requestedView).toBe('list');
 
     await measure(card, 1400);
@@ -1087,13 +1105,13 @@ describe('the reset card action', () => {
   it('is no action while the card is edited, and loses nothing', async () => {
     const overrides = { toolbar: NO_BUTTON, tap_action: { action: 'reset' } };
     const fingerprint = fingerprintFor(overrides);
-    writeViewChoice(fingerprint, 'grid');
-    writeHiddenCalendars(fingerprint, [BEN_KEY]);
+    writeView(fingerprint, 'grid');
+    writeHidden(fingerprint, [BEN_KEY]);
     const card = await mount(overrides, { flag: 'editMode' });
 
     await tapCard(card);
-    expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([BEN_KEY]);
+    expect(readView(fingerprint)).toBe('grid');
+    expect(readHidden(fingerprint)).toEqual([BEN_KEY]);
 
     card.editMode = false;
     await settle(card);

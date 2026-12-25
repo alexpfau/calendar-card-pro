@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 207;
+export const KIT_VERSION = 216;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -439,12 +439,15 @@ export interface TodoHost {
   openSearchSidebar(): boolean;
   /** Pages to a to-do's day without opening its details. */
   openSearchDay(day: string): void;
+  /** Whether the page the calendar was last asked for is loaded. */
+  settled(): boolean;
   /**
    * Opens the Day Panel of a day on the page, for a search pick it draws only behind the day's
    * "+N more" (backlog item 680), focus starting on the row ringed there, as an event's pick does.
    * Month opens it from the day's cell, or a narrow month's from its Day List's "+N more"; Grid
-   * from `anchor`, the "+N more" or collapsed marker that holds the to-do, and only with one.
-   * Whether it opened.
+   * from `anchor`, the "+N more" or collapsed marker that holds the to-do. Where no day drawn has
+   * it, the day opens inside the card first, or on a card too low for one its panel. Whether the
+   * panel opened.
    */
   openSearchPanel(day: string, anchor?: HTMLElement): boolean;
   /**

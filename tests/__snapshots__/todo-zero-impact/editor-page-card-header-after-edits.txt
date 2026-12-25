@@ -465,6 +465,22 @@ dom 2: switcher names todos
                 #text "\n        "
               #comment ""
               #comment ""
+              <button type="button" class="chip" data-field="card:toolbar.mode_button" data-composed="toggle" aria-label="Mode Button" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Mode Button"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
               <button type="button" class="chip" data-field="card:toolbar.legend" data-composed="toggle" aria-label="Calendar Filter" aria-pressed="true">
                 #text "\n          "
                 #comment "?lit$#$"
@@ -562,7 +578,7 @@ dom 2: switcher names todos
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Pressed controls show in the toolbar. Search needs Date Navigation."
+              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it."
             #text "\n      "
             #comment "?lit$#$"
             #comment ""
@@ -688,7 +704,7 @@ dom 2: switcher names todos
                 #comment ""
                 <p class="hint">
                   #comment "?lit$#$"
-                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit."
+                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on."
                 #comment ""
                 #text "\n    "
                 #comment "?lit$#$"
@@ -850,7 +866,7 @@ dom 2: switcher names todos
     <div inert="" aria-hidden="true">
       #text "\n            "
       <ha-form data-hass="live">
-        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"open-day\"}","selector":{"ui_action":{"actions":["add-event","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"location_icon","selector":{"icon":{}}},{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"type":"grid","name":"list","column_min_width":"100%","schema":[]},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"open-day\"}","selector":{"ui_action":{"actions":["open-day","day-panel","add-event","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"location_icon","selector":{"icon":{}}},{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
         @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"open-day\"}":{"action":"open-day"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
       #text "\n            "
       #comment "?lit$#$"
@@ -1319,6 +1335,22 @@ dom 2: switcher names todos
                 #text "\n        "
               #comment ""
               #comment ""
+              <button type="button" class="chip" data-field="card:toolbar.mode_button" data-composed="toggle" aria-label="Mode Button" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Mode Button"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
               <button type="button" class="chip" data-field="card:toolbar.legend" data-composed="toggle" aria-label="Calendar Filter" aria-pressed="true">
                 #text "\n          "
                 #comment "?lit$#$"
@@ -1442,7 +1474,7 @@ dom 2: switcher names todos
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Pressed controls show in the toolbar. Search needs Date Navigation."
+              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it."
             #text "\n      "
             #comment "?lit$#$"
             #comment ""
@@ -1568,7 +1600,7 @@ dom 2: switcher names todos
                 #comment ""
                 <p class="hint">
                   #comment "?lit$#$"
-                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit."
+                  #text "Hides calendars on this device. Chips fall back to the menu where they do not fit. Shown where there are two or more calendars or lists to hide, as chips from two profiles on."
                 #comment ""
                 #text "\n    "
                 #comment "?lit$#$"
@@ -1730,7 +1762,7 @@ dom 2: switcher names todos
     <div inert="" aria-hidden="true">
       #text "\n            "
       <ha-form data-hass="live">
-        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"open-day\"}","selector":{"ui_action":{"actions":["add-event","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"location_icon","selector":{"icon":{}}},{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"type":"grid","name":"list","column_min_width":"100%","schema":[]},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"open-day\"}","selector":{"ui_action":{"actions":["open-day","day-panel","add-event","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"location_icon","selector":{"icon":{}}},{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
         @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"open-day\"}":{"action":"open-day"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
       #text "\n            "
       #comment "?lit$#$"

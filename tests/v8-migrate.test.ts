@@ -557,7 +557,7 @@ describe('one day, full size', () => {
       view: 'time_grid',
       days_to_show: 3,
       lanes: true,
-      time_grid: { mode: 'day' },
+      time_grid: { mode: 'day', min_lane_width: 40 },
     });
   });
 
@@ -572,6 +572,33 @@ describe('one day, full size', () => {
   it('is one day for every view in a card that says 8, and Time Grid opens in Day', () => {
     const v8 = { config_version: 8, overlay: { days_to_show: 1 } };
     expect(days(v8)).toEqual(['time_grid', 'day', 1, 1, 1]);
+  });
+});
+
+describe('Grid’s lanes', () => {
+  const grid = (card: Raw) => (upgraded(card).time_grid as Raw | undefined)?.min_lane_width;
+
+  it('keep v7’s 40px, which one day alone would no longer give them', () => {
+    expect(grid({ lanes: true })).toBe(40);
+    expect(grid({ view: 'grid', time_grid: { lanes: true, days_to_show: 1 } })).toBe(40);
+    // The card's own width sized List's lanes alone.
+    expect(grid({ lanes: true, min_lane_width: 90 })).toBe(40);
+    expect(grid({ time_grid: { lanes: true, min_lane_width: 90 } })).toBe(90);
+  });
+
+  it('get no line where Grid draws none, or the card was written for v8', () => {
+    expect(grid({ view: 'grid' })).toBeUndefined();
+    expect(grid({ lanes: true, time_grid: { lanes: false } })).toBeUndefined();
+    expect(grid({ config_version: 8, lanes: true })).toBeUndefined();
+  });
+
+  it('keep it full size where only full size draws them', () => {
+    const full = upgraded({ overlay: { lanes: true } });
+    expect(full.time_grid).toBeUndefined();
+    expect((full.overlay as Raw).time_grid).toEqual({ min_lane_width: 40 });
+    expect(upgraded({ lanes: true, overlay: { days_to_show: 9 } }).overlay).not.toHaveProperty(
+      'time_grid.min_lane_width',
+    );
   });
 });
 

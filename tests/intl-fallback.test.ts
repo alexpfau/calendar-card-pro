@@ -442,6 +442,12 @@ const OUTSIDE_THE_FALLBACK: IntlSite[] = [
     call: 'Intl.getCanonicalLocales',
     locales: 'locale',
   },
+  // In the rule's own file, which has nowhere to import it from: it goes through the rule.
+  {
+    file: 'src/translations/intl-locales.ts',
+    call: 'Intl.PluralRules',
+    locales: 'intlLocales(language)',
+  },
   // Splits a grid title into graphemes to measure it; it writes nothing.
   { file: 'src/utils/grid-title-fit.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Reads a time zone's offset from a format's parts; the text is never shown.

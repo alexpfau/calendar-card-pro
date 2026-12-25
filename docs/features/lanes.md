@@ -305,21 +305,31 @@ time_grid:
   too narrow for every day shows fewer days, as grid view always does on a narrow card. At the
   default 40px, four lanes make a day 160px, and seven days need 1,207px at the default spacing,
   or 1,223px for a card that opens at that width.
+- **One day in grid view** always shows every lane, each at least `64` wide, or the
+  `min_lane_width` you set as long as they all fit. A card from before v8 keeps v7's 40px.
+  Lanes that don't fit wait at the side under a fade: swipe over the hours, use Shift with a mouse
+  wheel, or Tab to an event in one of them. The date, the all-day events and the hours stay where
+  they are. A swipe over the lanes stops at the last one; to change the day, swipe on its date or
+  press ‹ or ›, and the same lanes stay in view.
 - A `min_lane_width` at the top level sets list view's; grid view keeps its own 40px unless
   `time_grid:` sets another.
-- The calendar filter never changes this: hiding a lane leaves the card's width as it was, and
-  the other lanes widen into its room.
+- In grid view, hiding someone with the calendar filter leaves fewer lanes, so more of the card's
+  days fit and come back, once the filter's menu closes. In list and column view the filter never
+  changes this: the other lanes widen into the hidden one's room.
 
 ::: details Edge Cases
 
-- A card already drawing its lanes side by side keeps them until it is 16px narrower than they
+- A list already drawing its lanes side by side keeps them until it is 16px narrower than they
   need, and one that scrolls them draws them side by side again only once it is 16px wider, so a
-  card resting at the threshold settles.
+  card resting at the threshold settles. A grid keeps its days the same way; the lanes of one day
+  start to scroll at the very width they no longer fit.
 - Under `min_days_fallback: cramp`, a grid that holds more days than fit keeps each lane its
   `min_lane_width` and scrolls sideways, and Columns keeps each day `min_day_width` and scrolls,
   each row's name staying at the start.
 - A column or grid card too narrow for its days falls back to list view, which draws lanes there
-  if `lanes` is on for list view, and the plain list if `list: { lanes: false }`.
+  if `lanes` is on for list view, and the plain list if `list: { lanes: false }`. Grid never does so
+  for want of room for its lanes, only where a day without them would not fit either, or where you
+  set `min_days_to_show` to more than one day.
 - List and column view draw their lanes with CSS subgrid, which needs Chrome 117 or Safari 16. An
   older browser draws those two layouts without lanes.
 

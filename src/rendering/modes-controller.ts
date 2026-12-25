@@ -1,0 +1,857 @@
+/**
+ * How each layout is drawn on this device: its mode, how many days or weeks, Grid's lanes, List's
+ * columns. It keeps
+ * what someone chose in the menu beside the date, hands the card the configuration with it
+ * (`config/v8/shown.ts`), and says what the menu holds (`mode-menu.ts`).
+ *
+ * It also takes the start `narrow` gives a narrow card, once, since that is the author's own start
+ * for that width and everything here is measured against it.
+ */
+
+import type { ModeMenu, ModeMenuRow } from './mode-menu';
+import type { MonthController } from './month-controller';
+import type { PagesController } from './pages-controller';
+import type { SwitcherController } from './switcher-controller';
+import { ENTRY_LABEL_KEYS } from './toolbar';
+import * as Config from '../config/config';
+import type * as TodoConfig from '../config/todo-config';
+import * as Types from '../config/types';
+import { viewOf } from '../config/v8/layouts';
+import {
+  LAYOUT_OF,
+  type PickableMode,
+  modeRow,
+  offeredModes,
+  openingMode,
+  viewsOfModes,
+} from '../config/v8/modes';
+import { type Raw, narrowStart, nearest } from '../config/v8/resolve';
+import { openingView, toRuntime } from '../config/v8/runtime';
+import {
+  MOST_DAYS,
+  NO_PICKS,
+  type Picks,
+  modeIn,
+  picksNothing,
+  reachableModes,
+  shownConfig,
+} from '../config/v8/shown';
+import type { Layout } from '../config/v8/types';
+import * as ViewConfig from '../config/view';
+import { countedText, intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
+import * as Localize from '../translations/localize';
+import type { ChosenLayouts } from '../utils/device-choices';
+import { isConfigBlock } from '../utils/helpers';
+import { laneUniverse } from '../utils/lanes';
+import { columnsLimit } from '../utils/list-columns';
+import * as Logger from '../utils/logger';
+import * as Paging from '../utils/paging';
+
+/** What the modes ask of the card. */
+export interface ModesHost {
+  dayIsOpen(): boolean;
+  /** Whether the opened day draws lanes, or undefined where fewer than two have room. */
+  dayLanes(): boolean | undefined;
+  config(): Types.Config;
+  /** Hands the card the configuration it draws. */
+  setShownConfig(config: Types.Config): void;
+  cardWidthPx(): number | null;
+  effectiveLanguage(): string;
+  effectiveView(): Types.EffectiveView;
+  fitConfig(): Types.Config;
+  /** Whether List has room for two columns side by side, drawn or not. */
+  listColumnsFit(): boolean;
+  /** How many lanes Grid would draw for this viewer, whoever the filter hides. */
+  gridLanesToHave(): number;
+  isBeingEdited(): boolean;
+  /** Remembers what a press in the menu changed, where the card remembers anything. */
+  keepPicks(was: Picks, picks: Picks): void;
+  /** Whether the layout on screen draws lanes now. */
+  lanesDrawnIn(view: Types.EffectiveView): boolean;
+  measuredWidthPx(): number | null;
+  modeMenuOpen(): boolean;
+  previewCanSwitch(): boolean;
+  /** Day columns drawn, 0 for none. */
+  shownColumnCount(): number;
+  /** Starts the card on the To-dos view, or in the calendar, where nothing on this device says. */
+  startOnTodos(todos: boolean): void;
+  todoSetup(): TodoConfig.TodoSetup;
+}
+
+const dayFormats = intlCache<string, Intl.DateTimeFormat>();
+
+/** One card's modes. */
+export class ModesController {
+  constructor(
+    private readonly _host: ModesHost,
+    private readonly _pages: PagesController,
+    private readonly _month: MonthController,
+    private readonly _switcher: SwitcherController,
+  ) {}
+
+  /** The author's configuration in the form the views read, and in v8's shape. */
+  private _card: Types.Config | null = null;
+  private _config: Raw = {};
+
+  /** What this device chose, and what the editor's preview did, which is kept nowhere. */
+  private _picks: Picks = NO_PICKS;
+  private _previewPicks: Picks = NO_PICKS;
+
+  /** The configuration last worked out, and from what. */
+  private _shown: {
+    readonly card: Types.Config;
+    readonly picks: Picks;
+    readonly narrowMonth: boolean;
+    readonly narrowed: boolean;
+    readonly result: Types.Config;
+  } | null = null;
+
+  /** The card as `narrow` starts it, and from what. */
+  private _narrowStartCard: {
+    readonly card: Types.Config;
+    readonly config: Raw;
+    readonly result: Types.Config;
+  } | null = null;
+
+  /** Whether the narrow start was decided for this configuration, and how. */
+  private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
+
+  /** The mode whose number the open menu shows, which keeps its line until the menu closes. */
+  private _countHeld: PickableMode | null = null;
+
+  /** What a press in the menu came to, for the page it was made on. */
+  private _said: { readonly text: string; readonly page: string | null } | null = null;
+
+  //---------------------------------------------------------------------------
+  // THE CONFIGURATION
+  //---------------------------------------------------------------------------
+
+  /**
+   * Takes the author's configuration, as the card has read it.
+   *
+   * @param card - In the form the views read
+   * @param config - In v8's shape
+   */
+  takeAuthored(card: Types.Config, config: Raw): void {
+    this._card = card;
+    this._config = config;
+  }
+
+  /** The same with another start date, which the page's address moved. */
+  moveStartDate(startDate: string): void {
+    if (this._card) this._card = { ...this._card, start_date: startDate };
+  }
+
+  /**
+   * Starts from what this device keeps for a configuration, and from the width where it is known.
+   *
+   * @param kept - What it keeps about the layouts, or null where it is not asked
+   * @param cardPx - The card's width, or null before it is measured
+   * @returns The layout the device picked, where the card still offers it; it wins over a narrow
+   *   start
+   */
+  startFromDevice(
+    kept: ChosenLayouts | null,
+    cardPx: number | null,
+  ): Types.EffectiveView | undefined {
+    this._start = 'open';
+    const stored = kept?.view;
+    const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
+    this._picks = kept?.picks ?? NO_PICKS;
+    // A choice from before the menu names Agenda's mode with the layout alone. Where the mode the card
+    // opens in is drawn by the same view, it is that one.
+    const { layout, mode } = view ? LAYOUT_OF[view] : {};
+    if (
+      this.keepsPicks &&
+      layout &&
+      mode &&
+      this._picks.modes?.[layout] === undefined &&
+      viewOf({ layout, mode: openingMode(this._authored, layout)! }) !== view
+    ) {
+      this._picks = this._withMode(layout, mode, this._picks);
+    }
+    this._previewPicks = NO_PICKS;
+    this._said = null;
+    this._start = view === undefined ? 'open' : 'picked';
+    this.decideStart(cardPx);
+    this.settleShown();
+    return view;
+  }
+
+  /** `narrow`'s start for this card, and the width it is for; undefined where it names none. */
+  private get _narrow(): { readonly config: Raw; readonly below: number } | undefined {
+    if (!isConfigBlock(this._config.narrow)) return undefined;
+    const start = narrowStart(this._config);
+    return start.config === this._config ? undefined : start;
+  }
+
+  /**
+   * Decides, at the first width, whether the card starts as `narrow` says. Once per configuration:
+   * a turned tablet keeps what it opened with. A layout this device picked is never decided over.
+   *
+   * @param cardPx - The card's own width, once the dashboard has settled at it
+   * @returns Whether the card waited for it
+   */
+  decideStart(cardPx: number | null): boolean {
+    if (this._start !== 'open' || cardPx === null || cardPx <= 0) return false;
+    const narrow = this._narrow;
+    this._start = narrow && cardPx < narrow.below ? 'narrow' : 'wide';
+    if (!narrow) return false;
+    if (this._start === 'narrow') {
+      const { view } = narrow.config;
+      if (this._host.todoSetup().kind === 'mixed') this._host.startOnTodos(view === 'todos');
+      Logger.debug(`Starting as a card under ${narrow.below}px does, in ${String(view)}`);
+      this.settleShown();
+    }
+    return true;
+  }
+
+  /** The author's configuration as the card starts from it, narrow or not, in v8's shape. */
+  private get _authored(): Raw {
+    return (this._start === 'narrow' && this._narrow?.config) || this._config;
+  }
+
+  /** The same in the form the views read, which `narrow` starts in another layout or mode. */
+  private get _startCard(): Types.Config | null {
+    const card = this._card;
+    if (!card || this._start !== 'narrow') return card;
+    if (this._narrowStartCard?.card !== card || this._narrowStartCard.config !== this._config) {
+      const result = this._narrowCard(card, this._authored);
+      this._narrowStartCard = { card, config: this._config, result };
+    }
+    return this._narrowStartCard.result;
+  }
+
+  /** The picks that count now: the preview's while the card is being edited. */
+  private get _activePicks(): Picks {
+    return this._host.isBeingEdited() ? this._previewPicks : this._picks;
+  }
+
+  /**
+   * Hands the card the configuration with this device's picks, where it differs from the one the
+   * card has.
+   *
+   * @returns Whether it did
+   */
+  settleShown(): boolean {
+    const card = this._card;
+    if (!card) return false;
+    const picks = this._activePicks;
+    const narrowed = this._start === 'narrow';
+    const narrowMonth = this._monthTooNarrow;
+    const last = this._shown;
+    const same =
+      last?.card === card &&
+      // List's columns change nothing the configuration says.
+      last.picks.modes === picks.modes &&
+      last.picks.counts === picks.counts &&
+      last.picks.lanes === picks.lanes &&
+      last.narrowMonth === narrowMonth &&
+      last.narrowed === narrowed;
+    if (!same) {
+      const config = this._authored;
+      const narrow = this._narrow?.config;
+      const others = narrow === undefined ? [] : [narrowed ? this._config : narrow];
+      this._shown = {
+        card,
+        picks,
+        narrowMonth,
+        narrowed,
+        result: shownConfig({
+          card: this._startCard!,
+          config,
+          picks,
+          starts: others,
+          narrowMonth,
+        }),
+      };
+    }
+    const { result } = this._shown!;
+    if (result === this._host.config()) return false;
+    this._host.setShownConfig(result);
+    return true;
+  }
+
+  /** The card as `narrow` starts it: its layout, the modes' blocks, and that layout offered. */
+  private _narrowCard(card: Types.Config, config: Raw): Types.Config {
+    const { list, column, time_grid, month, toolbar } = toRuntime(config);
+    const offered = isConfigBlock(toolbar) ? toolbar.view_switcher_layouts : undefined;
+    return {
+      ...card,
+      view: openingView(config),
+      list,
+      column,
+      time_grid,
+      month,
+      ...(offered !== undefined && {
+        toolbar: { ...card.toolbar, view_switcher_layouts: offered },
+      }),
+    } as Types.Config;
+  }
+
+  //---------------------------------------------------------------------------
+  // WHAT IS PICKED
+  //---------------------------------------------------------------------------
+
+  /**
+   * Whether the card draws a menu anywhere, whose picks it keeps: with the view switcher, unless
+   * `mode_button` says otherwise.
+   */
+  get keepsPicks(): boolean {
+    const { show, modeButton } = Config.resolveToolbar(this._card ?? this._host.config());
+    return show && modeButton && this._host.todoSetup().kind !== 'todo-only';
+  }
+
+  /** Whether the card still waits for a width to say where it starts (`narrow`). */
+  get startOpen(): boolean {
+    return this._start === 'open' && this._narrow !== undefined;
+  }
+
+  /**
+   * Whether the menu ever has something to choose on this card, whatever fits now: a second mode, a
+   * number of days or weeks, Grid's lanes, which an opened day offers over any layout, or List's
+   * columns.
+   */
+  get offersChoice(): boolean {
+    if (!this._card || !this.keepsPicks) return false;
+    if (!this._lanesFixed && laneUniverse({ ...this._card, lanes: true }, 'grid').length > 1) {
+      return true;
+    }
+    const modes = reachableModes(this._card, this._authored);
+    return modes.some(
+      (mode) =>
+        modeRow(mode).count !== undefined ||
+        (mode === 'list' && this._columnsWritten !== 1) ||
+        modes.some((other) => other !== mode && modeRow(other).layout === modeRow(mode).layout),
+    );
+  }
+
+  /** Whether anything is chosen that a reset undoes. */
+  get picksDiffer(): boolean {
+    return !picksNothing(this._picks) || (this._start === 'picked' && this._narrow !== undefined);
+  }
+
+  /**
+   * Whether the author's start for this card is `narrow`'s: it started so, or a layout picked on this
+   * device stands in for it at that width.
+   */
+  get startsNarrow(): boolean {
+    const px = this._host.cardWidthPx();
+    return (
+      this._start === 'narrow' ||
+      (this._start === 'picked' && px !== null && px < (this._narrow?.below ?? 0))
+    );
+  }
+
+  /** Forgets every pick and lets the width decide the start again, for a reset. */
+  forgetPicks(cardPx: number | null): void {
+    this._picks = NO_PICKS;
+    this._said = null;
+    this._start = 'open';
+    this.decideStart(cardPx);
+    this.settleShown();
+  }
+
+  /** Draws the author's modes again, once the editor's preview no longer switches. */
+  forgetPreview(): void {
+    this._previewPicks = NO_PICKS;
+    this.settleShown();
+  }
+
+  /**
+   * The view a layout is drawn by here, in the mode this device picked for it or the author's.
+   *
+   * @param layout - The layout
+   * @returns The view, or undefined for a layout nothing draws yet
+   */
+  viewIn(layout: Layout): Types.EffectiveView | undefined {
+    const mode = modeIn(this._authored, layout, this._activePicks);
+    return mode === undefined ? undefined : viewOf({ layout, mode });
+  }
+
+  /**
+   * Whether viewers can bring a view on screen: a mode of a layout the switcher offers, or of the
+   * one the card opens in.
+   */
+  offersView(view: Types.EffectiveView): boolean {
+    const { layout } = LAYOUT_OF[view];
+    return (
+      this._host.todoSetup().kind !== 'todo-only' &&
+      viewsOfModes(this._authored, layout).includes(view) &&
+      (this._switcher.offersLayout(layout) ||
+        LAYOUT_OF[(this._card ?? this._host.config()).view].layout === layout)
+    );
+  }
+
+  /**
+   * Notes the mode a view is, for the way back to its layout from another.
+   *
+   * @param view - The view picked
+   * @param picked - The mode it was picked as; without one, the mode the layout is in where the view
+   *   draws it
+   * @returns Whether the layout is in another mode than it was
+   */
+  noteView(view: Types.EffectiveView, picked?: PickableMode): boolean {
+    const { layout, mode } = LAYOUT_OF[view];
+    if (mode === undefined) return false;
+    const was = modeIn(this._authored, layout, this._activePicks);
+    const now = picked ?? (this.viewIn(layout) === view ? was : undefined) ?? mode;
+    this._keep(this._withMode(layout, now));
+    return now !== was;
+  }
+
+  /** The mode a view's layout is in here, whether this device picked it or the author did. */
+  modeOf(view: Types.EffectiveView): PickableMode | undefined {
+    return modeIn(this._authored, LAYOUT_OF[view].layout, this._activePicks);
+  }
+
+  private _withMode(layout: Layout, mode: PickableMode, picks: Picks = this._activePicks): Picks {
+    const modes = { ...picks.modes };
+    if (mode === openingMode(this._authored, layout)) delete modes[layout];
+    else modes[layout] = mode;
+    return { ...picks, modes };
+  }
+
+  /** Keeps picks, on the device or for the preview. */
+  private _keep(picks: Picks): void {
+    if (this._host.isBeingEdited()) {
+      this._previewPicks = picks;
+      return;
+    }
+    const was = this._picks;
+    this._picks = picksNothing(picks) ? NO_PICKS : picks;
+    this._host.keepPicks(was, picks);
+  }
+
+  /** Takes picks and draws them, keeping the date in view. */
+  private _draw(picks: Picks, motion: { fade: boolean; loadsSoon?: boolean }): void {
+    this._switcher.redraw(() => {
+      this._keep(picks);
+      this.settleShown();
+    }, motion);
+    this._say();
+  }
+
+  /**
+   * A press on a mode in the menu.
+   *
+   * @param mode - The mode
+   */
+  private _pickMode(mode: PickableMode): void {
+    const { layout } = modeRow(mode);
+    const view = viewOf({ layout, mode })!;
+    // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
+    // device asked for; a press on it asks for it.
+    if (LAYOUT_OF[view].mode !== undefined) {
+      this._switcher.chooseLayout(view, undefined, mode);
+      this._say();
+    } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
+  }
+
+  private _askFor(mode: PickableMode, count: number | undefined): void {
+    const counts = { ...this._activePicks.counts };
+    if (count === undefined) delete counts[mode];
+    else counts[mode] = count;
+    this._draw({ ...this._activePicks, counts }, { fade: false, loadsSoon: true });
+  }
+
+  private _toggleLanes(): void {
+    const lanes = !this._host.lanesDrawnIn('grid');
+    const rest = { ...this._activePicks };
+    delete rest.lanes;
+    const authored = shownConfig({
+      card: this._startCard!,
+      config: this._authored,
+      picks: { ...rest, counts: {} },
+    });
+    const same = (ViewConfig.resolveViewOption(authored, 'lanes', 'grid') === true) === lanes;
+    this._draw(same ? rest : { ...rest, lanes }, { fade: true });
+  }
+
+  /** The place read stays, since the columns are measured where they stand and not configured. */
+  private _toggleColumns(): void {
+    const columns = !this._columnsOn;
+    const rest = { ...this._activePicks };
+    delete rest.columns;
+    const same = columns === (this._columnsWritten !== undefined);
+    this._switcher.redraw(() => this._keep(same ? rest : { ...rest, columns }), { fade: false });
+    this._say();
+  }
+
+  //---------------------------------------------------------------------------
+  // WHAT IS SAID
+  //---------------------------------------------------------------------------
+
+  /** Notes what a press came to, said with the range until the page is turned. */
+  private _say(): void {
+    const mode = this._drawnMode;
+    if (mode !== undefined)
+      this._said = { text: this._spoken(mode), page: this._pages.pageRequested };
+  }
+
+  /**
+   * The dates on screen as the heading says them: with the mode after a press in the menu, so one
+   * sentence says both, and alone again once the page is turned.
+   *
+   * @param range - The dates
+   * @returns What is said
+   */
+  sayRange(range: string): string {
+    const said = this._said;
+    if (!said || said.page !== this._pages.pageRequested) return range;
+    return `${said.text}${this._words.separator}${range}`;
+  }
+
+  private get _words(): Types.Translations {
+    return Localize.getTranslations(this._host.effectiveLanguage());
+  }
+
+  //---------------------------------------------------------------------------
+  // WHAT FITS
+  //---------------------------------------------------------------------------
+
+  /** The mode on screen, or undefined where what is drawn is no mode anyone picks. */
+  private get _drawnMode(): PickableMode | undefined {
+    const view = this._host.effectiveView();
+    const { layout, mode } = LAYOUT_OF[view];
+    if (view === 'list' && ViewConfig.summaryLines(this._host.config()) !== undefined) {
+      return 'summary';
+    }
+    if (mode !== undefined) return mode;
+    if (view === 'grid') return modeIn(this._authored, layout, this._activePicks);
+    return this._month.drawnMode;
+  }
+
+  /** Whether the card is too narrow for titles in Month's days, whatever mode was asked for. */
+  private get _monthTooNarrow(): boolean {
+    return this._month.modeFits('full_month') === 'width';
+  }
+
+  /**
+   * How a side-by-side view would be drawn with a number of days, or with as many as are asked for.
+   *
+   * @param mode - Its mode
+   * @param days - The number, or undefined for the device's or the author's
+   * @returns The view and its columns
+   */
+  private _fitOf(mode: PickableMode, days?: number): ViewConfig.ColumnFit {
+    const view = viewOf({ layout: modeRow(mode).layout, mode })!;
+    // Another layout's columns are fitted to the whole card: a sidebar that leaves them no room
+    // gives way to them (`_layoutKeeps`).
+    const width =
+      view === this._host.effectiveView() ? this._host.measuredWidthPx() : this._host.cardWidthPx();
+    const fit = this._host.fitConfig();
+    const key = view === 'grid' ? 'time_grid' : 'column';
+    const asked = days ?? (mode === 'day' ? 1 : this._activePicks.counts?.[mode]);
+    const config = {
+      ...fit,
+      ...(asked !== undefined && {
+        [key]: { ...fit[key], days_to_show: Math.max(asked, ViewConfig.configuredDays(fit, view)) },
+      }),
+      _shown: { ...fit._shown, atMost: asked === undefined ? {} : { [view]: asked } },
+    } as Types.Config;
+    if (days === undefined) return ViewConfig.resolveColumnFitIfPicked(view, config, width);
+    const drawn = { view, columns: this._host.shownColumnCount() };
+    const next = ViewConfig.resolveColumnFit(view, config, width, drawn);
+    // Days that would have to scroll sideways count as fitting only up to the author's number.
+    return next.columns > this._authoredDays(view) &&
+      ViewConfig.columnFitCrams(view, config, width, next)
+      ? drawn
+      : next;
+  }
+
+  /** The author's number of days for a view. */
+  private _authoredDays(view: Types.EffectiveView): number {
+    const card = this._startCard!;
+    const { layout } = LAYOUT_OF[view];
+    if (layout !== 'time_grid') return ViewConfig.configuredDays(card, view);
+    const several = shownConfig({
+      card,
+      config: this._authored,
+      picks: { modes: { time_grid: 'days' } },
+    });
+    return ViewConfig.configuredDays(several, view);
+  }
+
+  /** Whether a mode draws at this size, and not something in its place. */
+  private _draws(mode: PickableMode): boolean {
+    const view = viewOf({ layout: modeRow(mode).layout, mode })!;
+    // A narrow month draws one mode: the Day List, or a card's own Weeks over it.
+    if (view === 'month') {
+      return this._monthTooNarrow
+        ? mode === this._month.drawnMode
+        : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
+    }
+    return view === 'list' || this._fitOf(mode).view === view;
+  }
+
+  /** How many days or weeks a mode is drawn with, or would be. */
+  private _numberOf(mode: PickableMode): number {
+    if (mode === this._drawnMode && mode !== 'weeks') return this._host.shownColumnCount();
+    if (mode !== 'weeks') return Math.max(1, this._fitOf(mode).columns);
+    const asked = this._activePicks.counts?.weeks;
+    if (asked !== undefined) return asked;
+    const weeks = shownConfig({
+      card: this._startCard!,
+      config: this._authored,
+      picks: { modes: { month: 'weeks' } },
+    });
+    return ViewConfig.monthWeekRows(weeks);
+  }
+
+  /** The count's line for a mode, or undefined where there is one number to have. */
+  private _count(mode: PickableMode): ModeMenu['count'] {
+    const { count } = modeRow(mode);
+    if (!count) return undefined;
+    const words = this._words;
+    const value = this._numberOf(mode);
+    const asked = this._activePicks.counts?.[mode];
+    const view = viewOf({ layout: modeRow(mode).layout, mode })!;
+    const least = view === 'month' ? count.least : this._leastDays(view, count.least);
+    const more =
+      count.most === undefined
+        ? value < MOST_DAYS && this._fitOf(mode, value + 1).columns > value
+        : value < count.most;
+    const fewer = value > least;
+    if (!fewer && !more && asked === undefined && this._countHeld !== mode) return undefined;
+    return {
+      name: words[count.words.name] as string,
+      spoken: [
+        words[count.words.name],
+        value,
+        ...(asked === undefined ? [words.automatic] : []),
+      ].join(words.separator),
+      value,
+      auto: { label: words.auto, spoken: words.automatic, on: asked === undefined },
+      fewer: { label: words[count.words.fewer] as string, possible: fewer },
+      more: { label: words[count.words.more] as string, possible: more },
+      ...(asked !== undefined &&
+        asked > value && { room: words.whereRoom.replace('{count}', () => String(asked)) }),
+    };
+  }
+
+  /** The fewest days − goes down to: the author's own least, where one is written. */
+  private _leastDays(view: Types.EffectiveView, least: number): number {
+    const card = this._startCard!;
+    const block = view === 'grid' ? card.time_grid : card.column;
+    return isConfigBlock(block) && 'min_days_to_show' in block
+      ? Math.max(least, ViewConfig.resolveMinDaysToShow(card, view))
+      : least;
+  }
+
+  //---------------------------------------------------------------------------
+  // THE MENU
+  //---------------------------------------------------------------------------
+
+  /** A mode's name on the button and in the menu: with its number, where it goes by one. */
+  private _nameOf(mode: PickableMode): string {
+    const words = this._words;
+    const { name, counted } = modeRow(mode);
+    if (counted === undefined) return words[name] as string;
+    return countedText(
+      words[counted] as string,
+      this._numberOf(mode),
+      this._host.effectiveLanguage(),
+    );
+  }
+
+  /** The same for assistive technology, which hears what the number counts first. */
+  private _spoken(mode: PickableMode): string {
+    const { name, counted } = modeRow(mode);
+    const own = this._words[name] as string;
+    return counted === undefined ? own : `${own}${this._words.separator}${this._nameOf(mode)}`;
+  }
+
+  /** The day a press on Day opens, short: "Thu 10", or the language's own word for today. */
+  private _dayName(): string {
+    const language = this._host.effectiveLanguage();
+    const now = new Date();
+    const day = this._pages.dayForOneDay(now);
+    if (Paging.pageKey(day) === Paging.pageKey(now)) return Paging.todayWord(language);
+    let format = dayFormats.get(language);
+    if (!format) {
+      format = new Intl.DateTimeFormat(intlLocales(language), {
+        weekday: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
+      dayFormats.set(language, format);
+    }
+    return format.format(utcCalendarDay(day));
+  }
+
+  private _row(mode: PickableMode, checked: boolean): ModeMenuRow {
+    const words = this._words;
+    const row = modeRow(mode);
+    const oneDay = mode === 'days' && this._numberOf(mode) === 1;
+    const name = this._nameOf(mode);
+    return {
+      mode,
+      label: mode === 'day' && !checked ? `${name} · ${this._dayName()}` : name,
+      ...(row.counted && { spoken: this._spoken(mode) }),
+      line: words[oneDay ? 'lineOneDay' : row.line] as string,
+      pictogram: (this._lanesDrawn && row.lanes) || row.pictogram,
+      checked,
+      leadsOn: this._toggle(mode) !== undefined || this._count(mode) !== undefined,
+    };
+  }
+
+  /** Whether Grid is on screen in lanes. */
+  private get _lanesDrawn(): boolean {
+    return this._host.effectiveView() === 'grid' && this._host.lanesDrawnIn('grid');
+  }
+
+  /** Whether the author keeps lanes from viewers. */
+  private get _lanesFixed(): boolean {
+    const block = this._config.time_grid;
+    return isConfigBlock(block) && block.lanes_switch === false;
+  }
+
+  /** Grid's switch, where two lanes or more could be drawn and the author leaves it to viewers. */
+  private _lanes(): ModeMenu['toggle'] {
+    if (this._host.effectiveView() !== 'grid') return undefined;
+    if (this._lanesFixed || this._host.gridLanesToHave() < 2) return undefined;
+    return { label: this._words.lanes, on: this._lanesDrawn };
+  }
+
+  /** The most columns the author lets List have, or undefined where no line says. */
+  private get _columnsWritten(): number | undefined {
+    const place = { layout: 'agenda', mode: 'list' } as const;
+    return columnsLimit(nearest(this._authored, place, 'columns')?.value);
+  }
+
+  /** Whether List's days stand in columns where they have the room. */
+  private get _columnsOn(): boolean {
+    return this._activePicks.columns ?? this._columnsWritten !== undefined;
+  }
+
+  /**
+   * Whether this viewer turned List's columns on or off; undefined where they did neither, where the
+   * author keeps one column, and while Agenda draws another mode.
+   */
+  get columnsPicked(): boolean | undefined {
+    return this.mayPickColumns ? this._activePicks.columns : undefined;
+  }
+
+  /** Whether viewers may turn List's columns on or off, in the list drawn now, wherever they fit. */
+  get mayPickColumns(): boolean {
+    // Asked as the card is configured too, before any layout is drawn.
+    if (!this.keepsPicks || this._host.effectiveView() !== 'list') return false;
+    return this._drawnMode === 'list' && this._columnsWritten !== 1;
+  }
+
+  /** The one switch a mode has: Grid's lanes, or List's columns where two would fit. */
+  private _toggle(mode: PickableMode): ModeMenu['toggle'] {
+    if (mode !== 'list') return this._lanes();
+    if (this._columnsWritten === 1 || !this._host.listColumnsFit()) return undefined;
+    return { label: this._words.listColumns, on: this._columnsOn };
+  }
+
+  /**
+   * The button over an opened day, whose modes are those of the view behind it: Grid's switch for
+   * lanes alone. A press is this viewer's choice for all of Grid, as it is in Grid.
+   */
+  private _dayMenu(): ModeMenu | undefined {
+    const on = this._host.dayLanes();
+    if (on === undefined || this._lanesFixed) return undefined;
+    const words = this._words;
+    const day = words.modeDay as string;
+    const row = modeRow('day');
+    return {
+      label: on ? `${day} · ${words.lanes}` : day,
+      ...(on && { brief: words.lanes }),
+      pictogram: (on && row.lanes) || row.pictogram,
+      form: 'full',
+      name: words.modeNow.replace('{mode}', () => (on ? day + words.separator + words.lanes : day)),
+      inert: false,
+      alone: false,
+      rows: [],
+      toggle: { label: words.lanes, on },
+      said: '',
+      onPick: () => undefined,
+      onStep: () => undefined,
+      onAuto: () => undefined,
+      onToggle: () =>
+        this._switcher.redraw(
+          () => {
+            this._keep({ ...this._activePicks, lanes: !on });
+            this.settleShown();
+          },
+          { fade: true },
+        ),
+    };
+  }
+
+  /**
+   * What the way back from an opened day calls the view it leads to: the switcher's name for it, or
+   * Grid's number of days, since the day is Grid too.
+   */
+  get layoutName(): string {
+    const view = this._host.effectiveView();
+    if (view === 'grid' && this._host.shownColumnCount() > 1) return this._nameOf('days');
+    return this._words[ENTRY_LABEL_KEYS[LAYOUT_OF[view].layout]];
+  }
+
+  /** Whether this viewer turned lanes on or off; undefined where they did neither or may not. */
+  get lanesPicked(): boolean | undefined {
+    return this._lanesFixed ? undefined : this._activePicks.lanes;
+  }
+
+  /**
+   * What the mode button and its menu hold now, or undefined where there is nothing to choose: one
+   * mode that draws, no number and no switch.
+   *
+   * @returns The menu, for the toolbar, its button drawn in full
+   */
+  modeMenu(): ModeMenu | undefined {
+    if (!this._card || !this.keepsPicks) return undefined;
+    if (this._host.dayIsOpen()) return this._dayMenu();
+    const words = this._words;
+    const drawn = this._drawnMode;
+    if (drawn === undefined) return undefined;
+    const { layout } = modeRow(drawn);
+    const offered = offeredModes(this._authored, layout);
+    const drawable = offered.filter((mode) => mode === drawn || this._draws(mode));
+    const open = this._host.modeMenuOpen();
+    if (!open) this._countHeld = null;
+    const count = this._count(drawn);
+    this._countHeld = count ? drawn : null;
+    const toggle = this._toggle(drawn);
+    if (drawable.length < 2 && !count && !toggle) return undefined;
+
+    const single = drawn === 'days' && this._numberOf(drawn) === 1;
+    const name = single ? (words.modeDay as string) : this._nameOf(drawn);
+    // Said whether or not this viewer may switch them.
+    const laned = this._lanesDrawn;
+    const label = laned ? `${name} · ${words.lanes}` : name;
+    // The Day List is there in a narrow card's own Weeks, as their list: nothing to widen for.
+    const missing = offered.filter((mode) => !drawable.includes(mode) && mode !== 'day_list');
+    const low = this._month.modeFits('full_month') === 'height' && layout === 'month';
+    const row = modeRow(drawn);
+    return {
+      label,
+      ...(laned && { brief: single || drawn === 'day' ? words.lanes : name }),
+      pictogram: (laned && row.lanes) || row.pictogram,
+      form: 'full',
+      name: words.modeNow.replace(
+        '{mode}',
+        () => `${this._spoken(drawn)}${laned ? words.separator + words.lanes : ''}`,
+      ),
+      inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
+      alone: true,
+      rows: drawable.length < 2 ? [] : drawable.map((mode) => this._row(mode, mode === drawn)),
+      ...(count && { count }),
+      ...(toggle && { toggle }),
+      ...(missing.length > 0 && {
+        missing: words[low ? 'tallerCard' : 'widerCard'].replace('{modes}', () =>
+          missing.map((mode) => words[modeRow(mode).name]).join(words.separator),
+        ),
+      }),
+      said: open && this._said ? this.sayRange(this._pages.rangeShown()) : '',
+      onPick: (mode) => this._pickMode(mode as PickableMode),
+      onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
+      onAuto: () => this._askFor(drawn, undefined),
+      onToggle: () => (drawn === 'list' ? this._toggleColumns() : this._toggleLanes()),
+    };
+  }
+}

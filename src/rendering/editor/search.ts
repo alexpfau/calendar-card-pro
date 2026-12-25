@@ -62,12 +62,14 @@ import type { SchemaCtx } from './panels';
 import * as Plan from './plan';
 import * as Profiles from './profiles';
 import * as Routing from './routing';
+import { LABELED_ACTIONS, cardActionLabelKey } from './schemas/actions';
 import * as Shown from './shown';
 import { interpolate } from './strings';
 import { type Describe, SUMMARY_SEPARATOR, wordValue } from './summary';
 import * as TodoList from './todo-list';
 import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
+import { CARD_TAP_ACTION } from './value';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, storedPath } from './workspace';
 import { yamlPathOf } from './yaml-paths';
@@ -408,6 +410,16 @@ function fieldTexts(
       }
     }
   }
+  // Of an action's choices those the card names itself, as Home Assistant has no word for them.
+  // The day's stand-in for the card's own tap has a name alone: no YAML says it.
+  const actions = 'ui_action' in node.selector ? (node.selector.ui_action?.actions ?? []) : [];
+  for (const action of actions) {
+    if (!LABELED_ACTIONS.includes(action)) continue;
+    text.push(
+      [action === CARD_TAP_ACTION ? undefined : action, 'option'],
+      [EditorLocalize.lookup(language, cardActionLabelKey(action)), 'option'],
+    );
+  }
   return text;
 }
 
@@ -655,10 +667,12 @@ function standing(
   const own = present.get(place.id);
   if (own) {
     // A whole-card setting is worded as its home holds and draws it, where its result opens:
-    // Month's page reads Tomorrow and Start of Week as Today, and offers neither.
+    // Month's page reads Tomorrow and Start of Week as Today, and offers neither. An action's own
+    // choices are this card's: a day's has one more where the card's tap is set.
     const home = keepsNoLayoutCopy(place.id);
+    const any = home && !('ui_action' in own.node.selector);
     return {
-      field: (home ? universeIndex(ctx.language, 'shared').fields.get(place.id) : undefined) ?? own,
+      field: (any ? universeIndex(ctx.language, 'shared').fields.get(place.id) : undefined) ?? own,
       status: { kind: state.kind === 'add' ? 'add' : 'live' },
       data: home ? sharedData(ctx) : ctx.data,
     };
@@ -1432,26 +1446,28 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
       : PROFILE_SETTINGS;
   // Those two switches are drawn only while the toolbar shows a calendar filter, and Hidden by
   // Default only while the filter lists this profile. A row for one the page does not draw waits
-  // on the control that would draw it. A lists-only card never draws Calendar Filter, so that wait
-  // is a calendar, as Starting Layout's is.
+  // on the control that would draw it.
   const toolbar = Config.resolveToolbar(ctx.config);
   const filterDrawn = toolbar.show && toolbar.legend !== false;
-  const listsAlone = todoOnly(ctx.config);
   const filterBy: FieldId | undefined = filterDrawn
     ? undefined
     : toolbar.show
-      ? listsAlone
-        ? HAS_CALENDAR.field
-        : 'card:toolbar.legend'
+      ? 'card:toolbar.legend'
       : 'card:toolbar.show';
-  const filterGate = filterBy === HAS_CALENDAR.field ? CALENDAR_GATE : CALENDAR_FILTER_GATE;
   const filterWait =
     filterBy === undefined
       ? undefined
       : {
           status: { kind: 'gated' as const, by: filterBy },
-          tag: Plan.needsTag(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)),
-          needs: needsText(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)) ?? '',
+          tag: Plan.needsTag(
+            CALENDAR_FILTER_GATE,
+            { card: ctx.data },
+            ctx.language,
+            labelNamer(ctx),
+          ),
+          needs:
+            needsText(CALENDAR_FILTER_GATE, { card: ctx.data }, ctx.language, labelNamer(ctx)) ??
+            '',
         };
   // Show is still on the page, so Hidden by Default waits on it rather than on a calendar's field.
   const showNeeds = ctx.t('profiles.show_in_legend');

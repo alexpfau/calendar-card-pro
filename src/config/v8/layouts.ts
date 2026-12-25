@@ -15,6 +15,7 @@ import type * as Types from '../types';
 import {
   COLUMN_ONLY_KEYS,
   LIST_OVERRIDE_KEYS,
+  LIST_V8_KEYS,
   MONTH_ONLY_KEYS,
   TIME_GRID_ONLY_KEYS,
   VIEW_BLOCKS,
@@ -56,12 +57,10 @@ export const NARROW_CARD_KEYS = ['narrow_card_height', 'narrow_card_max_height']
  * line of short ones. So it draws no location, description, countdown or progress, no "All day",
  * whose pill says it, and no lanes or day line, and its today indicator stands before the day's
  * number; it has lines of its own in place of compact limits, and cuts titles by its own rule
- * (`utils/summary-fit.ts`). An event over several days is on each of them, whatever
- * `split_multiday_events` says (`groupEventsByDay`). A day's forecast stays with List and Day Cards.
+ * (`utils/summary-fit.ts`). A day's forecast stays with List and Day Cards.
  */
 export const SUMMARY_IGNORED_KEYS = [
   'weather',
-  'split_multiday_events',
   'lanes',
   'lane_separator_width',
   'lane_separator_color',
@@ -120,7 +119,7 @@ const FRAME = ['mode', 'modes'];
 export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   agenda: {
     modes: {
-      list: { view: 'list', own: ['columns', 'narrow_card_height'] },
+      list: { view: 'list', own: LIST_V8_KEYS },
       summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
       day_cards: { view: 'column', own: ['arrange', ...COLUMN_ONLY_KEYS] },
     },
@@ -145,7 +144,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     shared: [
       'weather',
       'scroll',
-      ...without(MONTH_ONLY_KEYS, ['start', 'weeks', ...NARROW_CARD_KEYS]),
+      ...without(MONTH_ONLY_KEYS, ['start', 'modes', 'weeks', 'scroll', ...NARROW_CARD_KEYS]),
     ],
     frame: FRAME,
   },

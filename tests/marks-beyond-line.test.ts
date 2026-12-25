@@ -440,6 +440,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   // The row a title is cut in beside its time, which clamps in place of its summary.
   [CUT_ROW]: [CUT_ROW],
   '.grid-banner-title': ['.grid-banner-title'],
+  '.mode-measure': 'the mode button drawn out of sight, in a box of no size, to be measured',
   '.month-bar-start-label': 'a separate calendar tag, capped so it leaves room for the title',
   '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
@@ -480,6 +481,11 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   [WRAPPED_END]: [WRAPPED_END],
   [COMPACT]: [COMPACT],
   [LIMITED]: [LIMITED],
+  'ha-card.list-in-columns .content-container': 'as wide as the card, whose edge is past any mark',
+  'ha-card.list-in-columns.columns-scroll .content-container':
+    'the same, taking List’s columns sideways',
+  '.list-part.cut': 'cuts a day at its column’s foot; its events keep their own room inside it',
+  '.list-foot': 'a weekday’s name and a few words, at the end of a column',
 };
 
 describe('the room a box keeps at its inline edges (backlog item 263)', () => {

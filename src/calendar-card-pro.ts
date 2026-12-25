@@ -33,6 +33,7 @@ import * as OverlayConfig from './config/overlay';
 import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
+import { LAYOUT_NAMES } from './config/v8/layouts';
 import * as UpgradeV8 from './config/v8/migrate';
 import * as OverlayV8 from './config/v8/overlay';
 import { reportConfig } from './config/v8/report';
@@ -53,6 +54,7 @@ import * as EventDetails from './interaction/event-details';
 import type * as Times from './interaction/event-times';
 import * as Feedback from './interaction/feedback';
 import * as GridDraft from './interaction/grid-draft';
+import { watchPick } from './interaction/pick-watch';
 import type * as PopoverModel from './interaction/popover-model';
 import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
@@ -61,12 +63,11 @@ import * as Activation from './rendering/activation';
 import { profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
-import { openDateFieldPicker } from './rendering/date-field';
-import * as DatePicker from './rendering/date-picker';
-import * as DayPanel from './rendering/day-panel';
+import type * as DatePicker from './rendering/date-picker';
+import type * as DayPanel from './rendering/day-panel';
+import * as DialogNames from './rendering/dialog-names';
 import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
-import * as EventPopover from './rendering/event-popover';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
 import * as GridRender from './rendering/grid';
 import { GridController, type GridHost } from './rendering/grid-controller';
@@ -85,22 +86,26 @@ import * as LaneRender from './rendering/lanes';
 import { LanesController, type LanesHost, shownLaneLists } from './rendering/lanes-controller';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
+import { renderListColumns } from './rendering/list-columns';
+import { ListColumnsController, type ListColumnsHost } from './rendering/list-columns-controller';
 import * as Menu from './rendering/menu';
+import { ModesController, type ModesHost } from './rendering/modes-controller';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
 import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
-import * as Overlay from './rendering/overlay';
+import type * as Overlay from './rendering/overlay';
 import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
-import * as SearchPanel from './rendering/search-panel';
+import type * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import type { SummaryDays } from './rendering/summary';
 import { SummaryController, type SummaryHost } from './rendering/summary-controller';
 import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
+import { SwitcherController, type SwitcherHost } from './rendering/switcher-controller';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
@@ -122,10 +127,14 @@ import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
 import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
-import * as ChoiceCarry from './utils/choice-carry';
+import { type Choices, wasEdited } from './utils/card-memory';
+import { keysOf } from './utils/choice-carry';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
+import { dashboardAround } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
+import * as DeviceChoices from './utils/device-choices';
+import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
@@ -133,7 +142,10 @@ import * as FormatUtils from './utils/format';
 import * as GridUtils from './utils/grid';
 import * as GridTitleFit from './utils/grid-title-fit';
 import * as HassRelevance from './utils/hass-relevance';
+import * as HeadingFit from './utils/heading-fit';
 import * as Helpers from './utils/helpers';
+import { lanesOn } from './utils/lanes';
+import { columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
 import { mediaMatches } from './utils/media';
@@ -144,7 +156,7 @@ import * as PersonPictures from './utils/person-pictures';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
-import { eventCounts, withEndedDays } from './utils/summary-days';
+import { eventCounts, standOnce, withEndedDays } from './utils/summary-days';
 import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
@@ -159,15 +171,21 @@ import * as TodoChoice from './utils/todo-choice';
 import * as TodosLoader from './utils/todos-loader';
 import * as ToolbarFold from './utils/toolbar-fold';
 import { isScrollPauseOnlyMutation, observeTypographyAncestors } from './utils/typography-watch';
-import * as ViewChoice from './utils/view-choice';
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import { isWideAt } from './utils/wide-line';
 import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
 
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
+
+/**
+ * What the heading row's spacing gives up beside the mode button's pictogram: the row's gap, half
+ * the one before the arrows, and 8px of the blank around the month's caret (`styles/mode-menu.ts`).
+ */
+const HEADING_TIGHT = 20;
 
 //-----------------------------------------------------------------------------
 // GLOBAL TYPE DECLARATIONS
@@ -287,9 +305,6 @@ const TODOS_SLOT_PX = Constants.UI.TOOLBAR_COMMAND_WIDTH + Constants.UI.TOOLBAR_
  */
 const FOCUSABLE_EVENT = '[role="button"][tabindex]';
 
-/** A sidebar width key no card reads, so the width a device choice brings is read again. */
-const IMPORTED_WIDTH = '\u0000imported';
-
 /** No lists to judge: a card without lists. */
 const NO_LIST_ENTRIES: ReadonlyArray<Visibility.ListEntry> = Object.freeze([]);
 
@@ -369,6 +384,16 @@ interface StartMenuDrawn {
   config: Types.Config;
   widthPx: number | null;
 }
+
+/** How long after it was put on the page a card looks at the dashboard around it, once drawn. */
+const SETTLE_DELAY = 1000;
+
+/** A card's configuration as another card on its dashboard brings it up to date. */
+const upgradeWritten = (raw: Readonly<Record<string, unknown>>): DeviceChoices.ChoosingCard => {
+  const written = Config.withoutReading(raw);
+  const upgrade = UpgradeV8.upgrade(written);
+  return DeviceChoices.choosingCard(upgrade.config, () => keysOf(upgrade, written));
+};
 
 /**
  * Main Calendar Card Pro custom element.
@@ -549,6 +574,8 @@ class CalendarCardPro extends LitElement {
   } | null = null;
 
   private _partialTimer: number | null = null;
+  /** Whether the page shown lacks a calendar still to answer. */
+  private _pagePartial = false;
 
   /**
    * The calendars a cold load is still waiting for, and the request it belongs to; null while no
@@ -945,8 +972,8 @@ class CalendarCardPro extends LitElement {
     if (date === 'open' || date === 'panel') {
       const { openDay } = Localize.getTranslations(this.effectiveLanguage);
       return {
-        name: (day) =>
-          `${openDay}, ${MonthRender.monthDayTitle(new Date(day), this.effectiveLanguage)}`,
+        name: (day, said) =>
+          `${openDay}, ${said ?? MonthRender.monthDayTitle(new Date(day), this.effectiveLanguage)}`,
         apart: space === 'add',
       };
     }
@@ -1051,8 +1078,25 @@ class CalendarCardPro extends LitElement {
     }
 
     const params = this._detailsParams(event, color, origin);
-    if (params) this._openPopover(params);
+    if (!params) return;
+    this._openPopover(params, () => {
+      const now = this._eventAsHeld(event);
+      return now && this._detailsParams(now, color, origin);
+    });
   };
+
+  /**
+   * An event as the card holds it by now, for a press that had to wait: it may have been changed,
+   * or its calendar may be shown here no longer.
+   *
+   * @param event - The event's display copy, as it was pressed
+   * @returns It with what its calendar says now, or undefined where the card shows it no longer
+   */
+  private _eventAsHeld(event: Types.CalendarEventData): Types.CalendarEventData | undefined {
+    const target = Search.ringTargetOf(event);
+    const now = this._shownEvents.find((each) => Search.isRingTarget(each, target));
+    return now && { ...event, ...now, _source: now._source ?? now };
+  }
 
   /**
    * The popover's parameters for an existing event.
@@ -1267,18 +1311,34 @@ class CalendarCardPro extends LitElement {
    * whole page, closes it on Back and gives focus back afterwards.
    *
    * @param params - The popover's parameters, without what every popover shares
+   * @param again - The parameters for a press that had to wait, from those it was made with; undefined
+   *   where what was pressed is gone
    */
   private _openPopover(
     params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
+    again: (held: typeof params) => typeof params | undefined = (held) => held,
   ): void {
     const above = this._openingAbove;
     this._openingAbove = undefined;
-    const dialogParams = this._dialogParams({
-      ...params,
-      ...(above && { attach: (close: () => void) => above.opened(close) }),
-    });
+    const whole = (all: typeof params) =>
+      this._dialogParams({
+        ...all,
+        ...(above && { attach: (close: () => void) => above.opened(close) }),
+      });
     this._edits.refuseLiftingTouch();
-    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    this._showDialog(
+      DialogNames.EVENT_POPOVER_TAG,
+      whole(params),
+      () => {
+        params.todo?.dispose();
+        params.shared?.todo.dispose();
+        params.closed?.();
+      },
+      () => {
+        const now = again(params);
+        return now && whole(now);
+      },
+    );
     Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
@@ -1307,20 +1367,102 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does:
-   * the dialog's element, defined by the time the card runs, and what it opens with.
+   * Runs what a press opens with the dialogs, which come in a file of their own
+   * (`utils/dialogs-loader.ts`): at once where the page has it, as it has soon after the card first
+   * drew. Until then the press waits, on what was pressed, and opens once the file is in. It is let
+   * go once the user does anything else (`watchPick`), the card leaves the page or is given another
+   * configuration, and it opens nothing where the card is being edited by then.
+   *
+   * @param open - Opens it; told whether it waited, since what was pressed may be gone by then
+   * @param dropped - Lets go of what the press holds, where it never opens
+   * @param pressed - What was pressed, or a point on it
+   * @returns Whether the press waits
+   */
+  private _withDialogs(
+    open: (dialogs: DialogsLoader.Dialogs, waited: boolean) => void,
+    dropped: () => void,
+    pressed: Element | { readonly x: number; readonly y: number } | undefined,
+  ): boolean {
+    let mark: Element | null | undefined;
+    let wash: Animation | undefined;
+    let stopWatch: (() => void) | undefined;
+    const settled = () => {
+      stopWatch?.();
+      this._dropWaitingPress = undefined;
+      mark?.removeAttribute('aria-busy');
+      wash?.cancel();
+    };
+    const letGo = DialogsLoader.withDialogs(import.meta.url, {
+      open: (dialogs) => {
+        settled();
+        if (this._isBeingEdited) dropped();
+        else open(dialogs, stopWatch !== undefined);
+      },
+      dropped: () => {
+        settled();
+        dropped();
+      },
+      failed: () => {
+        settled();
+        dropped();
+        const { loadFailed } = Localize.getTranslations(this.effectiveLanguage);
+        this._notify(`${loadFailed} ${DialogsLoader.DIALOGS_FILE}`);
+      },
+    });
+    if (!letGo) return false;
+    this._dropWaitingPress = letGo;
+    stopWatch = watchPick(this, letGo);
+    mark =
+      pressed instanceof Element
+        ? pressed
+        : pressed &&
+          this.shadowRoot
+            ?.elementFromPoint?.(pressed.x, pressed.y)
+            ?.closest('button, [role="button"], [role="gridcell"]');
+    mark?.setAttribute('aria-busy', 'true');
+    // Still pressed, as far as anybody can see.
+    if (this._panelFeedback.feedback?.press !== false) {
+      const pressedIn = { boxShadow: 'inset 0 0 0 100vmax rgba(128, 128, 128, 0.2)' };
+      wash = mark?.animate?.(pressedIn, { duration: 1, fill: 'both' });
+      wash?.finished?.catch(() => undefined);
+    }
+    return true;
+  }
+
+  /**
+   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does,
+   * once the dialogs are there ({@link _withDialogs}).
    *
    * @param tag - The dialog's element name
    * @param params - What its `showDialog` receives
+   * @param dropped - Lets go of what the parameters hold, where it never opens
+   * @param again - The parameters once more, for a press that had to wait; undefined where what was
+   *   pressed is gone
    */
-  private _showDialog(tag: string, params: unknown): void {
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: tag,
-      dialogImport: () => customElements.whenDefined(tag),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+  private _showDialog(
+    tag: string,
+    params: {
+      readonly anchor?: Feedback.PressOrigin;
+      readonly from?: Overlay.OverlayParams['from'];
+    },
+    dropped: () => void = () => undefined,
+    again: () => typeof params | undefined = () => params,
+  ): void {
+    this._withDialogs(
+      (_dialogs, waited) => {
+        const dialogParams = waited ? again() : params;
+        if (!dialogParams) return dropped();
+        const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
+        (showDialog as Event & { detail?: unknown }).detail = {
+          dialogTag: tag,
+          dialogImport: () => customElements.whenDefined(tag),
+          dialogParams,
+        };
+        this.dispatchEvent(showDialog);
+      },
+      dropped,
+      params.anchor ?? params.from,
+    );
   }
 
   /**
@@ -1625,7 +1767,12 @@ class CalendarCardPro extends LitElement {
    * The toolbar width from which the month heading fits in full beside the arrows, and what that
    * width depends on. See `_syncMonthFit`.
    */
-  private _monthFit: { signature: string; fullFromPx: number } | null = null;
+  private _monthFit: {
+    signature: string;
+    fullFromPx: number;
+    fits?: number[];
+    spares?: number[];
+  } | null = null;
 
   /**
    * Fingerprint of the configuration last set, which keys this device's remembered view.
@@ -1633,6 +1780,18 @@ class CalendarCardPro extends LitElement {
    * every path that reads or writes the device's choice passes it by.
    */
   private _configFingerprint: string | null = null;
+
+  /**
+   * This card as its device's choices see it (`utils/device-choices.ts`), under the same key as
+   * `_configFingerprint`; null where it remembers nothing, as in the overlay.
+   */
+  private _choosing: DeviceChoices.ChoosingCard | null = null;
+
+  /**
+   * The card its layouts, modes and numbers are remembered with, and whether as full size's, which
+   * are its own; null where nothing is.
+   */
+  private _layoutsOf: { card: DeviceChoices.ChoosingCard; full: boolean } | null = null;
 
   /** Fingerprint of the configuration last set on the overlay's card (`_adoptOverlayChoice`). */
   private _overlayFingerprint: string | null = null;
@@ -1645,7 +1804,7 @@ class CalendarCardPro extends LitElement {
   /**
    * The same in v8's shape (`config/v8/migrate.ts`), upgraded once per configuration: what the
    * overlay builds its card's from (`_openOverlay`), and what this device's choices are kept under
-   * (`ChoiceCarry.keysOf`).
+   * (`_choosing`).
    */
   private _upgrade: UpgradeV8.Upgrade = { config: {} };
   private _futureConfig?: Pick<Types.Config, 'language'>;
@@ -1742,9 +1901,12 @@ class CalendarCardPro extends LitElement {
       fillsHeight: () => this._todoFills,
       root: () => this.shadowRoot,
       stored: (members) =>
-        this._configFingerprint === null
+        this._choosing === null
           ? {}
-          : TodoChoice.readTodoChoice(this._configFingerprint, undefined, members),
+          : DeviceChoices.chosenTodos(
+              DeviceChoices.chosenOn(this._choosing)?.choices ?? {},
+              members,
+            ),
       store: (patch) => {
         if (patch.sidebarMode && !this._isBeingEdited) this._heldSidebarMode = patch.sidebarMode;
         if ('sidebarList' in patch && !this._isBeingEdited) {
@@ -1762,16 +1924,30 @@ class CalendarCardPro extends LitElement {
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
       openDatePicker: (field, value, pick, didClose, openerRect) => {
-        const picker = openDateFieldPicker(field, value, {
-          dark: this._panelsDark(),
-          language: this.effectiveLanguage,
-          calendar: this._datePickerCalendar(),
-          openerRect,
-          ...this._panelFeedback,
-          pick,
+        let discarded = false;
+        let picker: DatePicker.DatePicker | undefined;
+        const waits = this._withDialogs(
+          ({ openDateFieldPicker }) => {
+            if (discarded) return;
+            picker = openDateFieldPicker(field, value, {
+              dark: this._panelsDark(),
+              language: this.effectiveLanguage,
+              calendar: this._datePickerCalendar(),
+              openerRect,
+              ...this._panelFeedback,
+              pick,
+              didClose,
+            });
+            if (!picker) didClose();
+          },
           didClose,
-        });
-        return picker && (() => picker.remove());
+          field,
+        );
+        if (!waits && !picker) return undefined;
+        return () => {
+          discarded = true;
+          picker?.remove();
+        };
       },
       addsEvents: () => this._canAddEvents,
       openShared: (add, day, anchor) =>
@@ -1818,6 +1994,7 @@ class CalendarCardPro extends LitElement {
         return this._drawsSidebar;
       },
       openSearchDay: (day) => this._pickSearchDay(day),
+      settled: () => !this.isLoading && !this._pages.pageLoads,
       openSearchPanel: (day, anchor) => this._openSearchPanel(day, anchor),
       showLists: () => this._calendarFilter.showEveryList(),
       calendar: () => this._todoCalendar(),
@@ -1848,7 +2025,10 @@ class CalendarCardPro extends LitElement {
     SwipeHost &
     GridEditsHost &
     PagesHost &
+    ListColumnsHost &
     FilterHost &
+    SwitcherHost &
+    ModesHost &
     OpenedDayHost &
     SummaryHost {
     return {
@@ -1862,26 +2042,33 @@ class CalendarCardPro extends LitElement {
       canAddEvents: () => this._canAddEvents,
       canSwipeDates: () => this._canSwipeDates,
       cardRightToLeft: () => this._cardRightToLeft,
+      cardWidthPx: () => this._cardWidthPx,
       config: () => this.config,
       dayAddButtons: () => this._dayAddButtons,
       dayIsOpen: () => this._day.dayIsOpen,
       hoursAdd: () => this._pressesWhere(() => true).hours === 'add',
       emptyDays: () => this._emptyDays,
+      entryHidden: (entry) =>
+        Profiles.entryFiltered(entry, this._calendarFilter.activeHiddenCalendars) ||
+        Visibility.configEntryHidden(entry, this._visibility),
       filterEmptied: (day) =>
         this._filterEmptied(day, {
           ...this._pages.drawnConfig(this._pages.pageShown, 'month'),
           show_past_events: true,
         }),
-      layoutName: () => this._layoutLabel(this._markedLayout),
+      layoutName: () => this._modes.layoutName,
       layoutView: () => this._layoutView,
       inFullSize: () => this.overlayFrame !== undefined,
       monthHolds: (day) => this._month.monthHolds(day),
       queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
       cardDayKey: (now) => this._dayKey(now),
-      configFingerprint: () => this._configFingerprint,
+      cardDrawn: () => this.updateComplete,
+      choosing: () => this._choosing,
+      kept: (stored) => this._kept(stored),
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
       drawsSidebar: () => this._drawsSidebar,
+      drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
       effectiveLanguage: () => this.effectiveLanguage,
@@ -1891,12 +2078,14 @@ class CalendarCardPro extends LitElement {
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
+      gridLanesToHave: () => this._lanes.gridLanesToHave,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
       goToPage: (start) => this._pages.goToPage(start),
       goToPickedDate: (day) => this._pages.goToPickedDate(day),
       hass: () => this.hass,
       haString: (key) => this._haString(key),
+      headerToolbar: () => this._headerToolbar(),
       holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
       inPanelView: () => this.layout === 'panel',
@@ -1904,23 +2093,67 @@ class CalendarCardPro extends LitElement {
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
       isBeingEdited: () => this._isBeingEdited,
+      modeWord: () => this._modeWord,
       isConnected: () => this.isConnected,
       isExpanded: () => this.isExpanded,
+      isHidden: () => this.hidden !== false,
       cardSize: () => this._cardSize(this._layoutView),
+      dayAsked: () => this._day.dayAsked,
+      leaveDay: () => this._day.leaveDay(),
+      carryOpenedDay: (day) => {
+        this._day.dropDay();
+        this._day.carryDay(day);
+      },
+      dayLanes: () => this._day.dayLanes,
       laneChoice: () => {
+        const picked = this._modes.lanesPicked;
+        if (picked !== undefined) return picked;
         const place = { layout: 'time_grid', mode: 'day' } as const;
         const line = ResolveV8.nearest(this._upgrade.config, place, 'lanes');
         return line && line.from !== 'card' ? line.value === true : undefined;
       },
       isInitialLoad: () => this.isInitialLoad,
+      keepPicks: (was, picks) => {
+        const of = this._layoutsOf;
+        if (of) this._kept(DeviceChoices.rememberPicks(of.card, was, picks, this._layoutsAt(of)));
+      },
+      keepView: (view) => {
+        const of = this._layoutsOf;
+        if (!of) return;
+        const at = { ...this._layoutsAt(of), mode: this._modes.modeOf(view) };
+        this._kept(DeviceChoices.rememberView(of.card, view, at));
+      },
+      calendarPx: () => this._layoutWidth(this.offsetWidth),
+      cardPx: () => this.offsetWidth,
+      columnsDay: () => this._listColumns?.scrolledDay() ?? null,
+      columnsReadWindows: () => this._listColumns?.readsWholeWindows === true,
+      columnsToDay: (day) => this._listColumns?.toDay(day),
+      columnsShow: (day) => this._listColumns?.bringBack(day),
+      columnsToStart: () => this._listColumns?.toStart(),
+      listColumnsChoice: () => this._modes.columnsPicked,
+      listColumnsFit: () => this._listColumnsFit,
+      listColumnsPins: () => this._listColumns?.pins,
+      listColumnsScroll: () => this._listColumns?.scrolls === true,
+      turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
+      turnWholePage: (direction) => this._pages.turnWholePage(direction),
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
+      lanesDrawnIn: (view) => this._layoutView === view && lanesOn(this._layoutConfig, view),
+      layoutDrawn: () => ({ view: this._effectiveView, columns: this._columnCount }),
       listLaneMode: () => this._lanes.listLaneMode,
       laneDatesEnd: (area) => this._lanes.datesEnd(area),
       listLanesScroll: () => this._lanes.listLanesScroll,
+      listsShown: () => this._listsShown,
       measureArea: () => this._scroll.measureArea(),
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
+      closeModeMenu: () => {
+        const open = Menu.hasOpenMenu(this.renderRoot, 'mode');
+        if (open) Menu.closeMenus(this.renderRoot, 'mode');
+        return open;
+      },
+      modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
+      noteView: (view, mode) => this._modes.noteView(view, mode),
       notifyUser: (message, action) => this._notify(message, action),
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
@@ -1932,18 +2165,32 @@ class CalendarCardPro extends LitElement {
         this._monthCellPress(this._pressesWhere(() => false, false).date, false) === 'panel',
       pressMonthCell: (day, cell, keyboard) => this._pressMonthCell(day, cell, keyboard),
       openEventPopover: (params) => this._openPopover(params),
+      offersView: (view) => this._modes.offersView(view),
+      overdueUnsaid: () => {
+        if (this._todoSetup.kind === 'none' || this._drawsTodosButton) return undefined;
+        const chrome = this._todos?.chrome?.(this._todoHost);
+        return chrome?.overdue ? chrome.overdueText : undefined;
+      },
       overlayFrame: () => this.overlayFrame,
+      pagePartial: () => this._pagePartial,
       pageRange: (page, now) => this._pages.pageRange(page, now),
       pageRequested: () => this._pages.pageRequested,
       pageShown: () => this._pages.pageShown,
       pointerDayHit: () => this._pointerDayHit,
+      previewCanSwitch: () => this._previewCanSwitch,
+      previewLayout: () => this._previewLayout,
+      queueBodyArrival: (side, dockWas) => this._swipe.queueBodyArrival(side, dockWas),
+      reconcileDock: (switchingView) => this._reconcileDock(switchingView),
+      refitPage: () => this._refitPage(),
       writtenConfig: () => this._rawConfig,
       refreshAfterWrite: (changed, shown) => this._refreshAfterWrite(changed, shown),
       renderRoot: () => this.renderRoot,
       repaintInPlace: () => this._repaintInPlace(),
+      requestedView: () => this.requestedView,
       requestUpdate: () => this.requestUpdate(),
       safeHass: () => this.safeHass,
       scheduleGridScaleSync: () => this._scheduleGridScaleSync(),
+      dayLanesScroll: () => this._scroll.dayLanesScroll,
       scrollsSideways: () => this._scroll.scrollsSideways,
       searchRing: () => this._searchRing,
       searchRingPending: () => this._searchRingPending,
@@ -1957,6 +2204,15 @@ class CalendarCardPro extends LitElement {
       setHomeStale: (value) => {
         this._homeStale = value;
       },
+      setLayoutDrawn: (fit) => {
+        this._effectiveView = fit.view;
+        this._columnCount = fit.columns;
+      },
+      setPreviewChoice: (choice, again) => this._setPreviewChoice(choice, again),
+      setShownConfig: (config) => {
+        this.config = config;
+        this._runListColumns();
+      },
       setSpaceArmedOn: (value) => {
         this._spaceArmedOn = value;
       },
@@ -1966,13 +2222,18 @@ class CalendarCardPro extends LitElement {
       setSwipeArrival: (value) => {
         this._swipe.swipeArrival = value;
       },
+      setViewChoice: (choice) => {
+        this._viewChoice = choice;
+      },
       settleSearchRing: () => this._settleSearchRing(),
+      settleShown: () => this._modes.settleShown(),
       shadowRoot: () => this.shadowRoot,
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,
       shownEvents: () => this._shownEvents,
       showsTodos: () => this._showsTodos,
-      storeTodoChoice: (patch) => this._storeTodoChoice(patch),
+      showTodosBody: (shown, side) => this._showTodos(shown, undefined, side),
+      startOnTodos: (todos) => this._startOnTodos(todos),
       lanesDrawn: () => this._lanes.lanesDrawn,
       turnPage: (direction) => {
         if (this._day.dayIsOpen) return this._day.turnDay(direction);
@@ -1983,15 +2244,17 @@ class CalendarCardPro extends LitElement {
       syncTitleScroll: () => this._syncTitleScroll(),
       titleMotion: () => this._titleMotion,
       todoAxis: () => this._todoAxis,
-      todoChoice: (fingerprint) => this._todoChoice(fingerprint),
       todoDays: () => this._todoDays,
       todoHost: () => this._todoHost,
       todoRoster: () => this._todoRoster(),
       todos: () => this._todos,
       todoSetup: () => this._todoSetup,
+      todosAsked: () => this._todosShown,
       todosOn: (start, days) => this._todosOn(start, days),
       toolbarFontGeneration: () => this._toolbarFontGeneration,
       updateEvents: (mode: 'cache' | 'network' | 'page') => void this.updateEvents(mode),
+      viewChoice: () => this._viewChoice,
+      viewIn: (layout) => this._modes.viewIn(layout),
       visibility: () => this._visibility,
       visibilityChanged: () => this._visibilityChanged,
       wantsNavigation: () => this._pages.wantsNavigation,
@@ -2087,17 +2350,22 @@ class CalendarCardPro extends LitElement {
       return;
     }
     const root = anchor?.getRootNode();
-    this._openPopover({
-      mode: 'event',
-      todo: session,
-      todoAboveDay: root instanceof ShadowRoot && root.host instanceof DayPanel.DayPanel,
-      calendarId: '',
-      calendars: [],
-      canEdit: false,
-      canDelete: false,
-      anchor: origin,
-      updated: () => undefined,
-    });
+    this._openPopover(
+      {
+        mode: 'event',
+        todo: session,
+        todoAboveDay:
+          root instanceof ShadowRoot && root.host.localName === DialogNames.DAY_PANEL_TAG,
+        calendarId: '',
+        calendars: [],
+        canEdit: false,
+        canDelete: false,
+        anchor: origin,
+        updated: () => undefined,
+      },
+      // Its row goes with the to-do, and with a list the card shows no longer.
+      (held) => (anchor && !anchor.isConnected ? undefined : held),
+    );
   }
 
   /**
@@ -2134,7 +2402,10 @@ class CalendarCardPro extends LitElement {
 
   /** The device's own sidebar choice, read only while `◧` is drawn (spec §6.3). */
   private _storedSidebar?: boolean;
-  private _sidebarWidthKey?: string;
+  private _sidebarWidthPlace?: {
+    readonly card: DeviceChoices.ChoosingCard;
+    readonly path: string | undefined;
+  };
   private _storedSidebarWidth?: number;
   private _sidebarWidthDraft?: number | null;
   private _sidebarResize?: SidebarResize;
@@ -2163,6 +2434,12 @@ class CalendarCardPro extends LitElement {
   private readonly _todoHost: TodoHost = this._makeTodoHost();
 
   private readonly _viewHost = this._makeViewHost();
+  /** The same for what stays with the view on screen while a day is opened over it. */
+  private readonly _layoutHost = {
+    ...this._viewHost,
+    effectiveConfig: () => this._layoutConfig,
+    effectiveView: () => this._layoutView,
+  };
   /** Month's measuring, selection and focus. */
   private readonly _month = new MonthController(this._viewHost);
   /** Grid's fitting passes and its now line. */
@@ -2181,17 +2458,21 @@ class CalendarCardPro extends LitElement {
   /** A new event drawn into Grid, and one dragged to another time. */
   private readonly _edits = new GridEditsController(this._viewHost, this._grid);
   /** The page shown, the one asked for, and the days each holds. */
-  private readonly _pages = new PagesController(
-    {
-      ...this._viewHost,
-      // The view's own pages, whatever day is opened over it.
-      effectiveConfig: () => this._layoutConfig,
-      effectiveView: () => this._layoutView,
-    },
+  private readonly _pages = new PagesController(this._layoutHost, this._month);
+
+  private readonly _switcher = new SwitcherController(this._layoutHost, this._pages, this._month);
+
+  private readonly _modes = new ModesController(
+    this._layoutHost,
+    this._pages,
     this._month,
+    this._switcher,
   );
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
+
+  /** List's days in columns, on a card that asks for them; every other has nothing of them. */
+  private _listColumns?: ListColumnsController;
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
@@ -2336,9 +2617,6 @@ class CalendarCardPro extends LitElement {
    */
   private _refreshAwaitsLoad: { ticket: number; startedAt: number } | null = null;
 
-  /** The setup as a viewer who sees no list meets it (`_viewerSetup`), and the one it was made from. */
-  private _unreachableSetup?: { from: TodoConfig.TodoSetup; setup: TodoConfig.TodoSetup };
-
   /** The lists as far as their visibility goes (`_listEntries`), and what they were read from. */
   private _listEntriesCache?: {
     source: unknown;
@@ -2356,8 +2634,12 @@ class CalendarCardPro extends LitElement {
   private _fitConfigCache: {
     config: Types.Config;
     visibility: Visibility.EntryVerdicts;
+    gridLanes: number | null;
     fitted: Types.Config;
   } | null = null;
+
+  /** How many of Grid's lanes its days were last fitted with (`_syncGridLanes`). */
+  private _gridLanesFitted: number | null = null;
 
   /** `events` without the hidden calendars' and hidden entries', and what it was filtered from. */
   private _shownEventsCache: {
@@ -2435,13 +2717,6 @@ class CalendarCardPro extends LitElement {
   private _menuFocusCarried = false;
 
   /**
-   * The view switcher's form that held focus as the coming render began, a segment or the
-   * collapsed switcher's button, which the other form takes over where that render swaps them
-   * (`_handFocusAcrossSwitcher`).
-   */
-  private _switcherFocusBefore: 'segment' | 'pill' | null = null;
-
-  /**
    * Whether the card's tap held focus as the coming render began, on the card itself or on the
    * control standing in for it (`_tapControl`), which `_keepTapFocus` hands to whichever of the
    * two that render draws.
@@ -2488,6 +2763,9 @@ class CalendarCardPro extends LitElement {
   /** Whether the render just made drew the event a pick rings (`Search.ringIn`). */
   private _searchRingDrawn = false;
 
+  /** Whether its days held that event at all, drawn or behind a "+N". */
+  private _searchRingOnPage = false;
+
   /**
    * The day a wide month holds the event a pick rings on but draws it only in its "+N more", in
    * the render just made: that day's panel is where the ring is drawn (`_syncSearchRing`).
@@ -2518,6 +2796,28 @@ class CalendarCardPro extends LitElement {
 
   /** The to-do a search picked, revealed once the panel has gone (`_searchGone`). */
   private _searchTodoPick: Search.SearchRow | null = null;
+
+  /**
+   * Whether the card is opening a picked result's place, the calendar, the To-dos view or the
+   * sidebar: found, not chosen, so the card starts where it did the next time (`_storeTodoChoice`).
+   */
+  private _finding = false;
+
+  /** Runs what opens a picked result's place. */
+  private _find(open: () => void): void {
+    this._finding = true;
+    try {
+      open();
+    } finally {
+      this._finding = false;
+    }
+  }
+
+  /** Lets go of the press that waits for the dialogs' file, if one does (`_withDialogs`). */
+  private _dropWaitingPress?: () => void;
+
+  /** Stops watching for what lets a pick go before it is shown (`watchPick`). */
+  private _pickWatch?: () => void;
 
   /**
    * How `handleAction` runs the actions only the card knows, for one press.
@@ -2629,7 +2929,10 @@ class CalendarCardPro extends LitElement {
   setLayoutPreviewSwitching(enabled: boolean): void {
     if ((enabled && !(this.preview && this.editMode)) || this._previewSwitching === enabled) return;
     this._previewSwitching = enabled;
-    if (!enabled) this._setPreviewChoice(undefined);
+    if (!enabled) {
+      this._setPreviewChoice(undefined);
+      this._modes.forgetPreview();
+    }
     this.requestUpdate();
   }
 
@@ -2642,8 +2945,8 @@ class CalendarCardPro extends LitElement {
     return choice && choice !== 'todos' ? choice : this.config.view;
   }
 
-  private _setPreviewChoice(choice: Types.SwitcherEntry | undefined): void {
-    if (choice === this._previewChoice) return;
+  private _setPreviewChoice(choice: Types.SwitcherEntry | undefined, again = false): void {
+    if (choice === this._previewChoice && !again) return;
     this._previewChoice = choice;
     this._previewFit =
       choice && choice !== 'todos'
@@ -3009,30 +3312,62 @@ class CalendarCardPro extends LitElement {
    * The configuration a layout's width is fitted against: the card's, with only the entries its
    * visibility conditions show this viewer, so a lane hidden from someone takes no room on their
    * card (`ViewConfig.laneFit`), and its lists reduced to the lanes they make their own
-   * (`_lanes.laneLists`), so the fit counts the lanes `_lanes.lanesDrawn` draws. The card's own configuration
-   * wherever no layout asks for lanes, or no condition hides an entry and the card has no list, so
-   * the fit of such a card reads exactly what it always did.
+   * (`_lanes.laneLists`), so the fit counts the lanes `_lanes.lanesDrawn` draws, and how many of
+   * Grid's the calendar filter leaves (`_lanes.gridLanesFitted`). The card's own configuration
+   * wherever no layout asks for lanes, or Grid does not, nothing hides an entry and the card has no
+   * list, so the fit of such a card reads exactly what it always did.
    */
   private get _fitConfig(): Types.Config {
     const config = this.config;
     const visibility = this._visibility;
     if (!ViewConfig.asksForLanes(config)) return config;
     const lists = this._lanes.laneLists(config);
-    if (visibility === Visibility.NO_VERDICTS && lists === config.todo_lists) return config;
+    const gridLanes = this._lanes.gridLanesFitted(this._calendarFilter.menuOpen);
+    if (
+      visibility === Visibility.NO_VERDICTS &&
+      lists === config.todo_lists &&
+      gridLanes === null
+    ) {
+      return config;
+    }
 
     const cache = this._fitConfigCache;
-    if (cache && cache.config === config && cache.visibility === visibility) return cache.fitted;
+    if (
+      cache?.config === config &&
+      cache.visibility === visibility &&
+      cache.gridLanes === gridLanes
+    ) {
+      return cache.fitted;
+    }
 
     const fitted = {
       ...config,
+      ...(gridLanes !== null && { _gridLanes: gridLanes }),
       entities:
         visibility.hidden.size === 0
           ? config.entities
           : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
       todo_lists: shownLaneLists(lists, visibility.lists),
     };
-    this._fitConfigCache = { config, visibility, fitted };
+    this._fitConfigCache = { config, visibility, gridLanes, fitted };
     return fitted;
+  }
+
+  /**
+   * Fits Grid's days anew once the calendar filter leaves it more or fewer lanes, so hiding someone
+   * brings back days asked for, and showing them again gives their lane its room. The first day in
+   * view stays the first, or the day a switch carried there stays in view (`_refitPage`).
+   */
+  private _syncGridLanes(): void {
+    const lanes = ViewConfig.laneFit(this._fitConfig, 'grid')?.count ?? null;
+    if (lanes === this._gridLanesFitted) return;
+    const first = this._gridLanesFitted === null || lanes === null;
+    this._gridLanesFitted = lanes;
+    if (first || this._effectiveView !== 'grid' || this._measuredWidthPx === null) return;
+    const fit = ViewConfig.resolveColumnFitIfPicked('grid', this._fitConfig, this._measuredWidthPx);
+    if (fit.columns === this._columnCount || fit.view !== 'grid') return;
+    this._columnCount = fit.columns;
+    this._refitPage();
   }
 
   /**
@@ -3144,30 +3479,31 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What this device chose for this card's to-dos; nothing on a card without lists, which reads
-   * nothing.
+   * Notes whether the storage took a choice. What it did not take stays on screen for as long as
+   * the page does, and nothing read from the storage afterwards may put it back.
    *
-   * @param fingerprint - The configuration's fingerprint
-   * @returns The choice
+   * @param stored - Whether it did
+   * @returns The same
    */
-  private _todoChoice(fingerprint: string | null): TodoChoice.TodoChoice {
-    return this._todoSetup.kind === 'none' || fingerprint === null
-      ? {}
-      : TodoChoice.readTodoChoice(fingerprint);
+  private _kept(stored: boolean): boolean {
+    if (!stored) this._holdsChoices = true;
+    return stored;
   }
+
+  /** Whether the card shows a choice the storage did not take. */
+  private _holdsChoices = false;
 
   /**
    * Records a viewer's to-do choice on this device; never while the card is edited or in the
-   * overlay, which remembers nothing.
+   * overlay, which remembers nothing, nor for what a search opens to show its result.
    *
    * @param patch - The members to change
    * @returns Whether storage took it
    */
   private _storeTodoChoice(patch: TodoChoice.TodoChoice): boolean {
-    return (
-      this._configFingerprint !== null &&
-      !this._isBeingEdited &&
-      TodoChoice.writeTodoChoice(this._configFingerprint, patch)
+    if (this._choosing === null || this._isBeingEdited || this._finding) return false;
+    return this._kept(
+      DeviceChoices.rememberTodos(this._choosing, patch, { narrow: this._modes.startsNarrow }),
     );
   }
 
@@ -3324,42 +3660,6 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The minimal switcher: the layout underneath and To-dos, the To-dos view's way in on a mixed
-   * card whose toolbar draws no switcher of its own, in its title row without a toolbar and in
-   * the switcher's slot with one. Its layout segment returns to the calendar and changes no
-   * layout, so it has no menu and never collapses.
-   *
-   * @returns The switcher, or undefined for none
-   */
-  private _minimalSwitcher(): Toolbar.ViewSwitcher | undefined {
-    const setup = this._viewerSetup;
-    if (setup.kind !== 'mixed' || !setup.reachable) {
-      return undefined;
-    }
-    const translations = Localize.getTranslations(this.effectiveLanguage);
-    const layout = this._isBeingEdited ? this.config.view : this.requestedView;
-    const label = translations[Toolbar.VIEW_LABEL_KEYS[layout]];
-    return {
-      views: [
-        { view: layout, label },
-        { view: 'todos', label: translations.viewTodos },
-      ],
-      selected: this._showsTodos ? 'todos' : layout,
-      layout,
-      name: translations.layout,
-      currentName: translations.layoutCurrent.replace('{view}', () => label),
-      inert: this._isBeingEdited,
-      fixed: true,
-      onSelect: (view, side) => {
-        const todos = view === 'todos';
-        if (!this._isBeingEdited && todos !== this._showsTodos) {
-          this._showTodos(todos, undefined, side);
-        }
-      },
-    };
-  }
-
-  /**
    * The to-do surfaces' type: the card's own event and time sizes in every layout, never a
    * layout's, written on their regions and on a sidebar block's peek. A CSS-wide keyword other than
    * initial reaches for the value the host inherits (todos/styles.ts), as it does on ha-card where
@@ -3495,7 +3795,7 @@ class CalendarCardPro extends LitElement {
     { switcher?: Toolbar.ViewSwitcher; close?: Toolbar.CloseButton } | undefined {
     if (this._todoSetup.kind === 'none') return undefined;
     if (Config.resolveToolbar(this.config).show) return undefined;
-    const switcher = this._minimalSwitcher();
+    const switcher = this._switcher.minimalSwitcher();
     const close = this._closeButton();
     if (!switcher && !close) return undefined;
     return { switcher, close };
@@ -3567,7 +3867,7 @@ class CalendarCardPro extends LitElement {
    * button. Read from the width alone, so a change of height never moves the plan (spec §7.10).
    */
   private get _reservesTodosSlot(): boolean {
-    const setup = this._viewerSetup;
+    const setup = this._switcher.viewerTodoSetup;
     const toolbar = Config.resolveToolbar(this.config);
     if (this._drawsTodosButton || !toolbar.show || !toolbar.todos) return false;
     const reachable = setup.kind === 'todo-only' || (setup.kind === 'mixed' && setup.reachable);
@@ -3620,6 +3920,8 @@ class CalendarCardPro extends LitElement {
     return {
       ...toolbar,
       body: 'todos',
+      // How a calendar's layout is drawn is nothing of this view's.
+      modes: undefined,
       heading: undefined,
       navigation: undefined,
       titled: !!this.effectiveTitle?.trim(),
@@ -3646,7 +3948,7 @@ class CalendarCardPro extends LitElement {
    * before `todos.js` has counted.
    */
   private get _keepsTodoAddRoom(): boolean {
-    const setup = this._viewerSetup;
+    const setup = this._switcher.viewerTodoSetup;
     if (setup.kind !== 'mixed' || !setup.reachable) {
       return false;
     }
@@ -3731,7 +4033,7 @@ class CalendarCardPro extends LitElement {
       this._storedSidebarWidth = width ?? undefined;
       clearTimeout(this._sidebarWidthTimer);
       this._sidebarWidthTimer = undefined;
-      if (phase === 'keyboard' && this._sidebarWidthKey !== undefined) {
+      if (phase === 'keyboard' && this._sidebarWidthPlace !== undefined) {
         this._sidebarWidthTimer = setTimeout(() => this._flushSidebarWidth(), 400);
       } else {
         this._saveSidebarWidth();
@@ -3742,10 +4044,11 @@ class CalendarCardPro extends LitElement {
   }
 
   private _saveSidebarWidth(): void {
-    if (this._sidebarWidthKey !== undefined) {
-      if (!TodoChoice.writeSidebarWidth(this._sidebarWidthKey, this._storedSidebarWidth)) {
-        Logger.debug('Could not save the sidebar width; keeping it on this card until reload');
-      }
+    const place = this._sidebarWidthPlace;
+    if (place === undefined) return;
+    const { card, path } = place;
+    if (!this._kept(DeviceChoices.rememberWidth(card, path, this._storedSidebarWidth))) {
+      Logger.debug('Could not save the sidebar width; keeping it on this card until reload');
     }
   }
 
@@ -3873,11 +4176,16 @@ class CalendarCardPro extends LitElement {
    * margin let a second measurement at the same width open the sidebar the first kept closed.
    * `sidebarOpens` holds the line with the dock's own hysteresis instead.
    *
+   * A list keeps its columns, where it has any: a sidebar that opens by itself does not take them.
+   *
    * @param view - The layout asked for, or the configured one while the card is being edited
    * @param calendarPx - The calendar column's width
    * @returns Whether it keeps that many days
    */
   private _layoutRoomy(view: Types.EffectiveView, calendarPx: number): boolean {
+    if (view === 'list') {
+      return this._todoSetup.kind !== 'mixed' || (this._listColumns?.keepsAt(calendarPx) ?? true);
+    }
     if (view !== 'column' && view !== 'grid') return true;
     const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, calendarPx, null);
     const least = Math.min(
@@ -3900,13 +4208,13 @@ class CalendarCardPro extends LitElement {
    * @param widthPx - The width the layout would have
    * @returns The layout and its day columns
    */
-  private _fitAt(widthPx: number): ViewConfig.ColumnFit {
-    return this._measuredWidthPx === null && this._viewChoice !== null
+  private _fitAt(widthPx: number, measured = this._measuredWidthPx): ViewConfig.ColumnFit {
+    return measured === null && this._viewChoice !== null
       ? ViewConfig.resolveColumnFitIfPicked(this.requestedView, this._fitConfig, widthPx)
       : ViewConfig.resolveColumnFitOnMeasurement(
           this.requestedView,
           this._fitConfig,
-          this._measuredWidthPx,
+          measured,
           widthPx,
           { view: this._effectiveView, columns: this._columnCount },
         );
@@ -3973,12 +4281,11 @@ class CalendarCardPro extends LitElement {
     this._sidebarResize?.cancel();
     this._sidebarResize = undefined;
     this._flushSidebarWidth();
-    this._sidebarWidthKey = this._storedSidebarWidth = this._sidebarWidthDraft = undefined;
+    this._sidebarWidthPlace = this._storedSidebarWidth = this._sidebarWidthDraft = undefined;
     this._todosShown = false;
     this._storedSidebar = undefined;
     this._heldSidebarMode = this._heldSidebarList = undefined;
     this._sidebarDecided = false;
-    this._calendarFilter.listsMatchStorage = true;
     for (const surface of this._todoSurfaces.values()) surface.dispose();
     this._todoSurfaces.clear();
     this._todos?.release?.(this._todoHost);
@@ -4513,6 +4820,50 @@ class CalendarCardPro extends LitElement {
     }
   }
 
+  /** The browser's frame the card last drew in, and how often it has drawn in it. */
+  private _drawnIn: { frame: unknown; times: number } = { frame: undefined, times: 0 };
+  private _saidEndless = false;
+
+  /**
+   * Whether the card has drawn `DRAWS_PER_FRAME` times without the browser getting a frame: two
+   * measurements that undo each other, each asking for the next draw. Lit runs one draw after
+   * another without a pause, so the page would hang.
+   *
+   * @returns Whether the next draw has to wait
+   */
+  private _drawsWithoutEnd(): boolean {
+    // The time of the current frame, the same however often it is read before the next one.
+    const frame = document.timeline?.currentTime;
+    if (typeof frame !== 'number') return false;
+    if (this._drawnIn.frame !== frame) this._drawnIn = { frame, times: 0 };
+    return ++this._drawnIn.times > Constants.UI.DRAWS_PER_FRAME;
+  }
+
+  /**
+   * Draws once the browser has had a frame, or after `FRAME_WAIT` where it gives none. While the
+   * card goes on asking, every further draw waits as well, one a frame.
+   *
+   * @returns Resolves once drawn
+   */
+  private async _drawInNextFrame(): Promise<void> {
+    if (!this._saidEndless && !document.hidden) {
+      this._saidEndless = true;
+      Logger.warn('The card keeps asking to be drawn again; drawing once per frame from here on');
+    }
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, Constants.TIMING.FRAME_WAIT);
+      requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    this._drawnIn = {
+      frame: document.timeline.currentTime,
+      times: Constants.UI.DRAWS_PER_FRAME,
+    };
+    super.scheduleUpdate();
+  }
+
   /**
    * Holds the card from drawing for the first time until what it waits for is in, or
    * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
@@ -4527,6 +4878,7 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
+    if (this.hasUpdated && this._drawsWithoutEnd()) return this._drawInNextFrame();
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
     this._askZone();
@@ -4544,23 +4896,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Readies a card with lists for its first draw: its to-dos read from the store, the cache with
-   * them, whatever `hass` it has by now; and its width taken at once rather than after
-   * `WIDTH_SETTLE_DELAY`, so the dock, and with it `◧` and the sidebar, is decided in the frame
-   * that first draws the card (spec §6.2). A width that moves later is handled as it always was.
+   * Readies a card for its first draw: its to-dos read from the store, the cache with them, whatever
+   * `hass` it has by now; and its width taken at once rather than after `WIDTH_SETTLE_DELAY`
+   * (`_drawsAtFirstWidth`), so the layout, the mode the toolbar names, the dock, and with it `◧` and
+   * the sidebar, are decided in the frame that first draws the card (spec §6.2). A width that moves
+   * later is handled as it always was.
    */
   private _beforeFirstPaint(): void {
-    if (this._futureConfig || this._todoSetup.kind === 'none' || !this.isConnected) return;
-    if (this.hass) this._todos?.sync?.(this._todoHost);
+    if (this._futureConfig || !this.isConnected || !this._drawsAtFirstWidth) return;
+    if (this.hass && this._todoSetup.kind !== 'none') this._todos?.sync?.(this._todoHost);
     if (this._cardWidthPx !== null) return;
+    // Not on screen it has no box, and its style names a length no one measured: `100%`.
+    if (!(this.getBoundingClientRect().width > 0)) return;
     const width = Number.parseFloat(getComputedStyle(this).width);
     if (!(width > 0)) return;
-    if (this._widthSettleTimerId !== null) {
-      clearTimeout(this._widthSettleTimerId);
-      this._widthSettleTimerId = null;
-    }
     this._syncToolbarLabels(width);
-    this._handleWidthMeasured(width);
+    this._handleWidthMeasured(width, false, false);
+    this._scheduleWidthMeasurement(width);
   }
 
   connectedCallback() {
@@ -4584,7 +4936,7 @@ class CalendarCardPro extends LitElement {
     this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
-    this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
+    this.toggleAttribute(DialogNames.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
     if (this._todoSetup.kind !== 'none') {
       // Refused before, as on a dropped connection, it is asked for again (the loader forgets it).
       if (this._todos === null) this._loadTodos();
@@ -4663,12 +5015,14 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._dropWaitingPress?.();
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
     // (`scheduleUpdate` holds no card off the page).
     // Put back before it drew, as a dashboard moving its cards does, it waits again for pending
     // files in `connectedCallback`, for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
+    this._pages.dropLoadSoon();
     if (!this._futureConfig) this._stopCard();
   }
 
@@ -4696,6 +5050,7 @@ class CalendarCardPro extends LitElement {
     this._todos?.release?.(this._todoHost);
     this._grid.stopGridDisclosureObserver();
     this._scroll.stopHeadPinObserver();
+    this._listColumns?.release();
     this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
@@ -4767,6 +5122,7 @@ class CalendarCardPro extends LitElement {
       CalendarChanges.CALENDARS_CHANGED_EVENT,
       this._handleCalendarsChanged,
     );
+    this._leaveDashboard();
     window.removeEventListener(
       Legend.LEGEND_CHANGED_EVENT,
       this._calendarFilter.handleLegendChanged,
@@ -4809,7 +5165,12 @@ class CalendarCardPro extends LitElement {
         if (this._month.syncMonthForm(layoutPx) && this.effectiveView === 'month') {
           this.requestUpdate();
         }
+        this._listColumns?.refit();
         this._calendarFilter.scheduleLegendFit();
+        // Drawn before it had a width, as in a hidden tab, and now about to be seen.
+        if (this.hasUpdated && this._cardWidthPx === null && this._drawsAtFirstWidth) {
+          this._handleWidthMeasured(width, false, false);
+        }
         this._scheduleWidthMeasurement(width);
       }
 
@@ -4851,24 +5212,22 @@ class CalendarCardPro extends LitElement {
     // The switcher's own threshold, the one the row drawn last needs, and the width the month
     // fits in full from. The first is there without a switcher too: a card's first measurement
     // crosses it from none, which draws the row the later measurements read.
-    const views = this._switcherViews;
+    const views = this._switcher.switcherLayouts;
     const thresholds = [
-      ToolbarFold.switcherLabelWidth(views.length > 0 ? views : ViewConfig.VIEWS),
+      ToolbarFold.switcherLabelWidth(views.length > 0 ? views : LAYOUT_NAMES),
       this._toolbarLabelMinWidthPx,
-      this._monthFit?.fullFromPx,
     ].filter((threshold): threshold is number => typeof threshold === 'number');
     // The month is drawn in the heading row, the calendar column's beside a docked sidebar.
+    const heading = this._monthFit
+      ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
+      : [];
     const band = (width: number | null): string =>
       width === null
         ? ''
-        : thresholds
-            .map((threshold) =>
-              (threshold === this._monthFit?.fullFromPx ? this._calendarBodyWidth(width) : width) >=
-              threshold
-                ? 1
-                : 0,
-            )
-            .join('');
+        : [
+            ...thresholds.map((from) => width >= from),
+            ...heading.map((from) => this._calendarBodyWidth(width) >= from),
+          ].join();
     const crossed = band(widthPx) !== band(this._toolbarWidthPx);
     const replanned = this._rowPlanKey(widthPx) !== this._rowPlanKey(this._toolbarWidthPx);
     // Words that overflowed at some width are tried again once the card grows past it.
@@ -4881,7 +5240,9 @@ class CalendarCardPro extends LitElement {
     // The guard's fold holds at the width it was recorded at, and only there.
     if (widthPx !== this._toolbarWidthPx) this._startFoldGuard = null;
     this._toolbarWidthPx = widthPx;
-    if ((crossed || replanned || outgrew) && Config.resolveToolbar(this.config).show) {
+    const unlaid = this._headerUnlaid;
+    this._headerUnlaid = false;
+    if ((crossed || replanned || outgrew || unlaid) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
     }
   }
@@ -4898,8 +5259,26 @@ class CalendarCardPro extends LitElement {
 
     this._widthSettleTimerId = window.setTimeout(() => {
       this._widthSettleTimerId = null;
-      this._handleWidthMeasured(widthPx);
+      this._handleWidthMeasured(widthPx, false, true);
     }, Constants.TIMING.WIDTH_SETTLE_DELAY);
+  }
+
+  /** Whether the width in use was read before the dashboard settled (`_drawsAtFirstWidth`). */
+  private _widthUnsettled = false;
+
+  /** The card's width once the dashboard has settled at one, or null. */
+  private get _settledWidth(): number | null {
+    return this._widthUnsettled ? null : this._cardWidthPx;
+  }
+
+  /**
+   * Whether the card takes the first width it can read at once, for the first frame it is seen in,
+   * and the settled one after `WIDTH_SETTLE_DELAY`: a card whose toolbar names what is drawn, and
+   * one with lists, which dock by width. Drawn at no width first, it said one layout for a moment and
+   * then another.
+   */
+  private get _drawsAtFirstWidth(): boolean {
+    return this._todoSetup.kind !== 'none' || Config.resolveToolbar(this.config).show;
   }
 
   //-----------------------------------------------------------------------------
@@ -5458,6 +5837,14 @@ class CalendarCardPro extends LitElement {
     return card instanceof Element && getComputedStyle(card).direction === 'rtl';
   }
 
+  /** What forgets where the panel about to open would open from, unless another has by then. */
+  private _forgetsOrigin(): () => void {
+    const origin = this._dayPanelOrigin;
+    return () => {
+      if (this._dayPanelOrigin === origin) this._dayPanelOrigin = null;
+    };
+  }
+
   /**
    * Opens a month day's panel: the day's events as the day model lists them, through Home
    * Assistant's dialog manager as the search panel is, beside what opened it, a wide day's
@@ -5509,10 +5896,7 @@ class CalendarCardPro extends LitElement {
     // pressed in it, open beside its words, as they do beside a wide day's.
     const at = origin && returnToAnchor ? { ...origin, rect: Feedback.wordsBox(anchor) } : origin;
     // Month's presentation, whichever layout it opened from.
-    const config = () =>
-      this.effectiveView === 'month'
-        ? this.effectiveConfig
-        : this._pages.drawnConfig(this._pages.pageShown, 'month');
+    const config = () => this._panelConfig;
     // Once available, keep the live region for in-flight check-offs even if the last row leaves.
     let showTodoStatus = false;
     const params: DayPanel.DayPanelParams = {
@@ -5522,13 +5906,7 @@ class CalendarCardPro extends LitElement {
         rows: () => {
           const ring = this._searchRing;
           const eligibility = this._panelEligibility(config());
-          const events = MonthDay.monthDayEvents(
-            this._shownEvents,
-            eligibility,
-            day,
-            this.effectiveLanguage,
-            this.hass,
-          );
+          const events = this._panelEvents(day, eligibility);
           const todos = this._todosOn(day, 1)?.[0];
           // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
@@ -5639,8 +6017,35 @@ class CalendarCardPro extends LitElement {
       language,
       focusRinged,
     };
-    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
+    this._showDialog(DialogNames.DAY_PANEL_TAG, params, this._forgetsOrigin());
     Logger.debug(`Opened the day panel for ${FormatUtils.getLocalDateKey(day)}`);
+  }
+
+  /** Month's configuration, which a day's panel draws with whichever layout it opens from. */
+  private get _panelConfig(): Types.Config {
+    return this.effectiveView === 'month'
+      ? this.effectiveConfig
+      : this._pages.drawnConfig(this._pages.pageShown, 'month');
+  }
+
+  /**
+   * The events a day's panel lists.
+   *
+   * @param day - The day, at local midnight
+   * @param eligibility - What decides which (`_panelEligibility`)
+   * @returns Its events, in order
+   */
+  private _panelEvents(
+    day: Date,
+    eligibility = this._panelEligibility(this._panelConfig),
+  ): Types.CalendarEventData[] {
+    return MonthDay.monthDayEvents(
+      this._shownEvents,
+      eligibility,
+      day,
+      this.effectiveLanguage,
+      this.hass,
+    );
   }
 
   /**
@@ -5660,8 +6065,8 @@ class CalendarCardPro extends LitElement {
     return { ...whole, filter_duplicates, ...(grid && { multiday_banners }) };
   }
 
-  /** How many events each day's panel lists, and how many of them are over, by date. */
-  private readonly _summaryCounts = new Map<string, { all: number; ended: number }>();
+  /** How many of each day's events are over, by date. */
+  private readonly _summaryEnded = new Map<string, number>();
 
   /**
    * The days of Agenda's Summary, with those everything on is over, which List leaves out and a
@@ -5672,7 +6077,7 @@ class CalendarCardPro extends LitElement {
    */
   private _summaryGrouped(): Types.EventsByDay[] {
     const days = this.groupedEvents;
-    this._summaryCounts.clear();
+    this._summaryEnded.clear();
     if (this.effectiveView !== 'list' || ViewConfig.summaryLines(this.config) === undefined) {
       return days;
     }
@@ -5697,25 +6102,47 @@ class CalendarCardPro extends LitElement {
     const on = eventCounts(still);
     const { start, days: span } = this._pages.pageRange(this._pages.pageShown);
     const over: Date[] = [];
+    const once = { key: '', days: [], at: 'first' } as const;
     MonthDay.monthDayLists(
-      this._shownEvents,
+      this._shownEvents.map((event) =>
+        EventUtils.standsOnce(event, config) ? { ...event, _standsOnce: once } : event,
+      ),
       this._panelEligibility(this._pages.drawnConfig(this._pages.pageShown, 'month')),
       start,
       span,
       this.effectiveLanguage,
       this.hass,
-    ).forEach(({ length: all }, at) => {
+    ).forEach((listed, at) => {
       const date = Dates.addDays(start, at);
       const key = FormatUtils.getLocalDateKey(date);
+      // What stands once is on its first day in view alone, though the panel has it on each.
+      const all = listed.filter(
+        (event) => !event._standsOnce || at === 0 || EventUtils.beginsOn(event, key),
+      ).length;
       const ended = Math.max(0, all - (on.get(key) ?? 0));
-      this._summaryCounts.set(key, { all, ended });
+      this._summaryEnded.set(key, ended);
       if (all > 0 && ended === all) over.push(date);
     });
-    return withEndedDays(days, over, config, this.effectiveLanguage, this.hass);
+    // List draws nothing for a day a calendar's limit empties, and it is not a free one either.
+    const kept = withEndedDays(days, over, config, this.effectiveLanguage, this.hass).filter(
+      ({ events, timestamp }) =>
+        events.length > 0 ||
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))),
+    );
+    return standOnce(
+      kept,
+      {
+        until: FormatUtils.getLocalDateKey(Dates.addDays(start, span)),
+        placeOf: this._summary.placeOf,
+      },
+      config,
+      this.effectiveLanguage,
+      this.hass,
+    );
   }
 
   /**
-   * What the days of Agenda's Summary leave to their panels, and what opens one.
+   * What the days of Agenda's Summary count beyond their snippets, and what opens their panels.
    *
    * @param days - The days drawn
    * @returns The Summary's days, or undefined where a List is drawn
@@ -5724,14 +6151,9 @@ class CalendarCardPro extends LitElement {
     if (days.length === 0 || ViewConfig.summaryLines(this.config) === undefined) {
       return undefined;
     }
-    const drawn = eventCounts(days);
     return {
-      beyond: ({ timestamp }) => {
-        const key = FormatUtils.getLocalDateKey(new Date(timestamp));
-        const { all, ended } = this._summaryCounts.get(key) ?? { all: 0, ended: 0 };
-        const count = Math.max(0, all - (drawn.get(key) ?? 0));
-        return { count, ended: Math.min(count, ended) };
-      },
+      ended: ({ timestamp }) =>
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))) ?? 0,
       more: (date, button) => this._openDayPanel(date, button, false, true),
     };
   }
@@ -5794,7 +6216,11 @@ class CalendarCardPro extends LitElement {
       ...this._panelFeedback,
       language: this.effectiveLanguage,
     };
-    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
+    const forget = this._forgetsOrigin();
+    this._showDialog(DialogNames.DAY_PANEL_TAG, params, () => {
+      forget();
+      peek.closed();
+    });
   }
 
   /**
@@ -5881,12 +6307,20 @@ class CalendarCardPro extends LitElement {
    * @param cardPx - The card's measured content width in CSS pixels
    * @param switchingView - The switch will open its carried date after this fit
    */
-  private _handleWidthMeasured(cardPx: number, switchingView = false): void {
+  private _handleWidthMeasured(
+    cardPx: number,
+    switchingView = false,
+    settled = !this._widthUnsettled,
+  ): void {
+    // A width read before the dashboard settled earns no hysteresis: the next is fitted as the first.
+    const measured = this._widthUnsettled ? null : this._measuredWidthPx;
+    this._widthUnsettled = !settled;
     // Beside a docked sidebar the layout fits the calendar column's width, which the dock is
     // decided from first, by the fit this draws with (spec §6.2); the card's own width everywhere
     // else, a card without lists always.
     const before = this._cardWidthPx;
     this._cardWidthPx = cardPx;
+    if (settled && this._modes.decideStart(cardPx)) this.requestUpdate();
     // The to-do surfaces read the width themselves (the rail, `◧`'s room, the floor), so a card
     // with lists draws again when it moves, whether or not the layout does.
     if (before !== cardPx && this._todoSetup.kind !== 'none') {
@@ -5901,20 +6335,22 @@ class CalendarCardPro extends LitElement {
     // the calendar body's from it (`_monthFormShort`).
     this._syncToolbarLabels(cardPx);
     if (this._month.syncMonthForm(widthPx) || docked) this.requestUpdate();
+    this._modes.settleShown();
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
-    // measurement has confirmed it, as `_chooseView` fitted it; the cold entry rule is the
+    // measurement has confirmed it, as `SwitcherController.chooseLayout` fitted it; the cold entry rule is the
     // configured view's alone. Otherwise the first measurement undoes a pick the switcher
     // granted: a reload at the width it was made at, or a press before the width settled.
-    const next = this._fitAt(widthPx);
+    const next = this._fitAt(widthPx, measured);
     // Two things on screen depend on the width without being the dashboard's layout: the day
     // columns the configured view is fitted to while it is being edited, and whether a grid
     // holding its days is crammed, which decides whether its days scroll sideways at
     // `min_day_width` (`_scroll.daysScroll`, backlog item 663) and so whether it swipes, with or without
     // the date navigation. A list's lanes too, which fit the width side by side, scrolling, or
-    // not at all.
+    // not at all, and how wide a grid's day is whose lanes scroll (backlog item 773).
     const shownBefore = this._shownColumnCount;
     const swipeBefore = this._swipe.swipeAvailable;
-    const daysScrollBefore = this._scroll.daysScroll;
+    const daysScrollBefore = this._scroll.daysScrollPx;
+    const dayLanesBefore = this._day.dayLanes;
     const lanesBefore = this._lanes.listLaneMode;
 
     const previousWidth = this._measuredWidthPx;
@@ -5942,7 +6378,8 @@ class CalendarCardPro extends LitElement {
       if (
         this._shownColumnCount !== shownBefore ||
         this._swipe.swipeAvailable !== swipeBefore ||
-        this._scroll.daysScroll !== daysScrollBefore ||
+        this._scroll.daysScrollPx !== daysScrollBefore ||
+        this._day.dayLanes !== dayLanesBefore ||
         lanesNow !== lanesBefore
       ) {
         this.requestUpdate();
@@ -6037,12 +6474,27 @@ class CalendarCardPro extends LitElement {
       Menu.closeMenus(this.renderRoot, 'layout');
       this.setLayoutPreviewSwitching(false);
     }
+    // The editor's preview draws the author's modes; the dashboard's come back as editing ends.
+    if (
+      (changedProps.has('editMode') || changedProps.has('preview')) &&
+      this._modes.settleShown() &&
+      this.hasUpdated
+    ) {
+      const fit = ViewConfig.resolveColumnFitIfPicked(
+        this.requestedView,
+        this._fitConfig,
+        this._measuredWidthPx,
+      );
+      this._effectiveView = fit.view;
+      this._columnCount = fit.columns;
+    }
     // First, so the menus, the legend and everything drawn below read this update's answer.
     const focusedTodos = this._showsTodos
       ? this._focusedInCard()?.closest('.todo-view-surface')
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
+    this._syncGridLanes();
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
     // render that takes the button away: the legend unfolding or going, every control of the
@@ -6056,8 +6508,14 @@ class CalendarCardPro extends LitElement {
     if (Menu.hasOpenMenu(this.renderRoot, 'overflow') && !this._startMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'overflow');
     }
-    if (Menu.hasOpenMenu(this.renderRoot, 'layout') && !this._layoutMenuMayStayOpen()) {
+    if (Menu.hasOpenMenu(this.renderRoot, 'layout') && !this._switcher.layoutMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'layout');
+    }
+    if (
+      Menu.hasOpenMenu(this.renderRoot, 'mode') &&
+      (this.hidden || this._showsTodos || this._modes.modeMenu()?.inert !== false)
+    ) {
+      Menu.closeMenus(this.renderRoot, 'mode');
     }
     // The search panel, likewise, before the card is edited or hidden, or loses its magnifier.
     if (this._search?.isOpen && (this._isBeingEdited || this.hidden || !this._searchButton())) {
@@ -6091,7 +6549,7 @@ class CalendarCardPro extends LitElement {
     this._calendarFilter.noteLegendFocus();
     this._retryHeldFocus = this._focusedInCard()?.matches('.fetch-error-retry') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
-    this._switcherFocusBefore = this._focusedSwitcherForm();
+    this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
@@ -6216,6 +6674,12 @@ class CalendarCardPro extends LitElement {
     this._drawPointerFeedback();
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
+    if (!this.isLoading && !this.isInitialLoad) {
+      if (this._report) setTimeout(this._report);
+      this._report = undefined;
+      // What a press opens comes in a file of its own, fetched once the card has drawn its events.
+      if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
+    }
     this._keepTapFocus();
     this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
@@ -6280,6 +6744,7 @@ class CalendarCardPro extends LitElement {
       this._reconcileDock();
     }
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
+      this._leaveDashboard();
       this._swipe.bodyArrival = undefined;
       this._swipe.swipeMotion?.cancel();
       this._swipe.swipeMotion = null;
@@ -6302,9 +6767,9 @@ class CalendarCardPro extends LitElement {
     if (
       (changedProps.has('editMode') || changedProps.has('preview')) &&
       !this._isBeingEdited &&
-      this._configFingerprint !== null
+      this._choosing !== null
     ) {
-      if (this._syncSidebarWidthChoice(this._configFingerprint)) {
+      if (this._syncSidebarWidthChoice(this._choosing)) {
         this._reconcileDock();
         this.requestUpdate();
       }
@@ -6326,6 +6791,8 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
     this._syncVisibilityWatch();
     this._scroll.syncDaysScrollStart();
+    if (calendarShown) this._listColumns?.sync();
+    else this._listColumns?.rest();
     this._swipe.syncSwipeArrival();
     this._swipe.syncFormFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
@@ -6339,7 +6806,7 @@ class CalendarCardPro extends LitElement {
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
     this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();
-    if (calendarShown) this._day.dayUpdated();
+    if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -6450,7 +6917,7 @@ class CalendarCardPro extends LitElement {
     this._handFocusToMenu();
     this._calendarFilter.handFocusFromChips();
     this._handFocusFromRetry();
-    this._handFocusAcrossSwitcher();
+    this._switcher.handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -6458,8 +6925,12 @@ class CalendarCardPro extends LitElement {
     this._noteStartMenu();
     // Before anything below scrolls an element into view in the area.
     if (this._scroll.daysScroll || this._searchRing) this._scroll.measureArea();
-    this._syncSearchRing();
-    this._todos?.searchUpdated?.(this._todoHost);
+    // An opened day that is drawn again to fit its rows takes the "+N more" a pick's panel would
+    // open from away with it.
+    if (!this._day.dayIsOpen || !this.isUpdatePending) {
+      this._syncSearchRing();
+      this._todos?.searchUpdated?.(this._todoHost);
+    }
     this._syncSearchBody();
     this._month.syncMonthFocus();
     Legend.markShortenedChips(this.renderRoot);
@@ -7009,16 +7480,48 @@ class CalendarCardPro extends LitElement {
     };
   }
 
+  /**
+   * Has List's days run in columns where the configuration drawn asks for them, or where this viewer
+   * may: a menu that could offer them has to hear when they would fit. What a viewer may is known
+   * once the card draws.
+   */
+  private _runListColumns(drawing = false): void {
+    const written = columnsLimit(this.config.list?.columns);
+    if ((written ?? 1) <= 1 && !(drawing && this._modes.mayPickColumns)) return;
+    this._listColumns ??= new ListColumnsController(this._viewHost);
+  }
+
+  /** Whether List, as it is or once picked, has room for its days in columns. */
+  private get _listColumnsFit(): boolean {
+    const lanes =
+      this.effectiveView === 'list'
+        ? (this._lanes.listLaneMode ?? 'list') !== 'list'
+        : ViewConfig.asksForLanes(this.config, 'list');
+    if (lanes) return false;
+    if (this.effectiveView !== 'list') return isWideAt(this._layoutWidth(this.offsetWidth), false);
+    return this._listColumns?.fits ?? false;
+  }
+
   /** The declarations a view writes for the card's own height. */
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
-    return CardSize.cardSizeStyle(
-      this.config,
-      view,
-      this._month.monthNarrow ? 'narrow' : 'wide',
-      this._holdsSectionsSlot,
-      !this.isExpanded,
-      view === 'month' && this._month.listsBeside,
-    );
+    const panelHeight = view === 'list' ? this._listColumns?.panelHeight : undefined;
+    return {
+      ...CardSize.cardSizeStyle(
+        this.config,
+        view,
+        this._drawnForm(view),
+        this._holdsSectionsSlot,
+        !this.isExpanded,
+        view === 'month' && this._month.listsBeside,
+      ),
+      ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
+    };
+  }
+
+  /** The form a month draws, or whether List's days stand in columns (`wide`) or in one. */
+  private _drawnForm(view: Types.EffectiveView): ViewConfig.MonthCardForm {
+    const narrow = view === 'list' ? !this._listColumns?.stands : this._month.monthNarrow;
+    return narrow ? 'narrow' : 'wide';
   }
 
   /**
@@ -7474,7 +7977,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     // The last gesture's click has had its chance, whatever this press lands on: an opened day may
-    // have kept that click to itself (`opened-day.ts` › `guardPress`).
+    // have kept that click to itself (`press-focus.ts` › `guardPress`).
     if (this._activePointerId === null) this._derivedClick = null;
     // A press on a link in an event's row is the link's: the browser follows it, so it is no
     // tap or hold on anything of the card's, and arms only for a swipe, which a finger may
@@ -7505,7 +8008,7 @@ class CalendarCardPro extends LitElement {
       Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
     const canSwipe = this._swipe.swipeStartsAt(ev);
-    const swipeable = canSwipe && this._swipe.swipeAvailable;
+    const swipeable = canSwipe && this._swipe.swipesFrom(path ?? this._pathOf(ev) ?? []);
     const edges =
       canSwipe && ev.pointerType === 'touch' && this._swipe.edgeSwipeAvailable
         ? ScrollEdge.scrollEdges(ev)
@@ -8261,6 +8764,7 @@ class CalendarCardPro extends LitElement {
     if (this._day.handleDayKey(ev)) return;
     if (this._handleEventKeyDown(ev)) return;
     if (this._month.handleMonthKeyDown(ev)) return;
+    if (this._listColumns?.handleColumnsKeyDown(ev)) return;
     if (ev.currentTarget != null && ev.target !== ev.currentTarget) return;
 
     if (ev.key === 'Enter' || ev.key === ' ') {
@@ -8346,7 +8850,7 @@ class CalendarCardPro extends LitElement {
     if (press === undefined) return;
     // The panel stands for the list the weeks have no room for, so its day is the selected one.
     if (press === 'panel' && this._month.weeksAlone) this._month.selectMonthDay(day);
-    if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell);
+    if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell, keyboard);
     else {
       const actions = this._cardActions(null, originOf(cell), day);
       Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
@@ -8368,6 +8872,9 @@ class CalendarCardPro extends LitElement {
    * @param dayTimestamp - A day to run on with no hit, from a day's button
    * @param button - That button; absent for the Day Panel's +, which opens the add form as the
    *   toolbar's does, in Grid too (spec §10.3)
+   * @param keyboard - Whether a key or assistive technology pressed it, as whatever names no hit is
+   *   unless it says otherwise. A pointer's press still owes a click, which an opened day keeps off
+   *   what it brings under the finger
    */
   private _runDayPress(
     press: DayPress,
@@ -8375,6 +8882,7 @@ class CalendarCardPro extends LitElement {
     origin?: Feedback.PressOrigin,
     dayTimestamp?: number,
     button?: EventTarget | null,
+    keyboard = hit === undefined,
   ): void {
     Logger.debug(`Pressed a day: ${press}`);
     if (press === 'open' || press === 'panel') {
@@ -8384,7 +8892,7 @@ class CalendarCardPro extends LitElement {
       // The panel opens under the finger, which would act on it as it lifts. An opened day keeps that
       // off itself, since the finger's end never reaches a card that has drawn over what it touched.
       if (press === 'panel' || !this._day.hasRoomForDay) this._edits.refuseLiftingTouch();
-      this._day.pressDay(new Date(day), anchor, press === 'panel', hit === undefined);
+      this._day.pressDay(new Date(day), anchor, press === 'panel', keyboard);
       return;
     }
     const action = this.config.day_tap_action;
@@ -8564,6 +9072,7 @@ class CalendarCardPro extends LitElement {
    */
   setConfig(config: Partial<Types.Config>): void {
     this.given = { config };
+    this._dropWaitingPress?.();
     const wasBlocked = this._futureConfig !== undefined;
     // The card reads every shape up to v8's (`config_version: 8`, backlog items 761, 762).
     if (ShapeV8.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
@@ -8607,6 +9116,9 @@ class CalendarCardPro extends LitElement {
     ) as unknown as Types.Config;
 
     this.config = mergedConfig;
+    this._listColumns?.release();
+    this._listColumns = undefined;
+    this._runListColumns();
     // A start date read from the page URL is resolved before anything reads it (`_urlStartDate`).
     this._urlStartDate = StartDate.isUrlAnchored(mergedConfig.start_date)
       ? (mergedConfig.start_date as string)
@@ -8655,8 +9167,10 @@ class CalendarCardPro extends LitElement {
         },
       });
     }
-    // Reported as written, before anything replaced it.
-    if (!this.overlayFrame) reportConfig(written, todos.kind !== 'none');
+    // Once the card has drawn (`updated`), since nothing drawn waits for it.
+    this._report = this.overlayFrame
+      ? undefined
+      : () => reportConfig(written, todos.kind !== 'none');
     Config.normalizeLengthOptions(this.config);
     ViewConfig.validateView(this.config);
     // Reported once per configuration, rather than by every render that leaves them out.
@@ -8700,13 +9214,16 @@ class CalendarCardPro extends LitElement {
       }
     }
 
+    // From here on `config` is what the card draws: the author's, with this device's modes.
+    this._modes.takeAuthored(this.config, this._upgrade.config);
     // Column fitting is hysteretic: it holds the current answer inside a band so
     // the layout does not oscillate. Discarding that state on every setConfig()
     // re-fit the card from scratch, so an edit unrelated to layout could drop a
     // measured column card back to the list view at an unchanged width and leave
     // it there until the next resize. Only seed from a fit that a real
     // measurement produced — the optimistic pre-measurement answer must not.
-    const replaced = this._syncDeviceChoice(written);
+    const replaced = this._syncDeviceChoice();
+    this._modes.settleShown();
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
     if (replaced) this._day.dropDay();
@@ -8863,6 +9380,8 @@ class CalendarCardPro extends LitElement {
     const moved = StartDate.startDayKey(startDate, now) !== StartDate.startDayKey(current, now);
     // A new object, never an edit: a configuration is not changed once it has been resolved.
     this.config = { ...this.config, start_date: startDate };
+    this._modes.moveStartDate(startDate);
+    this._modes.settleShown();
     // A page's query names its own first day, so only home's moves with the form.
     if (!moved) return this._pages.pageRequested === null ? 'reload' : 'none';
     this._day.dropDay();
@@ -8896,20 +9415,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /** Adopts a width from this dashboard view and configuration, only on the dashboard itself. */
-  private _syncSidebarWidthChoice(fingerprint: string): boolean {
+  private _syncSidebarWidthChoice(card: DeviceChoices.ChoosingCard, again = false): boolean {
     if (this._isBeingEdited || this.overlayFrame) return false;
-    const widthKey =
-      this._todoSetup.kind === 'none'
-        ? undefined
-        : JSON.stringify([this.ownerDocument.location?.pathname, fingerprint]);
-    if (widthKey === this._sidebarWidthKey) return false;
+    const none = this._todoSetup.kind === 'none';
+    const path = this.ownerDocument.location?.pathname;
+    const was = this._sidebarWidthPlace;
+    if (none ? !was : !again && was?.card.key === card.key && was.path === path) return false;
     this._sidebarResize?.cancel();
     this._flushSidebarWidth();
-    this._sidebarWidthKey = widthKey;
-    this._storedSidebarWidth =
-      widthKey === undefined ? undefined : TodoChoice.readSidebarWidth(widthKey);
+    this._sidebarWidthPlace = none ? undefined : { card, path };
+    this._storedSidebarWidth = none
+      ? undefined
+      : DeviceChoices.chosenWidth(DeviceChoices.chosenOn(card)?.choices ?? {}, path);
     return true;
   }
+
+  /** Reports what the configuration gets wrong, until it has. */
+  private _report?: () => void;
 
   /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
   private _writtenConfig: Readonly<Record<string, unknown>> = {};
@@ -8928,30 +9450,110 @@ class CalendarCardPro extends LitElement {
     this._sourcelessRead = true;
     if (this._calendarFilter.sourcelessPeople().length === 0) return;
     this._configFingerprint = null;
-    this._syncDeviceChoice(this._writtenConfig);
+    this._syncDeviceChoice();
   }
 
   /**
-   * Whether v7's choices for the card wait to be carried until it is connected and not being
-   * edited (`_carryPendingChoice`).
+   * Whether the dashboard around the card is still to be looked at for it: once it is connected and
+   * nobody is editing (`_settleChoices`).
    */
-  private _pendingImport = false;
+  private _pendingSettle = false;
+
+  /** Settles the dashboard once the card has drawn, where nothing depends on it before. */
+  private _settleTimer?: ReturnType<typeof setTimeout>;
+
+  /** Whether the card shows what v7 kept for it, which is still to be written down. */
+  private _showsOlder = false;
+
+  /** Whether anything on the card is a device's choice: its layout, its filter or its to-dos. */
+  private _readsChoices = false;
+
+  /** How often this page had settled a dashboard when the card last read its choices. */
+  private _readAt = -1;
 
   /**
-   * Carries what v7 kept for the card on this device, once it is connected and not being edited,
-   * and reads it again from where v8 keeps it.
+   * Looks at the dashboard around the card, where that is still to be done, and reads the card's
+   * choices again where it changed them, or another card on the page did since they were read.
    *
-   * @returns Whether it carried them
+   * @returns Whether it read them again
    */
   private _carryPendingChoice(): boolean {
-    if (!this._pendingImport || !this.isConnected || this._isBeingEdited) return false;
-    // Connected and not edited, the sync carries them itself; a layout it brings is fitted at the
-    // width already measured.
+    if (this._choosing === null || !this.isConnected || this._isBeingEdited) return false;
+    const looks = this._pendingSettle;
+    if (looks) this._settleChoices(this._choosing);
+    // Read before it stood on its dashboard, a card has missed what another there had drafted.
+    const missed = looks && DeviceChoices.isDrafted(this._choosing);
+    if (!missed && !this._missedChoices) return false;
+    this._readChoicesAgain();
+    return true;
+  }
+
+  /**
+   * Has the dashboard this card stands on settled: in this page's memory at once where the card may
+   * be one that was edited (`DeviceChoices.draftAround`), and for good once it has drawn
+   * (`settleAround`), what v7 kept for the card, which shows by then, with it. A card that finds no
+   * dashboard around it keeps its choices until it is edited, as ever.
+   *
+   * Nothing is written before the card has drawn, since a preview may be told that it is one only
+   * after it was put on the page.
+   *
+   * @param card - The card
+   */
+  private _settleChoices(card: DeviceChoices.ChoosingCard): void {
+    // Asked while the dashboard is edited too, which is when it is noted how old its state is.
+    const around = dashboardAround(this, this.given?.config);
+    // A card in a stack is told a moment later that it is being edited.
+    if (around?.editing) return;
+    this._pendingSettle = false;
+    // Whoever asked reads the choices next.
+    if (around) DeviceChoices.draftAround(around, card, upgradeWritten);
+    const unsettled = around !== undefined && DeviceChoices.isUnsettled(around);
+    if (!unsettled && !this._showsOlder) return;
+    clearTimeout(this._settleTimer);
+    this._settleTimer = setTimeout(() => {
+      this._settleTimer = undefined;
+      if (this._isBeingEdited || !this.isConnected) {
+        this._pendingSettle = true;
+        return;
+      }
+      this._showsOlder = false;
+      if (around) DeviceChoices.settleAround(around, upgradeWritten);
+      DeviceChoices.carryOlder(card);
+    }, SETTLE_DELAY);
+  }
+
+  /**
+   * Lets go of the dashboard around the card, which left it or turned out to be a preview: nothing
+   * drafted of it is read or written for this card any more. It is looked at again once the card is
+   * back.
+   */
+  private _leaveDashboard(): void {
+    clearTimeout(this._settleTimer);
+    this._settleTimer = undefined;
+    if (this._choosing) this._choosing.around = undefined;
+    this._pendingSettle = this._readsChoices;
+  }
+
+  /**
+   * Whether a dashboard was settled since the card read its choices: never for one that reads none,
+   * nor for one that shows a choice the storage did not take, which stays until the page goes, nor
+   * for one that has been edited since, of which nothing is left to read.
+   */
+  private get _missedChoices(): boolean {
+    return (
+      this._readsChoices &&
+      !this._holdsChoices &&
+      this._readAt !== DeviceChoices.timesSettled() &&
+      !(this._choosing && wasEdited(this._choosing.key))
+    );
+  }
+
+  /** Reads the card's choices again, and fits the layout they bring to the width measured. */
+  private _readChoicesAgain(): void {
     this._configFingerprint = null;
-    this._syncDeviceChoice(this._writtenConfig);
+    this._syncDeviceChoice();
     if (this._cardWidthPx !== null) this._handleWidthMeasured(this._cardWidthPx);
     this.requestUpdate();
-    return true;
   }
 
   /**
@@ -8960,50 +9562,47 @@ class CalendarCardPro extends LitElement {
    *
    * Each half is read for itself, the view only while the switcher is on and the hidden
    * calendars only while the legend is, so a card with a legend and no switcher remembers
-   * too. A different fingerprint is a different configuration, which is what resets every
-   * device to `view`, and to the calendars it starts hidden, after an edit. Nothing is deleted here:
-   * Home Assistant builds a fresh card for a changed configuration rather than handing it to
-   * the old one, so a card almost never learns which configuration it replaced. The cost is
-   * narrow and stated in the docs: a configuration changed back to exactly what it was finds
-   * the choice made for it again.
+   * too. An edited card is recognized as the one it was (`_settleChoices`) and keeps every choice
+   * but the one about the setting that was edited. Before it is on the page it can only be found by
+   * its configuration, which every card but an edited one is.
    *
-   * @param rawConfig - Configuration exactly as Home Assistant passed it
    * @returns True when the configuration is a different one from the last
    */
-  private _syncDeviceChoice(rawConfig: unknown): boolean {
-    // Keyed by v8's shape, so a card keeps its device's choices across the save that writes it; an
-    // older card's first load carries over what v7 kept (`ChoiceCarry`).
-    const fingerprint = ChoiceCarry.keyOf(this._upgrade.config);
-    if (this.overlayFrame) return this._adoptOverlayChoice(fingerprint, this.overlayFrame);
-    // Only a card that reads the device's choices carries them, so one that reads none still
-    // touches no storage.
+  private _syncDeviceChoice(): boolean {
+    const config = this._upgrade.config;
+    const key = DeviceChoices.keyOf(config);
+    if (this.overlayFrame) return this._adoptOverlayChoice(key, this.overlayFrame);
+    const [upgrade, written] = [this._upgrade, this._writtenConfig];
+    const card =
+      this._choosing?.key === key
+        ? this._choosing
+        : DeviceChoices.choosingCard(config, () => keysOf(upgrade, written));
+    // Only a card that reads the device's choices looks at its dashboard, so one that reads none
+    // still touches no storage.
     const reads =
-      this._wantsViewSwitcher ||
-      this._calendarFilter.wantsLegend ||
-      this._todoSetup.kind !== 'none';
-    this._pendingImport = false;
-    if (this._upgrade.config !== rawConfig && reads) {
-      // Home Assistant says a card is the editor's preview only after it is configured, and a
-      // preview, configured anew on every keystroke, must never move them: carried once it is
-      // connected and known not to be one (`_startCard`).
-      if (!this.isConnected || this._isBeingEdited) this._pendingImport = true;
-      else this._importDeviceChoice();
-    }
-    this._syncSidebarWidthChoice(fingerprint);
-    if (fingerprint === this._configFingerprint) return false;
+      this._offersLayouts || this._calendarFilter.wantsLegend || this._todoSetup.kind !== 'none';
+    this._readsChoices = reads;
+    if (card !== this._choosing) this._pendingSettle = reads;
+    if (this._pendingSettle && this.isConnected && !this._isBeingEdited) this._settleChoices(card);
+    const again = this._configFingerprint === null;
+    this._syncSidebarWidthChoice(card, again);
+    this._choosing = card;
+    if (key === this._configFingerprint) return false;
 
-    this._configFingerprint = fingerprint;
-    const remembered = this._wantsViewSwitcher ? ViewChoice.readViewChoice(fingerprint) : undefined;
-    this._viewChoice =
-      remembered !== undefined &&
-      remembered !== this.config.view &&
-      this._switcherViews.includes(remembered)
-        ? remembered
-        : null;
+    this._configFingerprint = key;
+    this._holdsChoices = false;
+    this._readAt = DeviceChoices.timesSettled();
+    const chosen = reads ? DeviceChoices.chosenOn(card) : undefined;
+    const choices = chosen?.choices ?? {};
+    this._showsOlder = chosen?.older === true;
+    if (this._showsOlder && !this._pendingSettle) this._settleChoices(card);
+    this._layoutsOf = { card, full: false };
+    this._takeViewChoice(this._offersLayouts ? choices : null);
 
     // What this device chose for the card's to-dos: its body and its sidebar.
-    const todo = this._todoChoice(fingerprint);
     const setup = this._todoSetup;
+    const todo =
+      setup.kind === 'none' ? {} : DeviceChoices.chosenTodos(choices, TodoChoice.EAGER_MEMBERS);
     this._todosShown =
       setup.kind === 'todo-only' ||
       (todo.surface ?? (setup.startsOnTodos ? 'todos' : 'calendar')) === 'todos';
@@ -9013,34 +9612,51 @@ class CalendarCardPro extends LitElement {
     this._storedSidebar = todo.sidebarOpen;
     this._heldSidebarMode = this._heldSidebarList = undefined;
     this._sidebarDecided = false;
-    this._calendarFilter.startFromDevice(fingerprint, todo.hiddenLists);
+
+    this._calendarFilter.startFromDevice(chosen?.choices);
     return true;
   }
 
   /**
-   * Carries what v7 kept for this card on this device over to v8's stores, once: the layout, the
-   * hidden chips, Only, the to-do choices and the sidebar's width on every page
-   * (`ChoiceCarry.carryChoices`). Nothing where v8 already has a choice.
+   * Takes the layout this device last picked for the card, and what its mode menu chose
+   * (`_layoutsOf`), where the card still offers them.
+   *
+   * @param choices - The device's choices on the card, or null where it is not asked
    */
-  private _importDeviceChoice(): void {
-    const lists = this._todoSetup.kind !== 'none';
-    const carried = ChoiceCarry.carryChoices(
-      ChoiceCarry.keysOf(this._upgrade, this._writtenConfig),
-      [
-        ...(this._wantsViewSwitcher || this._calendarFilter.wantsLegend ? (['view'] as const) : []),
-        ...(lists ? (['todos', 'width'] as const) : []),
-      ],
-    );
-    if (!carried) return;
-    // What it moved is read again, even under a fingerprint the card already reads.
-    this._configFingerprint = null;
-    if (lists) this._sidebarWidthKey = IMPORTED_WIDTH;
+  private _takeViewChoice(choices: Choices | null): void {
+    const of = this._layoutsOf;
+    const kept =
+      of && choices && DeviceChoices.chosenLayouts(of.card, choices, this._layoutsAt(of));
+    const picked = this._modes.startFromDevice(kept, this._settledWidth);
+    this._viewChoice = picked !== undefined && picked !== this.config.view ? picked : null;
+  }
+
+  /** Where a layout is chosen now, for the setting of the author's that it answers to. */
+  private _layoutsAt({ full }: { readonly full: boolean }): DeviceChoices.ChoosingPlace {
+    return {
+      full,
+      narrow: !full && this._modes.startsNarrow,
+      modes: this._modes.keepsPicks,
+    };
   }
 
   /**
-   * What the overlay's card takes for the device's choice: nothing it remembers, so it opens in
-   * the layout its configuration names every time, and the calendars the card that opened it
-   * hides. Nothing is read from the device's storage or written to it: `_configFingerprint`
+   * Starts a card with calendars and lists on the To-dos view, or in the calendar, as `narrow` says
+   * (`ModesController.decideStart`), where nobody chose either on this device.
+   *
+   * @param todos - Whether it starts on To-dos
+   */
+  private _startOnTodos(todos: boolean): void {
+    this._todoSetup = { ...this._todoSetup, startsOnTodos: todos };
+    if (this._choosing === null) return;
+    const choices = DeviceChoices.chosenOn(this._choosing)?.choices ?? {};
+    if (choices.surface === undefined) this._todosShown = todos;
+  }
+
+  /**
+   * What the overlay's card takes for the device's choice: the layout and its modes last chosen in
+   * full size, kept beside the card's (`_layoutsOf`), and the calendars the card that opened it
+   * hides. Nothing else is read from the device's storage or written to it: `_configFingerprint`
    * stays null.
    *
    * @param fingerprint - The configuration's fingerprint
@@ -9051,7 +9667,12 @@ class CalendarCardPro extends LitElement {
     if (fingerprint === this._overlayFingerprint) return false;
     this._overlayFingerprint = fingerprint;
     this._configFingerprint = null;
-    this._viewChoice = null;
+    this._choosing = null;
+    // What was last chosen in full size on this device, unless a pressed day opened it, which it
+    // always does as it is set up.
+    const { card, read = false } = frame.choices ?? {};
+    this._layoutsOf = card ? { card, full: true } : null;
+    this._takeViewChoice(card && read ? (DeviceChoices.chosenOn(card)?.choices ?? {}) : null);
     // The opener's body, where the overlay offers it, else the calendar (spec §8.6), and its
     // sidebar; shown, never stored.
     this._todosShown = frame.todos?.surface === 'todos' && frame.todos.setup.reachable;
@@ -9113,7 +9734,7 @@ class CalendarCardPro extends LitElement {
     if (!(widthPx > 0)) return;
     this._syncToolbarLabels(widthPx);
     this._month.syncMonthForm(widthPx);
-    this._handleWidthMeasured(widthPx);
+    this._handleWidthMeasured(widthPx, false, true);
   }
 
   /**
@@ -9176,7 +9797,16 @@ class CalendarCardPro extends LitElement {
     const opened = dayTimestamp === undefined && this._day.dayIsOpen;
     dayTimestamp ??= this._day.dayDrawn?.getTime();
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
-    const sameLayout = hasHeadingPick && RuntimeV8.openingView(config) === this.effectiveView;
+    const card = this._choosing;
+    const kept = hasHeadingPick && card && DeviceChoices.chosenOn(card);
+    const opensIn =
+      (kept &&
+        DeviceChoices.chosenLayouts(card, kept.choices, {
+          full: true,
+          modes: Config.resolveToolbar(config).modeButton,
+        }).view) ||
+      RuntimeV8.openingView(config);
+    const sameLayout = hasHeadingPick && opensIn === this.effectiveView;
     const keepPick = sameLayout ? this.effectiveView === 'month' : this._pages.canCarryHeadingDay();
     const headingDay =
       hasHeadingPick && keepPick ? this._month.headingDayOnPage(page, new Date()) : null;
@@ -9192,6 +9822,7 @@ class CalendarCardPro extends LitElement {
       config,
       day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
       ...(headingDay && { headingDay }),
+      ...(card && { choices: { card, read: dayTimestamp === undefined } }),
       ...(opened && { opened: true }),
       hidden: [...this._calendarFilter.activeChipChoices],
       ...(this._calendarFilter.onlyActive !== null && { only: this._calendarFilter.onlyActive }),
@@ -9204,7 +9835,7 @@ class CalendarCardPro extends LitElement {
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
     };
     this._edits.refuseLiftingTouch();
-    this._showDialog(Overlay.OVERLAY_TAG, params);
+    this._showDialog(DialogNames.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
 
@@ -9273,6 +9904,7 @@ class CalendarCardPro extends LitElement {
     // payload is at least never stamped as the current query's.
     const generation = ++this._eventRequestGeneration;
     const isSuperseded = (): boolean => generation !== this._eventRequestGeneration;
+    this._pages.dropLoadSoon();
     // A newer request owns the line naming what a load waits for; it names its own, or none.
     this._endWaiting();
 
@@ -9490,6 +10122,7 @@ class CalendarCardPro extends LitElement {
       Logger.error('Failed to update events:', error);
       this._failureCountHint += 1;
       this._setFailures(EventUtils.calendarEntityIds(config.entities));
+      this._pagePartial = false;
       this.isLoading = false;
       this.isInitialLoad = false;
       this._scheduleRefresh(
@@ -9523,6 +10156,7 @@ class CalendarCardPro extends LitElement {
     const failedEntities = result.failedEntities ?? [];
 
     this.events = [...(result.events ?? [])];
+    this._pagePartial = false;
     this._eventsInstanceId = instanceId;
     this._pages.pageShown = page;
     this._recordLoadedWindow(loaded);
@@ -9673,6 +10307,7 @@ class CalendarCardPro extends LitElement {
       }
       if (!this._partialDrawsAnEvent(pending.partial.events, pending.page)) return;
       this.events = [...pending.partial.events];
+      this._pagePartial = true;
       this._drawnRaw = pending.partial.raw ?? [];
       this._drawnLoadedAt = pending.partial.lastSuccess ?? {};
       this._eventsInstanceId = pending.instanceId;
@@ -9943,7 +10578,14 @@ class CalendarCardPro extends LitElement {
       return true;
     }
 
-    if (ViewConfig.compactHeightsApply(this.config, this.effectiveView, this._holdsSectionsSlot)) {
+    if (
+      ViewConfig.compactHeightsApply(
+        this.config,
+        this.effectiveView,
+        this._holdsSectionsSlot,
+        this._drawnForm(this.effectiveView),
+      )
+    ) {
       return true;
     }
 
@@ -9982,11 +10624,11 @@ class CalendarCardPro extends LitElement {
    * Render method with consistent, stable DOM structure for card-mod
    */
   render() {
-    if (this._futureConfig) {
+    // A card that starts elsewhere where it is narrow shows no layout before its width has settled.
+    const waits = this._futureConfig ? 'futureConfig' : this._modes.startOpen && 'loading';
+    if (waits) {
       return html`
-        <ha-card
-          >${Render.renderCardContent('futureConfig', this.effectiveLanguage, this.hass)}</ha-card
-        >
+        <ha-card>${Render.renderCardContent(waits, this.effectiveLanguage, this.hass)}</ha-card>
       `;
     }
     const customStyles = this.getCustomStyles();
@@ -10089,18 +10731,7 @@ class CalendarCardPro extends LitElement {
             this._lanes.laneHeadings(this._lanes.lanesDrawn),
             this._scroll.daysScrollPx,
           )
-        : Render.renderGroupedEvents(
-            days,
-            this.effectiveConfig,
-            this.effectiveLanguage,
-            this.weatherForecasts,
-            this.safeHass,
-            this._eventsActivatable,
-            dayAdd,
-            this._headingMonth(toolbarNow()),
-            this._lanes.lanesInList(),
-            this._summaryDays(days),
-          );
+        : this._renderList(days, dayAdd, () => this._headingMonth(toolbarNow()));
     };
 
     if (this._todoSetup.kind === 'todo-only') {
@@ -10146,7 +10777,7 @@ class CalendarCardPro extends LitElement {
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
       const composed = onScreen ?? shownDays(this._composeTodoDays(grouped()));
       const ringed = Search.ringIn(composed, ringTarget);
-      this._searchRingDrawn = ringed.found;
+      this._searchRingDrawn = this._searchRingOnPage = ringed.found;
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
       const days = ringed.days;
@@ -10238,22 +10869,100 @@ class CalendarCardPro extends LitElement {
       this._renderFetchErrorNotice(),
       drawnToolbar,
       this._hostsControls(toolbar, drawsEventTarget),
-      this._pages.pageRequested !== this._pages.pageShown && !this.isInitialLoad,
+      this._pages.pageLoads && !this.isInitialLoad,
       this._refreshPhase,
-      this._swipe.swipeAvailable,
+      this._swipe.headSwipeAvailable ? 'head' : this._swipe.swipeAvailable,
       this._tapControl(),
       this._weatherStale(Date.now()),
       this._lanes.listLanesScroll,
       this._todoStructure(),
       this._scroll.daysScroll,
       this._scroll.areaScrollsAlone,
-      this.effectiveTitle ||
-        Localize.getTranslations(this.effectiveLanguage)[
-          Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
-        ],
+      this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
       this._showsTodos ? undefined : this._day.wayBack,
+      this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
+    );
+  }
+
+  /**
+   * What the events area is called: the card's title or its layout, and with List's columns waiting
+   * beside it the days they hold, which nothing in view may say.
+   *
+   * @returns The name
+   */
+  private _areaName(): string {
+    const language = this.effectiveLanguage;
+    const name =
+      this.effectiveTitle ||
+      Localize.getTranslations(language)[Toolbar.VIEW_LABEL_KEYS[this.effectiveView]];
+    if (!this._listColumns?.scrolls) return name;
+    const now = new Date();
+    const page = this._pages.pageRange(this._pages.pageShown, now);
+    const from = this._listColumns.readFrom;
+    if (from === null) return `${name}, ${Paging.rangeLabel(page, language, now)}`;
+    // What was read of the page is left out: its earlier days, or its later ones where those come
+    // first.
+    const start = Paging.pageStart(from);
+    const read = Dates.getCalendarDayDiff(page.start, start);
+    const rest = this._pages.listsNewestFirst
+      ? { start: page.start, days: read + 1 }
+      : { start, days: page.days - read };
+    return `${name}, ${Paging.rangeLabel(rest, language, now)}`;
+  }
+
+  /**
+   * List's days: in columns, or measured for them, on a card whose days may run in columns, and as
+   * they always were on every other.
+   *
+   * @param days - The days drawn
+   * @param dayAdd - How to draw each day's button, or undefined for none
+   * @param headingMonth - Answers a day in the month the toolbar's heading names, if any
+   * @returns The list
+   */
+  private _renderList(
+    days: Types.EventsByDay[],
+    dayAdd: Activation.DayAddButtons | undefined,
+    headingMonth: () => Date | undefined,
+  ): TemplateResult {
+    this._runListColumns(true);
+    const draw = this._listColumns?.draw(days);
+    if (draw) {
+      return renderListColumns(draw, {
+        config: this.effectiveConfig,
+        language: this.effectiveLanguage,
+        weatherForecasts: this.weatherForecasts,
+        hass: this.safeHass,
+        eventsTappable: this._eventsActivatable,
+        dayAdd,
+        headingMonth: headingMonth(),
+        openEvent: (event, button) =>
+          this._openEventDetails(
+            event,
+            EventUtils.getEntityAccentColorWithOpacity(
+              event._entityId!,
+              this.config,
+              undefined,
+              event,
+              EntityColors.entityColors(),
+              this.hass,
+            ),
+            originOf(button),
+          ),
+      });
+    }
+    return Render.renderGroupedEvents(
+      days,
+      this.effectiveConfig,
+      this.effectiveLanguage,
+      this.weatherForecasts,
+      this.safeHass,
+      this._eventsActivatable,
+      dayAdd,
+      headingMonth(),
+      this._lanes.lanesInList(),
+      this._summaryDays(days),
     );
   }
 
@@ -10346,18 +11055,31 @@ class CalendarCardPro extends LitElement {
     // A to-do-only card has no calendar body: no month, dates or filter (spec §8.5). Its search
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
-    // A card with people or shared spaces draws its filter even with lists alone: its button, as
-    // the To-dos body does (backlog items 708, 823). A card of plain lists draws none.
-    const legend = this._calendarFilter.plainListsCard
-      ? undefined
-      : this._calendarFilter.filterLegend();
+    // A card with two lists or more draws its filter even with lists alone: its button, as
+    // the To-dos body does (backlog items 708, 823).
+    const legend = this._calendarFilter.filterLegend();
+    const chipsShown = legend !== undefined && !legend.folded;
+    const menu = todoOnly ? undefined : this._modes.modeMenu();
+    this._modeWord = menu?.label ?? '';
+    this._chipsBeside = chipsShown;
+    const fitted = menu && this._headingStep();
+    // An opened day's own name comes first: with no room for both on its line, Grid's menu has the
+    // switch.
+    this._dayModeLeftOut = this._day.dayIsOpen && fitted?.wraps === true;
+    const step = this._dayModeLeftOut ? undefined : fitted;
+    const modes = menu &&
+      step && {
+        ...menu,
+        form: chipsShown && !this._day.dayIsOpen ? ('full' as const) : step.mode,
+      };
     const controls: ToolbarControls = {
-      heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
+      heading: todoOnly ? undefined : this._monthHeading(chipsShown, step),
+      ...(modes && { modes }),
       navigation: todoOnly ? undefined : this._day.dayNavigation(this._pages.dateNavigation()),
       legend,
       viewSwitcher:
-        this._viewSwitcher() ??
-        (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
+        this._switcher.fullSwitcher() ??
+        (Config.resolveToolbar(this.config).show ? this._switcher.minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
       reset: this._resetButton(),
@@ -10441,10 +11163,7 @@ class CalendarCardPro extends LitElement {
     ]);
     const views = controls.viewSwitcher.views.map((option) => option.view);
     return (
-      ToolbarFold.switcherLabelWidth(
-        views.filter((view): view is Types.EffectiveView => view !== 'todos'),
-        views.includes('todos'),
-      ) +
+      ToolbarFold.switcherLabelWidth(views, views.includes('todos')) +
       (controls.todosSlot ? TODOS_SLOT_PX : 0) +
       ToolbarFold.groupWidth(Toolbar.startControls(controls).length) +
       ToolbarFold.groupWidth(end)
@@ -10537,6 +11256,7 @@ class CalendarCardPro extends LitElement {
     return (
       toolbar.navigation !== undefined ||
       toolbar.legend !== undefined ||
+      (toolbar.modes !== undefined && Toolbar.drawsToolbar(toolbar)) ||
       toolbar.viewSwitcher !== undefined ||
       toolbar.reset !== undefined ||
       toolbar.refresh !== undefined ||
@@ -10768,7 +11488,7 @@ class CalendarCardPro extends LitElement {
    * card's own `add-event` action.
    *
    * The new event starts where the press landed (`newEventTimesOn`): on a day, at the hour it
-   * is now; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
+   * is now today and at 9:00 on any other; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
    * all-day event. With no day under the press, it starts on the date the add button uses
    * (`_newEventDate`). A timed one lasts an hour. The calendar is the first writable one the
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.
@@ -10948,55 +11668,58 @@ class CalendarCardPro extends LitElement {
     const follows = shown !== null && shown.inPopover;
     const todo = showNew && this._edits.gridDaysAdd ? shared?.todo : undefined;
 
-    this._openPopover({
-      mode: 'new',
-      ...(shared && { shared }),
-      calendarId,
-      calendars: writable.map((id) => this._popoverCalendar(id)),
-      times,
-      canEdit: true,
-      canDelete: false,
-      anchor: origin,
-      // The block stands for the event half: while the form shows a to-do, the grid shows that
-      // to-do in its place, and the block comes back with the length it had.
-      ...(shared &&
-        (follows || todo) && {
-          modeShown: (mode) => {
-            todo?.preview?.(mode === 'todo');
-            if (!shown || this._edits.newShown !== shown) return;
-            shown.aside = mode === 'todo';
-            this._edits.paintNew();
-            this.requestUpdate();
-          },
-        }),
-      // The popover names the calendar it wrote to; one that does not is any that accepts
-      // new events.
-      updated: (...ids) => {
-        shared?.added('event');
-        const saved = follows && shown && this._edits.newShown === shown ? shown : null;
-        if (saved) {
-          saved.saved = true;
-          saved.calendarId = ids[0] ?? saved.calendarId;
-        }
-        return this._refreshAfterWrite(
-          ids.length ? { ids } : { feature: Writes.CREATE_EVENT_FEATURE },
-          saved ?? undefined,
-        );
+    this._openPopover(
+      {
+        mode: 'new',
+        ...(shared && { shared }),
+        calendarId,
+        calendars: writable.map((id) => this._popoverCalendar(id)),
+        times,
+        canEdit: true,
+        canDelete: false,
+        anchor: origin,
+        // The block stands for the event half: while the form shows a to-do, the grid shows that
+        // to-do in its place, and the block comes back with the length it had.
+        ...(shared &&
+          (follows || todo) && {
+            modeShown: (mode) => {
+              todo?.preview?.(mode === 'todo');
+              if (!shown || this._edits.newShown !== shown) return;
+              shown.aside = mode === 'todo';
+              this._edits.paintNew();
+              this.requestUpdate();
+            },
+          }),
+        // The popover names the calendar it wrote to; one that does not is any that accepts
+        // new events.
+        updated: (...ids) => {
+          shared?.added('event');
+          const saved = follows && shown && this._edits.newShown === shown ? shown : null;
+          if (saved) {
+            saved.saved = true;
+            saved.calendarId = ids[0] ?? saved.calendarId;
+          }
+          return this._refreshAfterWrite(
+            ids.length ? { ids } : { feature: Writes.CREATE_EVENT_FEATURE },
+            saved ?? undefined,
+          );
+        },
+        unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
+        changed: follows
+          ? (draft) => {
+              if (this._edits.newShown === shown) this._edits.followNew(draft);
+              return undefined;
+            }
+          : undefined,
+        closed: follows
+          ? () => {
+              if (this._edits.newShown === shown) this._edits.newClosed();
+              return undefined;
+            }
+          : undefined,
       },
-      unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
-      changed: follows
-        ? (draft) => {
-            if (this._edits.newShown === shown) this._edits.followNew(draft);
-            return undefined;
-          }
-        : undefined,
-      closed: follows
-        ? () => {
-            if (this._edits.newShown === shown) this._edits.newClosed();
-            return undefined;
-          }
-        : undefined,
-    });
+      (held) => (this._writableCalendars.includes(calendarId) ? held : undefined),
+    );
     if (shared?.mode === 'todo') todo?.preview?.(true);
   }
 
@@ -11015,30 +11738,44 @@ class CalendarCardPro extends LitElement {
    * full fits beside the
    * arrows and in the language's short form while it does not (`_syncMonthFit`), and always in
    * full while the chips show, since they are drawn only where the full month leaves them room.
-   * Everything comes from `Intl` in the card's language, so no card string is needed.
+   * Everything comes from `Intl` in the card's language but the short names, which are the card's.
    *
    * @param chipsShown - Whether this render draws the legend's chips
+   * @param step - How it shares the row with the mode button, where one is drawn
    * @returns Heading description for the wrapper, or undefined while the toolbar is hidden
    */
-  private _monthHeading(chipsShown: boolean): Toolbar.MonthHeading | undefined {
+  private _monthHeading(
+    chipsShown: boolean,
+    step?: HeadingFit.HeadingStep & { wraps: boolean },
+  ): Toolbar.MonthHeading | undefined {
     if (!Config.resolveToolbar(this.config).show) return undefined;
     // Beside the chips the short form until the room they leave is measured (`_syncMonthFit`).
     const measured = this._monthFit?.signature === this._monthFitSignature();
-    const day = this._day.dayHeading(chipsShown && !measured ? true : this._monthFormShort());
+    const shortDay = step ? step.month !== 'long' : this._monthFormShort();
+    const day = this._day.dayHeading((chipsShown && !measured) || shortDay, step);
     if (day) return day;
 
     const now = new Date();
     const language = this.effectiveLanguage;
     const page = this._pages.pageRange(this._pages.pageRequested, now);
-    const short = !chipsShown && this._monthFormShort();
-    const form: Paging.MonthForm = short ? 'short' : 'long';
+    // Without a mode button the date is weighed alone, once it is short.
+    const shared = step ?? (this._monthFormShort() ? this._headingStep() : undefined);
+    const form = chipsShown ? 'long' : (shared?.month ?? 'long');
+    const range = Paging.rangeLabel(page, language, now);
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
+      ...(form !== 'long' && { spoken: Paging.monthHeading(this._headerMonth(page), language) }),
       reserve: Paging.monthHeadings(language, form),
       full: Paging.monthHeadings(language, 'long'),
-      short,
-      range: this._day.dayReturned(Paging.rangeLabel(page, language, now)),
+      short: form !== 'long',
+      ...(shared && {
+        wraps: !chipsShown && shared.wraps,
+        tight: !chipsShown && step?.mode === 'icon' && !step.wraps,
+        shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
+      }),
+      range,
+      said: this._day.dayReturned(range) ?? this._modes.sayRange(range),
       languageMark: TextDirection.languageMark(language, this.hass),
     };
   }
@@ -11082,12 +11819,17 @@ class CalendarCardPro extends LitElement {
     return [
       this.effectiveLanguage,
       // The heading row's inline padding follows the view, and an opened day names itself.
-      this._day.dayIsOpen ? 'day' : this.effectiveView,
+      // Beside chips, which leave its name less room, it is measured anew.
+      this._day.dayAsked
+        ? `day ${this._chipsBeside} ${Zone.year(this._day.dayAsked)}`
+        : this.effectiveView,
       String(this._toolbarFontGeneration),
       this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
       // The arrows beside the month are larger under `large`.
       Config.resolveToolbar(this.config).size,
+      // The mode button beside it, as wide as what it says.
+      this._modeWord,
     ].join('\u0000');
   }
 
@@ -11104,6 +11846,49 @@ class CalendarCardPro extends LitElement {
     if (!fit || this._toolbarWidthPx === null) return false;
     if (fit.signature !== this._monthFitSignature()) return false;
     return this._calendarBodyWidth(this._toolbarWidthPx) < fit.fullFromPx;
+  }
+
+  /**
+   * Whether the header was last drawn before it was laid out: the card had its width, and its
+   * `ha-card`, which lays out what it holds only once it has drawn itself, had not. What an update
+   * measures of the header (the date, the chips, the words) is not there then, and a card at full
+   * size whose events are at hand draws no second time. The next width delivered, the same or not,
+   * comes after that layout and draws again.
+   */
+  private _headerUnlaid = false;
+
+  /** What the mode button says, which its width and so the date's room follow. */
+  private _modeWord = '';
+
+  /** Whether the toolbar last drew the filter's chips in the heading row. */
+  private _chipsBeside = false;
+
+  /** Whether an opened day has no room for its button, which then keeps the widths it was measured at. */
+  private _dayModeLeftOut = false;
+
+  /**
+   * The widths the heading row gives way at, for the month it names now (`HeadingFit.fitsNaming`), or
+   * undefined until they are measured. What is drawn and what a resize looks out for read the same.
+   */
+  private _headingFits(): number[] | undefined {
+    const fit = this._monthFit;
+    if (!fit?.fits || fit.signature !== this._monthFitSignature()) return undefined;
+    if (this._day.dayIsOpen) return fit.fits;
+    const page = this._pages.pageRange(this._pages.pageRequested, new Date());
+    return HeadingFit.fitsNaming(fit.fits, fit.spares?.[Zone.month(this._headerMonth(page))] ?? 0);
+  }
+
+  /**
+   * How the heading row shares its width between the date and the mode button now
+   * (`HeadingFit.headingStep`): in full until a measurement says what fits. Without a button the
+   * shorter dates are measured once the full one does not fit, so until then it is the short one.
+   */
+  private _headingStep(): HeadingFit.HeadingStep & { wraps: boolean } {
+    const fits = this._headingFits();
+    if (!fits || this._toolbarWidthPx === null) {
+      return { ...HeadingFit.HEADING_STEPS[this._monthFormShort() ? 1 : 0], wraps: false };
+    }
+    return HeadingFit.headingStep(this._calendarBodyWidth(this._toolbarWidthPx), fits);
   }
 
   /**
@@ -11146,6 +11931,7 @@ class CalendarCardPro extends LitElement {
     const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
     const headingWidth = this._calendarBodyWidth(widthOf(this));
     const full = widthOf(probe);
+    this._headerUnlaid = headingWidth > 0 && rowBox.width <= 0;
     const monthBox = month.getBoundingClientRect();
     const blockBox = (
       month.closest<HTMLElement>('.toolbar-identity') ?? month
@@ -11178,10 +11964,39 @@ class CalendarCardPro extends LitElement {
     // not be judged short by the rounding.
     const fullFromPx = headingWidth + full - (room - navigationRoom) - 0.5;
 
+    // Beside a mode button each form of the date is weighed with each of the button's.
+    const widths = (selector: string): number[] =>
+      [...row.querySelectorAll<HTMLElement>(selector)].map((el) => widthOf(el));
+    const [long, short, bare] = widths('.toolbar-month-probe');
+    // Without one the date alone gives way.
+    const [word = 0, brief = 0, icon = 0] = widths('.mode-measure > .mode-button');
+    const between = navigation && icon > 0 ? 8 : 0;
+    const fits = this._dayModeLeftOut
+      ? this._monthFit?.fits
+      : short === undefined
+        ? undefined
+        : HeadingFit.headingFits({
+            months: { long, short, bare },
+            modes: { full: word, brief, icon },
+            rest: headingWidth - room + navigationRoom + between - 0.5,
+            tight: navigation && icon > 0 ? HEADING_TIGHT : 0,
+          });
+    // How much narrower than the widest each month is, short, so its year goes only where it must.
+    const shorts = [...(row.querySelectorAll('.toolbar-month-probe')[1]?.children ?? [])].map(
+      widthOf,
+    );
+    const widest = Math.max(...shorts);
+    const spares = shorts.map((width) => widest - width);
+
     // The resize observer reads the new width back from here (`_syncToolbarLabels`).
     const wasShort = this._monthFormShort();
-    this._monthFit = { signature: this._monthFitSignature(), fullFromPx };
-    if (this._monthFormShort() !== wasShort) {
+    const was = JSON.stringify(this._headingStep());
+    this._monthFit = {
+      signature: this._monthFitSignature(),
+      fullFromPx,
+      ...(fits && { fits, spares }),
+    };
+    if (this._monthFormShort() !== wasShort || JSON.stringify(this._headingStep()) !== was) {
       Logger.debug(
         `Month heading ${wasShort ? 'fits in full' : 'shortened'} at ${Math.round(headingWidth)}px`,
       );
@@ -11330,7 +12145,7 @@ class CalendarCardPro extends LitElement {
         };
       },
     };
-    this._showDialog(DatePicker.DATE_PICKER_TAG, params);
+    this._showDialog(DialogNames.DATE_PICKER_TAG, params);
   }
 
   //-----------------------------------------------------------------------------
@@ -11568,7 +12383,7 @@ class CalendarCardPro extends LitElement {
       gone: () => this._searchGone(),
     }));
     if (session.isOpen) return;
-    this._searchTodoPick = null;
+    this._letPickGo();
     this._todos?.cancelSearchReveal?.(this._todoHost);
     session.prepare();
 
@@ -11585,7 +12400,7 @@ class CalendarCardPro extends LitElement {
       language: this.effectiveLanguage,
       pastOpacity: this.effectiveConfig.past_event_opacity / 100,
     };
-    this._showDialog(SearchPanel.SEARCH_PANEL_TAG, params);
+    this._showDialog(DialogNames.SEARCH_PANEL_TAG, params);
     Logger.debug('Opened the search panel');
   }
 
@@ -11627,7 +12442,6 @@ class CalendarCardPro extends LitElement {
         Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
       // The roster is a new object exactly when a profile's name or avatar moves, its picture too.
       faces: this._todoRoster(),
-      nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
       // A card of lists alone finds its to-dos alone; every other finds them beside its events, in
@@ -11653,13 +12467,14 @@ class CalendarCardPro extends LitElement {
   private _pickSearchResult(row: Search.SearchRow): void {
     // An earlier pick's ring, still waiting for its page, would otherwise open its day later.
     this._settleSearchRing();
+    this._pickWatch = watchPick(this, () => this._letPickGo());
     if (row.todo) {
       this._searchTodoPick = row;
       return;
     }
     // From the To-dos view, an event is found on the calendar: the layout last shown, else the
     // starting one, paged to its day and ringed as in a layout (backlog item 673).
-    if (this._showsTodos) this._showTodos(false);
+    if (this._showsTodos) this._find(() => this._showTodos(false));
     this._pickSearchDay(row.day);
     this._searchRing = {
       target: row.target,
@@ -11675,21 +12490,23 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Opens the Day Panel of a day on the page for a to-do a search picked that the page draws only
-   * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event: a narrow
+   * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event, or opens
+   * the day itself where a layout without one leaves the to-do out (backlog item 938): a narrow
    * month's from its Day List's "+N more", a wide month's or one too low for that list from the
-   * day's cell, a Summary's from the day's "+N", and Grid's from the "+N more" or collapsed marker
-   * that holds it, focus starting on the row the panel rings.
+   * day's cell, a Summary's from the day's "+N", Grid's from the "+N more" or collapsed marker that
+   * holds it, and a card's too low for a day from the magnifier, focus starting on the row the
+   * panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
-   * @param anchor - Grid's: what holds the to-do on the day
-   * @returns Whether it opened
+   * @param anchor - Grid's: what holds the to-do on the day, or none where no day drawn has it
+   * @returns Whether the panel opened
    */
   private _openSearchPanel(key: string, anchor?: HTMLElement): boolean {
-    if (this._isBeingEdited || this.isLoading) return false;
+    if (this._isBeingEdited || this.isLoading || this._pages.pageLoads) return false;
     const [year, month, date] = key.split('-').map(Number);
     const day = Zone.at(year, month - 1, date);
-    if (this.effectiveView === 'grid') {
-      if (!anchor?.isConnected) return false;
+    if (anchor) {
+      if (!anchor.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
       // out of view, or under its hour axis, which the area's scroll padding keeps it clear of.
       this._scroll.measureArea();
@@ -11697,14 +12514,26 @@ class CalendarCardPro extends LitElement {
       this._openDayPanel(day, anchor, true, true);
       return true;
     }
-    if (this.effectiveView === 'list') {
-      const more = this._summary.moreOn(day);
-      if (!more) return false;
+    const more = this.effectiveView === 'list' ? this._summary.moreOn(day) : null;
+    if (more) {
       more.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       this._openDayPanel(day, more, true, true);
       return true;
     }
-    if (this.effectiveView !== 'month') return false;
+    if (this.effectiveView !== 'month') {
+      // Past a card's limit, in a column its width leaves out or on a day the layout does: its day
+      // draws it, and the pick goes on there. On a card too low for a day the panel does. Either
+      // way with the day's events, which may take a to-do's place.
+      if (!this._pages.loadCovers(day) && this._pages.loadThrough(day)) return false;
+      if (!this._day.dayIsOpen && this._day.hasRoomForDay) {
+        this._day.openDayFor(day);
+        return false;
+      }
+      const button = this.renderRoot.querySelector<HTMLElement>('.search-button');
+      if (!button) return false;
+      this._openDayPanel(day, button, true, true);
+      return true;
+    }
     if (this._month.listsMonthDay) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
       // draws no rows, and the fit may still move the pick into view.
@@ -11739,7 +12568,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._month.headingSelection = null;
-    this._pages.goToPickedDate(day);
+    this._pages.goToDay(Paging.pageStart(day));
     if (this.effectiveView === 'month') {
       // After the page, which lets go of a selection made on another.
       this._month.monthSelection = MonthDay.monthSelectionOf(
@@ -11756,49 +12585,84 @@ class CalendarCardPro extends LitElement {
    */
   private _searchGone(): void {
     const afterRender = (then: () => void) => requestAnimationFrame(() => setTimeout(then));
-    const watching = this._searchTodoPick ? this._watchTodoPickDismissal() : undefined;
     afterRender(() =>
       afterRender(() => {
-        watching?.();
         this._searchPanelGone = true;
         const todo = this._searchTodoPick;
         this._searchTodoPick = null;
-        if (todo) this._todos?.revealSearchTodo?.(this._todoHost, todo);
+        if (todo) {
+          // `todos.js` watches the same way from here on.
+          this._pickWatch?.();
+          this._find(() => this._todos?.revealSearchTodo?.(this._todoHost, todo));
+        }
         this.requestUpdate();
       }),
     );
   }
 
   /**
-   * Lets a to-do a search picked go if the user presses, types or moves focus while the panel's
-   * dismissal plays out, before the pick is handed over to be revealed, which watches the same way
-   * from then on (`todos.js` › `watchPick`). Home Assistant giving focus back to the magnifier is
-   * the dismissal's own, not the user's.
-   *
-   * @returns Stops watching
+   * Lets go of what a search picked, as the user turned to something else before it was shown
+   * (`watchPick`): nothing opens for it any more, and a ring already drawn keeps its time without
+   * taking focus.
    */
-  private _watchTodoPickDismissal(): () => void {
-    const events = ['pointerdown', 'keydown', 'focusin'] as const;
-    const stop = () => {
-      for (const type of events) window.removeEventListener(type, letGo, true);
-    };
-    const letGo = (ev: Event) => {
-      const target = ev.composedPath()[0];
-      if (ev.type === 'focusin' && target instanceof Element && target.closest('.search-button')) {
-        return;
+  private _letPickGo(): void {
+    this._pickWatch?.();
+    this._searchTodoPick = null;
+    const ring = this._searchRing;
+    if (!ring) return;
+    ring.focus = false;
+    if (ring.until === undefined) this._settleSearchRing();
+  }
+
+  /**
+   * Shows an event a pick paged to that its page doesn't draw: past a card's limit of events, in a
+   * column its width leaves out, on a Saturday a working week does. Its day opens inside the card,
+   * where the ring goes on. The day's panel takes it instead where the event only waits behind one
+   * of Grid's "+N", where the opened day itself hides it behind one, and on a card too low for a
+   * day (backlog item 938). No filter changes.
+   *
+   * The day's events are loaded first where the page's load ends before it. Nothing opens for an
+   * event the card doesn't hold: focus goes to the Retry of the line naming the calendar that
+   * failed, or stays where it is for an event that has gone since the search loaded.
+   *
+   * @param ring - The ring
+   */
+  private _showLeftOut(ring: NonNullable<CalendarCardPro['_searchRing']>): void {
+    const day = Paging.pageStart(ring.day);
+    if (!this._pages.loadCovers(day) && this._pages.loadThrough(day)) return;
+    if (!this._shownEvents.some((event) => Search.isRingTarget(event, ring.target))) {
+      const { focus, target } = ring;
+      this._settleSearchRing();
+      const failed = this._shownFailures.indexOf(target.entityId);
+      if (focus && failed >= 0) {
+        // A row each, in their order, or one for all of them (`_renderFetchErrorNotice`).
+        const retries = this.renderRoot.querySelectorAll<HTMLElement>('.fetch-error-retry');
+        (retries[failed] ?? retries[0])?.focus();
       }
-      this._searchTodoPick = null;
-      stop();
-    };
-    for (const type of events) window.addEventListener(type, letGo, true);
-    return stop;
+      return;
+    }
+    if (!this._searchRingOnPage && !this._day.dayIsOpen && this._day.hasRoomForDay) {
+      this._day.openDay(day, true);
+      Logger.debug('Search: the page leaves the result picked out; opening its day');
+      return;
+    }
+    const anchor = this.renderRoot.querySelector<HTMLElement>('.search-button');
+    if (!anchor || !Search.ringRows(this._panelEvents(day), ring.target).found) {
+      this._settleSearchRing();
+      return;
+    }
+    const focus = ring.focus;
+    ring.focus = false;
+    this._startSearchRing(ring);
+    ring.inPanel = true;
+    this._openDayPanel(day, anchor, focus, true);
+    Logger.debug("Search: the result picked is in no row; ringing it in its day's panel");
   }
 
   /**
    * Rings the event a pick paged to once the page draws it, for `SEARCH_RING`, and moves focus to
-   * it once the panel has gone where it is a target; where the page cannot draw it, a narrow
-   * card's limit or a column the width sheds, the card was paged all the same and there is
-   * nothing to ring, so focus stays on the magnifier. Called after every update.
+   * it once the panel has gone where it is a target; where the page leaves it out, its day opens
+   * (`_showLeftOut`). Called after every update.
    *
    * A wide month that draws the event only in a day's "+N more" opens that day's panel, ringing
    * the event's row there and starting focus on it, once the search panel has gone and Home
@@ -11842,8 +12706,7 @@ class CalendarCardPro extends LitElement {
         this._ringBehindMore(ring, behindMore, focus);
         return;
       } else if (this._pages.pageShown === ring.page && !this.isLoading && !this.isInitialLoad) {
-        Logger.debug('Search: the page does not draw the result picked; nothing to ring');
-        this._searchRing = null;
+        if (this._searchPanelGone && !this._pages.pageLoads) this._showLeftOut(ring);
         return;
       }
     } else if (
@@ -11874,6 +12737,7 @@ class CalendarCardPro extends LitElement {
         : ringed?.querySelector<HTMLElement>(FOCUSABLE_EVENT);
       target?.focus({ preventScroll: true });
       ringed?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      if (ringed) this._listColumns?.showItem(ringed);
     }
   }
 
@@ -11950,6 +12814,7 @@ class CalendarCardPro extends LitElement {
   private _settleSearchRing(): void {
     clearTimeout(this._searchRingTimer);
     this._searchRingTimer = undefined;
+    this._pickWatch?.();
     if (this._searchRing === null) return;
     this._searchRing = null;
     this.requestUpdate();
@@ -12556,239 +13421,6 @@ class CalendarCardPro extends LitElement {
     return root.querySelector<HTMLElement>(`.toolbar-start > .${kind}`);
   }
 
-  /**
-   * The view switcher's form holding focus: one of its segments, or the button it collapses into.
-   *
-   * @returns The form, or null where focus is elsewhere
-   */
-  private _focusedSwitcherForm(): 'segment' | 'pill' | null {
-    const active = this._focusedInCard();
-    if (!(active instanceof HTMLElement)) return null;
-    if (active.classList.contains('view-switcher-segment')) return 'segment';
-    if (active.classList.contains('view-switcher-pill')) return 'pill';
-    return null;
-  }
-
-  /**
-   * Hands focus across where the render just made swapped the switcher's forms while one held
-   * it: a segment's to the button it collapsed into, the button's to the selected segment, so a
-   * keyboard is not dropped at the start of the page.
-   */
-  private _handFocusAcrossSwitcher(): void {
-    const before = this._switcherFocusBefore;
-    this._switcherFocusBefore = null;
-    if (before === null || this._focusedSwitcherForm() !== null) return;
-    const target =
-      before === 'segment'
-        ? this.renderRoot.querySelector<HTMLElement>('.view-switcher-pill')
-        : this.renderRoot.querySelector<HTMLElement>('.view-switcher-segment.selected');
-    target?.focus({ preventScroll: true });
-  }
-
-  /**
-   * Whether an open menu of the collapsed switcher still has its button after the coming render.
-   *
-   * @returns False where the switcher draws its segments again or goes, the card is hidden or
-   *   editing makes the switcher inert, and where the pill beside To-dos returns to the layout
-   */
-  private _layoutMenuMayStayOpen(): boolean {
-    if (this.hidden || (this._isBeingEdited && !this._previewCanSwitch)) return false;
-    const switcher = this._headerToolbar().viewSwitcher;
-    return switcher?.collapsed === true && switcher.selected !== 'todos';
-  }
-
-  //-----------------------------------------------------------------------------
-  // VIEW SWITCHER
-  //-----------------------------------------------------------------------------
-
-  /**
-   * Whether the configuration asks for the view switcher, offering two layouts or more. The card
-   * then draws it at every width (`_viewSwitcher`).
-   */
-  private get _wantsViewSwitcher(): boolean {
-    return this._switcherEntries.length > 0;
-  }
-
-  /** What the switcher draws: its layouts, and To-dos on a card that offers them. */
-  private get _switcherEntries(): ReadonlyArray<Types.SwitcherEntry> {
-    return Config.switcherEntries(this.config, this._viewerSetup);
-  }
-
-  /**
-   * The card's setup as this viewer meets it: its own, but with the To-dos view out of reach where
-   * the viewer's conditions hide every list, as on a card that does not offer it (backlog item 671).
-   * Read only for what the viewer can reach; what the card stores and filters reads its own setup.
-   */
-  private get _viewerSetup(): TodoConfig.TodoSetup {
-    const setup = this._todoSetup;
-    if (!setup.reachable || this._listsShown) return setup;
-    if (this._unreachableSetup?.from !== setup) {
-      this._unreachableSetup = { from: setup, setup: { ...setup, reachable: false } };
-    }
-    return this._unreachableSetup.setup;
-  }
-
-  /**
-   * The views the switcher offers: `view` and those `view_switcher_layouts` names, in `VIEWS`
-   * order (`Config.switcherOffers`). Empty without a switcher, and where that would offer one
-   * layout alone.
-   */
-  private get _switcherViews(): ReadonlyArray<Types.EffectiveView> {
-    return Config.switcherOffers(this.config);
-  }
-
-  /**
-   * What the card calls a layout.
-   *
-   * @param view - The layout
-   * @returns Its name in the card's language
-   */
-  private _layoutLabel(view: Types.EffectiveView): string {
-    return Localize.getTranslations(this.effectiveLanguage)[Toolbar.VIEW_LABEL_KEYS[view]];
-  }
-
-  /**
-   * The layout the switcher marks: the one drawn, or behind the opened day, where it offers it,
-   * else the one asked for.
-   */
-  private get _markedLayout(): Types.EffectiveView {
-    const asked = this._isBeingEdited ? this._previewLayout : this.requestedView;
-    const drawn = this._layoutView;
-    return drawn !== asked && this._switcherViews.includes(drawn) ? drawn : asked;
-  }
-
-  /**
-   * The view switcher, when the card asks for one.
-   *
-   * It offers `view` and the views `view_switcher_layouts` names (`_switcherViews`), every one of
-   * them pressable at any width, and marks the layout drawn (`_markedLayout`): where the card is
-   * too narrow for the layout asked for and the list draws in its place, List is marked, so the
-   * bar never says one layout while another draws (backlog item 663). The layout asked for stays
-   * pressable, and comes back by itself once there is room. Where the switcher does not offer the
-   * list, it marks the layout asked for, as it has no segment for what draws. The switcher never
-   * hides a layout and never strands one that fits: a card offering Columns and Month alone still
-   * reaches Month on a phone, and comes back to Columns from it. While the card is being edited it
-   * marks the layout the preview draws.
-   *
-   * @returns Switcher description for the wrapper, or undefined for none
-   */
-  private _viewSwitcher(): Toolbar.ViewSwitcher | undefined {
-    if (!this._wantsViewSwitcher) return undefined;
-
-    const translations = Localize.getTranslations(this.effectiveLanguage);
-    const views = this._switcherEntries.map((view) => ({
-      view,
-      label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
-    }));
-
-    const asked = this._isBeingEdited ? this._previewLayout : this.requestedView;
-    const layout = this._markedLayout;
-    const current = views.find((option) => option.view === layout)?.label ?? '';
-    return {
-      views,
-      selected: this._showsTodos ? 'todos' : layout,
-      layout,
-      swipeFrom: !this._showsTodos && layout !== asked ? asked : undefined,
-      name: translations.layout,
-      currentName: translations.layoutCurrent.replace('{view}', () => current),
-      inert: this._isBeingEdited && !this._previewCanSwitch,
-      onSelect: (view, side) => this._chooseView(view, side),
-      onReturn: (side) => this._chooseView(layout, side, true),
-    };
-  }
-
-  /**
-   * Shows another view on this device, and remembers it there.
-   *
-   * A pick is fitted by `resolveColumnFitIfPicked`, which draws the list where the card is too
-   * narrow for the view; the switcher then marks List, which draws, and the pick is drawn once
-   * there is room (backlog item 663). Pressing List there makes the list the choice, which on a
-   * card whose `view` is List is the way back to it, from the To-dos view too. The collapsed
-   * pill's press back from To-dos (`returning`) only returns to the calendar and keeps the pick,
-   * since the pill shows the list without naming it as a choice.
-   *
-   * The date in view comes along (`_pages.dateInView`, `_pages.openOnDate`) whenever the drawn layout changes,
-   * and from home with nothing selected the next view opens on its own home. Every view draws from
-   * one load, as far as the longest view the card can show, and a page's load holds the weeks of
-   * the month its day falls in, so a switch fetches nothing unless it carries a day to a page no
-   * load has named yet, as a day selected on a narrow month at home does.
-   *
-   * @param view - The view picked
-   * @param side - Where its horizontal segment sits, absent on a menu pick
-   * @param returning - True for the collapsed pill's press back from To-dos, which picks nothing
-   */
-  private _chooseView(view: Types.SwitcherEntry, side?: SwitchSide, returning = false): void {
-    if (this._isBeingEdited) {
-      if (this._previewCanSwitch && this._switcherEntries.includes(view)) {
-        this._setPreviewChoice(view);
-        return;
-      }
-      Logger.debug('Not switching views while the card is being edited');
-      return;
-    }
-    // The view behind an opened day, picked again, goes back to it, and any other opens at it.
-    const openedDay = this._day.dayAsked;
-    if (openedDay) {
-      if (view === this._markedLayout) {
-        this._day.leaveDay();
-        return;
-      }
-      this._day.dropDay();
-      this._day.carryDay(openedDay);
-    }
-    // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
-    // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
-    // the layout does not animate on top of it.
-    const fromTodos = this._todosShown;
-    const dockWas = this._drawsSidebar;
-    if (view === 'todos' || this._todosShown) {
-      if (!this._switcherEntries.includes(view)) return;
-      this._showTodos(view === 'todos', undefined, side);
-      if (view === 'todos') return;
-    }
-    if (!this._switcherViews.includes(view)) return;
-    // The collapsed pill's press back from To-dos onto the list standing in for the layout asked
-    // for: the calendar is back, and the pick stays for when there is room (backlog item 663).
-    // The pill shows the layout drawn, so its press names the list, not a new pick; the List
-    // segment of a switcher that has room for one is a pick, from To-dos as anywhere.
-    if (returning && view === this._effectiveView && view !== this.requestedView) return;
-
-    const choice = view === this.config.view ? null : view;
-    if (this._configFingerprint !== null) {
-      ViewChoice.writeViewChoice(this._configFingerprint, choice ?? undefined);
-    }
-    if (choice === this._viewChoice && view === this._effectiveView) return;
-
-    // Read before the view changes: each view names the date in view its own way.
-    const now = new Date();
-    const headingDay = this._pages.canCarryHeadingDay()
-      ? this._month.headingDayOnPage(this._pages.pageRequested, now)
-      : null;
-    const carried = openedDay ?? headingDay ?? this._pages.dateInView(now);
-    const before = this._effectiveView;
-    const columnsBefore = this._columnCount;
-
-    this._pages.clearExpiredHeadingAnchor(now);
-    this._viewChoice = choice;
-    const fit = ViewConfig.resolveColumnFitIfPicked(
-      this.requestedView,
-      this._fitConfig,
-      this._measuredWidthPx,
-    );
-    Logger.debug(`Switched to ${view}, drawn as ${fit.view}/${fit.columns}`);
-    this._effectiveView = fit.view;
-    this._columnCount = fit.columns;
-    // The sidebar may change the fit. Open the carried date only in the layout that will draw it.
-    this._reconcileDock(true);
-    if (this._effectiveView !== before) {
-      this._month.headingSelection = null;
-      this._pages.openOnDate(carried);
-      if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
-    } else if (this._columnCount !== columnsBefore) this._refitPage();
-    if (this._effectiveView !== before && !fromTodos) this._swipe.queueBodyArrival(side, dockWas);
-    this.requestUpdate();
-  }
-
   //-----------------------------------------------------------------------------
   // RESET
   //-----------------------------------------------------------------------------
@@ -12801,15 +13433,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether this card lets a device choose how it is drawn: its layout on the switcher, or a mode or
+   * a number in the menu beside the date.
+   */
+  private get _offersLayouts(): boolean {
+    return this._switcher.wantsViewSwitcher || this._modes.offersChoice;
+  }
+
+  /**
    * Whether the card has something a reset could ever undo: the date navigation, the view
-   * switcher, the legend or an `expand` action. Decided by the configuration alone, never by
+   * switcher, the mode menu, the legend or an `expand` action. Decided by the configuration alone, never by
    * what the card shows, so neither the reset button nor a `reset` action comes and goes.
    */
   private get _hasResettable(): boolean {
     return (
       this._pages.wantsNavigation ||
-      this._wantsViewSwitcher ||
-      this._calendarFilter.wantsLegend ||
+      this._offersLayouts ||
+      this._calendarFilter.offersFilter ||
       this._hasExpandAction ||
       this._todoSetup.kind !== 'none'
     );
@@ -12903,13 +13543,13 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a layout picked with the switcher is held: one other than `view` (`_chooseView`
+   * Whether a layout picked with the switcher is held: one other than `view` (`SwitcherController.chooseLayout`
    * never stores `view` itself). It counts whatever it draws, since the pick is held, so a pick
    * the card is too narrow for, drawn as the same list the configuration draws there too, is
    * still something a reset undoes: the layout asked for goes back to `view`.
    */
   private get _viewChoiceShows(): boolean {
-    return this._viewChoice !== null;
+    return this._viewChoice !== null || this._modes.picksDiffer;
   }
 
   /**
@@ -12991,15 +13631,13 @@ class CalendarCardPro extends LitElement {
       sidebar: this._drawsSidebar && this._todos?.chrome?.(this._todoHost).sidebarDiffers,
     };
     let forgotten: boolean | undefined;
-    if (this._configFingerprint !== null) {
-      // The to-do choices go with it: the body, sidebar, hidden lists and list sort orders. So does
-      // what v7 kept and there was no room to carry, which would come back.
-      const keys = ChoiceCarry.keysOf(this._upgrade, this._writtenConfig);
-      forgotten = ChoiceCarry.forgetChoices(keys, ['view']);
-      if (this._todoSetup.kind !== 'none') {
-        const path = this.ownerDocument.location?.pathname;
-        ChoiceCarry.forgetChoices(keys, ['todos', 'width'], path);
-      }
+    if (this._choosing !== null) {
+      // The to-do choices go with it: the body, sidebar and list sort orders, and the sidebar's
+      // width on this page. So does what v7 kept, which would come back.
+      const path = this.ownerDocument.location?.pathname;
+      forgotten = this._kept(DeviceChoices.resetChoices(this._choosing, path));
+    } else if (this._layoutsOf !== null) {
+      forgotten = this._kept(DeviceChoices.resetFullSize(this._layoutsOf.card));
     }
     if (this._todoSetup.kind !== 'none') {
       this._sidebarResize?.cancel();
@@ -13027,8 +13665,9 @@ class CalendarCardPro extends LitElement {
       this._todoSurfaces.get('view')?.resetSorts?.();
     }
 
-    if (this._viewChoice !== null) {
+    if (this._viewChoiceShows) {
       this._viewChoice = null;
+      this._modes.forgetPicks(this._settledWidth);
       const fit = ViewConfig.resolveColumnFitIfPicked(
         this.requestedView,
         this._fitConfig,
