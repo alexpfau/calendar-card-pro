@@ -11,10 +11,12 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 import ts from 'typescript';
+
+const ROOT = resolve(import.meta.dirname, '..');
 
 /** The entry, and every module of the dialogs' own; no other module of `src/` may be in the file. */
 export const DIALOG_MODULES = [
@@ -37,7 +39,7 @@ const KIT = 'src/utils/dialogs-loader.ts';
 const PACKAGES_IN_FILE = ['@mdi/js'];
 
 const parse = (path) =>
-  ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  ts.createSourceFile(path, readFileSync(join(ROOT, path), 'utf8'), ts.ScriptTarget.Latest, true);
 
 /** What an import names: a file of `src/`, or a package as written. */
 const moduleOf = (specifier, from) =>
@@ -55,7 +57,7 @@ export function readKit() {
   };
   const imported = new Map();
   for (const node of ast.statements.filter(ts.isImportDeclaration)) {
-    const module = moduleOf(node.moduleSpecifier.text, resolve(KIT));
+    const module = moduleOf(node.moduleSpecifier.text, join(ROOT, KIT));
     const bindings = node.importClause?.namedBindings;
     if (!bindings) continue;
     if (ts.isNamespaceImport(bindings)) imported.set(bindings.name.text, { module, all: true });
@@ -88,14 +90,16 @@ export function readKit() {
 
 /**
  * What both files carry to tell that they belong together: a hash of the dialogs' sources, which
- * say how they are opened, and of the kit's names.
+ * say how they are opened, and of the kit's names. Read once a build, or once a watch, so that a
+ * change rebuilding one of the two leaves them a pair.
  *
  * @param version - The card's version
  * @returns The stamp
  */
 export function dialogsStamp(version) {
   const hash = createHash('sha256').update(version);
-  for (const path of [...DIALOG_MODULES, IN_BOTH]) hash.update(readFileSync(path, 'utf8'));
+  for (const path of [...DIALOG_MODULES, IN_BOTH])
+    hash.update(readFileSync(join(ROOT, path), 'utf8'));
   return hash
     .update([...readKit().keys()].join())
     .digest('hex')
@@ -115,7 +119,7 @@ export function litNames() {
     'lit-html/lit-html.js',
     'lit-html/directive.js',
     'lit-html/async-directive.js',
-  ].map((file) => `node_modules/${file}`);
+  ].map((file) => join(ROOT, 'node_modules', file));
   const names = files.flatMap((file) => readFileSync(file, 'utf8').match(/[A-Za-z_$][\w$]*/g));
   return [...new Set(names)];
 }
@@ -130,7 +134,7 @@ export function installWithKit() {
   return {
     name: 'install-with-kit',
     buildStart() {
-      this.addWatchFile(resolve(KIT));
+      this.addWatchFile(join(ROOT, KIT));
       kit = readKit();
     },
     resolveId(specifier, importer) {
@@ -140,7 +144,7 @@ export function installWithKit() {
     },
     buildEnd(error) {
       if (error) return;
-      const own = new Set([...DIALOG_MODULES, IN_BOTH].map((path) => resolve(path)));
+      const own = new Set([...DIALOG_MODULES, IN_BOTH].map((path) => join(ROOT, path)));
       const strays = [...this.getModuleIds()].filter((id) => {
         if (id.startsWith('\0') || own.has(id) || this.getModuleInfo(id)?.isExternal) return false;
         return !PACKAGES_IN_FILE.some((name) => id.includes(`/node_modules/${name}/`));
@@ -182,6 +186,7 @@ export function installWithKit() {
           });
           head.push(`const { ${names.join(', ')} } = kit;`);
         } else if (ts.isExportDeclaration(node)) {
+          if (node.moduleSpecifier) this.error('dialogs.js hands on an import of the card as is');
           exported = node.exportClause.elements.map((one) => [
             one.name.text,
             (one.propertyName ?? one.name).text,
@@ -226,17 +231,14 @@ export function installWithKit() {
 
 /**
  * Fails the card's build where it holds a module of the dialogs, which an import by value brings
- * back in whole, and rebuilds the card when one changes, since its stamp does.
+ * back in whole.
  *
  * @returns The plugin
  */
 export function withoutDialogs() {
-  const own = DIALOG_MODULES.map((path) => resolve(path));
+  const own = DIALOG_MODULES.map((path) => join(ROOT, path));
   return {
     name: 'without-dialogs',
-    buildStart() {
-      for (const path of own) if (existsSync(path)) this.addWatchFile(path);
-    },
     buildEnd(error) {
       const held = error ? [] : own.filter((path) => this.getModuleInfo(path));
       if (held.length > 0) {
