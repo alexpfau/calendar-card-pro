@@ -19,6 +19,12 @@ import {
   parseFieldId,
   schemaCtx,
 } from './field-index';
+import {
+  RETURN_DEVICES_FIELD,
+  RETURN_MINUTES_FIELD,
+  RETURN_PARTS_FIELD,
+  returnsAfter,
+} from './idle-return';
 import { humanize, lookup } from './localize';
 import { LEGEND_OFF } from './normalize';
 import * as Routing from './routing';
@@ -467,6 +473,14 @@ export const GATES: Readonly<Record<string, Gate>> = {
   now_next: {
     fields: ['card:now_next_font_size'],
     requires: [on('card:now_next')],
+    kind: 'gate',
+  },
+  // What returns and on which devices, once there are minutes the card goes by.
+  idle_return: {
+    fields: [RETURN_PARTS_FIELD, RETURN_DEVICES_FIELD],
+    requires: [
+      phrased(needs(RETURN_MINUTES_FIELD, 5, returnsAfter), undefined, 'gate.when.return_after'),
+    ],
     kind: 'gate',
   },
   fixed_date: {

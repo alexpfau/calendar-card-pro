@@ -10,12 +10,14 @@ import {
   EVENT_DETAILS_ACTION,
   OPEN_DAY_ACTION,
 } from '../../../config/constants';
+import { RETURN_PARTS } from '../../../config/idle-return';
 import { MINUTE_STEPS } from '../../../config/minute-step';
 import { OVERLAY_SIZES } from '../../../config/overlay';
 import { VIEWS } from '../../../config/views';
 import * as Helpers from '../../../utils/helpers';
 import { fullSizeToolbarConfig } from '../full-size';
 import type { HaFormSchema } from '../ha-form';
+import { RETURN_DEVICES, returnsAfter } from '../idle-return';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
@@ -194,6 +196,7 @@ function fullSizeToolbarControls(
  *   calendar controls wait on, and the presses, locks and refresh that act on events
  * @param lists - Whether the card has to-do lists, which gives that toolbar its Sidebar Button
  * @param cardTaps - Whether the card's own tap is set, which a day then takes until given one
+ * @param returns - Whether the card goes back to its start after some minutes
  * @returns The panel's schema
  */
 const actionsSchema = Helpers.memoizeLast(
@@ -207,6 +210,7 @@ const actionsSchema = Helpers.memoizeLast(
     calendars: boolean,
     lists: boolean,
     cardTaps: boolean,
+    returns: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -272,6 +276,18 @@ const actionsSchema = Helpers.memoizeLast(
           : []),
       ]),
     ]),
+    // When a card nobody touches goes back to its start, what of it and where, asked once there are
+    // minutes to go by. Which devices is drawn as two answers of the editor's own (`idle-return.ts`),
+    // Only Some with Home Assistant's condition editor under it.
+    blockScope('idle_return', [
+      number('minutes', 1, undefined, 'min'),
+      ...(returns
+        ? [
+            multiSelect(language, 'to', RETURN_PARTS, 'idle_return.to'),
+            select(language, 'devices', RETURN_DEVICES, 'idle_return.devices'),
+          ]
+        : []),
+    ]),
     ...(calendars
       ? [number('refresh_interval', 1, undefined, 'min'), bool('refresh_on_navigate')]
       : []),
@@ -296,5 +312,6 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     !todoOnly(ctx.config),
     todosApply(ctx.config),
     cardTapIsSet(ctx.config.tap_action),
+    returnsAfter((ctx.config as { idle_return?: { minutes?: unknown } }).idle_return?.minutes),
   );
 }

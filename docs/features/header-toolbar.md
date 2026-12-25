@@ -871,6 +871,8 @@ idle_return:
   devices: all
 ```
 
+In the visual editor, it is **Return to Start** on the **Taps & Refresh** page.
+
 ::: warning Name Your Devices
 `devices: all` includes the phones that show this card. Without `devices`, nothing goes back anywhere.
 :::

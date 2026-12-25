@@ -388,6 +388,8 @@ const ACTIONS: ReadonlyArray<unknown> = [
  */
 const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   now_next: [true, false],
+  // The card goes by whole minutes, and reads a number written as text.
+  'idle_return.minutes': [undefined, 0, 1, 2.5, 5, '5', 'soon'],
   show_time: [true, false],
   show_location: [true, false],
   show_description: [true, false],
@@ -1047,12 +1049,13 @@ describe('the universe', () => {
     // List gained its days in columns and the height a card too narrow for them takes (item 768).
     // Month gained the modes viewers can pick (backlog item 775).
     // Then Now & Next and its font size on the card's page (backlog item 785).
+    // Then Return to Start's three, in every scope (backlog item 786).
     expect(sizes).toEqual({
-      shared: { card: 188, calendar: 39 },
-      list: { card: 221, calendar: 40 },
-      column: { card: 210, calendar: 39 },
-      grid: { card: 207, calendar: 38 },
-      month: { card: 154, calendar: 33 },
+      shared: { card: 191, calendar: 39 },
+      list: { card: 224, calendar: 40 },
+      column: { card: 213, calendar: 39 },
+      grid: { card: 210, calendar: 38 },
+      month: { card: 157, calendar: 33 },
     });
   });
 
@@ -1479,6 +1482,11 @@ describe('the gate table', () => {
         kind: 'gate',
         fields: ['card:now_next_font_size'],
         requires: [p('card:now_next', true, ON)],
+      },
+      idle_return: {
+        kind: 'gate',
+        fields: ['actions:idle_return.to', 'actions:idle_return.devices'],
+        requires: [p('actions:idle_return.minutes', 5, [3, 1, 5, '5'])],
       },
       open_links: {
         kind: 'gate',

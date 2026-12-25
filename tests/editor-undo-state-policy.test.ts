@@ -133,6 +133,10 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's
     // and the full-size card's: what pressing on writes, not what is stored.
     '_legendForms',
+    // Only Some, picked under On Which Devices while it holds no condition and nothing is written,
+    // and the conditions it held before Every Device was picked, which come back with it.
+    '_returnSome',
+    '_returnConditions',
   ],
   // Keys never go back, so a restored entry's key is never handed to another.
   counters: [

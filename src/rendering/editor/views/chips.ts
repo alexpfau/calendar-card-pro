@@ -161,7 +161,7 @@ export function qualifier(model: QualifierModel): TemplateResult {
     class="qualifier"
     data-qualifies=${model.qualifies}
     data-field=${model.field ?? nothing}
-    data-composed=${model.field === undefined ? nothing : 'layouts'}
+    data-composed=${model.field === undefined ? nothing : model.kind === 'radio' ? 'chips' : 'layouts'}
     tabindex="-1"
     aria-describedby=${described || (model.named?.describedBy ?? nothing)}
   >

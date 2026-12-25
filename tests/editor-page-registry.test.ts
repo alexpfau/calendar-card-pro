@@ -704,6 +704,12 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   [
     'Taps & Refresh',
+    'Return to Start',
+    '',
+    ['actions:idle_return.minutes A', 'actions:idle_return.to A', 'actions:idle_return.devices E'],
+  ],
+  [
+    'Taps & Refresh',
     'Refresh',
     '',
     ['actions:refresh_interval A', 'actions:refresh_on_navigate A'],
@@ -875,8 +881,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then the modes of Month viewers can pick (backlog item 775).
     // Then List's columns with the height it takes in one (item 768).
     // Then Now & Next and its font size (backlog item 785).
-    expect(BUILT.size).toBe(318);
-    expect(PLACED).toHaveLength(318);
+    // Then Return to Start's three (backlog item 786).
+    expect(BUILT.size).toBe(321);
+    expect(PLACED).toHaveLength(321);
   });
 
   it('has no field built but unplaced', () => {

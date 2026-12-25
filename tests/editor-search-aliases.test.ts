@@ -98,6 +98,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'card',
     queries: ['happening now', 'upcoming', 'at a glance'],
   },
+  // What people with a shared screen look for, who don't know the setting's own name.
+  'idle_return.minutes.aliases': {
+    field: 'minutes',
+    scope: 'card',
+    queries: ['kiosk', 'inactivity', 'wall tablet', 'timeout'],
+  },
   // The names the choice's two options had before When Too Narrow stood over them.
   'narrow_fit.aliases': {
     field: 'narrow_fit',

@@ -104,6 +104,8 @@ describe('the gate lines’ clauses', () => {
       'event_details actions:event_hold_action': 'gate.when.event_details',
       'compact_days content:compact_events_to_show': 'gate.when.events_limit',
       'now_next card:now_next': 'gate.when.on',
+      // What returns, and where, wait on minutes the card goes by.
+      'idle_return actions:idle_return.minutes': 'gate.when.return_after',
       'open_links actions:event_tap_action': 'gate.when.no_event_actions',
       'open_links actions:event_hold_action': 'gate.when.no_event_actions',
       'empty_days content:show_empty_days': 'gate.when.empty_or_today',
@@ -144,13 +146,14 @@ describe('the gate lines’ clauses', () => {
       'gate.when.no_event_actions': 'both event actions are set to Nothing',
       'gate.when.on': '{label} is on',
       'gate.when.pressed': '{part} is pressed',
+      'gate.when.return_after': 'Return After is a minute or more',
       'gate.when.weather_entity': 'a Weather Entity is chosen',
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',
     });
-    // The eighteen clauses, the switch's template and the chip's, and the two whole lines around
+    // The nineteen clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(20);
+    expect(keys).toHaveLength(21);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });

@@ -72,6 +72,8 @@ export function wordValue(
         return option.label;
       }
     }
+    // Not one of its choices but what one of them holds, as On Which Devices' conditions.
+    if (typeof value === 'object' && value !== null) return describe?.(field, value);
     return value === undefined || value === null || value === '' ? undefined : String(value);
   }
   if ('number' in selector) {

@@ -2998,6 +2998,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3021,6 +3023,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3073,6 +3077,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3101,6 +3107,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
