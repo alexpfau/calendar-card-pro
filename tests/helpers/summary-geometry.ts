@@ -3,7 +3,8 @@
  *
  * Every title is 8px a character in 14px text, whatever its words, so a cut one keeps at least 84px
  * beside another and 42px alone; a snippet is 40px more, 40px more again with a time and 60px with a
- * trip's day. "+N" is 36px and two snippets stand 12px apart. A line is `line` long, and 60px longer
+ * trip's day. "+N" is 36px, today's overdue mark as well, a date 50px, and two snippets stand 12px
+ * apart. A line is `line` long, and 60px longer
  * where the date stands above it. Every other box stays at happy-dom's 0. No font can be measured
  * here, so a cut title is as wide as its room.
  */
@@ -25,8 +26,9 @@ function widthOf(element: Element, line: number): number | undefined {
   if (element.matches('.summary-line')) {
     return element.closest('[data-stacked]') ? line + 60 : line;
   }
+  if (element.matches('.summary-date')) return 50;
   if (!element.closest('.summary-line') || element.closest('[hidden]')) return undefined;
-  if (element.matches('.summary-more')) return 36;
+  if (element.matches('.summary-more, .todo-entry-date')) return 36;
   if (element.matches('.month-line-title')) {
     const whole = (element.textContent ?? '').trim().length * CHARACTER;
     return Math.min(whole, Number.parseFloat((element as HTMLElement).style.maxWidth) || Infinity);
