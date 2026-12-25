@@ -1,0 +1,215 @@
+/**
+ * The modes viewers can pick today, in one table: what the menu beside the date says and draws for
+ * each, how it is counted, and when it is offered.
+ *
+ * **A new mode joins by a row here.** It needs its strings, its pictogram and, in `layouts.ts`, the
+ * view that draws it; the menu, the button, the count, what is remembered and what is loaded follow
+ * from the row. A mode without a row is read and kept, and offered to nobody.
+ */
+
+import { viewOf } from './layouts';
+import { type Raw, layoutModes } from './resolve';
+import type { Layout, Mode } from './types';
+import type { PictogramRect } from '../../rendering/view-pictograms';
+import type * as Types from '../types';
+import { VIEWS } from '../views';
+
+/** A card string by its key. */
+type Word = keyof Types.Translations;
+
+/** How a mode's number is counted: in days across, or in weeks down. */
+export interface ModeCount {
+  /** The number's line in the menu, and what its two buttons are called. */
+  readonly words: { readonly name: Word; readonly fewer: Word; readonly more: Word };
+  readonly least: number;
+  /** The most there can be; where absent, as many as fit the width. */
+  readonly most?: number;
+}
+
+/** One mode as the menu has it. */
+export interface ModeRow {
+  readonly layout: Layout;
+  readonly name: Word;
+  /** What it shows, in a line under its name. */
+  readonly line: Word;
+  /** Its name with its number, where it is called by one: "5 Days". */
+  readonly counted?: Word;
+  readonly count?: ModeCount;
+  readonly pictogram: ReadonlyArray<PictogramRect>;
+  /** The same with a lane for each person. */
+  readonly lanes?: ReadonlyArray<PictogramRect>;
+  /** Whether only a card that opens in it offers it. */
+  readonly whereOpened?: true;
+}
+
+const DAYS = { name: 'days', fewer: 'fewerDays', more: 'moreDays' } as const;
+const WEEKS = { name: 'modeWeeks', fewer: 'fewerWeeks', more: 'moreWeeks' } as const;
+
+/** Seven days a row, a title in each. */
+const TITLES = [3, 10.5, 18, 25.5].flatMap((y) =>
+  [2, 11.25, 20.5, 29.75, 39].flatMap((x): PictogramRect[] => [
+    [`${x}`, `${y}`, '7', '2', '1'],
+    [`${x}`, `${y + 3}`, '7', '2', '1', '.4'],
+  ]),
+);
+
+export const MODES = {
+  list: {
+    layout: 'agenda',
+    name: 'viewList',
+    line: 'lineList',
+    // Bars as long as their events' names, with no dates beside them.
+    pictogram: [
+      ['2', '3', '44', '4.5', '2'],
+      ['2', '10.25', '29', '4.5', '2', '.4'],
+      ['2', '17.5', '38', '4.5', '2', '.4'],
+      ['2', '24.75', '22', '4.5', '2', '.4'],
+    ],
+  },
+  day_cards: {
+    layout: 'agenda',
+    name: 'modeDayCards',
+    line: 'lineDayCards',
+    count: { words: DAYS, least: 1 },
+    pictogram: [
+      ['2', '3', '13', '5', '2'],
+      ['17.5', '3', '13', '5', '2'],
+      ['33', '3', '13', '5', '2'],
+      ['2', '10.5', '13', '18.5', '2', '.4'],
+      ['17.5', '10.5', '13', '18.5', '2', '.4'],
+      ['33', '10.5', '13', '18.5', '2', '.4'],
+    ],
+  },
+  day: {
+    layout: 'time_grid',
+    name: 'modeDay',
+    line: 'lineDay',
+    // One day's head over its events, as wide as the day.
+    pictogram: [
+      ['2', '3', '44', '4', '1.5'],
+      ['2', '10', '44', '8', '1.5', '.4'],
+      ['2', '22', '44', '7', '1.5', '.4'],
+    ],
+    lanes: [
+      ['2', '3', '44', '4', '1.5'],
+      ['16', '9.5', '1', '19.5', '0'],
+      ['31', '9.5', '1', '19.5', '0'],
+      ['2', '10', '12', '8', '1.5', '.4'],
+      ['19', '14', '10', '11', '1.5', '.4'],
+      ['34', '18', '12', '9', '1.5', '.4'],
+    ],
+  },
+  days: {
+    layout: 'time_grid',
+    name: 'modeSeveral',
+    line: 'lineDays',
+    counted: 'modeDays',
+    count: { words: DAYS, least: 2 },
+    // One band of heads over days whose events stand at their hours.
+    pictogram: [
+      ['2', '3', '44', '4', '1.5'],
+      ['2', '10', '7.5', '7', '1.5', '.4'],
+      ['11', '15', '7.5', '9', '1.5', '.4'],
+      ['20.25', '10', '7.5', '5', '1.5', '.4'],
+      ['20.25', '21', '7.5', '8', '1.5', '.4'],
+      ['29.5', '17', '7.5', '7', '1.5', '.4'],
+      ['38.5', '11', '7.5', '12', '1.5', '.4'],
+    ],
+    lanes: [
+      ['2', '3', '20', '4', '1.5'],
+      ['26', '3', '20', '4', '1.5'],
+      ['23.25', '3', '1.5', '26', '0'],
+      ['11.5', '10', '1', '19', '0', '.6'],
+      ['35.5', '10', '1', '19', '0', '.6'],
+      ['2', '10', '7.5', '9', '1.5', '.4'],
+      ['14.5', '16', '7.5', '10', '1.5', '.4'],
+      ['26', '19', '7.5', '10', '1.5', '.4'],
+      ['38.5', '10', '7.5', '8', '1.5', '.4'],
+    ],
+  },
+  full_month: {
+    layout: 'month',
+    name: 'modeFullMonth',
+    line: 'lineFullMonth',
+    pictogram: TITLES,
+  },
+  weeks: {
+    layout: 'month',
+    name: 'modeWeeks',
+    line: 'lineWeeks',
+    counted: 'modeWeekCount',
+    count: { words: WEEKS, least: 1, most: 6 },
+    whereOpened: true,
+    // Two tall weeks, their titles running across the days.
+    pictogram: [
+      ['2', '3', '44', '12', '2', '.4'],
+      ['2', '17', '44', '12', '2', '.4'],
+      ['5', '7.25', '23', '3.5', '1.5'],
+      ['19', '21.25', '24', '3.5', '1.5'],
+    ],
+  },
+} as const satisfies Partial<Record<Mode, ModeRow>>;
+
+/** A mode with a row. */
+export type PickableMode = keyof typeof MODES;
+
+/** The modes with a row, in the menu's order. */
+export const PICKABLE = Object.keys(MODES) as ReadonlyArray<PickableMode>;
+
+/** A mode's row. */
+export const modeRow = (mode: PickableMode): ModeRow => MODES[mode];
+
+/** The layout each of today's views is part of, and the mode it draws there where it draws one. */
+export const LAYOUT_OF: Readonly<
+  Record<Types.EffectiveView, { readonly layout: Layout; readonly mode?: 'list' | 'day_cards' }>
+> = {
+  list: { layout: 'agenda', mode: 'list' },
+  column: { layout: 'agenda', mode: 'day_cards' },
+  grid: { layout: 'time_grid' },
+  month: { layout: 'month' },
+};
+
+/**
+ * The modes a card offers viewers in a layout: those its `modes` leaves, less what nothing draws
+ * yet and what only a card opening in it offers.
+ *
+ * @param config - A configuration in v8's shape
+ * @param layout - The layout
+ * @returns The modes, in the menu's order
+ */
+export function offeredModes(config: Raw, layout: Layout): ReadonlyArray<PickableMode> {
+  const { opens, offered } = layoutModes(config, layout);
+  return PICKABLE.filter((mode) => {
+    const row = modeRow(mode);
+    return (
+      row.layout === layout &&
+      offered.includes(mode) &&
+      viewOf({ layout, mode }) !== undefined &&
+      (!row.whereOpened || opens === mode)
+    );
+  });
+}
+
+/**
+ * The mode a layout opens in, as far as something draws it: a Summary opens as the List, and a Day
+ * List as the month it is drawn in.
+ *
+ * @param config - A configuration in v8's shape
+ * @param layout - The layout
+ * @returns The mode, or undefined for a layout nothing draws yet
+ */
+export function openingMode(config: Raw, layout: Layout): PickableMode | undefined {
+  const { opens } = layoutModes(config, layout);
+  const offered = offeredModes(config, layout);
+  return (
+    offered.find((mode) => mode === opens) ??
+    offered[0] ??
+    PICKABLE.find((mode) => modeRow(mode).layout === layout)
+  );
+}
+
+/** The views, in the switcher's order, that a layout's offered modes are drawn by. */
+export function viewsOfModes(config: Raw, layout: Layout): ReadonlyArray<Types.EffectiveView> {
+  const modes = offeredModes(config, layout);
+  return VIEWS.filter((view) => modes.some((mode) => viewOf({ layout, mode }) === view));
+}

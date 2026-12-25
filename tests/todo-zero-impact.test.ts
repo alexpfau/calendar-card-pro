@@ -284,6 +284,16 @@
  * once more, for what it could carry over. A key Full Size never read, such as `overlay.todos`, no
  * longer makes it another card, so those variants record what the plain card does. No line of any
  * card's DOM moved.
+ *
+ * The switcher's v8 entries and the mode button (backlog item 763), on purpose, on every card with
+ * a toolbar. The switcher offers Agenda, Grid and Month, by v8's names in `data-view`, where it
+ * offered List, Columns, Grid and Month, so a menu row's observer goes too. Beside the date stand
+ * the mode button, its menu of the entry's modes (for Agenda, List and Day Cards) and the hidden
+ * copies its forms are measured on, and the heading measures the date's shorter forms. The
+ * remembered choices are read more often, from the one store there was, and the card's stylesheet
+ * fingerprint changes. A card without a toolbar takes the fingerprint alone, and none asks for
+ * another day of events. `reconfigured-from-a-list` is merged: its old record, with what the card
+ * that had lists changed in between the two trees.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

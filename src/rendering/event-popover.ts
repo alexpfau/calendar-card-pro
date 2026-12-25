@@ -38,6 +38,7 @@ import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
+import { SWITCH_KNOB, SWITCH_ON, SWITCH_TRACK } from './switch-look';
 import { fieldStep } from '../config/minute-step';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
@@ -3045,28 +3046,17 @@ export class EventPopover extends Shell.PopoverShell {
     .switch {
       justify-self: start;
       appearance: none;
-      width: 34px;
-      height: 20px;
+      ${SWITCH_TRACK}
       margin: 0;
-      border-radius: 10px;
       background: var(--button);
       position: relative;
       cursor: pointer;
     }
     .switch::after {
-      content: '';
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-      transition: left 0.15s;
+      ${SWITCH_KNOB}
     }
     .switch:checked {
-      background: #34c759;
+      background: ${SWITCH_ON};
     }
     .switch:checked::after {
       left: 16px;

@@ -1554,10 +1554,10 @@ describe('the all-day band while a new all-day event is drawn on days without on
             all<HTMLButtonElement>(card, '.view-switcher-pill')[0].click();
             all<HTMLButtonElement>(card, `.layout-menu-row[data-view="${view}"]`)[0].click();
           };
-          pick('list');
+          pick('agenda');
           await land(card);
           expect(card.shadowRoot!.querySelector('.grid-container')).toBeNull();
-          pick('grid');
+          pick('time_grid');
           await land(card);
         },
       ],

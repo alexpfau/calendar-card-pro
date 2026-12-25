@@ -39,6 +39,8 @@ import type * as Model from '../interaction/popover-model';
 export interface OverlayFrame {
   /** Closes the overlay. */
   close(): void;
+  /** Where full size keeps what is chosen in it on this device (`OverlayParams.choices`). */
+  readonly choices?: OverlayParams['choices'];
   /** The calendars the card that opened it hides with its legend, which it starts with hidden. */
   readonly hidden: ReadonlyArray<string>;
   /** What the opener's Only shows, which it starts with (backlog item 823); absent for everyone. */
@@ -69,6 +71,11 @@ export interface OverlayParams {
   day: Date | null;
   /** The heading pick, which Month can keep without changing the page it opens on. */
   headingDay?: Date;
+  /**
+   * What this device keeps full size's own layout, modes and numbers under, and whether it opens in
+   * them: not where a pressed day opened it, which it always does as it is set up.
+   */
+  choices?: { readonly key: string; readonly read: boolean };
   /** The calendars the card's legend hides. */
   hidden: ReadonlyArray<string>;
   /** What the card's Only shows; absent for everyone. */
@@ -195,6 +202,7 @@ export class CardOverlay extends Shell.PopoverShell {
     card.overlayFrame = {
       close: () => this._close(),
       hidden: params.hidden,
+      ...(params.choices && { choices: params.choices }),
       ...(params.only !== undefined && { only: params.only }),
       ...(params.todos && { todos: params.todos }),
     };

@@ -838,7 +838,7 @@ describe('to-dos in a calendar layout’s search', () => {
 
     // List writes hours as it writes its events': with one digit. The lists and the minute are
     // the same, so only the clock tells the two answers apart.
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     const list = await openSearch(card);
     expect(found(list, 'bins')).toEqual([
       ['November 2026', [['Bins in', 'Tomorrow, 8:05|Chores']]],
@@ -902,7 +902,7 @@ describe('what a pick and the card do around an open search', () => {
 
   it('takes an event picked in the To-dos view to the layout last shown, its day and its ring (673)', async () => {
     const card = await mount(LIST_CARD, home());
-    await press(card, '[data-view="list"]');
+    await press(card, '[data-view="agenda"]');
     await press(card, '[data-view="todos"]');
     const opened = await openSearch(card);
     await settle([card]);
@@ -913,7 +913,7 @@ describe('what a pick and the card do around an open search', () => {
     await afterClose(card);
 
     expect($(card, '.todo-view-surface')).toBeNull();
-    expect($(card, '[data-view="list"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect($(card, '[data-view="agenda"]')?.getAttribute('aria-pressed')).toBe('true');
     expect($(card, '.search-ring')?.textContent).toContain('Water polo');
   });
 

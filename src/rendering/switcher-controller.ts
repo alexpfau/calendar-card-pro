@@ -9,6 +9,8 @@ import * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import type * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
+import { LAYOUT_OF } from '../config/v8/modes';
+import type { Layout, View } from '../config/v8/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import * as Logger from '../utils/logger';
@@ -18,7 +20,8 @@ import * as ViewChoice from '../utils/view-choice';
 /** What the switcher asks of the card. */
 export interface SwitcherHost {
   config(): Types.Config;
-  configFingerprint(): string | null;
+  /** What this card's choices are kept under, or null where nothing may be kept. */
+  choiceKey(): string | null;
   drawsSidebar(): boolean;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
@@ -32,11 +35,19 @@ export interface SwitcherHost {
   setLayoutDrawn(fit: ViewConfig.ColumnFit): void;
   /** Whether this viewer's conditions leave them a list. */
   listsShown(): boolean;
+  /** Whether a layout picked is kept even where the card opens in it (`narrow`). */
+  keepsEveryView(): boolean;
   measuredWidthPx(): number | null;
+  /** Notes which of a layout's modes a view is, for the way back to it. */
+  noteView(view: Types.EffectiveView): void;
+  /** Whether viewers can bring a view on screen. */
+  offersView(view: Types.EffectiveView): boolean;
+  /** "2 overdue", where no other part of the card says so. */
+  overdueUnsaid(): string | undefined;
   /** Whether the editor lets its preview switch layouts, and the one it draws. */
   previewCanSwitch(): boolean;
   previewLayout(): Types.EffectiveView;
-  setPreviewChoice(choice: Types.SwitcherEntry): void;
+  setPreviewChoice(choice: Types.SwitcherEntry, again?: boolean): void;
   /** Has the card's body arrive as it is next drawn (`SwipeController.queueBodyArrival`). */
   queueBodyArrival(side: SwitchSide | undefined, dockWas: boolean): void;
   reconcileDock(switchingView: boolean): void;
@@ -53,6 +64,8 @@ export interface SwitcherHost {
   /** The layout this device picked, or null to follow `view`. */
   viewChoice(): Types.EffectiveView | null;
   setViewChoice(choice: Types.EffectiveView | null): void;
+  /** The view a layout is drawn by on this device; undefined where nothing draws it yet. */
+  viewIn(layout: Layout): Types.EffectiveView | undefined;
 }
 
 /** One card's view switcher. */
@@ -93,11 +106,11 @@ export class SwitcherController {
     const label = translations[Toolbar.VIEW_LABEL_KEYS[layout]];
     return {
       views: [
-        { view: layout, label },
+        { view: LAYOUT_OF[layout].layout, label, drawnAs: layout },
         { view: 'todos', label: translations.viewTodos },
       ],
-      selected: this._host.showsTodos() ? 'todos' : layout,
-      layout,
+      selected: this._host.showsTodos() ? 'todos' : LAYOUT_OF[layout].layout,
+      layout: LAYOUT_OF[layout].layout,
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => label),
       inert: this._host.isBeingEdited(),
@@ -154,16 +167,25 @@ export class SwitcherController {
   }
 
   /**
-   * Whether the configuration asks for the view switcher, offering two layouts or more. The card
+   * Whether the configuration asks for the view switcher, offering two entries or more. The card
    * then draws it at every width (`fullSwitcher`).
    */
   get wantsViewSwitcher(): boolean {
     return this._switcherEntries.length > 0;
   }
 
-  /** What the switcher draws: its layouts, and To-dos on a card that offers them. */
-  private get _switcherEntries(): ReadonlyArray<Types.SwitcherEntry> {
-    return Config.switcherEntries(this._host.config(), this.viewerTodoSetup);
+  /** What the switcher draws: its layouts, and To-do on a card that offers it. */
+  private get _switcherEntries(): ReadonlyArray<View> {
+    const views = Config.switcherEntries(this._host.config(), this.viewerTodoSetup);
+    const entries = new Set(
+      views.map((view): View => (view === 'todos' ? view : LAYOUT_OF[view].layout)),
+    );
+    return entries.size >= 2 ? [...entries] : [];
+  }
+
+  /** Whether the switcher has an entry for a layout. */
+  offersLayout(layout: Layout): boolean {
+    return this._switcherEntries.includes(layout);
   }
 
   /**
@@ -180,27 +202,22 @@ export class SwitcherController {
     return this._unreachableSetup.setup;
   }
 
-  /**
-   * The views the switcher offers: `view` and those `view_switcher_layouts` names, in `VIEWS`
-   * order (`Config.switcherOffers`). Empty without a switcher, and where that would offer one
-   * layout alone.
-   */
-  get switcherLayouts(): ReadonlyArray<Types.EffectiveView> {
-    return Config.switcherOffers(this._host.config());
+  /** The layouts the switcher offers, in its order; none without a switcher. */
+  get switcherLayouts(): ReadonlyArray<Layout> {
+    return this._switcherEntries.filter((entry): entry is Layout => entry !== 'todos');
   }
 
   /**
    * The view switcher, when the card asks for one.
    *
-   * It offers `view` and the views `view_switcher_layouts` names (`switcherLayouts`), every one of
-   * them pressable at any width, and marks the layout drawn (`effectiveView`): where the card is
-   * too narrow for the layout asked for and the list draws in its place, List is marked, so the
-   * bar never says one layout while another draws (backlog item 663). The layout asked for stays
-   * pressable, and comes back by itself once there is room. Where the switcher does not offer the
-   * list, it marks the layout asked for, as it has no segment for what draws. The switcher never
-   * hides a layout and never strands one that fits: a card offering Columns and Month alone still
-   * reaches Month on a phone, and comes back to Columns from it. While the card is being edited it
-   * marks the layout the preview draws.
+   * It offers the card's own layout and those its list names, every one of them pressable at any
+   * width, and marks the layout drawn (`effectiveView`): where the card is too narrow for the one
+   * asked for and the list draws in its place, Agenda is marked, so the bar never says one layout
+   * while another draws (backlog item 663). The layout asked for stays pressable, and comes back by
+   * itself once there is room. Where the switcher does not offer Agenda, it marks the layout asked
+   * for, as it has no segment for what draws. The switcher never hides a layout and never strands
+   * one that fits. How a layout is drawn is the mode menu's, never the switcher's. While the card is
+   * being edited it marks the layout the preview draws.
    *
    * @returns Switcher description for the wrapper, or undefined for none
    */
@@ -210,106 +227,157 @@ export class SwitcherController {
     const translations = Localize.getTranslations(this._host.effectiveLanguage());
     const views = this._switcherEntries.map((view) => ({
       view,
-      label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
+      label: translations[Toolbar.ENTRY_LABEL_KEYS[view]],
     }));
 
-    const asked = this._host.isBeingEdited()
-      ? this._host.previewLayout()
-      : this._host.requestedView();
-    const drawn = this._host.effectiveView();
-    const layout = drawn !== asked && this.switcherLayouts.includes(drawn) ? drawn : asked;
+    const asked =
+      LAYOUT_OF[
+        this._host.isBeingEdited() ? this._host.previewLayout() : this._host.requestedView()
+      ].layout;
+    const drawn = LAYOUT_OF[this._host.effectiveView()].layout;
+    const layout = this.offersLayout(drawn) ? drawn : asked;
     const current = views.find((option) => option.view === layout)?.label ?? '';
+    const todos = this._host.showsTodos();
     return {
       views,
-      selected: this._host.showsTodos() ? 'todos' : layout,
+      selected: todos ? 'todos' : layout,
       layout,
-      swipeFrom: !this._host.showsTodos() && layout !== asked ? asked : undefined,
+      swipeFrom: !todos && layout !== asked ? asked : undefined,
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => current),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
-      onSelect: (view, side) => this.chooseLayout(view, side),
-      onReturn: (side) => this.chooseLayout(layout, side, true),
+      overdue: this._host.overdueUnsaid(),
+      onSelect: (view, side) => this._chooseEntry(view, side),
+      onReturn: (side) => this._host.showTodosBody(false, side),
     };
   }
 
   /**
-   * Shows another view on this device, and remembers it there.
+   * A press on the switcher: To-do, or a layout in the mode this device last had it in, else the
+   * author's.
+   *
+   * @param entry - The entry pressed
+   * @param side - Where its segment sits, absent on a menu pick
+   */
+  private _chooseEntry(entry: View, side?: SwitchSide): void {
+    const view = entry === 'todos' ? entry : this._host.viewIn(entry);
+    if (view !== undefined) this.chooseLayout(view, side);
+  }
+
+  /**
+   * Shows another view on this device, and remembers it there: the switcher's press on a layout, or
+   * the mode menu's on one of Agenda's modes.
    *
    * A pick is fitted by `resolveColumnFitIfPicked`, which draws the list where the card is too
-   * narrow for the view; the switcher then marks List, which draws, and the pick is drawn once
-   * there is room (backlog item 663). Pressing List there makes the list the choice, which on a
-   * card whose `view` is List is the way back to it, from the To-dos view too. The collapsed
-   * pill's press back from To-dos (`returning`) only returns to the calendar and keeps the pick,
-   * since the pill shows the list without naming it as a choice.
-   *
-   * The date in view comes along (`_pages.dateInView`, `_pages.openOnDate`) whenever the drawn layout changes,
-   * and from home with nothing selected the next view opens on its own home. Every view draws from
-   * one load, as far as the longest view the card can show, and a page's load holds the weeks of
-   * the month its day falls in, so a switch fetches nothing unless it carries a day to a page no
-   * load has named yet, as a day selected on a narrow month at home does.
+   * narrow for the view; the switcher then marks Agenda, whose list draws, and the pick is drawn
+   * once there is room (backlog item 663). A press on Agenda there makes it the choice.
    *
    * @param view - The view picked
    * @param side - Where its horizontal segment sits, absent on a menu pick
-   * @param returning - True for the collapsed pill's press back from To-dos, which picks nothing
    */
-  chooseLayout(view: Types.SwitcherEntry, side?: SwitchSide, returning = false): void {
+  chooseLayout(view: Types.SwitcherEntry, side?: SwitchSide): void {
     if (this._host.isBeingEdited()) {
-      if (this._host.previewCanSwitch() && this._switcherEntries.includes(view)) {
+      if (this._host.previewCanSwitch() && this._mayShow(view)) {
+        if (view !== 'todos') this._host.noteView(view);
         this._host.setPreviewChoice(view);
         return;
       }
       Logger.debug('Not switching views while the card is being edited');
       return;
     }
+    if (!this._mayShow(view)) return;
     // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
     // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
     // the layout does not animate on top of it.
     const fromTodos = this._host.todosAsked();
     const dockWas = this._host.drawsSidebar();
-    if (view === 'todos' || this._host.todosAsked()) {
-      if (!this._switcherEntries.includes(view)) return;
+    if (view === 'todos' || fromTodos) {
       this._host.showTodosBody(view === 'todos', side);
       if (view === 'todos') return;
     }
-    if (!this.switcherLayouts.includes(view)) return;
-    // The collapsed pill's press back from To-dos onto the list standing in for the layout asked
-    // for: the calendar is back, and the pick stays for when there is room (backlog item 663).
-    // The pill shows the layout drawn, so its press names the list, not a new pick; the List
-    // segment of a switcher that has room for one is a pick, from To-dos as anywhere.
-    if (returning && view === this._host.layoutDrawn().view && view !== this._host.requestedView())
-      return;
 
     const choice = view === this._host.config().view ? null : view;
-    const fingerprint = this._host.configFingerprint();
-    if (fingerprint !== null) ViewChoice.writeViewChoice(fingerprint, choice ?? undefined);
-    const before = this._host.layoutDrawn();
-    if (choice === this._host.viewChoice() && view === before.view) return;
+    const key = this._host.choiceKey();
+    const kept = choice !== null || this._host.keepsEveryView();
+    if (key !== null) ViewChoice.writeViewChoice(key, kept ? view : undefined);
+    this._host.noteView(view);
+    if (choice === this._host.viewChoice() && view === this._host.layoutDrawn().view) return;
 
+    this.redraw(() => this._host.setViewChoice(choice), { side, dockWas, fade: !fromTodos });
+    Logger.debug(`Switched to ${view}`);
+  }
+
+  /** Whether viewers can bring a view, or To-do, on screen. */
+  private _mayShow(view: Types.SwitcherEntry): boolean {
+    return view === 'todos' ? this._switcherEntries.includes(view) : this._host.offersView(view);
+  }
+
+  /**
+   * Draws what a press asked for: another view, another mode of it, or more or fewer of its days.
+   *
+   * The date in view comes along (`PagesController.dateInView`, `openOnDate`) whenever the drawn
+   * layout changes, and from home with nothing selected the next view opens on its own home. Every
+   * view draws from one load, as far as the longest view the card can show, and a page's load holds
+   * the weeks of the month its day falls in, so nothing is fetched unless a press asks for more days
+   * than the author shows, or carries a day to a page no load has named yet, as a day selected on a
+   * narrow month at home does.
+   *
+   * @param change - Makes the change
+   * @param motion - Which side the body arrives from, whether it fades in where it changes, and
+   *   whether the sidebar was beside it before
+   */
+  redraw(
+    change: () => void,
+    motion: { side?: SwitchSide; dockWas?: boolean; fade: boolean },
+  ): void {
+    if (this._host.isBeingEdited()) {
+      change();
+      this._host.setPreviewChoice(this._host.previewLayout(), true);
+      return;
+    }
     // Read before the view changes: each view names the date in view its own way.
     const now = new Date();
+    const dockWas = motion.dockWas ?? this._host.drawsSidebar();
     const headingDay = this._pages.canCarryHeadingDay()
       ? this._month.headingDayOnPage(this._pages.pageRequested, now)
       : null;
     const carried = headingDay ?? this._pages.dateInView(now);
+    const before = this._host.layoutDrawn();
+    const config = this._host.config();
+    const load = this._pages.instanceIdForPage(this._pages.pageRequested);
+    const byWeeks = this._month.monthStartsAtWeek;
 
     this._pages.clearExpiredHeadingAnchor(now);
-    this._host.setViewChoice(choice);
-    const fit = ViewConfig.resolveColumnFitIfPicked(
-      this._host.requestedView(),
-      this._host.fitConfig(),
-      this._host.measuredWidthPx(),
+    change();
+    this._host.setLayoutDrawn(
+      ViewConfig.resolveColumnFitIfPicked(
+        this._host.requestedView(),
+        this._host.fitConfig(),
+        this._host.measuredWidthPx(),
+      ),
     );
-    Logger.debug(`Switched to ${view}, drawn as ${fit.view}/${fit.columns}`);
-    this._host.setLayoutDrawn(fit);
     // The sidebar may change the fit. Open the carried date only in the layout that will draw it.
     this._host.reconcileDock(true);
     const after = this._host.layoutDrawn();
-    if (after.view !== before.view) {
+    const page = this._pages.pageRequested;
+    const other =
+      after.view !== before.view ||
+      (after.view === 'month' && byWeeks !== this._month.monthStartsAtWeek);
+    if (other) {
       this._month.headingSelection = null;
       this._pages.openOnDate(carried);
       if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
     } else if (after.columns !== before.columns) this._host.refitPage();
-    if (after.view !== before.view && !fromTodos) this._host.queueBodyArrival(side, dockWas);
+    const configured = this._host.config() !== config;
+    if (motion.fade && (other || configured)) this._host.queueBodyArrival(motion.side, dockWas);
+    // More days than were loaded; a page asked for just now is loading already.
+    if (
+      configured &&
+      this._pages.pageRequested === page &&
+      this._pages.instanceIdForPage(page) !== load
+    ) {
+      this._pages.loadPage();
+    }
     this._host.requestUpdate();
   }
 }

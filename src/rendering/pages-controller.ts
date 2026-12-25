@@ -443,6 +443,30 @@ export class PagesController {
     };
   }
 
+  /** The dates a page covers, in the card's language, as the heading's tooltip has them. */
+  rangeShown(now: Date = new Date()): string {
+    return Paging.rangeLabel(
+      this.pageRange(this.pageRequested, now),
+      this._host.effectiveLanguage(),
+      now,
+    );
+  }
+
+  /**
+   * The day this page opens as one day: the date in view, or at home the one day home would show,
+   * today where its days hold it.
+   *
+   * @param now - The current moment
+   * @returns The day, at its first moment
+   */
+  dayForOneDay(now: Date = new Date()): Date {
+    const day = this.dateInView(now);
+    if (day !== null) return day;
+    return this.turnsByWeek
+      ? Paging.homeWeekPage(this.weekWindow(now), 1, now).start
+      : Paging.homeRange(this.homeWindowStart(now), this.viewDays, 1, now).start;
+  }
+
   /**
    * The date navigation, when the configuration asks for it.
    *

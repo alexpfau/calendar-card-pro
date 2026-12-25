@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { declarations } from './helpers/css-declarations';
 import { choiceKey } from './helpers/device-choice';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
+import { pickView } from './helpers/pick-view';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
 import * as Constants from '../src/config/constants';
@@ -474,14 +475,8 @@ describe('opening on the day pressed', () => {
       );
     expect(shown()).toEqual(['2026-11-26']);
     expect(full.shadowRoot!.textContent).toContain('Dentist');
-    const pick = async (view: string) => {
-      const find = (selector: string) =>
-        full.shadowRoot!.querySelector<HTMLButtonElement>(selector);
-      find('.view-switcher-pill')?.click();
-      await settle();
-      find(
-        `.layout-menu-row[data-view="${view}"], .view-switcher-segment[data-view="${view}"]`,
-      )!.click();
+    const pick = async (view: Types.EffectiveView) => {
+      await pickView(full, view);
       await settle();
     };
     // Every other view there shows the days it shows on the card, the pressed one among them.
@@ -681,19 +676,19 @@ describe('what comes in and what stays out', () => {
     expect(popovers.opened.mock.calls[0][0].entry?.summary).toBe('Football');
   });
 
-  it('starts with the calendars the card’s legend hides, and stores nothing on the device', async () => {
+  it('starts with the calendars the card’s legend hides, and changes nothing of what it keeps', async () => {
     const config = { ...BASE, toolbar: { ...BASE.toolbar, view_switcher: true } };
     // Keyed by the configuration in v8's shape, as the card keys it, and by Ben's profile.
     const fingerprint = choiceKey(config);
     ViewChoice.writeHiddenCalendars(fingerprint, ['profile:ben']);
     const card = await mount({ toolbar: config.toolbar });
-    const stored = localStorage.getItem(ViewChoice.VIEW_CHOICE_STORAGE_KEY);
+    const stored = ViewChoice.readStoredFilter(fingerprint, localStorage, []);
     const opened = await open(card);
 
     expect(lastParams().hidden).toEqual(['profile:ben']);
     expect(opened.shadowRoot!.textContent).not.toContain('Football');
 
-    // A layout picked inside is the overlay's alone. Unmeasured, the switcher is collapsed, so the
+    // A layout picked inside is the full size's alone, and kept as its own. Unmeasured, the switcher is collapsed, so the
     // pick is made from its menu.
     opened.shadowRoot!.querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
     await settle();
@@ -702,7 +697,8 @@ describe('what comes in and what stays out', () => {
       .click();
     await settle();
     expect(opened.shadowRoot!.querySelector('.month-container')).not.toBe(null);
-    expect(localStorage.getItem(ViewChoice.VIEW_CHOICE_STORAGE_KEY)).toBe(stored);
+    expect(ViewChoice.readStoredFilter(fingerprint, localStorage, [])).toEqual(stored);
+    expect(ViewChoice.readViewChoice(fingerprint)).toBeUndefined();
     expect(card.shadowRoot!.querySelector('.month-container')).toBe(null);
   });
 });

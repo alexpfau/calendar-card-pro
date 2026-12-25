@@ -511,6 +511,9 @@ function rangeSeparator(format: RangeFormat): string {
 /** How the month heading names a month: in full, or in the language's short form. */
 export type MonthForm = 'long' | 'short';
 
+/** The same, or the short form without its year, where a control beside it leaves no room for it. */
+export type HeadingForm = MonthForm | 'bare';
+
 /**
  * The format `monthHeading` writes, `Intl`'s month and year in the card's language.
  *
@@ -622,14 +625,23 @@ export type MonthHeadingText = ReadonlyArray<MonthHeadingPart>;
  *
  * @param date - Any day of the month, usually the first day on screen
  * @param language - Card language
- * @param form - The month in full or short
+ * @param form - The month in full, short, or short without its year
  * @returns The heading, in runs
  */
 export function monthHeadingParts(
   date: Date,
   language: string,
-  form: MonthForm = 'long',
+  form: HeadingForm = 'long',
 ): MonthHeadingText {
+  if (form === 'bare') {
+    // A month that is a number beside its year says nothing without it, and so goes by its name.
+    const runs = monthHeadingParts(date, language, namedMonthForm(date, language));
+    const [name, ...rest] = runs.filter((run) => run.month);
+    if (!name) return runs;
+    const { locale } = monthFormat(language, 'short').resolvedOptions();
+    const text = name.text.charAt(0).toLocaleUpperCase(locale) + name.text.slice(1);
+    return [{ ...name, text }, ...rest];
+  }
   const format = monthFormat(language, form);
   const day = utcCalendarDay(date);
   let parts = format.formatToParts(day);
@@ -775,7 +787,7 @@ const monthHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();
  */
 export function monthHeadings(
   language: string,
-  form: MonthForm = 'long',
+  form: HeadingForm = 'long',
 ): ReadonlyArray<MonthHeadingText> {
   const key = `${language}|${form}`;
   let headings = monthHeadingSets.get(key);

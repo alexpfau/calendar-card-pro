@@ -1,0 +1,168 @@
+/**
+ * What a device's picks make of a configuration (`src/config/v8/shown.ts`), over the table of modes
+ * (`src/config/v8/modes.ts`): the views' blocks, the most days drawn, and what is loaded so a pick
+ * fetches nothing. On the mounted card: `tests/mode-menu.test.ts`.
+ */
+import { describe, expect, it } from 'vitest';
+
+import * as Config from '../src/config/config';
+import type * as Types from '../src/config/types';
+import { upgrade } from '../src/config/v8/migrate';
+import {
+  LAYOUT_OF,
+  MODES,
+  type ModeRow,
+  modeRow,
+  offeredModes,
+  openingMode,
+} from '../src/config/v8/modes';
+import { toRuntime } from '../src/config/v8/runtime';
+import { type Picks, modeIn, patchPicks, readPicks, shownConfig } from '../src/config/v8/shown';
+import * as ViewConfig from '../src/config/view';
+import en from '../src/translations/languages/en.json';
+
+type Raw = Record<string, unknown>;
+
+function shown(raw: Raw, picks: Picks = {}, more: { starts?: Raw[]; narrowMonth?: boolean } = {}) {
+  const config = upgrade({
+    entities: ['calendar.anna'],
+    toolbar: { show: true },
+    ...raw,
+  } as never).config as Raw;
+  const card = Config.mergeConfig(
+    Config.DEFAULT_CONFIG as unknown as Raw,
+    toRuntime(config) as Raw,
+  ) as unknown as Types.Config;
+  return { card, result: shownConfig({ card, config, picks, ...more }) };
+}
+const daysIn = (config: Types.Config, view: Types.EffectiveView) =>
+  ViewConfig.resolveViewOption(config, 'days_to_show', view);
+
+describe('the table of modes', () => {
+  it('holds what viewers can pick today', () => {
+    const table = Object.entries(MODES as Record<string, ModeRow>).map(([mode, row]) => [
+      mode,
+      row.layout,
+      en[row.name as keyof typeof en],
+      en[row.line as keyof typeof en],
+      row.count && [row.count.least, row.count.most],
+      row.whereOpened ?? false,
+    ]);
+    expect(table).toEqual([
+      ['list', 'agenda', 'List', 'Events in order', undefined, false],
+      ['day_cards', 'agenda', 'Day Cards', 'A column per day', [1, undefined], false],
+      ['day', 'time_grid', 'Day', 'One day, hour by hour', undefined, false],
+      ['days', 'time_grid', 'Several Days', 'Days side by side', [2, undefined], false],
+      ['full_month', 'month', 'Full Month', 'The whole month', undefined, false],
+      ['weeks', 'month', 'Weeks', 'The coming weeks', [1, 6], true],
+    ]);
+  });
+
+  it('gives every mode a pictogram of its own', () => {
+    const drawn = Object.values(MODES as Record<string, ModeRow>).flatMap((row) =>
+      [row.pictogram, row.lanes].flatMap((one) => (one ? [JSON.stringify(one)] : [])),
+    );
+    expect(new Set(drawn).size).toBe(drawn.length);
+  });
+
+  it('offers weeks only on a card set to them, and nothing nobody draws yet', () => {
+    expect(offeredModes({}, 'month')).toEqual(['full_month']);
+    expect(offeredModes({ month: { mode: 'weeks' } }, 'month')).toEqual(['full_month', 'weeks']);
+    expect(offeredModes({}, 'agenda')).toEqual(['list', 'day_cards']);
+    expect(offeredModes({ year: { mode: 'planner' } }, 'year')).toEqual([]);
+    expect(offeredModes({ time_grid: { modes: ['day'] } }, 'time_grid')).toContain('day');
+  });
+
+  it('opens a layout in a mode something draws', () => {
+    expect(openingMode({ agenda: { mode: 'summary' } }, 'agenda')).toBe('list');
+    expect(openingMode({ month: { mode: 'day_list' } }, 'month')).toBe('full_month');
+    expect(openingMode({}, 'year')).toBeUndefined();
+    expect(LAYOUT_OF.column).toEqual({ layout: 'agenda', mode: 'day_cards' });
+  });
+});
+
+describe('a card with picks', () => {
+  it('is the author’s own object where nobody can pick anything', () => {
+    const { card, result } = shown({ toolbar: { show: false } }, { modes: { time_grid: 'day' } });
+    expect(result).toBe(card);
+  });
+
+  it('draws one of several days on Day, and pages by it', () => {
+    const { result } = shown({ view: 'grid', days_to_show: 5 }, { modes: { time_grid: 'day' } });
+    expect(daysIn(result, 'grid')).toBe(5);
+    expect(result._shown!.atMost).toEqual({ grid: 1 });
+  });
+
+  it('caps fewer days than the author’s, and makes more of them longer', () => {
+    const fewer = shown({ view: 'grid', days_to_show: 5 }, { counts: { days: 3 } }).result;
+    expect([daysIn(fewer, 'grid'), fewer._shown!.atMost]).toEqual([5, { grid: 3 }]);
+    const more = shown({ view: 'grid', days_to_show: 5 }, { counts: { days: 9 } }).result;
+    expect([daysIn(more, 'grid'), more._shown!.atMost]).toEqual([9, { grid: 9 }]);
+    expect(daysIn(more, 'column')).toBe(5);
+    expect(ViewConfig.loadedDaysToShow(more)).toBe(9);
+  });
+
+  it('sets lanes over a mode’s own line', () => {
+    const raw = {
+      config_version: 8,
+      view: 'time_grid',
+      time_grid: { days: { lanes: true }, day: { lanes: true } },
+    };
+    const lanes = (picks: Picks) =>
+      ViewConfig.resolveViewOption(shown(raw, picks).result, 'lanes', 'grid');
+    expect([lanes({}), lanes({ lanes: false })]).toEqual([true, false]);
+    expect(lanes({ lanes: false, modes: { time_grid: 'day' } })).toBe(false);
+  });
+
+  it('keeps the weeks of a card set to them while Month is narrow', () => {
+    const raw = { view: 'month', month: { start: 'week', weeks: 2 } };
+    const picks: Picks = { modes: { month: 'full_month' }, counts: { weeks: 4 } };
+    const start = (narrowMonth: boolean) => {
+      const { result } = shown(raw, picks, { narrowMonth });
+      return [ViewConfig.resolveMonthOption(result, 'start'), ViewConfig.monthWeekRows(result)];
+    };
+    expect(start(true)).toEqual(['week', 4]);
+    expect(start(false)[0]).toBe('month');
+  });
+
+  it('loads for every mode it offers from the start', () => {
+    const raw = { view: 'list', days_to_show: 2, column: { days_to_show: 9 } };
+    const only = { toolbar: { show: true, view_switcher: false } };
+    expect(ViewConfig.loadedDaysToShow(shown({ ...raw, ...only }).result)).toBe(9);
+    const bare = shown({ ...raw, toolbar: { show: false } });
+    expect(ViewConfig.loadedDaysToShow(bare.result)).toBe(2);
+  });
+});
+
+describe('stored picks', () => {
+  it('keep only what names a mode and a number it takes', () => {
+    expect(
+      readPicks({
+        modes: { agenda: 'day_cards', time_grid: 'weeks', month: 'planner', year: 'planner' },
+        counts: { days: 31, day_cards: 32, weeks: 7, list: 2 },
+        lanes: false,
+      }),
+    ).toEqual({ modes: { agenda: 'day_cards' }, counts: { days: 31 }, lanes: false });
+    for (const junk of [undefined, null, 'day', [], {}, { modes: [] }, { counts: { days: '3' } }]) {
+      expect(readPicks(junk)).toBeUndefined();
+    }
+    expect(modeRow('weeks').count!.most).toBe(6);
+  });
+
+  it('change by what a press changed alone', () => {
+    const kept: Picks = { modes: { agenda: 'day_cards' }, counts: { days: 4 }, lanes: true };
+    expect(patchPicks(kept, {}, { counts: { weeks: 2 } })).toEqual({
+      ...kept,
+      counts: { days: 4, weeks: 2 },
+    });
+    expect(patchPicks(kept, { lanes: true, counts: { days: 4 } }, {})).toEqual({
+      modes: { agenda: 'day_cards' },
+    });
+  });
+
+  it('give way where the author no longer offers the mode', () => {
+    const picks: Picks = { modes: { agenda: 'day_cards' } };
+    expect(modeIn({}, 'agenda', picks)).toBe('day_cards');
+    expect(modeIn({ agenda: { modes: ['list'] } }, 'agenda', picks)).toBe('list');
+  });
+});

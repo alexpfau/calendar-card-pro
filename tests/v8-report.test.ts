@@ -4,8 +4,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ANNA, type Raw } from './helpers/v8-cards';
 import { membersOf } from './helpers/config-types';
+import { ANNA, type Raw } from './helpers/v8-cards';
 import type { Card } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';

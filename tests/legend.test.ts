@@ -31,6 +31,7 @@ import {
 
 import { buildConfig } from './fixtures';
 import { VIEW_CHOICE_BEFORE_V8, storeBeforeV8 } from './helpers/device-choice';
+import { LIST_ALONE } from './helpers/pick-view';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -147,6 +148,7 @@ const BASE: Partial<Types.Config> = {
   ],
   days_to_show: 3,
   toolbar: LEGEND_ONLY,
+  ...LIST_ALONE,
 };
 
 interface CardUnderTest extends HTMLElement {
@@ -1295,7 +1297,7 @@ describe('chips too wide for the heading row', () => {
     expect(legendButton(menu)!.getAttribute('title')).toBe('My calendars');
     expect(
       root(menu).querySelectorAll('.view-switcher-segment .toolbar-button-label'),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
     expect(headingRow(menu).className).toBe(row.heading);
 
     for (const selector of ['.toolbar-actions', '.toolbar-heading']) {

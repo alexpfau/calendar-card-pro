@@ -25,7 +25,7 @@ Find the change you are making, open the files named, and read the page beside t
 | One layout only                                       | `rendering/render.ts`, `rendering/column.ts`, `rendering/grid.ts` or `rendering/month.ts`, its styles in `rendering/styles/`, and `rendering/grid-controller.ts` or `rendering/month-controller.ts` for what it measures and keeps | [Rendering & Views](/architecture-rendering)                                                         |
 | What a tap, hold, swipe or drag does                  | `calendar-card-pro.ts`, `rendering/swipe-controller.ts`, `rendering/grid-edits-controller.ts`, `interaction/actions.ts`, `interaction/grid-draft.ts`, `interaction/grid-move.ts`                                                   | [Gesture Model](#gesture-model), then [Interaction & Event Writes](/architecture-interaction)        |
 | Adding, editing, moving or deleting events            | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `rendering/grid-edits-controller.ts` for a dragged event           | [Interaction & Event Writes](/architecture-interaction)                                              |
-| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/switcher-controller.ts`, `rendering/filter-controller.ts`, `rendering/legend.ts`, `utils/paging.ts`                                                            | [Toolbar & Navigation](/architecture-toolbar)                                                        |
+| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/switcher-controller.ts`, `rendering/modes-controller.ts`, `rendering/filter-controller.ts`, `rendering/legend.ts`, `utils/paging.ts`                           | [Toolbar & Navigation](/architecture-toolbar)                                                        |
 | A configuration option or the editor                  | `config/`, `rendering/editor/`, then the module that reads the option                                                                                                                                                              | [Configuration Layers](#configuration-layers-editor-adoption), [Adding an Option](#adding-an-option) |
 | To-do lists: their loading, writes or surfaces        | `todos/`, `config/todo-config.ts`, `utils/todos-loader.ts`                                                                                                                                                                         | [The To-do File](#the-to-do-file), [To-do Lists](#to-do-lists)                                       |
 | Translations                                          | `translations/` for the card, `rendering/editor/translations/` for the editor                                                                                                                                                      | [Adding Translations](/contributing#adding-translations)                                             |
@@ -44,7 +44,7 @@ src/
 │   ├── constants.ts              # Application constants and defaults
 │   ├── todo-config.ts            # What a card knows of its lists before `todos.js`; the dock
 │   ├── types.ts                  # TypeScript interface definitions
-│   ├── v8/                       # v8's configuration: shape, upgrade, which value wins
+│   ├── v8/                       # v8's configuration: shape, upgrade, which value wins, and the modes
 │   ├── view.ts                   # View blocks, defaults, density, fallback, the load window
 │   └── views.ts                  # The views, in order, free of imports
 ├── interaction/                  # User interaction handling
@@ -149,6 +149,10 @@ src/
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
 │   ├── switcher-controller.ts    # The view switcher: what it offers and what a press does
+│   ├── modes-controller.ts       # How each layout is drawn on this device: mode, days, lanes
+│   ├── mode-menu.ts              # The mode button beside the date, and its menu
+│   ├── pictogram.ts              # A layout's or a mode's picture, in the toolbar
+│   ├── switch-look.ts            # The card's switch, shared by the popover and the mode menu
 │   ├── pages-controller.ts       # The page shown, the one asked for, and every way to another
 │   ├── leaves.ts                 # Leaf renderers shared across the views
 │   ├── picture.ts                # Every <img> the card draws, decoded before it paints
@@ -163,6 +167,7 @@ src/
 │       ├── lanes.ts              # Lanes in List and Columns
 │       ├── grid.ts               # Grid, its banners and its now indicator
 │       ├── month.ts              # Month, wide and narrow, and its day list
+│       ├── mode-menu.ts          # The mode button and its menu
 │       ├── day-press.ts          # A day that answers a tap: its button and its wash, in every view
 │       └── wash.ts               # The washes and the focus ring, as values other sheets write
 ├── todos/                        # `todos.js`, the third bundle: only a card with lists loads it
@@ -227,6 +232,7 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
+    ├── heading-fit.ts            # How the date and the mode button share the heading row
     ├── month-day.ts              # A month day's list and the selected day
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at
     ├── content-box.ts            # A clipping text box's width without its inline room

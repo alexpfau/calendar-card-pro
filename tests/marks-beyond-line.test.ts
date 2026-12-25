@@ -432,6 +432,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   // The row a title is cut in beside its time, which clamps in place of its summary.
   [CUT_ROW]: [CUT_ROW],
   '.grid-banner-title': ['.grid-banner-title'],
+  '.mode-measure': 'the mode button drawn out of sight, in a box of no size, to be measured',
   '.month-bar-start-label': 'a separate calendar tag, capped so it leaves room for the title',
   '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
