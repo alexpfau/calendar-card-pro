@@ -118,36 +118,8 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'border-end-start-radius': '0',
       'border-end-end-radius': '0',
     });
-    // The lanes' bounds need :has() to find the band's end and its week row; without it the
-    // header keeps the tile above, inside its own box.
-    const HAS = '@supports selector(:has(a))';
-    expect(
-      block('.column-grid.with-lanes > .day-column .column-day-header.day-add-button::after'),
-    ).toEqual({});
-    expect(
-      block('.column-grid.with-lanes > .day-column .column-day-header.day-add-button::after', [
-        HAS,
-      ]),
-    ).toEqual({
-      'inset-block': 'calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0',
-      'inset-inline': 'calc(-0.5 * (var(--calendar-card-column-gap) - 1px))',
-      'border-radius': '0',
-    });
-    expect(
-      block(
-        '.column-grid.with-lanes > .day-column:not(:has(~ .day-column)) .column-day-header.day-add-button::after',
-        [HAS],
-      ),
-    ).toEqual({
-      'inset-inline-end': '0',
-      'border-start-end-radius': 'var(--calendar-card-lane-band-radius)',
-    });
-    expect(
-      block(
-        '.column-grid.with-lanes:has(> .column-week-number) > .day-column .column-day-header.day-add-button::after',
-        [HAS],
-      ),
-    ).toEqual({ 'inset-block-start': '-2px', 'border-start-end-radius': '0' });
+    // Columns' dates over lanes stand on the card as they do without, and take the same tile.
+    expect(cardStyles.cssText).not.toMatch(/with-lanes[^{]*day-add-button::after/);
     // Each layer's owner isolates it, so -1 stays behind the day's content and over its ground.
     for (const owner of [
       '.day-table td.date-column:has(.day-add-button)',

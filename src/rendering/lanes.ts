@@ -287,28 +287,30 @@ export function laneRuleProperties(config: Types.Config): Record<string, string>
  * the rail between the dates and the first lane, then a line between each two lanes, each the whole
  * way through rather than a piece per day. They are decoration, hidden from assistive technology
  * and from a press. Between lanes they follow `lane_separator_width`, and `0px` draws none; the
- * rail beside the dates is the frame the band and the days' rules hang on, so it is always drawn.
+ * rail beside the dates is the frame the band and the days' rules hang on, so it is always drawn
+ * where the layout has a place for it.
  *
  * @param count - The lanes drawn
  * @param config - Configuration resolved for the layout
  * @param place - Where the line before a lane goes, by the lane's place among those drawn, from 0;
- *   the rail is the line before the first
+ *   the rail is the line before the first; null for one the layout has no place for
  * @returns The lines
  */
 export function renderLaneRules(
   count: number,
   config: Types.Config,
-  place: (index: number) => Record<string, string>,
+  place: (index: number) => Record<string, string> | null,
 ): TemplateResult[] {
   const ruled = !ViewConfig.isZeroLength(config.lane_separator_width);
   const lines: TemplateResult[] = [];
   for (let index = 0; index < count; index++) {
-    if (index > 0 && !ruled) continue;
+    const at = place(index);
+    if (at === null || (index > 0 && !ruled)) continue;
     lines.push(
       html`<span
         class=${index === 0 ? 'lane-rail' : 'lane-rule'}
         aria-hidden="true"
-        style=${styleMap(place(index))}
+        style=${styleMap(at)}
       ></span>`,
     );
   }

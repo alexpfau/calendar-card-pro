@@ -683,8 +683,12 @@ describe('columns drawing lanes', () => {
     // (backlog item 663). A press there reaches no day it covers, not even for the card's own
     // `add-event`, which walks past events; the same point on the grid reaches the day under it.
     const { card } = await mount(
-      { view: 'column', column: { min_days_fallback: 'cramp', min_days_to_show: 2 } },
-      200,
+      {
+        view: 'column',
+        days_to_show: 4,
+        column: { min_days_fallback: 'cramp', min_days_to_show: 4 },
+      },
+      480,
     );
     expect($(card, 'ha-card')!.classList.contains('days-scroll')).toBe(true);
     const grid = $(card, '.column-grid.with-lanes')!;
@@ -714,6 +718,71 @@ describe('columns drawing lanes', () => {
     await resize(card, 1200);
     expect($(card, 'ha-card')!.classList.contains('days-scroll')).toBe(false);
     expect($$(card, '.column-grid > .lane-corner')).toHaveLength(0);
+  });
+
+  it('names each lane over its days where a track would leave no room for two', async () => {
+    const { card } = await mount({ view: 'column', time_format: '24' }, 390);
+    const grid = $(card, '.column-grid.with-lanes')!;
+    const names = () =>
+      $$(card, '.column-grid > .lane-header').map((head) => [
+        text(head.querySelector('.lane-name')),
+        head.style.gridRow,
+      ]);
+
+    expect(grid.classList.contains('names-over')).toBe(true);
+    expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+    expect(grid.style.gridTemplateRows).toBe('auto auto repeat(4, auto)');
+    expect(names()).toEqual([
+      ['Anna', '3'],
+      ['Ben', '5'],
+    ]);
+    const [today, tomorrow] = $$(card, '.column-grid > .day-column');
+    expect([today.style.gridColumn, today.style.gridRow]).toEqual(['1', '2 / span 5']);
+    expect(tomorrow.style.gridColumn).toBe('2');
+    const cells = Array.from(today.querySelectorAll<HTMLElement>('.lane-cell[data-lane]'));
+    expect(cells.map((cell) => cell.style.getPropertyValue('grid-area'))).toEqual([
+      '3 / 1',
+      '5 / 1',
+    ]);
+    expect(titles(cells[1])).toEqual(['Football', 'Dinner']);
+    expect(cells[1].getAttribute('aria-labelledby')).toBe(
+      $$(card, '.lane-header .lane-name')[1].id,
+    );
+    // No rail, the line before the second lane over its name, and the days' rule in the cells' rows
+    // alone, so it crosses no name.
+    expect($$(card, '.lane-rail')).toHaveLength(0);
+    expect($$(card, '.lane-rule').map((rule) => rule.style.gridRow)).toEqual(['5']);
+    expect($$(card, '.column-separator').map((rule) => rule.style.gridRow)).toEqual(['4', '6']);
+
+    // The names go back beside the days once two of them have room there, on the same elements.
+    const head = $(card, '.lane-header');
+    await resize(card, 420);
+    expect(grid.classList.contains('names-over')).toBe(false);
+    expect($(card, '.lane-header')).toBe(head);
+    expect(names()).toEqual([
+      ['Anna', '3'],
+      ['Ben', '4'],
+    ]);
+    // And stay there down to the band's other end.
+    await resize(card, 388);
+    expect(grid.classList.contains('names-over')).toBe(false);
+    await resize(card, 387);
+    expect(grid.classList.contains('names-over')).toBe(true);
+  });
+
+  it('takes a press on a name over the days as one on a name beside them', async () => {
+    const { card } = await mount(
+      {
+        view: 'column',
+        days_to_show: 4,
+        column: { min_days_fallback: 'cramp', min_days_to_show: 4 },
+      },
+      390,
+    );
+    expect($(card, 'ha-card')!.classList.contains('days-scroll')).toBe(true);
+    expect($$(card, '.column-grid > .lane-corner')).toHaveLength(0);
+    const path = Activation.composedPathOf($(card, '.column-grid.names-over > .lane-header')!);
+    expect(Activation.findDayHit(path, null, { x: 30, y: 100 }, true)).toBeUndefined();
   });
 
   it('draws a row per lane across the days, a track at their start naming each', async () => {

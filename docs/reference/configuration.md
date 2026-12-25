@@ -71,6 +71,13 @@ These live only inside the `column:` block and have no top-level counterpart.
 | `column → min_days_to_show`           | number | `1`                                                              | Fewest columns the card may shrink to, never more than column view's own `days_to_show`; below it, `min_days_fallback` decides. `1` only with the toolbar's date navigation, which pages to the days dropped; without it, and under `min_days_fallback: cramp`, it defaults to every day. Set it to `days_to_show` to never drop a column |
 | `column → min_days_fallback`          | string | `list`                                                           | What happens when even `min_days_to_show` does not fit: `list`, or `cramp`, which keeps each day `min_day_width` wide and scrolls sideways                                                                                                                                                                                                |
 
+This one belongs in `agenda → day_cards`, the block v8 gives Day Cards:
+
+| Option                         | Type   | Default | Description                                                                                                                  |
+| ------------------------------ | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `agenda → day_cards → arrange` | string | `strip` | `two_rows` lets days that one row has no room for take a second, on a card that grows with its events. `strip` keeps one row |
+
+**→ [Two Rows of Days](/features/column-view#two-rows-of-days)** — `arrange`.
 **→ [Column View](/features/column-view)** — worked examples.
 
 ### Grid-Only Options

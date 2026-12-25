@@ -2159,7 +2159,7 @@ describe('card stylesheet', () => {
         '.column-grid.with-lanes[data-pinned] > .lane-band',
         '.month-day-list-heading',
         '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]',
-        'ha-card.days-scroll .column-grid.with-lanes > .lane-header',
+        'ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header',
         '.column-grid.with-lanes > .lane-corner',
         '.lane-matrix-scrolls > .lane-day > .date-column',
         '.lane-matrix-scrolls > .lane-heads > .lane-corner',
@@ -2637,28 +2637,23 @@ describe('card stylesheet', () => {
 
     it("keeps a column view's whole band pinned with lanes, as List keeps its row of names", () => {
       // Backlog item 729. The band, and the corner, the week numbers and the dates on it, stay
-      // together on the band's gray. Before, only the dates stuck, on the card's background: the
+      // together. Before, only the dates stuck, on the card's background: the
       // band, the corner and the week numbers scrolled away and the dates turned white.
       const band = '.column-grid.with-lanes[data-pinned] > .lane-band';
       expect(declared(band, 'position')).toBe('sticky');
       expect(declared(band, 'top')).toBe('0');
       expect(ground(band)).toBe(GROUND);
-      // The gray, with its rounded top corners, over that ground.
-      expect(declared(`${band}::before`, 'background-color')).toBe(
-        'var(--calendar-card-lane-band)',
-      );
-      expect(declared(`${band}::before`, 'border-start-start-radius')).toBe(
-        'var(--calendar-card-lane-band-radius)',
-      );
-      expect(declared(band, 'border-radius')).toBe('0');
+      // No color of its own: the dates read as they do without lanes.
+      expect(declared('.column-grid.with-lanes > .lane-band', 'background-color')).toBe('');
+      expect(CSS).not.toContain('.lane-band::before');
 
-      // The week numbers where their row starts under the band's top padding, the dates and the
-      // corner beside them under the week numbers' row, the top corner with the band.
+      // The week numbers at the band's top, the dates and the corner beside them under the week
+      // numbers' row, the top corner with the band.
       const header = '.column-grid.with-lanes[data-pinned] > .day-column .column-day-header';
       const week = '.column-grid.with-lanes[data-pinned] > .column-week-number';
-      const below = `calc( var(--calendar-card-lane-band-pad-top) + 1px + var(${PINNED_WEEK_ROW_HEIGHT_PROPERTY}, 0px) )`;
+      const below = `var(${PINNED_WEEK_ROW_HEIGHT_PROPERTY}, 0px)`;
       expect(declared(week, 'position')).toBe('sticky');
-      expect(declared(week, 'top')).toBe('calc(var(--calendar-card-lane-band-pad-top) + 1px)');
+      expect(declared(week, 'top')).toBe('0');
       expect(declared(header, 'top').replace(/\s+/g, ' ')).toBe(below);
       expect(
         declared('.column-grid.with-lanes[data-pinned] > .lane-corner-head', 'top').replace(
@@ -2679,12 +2674,9 @@ describe('card stylesheet', () => {
       expect(Number(declared(rule, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
       // The dates lay no ground of their own over the band, which was the white.
       expect(declared(`${header}::before`, 'background')).toBe('none');
-      // The corner is the band's gray on the same ground, not the card's background alone.
+      // The corner stands on the same ground.
       const corner = '.column-grid.with-lanes > .lane-corner';
       expect(ground(corner)).toBe(GROUND);
-      expect(declared(`${corner}::before`, 'background-color')).toBe(
-        'var(--calendar-card-lane-band)',
-      );
 
       // List's row naming the lanes is as it was: the row sticks whole on the same ground,
       // and its first week's number scrolls away with the first days (backlog item 554).
@@ -5108,9 +5100,19 @@ describe('days that scroll sideways (backlog item 663)', () => {
     expect(declared('ha-card.days-scroll .grid-container', 'margin-inline')).toBe('0');
   });
 
+  it('keeps a name over the days within the events area, and a free day’s words off the next', () => {
+    const names = 'ha-card.days-scroll .column-grid.names-over > .lane-header > .lane-name';
+    expect(declared(names, 'max-width')).toBe('calc(100cqi - 64px)');
+    const area = 'ha-card.days-scroll .content-container:has(.names-over)';
+    expect(declared(area, 'container-type')).toBe('inline-size');
+    // The first lane's cells, which the words may make taller.
+    const notice = '.column-grid.names-over .column-lanes > .lane-across';
+    expect(declared(notice, 'grid-row')).toBe('3');
+  });
+
   it('keeps the lane names, the hour axis and their corners at the start, a rung apart', () => {
     const z = (selector: string) => Number(declared(selector, 'z-index'));
-    const lane = 'ha-card.days-scroll .column-grid.with-lanes > .lane-header';
+    const lane = 'ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header';
     const corner = '.column-grid.with-lanes > .lane-corner';
     const axis = 'ha-card.days-scroll .grid-container > .grid-axis';
     for (const selector of [lane, corner, axis]) {

@@ -120,19 +120,21 @@ lanes: true
 
 - The headers stand in a narrow track before the first day, each with its lane's avatar over its
   name, which takes two lines before it is shortened to fit.
+- **On a phone each name stands over its row instead**, avatar and name on one line, so two days fit
+  side by side. That is wherever the track would leave no room for two days, below about 420px at
+  the default `min_day_width`.
 - Each row is as tall as its fullest day, so a lane's events line up across the week.
 - A day with nothing on in any lane says so once, down its lanes, in the same quiet words as
   in list view.
-- On a card with a height of its own, the whole band stays at the top while the lanes scroll
-  under it, as list view's row of headers does: the dates, their week numbers and the corner
-  over the names, on the band's gray.
-- That track takes 72px of the card's width, so a narrow card shows one column fewer a little
+- On a card with a height of its own, the dates and their week numbers stay at the top while the
+  lanes scroll under them, as list view's row of headers does.
+- The track takes 72px of the card's width, so a narrow card shows one column fewer a little
   sooner; see [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
 ## 🧾 Lines Between Lanes
 
 List and column view draw their lanes as one ruled sheet, so a day and a person's lane are told
-apart at a glance: the row across the top sits on a light band, a light line runs between two lanes
+apart at a glance: a line closes the row across the top, a light line runs between two lanes
 the whole way through, and the days are ruled across them. `lane_separator_width` and
 `lane_separator_color` set the line between two lanes:
 
@@ -144,28 +146,30 @@ lane_separator_color: '#03a9f440'
 
 | Option                 | Type   | Default                                                     | Description                                                                               |
 | ---------------------- | ------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `lane_separator_width` | string | `1px`                                                       | Width of the line between two lanes, from the band to the last day; `0px` removes it      |
+| `lane_separator_width` | string | `1px`                                                       | Width of the line between two lanes, from the top row to the last day; `0px` removes it   |
 | `lane_separator_color` | string | `color-mix(in srgb, var(--divider-color) 75%, transparent)` | Color of that line, the card's rule between parts of one whole, as month view's cells are |
 
-- The band holds the lanes' pictures and names in list view, and the days' dates in column view,
-  and starts and ends where the toolbar does. A line in the card's header-rule color closes it,
-  and another stands between the dates (list) or the names (column) and the first lane or day.
+- The top row holds the lanes' pictures and names in list view, on a light band, and the days' dates in
+  column view, on the card itself. It starts and ends where the toolbar does. A line in the card's
+  header-rule color closes it, and another stands between the dates (list) or the names (column) and
+  the first lane or day.
 - Days are ruled by [`day_separator_width`](/features/layout-appearance#week-numbers-visual-separators).
   Left unset, a layout drawing lanes draws a quiet rule between two days, in the header rule's
   color, a little stronger than the line between lanes. `day_separator_width: 0px` removes it,
   and any other width draws your own rule in `day_separator_color` instead, as week and month
   rules take a day rule's place where they fall.
 - An event and its accent bar, and the dates beside the lanes, keep 8px from the line on either
-  side of them. The last lane in list view, and the last day in column view, end where the band
+  side of them. The last lane in list view, and the last day in column view, end where the top row
   does.
 - On a card whose [to-do lists](/features/todos#in-a-profiles-lane) put to-dos on its days, every
   list lane and every column day starts 4px farther from the leading rule so the hover highlight
   clears it. A large check ring can add more room, and in list view with untinted events so can a wide line. To-do and event titles stay aligned, and
   `min_lane_width` and `min_day_width` still apply to the space left for content.
-- Beside the [sidebar](/features/todos#the-sidebar), the band's top corners are rounded as the
-  sidebar's lists are.
-- In column view, a day's, a week's or a month's rule runs down the lanes only, under the band,
-  where a week's number marks where its week starts.
+- Beside the [sidebar](/features/todos#the-sidebar), list view's band has its top corners rounded as
+  the sidebar's lists are.
+- In column view, a day's, a week's or a month's rule runs down the lanes only, under the dates,
+  where a week's number marks where its week starts. Where the names stand over the days, no rule
+  crosses them.
 - In a lane, an event's [forecast](/features/weather#weather-in-the-list-layout) and
   [progress bar](/features/event-content#progress-bar-display) each take a row of their own,
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in

@@ -180,7 +180,6 @@ function withLine(from: Raw, path: Path, value: unknown): Block {
 const UNSHOWN: ReadonlySet<string> = new Set([
   'mode',
   'modes',
-  'arrange',
   'lanes_switch',
   'narrow_scroll',
   ...LAYOUT_NAMES.flatMap((layout) => modesOf(layout) as ReadonlyArray<string>),

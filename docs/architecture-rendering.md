@@ -26,6 +26,10 @@ the warning names a fault to fix.
   dispatch.
 - **`column.ts`** lays the same leaves out as side-by-side day tracks, adding per-column headers
   and gutter separators.
+  Where `agenda.day_cards.arrange` asks for two rows, it draws two of its grids one under the other,
+  each with tracks for the longer one. A fit then says so (`ColumnFit.rows`), its `columns` still the
+  days drawn. `ViewConfig.stacksDays` allows it by the configuration and the card's host alone, never by
+  how tall the days come out.
 - **`grid.ts`** draws the hour gutter, the timed columns, the all-day band and the now line, joining
   each all-day event's columns into one banner and placing blocks from `utils/grid.ts`. A timed
   event a full day or longer is a banner too (`multiday_banners`): grouping stamps its days
@@ -325,7 +329,10 @@ layout engine.
   the lane names and the horizontally pinned date corner; the corner supplies the background
   but does not draw its own divider. Column view draws a lane track
   and a subgrid row per lane in each day column, the track reserved by the fit
-  (`dayColumnViewOverheadPx`). Where its events area scrolls, its whole band stays at the top, as
+  (`dayColumnViewOverheadPx`). Where that leaves no room for two days, each lane's name takes a row of
+  its own over its cells and one or two days are fitted without the track (`namesOverDays`,
+  `ColumnFit.namesOver`), by the width alone, so the number of days asked for never moves the names.
+  Where its events area scrolls, its whole band stays at the top, as
   List's row of names does: the band, its week numbers and its corners stick, and the day headers
   stick under the week numbers by that row's height, which the card measures from the grid's first
   track and writes on the area (`ScrollController._applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes

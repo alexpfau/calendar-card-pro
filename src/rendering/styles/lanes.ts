@@ -368,7 +368,7 @@ export const laneStyles: CSSResult = css`
   /* Crammed Columns' lanes keep their names at the start, as List's dates stay while its lanes
      scroll: each name down its whole row on the paper it stands on, reaching over the strip
      beside it to the rail, which it carries in place of the rail that would scroll away, its name
-     where it stood. A corner over the band carries the band's start, the header row's half
+     where it stood. A corner over the band covers the days passing it, the header row's half
      sticking with the day headers while they are pinned. Names and corners take a press, which
      reaches no day they cover (Activation.OFF_DAYS). One rung each, from the bottom: the names over
      the days, the lines between lanes over the names, the pinned band over both, the pinned week
@@ -382,7 +382,7 @@ export const laneStyles: CSSResult = css`
     display: none;
   }
 
-  ha-card.days-scroll .column-grid.with-lanes > .lane-header {
+  ha-card.days-scroll .column-grid.with-lanes:not(.names-over) > .lane-header {
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
@@ -398,8 +398,7 @@ export const laneStyles: CSSResult = css`
     z-index: 2;
   }
 
-  /* Out over the strip to where the rail runs below, as List's corner reaches. Its gray and rounded
-     start are a layer over its ground, so the day headers pass under an opaque corner. */
+  /* Out over the strip to where the rail runs below, as List's corner reaches. */
   .column-grid.with-lanes > .lane-corner {
     grid-column: 1;
     align-self: stretch;
@@ -410,23 +409,8 @@ export const laneStyles: CSSResult = css`
     ${PINNED_GROUND}
   }
 
-  .column-grid.with-lanes > .lane-corner::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background-color: var(--calendar-card-lane-band);
-    pointer-events: none;
-  }
-
-  /* The week numbers' row, up into the grid's top padding as the band reaches. */
   .column-grid.with-lanes > .lane-corner-week {
     grid-row: 1;
-    margin-block-start: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px));
-  }
-
-  .column-grid.with-lanes > .lane-corner-week::before {
-    border-start-start-radius: var(--calendar-card-lane-band-radius);
   }
 
   /* The headers' row, down by the band's rule into the first lane's row. */
@@ -442,10 +426,7 @@ export const laneStyles: CSSResult = css`
   }
 
   .column-grid.with-lanes[data-pinned] > .lane-corner-head {
-    top: calc(
-      var(--calendar-card-lane-band-pad-top) + 1px +
-        var(--calendar-card-pinned-week-row-height, 0px)
-    );
+    top: var(--calendar-card-pinned-week-row-height, 0px);
   }
 
   .lane-matrix-scrolls > .lane-day > .date-column,
@@ -570,6 +551,38 @@ export const laneStyles: CSSResult = css`
     min-width: 0;
   }
 
+  /* Where the track would leave no room for two days (names-over), each lane's picture and name
+     stand on one line over its cells, from the first day's start to the last one's end. While the
+     days scroll sideways the picture goes with them and the name stays, clear of the fade at the
+     area's start (edge-fade.ts › FADE). The first day, beside no rail, starts where the toolbar
+     does. */
+  .column-grid.names-over > .lane-header {
+    grid-column: 1 / -1;
+    container-type: normal;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow: visible;
+    padding-block: var(--calendar-card-lane-row-pad-bottom) 0;
+    padding-inline-start: var(--calendar-card-lane-start-room, 0px);
+  }
+
+  .column-grid.names-over > .lane-header > .lane-label {
+    font-size: 0.8em;
+  }
+
+  .column-grid.names-over > .lane-header > .lane-name {
+    position: sticky;
+    inset-inline-start: 32px;
+    -webkit-line-clamp: 1;
+    max-width: calc(100vw - 100px);
+    text-align: start;
+  }
+
+  .column-grid.names-over .column-lanes > .lane-cell {
+    padding-block-start: 6px;
+  }
+
   /* A day's "No events" notice runs down every lane's row, over the empty cells, and lets a
      press through to the lane under it. */
   .column-grid.with-lanes .column-lanes > .lane-across {
@@ -578,11 +591,27 @@ export const laneStyles: CSSResult = css`
     pointer-events: none;
   }
 
+  /* In the first lane's row alone, which grows to hold it: further down stand the other names. */
+  .column-grid.names-over .column-lanes > .lane-across {
+    grid-row: 3;
+  }
+
+  /* While the days scroll sideways a name ends where the events area does, before its fade, not
+     where the days do: a sticky name as long as those would leave with its beginning. */
+  ha-card.days-scroll .content-container:has(.names-over) {
+    container-type: inline-size;
+  }
+
+  ha-card.days-scroll .column-grid.names-over > .lane-header > .lane-name {
+    max-width: calc(100cqi - 64px);
+  }
+
   /* ----- The ledger: band, lines and rail -----
 
      One language for both layouts, the matrix turned. The row across the top, the lanes' names in
-     List and the days' dates in Columns, sits on a band of the card's own ground, closed by the
-     card's header rule (the 18% one Grid and Month draw under their headers). A light line runs
+     List and the days' dates in Columns, is closed by the card's header rule (the 18% one Grid and
+     Month draw under their headers). List's names sit on a band of the card's own ground; Columns'
+     dates stand on the card itself, as they do without lanes. A light line runs
      between two lanes, unbroken from the band to the last day (lane_separator_*, the card's rule
      between parts of one whole, as Month's cells and Grid's hour lines). A rail in the header
      rule's color stands between the row headers, List's dates and Columns' names, and the first
@@ -825,15 +854,12 @@ export const laneStyles: CSSResult = css`
   }
 
   /* Columns' band: the week numbers' row and the day headers', across the lane track and every
-     day, under everything else in the grid. It reaches up into the grid's own top padding, so the
-     dates keep the room from its top that List's pictures keep from List's, and down by its rule
-     into the first lane's row, whose first pixel it takes as every other lane's rule takes its
-     row's, so the first lane keeps the room under it the others do. The headers end the same room
-     above that rule as List's names do (a header's padding, and the pixel the rule leaves). */
-  .column-grid.with-lanes {
-    padding-block-start: calc(var(--calendar-card-lane-band-pad-top) + 1px);
-  }
-
+     day, under everything else in the grid. It has no color of its own, so the dates read as they do
+     without lanes; it carries the rule under them, and their ground while they are pinned. It
+     reaches down by its rule into the first lane's row, whose first pixel it takes as every other
+     lane's rule takes its row's, so the first lane keeps the room under it the others do. The
+     headers end the same room above that rule as List's names do (a header's padding, and the pixel
+     the rule leaves). */
   .column-grid.with-lanes > .day-column .column-day-header {
     padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 1px);
   }
@@ -841,25 +867,19 @@ export const laneStyles: CSSResult = css`
   .column-grid.with-lanes > .lane-band {
     grid-area: 1 / 1 / 3 / -1;
     align-self: stretch;
-    margin-block-start: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px));
     margin-block-end: -1px;
     z-index: -1;
-    border-start-start-radius: var(--calendar-card-lane-band-radius);
-    border-start-end-radius: var(--calendar-card-lane-band-radius);
     border-block-end: 1px solid var(--calendar-card-lane-head-rule);
-    background-color: var(--calendar-card-lane-band);
     pointer-events: none;
   }
 
   /* While the day headers are pinned, the whole band stays at the top with them, as List's row
-     naming the lanes does: the corner over the names, the week numbers and the dates, on the
-     band's gray. The band itself sticks, on the ground the pinned rows take (Pinned rows), with
-     its gray and rounded top corners laid over that ground by ::before, so what scrolls under it
-     shows neither through the band nor beside its corners. The week numbers stick where their row
-     starts under the band's top padding, and the day headers under them, by the week row's height,
-     which the card measures and writes on the area (--calendar-card-pinned-week-row-height). The
-     headers' own ground is cleared: the band under them is theirs, and the card's background on
-     them turned the dates white once the band had scrolled away.
+     naming the lanes does: the corner over the names, the week numbers and the dates. The band
+     itself sticks, on the ground the pinned rows take (Pinned rows), so nothing scrolled under it
+     shows through. The week numbers stick at its top, and the day headers under them, by the week
+     row's height, which the card measures and writes on the area
+     (--calendar-card-pinned-week-row-height). The headers' own ground is cleared: the band under
+     them is theirs.
 
      One rung each, from the bottom: what scrolls (the lane names and the lines between lanes at
      2 at most), the band, the week numbers and the headers, a day's overdue entry over its header
@@ -868,29 +888,16 @@ export const laneStyles: CSSResult = css`
     position: sticky;
     top: 0;
     z-index: 3;
-    border-radius: 0;
-  }
-
-  .column-grid.with-lanes[data-pinned] > .lane-band::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-start-start-radius: var(--calendar-card-lane-band-radius);
-    border-start-end-radius: var(--calendar-card-lane-band-radius);
-    background-color: var(--calendar-card-lane-band);
   }
 
   .column-grid.with-lanes[data-pinned] > .column-week-number {
     position: sticky;
-    top: calc(var(--calendar-card-lane-band-pad-top) + 1px);
+    top: 0;
     z-index: 4;
   }
 
   .column-grid.with-lanes[data-pinned] > .day-column .column-day-header {
-    top: calc(
-      var(--calendar-card-lane-band-pad-top) + 1px +
-        var(--calendar-card-pinned-week-row-height, 0px)
-    );
+    top: var(--calendar-card-pinned-week-row-height, 0px);
     z-index: 4;
   }
 
@@ -960,10 +967,22 @@ export const laneStyles: CSSResult = css`
     padding-inline-end: 0;
   }
 
+  .column-grid.names-over > .day-column:not(.day-column ~ *) .column-day-header,
+  .column-grid.names-over
+    > .day-column:not(.day-column ~ *)
+    > .column-lanes
+    > :is(.lane-cell, .lane-across) {
+    padding-inline-start: var(--calendar-card-lane-start-room, 0px);
+  }
+
   .column-grid.with-lanes > .column-week-number {
     margin-inline-start: calc(
       max(0px, calc(8px - (var(--calendar-card-column-gap) - 1px) / 2)) +
         var(--calendar-card-lane-start-room, 0px)
     );
+  }
+
+  .column-grid.names-over > .column-week-number:not(.column-week-number ~ *) {
+    margin-inline-start: var(--calendar-card-lane-start-room, 0px);
   }
 `;

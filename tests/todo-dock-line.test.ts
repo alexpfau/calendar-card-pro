@@ -188,10 +188,9 @@ describe('the events area’s top is the band’s', () => {
     expect(value('.lane-matrix', 'padding-top')).toEqual([]);
     expect(value('.lane-matrix', 'padding-block-start')).toEqual([]);
     expect(value('.lane-matrix > .lane-heads::before', 'inset-block')[0].value).toBe('0 1px');
-    // Columns: the band reaches up into the grid's top padding by exactly as much.
-    const pad = value('.column-grid.with-lanes', 'padding-block-start')[0].value;
-    const reach = value('.column-grid.with-lanes > .lane-band', 'margin-block-start')[0].value;
-    expect(reach).toBe(`calc(-1 * (${pad.replace(/^calc\((.*)\)$/, '$1')}))`);
+    // Columns: the dates start at the top of the grid, and the band with them.
+    expect(value('.column-grid.with-lanes', 'padding-block-start')).toEqual([]);
+    expect(value('.column-grid.with-lanes > .lane-band', 'margin-block-start')).toEqual([]);
   });
 
   it('gives the band the corners the dock carries', () => {
@@ -200,11 +199,10 @@ describe('the events area’s top is the band’s', () => {
     expect(radius.map((decl) => [decl.selectors, decl.value])).toEqual([
       [['.lane-matrix', '.column-grid.with-lanes'], 'var(--todo-dock-radius, 10px)'],
     ]);
-    // Every top corner the band draws reads it: List's, Columns', and List's corner while it
-    // scrolls.
+    // Every top corner the band draws reads it: List's, and List's corner while it scrolls.
+    // Columns' band has no color of its own, so no corner.
     for (const selector of [
       '.lane-matrix > .lane-heads::before',
-      '.column-grid.with-lanes > .lane-band',
       '.lane-matrix-scrolls > .lane-heads > .lane-corner::before',
     ]) {
       const start = card.find(
@@ -213,6 +211,11 @@ describe('the events area’s top is the band’s', () => {
       );
       expect(start?.value, selector).toBe('var(--calendar-card-lane-band-radius)');
     }
+    const columns = card.filter((decl) =>
+      decl.selectors.includes('.column-grid.with-lanes > .lane-band'),
+    );
+    expect(columns.length).toBeGreaterThan(0);
+    expect(columns.filter((decl) => /radius|background/.test(decl.property))).toEqual([]);
   });
 });
 
