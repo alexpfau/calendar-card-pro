@@ -42,6 +42,7 @@ import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import {
   HA_ACTION_LABEL_PREFIX,
+  LOCALIZER_CONTEXT,
   withCardActionLabels,
 } from '../src/rendering/editor/hass-localize';
 import { walkSchema } from '../src/rendering/editor/panels';
@@ -308,6 +309,193 @@ describe('editor wiring', () => {
     }
 
     expect(asked).not.toContain(`${HA_ACTION_LABEL_PREFIX}expand`);
+  });
+});
+
+type Localize = (key: string) => string;
+type ContextCallback = (value: unknown, unsubscribe?: () => void) => void;
+
+/**
+ * Home Assistant's end of Lit's context protocol: it answers a request at once and again on every
+ * new value, tells subscriptions apart by callback, and hands each the one `unsubscribe`.
+ */
+function provider(host: EventTarget, context: string, first: unknown) {
+  let value = first;
+  const subscriptions = new Map<ContextCallback, () => void>();
+  host.addEventListener('context-request', (event) => {
+    const request = event as Event & {
+      context: unknown;
+      callback: ContextCallback;
+      subscribe?: boolean;
+    };
+    if (request.context !== context) return;
+    event.stopPropagation();
+    const { callback } = request;
+    if (!request.subscribe) return callback(value);
+    if (!subscriptions.has(callback)) {
+      subscriptions.set(callback, () => subscriptions.delete(callback));
+    }
+    callback(value, subscriptions.get(callback));
+  });
+  return {
+    subscriptions,
+    set(next: unknown) {
+      value = next;
+      for (const [callback, unsubscribe] of [...subscriptions]) callback(value, unsubscribe);
+    },
+  };
+}
+
+/** A component of Home Assistant's that asks for a context, as its action editor does. */
+function consumer(host: Element, context = LOCALIZER_CONTEXT, subscribe = true) {
+  const got: unknown[] = [];
+  let current: (() => void) | undefined;
+  const callback: ContextCallback = (value, unsubscribe) => {
+    // Another provider's answer ends the subscription held, as Lit's consumers do.
+    if (current && current !== unsubscribe) current();
+    current = unsubscribe;
+    got.push(value);
+  };
+  const ask = (sent: ContextCallback = callback) =>
+    host.dispatchEvent(
+      Object.assign(new Event('context-request', { bubbles: true, composed: true }), {
+        context,
+        callback: sent,
+        subscribe,
+      }),
+    );
+  ask();
+  return {
+    got,
+    ask,
+    label: (action: string) =>
+      (got[got.length - 1] as { localize: Localize }).localize(
+        `${HA_ACTION_LABEL_PREFIX}${action}`,
+      ),
+    leave: () => {
+      current?.();
+      current = undefined;
+    },
+  };
+}
+
+/**
+ * The same names where Home Assistant's action editor takes its localizer from a Lit context, as
+ * it does from 2027.1, rather than off the `hass` a form is handed.
+ */
+describe('the localizer Home Assistant’s components ask for themselves', () => {
+  const i18n = (word = 'HA') => ({
+    language: 'en',
+    localize: (key: string) => `${word}:${key}`,
+  });
+
+  async function mounted(config: Partial<Types.Config> = {}) {
+    document.body.innerHTML = '';
+    const home = document.body.appendChild(document.createElement('div'));
+    const element = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+      ...config,
+    });
+    home.append(element);
+    await openPageOf(element, 'actions:tap_action');
+    const form = formOf(element, 'actions:tap_action') as unknown as Element;
+    return { home, element, form };
+  }
+
+  it('names the card’s actions, and leaves the rest of the answer as it came', async () => {
+    const { home, form } = await mounted();
+    const value = i18n();
+    provider(home, LOCALIZER_CONTEXT, value);
+
+    for (const subscribe of [true, false]) {
+      const asking = consumer(form, LOCALIZER_CONTEXT, subscribe);
+      expect(asking.label('overlay')).toBe('Open Full Size');
+      expect(asking.label('details')).toBe('Show Event Details');
+      expect(asking.label('navigate')).toBe(`HA:${HA_ACTION_LABEL_PREFIX}navigate`);
+      expect(asking.got).toEqual([{ ...value, localize: expect.any(Function) }]);
+    }
+  });
+
+  it('stays subscribed: a new localizer is named too, and a component that leaves is let go', async () => {
+    const { home, form } = await mounted();
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    home18n.set(i18n('HA2'));
+    expect(asking.got).toHaveLength(2);
+    expect(asking.label('overlay')).toBe('Open Full Size');
+    expect(asking.label('navigate')).toBe(`HA2:${HA_ACTION_LABEL_PREFIX}navigate`);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // Home Assistant asks again with the callback it holds when an element between gains a
+    // provider, and the component asks again when it is put back: still one subscription.
+    const [held] = home18n.subscriptions.keys();
+    for (const callback of [held, undefined]) {
+      asking.ask(callback);
+      expect([...home18n.subscriptions.keys()]).toEqual([held]);
+    }
+
+    asking.leave();
+    expect(home18n.subscriptions.size).toBe(0);
+  });
+
+  it('follows the editor into another language', async () => {
+    const { home, element, form } = await mounted();
+    const home18n = provider(home, LOCALIZER_CONTEXT, i18n());
+    const asking = consumer(form);
+    expect(asking.label('back')).toBe('Go Back');
+
+    element.setConfig({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+      language: 'de',
+    } as unknown as Types.Config);
+    await element.updateComplete;
+    expect(asking.label('back')).toBe('Zurück');
+    expect(asking.got).toHaveLength(2);
+    expect(home18n.subscriptions.size).toBe(1);
+
+    // An editor that draws again in the same language hands on nothing new.
+    element.requestUpdate();
+    await element.updateComplete;
+    expect(asking.got).toHaveLength(2);
+  });
+
+  it('hands on an answer it does not know, and any other context, exactly as they came', async () => {
+    const { home, form } = await mounted();
+    const unknown = { translate: () => '' };
+    const home18n = provider(home, LOCALIZER_CONTEXT, unknown);
+    const asking = consumer(form);
+    for (const value of [undefined, null, 'en', { localize: 'en' }]) home18n.set(value);
+    expect(asking.got[0]).toBe(unknown);
+    expect(asking.got.slice(1)).toEqual([undefined, null, 'en', { localize: 'en' }]);
+
+    const other = i18n();
+    provider(home, 'something-else', other);
+    expect(consumer(form, 'something-else').got[0]).toBe(other);
+  });
+
+  it('lets a request through whose callback cannot be replaced', async () => {
+    const { home, form } = await mounted();
+    const value = i18n();
+    provider(home, LOCALIZER_CONTEXT, value);
+    const errors: unknown[] = [];
+    const heard = (event: Event) => errors.push(event);
+    window.addEventListener('error', heard);
+
+    const got: unknown[] = [];
+    const request = new Event('context-request', { bubbles: true, composed: true });
+    Object.defineProperties(request, {
+      context: { value: LOCALIZER_CONTEXT },
+      callback: { value: (answer: unknown) => got.push(answer) },
+    });
+    form.dispatchEvent(request);
+    window.removeEventListener('error', heard);
+
+    expect(got).toEqual([value]);
+    expect(errors).toEqual([]);
   });
 });
 

@@ -70,7 +70,7 @@ import * as FullSize from './full-size';
 import { CALENDAR_GATE, HAS_CALENDAR, whenClause, whenText } from './gates';
 import { type HaFormSchema, warmSchema } from './ha-form';
 import * as HassKey from './hass-key';
-import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
+import { HA_ACTION_LABEL_PREFIX, LocalizerRelay, withCardActionLabels } from './hass-localize';
 import * as HiddenDetails from './hidden-details';
 import { History, type MigrationState, type Snapshot } from './history';
 import * as LabelChoices from './label-choices';
@@ -758,7 +758,11 @@ export class CalendarCardProEditor extends LitElement {
     // last input in the editor was a pointer, and the stylesheet hides those rings then.
     this.addEventListener('pointerdown', () => this.toggleAttribute('pointer', true), true);
     this.addEventListener('keydown', () => this.toggleAttribute('pointer', false), true);
+    this.addEventListener('context-request', (event) => this._localizerRelay.relay(event));
   }
+
+  /** Names the card's actions where Home Assistant's forms ask for its localizer themselves. */
+  private readonly _localizerRelay = new LocalizerRelay(() => this._drawnLanguage ?? 'en');
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -985,6 +989,7 @@ export class CalendarCardProEditor extends LitElement {
 
   protected override updated(): void {
     this._pruneKept();
+    this._localizerRelay.refresh();
     // A switch row is fitted once Home Assistant has drawn it, as the observer reports its size.
     this._watchSizes();
     // A title that is a template is rendered by Home Assistant, which says what is wrong with it.
@@ -3213,7 +3218,8 @@ export class CalendarCardProEditor extends LitElement {
    * A form whose selectors read states or name the card's actions gets the live feed: Home
    * Assistant's action dropdown labels each option from its own string table, so the card's
    * `expand` action would otherwise render as a raw lowercase key, and `withCardActionLabels`
-   * answers for it. Every other form gets the steady feed, which a new `hass` leaves as it was.
+   * answers for it. From Home Assistant 2027.1 the dropdown asks for that table itself, which
+   * `_localizerRelay` answers. Every other form gets the steady feed, which a new `hass` leaves as it was.
    *
    * @param schema - The form's schema
    * @param language - The editor's language

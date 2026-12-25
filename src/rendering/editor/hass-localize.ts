@@ -7,12 +7,17 @@
  * so an action HA has never heard of renders as its own raw key — a lowercase `expand`
  * sitting among Toggle, Navigate and Assist, identical in all eleven editor languages.
  *
- * The one seam is the `hass` object the editor hands to `<ha-form>`. Wrapping its
- * `localize` lets the card answer for its own actions and delegate everything else
- * untouched, so the dropdown reads in the same language as the rest of the panel.
+ * Wrapping that `localize` lets the card answer for its own actions and delegate everything
+ * else untouched, so the dropdown reads in the same language as the rest of the panel. It
+ * reaches the action editor one of two ways, and the editor covers both:
  *
- * No DOM and no Lit here, deliberately: this is plain data-in, data-out so the tests and
- * `check:i18n` can call it directly rather than scraping a rendered editor.
+ * - Up to Home Assistant 2026.12, off the `hass` object the editor hands to `<ha-form>`
+ *   ({@link withCardActionLabels}).
+ * - From 2027.1, out of a Lit context the action editor asks for itself, which the `hass` a
+ *   form is handed never reaches ({@link LocalizerRelay}).
+ *
+ * No Lit here and nothing drawn, deliberately: this is plain data-in, data-out so the tests
+ * and `check:i18n` can call it directly rather than scraping a rendered editor.
  */
 
 import { lookup } from './localize';
@@ -86,4 +91,104 @@ export function withCardActionLabels(
   byLanguage.set(language, next);
   wrapped.set(hass, byLanguage);
   return next;
+}
+
+/** The key Home Assistant hands its localizer out under (`internationalizationContext`). */
+export const LOCALIZER_CONTEXT = 'hassInternationalization';
+
+type ContextCallback = (value: unknown, unsubscribe?: () => void) => void;
+
+/** What a subscribed element was last handed, kept so another language can be handed on. */
+interface Delivery {
+  value: unknown;
+  language: string;
+  readonly upstream: () => void;
+  readonly unsubscribe: () => void;
+}
+
+/**
+ * Names the card's actions for the elements below the editor that ask Home Assistant for its
+ * localizer through Lit's context protocol, as its action editor does from 2027.1.
+ *
+ * The request goes on up to Home Assistant, which answers it and keeps it answered; only the
+ * callback it carries is replaced, by one that wraps the answer on its way down. So nothing here
+ * stands in for Home Assistant: every other context passes untouched, an answer that holds no
+ * `localize` is handed on as it came, and should Home Assistant rename the key, its dropdowns
+ * show the raw action again and nothing else changes.
+ */
+export class LocalizerRelay {
+  /**
+   * The callback sent on for each one received, and for itself: Home Assistant tells
+   * subscriptions apart by callback, and sends one it holds through here again when an element
+   * between gains a provider.
+   */
+  private readonly _sent = new WeakMap<ContextCallback, ContextCallback>();
+
+  private readonly _held = new Map<ContextCallback, Delivery>();
+
+  /**
+   * @param _language - Reads the language the editor draws in
+   */
+  constructor(private readonly _language: () => string) {}
+
+  /**
+   * Has the answer to a localizer request pass through here; leaves any other request alone.
+   *
+   * @param event - A `context-request` from below the editor
+   */
+  relay(event: Event): void {
+    const request = event as Event & { context?: unknown; callback?: unknown };
+    if (request.context !== LOCALIZER_CONTEXT || typeof request.callback !== 'function') return;
+
+    const asked = request.callback as ContextCallback;
+    let sent = this._sent.get(asked);
+    if (!sent) {
+      sent = (value, unsubscribe) => this._deliver(asked, value, unsubscribe);
+      this._sent.set(asked, sent);
+      this._sent.set(sent, sent);
+    }
+    // Not an assignment, which would throw on a request whose callback cannot be replaced.
+    Reflect.set(request, 'callback', sent);
+  }
+
+  /** Hands every subscribed element the names again where the editor's language has changed. */
+  refresh(): void {
+    const language = this._language();
+    for (const [asked, held] of [...this._held]) {
+      if (held.language !== language) this._deliver(asked, held.value, held.upstream);
+    }
+  }
+
+  private _deliver(asked: ContextCallback, value: unknown, upstream?: () => void): void {
+    const language = this._language();
+    const named =
+      typeof value === 'object' && value !== null
+        ? withCardActionLabels(value as Types.Hass, language)
+        : value;
+    if (!upstream) {
+      asked(named);
+      return;
+    }
+
+    let held = this._held.get(asked);
+    if (held?.upstream === upstream) {
+      held.value = value;
+      held.language = language;
+    } else {
+      // One `unsubscribe` for as long as Home Assistant's own stays the same: an element handed a
+      // different one takes it for another provider's and ends the subscription it had.
+      const next: Delivery = {
+        value,
+        language,
+        upstream,
+        unsubscribe: () => {
+          if (this._held.get(asked) === next) this._held.delete(asked);
+          upstream();
+        },
+      };
+      held = next;
+      this._held.set(asked, next);
+    }
+    asked(named, held.unsubscribe);
+  }
 }
