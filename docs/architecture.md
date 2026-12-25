@@ -229,6 +229,7 @@ src/
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
 │   ├── plan.ts                   # A year's runs of days, what happens once and what repeats
 │   ├── planner.ts                # The Planner: a row per month, a column per date
+│   ├── reading.ts                # Where a reader is in the Planner, found again as it is drawn anew
 │   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
 │   ├── view.ts                   # What Year keeps: the year on screen, its size, its place
 │   └── weekdays.ts               # The longest weekday names that fit a day

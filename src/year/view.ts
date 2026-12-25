@@ -10,12 +10,12 @@ import { type YearHeading, yearHeading } from './heading';
 import { type PlannerHeights, plannerHeights } from './heights';
 import { type YearMonth, yearMonths } from './months';
 import { renderPlanner } from './planner';
+import { Reading } from './reading';
 import { yearStyles } from './styles';
 import { fittingForm, weekdayForms } from './weekdays';
 import { entryFiltered } from '../config/profiles';
 import type { Config, Hass } from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
-import { FADE } from '../rendering/edge-fade';
 import { renderCalendarsHidden } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
@@ -34,6 +34,10 @@ export interface YearHost {
   hass(): Hass | null | undefined;
   language(): string;
   viewer(): YearViewer;
+  /** Whether the card is on a page. */
+  connected(): boolean;
+  /** Whether a heading over the year names it. */
+  headed(): boolean;
   /** Shows every calendar the filter hides. */
   showCalendars(): void;
   /** The width the calendar has, in pixels, or null before it is measured. */
@@ -93,8 +97,7 @@ export class YearView {
   private _turned = 0;
   private _look: Look | undefined;
   private _heights: PlannerHeights | undefined;
-  /** Whether today's month has still to be brought into view, as on opening and on home. */
-  private _toToday = true;
+  private readonly _reading = new Reading();
   private _styled: ShadowRoot | undefined;
   /** Whether the page went to the background since the year was last looked at. */
   private _resting = false;
@@ -146,13 +149,14 @@ export class YearView {
     const [{ year, month }] = this._months(0);
     const apart = (Zone.year(day) - year) * 12 + Zone.month(day) - month;
     const by = Math.floor(apart / 12) - this._turned;
-    this._go(this._turned + by);
+    this._go(this._turned + by, day);
     return by;
   }
 
-  private _go(turned: number): void {
+  private _go(turned: number, day?: Date): void {
     this._turned = turned;
-    this._toToday = true;
+    const isToday = day !== undefined && getLocalDateKey(day) === getLocalDateKey(new Date());
+    this._reading.bring(isToday ? undefined : day);
     this._host.requestUpdate();
   }
 
@@ -200,12 +204,14 @@ export class YearView {
   /** Lets go, as the card shows something else or leaves the page. */
   leave(): void {
     this._events.leave();
+    this._reading.forget();
     this._area?.style.removeProperty(PINNED_HEAD_HEIGHT_PROPERTY);
   }
 
   private _ask(months: ReadonlyArray<YearMonth>): boolean {
     const hass = this._host.hass();
-    if (!hass) return false;
+    // A card off the page is drawn once more as it goes, and asks for nothing.
+    if (!hass || !this._host.connected()) return false;
     // A draw in the background, for a state that changed, is nobody looking again.
     if (this._resting && document.visibilityState === 'hidden') return true;
     this._resting = false;
@@ -256,6 +262,8 @@ export class YearView {
     const says = (text: string) => inLanguageDirection(text, languageMark(language, hass));
     const width = this._host.widthPx();
     if (width !== null) this._form.fit(width);
+    // What isn't drawn is neither asked for nor said to have failed.
+    if (this._form.narrow || this._filtered) this.leave();
     if (this._form.narrow) {
       const modes = words.modePlanner;
       return html`<p class="year-narrow">
@@ -269,7 +277,6 @@ export class YearView {
     const months = this._months();
     const asked = this._ask(months);
     const { loading } = this;
-    const failed = this._events.failed.length > 0;
     const events = this._events.events(this._host.viewer());
     const empty = asked && !loading && this._events.drawn(events).length === 0;
     const look = this._look ?? this._guess(width);
@@ -296,6 +303,7 @@ export class YearView {
         weekdays: fittingForm(
           weekdayForms(words.daysOfWeek, language),
           day - SIDES,
+          day - 1,
           widthsIn(look.family, weekdaySize),
         ),
         firstDay: getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale),
@@ -304,9 +312,21 @@ export class YearView {
         language,
         name: this.heading.range,
         loading,
-        says: empty ? says(failed ? words.noEventsLoaded : words.yearEmpty) : undefined,
+        says: this._says(loading, empty, words, says),
       })}
     </div>`;
+  }
+
+  /** What the year says over its days: that it is empty, or which one is on its way. */
+  private _says(
+    loading: boolean,
+    empty: boolean,
+    words: ReturnType<typeof getTranslations>,
+    says: (text: string) => string,
+  ): string | undefined {
+    if (empty) return says(this.failed.length > 0 ? words.noEventsLoaded : words.yearEmpty);
+    if (!loading || this._host.headed()) return undefined;
+    return says(`${this.heading.range} · ${words.loading}`);
   }
 
   /** What a first draw goes by, before anything of it can be measured. */
@@ -366,13 +386,7 @@ export class YearView {
     const { dates, scrolls } = this._heights!;
     if (scrolls) area.style.setProperty(PINNED_HEAD_HEIGHT_PROPERTY, `${dates}px`);
     else area.style.removeProperty(PINNED_HEAD_HEIGHT_PROPERTY);
-    if (!this._toToday) return;
-    this._toToday = false;
-    const month = planner.querySelector<HTMLElement>('.year-month.current');
-    // Just far enough to have today's month whole above the fade; a year without today starts at its
-    // top.
-    const under = month ? month.offsetTop + month.offsetHeight + FADE - area.clientHeight : 0;
-    area.scrollTop = Math.max(0, Math.ceil(under));
+    this._reading.place(area, this._months(), dates);
   }
 
   private _measure(area: HTMLElement, planner: HTMLElement): Look {

@@ -2139,6 +2139,7 @@ class CalendarCardPro extends LitElement {
       calendarPx: () => this._layoutWidth(this.offsetWidth),
       hiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       holdForYear: (file) => this._holdFirstPaint('year', file),
+      startIsOpen: () => this._modes.startOpen,
       panelsDark: () => this._panelsDark(),
       showEveryCalendar: () => this._calendarFilter.setAllCalendars(true),
       // A height from a dashboard's slot or the author, or one written for the events area.
@@ -4911,7 +4912,9 @@ class CalendarCardPro extends LitElement {
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
-      return super.scheduleUpdate();
+      // Only now does a card that starts elsewhere where it is narrow know whether it shows Year.
+      this._year.syncYear();
+      return this._firstPaintHold ? this.scheduleUpdate() : super.scheduleUpdate();
     }
     // Asked again once the hold ends: a `hass` set meanwhile can name a language still to load,
     // which holds the draw for what is left of the same timeout.
@@ -4979,6 +4982,9 @@ class CalendarCardPro extends LitElement {
       // Disconnecting disposed its surfaces, and nothing else draws them afresh.
       this.requestUpdate();
     }
+
+    // Its events rest while it is off the page, and a draw asks for them.
+    if (this.hasUpdated && this._year.yearShown) this.requestUpdate();
 
     // Before the first load below, so it starts at once rather than after the hold. Asked afresh
     // here rather than when removed, so a card off the page begins no hold of its own: one put
