@@ -317,11 +317,11 @@ In the visual editor it is the **Mode Button** chip beside **View Switcher**, un
 Toolbar. It goes on and off with View Switcher until you press it yourself. Full-Size Settings has
 one for the card opened full size, which follows the switcher there.
 
-| Layout     | What the menu offers                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Agenda** | **List**, events in order; **[Summary](/features/summary-view)**, each day in short lines; or **Day Cards**, a column per day |
-| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile                                   |
-| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days                                      |
+| Layout     | What the menu offers                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Agenda** | **List**, events in order; **[Summary](/features/summary-view)**, each day in short lines; or **Day Cards**, a column per day; and **List in Columns** |
+| **Grid**   | **Day**, one day hour by hour, or several days side by side; and **Lanes**, one per profile                                                            |
+| **Month**  | **Full Month**, **Weeks**, the coming weeks, or **Day List**, a small month and its days                                                               |
 
 Below the modes, a line sets how many days or weeks are drawn:
 
@@ -330,15 +330,18 @@ Below the modes, a line sets how many days or weeks are drawn:
 - **A number you asked for is kept** where fewer fit. The menu then says "7 where there is room",
   and the days come back by themselves on a wider card.
 
-Each device remembers its choices: a mode for each layout, a number for each mode, and Lanes for
-Grid. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
+While the list is drawn and has room for two columns or more, the switch **List in Columns** runs its
+days [side by side](/features/list-view#list-in-columns), or down one column again.
+
+Each device remembers its choices: a mode for each layout, a number for each mode, Lanes for Grid
+and List in Columns. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
 edit of the card only the one it is about; see
 [What Each Device Remembers](#what-each-device-remembers).
 
 ::: details More About Modes
 
 - **The button is there only where there is something to choose.** A card too narrow for a second
-  mode has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
+  mode or for columns has none, a [narrow month](/features/month-view#the-narrow-month) among them, unless the card
   is set to Weeks, whose number it then holds. A mode that needs a wider or a taller card is left out
   of the menu, whose last line names it; a pick waits until there is room.
 - **Without it the card stays as you set it:** each layout opens in its own mode, with its own number
@@ -740,6 +743,7 @@ very setting you change starts over, on every device:
 | a layout's `mode`                                              | the mode picked for that layout              |
 | its days, `days_to_show`, or `month → weeks → count`           | the number asked for there                   |
 | `time_grid → lanes`                                            | Lanes turned on or off in Grid               |
+| `agenda → list → columns`                                      | List in Columns turned on or off             |
 | a profile's [`hidden_by_default`](#starting-a-calendar-hidden) | whether that profile is hidden, no other one |
 | `todos → sidebar`                                              | the sidebar open or closed                   |
 | `todos → sidebar_mode`                                         | Today or Lists                               |
@@ -797,7 +801,7 @@ One press brings back all of these at once:
 - **The days the card opens with,** clearing any Wide Month date mark, as the home button does.
 - **The configured `view`,** from a layout the [view switcher](#switching-between-layouts)
   picked. Where the card is too narrow for it, List stands in for it, as it always does.
-- **The modes, days and lanes** picked in [the mode menu](#choosing-how-a-layout-is-drawn).
+- **The modes, days, lanes and columns** picked in [the mode menu](#choosing-how-a-layout-is-drawn).
 - **Every calendar,** from any the [calendar filter](#showing-hiding-calendars) hid, except one
   that [starts hidden](#starting-a-calendar-hidden), which is hidden again.
 - **A compact card collapsed,** after a tap or hold with the

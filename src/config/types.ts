@@ -2196,6 +2196,25 @@ export interface CalendarEventData {
    * other means, its place among the day's events included.
    */
   _titleWithheld?: boolean;
+  /** Set on what Agenda's Summary has on one day of several alone (`summary-days.ts` › `standOnce`). */
+  _standsOnce?: StandsOnce;
+}
+
+/**
+ * An event over several days that Agenda's Summary has once: on its first day in view as List does,
+ * or on the next of its days with room for it.
+ */
+export interface StandsOnce {
+  /** What tells it from the card's others, those alike in all but their order included. */
+  readonly key: string;
+  /** The later dates it may stand on, and how it is drawn there. */
+  readonly days: ReadonlyArray<string>;
+  later?: CalendarEventData;
+  /**
+   * Its row on its `first` day in view, or the same `away` from it, how it would read `later`, and
+   * its row on the day it `came` to.
+   */
+  readonly at: 'first' | 'away' | 'later' | 'came';
 }
 
 /**
@@ -2823,6 +2842,8 @@ export interface Translations {
   lineDayList: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
+  /** The menu's switch for List's days in columns. */
+  listColumns: string;
   /** Before the number of days in the menu, and the button that goes back to the author's. */
   days: string;
   auto: string;

@@ -17,6 +17,7 @@ import { WEEKS_SHOWN } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
+import { columnsLimit } from '../../utils/list-columns';
 
 /**
  * Options stored as whole objects rather than option by option.
@@ -293,7 +294,12 @@ export function stripListDefaults(
       continue;
     }
 
-    result[key] = value;
+    if (key !== 'columns') result[key] = value;
+    else {
+      // Home Assistant's dropdown answers in text, and names what holds without a line.
+      const written = typeof value === 'string' ? columnsWritten(value) : value;
+      if (written !== NO_COLUMNS) result[key] = written;
+    }
   }
 
   return Object.keys(result).length > 0 ? result : undefined;
@@ -357,6 +363,15 @@ function sharedWeather(
 ): Record<string, unknown> | undefined {
   const shared = LayoutLines.fromAgenda(asRaw(config), view, 'weather')?.value;
   return Helpers.isConfigBlock(shared) ? shared : undefined;
+}
+
+/** What the form calls one column where no line says so, and viewers may turn columns on. */
+const NO_COLUMNS = 'one';
+
+/** List's `columns` as it is written: `auto`, or a number. */
+function columnsWritten(value: string): unknown {
+  const most = columnsLimit(value);
+  return most === undefined || most === Infinity ? value : most;
 }
 
 /**
@@ -800,14 +815,15 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
 /**
  * Builds the `list:` block as the form should show it.
  *
- * List has no block-only keys or divergent defaults to fill in. The workspace projection
- * resolves inherited field values separately; this block contains only stored overrides.
+ * List has no divergent defaults to fill in, and of its own keys only `columns` has a value where no
+ * line says one: one column. The workspace projection resolves inherited field values separately.
  *
  * @param config - Merged configuration, defaults already applied
- * @returns The stored block, unprojected
+ * @returns The stored block, unprojected, with the columns it draws, as the dropdown names them
  */
 export function listFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
-  return { ...((config.list ?? {}) as Record<string, unknown>) };
+  const block = (config.list ?? {}) as Record<string, unknown>;
+  return { ...block, columns: String(block.columns ?? NO_COLUMNS) };
 }
 
 /**

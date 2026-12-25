@@ -1,6 +1,7 @@
 /**
  * What a device's picks make of a configuration: the mode each layout is drawn in, how many days or
- * weeks of it, and Grid's lanes. The author's configuration stays as it is; what comes out reads as
+ * weeks of it, and Grid's lanes. List's columns are the one pick kept here and applied where they are
+ * measured (`list-columns-controller.ts`), so that the place read stays. The author's configuration stays as it is; what comes out reads as
  * if the author had written the picks, so nothing that draws, pages or loads learns of them.
  *
  * Three things a configuration can't say go along in `_shown`, which nobody writes:
@@ -29,6 +30,8 @@ export interface Picks {
   readonly counts?: Readonly<Partial<Record<PickableMode, number>>>;
   /** Grid's lanes, on or off, in both of its modes. */
   readonly lanes?: boolean;
+  /** List's days in columns, on or off. */
+  readonly columns?: boolean;
 }
 
 /** No pick at all. */
@@ -38,8 +41,9 @@ export const NO_PICKS: Picks = {};
 export const MOST_DAYS = 31;
 
 /** Whether nothing is picked. */
-export const picksNothing = ({ modes, counts, lanes }: Picks): boolean =>
+export const picksNothing = ({ modes, counts, lanes, columns }: Picks): boolean =>
   lanes === undefined &&
+  columns === undefined &&
   Object.keys(modes ?? {}).length === 0 &&
   Object.keys(counts ?? {}).length === 0;
 
@@ -68,6 +72,7 @@ export function readPicks(value: unknown): Picks | undefined {
     ...(modes.length > 0 && { modes: Object.fromEntries(modes) }),
     ...(counts.length > 0 && { counts: Object.fromEntries(counts) }),
     ...(typeof value.lanes === 'boolean' && { lanes: value.lanes }),
+    ...(typeof value.columns === 'boolean' && { columns: value.columns }),
   };
   return picksNothing(picks) ? undefined : picks;
 }

@@ -1313,7 +1313,7 @@ describe('the date navigation', () => {
     expect(card._newEventDate().getTime()).toBe(NOW.getTime());
 
     await press(card, 'next');
-    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 22).getTime());
+    expect(card._newEventDate().getTime()).toBe(new Date(2026, 5, 22, 9).getTime());
   });
 
   it('keeps the card off the button role while it holds the navigation', async () => {
@@ -2003,6 +2003,26 @@ describe("the month's short form", () => {
     expect(month(card)).toBe('June 2026');
     await settle(card);
     expect(month(card)).toBe('June 2026');
+  });
+
+  it('is measured once the header is laid out, where the first draw came before that', async () => {
+    // At full size the card has its width at once, while `ha-card` lays out what it holds only
+    // after it has drawn itself. With its events at hand the card has no other reason to draw again.
+    const boxes = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    const laidOut = boxes.getMockImplementation()!;
+    let laid = false;
+    boxes.mockImplementation(function (this: HTMLElement) {
+      const unlaid = !laid && this.closest('.toolbar-heading');
+      return unlaid ? new DOMRect(0, 0, 0, 0) : laidOut.call(this);
+    });
+    layout.card = fullFrom() - 1;
+    const card = await mount({ ...LIST_ALONE });
+    await measure(card, layout.card);
+    expect(month(card)).toBe('June 2026');
+
+    laid = true;
+    await measure(card, layout.card);
+    expect(month(card)).toBe('Jun 2026');
   });
 
   it("keeps the gap before the row's end without the arrows, where the end group stays empty", async () => {

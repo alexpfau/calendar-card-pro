@@ -102,6 +102,9 @@ const LIST_ONLY = [
   'weather:weather.event.own_line',
   // What a list does once its lanes no longer fit: Columns and Grid shed days instead.
   'layout:lanes_fallback',
+  // Its days in columns, and the card's height while they stand in one.
+  'layout:list.columns',
+  'layout:list.narrow_card_height',
 ];
 
 /** Offered only in Columns. */
@@ -438,6 +441,9 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   month_separator_width: ['0px', '0', '0em', '1px', 'thin'],
   month_separator_label: [true, false],
   lanes: [true, false],
+  // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
+  // A number as text counts, and what is none of them reads as one column.
+  'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
   'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
   'entity.accent_color': [undefined, '#ff0000', 'home-assistant'],
@@ -1037,10 +1043,11 @@ describe('the universe', () => {
     // gained Full Size's Size (backlog item 891).
     // Every card scope gained the To-dos page's List Switcher (backlog item 904), then Mode Button,
     // on the card's toolbar and Full Size's.
+    // List gained its days in columns and the height a card too narrow for them takes (item 768).
     // Month gained the modes viewers can pick (backlog item 775).
     expect(sizes).toEqual({
       shared: { card: 186, calendar: 39 },
-      list: { card: 217, calendar: 40 },
+      list: { card: 219, calendar: 40 },
       column: { card: 208, calendar: 39 },
       grid: { card: 205, calendar: 38 },
       month: { card: 152, calendar: 33 },

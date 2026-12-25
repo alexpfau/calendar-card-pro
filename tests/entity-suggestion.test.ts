@@ -46,6 +46,7 @@ const agenda = {
     show_location: false,
     show_month: false,
     tap_action: { action: 'overlay' },
+    agenda: { list: { columns: 'auto' } },
   },
 };
 const tomorrow = {

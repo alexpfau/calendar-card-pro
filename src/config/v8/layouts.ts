@@ -57,12 +57,10 @@ export const NARROW_CARD_KEYS = ['narrow_card_height', 'narrow_card_max_height']
  * line of short ones. So it draws no location, description, countdown or progress, no "All day",
  * whose pill says it, and no lanes or day line, and its today indicator stands before the day's
  * number; it has lines of its own in place of compact limits, and cuts titles by its own rule
- * (`utils/summary-fit.ts`). An event over several days is on each of them, whatever
- * `split_multiday_events` says (`groupEventsByDay`). A day's forecast stays with List and Day Cards.
+ * (`utils/summary-fit.ts`). A day's forecast stays with List and Day Cards.
  */
 export const SUMMARY_IGNORED_KEYS = [
   'weather',
-  'split_multiday_events',
   'lanes',
   'lane_separator_width',
   'lane_separator_color',

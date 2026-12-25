@@ -9,6 +9,7 @@ import {
   type EditorElement,
   changeField,
   editLayout,
+  goPage,
   lastConfig,
   lineOf,
   mountEditor,
@@ -107,6 +108,26 @@ describe('a setting of Month’s', () => {
     expect(notes(editor, SCROLL)).toEqual([]);
     await press(editor, '[data-focus="undo"]');
     expect(lastConfig(editor)!.month).toEqual(month);
+  });
+
+  it('says a mode’s own line while its setting is folded, with its Remove', async () => {
+    const month = { day_list: { event_gap: '10px' } };
+    const editor = await mountEditor(card(month));
+    await editLayout(editor, 'month');
+    await goPage(editor, 'size_spacing');
+    const toggle = () => $(editor, `button[data-field="${GAP}"]`);
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(notes(editor, GAP)).toEqual(['Day List Has Its Own: 10px Remove']);
+    // Folding and opening draw it once.
+    toggle()!.click();
+    await editor.updateComplete;
+    expect(toggle()).toBeNull();
+    expect(notes(editor, GAP)).toEqual(['Day List Has Its Own: 10px Remove']);
+    await press(editor, `[data-focus^="fold:"][aria-expanded="true"]`);
+    await press(editor, '[data-focus="remove-mode:month.day_list.event_gap"]');
+    expect(lastConfig(editor)!.month).toBeUndefined();
+    expect(notes(editor, GAP)).toEqual([]);
+    expect(toggle()).not.toBeNull();
   });
 
   it('names a mode’s own part of an event under the chips', async () => {

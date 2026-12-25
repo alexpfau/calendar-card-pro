@@ -46,6 +46,7 @@ describe('newEventDate across a DST transition', () => {
 
     const lastMoment = new Date(nextMidnight.getTime() - 1);
     expect(newEventDate(start, 1, lastMoment)).toEqual(lastMoment);
-    expect(newEventDate(start, 1, nextMidnight)).toEqual(start);
+    const nine = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 9);
+    expect(newEventDate(start, 1, nextMidnight)).toEqual(nine);
   });
 });

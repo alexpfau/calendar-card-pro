@@ -155,7 +155,7 @@ import * as PersonPictures from './utils/person-pictures';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
-import { eventCounts, withEndedDays } from './utils/summary-days';
+import { eventCounts, standOnce, withEndedDays } from './utils/summary-days';
 import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
@@ -173,6 +173,7 @@ import { isScrollPauseOnlyMutation, observeTypographyAncestors } from './utils/t
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import { isWideAt } from './utils/wide-line';
 import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
 
@@ -1998,7 +1999,8 @@ class CalendarCardPro extends LitElement {
       columnsToDay: (day) => this._listColumns?.toDay(day),
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
-      listColumnsChoice: () => undefined,
+      listColumnsChoice: () => this._modes.columnsPicked,
+      listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
@@ -2013,6 +2015,11 @@ class CalendarCardPro extends LitElement {
       measureArea: () => this._scroll.measureArea(),
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
+      closeModeMenu: () => {
+        const open = Menu.hasOpenMenu(this.renderRoot, 'mode');
+        if (open) Menu.closeMenus(this.renderRoot, 'mode');
+        return open;
+      },
       modeMenuOpen: () => Menu.hasOpenMenu(this.renderRoot, 'mode'),
       newLane: (shown) => this._lanes.newLane(shown),
       noteView: (view, mode) => this._modes.noteView(view, mode),
@@ -5086,7 +5093,9 @@ class CalendarCardPro extends LitElement {
     // The guard's fold holds at the width it was recorded at, and only there.
     if (widthPx !== this._toolbarWidthPx) this._startFoldGuard = null;
     this._toolbarWidthPx = widthPx;
-    if ((crossed || replanned || outgrew) && Config.resolveToolbar(this.config).show) {
+    const unlaid = this._headerUnlaid;
+    this._headerUnlaid = false;
+    if ((crossed || replanned || outgrew || unlaid) && Config.resolveToolbar(this.config).show) {
       this.requestUpdate();
     }
   }
@@ -5901,8 +5910,8 @@ class CalendarCardPro extends LitElement {
     return { ...whole, filter_duplicates, ...(grid && { multiday_banners }) };
   }
 
-  /** How many events each day's panel lists, and how many of them are over, by date. */
-  private readonly _summaryCounts = new Map<string, { all: number; ended: number }>();
+  /** How many of each day's events are over, by date. */
+  private readonly _summaryEnded = new Map<string, number>();
 
   /**
    * The days of Agenda's Summary, with those everything on is over, which List leaves out and a
@@ -5913,7 +5922,7 @@ class CalendarCardPro extends LitElement {
    */
   private _summaryGrouped(): Types.EventsByDay[] {
     const days = this.groupedEvents;
-    this._summaryCounts.clear();
+    this._summaryEnded.clear();
     if (this.effectiveView !== 'list' || ViewConfig.summaryLines(this.config) === undefined) {
       return days;
     }
@@ -5938,25 +5947,47 @@ class CalendarCardPro extends LitElement {
     const on = eventCounts(still);
     const { start, days: span } = this._pages.pageRange(this._pages.pageShown);
     const over: Date[] = [];
+    const once = { key: '', days: [], at: 'first' } as const;
     MonthDay.monthDayLists(
-      this._shownEvents,
+      this._shownEvents.map((event) =>
+        EventUtils.standsOnce(event, config) ? { ...event, _standsOnce: once } : event,
+      ),
       this._panelEligibility(this._pages.drawnConfig(this._pages.pageShown, 'month')),
       start,
       span,
       this.effectiveLanguage,
       this.hass,
-    ).forEach(({ length: all }, at) => {
+    ).forEach((listed, at) => {
       const date = Dates.addDays(start, at);
       const key = FormatUtils.getLocalDateKey(date);
+      // What stands once is on its first day in view alone, though the panel has it on each.
+      const all = listed.filter(
+        (event) => !event._standsOnce || at === 0 || EventUtils.beginsOn(event, key),
+      ).length;
       const ended = Math.max(0, all - (on.get(key) ?? 0));
-      this._summaryCounts.set(key, { all, ended });
+      this._summaryEnded.set(key, ended);
       if (all > 0 && ended === all) over.push(date);
     });
-    return withEndedDays(days, over, config, this.effectiveLanguage, this.hass);
+    // List draws nothing for a day a calendar's limit empties, and it is not a free one either.
+    const kept = withEndedDays(days, over, config, this.effectiveLanguage, this.hass).filter(
+      ({ events, timestamp }) =>
+        events.length > 0 ||
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))),
+    );
+    return standOnce(
+      kept,
+      {
+        until: FormatUtils.getLocalDateKey(Dates.addDays(start, span)),
+        placeOf: this._summary.placeOf,
+      },
+      config,
+      this.effectiveLanguage,
+      this.hass,
+    );
   }
 
   /**
-   * What the days of Agenda's Summary leave to their panels, and what opens one.
+   * What the days of Agenda's Summary count beyond their snippets, and what opens their panels.
    *
    * @param days - The days drawn
    * @returns The Summary's days, or undefined where a List is drawn
@@ -5965,14 +5996,9 @@ class CalendarCardPro extends LitElement {
     if (days.length === 0 || ViewConfig.summaryLines(this.config) === undefined) {
       return undefined;
     }
-    const drawn = eventCounts(days);
     return {
-      beyond: ({ timestamp }) => {
-        const key = FormatUtils.getLocalDateKey(new Date(timestamp));
-        const { all, ended } = this._summaryCounts.get(key) ?? { all: 0, ended: 0 };
-        const count = Math.max(0, all - (drawn.get(key) ?? 0));
-        return { count, ended: Math.min(count, ended) };
-      },
+      ended: ({ timestamp }) =>
+        this._summaryEnded.get(FormatUtils.getLocalDateKey(new Date(timestamp))) ?? 0,
       more: (date, button) => this._openDayPanel(date, button, false, true),
     };
   }
@@ -7291,10 +7317,26 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Has List's days run in columns where the configuration drawn asks for them. */
-  private _runListColumns(): void {
-    if ((columnsLimit(this.config.list?.columns) ?? 1) <= 1) return;
+  /**
+   * Has List's days run in columns where the configuration drawn asks for them, or where this viewer
+   * may: a menu that could offer them has to hear when they would fit. What a viewer may is known
+   * once the card draws.
+   */
+  private _runListColumns(drawing = false): void {
+    const written = columnsLimit(this.config.list?.columns);
+    if ((written ?? 1) <= 1 && !(drawing && this._modes.mayPickColumns)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
+  }
+
+  /** Whether List, as it is or once picked, has room for its days in columns. */
+  private get _listColumnsFit(): boolean {
+    const lanes =
+      this.effectiveView === 'list'
+        ? (this._lanes.listLaneMode ?? 'list') !== 'list'
+        : ViewConfig.asksForLanes(this.config, 'list');
+    if (lanes) return false;
+    if (this.effectiveView !== 'list') return isWideAt(this._layoutWidth(this.offsetWidth), false);
+    return this._listColumns?.fits ?? false;
   }
 
   /** The declarations a view writes for the card's own height. */
@@ -7772,7 +7814,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     // The last gesture's click has had its chance, whatever this press lands on: an opened day may
-    // have kept that click to itself (`opened-day.ts` › `guardPress`).
+    // have kept that click to itself (`press-focus.ts` › `guardPress`).
     if (this._activePointerId === null) this._derivedClick = null;
     // A press on a link in an event's row is the link's: the browser follows it, so it is no
     // tap or hold on anything of the card's, and arms only for a swipe, which a finger may
@@ -10712,6 +10754,7 @@ class CalendarCardPro extends LitElement {
     dayAdd: Activation.DayAddButtons | undefined,
     headingMonth: () => Date | undefined,
   ): TemplateResult {
+    this._runListColumns(true);
     const draw = this._listColumns?.draw(days);
     if (draw) {
       return renderListColumns(draw, {
@@ -11273,7 +11316,7 @@ class CalendarCardPro extends LitElement {
    * card's own `add-event` action.
    *
    * The new event starts where the press landed (`newEventTimesOn`): on a day, at the hour it
-   * is now; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
+   * is now today and at 9:00 on any other; in a grid's time area, at the quarter hour pressed; in a grid's all-day band, as an
    * all-day event. With no day under the press, it starts on the date the add button uses
    * (`_newEventDate`). A timed one lasts an hour. The calendar is the first writable one the
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.
@@ -11630,6 +11673,15 @@ class CalendarCardPro extends LitElement {
     return this._calendarBodyWidth(this._toolbarWidthPx) < fit.fullFromPx;
   }
 
+  /**
+   * Whether the header was last drawn before it was laid out: the card had its width, and its
+   * `ha-card`, which lays out what it holds only once it has drawn itself, had not. What an update
+   * measures of the header (the date, the chips, the words) is not there then, and a card at full
+   * size whose events are at hand draws no second time. The next width delivered, the same or not,
+   * comes after that layout and draws again.
+   */
+  private _headerUnlaid = false;
+
   /** What the mode button says, which its width and so the date's room follow. */
   private _modeWord = '';
 
@@ -11704,6 +11756,7 @@ class CalendarCardPro extends LitElement {
     const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
     const headingWidth = this._calendarBodyWidth(widthOf(this));
     const full = widthOf(probe);
+    this._headerUnlaid = headingWidth > 0 && rowBox.width <= 0;
     const monthBox = month.getBoundingClientRect();
     const blockBox = (
       month.closest<HTMLElement>('.toolbar-identity') ?? month

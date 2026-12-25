@@ -183,6 +183,29 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
 }
 
 /**
+ * What List's Columns offers: `one`, where no line says and viewers may turn columns on, and last the
+ * `1` that keeps them from it.
+ */
+const LIST_COLUMNS = ['one', 'auto', '2', '3', '4', '1'] as const;
+
+/**
+ * What v8's `agenda.list` alone writes: how many columns the days run in, and the card's height
+ * while they stand in one, which a viewer may turn the columns of any card on and off for.
+ *
+ * @param blockKey - Config key holding this view's override block
+ * @param language - Effective language code
+ * @returns The fields, in the view's own block
+ */
+function listFields(blockKey: string, language: string): HaFormSchema[] {
+  return [
+    blockScope(blockKey, [
+      select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
+      text('narrow_card_height'),
+    ]),
+  ];
+}
+
+/**
  * Everything the `month:` block owns that has no top-level counterpart: the whole card's height and
  * its cap in the narrow form, the day width below which the narrow form draws, the mode it opens in,
  * how many weeks Weeks shows, whether the Day List runs through its days, the weekend's and today's
@@ -232,6 +255,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
  * @param language - Effective language code
  * @param lanes - Whether the layout draws lanes (`lanes`), which Minimum Lane Width sizes and,
  *   in List, When Lanes Don't Fit follows
+ * @param ownColumns - Whether the page has List's columns, which only its own does
  * @returns The panel's schema
  */
 const layoutSchema = Helpers.memoizeLast(
@@ -243,6 +267,7 @@ const layoutSchema = Helpers.memoizeLast(
     daysToShow: number,
     language: string,
     lanes: boolean,
+    ownColumns: boolean,
   ): HaFormSchema[] => {
     // Grid keeps none of them: `event_spacing` and `event_gap` are inert there and withheld
     // by `VIEW_SCOPE`, and `day_spacing` is the column gutter rather than vertical space
@@ -295,6 +320,10 @@ const layoutSchema = Helpers.memoizeLast(
       schema.push(...densityFields(blockKey, fit, daysToShow, language));
     }
 
+    if (ownColumns && blockKey !== undefined) {
+      schema.push(...listFields(blockKey, language));
+    }
+
     if (view === 'month' && blockKey !== undefined) {
       schema.push(...monthFields(blockKey, language));
     }
@@ -337,6 +366,8 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     ViewConfig.layoutDays(ctx.config, view),
     ctx.language,
     drawsLanes(ctx),
+    // The shared page is built as List's, and has no block to store them in.
+    ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared',
   );
 }
 
