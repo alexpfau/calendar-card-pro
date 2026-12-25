@@ -230,6 +230,29 @@ describe('where a range’s name stands', () => {
     expect(count([BREAKS[0], ...busy])).toEqual([3, 3, 3, 3, 3, 0, 0]);
   });
 
+  it('is drawn for a search that rings its event, on a line or beside a date', () => {
+    const rung = (raw: RawEvent[]) => {
+      const config = ViewConfig.resolveEffectiveConfig(
+        buildConfig({ view: 'month', first_day_of_week: 'monday', entities: TINTED }),
+        'month',
+      );
+      const events = EventUtils.processEvents(
+        raw.map(({ calendar, ...event }) => ({ ...event, _entityId: calendar })),
+        config,
+      );
+      const page = { ...config, start_date: '2026-10-26', days_to_show: ViewConfig.MONTH_DAYS };
+      const days = EventUtils.groupEventsByDay(events, page, false, 'en', 'month');
+      for (const event of days.flatMap((day) => day.events)) {
+        if (event.summary === 'Project week') event._searchRing = true;
+      }
+      const start = ViewConfig.monthRowsStart(new Date(2026, 10, 1), 1);
+      return MonthRender.monthDrawsRing(days, start, 4, undefined, 6, undefined, config);
+    };
+    expect(rung([BREAKS[1]])).toBe(false);
+    expect(rung([BREAKS[0]])).toBe(true);
+    expect(rung([BREAKS[0], ...full(23, 27, 4)])).toBe(true);
+  });
+
   it('leaves a day’s to-dos the lines they need', () => {
     const week = weeks([BREAKS[0]])[4];
     const place = (todos: number[]) =>
@@ -395,8 +418,16 @@ describe('the wide month', () => {
     const name = month.querySelector<HTMLElement>('.month-tint-beside')!;
     expect(title(name)).toBe('Exam');
     expect(name.id).toBe('month-item-2026-11-25-tint');
+    expect(month.querySelectorAll('.month-tint.second')).toHaveLength(0);
     expect(name.style.gridRow).toBe('1');
     expect(month.querySelector(`[aria-owns~="${name.id}"]`)).not.toBeNull();
+  });
+
+  it('lifts the second of two lines on one day, and thins both', async () => {
+    const { month } = await mount([BREAKS[0], allDay(SCHOOL, 'Exam', '2026-11-25', '2026-11-26')]);
+    const washes = [...month.querySelectorAll<HTMLElement>('.month-tint')];
+    expect(washes.map((wash) => wash.classList.contains('second'))).toEqual([false, true]);
+    expect(washes.every((wash) => wash.classList.contains('shares-foot'))).toBe(true);
   });
 
   it('tints nothing for a calendar filtered out, and a duplicate as the calendar it is drawn for', async () => {
@@ -480,7 +511,11 @@ describe('the line at a week’s foot', () => {
 
   it('has room of its own in what a week’s lines and its floor are measured from', () => {
     expect(
-      rule(".month-container[data-tints] > .month-probe[data-probe='date']", 'padding-block-end'),
-    ).toHaveLength(1);
+      rule(
+        ".month-container[data-tints] > .month-probe[data-probe='date']",
+        'padding-block-end',
+      ).map(({ value }) => value),
+      // The date line's own 3px, and 5 for the line.
+    ).toEqual(['8px']);
   });
 });
