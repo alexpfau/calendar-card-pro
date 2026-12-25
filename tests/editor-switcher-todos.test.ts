@@ -13,11 +13,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  changeField,
   goOverview,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
-  reportsOf,
+  pageReportsOf as reportsOf,
   storedLists,
 } from './helpers/editor-host';
 import { searchIndex } from './helpers/search-index';
@@ -72,7 +73,7 @@ it.each([
     (entry) => entry.target.kind === 'field' && entry.target.id === field,
   );
   expect(result?.value).toContain('Month');
-  expect(result?.value?.includes('To-dos')).toBe(offered);
+  expect(result?.value?.includes('To-do')).toBe(offered);
 });
 
 /** A configuration the way `setConfig` merges it, defaults applied. */
@@ -670,10 +671,9 @@ describe('the switcher line on a card with a to-do list', () => {
     expect(reportsOf(editor)).toHaveLength(before + 1);
     expect((lastConfig(editor)?.toolbar as Types.ToolbarConfig).view_switcher_layouts).toEqual([
       'list',
-      'agenda',
       'month',
     ]);
-    // The upgrade into profiles carries the list and leaves out the entries that drew nothing.
+    // The upgrade carries the lists' order and leaves out the entries that drew nothing.
     expect(storedLists(lastConfig(editor))).toEqual(['todo.chores']);
     expect(lastConfig(editor)?.todo_lists).toBeUndefined();
     editor.shadowRoot!.querySelector<HTMLElement>('.history-controls [data-focus="undo"]')!.click();
@@ -683,21 +683,20 @@ describe('the switcher line on a card with a to-do list', () => {
   });
 });
 
-describe('the switcher line with the To-dos view kept full size (backlog item 464)', () => {
-  it('keeps the card’s To-dos unchecked, saying why, and offers the full-size card To-dos', () => {
+describe('the switcher line with the To-do view kept full size (backlog item 464)', () => {
+  it('leaves the card’s To-do unchecked, and offers the full-size card To-do', () => {
     const raw = mixed({
       todos: { view_in: 'full_size' },
       toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] },
     });
     const config = held(raw);
     const setup = todoSetupOf(config, raw);
-    // The card's own line keeps To-dos unchecked, whatever its list writes (backlog item 608).
+    // The card's own line leaves To-do unchecked, whatever its list writes (backlog item 608).
     const card = entryChips(cardSwitcher(config, setup));
     expect(card.map(({ entry }) => entry)).toEqual([...VIEWS, 'todos']);
     expect(card.find(({ entry }) => entry === 'todos')).toEqual({
       entry: 'todos',
       pressed: false,
-      kept: 'full_size',
     });
     // The full-size card's offers it, checked, where its own block writes no list.
     const full = entryChips(fullSizeSwitcher(config, setup));
@@ -711,7 +710,7 @@ describe('the switcher line with the To-dos view kept full size (backlog item 46
     ).toEqual({ entry: 'todos', pressed: true });
   });
 
-  it('says nothing about a To-dos view missing from the card’s switcher', async () => {
+  it('says nothing about a To-do view missing from the card’s switcher', async () => {
     const hint = '[data-focus="add-todos-to-switcher:page"]';
     const list = { toolbar: { view_switcher_layouts: ['list', 'month'] } };
     // The control: a list written without To-dos leaves the card none, which the page says.
@@ -812,7 +811,7 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
     return editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim();
   }
 
-  it('keeps the card’s To-dos checkbox, unchecked and inert, saying why', async () => {
+  it('shows the card’s To-do checkbox unchecked, and checking it offers the view on the card too', async () => {
     const switcherOn = { toolbar: { view_switcher: true } };
     // The control: offered on the card, it is a checkbox like any other.
     const plain = await mountEditor(mixed(switcherOn));
@@ -827,15 +826,19 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
       box.checked,
       box.getAttribute('aria-disabled'),
       box.getAttribute('aria-label'),
-    ]).toEqual([false, 'true', 'To-dos, Full Size Only']);
-    const writes = reportsOf(editor).length;
+    ]).toEqual([false, null, null]);
     box.click();
     await editor.updateComplete;
-    expect(reportsOf(editor)).toHaveLength(writes);
+    expect(lastConfig(editor)).not.toHaveProperty('todos.view_in');
+    expect(todosBox(editor, 'card:toolbar.view_switcher')!.checked).toBe(true);
+    // Unchecking it leaves full size alone, which then alone offers the view.
+    todosBox(editor, 'card:toolbar.view_switcher')!.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)).toMatchObject({ todos: { view_in: 'full_size' } });
     editor.remove();
   });
 
-  it('draws Offered On on Full-Size Settings as To-dos View, opening it at home', async () => {
+  it('draws Offered On on Full-Size Settings as To-do View, opening it at home', async () => {
     const row = (editor: Editor) =>
       editor.shadowRoot!.querySelector<HTMLElement>(
         '.page-group[data-heading="heading_toolbar"] [data-reference="card:todos.view_in"]',
@@ -843,13 +846,13 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
     const editor = await mountEditor(mixed({ ...fullSizeOnly, ...tap }));
     await goPage(editor, 'full_size');
     const reference = row(editor)!;
-    expect(reference.textContent?.replace(/\s+/g, ' ')).toContain('To-dos View');
+    expect(reference.textContent?.replace(/\s+/g, ' ')).toContain('To-do View');
     expect(reference.textContent).toContain('Full Size Only');
-    expect(reference.textContent).toContain('Whole Card · To-dos');
+    expect(reference.textContent).toContain('Whole Card · To-do');
     (reference.querySelector<HTMLElement>('button') ?? reference).click();
     await editor.updateComplete;
     await editor.updateComplete;
-    expect(title(editor)).toBe('To-dos');
+    expect(title(editor)).toBe('To-do');
     editor.remove();
 
     // A card with lists alone is its To-dos view, so the setting is not offered there at all.
@@ -859,7 +862,7 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
     alone.remove();
   });
 
-  it('leads from To-dos View to Full-Size Settings while full size alone offers the view', async () => {
+  it('leads from To-do View to Full-Size Settings while full size alone offers the view', async () => {
     const link = '[data-focus="xlink:full_size:todos"]';
     // The controls: offered on the card too, and offered full size by a card nothing opens.
     for (const raw of [mixed(tap), mixed(fullSizeOnly)]) {
@@ -908,26 +911,27 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
     hidden.remove();
   });
 
-  it('says so where the full-size switcher leaves To-dos out, and adds it back in one step', async () => {
+  it('says the view is offered nowhere where the full-size switcher leaves it out too', async () => {
     const overlay = (list: string[]) => ({ overlay: { toolbar: { view_switcher_layouts: list } } });
     // The control: a full-size list naming To-dos offers the view there.
     const offered = await mountEditor(
       mixed({ ...fullSizeOnly, ...tap, ...overlay(['grid', 'todos']) }),
     );
-    expect(hint(offered, 'not-in-full-size-switcher')).toBeNull();
+    expect(hint(offered, 'not-in-switcher')).toBeNull();
     offered.remove();
 
     const raw = mixed({ ...fullSizeOnly, ...tap, ...overlay(['grid', 'month']) });
     const editor = await mountEditor(raw);
     await goPage(editor, 'todos');
-    expect(hint(editor, 'not-in-full-size-switcher')?.textContent).toContain(
-      'To-dos isn’t in its layout switcher',
+    expect(hint(editor, 'not-in-switcher')?.textContent).toContain(
+      'To-do isn’t in the layout switcher',
     );
-    await press(editor, 'add-todos-to-full-size-switcher:page');
+    // Offered On for full size alone puts it into that switcher's list.
+    await changeField(editor, 'card:todos.view_in', 'full_size');
     expect(lastConfig(editor)?.overlay).toEqual({
       toolbar: { view_switcher_layouts: ['grid', 'month', 'todos'] },
     });
-    expect(hint(editor, 'not-in-full-size-switcher')).toBeNull();
+    expect(hint(editor, 'not-in-switcher')).toBeNull();
     // One step: Undo takes it back whole.
     await press(editor, 'undo');
     expect(lastConfig(editor)?.overlay).toEqual(raw.overlay);

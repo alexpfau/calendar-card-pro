@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 77032 ad15c1db26eaef36
+      #adopted 76461 836c03b0f38ed695
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -30,13 +30,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n    "
             <div class="page-titles">
               #text "\n      "
-              <h2 class="page-title" tabindex="-1" aria-label="Days, List">
+              <h2 class="page-title" tabindex="-1" aria-label="Days, Agenda · List">
                 #comment "?lit$#$"
                 #text "Days"
               #text "\n      "
               <span class="page-sub" aria-hidden="true">
                 #comment "?lit$#$"
-                #text "List"
+                #text "Agenda · List"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
@@ -93,7 +93,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <button type="button" class="link" data-focus="also:column">
                 #text "\n              "
                 #comment "?lit$#$"
-                #text "Columns"
+                #text "Day Cards"
                 #text "\n            "
               #comment ""
               #comment ""
@@ -1686,7 +1686,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n      "
               <span class="nav-title">
                 #comment "?lit$#$"
-                #text "List · Event Appearance"
+                #text "Agenda · List · Event Appearance"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"

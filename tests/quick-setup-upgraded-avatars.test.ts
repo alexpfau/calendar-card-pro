@@ -27,11 +27,10 @@ const WRITTEN = {
 const CALENDARS = ['calendar.family', 'calendar.anna', 'calendar.ben'];
 
 /** Family Hub on Family, Anna and Ben, built as the editor builds it, as the YAML holds it. */
-function hub(card: Record<string, unknown>, upgraded: boolean): Record<string, unknown> {
+function hub(card: Record<string, unknown>): Record<string, unknown> {
   const opened = Profiles.open(card);
-  expect(opened.upgraded).toBe(upgraded);
   const answers = { ...initialAnswers(opened.working, 'family_hub', {}), calendars: CALENDARS };
-  const upgradeAvatars = upgradeAvatarCalendars(card, opened.upgraded);
+  const upgradeAvatars = upgradeAvatarCalendars(card);
   return Profiles.toNested(buildQuickSetupConfig(opened.working, answers, { upgradeAvatars }));
 }
 
@@ -63,7 +62,7 @@ afterEach(() => {
 
 describe('Quick Setup on a card the profile upgrade read', () => {
   it('leaves the upgrade’s show_avatar: false behind', () => {
-    expect(hub(OLDER, true).profiles).toEqual([
+    expect(hub(OLDER).profiles).toEqual([
       { id: 'family', color: '#ff6c92', calendars: ['calendar.family'] },
       { id: 'anna', color: '#03a9f4', calendars: ['calendar.anna'] },
       { id: 'ben', color: '#66bb6a', calendars: ['calendar.ben'] },
@@ -71,7 +70,7 @@ describe('Quick Setup on a card the profile upgrade read', () => {
   });
 
   it('draws every profile’s disc in the story it builds', async () => {
-    const card = await mountStory(hub(OLDER, true), { payload: PAYLOAD });
+    const card = await mountStory(hub(OLDER), { payload: PAYLOAD });
     const events = [...shadow(card).querySelectorAll('.grid-event:not(.grid-event-overflow)')];
     expect(events).toHaveLength(3);
     for (const event of events) {
@@ -87,8 +86,8 @@ describe('Quick Setup on a card the profile upgrade read', () => {
       profiles: [{ calendars: [{ entity: 'calendar.family', show_avatar: false }] }],
       entities: ['calendar.anna'],
     };
-    expect(upgradeAvatarCalendars(mixed, true)).toEqual(new Set(['calendar.anna']));
-    const profiles = hub(mixed, true).profiles as Array<{ calendars: unknown[] }>;
+    expect(upgradeAvatarCalendars(mixed)).toEqual(new Set(['calendar.anna']));
+    const profiles = hub(mixed).profiles as Array<{ calendars: unknown[] }>;
     expect(profiles.flatMap((profile) => profile.calendars)).toEqual([
       { entity: 'calendar.family', show_avatar: false },
       'calendar.anna',
@@ -97,7 +96,7 @@ describe('Quick Setup on a card the profile upgrade read', () => {
   });
 
   it('keeps the line on a card already written at version 7', () => {
-    expect((hub(WRITTEN, false).profiles as Array<{ calendars: unknown[] }>)[0].calendars).toEqual([
+    expect((hub(WRITTEN).profiles as Array<{ calendars: unknown[] }>)[0].calendars).toEqual([
       { entity: 'calendar.family', show_avatar: false },
     ]);
   });

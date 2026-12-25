@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { changeField, formOf, mountEditor, resultRows } from './helpers/editor-host';
+import { changeField, formOf, mountEditor, pagesOf, resultRows } from './helpers/editor-host';
 import { searchIndex } from './helpers/search-index';
 import { CURRENT_CONFIG_VERSION } from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -308,7 +308,7 @@ describe('editor filter: the chassis', () => {
 
     const dispatched: Array<Record<string, unknown>> = [];
     element.addEventListener('config-changed', (event) => {
-      dispatched.push((event as CustomEvent).detail.config);
+      dispatched.push(pagesOf((event as CustomEvent).detail.config)!);
     });
 
     // What the overview shows of the pages: a row per page, or a row per result.

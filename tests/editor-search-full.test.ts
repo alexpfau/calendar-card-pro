@@ -24,7 +24,7 @@ import {
   fakeHass,
   formOf,
   helperOf,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
   openResultGroup,
   resultRows,
@@ -312,7 +312,7 @@ describe('what a result says it is', () => {
     await searchFor(editor, '');
     await togglePref(editor, 'yaml');
     await searchFor(editor, 'show time');
-    expect(row(editor, 'events:show_time').meta).toBe('On · YAML: list.show_time');
+    expect(row(editor, 'events:show_time').meta).toBe('On · YAML: agenda.list.show_time');
     localStorage.removeItem(PREFS_KEY);
   });
 
@@ -363,7 +363,7 @@ describe('what a result says it is', () => {
     const grid = await mount({ ...LIST, view: 'grid' });
     await searchFor(grid, 'all-day badge');
     // Month says "All day" in a row's time and draws no badge (`MONTH_PINNED`).
-    expect(row(grid, 'events:allday_badge_position').tag).toBe('Only in List and Columns');
+    expect(row(grid, 'events:allday_badge_position').tag).toBe('Only in List and Day Cards');
   });
 
   it('a page, by its title', async () => {
@@ -655,7 +655,7 @@ describe('Edit Here', () => {
     // Settings a page draws or keeps in an Add row carry no tag; pages, calendars, buttons and
     // Home Assistant's tabs are not card settings.
     const settings = rows.filter(
-      ({ id, tag }) => tag === undefined && !/^(page|calendar|button|ha):/.test(id),
+      ({ id, tag }) => tag === undefined && !/^(page|overview|calendar|button|ha):/.test(id),
     );
     expect(settings.length).toBeGreaterThan(20);
 
@@ -786,7 +786,7 @@ describe('the review’s findings', () => {
       one('grid', 'grid', 'split multi', { time_grid: { min_days_fallback: 'cramp' } }),
     ).toContainEqual([
       'calendar:split_multiday_events',
-      'Only in List and Columns',
+      'Only in List and Day Cards',
       'other-layout',
     ]);
     // A Grid card falls back to List on a narrow screen, so its calendars' page draws List's

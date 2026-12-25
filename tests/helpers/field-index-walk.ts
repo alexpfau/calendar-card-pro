@@ -24,9 +24,9 @@ import {
   layoutOf,
   offeredOn,
   openPanels,
+  savedAs,
 } from './editor-host';
 import { shardOf } from './file-shards';
-import * as Config from '../../src/config/config';
 import type * as Types from '../../src/config/types';
 import { CalendarCardProEditor } from '../../src/rendering/editor/element';
 import { showsHelper, toEntityFormData } from '../../src/rendering/editor/entities';
@@ -47,7 +47,7 @@ import { computeLabel } from '../../src/rendering/editor/localize';
 import { WHOLE_CARD_PAGES, placementOf } from '../../src/rendering/editor/pages';
 import { walkSchema } from '../../src/rendering/editor/panels';
 import { appearanceOf, leavesKeptOut } from '../../src/rendering/editor/plan';
-import { CALENDAR_PROFILE_KEYS, toNested } from '../../src/rendering/editor/profiles';
+import { CALENDAR_PROFILE_KEYS, toWorking } from '../../src/rendering/editor/profiles';
 import * as Routing from '../../src/rendering/editor/routing';
 import { buildToolbarButtonSchema } from '../../src/rendering/editor/schemas/card';
 import { todoOnly } from '../../src/rendering/editor/todos';
@@ -176,12 +176,7 @@ export function walkShard(url: string): void {
     const draw = async (config: Types.Config, workspace: EditorWorkspace): Promise<void> => {
       // Written as a current card is: each calendar and list under a profile of its own, a
       // calendar's own color as its `color` (`profiles.ts` › `toNested`), so no upgrade moves it.
-      host.setConfig(
-        toNested({
-          ...config,
-          config_version: Config.CURRENT_CONFIG_VERSION,
-        } as unknown as Record<string, unknown>) as unknown as Types.Config,
-      );
+      host.setConfig(savedAs(config));
       if (!host.isConnected) document.body.appendChild(host);
       await host.updateComplete;
 
@@ -303,12 +298,11 @@ export function walkShard(url: string): void {
         await draw(config, workspace);
         const ctx = schemaCtx(config, workspace, 'en');
         const sharedCtx = schemaCtx(config, 'shared', 'en');
+        const held = toWorking(savedAs(config));
         // All the builders build, but a kept setting the card does not hold (`leavesKeptOut`).
         const card = new Map(
           [...inScope(buildFieldIndex(ctx).fields, buildFieldIndex(sharedCtx).fields)].filter(
-            ([id]) =>
-              !leavesKeptOut(id, config as unknown as Record<string, unknown>, workspace) &&
-              offeredOn(config, id),
+            ([id]) => !leavesKeptOut(id, held, workspace) && offeredOn(config, id),
           ),
         );
         // A calendar's page is built for the card's layouts and the one being edited.

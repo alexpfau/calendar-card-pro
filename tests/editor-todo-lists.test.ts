@@ -15,9 +15,9 @@ import {
   fakeHass,
   goOverview,
   goPage,
-  lastConfig,
+  lastPages as lastConfig,
   mountEditor,
-  reportsOf,
+  pageReportsOf as reportsOf,
   resultRows,
   searchFor,
   storedEntries,
@@ -26,10 +26,12 @@ import {
 import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
+import { VIEWS } from '../src/config/views';
 import { editorEntityIds } from '../src/rendering/editor/hass-key';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
+import * as Helpers from '../src/utils/helpers';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
@@ -460,7 +462,11 @@ describe('removing the last list', () => {
     await goOverview(editor);
     await press(editor, 'profile-row:chores');
     await press(editor, 'profile-remove');
-    expect(lastConfig(editor)).toEqual(plain);
+    // Full size goes on offering every layout, as the card's list never narrowed it.
+    expect(lastConfig(editor)).toEqual({
+      ...plain,
+      overlay: { toolbar: { view_switcher_layouts: [...VIEWS] } },
+    });
     (editor as unknown as { _closeStatus(): void })._closeStatus();
     await editor.updateComplete;
     await goOverview(editor);
@@ -734,7 +740,7 @@ describe('the hints a card with lists can need', () => {
       { hass: hass() },
     );
     const hint = () => editor.shadowRoot!.querySelector('[data-hint="not-in-switcher"]');
-    expect(hint()?.textContent).toContain('To-dos isn’t in the layout switcher');
+    expect(hint()?.textContent).toContain('To-do isn’t in the layout switcher');
     expect(hint()?.previousElementSibling?.getAttribute('data-heading')).toBe('calendars');
     await goPage(editor, 'todos');
     expect(hint()).not.toBeNull();
@@ -864,7 +870,7 @@ describe('the hints a card with lists can need', () => {
       '[data-field="card:todos.allow_edit"]',
     ],
     [
-      'Add To-dos to Switcher under Profiles',
+      'Add To-do to Switcher under Profiles',
       profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
@@ -873,24 +879,13 @@ describe('the hints a card with lists can need', () => {
       '[data-heading="calendars"] .heading',
     ],
     [
-      'Add To-dos to Switcher on the To-dos page',
+      'Add To-do to Switcher on the To-dos page',
       profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
       'todos',
       'add-todos-to-switcher:page',
       '.page-title',
-    ],
-    [
-      'Add To-dos to Full-Size Switcher',
-      profiled(['todo.chores'], {
-        todos: { view_in: 'full_size' },
-        tap_action: { action: 'overlay' },
-        overlay: { toolbar: { view_switcher_layouts: ['list', 'month'] } },
-      }),
-      undefined,
-      'add-todos-to-full-size-switcher:overview',
-      '[data-heading="calendars"] .heading',
     ],
     [
       'Hide From Calendar',
@@ -1155,16 +1150,17 @@ describe('search on a card with lists', () => {
 
 describe('a list action leaves the rest of the YAML as written', () => {
   /**
-   * A card whose YAML holds what a write must keep: a switcher array with a member no card draws,
-   * an authored default, and an opacity the card cannot read, which an edit of another setting
+   * A card whose YAML holds what a write must keep: a switcher's list in its author's order, one of
+   * full size's own, an authored default, and an opacity the card cannot read, which an edit of another setting
    * drops (`value.ts` › `toStoredConfig`).
    */
   const yaml = (lists: unknown[], extra: Record<string, unknown> = {}) =>
     profiled(lists, {
       title: 'Family',
       days_to_show: 7,
-      toolbar: { show: true, view_switcher_layouts: ['month', 'agenda', 'list', 'todos'] },
+      toolbar: { show: true, view_switcher_layouts: ['month', 'list', 'todos'] },
       past_event_opacity: 'faint',
+      overlay: { toolbar: { view_switcher_layouts: [...VIEWS, 'todos'] } },
       ...extra,
     });
   const LISTS = ['todo.chores', { entity: 'todo.groceries', color: 'red' }];
@@ -1191,8 +1187,10 @@ describe('a list action leaves the rest of the YAML as written', () => {
     expect(exactly(lastConfig(remove))).toBe(exactly(removed));
 
     // The switcher's line, which the hint writes To-dos onto, is kept with its other members.
-    const switcher = { show: true, view_switcher_layouts: ['month', 'agenda', 'list'] };
-    const hint = await mountEditor(yaml(LISTS, { toolbar: switcher }), { hass: hass() });
+    const switcher = { show: true, view_switcher_layouts: ['month', 'list'] };
+    // Neither switcher offers To-do: the card's hint adds it to the card's.
+    const overlay = { toolbar: { view_switcher_layouts: [...VIEWS] } };
+    const hint = await mountEditor(yaml(LISTS, { toolbar: switcher, overlay }), { hass: hass() });
     await press(hint, 'add-todos-to-switcher:overview');
     expect(exactly(lastConfig(hint))).toBe(
       exactly(
@@ -1201,6 +1199,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
             ...switcher,
             view_switcher_layouts: [...switcher.view_switcher_layouts, 'todos'],
           },
+          overlay,
         }),
       ),
     );
@@ -1235,7 +1234,10 @@ describe('a list action leaves the rest of the YAML as written', () => {
       // The YAML with the list's profile after Anna's, the first list's To-dos on a written
       // switcher list.
       const withList = (item: unknown) => {
-        const yaml = structuredClone(original);
+        const yaml: Record<string, unknown> = {
+          ...structuredClone(original),
+          ...(fullSize && { overlay: fullSize([...VIEWS, 'todos']) }),
+        };
         const toolbar = yaml.toolbar as Record<string, unknown> | undefined;
         if (Array.isArray(toolbar?.view_switcher_layouts)) {
           toolbar.view_switcher_layouts = [...toolbar.view_switcher_layouts, 'todos'];
@@ -1243,6 +1245,12 @@ describe('a list action leaves the rest of the YAML as written', () => {
         // Add's Automatic color (DESIGN A21): the swatch farthest from the card's accent.
         return { ...yaml, profiles: [ANNA, colored(listProfile(item), 'var(--pink-color)')] };
       };
+      // A list of the switcher's never narrowed what full size offers, which the first save says.
+      const listed =
+        Helpers.isConfigBlock(original.toolbar) &&
+        original.toolbar.view_switcher_layouts !== undefined;
+      const fullSize =
+        listed && ((layouts: string[]) => ({ toolbar: { view_switcher_layouts: layouts } }));
       const editor = await mountEditor(structuredClone(original), { hass: hass() });
 
       await addList(editor, 'todo.chores');
@@ -1273,7 +1281,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
       await goOverview(editor);
       await press(editor, 'profile-row:chores');
       await press(editor, 'profile-remove');
-      const back = { ...original };
+      const back = { ...original, ...(fullSize && { overlay: fullSize([...VIEWS]) }) };
       if (goes !== undefined) delete back[goes];
       expect(exactly(lastConfig(editor))).toBe(exactly(back));
     },

@@ -14,6 +14,7 @@
 import * as Entities from './entities';
 import * as Filter from './filter';
 import type { HaFormSchema, SelectorSchema } from './ha-form';
+import * as LayoutLines from './layout-lines';
 import { computeHelper, computeLabel, computeSubformHelper } from './localize';
 import { PANELS, type PanelDef, type SchemaCtx, walkSchema } from './panels';
 import * as Routing from './routing';
@@ -540,7 +541,7 @@ export function entryViews(
   // Read as the editor reads the layout the card opens in, so a missing or unknown `view` is List.
   const starting = Routing.startingView(config);
   const reachable = reachableViews(
-    config.view === starting ? config : { ...config, view: starting },
+    LayoutLines.drawn(config.view === starting ? config : { ...config, view: starting }),
   );
   const editing = Workspace.viewForWorkspace(workspace);
   return VIEWS.filter((view) => reachable.includes(view) || view === editing);

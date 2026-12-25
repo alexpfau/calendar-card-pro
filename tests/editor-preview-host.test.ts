@@ -229,7 +229,7 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     await quickSetup(dialog);
 
     // The card draws the story; Home Assistant holds the card as it was.
-    expect(dialog.drawn).toMatchObject({ view: 'grid', weather_entity: 'weather.home' });
+    expect(dialog.drawn).toMatchObject({ view: 'time_grid', weather_entity: 'weather.home' });
     expect(dialog.taken).toEqual([]);
 
     await dialog.toggleMode();
@@ -246,7 +246,7 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     await dialog.toggleMode();
 
     expect(dialog.editor.shadowRoot!.querySelector('[data-quick-setup]')).not.toBeNull();
-    expect(dialog.drawn).toMatchObject({ view: 'grid' });
+    expect(dialog.drawn).toMatchObject({ view: 'time_grid' });
     expect(dialog.taken).toEqual([]);
   });
 
@@ -272,11 +272,11 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     await press(dialog.editor, '[data-quick-setup-apply]');
 
     expect(dialog.taken).toHaveLength(1);
-    expect(dialog.yaml).toMatchObject({ view: 'grid', title: 'Our Week' });
+    expect(dialog.yaml).toMatchObject({ view: 'time_grid', title: 'Our Week' });
     expect(equalConfigs(dialog.drawn, dialog.yaml)).toBe(true);
     // Kept: the echo of the Apply leaves the editor on the result.
     await dialog.toggleMode();
-    expect(dialog.yaml).toMatchObject({ view: 'grid' });
+    expect(dialog.yaml).toMatchObject({ view: 'time_grid' });
     await dialog.toggleMode();
 
     await press(dialog.editor, '[data-focus="undo"]');
@@ -335,7 +335,7 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     // The editor lets go of the card before Home Assistant replaces it, handing it the result.
     expect(dialog.card).toBe(card);
     expect(shown.get(card)!.slice(before)).toEqual([dialog.yaml]);
-    expect(dialog.yaml).toMatchObject({ view: 'grid' });
+    expect(dialog.yaml).toMatchObject({ view: 'time_grid' });
   });
 
   it('draws on the card once it is found, though it was not as Quick Setup or Split opened', async () => {
@@ -346,7 +346,7 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     await press(dialog.editor, '[data-story="family_hub"]');
 
     expect(dialog.taken).toEqual([]);
-    expect(dialog.drawn).toMatchObject({ view: 'grid' });
+    expect(dialog.drawn).toMatchObject({ view: 'time_grid' });
     await press(dialog.editor, '[data-quick-setup-cancel]');
 
     await goEntry(dialog.editor, keysOf(dialog.editor, 'entry')[1]);
@@ -371,7 +371,7 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     await dialog.toggleMode();
 
     expect(dialog.editor.shadowRoot!.querySelector('[data-quick-setup]')).not.toBeNull();
-    expect(dialog.drawn).toMatchObject({ view: 'grid' });
+    expect(dialog.drawn).toMatchObject({ view: 'time_grid' });
     expect(dialog.taken).toEqual([]);
   });
 
@@ -704,7 +704,7 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
 
     expect(dialog.taken).toHaveLength(1);
     const [card, sibling] = (dialog.held as StackConfig).cards;
-    expect(card).toMatchObject({ view: 'grid', title: 'Our Week' });
+    expect(card).toMatchObject({ view: 'time_grid', title: 'Our Week' });
     expect(sibling).toEqual(ours('Sibling'));
     expect(dialog.shows).toEqual(['written', 'written']);
 
@@ -734,7 +734,7 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
     expect(dialog.shows).toEqual(['preview', 'written']);
     await openLayout(dialog, 'grid');
     expect(dialog.shows).toEqual(['preview', 'written']);
-    expect(shown.get(dialog.cards[0])!.slice(-1)[0]).toEqual({ ...ours(), view: 'grid' });
+    expect(shown.get(dialog.cards[0])!.slice(-1)[0]).toEqual({ ...ours(), view: 'time_grid' });
     await goOverview(dialog.editor);
     await settle(dialog.editor);
     expect(dialog.shows).toEqual(['written', 'written']);
@@ -756,7 +756,7 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
 
     for (let i = 0; i < 4; i++) await press(dialog.editor, '[data-quick-setup-next]');
     await press(dialog.editor, '[data-quick-setup-apply]');
-    expect((dialog.held as StackConfig).cards).toMatchObject([ours(), { view: 'grid' }]);
+    expect((dialog.held as StackConfig).cards).toMatchObject([ours(), { view: 'time_grid' }]);
     expect(dialog.taken).toHaveLength(1);
   });
 

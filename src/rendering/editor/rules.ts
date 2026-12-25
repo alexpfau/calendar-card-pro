@@ -7,12 +7,13 @@
  * DOM-free, so the tests and the element read the same answers.
  */
 
+import { fullSizeCard } from './full-size';
 import { type LabelMode, labelModeOf } from './label-choices';
+import * as LayoutLines from './layout-lines';
 import * as EditorProfiles from './profiles';
 import { deepEqual } from './value';
 import { compiles, fromPattern } from './word-lists';
 import * as Config from '../../config/config';
-import { overlayConfig } from '../../config/overlay';
 import type * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import { getLabelType, isLabelType } from '../../utils/helpers';
@@ -156,7 +157,7 @@ export interface FoldCandidate {
 function mergesIn(config: Readonly<Record<string, unknown>>): boolean {
   const merged = Config.normalizeNumericOptions({
     ...Config.DEFAULT_CONFIG,
-    ...config,
+    ...LayoutLines.drawn(config),
   } as unknown as Types.Config);
   return ViewConfig.reachableViews(merged).every((view) =>
     Boolean(ViewConfig.resolveEffectiveConfig(merged, view).filter_duplicates),
@@ -172,7 +173,7 @@ function mergesIn(config: Readonly<Record<string, unknown>>): boolean {
  */
 export function duplicatesEverywhere(config: Readonly<Types.Config>): boolean {
   const raw = config as unknown as Readonly<Record<string, unknown>>;
-  return mergesIn(raw) && mergesIn(overlayConfig(EditorProfiles.toNested(raw)));
+  return mergesIn(raw) && mergesIn(fullSizeCard(raw));
 }
 
 /** A string that holds something, as written, or undefined. */

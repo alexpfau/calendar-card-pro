@@ -128,10 +128,8 @@ written that way keeps working as it always has: while the top-level `weather:` 
 entity, List, Columns and Grid show it as before, Month shows none, and each layout's own
 `weather:` and `weather_entity` are ignored, which the browser console reports.
 
-Opening such a card in the visual editor converts it for you: the entity moves to
-`weather_entity`, List, Columns and Grid each take the old options, the card looks the same, and
-the editor says so with **Undo**. See
-[Upgrading Weather From v5](/features/editor#upgrading-weather-from-v5) and
+The visual editor converts such a card with the first change you save: the entity moves to
+`weather_entity`, List, Columns and Grid each take the old options, and the card looks the same. See
 [What the Editor Does on Opening](/guide/upgrading#what-the-editor-does-on-opening).
 
 To convert it by hand, move the entity to `weather_entity` and copy the other options into each
