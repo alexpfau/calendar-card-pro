@@ -464,11 +464,12 @@ export class MonthController {
     this._host.requestUpdate();
   }
 
-  /** The day whose week a low card last scrolled to, so a reader's own scroll is left alone. */
-  private _weekShown: string | null = null;
+  /** The day whose week a low card last brought into view, and how, so a reader's scroll stays. */
+  private _weekShown: { key: string; height: number; top: number; box: HTMLElement } | null = null;
 
   /**
-   * Scrolls a low card's weeks to the selected day's, once per day selected.
+   * Brings the selected day's week into view on a low card: once per day selected, and again where
+   * the weeks' box has another height since and nobody has scrolled it.
    *
    * @param box - What scrolls them
    * @param weeks - Its weeks
@@ -476,15 +477,21 @@ export class MonthController {
   private _showSelectedWeek(box: HTMLElement, weeks: ReadonlyArray<HTMLElement>): void {
     const selected = this.monthSelectedDay();
     const key = `${this._host.pageShown()} ${FormatUtils.getLocalDateKey(selected)}`;
-    if (key === this._weekShown) return;
-    this._weekShown = key;
+    const height = box.clientHeight;
+    const shown = this._weekShown?.key === key ? this._weekShown : null;
+    if (shown && (shown.height === height || Math.abs(box.scrollTop - shown.top) > 1)) return;
     const start = this.monthRowsStart(this._host.pageShown());
     const row = weeks[Math.floor(FormatUtils.getCalendarDayDiff(start, selected) / 7)];
     if (!row) return;
     const top = row.offsetTop - weeks[0].offsetTop;
-    if (top >= box.scrollTop && top + row.offsetHeight <= box.scrollTop + box.clientHeight) return;
-    // Under what the week before keeps, as the weeks come to rest.
-    box.scrollTop = Math.max(0, top - MonthRender.MONTH_WEEK_BEFORE);
+    // From where the reader is on a press on the same page; else from the top, as WebKit can leave a
+    // box that has just begun to scroll at its end.
+    const from = !shown && this._weekShown?.box === box ? box.scrollTop : 0;
+    const inView = top >= from && top + row.offsetHeight <= from + height;
+    // Else under what the week before keeps, as the weeks come to rest.
+    const target = inView ? from : Math.max(0, top - MonthRender.MONTH_WEEK_BEFORE);
+    if (target !== box.scrollTop) box.scrollTop = target;
+    this._weekShown = { key, height, top: box.scrollTop, box };
   }
 
   /**

@@ -9,10 +9,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { drawnText as text } from './helpers/drawn-text';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import { cardStyles } from '../src/rendering/styles';
 import { fitNarrowFirsts } from '../src/utils/month-line-fit';
 import '../src/calendar-card-pro';
 
@@ -289,6 +291,19 @@ describe('a card too low for the day’s list', () => {
     await press(card, 20);
     expect(find(card, '.month-selected')!.getAttribute('aria-label')).toContain('November 20');
     expect(dialogs).toEqual([DAY_PANEL_TAG]);
+  });
+
+  it('keeps the week numbers’ gutter in the weeks that scroll', async () => {
+    heights = small(250);
+    const card = await mount(undefined, 400, { ...slot, show_week_numbers: 'iso' }, 'grid');
+    const week = find(card, '.month-weeks > .month-week')!;
+    const gutters = declarations(cardStyles.cssText).filter(
+      ({ property, value }) =>
+        property === 'grid-template-columns' && value.includes('--calendar-card-month-week-gutter'),
+    );
+    expect(gutters.some(({ selectors }) => selectors.some((each) => week.matches(each)))).toBe(
+      true,
+    );
   });
 
   it('lists the day again once there is room, and at a height of the card’s own always', async () => {

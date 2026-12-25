@@ -832,7 +832,7 @@ export const monthStyles: CSSResult = css`
   }
 
   .month-narrow.with-week-numbers > .month-weekdays,
-  .month-narrow.with-week-numbers > .month-week {
+  .month-narrow.with-week-numbers .month-week {
     grid-template-columns: var(--calendar-card-month-week-gutter) repeat(7, minmax(0, 1fr));
   }
 
@@ -856,6 +856,8 @@ export const monthStyles: CSSResult = css`
     min-height: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
+    /* A bar beside the days would push them out of line with their names. */
+    scrollbar-width: none;
     /* What the week before keeps (MONTH_WEEK_BEFORE), before the fade writes the whole room. */
     scroll-padding-block-start: 16px;
     scroll-snap-type: y proximity;
@@ -905,7 +907,7 @@ export const monthStyles: CSSResult = css`
     color: var(--secondary-text-color);
   }
 
-  .month-narrow > .month-week {
+  .month-narrow .month-week {
     overflow: visible;
   }
 
