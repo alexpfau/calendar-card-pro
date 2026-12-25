@@ -32,6 +32,33 @@ export const ATOMIC_KEYS = [
   'event_hold_action',
 ] as const;
 
+/**
+ * A day's tap on a card that writes none while its own tap runs something, which a day then leaves to
+ * it (`day-press.ts`): what the field shows there. Known by identity, so it is never written; the
+ * same action chosen, and Open Day chosen, which only a written line puts before the card's tap, are.
+ */
+const DAY_LEFT_TO_CARD: Types.ActionConfig = Object.freeze({ action: 'none' });
+
+/** Whether a value of a day's tap only says that the card's own tap runs there. */
+export const leavesDayToCard = (value: unknown): boolean => value === DAY_LEFT_TO_CARD;
+
+/** Whether an action written for the card's own tap runs something. */
+const taps = (action: unknown): boolean =>
+  Helpers.isConfigBlock(action) && typeof action.action === 'string' && action.action !== 'none';
+
+/**
+ * A day's tap as a merged configuration holds it for the forms.
+ *
+ * @param raw - The configuration as stored
+ * @returns What stands in for the default, or nothing where the default or a written line applies
+ */
+export function dayTapShown(
+  raw: Readonly<Record<string, unknown>>,
+): { day_tap_action: Types.ActionConfig } | undefined {
+  if (Helpers.hasOwn(raw, 'day_tap_action') || !taps(raw.tap_action)) return undefined;
+  return { day_tap_action: DAY_LEFT_TO_CARD };
+}
+
 /** The nested groups of a `weather:` block, each defaulted option by option. */
 const WEATHER_GROUPS = ['date', 'event'] as const;
 
@@ -511,9 +538,12 @@ export function toStoredConfig(
   if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
+    if (leavesDayToCard(value)) continue;
+    // Open Day is the default, but only written does it go before a tap of the card's own.
+    const chosen = key === 'day_tap_action' && authoredRootKeys.has(key) && taps(config.tap_action);
     if (
       value !== undefined &&
-      (!deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))
+      (chosen || !deepEqual(value, Config.DEFAULT_CONFIG[key]) || holdsLine(authored, key, value))
     ) {
       stored[key] = value;
     }

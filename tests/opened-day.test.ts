@@ -392,6 +392,31 @@ describe('paging an opened day', () => {
     expect(card.focusedDay()).toBe('Tuesday, March 31, 2026');
   });
 
+  it('puts the events area back where it was scrolled, and brings another day into it', async () => {
+    const card = await cardWithDays({ view: 'grid', ...OPENS });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const place = Element.prototype.getBoundingClientRect;
+    // A date the scroll has taken partly out of the area, above its top.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === area) return new DOMRect(0, 100, 900, 400);
+      if (this.matches('.day-add-button')) return new DOMRect(0, 60, 100, 40);
+      return place.call(this);
+    });
+    const at = () => card.root.querySelector<HTMLElement>('.content-container')!.scrollTop;
+    area.scrollTop = 53;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(53);
+
+    await card.pressDate(19);
+    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await card.click('.day-way-back');
+    expect(at()).toBe(13);
+    vi.restoreAllMocks();
+  });
+
   it('holds back what is drawn while another day loads', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     await card.pressDate(19);

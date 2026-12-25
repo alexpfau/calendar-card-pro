@@ -29,8 +29,8 @@ such a tap did nothing until you gave it something to do. A card with a `day_tap
 day, and the rest of it goes on adding. A `hold_action` alone does not turn it off.
 
 **If you chose Nothing for Day Tap Action in v7's visual editor,** the card opens days now too: the
-editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, write
-it yourself:
+editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, choose
+Nothing again on the **Taps & Refresh** page, or write it yourself:
 
 ```yaml
 day_tap_action:

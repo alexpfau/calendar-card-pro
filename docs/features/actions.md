@@ -139,8 +139,9 @@ Without it a tap on a day [opens the day](#opening-a-day). It can also
 [run one of Home Assistant's own actions](#running-another-action-from-a-day), such as your
 own script, with the day you tapped filled in. With `none`, a tap on a day is a tap on the card and
 runs `tap_action`, or nothing where the card has none. The card's other own actions read as `none`. The
-visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
-and Home Assistant's actions. Like the add button, adding needs a calendar that
+visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Open Day, Open Day
+Panel, Add Event, Nothing and Home Assistant's actions. On a card with a Tap Action of its own it
+reads **Nothing** until you choose, since that tap runs on a day too. Like the add button, adding needs a calendar that
 [accepts new events](#what-each-integration-allows), and on a card with
 [to-do lists](/features/todos#adding-events-to-dos) a tap on a day can add a to-do too, or a to-do
 alone where no calendar takes new events.

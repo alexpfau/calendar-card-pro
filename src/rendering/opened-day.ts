@@ -983,12 +983,14 @@ export class OpenedDayController {
     const area = this._area;
     const behind = this._behind;
     this._behind = null;
-    if (area && behind && behind.page === this._pages.pageRequested) {
+    const returned = behind?.page === this._pages.pageRequested;
+    if (area && behind && returned) {
       area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
     }
     const target = this._dateOn(Paging.pageStart(focus.day));
-    if (area && target) {
+    // The day it was opened on stands where it stood; one turned to since may be out of sight.
+    if (area && target && !(returned && behind?.day === focus.day)) {
       this._host.measureArea();
       bringIntoArea(area, target);
     }

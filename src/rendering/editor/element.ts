@@ -3637,6 +3637,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     this._config = {
       ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(this._rawConfig),
       ...(this._rawConfig as unknown as Types.Config),
     };
     if (!Array.isArray(this._config.entities)) this._config.entities = [];
@@ -4696,7 +4697,7 @@ export class CalendarCardProEditor extends LitElement {
     // Only what reads as words: an action or a list no summary words shows no value. Where nothing
     // names a value, the row says what applies (`unset.ts`).
     const worded =
-      !folds || raw === undefined || raw === null || raw === ''
+      !folds || raw === undefined || raw === null || raw === '' || Value.leavesDayToCard(raw)
         ? undefined
         : (Summary.wordValue(field, raw, ctx.language, this._describe) ??
           (typeof raw === 'object' ? undefined : String(raw)));
