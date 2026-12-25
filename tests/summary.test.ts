@@ -474,6 +474,31 @@ describe('what a Summary measures', () => {
     expect(lineOf(card, 10).outerHTML).not.toBe(before);
   });
 
+  it('is no snippet again where another width ends a line after another one', async () => {
+    const card = await mount({ agenda: { mode: 'summary', summary: { lines: 2 } } }, [
+      [ANNA, 'A fairly long appointment', '2026-12-10T08:00', '2026-12-10T09:00'],
+      [BEN, 'Another long one after', '2026-12-10T12:00', '2026-12-10T13:00'],
+      [ANNA, 'Piano', '2026-12-10T16:00', '2026-12-10T17:00'],
+    ]);
+    const ends = () =>
+      [...lineOf(card, 10).querySelectorAll<HTMLElement>('.summary-snippet')].map(
+        ({ style }) => style.marginInlineEnd !== '',
+      );
+    expect(ends()).toEqual([true, false, false]);
+    for (const [line, after] of [
+      [620, [false, true, false]],
+      [400, [true, false, false]],
+    ] as const) {
+      await resize(card, line);
+      expect(ends()).toEqual(after);
+      const repaint = await reads(async () => {
+        card.requestUpdate();
+        await settle([card]);
+      });
+      expect(repaint).toEqual({ snippets: 0, all: 1 });
+    }
+  });
+
   it('is only what is new on the days, and everything in another configuration', async () => {
     const card = await mount();
     const starts = await reads(async () => {

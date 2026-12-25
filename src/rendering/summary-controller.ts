@@ -485,8 +485,8 @@ function fontOf(element: Element): string {
 /** What a snippet says and looks like, as far as either decides how wide it is. */
 function saysOf(element: HTMLElement): string {
   const label = element.querySelector(':scope > .month-line-label');
-  // Without the margin `write` gives a line's last snippet.
-  const style = element.style.cssText.replace(/margin-inline-end:[^;]*;?\s*/, '');
+  // Without the margin `write` gives a line's last snippet, nor the space it stands behind.
+  const style = element.style.cssText.replace(/margin-inline-end:[^;]*;?\s*/, '').trim();
   return [element.className, style, label?.innerHTML ?? '', element.textContent].join('\n');
 }
 
