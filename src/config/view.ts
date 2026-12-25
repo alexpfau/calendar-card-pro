@@ -668,8 +668,7 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
 
   // Inert as a card-level grid override: the grid never uses the upstream list splitter.
   // All-day multi-day events become spanning banners. Grid's own daily coverage keeps
-  // every timed segment timed before filters and empty-day omission run. In List, for its rows
-  // alone: Agenda's Summary has an event on every day it covers (`SUMMARY_IGNORED_KEYS`).
+  // every timed segment timed before filters and empty-day omission run.
   split_multiday_events: SCOPE_LIST_COLUMN,
 
   // Only grid has an all-day band above an hour axis for a timed event to move into, and month
