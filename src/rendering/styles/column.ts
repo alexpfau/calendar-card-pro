@@ -535,6 +535,13 @@ export const columnStyles: CSSResult = css`
     margin-inline-start: 0;
   }
 
+  /* A trip's day wraps in every view and brings an indent for List (contentStyles), which .time
+     has here already. */
+  .column-events .time-actual:has(> ha-icon + .allday-badge-day),
+  .lane-matrix .time-actual:has(> ha-icon + .allday-badge-day) {
+    margin-inline-start: 0;
+  }
+
   .column-events .time-actual:has(> .allday-badge + .time-text) > ha-icon,
   .lane-matrix .time-actual:has(> .allday-badge + .time-text) > ha-icon {
     margin-inline-start: calc(-1 * (var(--calendar-card-icon-size-time, 14px) + 4px));

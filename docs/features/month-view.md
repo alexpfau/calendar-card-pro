@@ -407,8 +407,9 @@ the wide form once it closes.
 The chosen day's events are listed under the weeks, in the room the weeks leave of the card. The
 list shows as many of the day's events as fit that room, in order, and "+N more" for the rest,
 which opens the day in a panel. The room is the same on every day, so the card stays one height as
-you tap from day to day and page from month to month. To let a busy day list more, give the
-narrow month a maximum and no height, and it grows with the list up to that maximum:
+you tap from day to day and page from month to month. On a card too low to show the list at all, a
+tap on a day opens it in the [Day Panel](#the-day-panel) instead. To let a busy day list more, give
+the narrow month a maximum and no height, and it grows with the list up to that maximum:
 
 ```yaml
 view: month

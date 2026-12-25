@@ -2261,7 +2261,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Month splits a multi-day all-day event into its days, so this covers each of them.',
   show_multiday_allday_time: 'Show Time For Multi-Day All-Day Events',
   'show_multiday_allday_time.helper':
-    'Their time row reads “All day, until …” and carries the end date.',
+    'Their time row reads “All day, until …” or, on a later day, “Day 2 of 3”.',
   time_two_digit_hours: 'Pad Hours To Two Digits',
   time_font_size: 'Time Font Size',
   time_color: 'Time Color',
@@ -2433,14 +2433,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Its sixth: back to the page before this one, as Home Assistant's own back arrow goes. Each
   // translation takes the word its language's back buttons carry.
   'card_action.option.back.label': 'Go Back',
-  // Home Assistant's action editor, as for an event: the day's own two, Add Event, the card
-  // action's label, then Home Assistant's own actions, which run with the tapped day filled in.
-  // Open Day is the button at the Day Panel's end too (`openDay` in the card's strings).
-  'card_action.option.open-day.label': 'Open Day',
-  'card_action.option.day-panel.label': 'Open Day Panel',
+  // Home Assistant's action editor, as for an event: Add Event, the card action's label, then
+  // Home Assistant's own actions, which run with the tapped day filled in.
   day_tap_action: 'Day Tap Action',
   'day_tap_action.helper':
-    'Open Day shows the tapped day by the hour, inside the card. Add Event opens a new event when you tap an empty spot of a day; its date still opens the day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
+    'Add Event opens a new event when you tap an empty spot of a day. In Grid you can also hold and drag to draw one. Home Assistant\u2019s own actions can use the tapped day\u2019s date and time.',
   // Home Assistant's action editor, as for the card's two. `details` is the one action only an
   // event takes, labeled as the dropdown's other card actions are; "Show Event Details" is the
   // wording the event's own two-choice dropdown carried before, in every language.

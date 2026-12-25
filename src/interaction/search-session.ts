@@ -532,8 +532,15 @@ export class SearchSession implements SearchSource {
           startDay === today
             ? (host.today ?? Paging.todayWord(language))
             : Paging.dayName(start, language),
+        // The whole event's, so not a day's: neither which day it is nor a part of its length.
         timeText: FormatUtils.formatEventTime(
-          { ...event, start: startPoint, end: endPoint },
+          {
+            ...event,
+            start: startPoint,
+            end: endPoint,
+            _isMultiDaySegment: false,
+            _dayOfEvent: undefined,
+          },
           host.viewConfig,
           language,
           host.hass,

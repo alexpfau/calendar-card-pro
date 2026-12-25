@@ -281,7 +281,10 @@ describe('stripComments', () => {
     expect(saved).toBeGreaterThan(26_000);
     expect(saved).toBeLessThan(345_000);
     // The notes on what a day that opens shows of it, its way back and Grid's "+N" among the hours
-    // (backlog item 772) moved it from 342,000 to 345,000.
+    // (backlog item 772) moved it from 343,000 to 345,000.
+    // The note on what follows an all-day badge wrapping before the badge is cut (backlog item 771)
+    // moves it to 343,000: the reading went to 342,055, taken with stripComments after the last
+    // comment was written.
     // The notes on forced colors' outline for a selected layout and the filtered dot, a lane's
     // initials in a wide script and the filter menu's width with a profile's chevron (DESIGN A45,
     // A46) move it to 342,000: the reading went to 340,891, taken with stripComments after the

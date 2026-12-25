@@ -333,7 +333,10 @@ describe('all-day events', () => {
       { starts_before: '06:00' },
       { starts_after: '22:00', starts_before: '06:00' },
     ]) {
-      expect(kept(events, entry)).toEqual(['Bin day', 'Holiday']);
+      expect(kept(events, { ...entry, split_multiday_events: false })).toEqual([
+        'Bin day',
+        'Holiday',
+      ]);
     }
   });
 
@@ -363,7 +366,9 @@ describe('an event over several days', () => {
   it('is judged by its real start when it began before the card’s first day', () => {
     const event = timed('Night shift', '2026-06-14T20:00:00Z', '2026-06-16T10:00:00Z');
 
-    expect(kept([event], { starts_after: '16:00' })).toEqual(['Night shift']);
+    const whole = { split_multiday_events: false };
+    expect(kept([event], { starts_after: '16:00', ...whole })).toEqual(['Night shift']);
+    expect(kept([event], { starts_after: '16:00' })).toEqual(['Night shift', 'Night shift']);
     expect(kept([event], { starts_before: '16:00' })).toEqual([]);
   });
 });

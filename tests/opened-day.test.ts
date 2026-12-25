@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import * as GridModel from '../src/utils/grid';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -138,6 +139,17 @@ describe('a press on a day', () => {
     expect(card.dialogs().slice(-1)[0].source.openDay).toBeTypeOf('function');
   });
 
+  it('lays a day’s blocks out once a render, whoever asks what they are', async () => {
+    const laid = vi.spyOn(GridModel, 'layoutCascade');
+    const card = await cardWithDays({ view: 'grid', event_tap_action: { action: 'none' } });
+    const days = card.root.querySelectorAll('.grid-day-body').length;
+    laid.mockClear();
+    card.element.requestUpdate();
+    await card.settle();
+    expect(laid.mock.calls.length).toBeLessThanOrEqual(days);
+    laid.mockRestore();
+  });
+
   it('does nothing while the card is edited', async () => {
     const card = await cardWithDays({ view: 'list', ...OPENS });
     card.element.preview = true;
@@ -190,6 +202,35 @@ describe('the keyboard', () => {
     ).toBe(true);
   });
 
+  it.each(['list', 'column', 'grid'])(
+    'puts focus on a date nothing happens on, this once: %s',
+    async (view) => {
+      const nothing = { day_tap_action: { action: 'none' }, toolbar: { show: false } };
+      const card = await cardWithDays({ view, ...nothing });
+      card.element._day.openDay(new Date(2026, 2, 19), true);
+      await card.settle();
+      await card.key('Escape');
+      const date = card.root.activeElement as HTMLElement;
+      expect(date.className).toMatch(/date-column|day-header/);
+      expect(date.textContent).toContain('19');
+      expect(date.getAttribute('tabindex')).toBe('-1');
+      date.blur();
+      expect(date.hasAttribute('tabindex')).toBe(false);
+    },
+  );
+
+  it('comes back to the day on screen while another one loads', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    await card.pressDate(19);
+    card.element.hass.callApi = () => new Promise(() => {});
+    card.element._day.showDay(new Date(2026, 7, 19));
+    await card.settle();
+    await card.key('Escape');
+    expect(card.day()).toBeNull();
+    expect(card.heading()).toBe('March 2026');
+    expect(card.focusedDay()).toBe('Thursday, March 19, 2026');
+  });
+
   it('says the view and its range once on the way back', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
     const said = () => card.root.querySelector('.toolbar-range-text')!.textContent!.trim();
@@ -200,6 +241,92 @@ describe('the keyboard', () => {
     expect(said()).toBe(`Month, ${range}`);
     await card.click('.date-navigation-segment[aria-label="Next"]');
     expect(said()).not.toMatch(/^Month/);
+  });
+});
+
+describe('a finger’s press', () => {
+  const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+  const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+  const lift = (target: HTMLElement) => {
+    target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    target.dispatchEvent(new PointerEvent('pointerup', pointer));
+  };
+
+  it('leaves the next finger’s press whole, since its own end reaches nothing it drew over', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    lift(card.date(19));
+    await card.settle();
+    expect(card.day()).toBe('2026-03-19');
+    const next = new Event('touchend', { bubbles: true, composed: true, cancelable: true });
+    card.root.querySelector('.day-way-back')!.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(false);
+  });
+
+  it('keeps the second press of a double tap on the way back off the month’s name', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    await card.pressDate(19);
+    const back = card.root.querySelector<HTMLElement>('.day-way-back')!;
+    back.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+    back.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    await card.settle();
+    expect(card.day()).toBeNull();
+    const name = card.root.querySelector<HTMLElement>('.toolbar-month-button')!;
+    const second = [
+      new PointerEvent('pointerdown', { ...pointer, buttons: 1 }),
+      new MouseEvent('mousedown', { ...at, detail: 1 }),
+      new MouseEvent('click', { ...at, detail: 1 }),
+    ];
+    for (const event of second) name.dispatchEvent(event);
+    expect(second.map((event) => event.defaultPrevented)).toEqual([true, true, true]);
+  });
+});
+
+describe('a narrow month too low for its day’s list', () => {
+  /** The card with its events area and its list laid out as a slot of a height would. */
+  const low = async (height: number, over: Record<string, unknown> = {}) => {
+    const card = await cardWithDays({ view: 'month', card_height: '300px', ...over }, 380);
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    Object.defineProperty(area, 'clientHeight', { value: height, configurable: true });
+    vi.spyOn(
+      card.root.querySelector<HTMLElement>('.month-day-list')!,
+      'getBoundingClientRect',
+    ).mockReturnValue(new DOMRect(0, 230, 360, 200));
+    return card;
+  };
+
+  it.each([
+    ['open-day', OPENS],
+    ['nothing written', {}],
+  ])('shows the day in the panel, by a press and by a key: %s', async (_name, over) => {
+    const card = await low(240, over);
+    await card.pressDate(19);
+    expect(card.day()).toBeNull();
+    expect(card.dialogs()).toHaveLength(1);
+    card.date(20).focus();
+    await card.key('Enter');
+    expect(card.dialogs()).toHaveLength(2);
+  });
+
+  it('does nothing by a press where the author says so, and lists the day by a key', async () => {
+    const card = await low(240, { day_tap_action: { action: 'none' } });
+    await card.pressDate(19);
+    expect(card.dialogs()).toEqual([]);
+    card.date(19).focus();
+    await card.key('Enter');
+    expect(card.dialogs()).toHaveLength(1);
+  });
+
+  it('runs the author’s own tap first, and selects where the list has room', async () => {
+    const own = await low(240, { tap_action: { action: 'navigate', navigation_path: '/there' } });
+    await own.pressDate(19);
+    expect(own.dialogs()).toEqual([]);
+    expect(own.actions()).toHaveLength(1);
+
+    const room = await low(400, OPENS);
+    await room.pressDate(19);
+    expect(room.dialogs()).toEqual([]);
+    expect(room.day()).toBeNull();
+    expect(room.root.querySelector('.month-day-list')!.textContent).toContain('Mar 19');
   });
 });
 
@@ -312,6 +439,92 @@ describe('what an opened day shows', () => {
     );
     expect(hours[0]).toMatch(/^6/);
     expect(hours[hours.length - 1]).toMatch(/^2[23]/);
+  });
+
+  it('describes its events by their date, which the heading shows', async () => {
+    const card = await cardWithDays({ view: 'month', ...OPENS });
+    await card.pressDate(19);
+    const described = card.root.querySelector('.grid-event')!.getAttribute('aria-describedby')!;
+    expect(card.root.getElementById(described)!.textContent).toBe('Thursday, March 19');
+  });
+
+  it('draws lanes as Grid’s day says, before what any view does', async () => {
+    const lanes = (time_grid: Record<string, unknown>, lane = true) => ({
+      config_version: 8,
+      view: 'month',
+      ...OPENS,
+      entities: undefined,
+      profiles: [
+        { name: 'Anna', calendars: ['calendar.anna'], ...(lane && { lane: 'Anna' }) },
+        { name: 'Ben', calendars: ['calendar.ben'] },
+      ],
+      time_grid,
+    });
+    const drawn = async (config: Record<string, unknown>) => {
+      const card = await cardWithDays({ ...config, days_to_show: undefined });
+      await card.pressDate(19);
+      return card.element._day.dayConfig.lanes;
+    };
+    expect(await drawn(lanes({}))).toBe(true);
+    expect(await drawn(lanes({ days: { lanes: true }, day: { lanes: false } }))).toBe(false);
+    expect(await drawn(lanes({ lanes: false }))).toBe(false);
+    expect(await drawn(lanes({}, false))).toBe(false);
+    expect(await drawn(lanes({ day: { lanes: true } }, false))).toBe(true);
+  });
+
+  it('gives the all-day band what a third of the area holds', async () => {
+    const written = { time_grid: { allday_band_max_rows: 15 } };
+    const card = await cardWithDays({ view: 'month', ...OPENS, ...written });
+    await card.pressDate(22);
+    const day = card.element._day;
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    let height = 600;
+    Object.defineProperty(area, 'clientHeight', { get: () => height });
+    const styles = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+      (element as HTMLElement).classList.contains('grid-allday-band')
+        ? ({ gridTemplateRows: '20px 20px 18px', rowGap: '2px', paddingTop: '4px' } as never)
+        : styles(element),
+    );
+    card.element.requestUpdate();
+    await card.settle();
+    expect(day.dayConfig.allday_band_max_rows).toBe(9);
+
+    // The height alone changes, which nothing but the area itself tells.
+    height = 222;
+    card.resized(area);
+    await card.settle();
+    expect(day.dayConfig.allday_band_max_rows).toBe(3);
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['grid', 7],
+    ['list', 7],
+    ['list', 1],
+    ['column', 7],
+    ['month', 7],
+  ])('is open at full size too, over full size’s own %s of %i days', async (view, days_to_show) => {
+    const card = await cardWithDays({
+      view: 'month',
+      toolbar: { show: true, overlay: true },
+      ...OPENS,
+    });
+    await card.pressDate(19);
+    await card.click('.overlay-button');
+    const params = card.dialogs().slice(-1)[0] as unknown as { day: Date; opened?: boolean };
+    expect([params.day.getDate(), params.opened]).toEqual([19, true]);
+
+    const full = document.createElement('calendar-card-pro-dev') as unknown as {
+      overlayFrame: unknown;
+      setConfig(config: unknown): void;
+      openOn(day: Date, headingDay?: Date, opened?: boolean): void;
+      _day: { _drawn: string | null };
+    };
+    full.overlayFrame = { close: () => {}, hidden: [] };
+    full.setConfig({ ...card.config, view, days_to_show });
+    full.openOn(params.day, undefined, params.opened);
+    expect(full._day._drawn).toBe('2026-03-19');
   });
 
   it('says that a day holds nothing', async () => {

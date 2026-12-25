@@ -67,6 +67,20 @@ export const CHANGED_DEFAULTS = {
       return { action: 'open-day' };
     },
   },
+  33: {
+    title: 'List shows an event over several days on each of them',
+    expects({ where, what, layout, option }, { profiles }) {
+      // Grid resolves the option from the same default and never reads it.
+      if (what !== 'option' || option !== 'split_multiday_events') return undefined;
+      if (layout !== 'list' && layout !== 'grid') return undefined;
+      // A line for the whole card, or for the layout alone, stands in full size too.
+      const surfaces = where === 'card' ? [profiles] : [profiles.overlay, profiles];
+      const written = surfaces.some(
+        (block) => has(block, option) || has(block?.[BLOCK[layout]], option),
+      );
+      return written ? undefined : true;
+    },
+  },
   35: {
     title: 'Full Size set to one day opens in Day, and only there is it one day',
     expects({ where, what, layout, option }, context) {

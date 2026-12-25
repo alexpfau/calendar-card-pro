@@ -68,6 +68,7 @@ export function drawsEvent(
  * @param days - The days it renders, after any width-driven reduction
  * @param config - Card configuration, resolved for that view
  * @param cascadeThresholdMin - As Grid lays its hours out with them (`renderGridGroupedEvents`)
+ * @param overflowStripPct - The width it gives a strip
  * @param lanes - The lanes it divides them among
  * @returns True when at least one is drawn
  */
@@ -76,9 +77,12 @@ export function drawsMore(
   days: Types.EventsByDay[],
   config: Types.Config,
   cascadeThresholdMin?: Parameters<typeof gridDrawsMore>[2],
-  lanes?: Parameters<typeof gridDrawsMore>[3],
+  overflowStripPct?: number,
+  lanes?: Parameters<typeof gridDrawsMore>[4],
 ): boolean {
-  return view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, lanes);
+  return (
+    view === 'grid' && gridDrawsMore(days, config, cascadeThresholdMin, overflowStripPct, lanes)
+  );
 }
 
 /**
@@ -1151,22 +1155,27 @@ export function renderDay(
                 ),
               gap: eventGap,
             })
-          : repeat(day.events, rowKey, (_event, index) => eventRow(index))
+          : repeat(day.events, rowKeys(), (_event, index) => eventRow(index))
       }
     </table>
   `;
 }
 
 /**
- * The key of a list day's row, by its event. An empty day's is the same whatever it says, so its date,
- * in the row too, keeps its focus as a calendar fails or recovers.
+ * The keys of a list day's rows, by their events, so a row keeps its focus as another comes in above
+ * it. Two alike are told apart by which comes first. An empty day's is the same whatever it says, so
+ * its date, in the row too, keeps its focus as a calendar fails or recovers.
  *
- * @param event - The row's event
- * @param index - Its place in the day
- * @returns The key
+ * @returns The key of each row, asked in their order
  */
-function rowKey(event: Types.CalendarEventData, index: number): string {
-  return `${event._entityId}-${event._isEmptyDay ? '' : event.summary}-${index}`;
+function rowKeys(): (event: Types.CalendarEventData) => string {
+  const alike = new Map<string, number>();
+  return (event) => {
+    const key = `${event._entityId}-${event._isEmptyDay ? '' : event.summary}`;
+    const nth = alike.get(key) ?? 0;
+    alike.set(key, nth + 1);
+    return `${key}-${nth}`;
+  };
 }
 
 /** What a list day's date cell draws: the id it carries, its date, and what follows the date. */
@@ -1485,7 +1494,7 @@ function renderListLaneCell(
                     lanes: keys,
                     laneLabel: lane.label,
                   })
-                : repeat(laneDay.events, rowKey, (_event, index) => row(index))
+                : repeat(laneDay.events, rowKeys(), (_event, index) => row(index))
             }
           </table>`
     }
@@ -1548,7 +1557,7 @@ function renderListLaneAcross(
         // On a card with lists, keyed as the leaves key them, so a row is kept as the day's to-dos
         // come and go; a card without lists keeps its rows by their place, as it did.
         config.todo_lists?.length
-          ? repeat(acrossDay.events, rowKey, (_event, index) => row(index))
+          ? repeat(acrossDay.events, rowKeys(), (_event, index) => row(index))
           : acrossDay.events.map((_event, index) => row(index))
       }
     </table>

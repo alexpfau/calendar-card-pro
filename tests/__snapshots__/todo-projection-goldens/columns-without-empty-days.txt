@@ -723,7 +723,7 @@
                   #comment "?lit$#$"
                   <span>
                     #comment "?lit$#$"
-                    #text "All day"
+                    #text "Day 1 of 3"
                   #text "\n                "
                 #text "\n                "
                 #comment "?lit$#$"
@@ -843,7 +843,7 @@
                   #comment "?lit$#$"
                   <span>
                     #comment "?lit$#$"
-                    #text "All day"
+                    #text "Day 2 of 3"
                   #text "\n                "
                 #text "\n                "
                 #comment "?lit$#$"
@@ -963,7 +963,7 @@
                   #comment "?lit$#$"
                   <span>
                     #comment "?lit$#$"
-                    #text "All day"
+                    #text "Day 3 of 3"
                   #text "\n                "
                 #text "\n                "
                 #comment "?lit$#$"

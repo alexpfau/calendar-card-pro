@@ -386,18 +386,19 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 
 The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, one
 file per card language, `calendar-card-pro-de.js` and so on, the editor, `editor.js`, one file per
-editor language, `editor-de.js` and so on, and the to-do file, `todos.js` (each `-dev` suffixed in
-development builds). The card fetches only the language it is drawn in, and the editor only when
+editor language, `editor-de.js` and so on, the to-do file, `todos.js`, and the time-zone file,
+`zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
 someone opens it, which keeps the editor off every dashboard load; the editor fetches only the
-language it is drawn in, and only a card with to-do lists fetches `todos.js`.
+language it is drawn in, only a card with to-do lists fetches `todos.js`, and only a card that
+shows a time zone other than the browser's fetches `zone.js`.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
 carrying its own cache-busting query onto it, where neither module graph sees it. A plain dynamic
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given, and the card finds its language file and `todos.js` the same way
-(`translations/card-language-files.ts`, `utils/todos-loader.ts`).
+was given, and the card finds its language file, `todos.js` and `zone.js` the same way
+(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/zone-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
 
 One thing crosses between them at runtime: the holder of avatar pictures and picture labels
