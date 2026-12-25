@@ -110,7 +110,7 @@ export const WEIGHTS = {
   'tests/todo-zero-impact-cards-2.test.ts': 37,
   'tests/editor-opens-v8.test.ts': 37,
   'tests/date-navigation.test.ts': 37,
-  'tests/day-press-table.test.ts': 60,
+  'tests/day-press-table.test.ts': 124,
   'tests/editor-card-actions.test.ts': 36,
   'tests/todo-motion.test.ts': 36,
   'tests/editor-field-index-walk-4.test.ts': 35,
