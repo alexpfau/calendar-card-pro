@@ -449,10 +449,11 @@ export const monthStyles: CSSResult = css`
     margin-block-end: 5px;
   }
 
-  /* Beside a date, up to its number or today's tile, 1.5em either way. */
+  /* Beside a date, up to its number or today's tile, 1.5em either way: from the date column's
+     width, 1.75em, since a font size itself needn't be a length. */
   .month-tint-beside {
     align-self: center;
-    margin-inline-end: calc(1.5 * var(--calendar-card-font-size-day) + 14px);
+    margin-inline-end: calc(var(--calendar-card-date-column-width) / 1.75 * 1.5 + 14px);
   }
 
   /* The date at the top inline end of its day, on the row's first line. The 1st of a month
@@ -1385,11 +1386,10 @@ export const monthStyles: CSSResult = css`
     visibility: visible;
   }
 
-  /* An add button's ring, drawn 2px inside its box, and its hover wash keep 4px off the day's
-     name at either end, as the list layout's date column keeps its own inside its padding. The
-     room is the button's own: the content clips anything reaching past the weeks' edge, so the
-     name moves 6px in rather than the box 6px out. */
-  .month-day-list-header.day-add-button {
+  /* The name of a day that is a button starts at the weeks' edge like any other, and its wash with
+     it. The keyboard's ring, drawn 2px inside its box, keeps 4px off the name at either end; the
+     content clips anything reaching past the weeks' edge, so the name makes the room. */
+  .month-day-list-header.day-add-button:focus-visible {
     padding-inline: 6px;
   }
 

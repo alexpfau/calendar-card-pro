@@ -330,11 +330,12 @@ describe('searching the editor for a calendar by its name', () => {
     // Everything a list card's editor draws, which withholds the time grid's own controls. The
     // accent color is one control with the mode choosing its source, so one row, the mode's. The
     // lane, the chip's two switches and Who Sees It are the profile's (backlog item 821), set on
-    // its page, so a calendar's page withholds them.
+    // its page, so a calendar's page withholds them. Shade Its Days is Month's and Year's.
     const profiles = new Set(['lane', 'show_in_legend', 'hidden_by_default', 'visibility']);
     const everything = essentialFirst(
       fieldNames(entitySchema()).filter(
-        (name) => name !== 'multiday_banners' && name !== 'accent_color' && !profiles.has(name),
+        (name) =>
+          !['multiday_banners', 'accent_color', 'day_tint'].includes(name) && !profiles.has(name),
       ),
     );
 
