@@ -8,7 +8,14 @@
  * the room follow the form after all, a form given up waits as `GivenUp` has it.
  */
 
-import { EventsRoom, GivenUp, type RoomLine, hasRoom, withoutPadding } from '../utils/events-room';
+import {
+  EventsRoom,
+  GivenUp,
+  type RoomLine,
+  hasRoom,
+  unusedUnder,
+  withoutPadding,
+} from '../utils/events-room';
 
 /** One form's reading of its room, and what it is drawn by. */
 export class FormRoom {
@@ -29,22 +36,35 @@ export class FormRoom {
   /** What the row of the menu's button takes, as learned where the button came or went alone. */
   private _buttonPx = 0;
   private _read: { button: boolean; aroundPx: number; given: ReadonlyArray<unknown> } | null = null;
-  /** The events area while it is watched, which what stands above it leaves lower or higher. */
-  private _area: Element | null = null;
+  /** What the last reading found empty under a capped area. */
+  private _unusedPx = 0;
+  /** What is watched: the events area, which what stands above it leaves lower or higher. */
+  private _watched: ReadonlyArray<Element> = [];
   private _watch: ResizeObserver | null = null;
 
   /**
    * What the events area could take (`EventsRoom.read`), which is watched from here on.
    *
+   * With `uncapped` it is what the card has for the area, though the form drawn caps it lower
+   * (`max_height`). The card is watched as well then, since an area at its cap doesn't move with it.
+   *
    * @param card - `ha-card`
    * @param area - The events area
    * @param height - The card's height as a CSS length, or null where it fills one it is given
+   * @param uncapped - Whether a cap on the area counts for nothing
    * @returns The room, or null where nothing is laid out
    */
-  read(card: HTMLElement, area: HTMLElement, height: string | null): number | null {
+  read(
+    card: HTMLElement,
+    area: HTMLElement,
+    height: string | null,
+    uncapped = false,
+  ): number | null {
     const roomPx = this._room.read(card, area, height);
-    if (roomPx !== null) this._observe(area);
-    return roomPx;
+    if (roomPx === null) return null;
+    this._observe(uncapped ? [area, card] : [area]);
+    this._unusedPx = uncapped ? unusedUnder(area, card) : 0;
+    return Math.floor(roomPx + this._unusedPx);
   }
 
   /**
@@ -80,7 +100,7 @@ export class FormRoom {
     given: ReadonlyArray<unknown>,
   ): number {
     const button = card.querySelector('.mode-button') !== null;
-    const aroundPx = card.offsetHeight - withoutPadding(area, area.offsetHeight);
+    const aroundPx = card.offsetHeight - withoutPadding(area, area.offsetHeight) - this._unusedPx;
     const last = this._read;
     if (last && last.button !== button && last.given.every((each, at) => each === given[at])) {
       this._buttonPx = Math.max(0, (aroundPx - last.aroundPx) * (button ? 1 : -1));
@@ -89,20 +109,23 @@ export class FormRoom {
     return button ? roomPx : roomPx - this._buttonPx;
   }
 
-  /** The area alone and none of its rows, which only a form drawn has to know of. */
-  private _observe(area: Element): void {
-    if (this._area === area || typeof ResizeObserver === 'undefined') return;
+  /** The boxes alone and none of the area's rows, which only a form drawn has to know of. */
+  private _observe(boxes: ReadonlyArray<Element>): void {
+    const last = this._watched;
+    const same = last.length === boxes.length && boxes.every((box, at) => box === last[at]);
+    if (same || typeof ResizeObserver === 'undefined') return;
     this._watch ??= new ResizeObserver(() => this._moved());
-    if (this._area) this._watch.unobserve(this._area);
-    this._area = area;
-    this._watch.observe(area);
+    for (const box of last) if (!boxes.includes(box)) this._watch.unobserve(box);
+    this._watched = boxes;
+    for (const box of boxes) if (!last.includes(box)) this._watch.observe(box);
   }
 
   /** Lets go of what it measures with, as the form or the card goes. */
   release(): void {
     this._room.release();
     this._watch?.disconnect();
-    this._watch = this._area = null;
+    this._watch = null;
+    this._watched = [];
     this._read = null;
   }
 }

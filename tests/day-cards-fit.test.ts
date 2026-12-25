@@ -49,8 +49,8 @@ const hass = {
   localize: (key: string) => key,
   callApi: () =>
     Promise.resolve(
-      [18, 19].map((day) => ({
-        summary: day === 18 ? 'Swim' : 'Piano',
+      [18, 19, 22].map((day) => ({
+        summary: { 18: 'Swim', 19: 'Piano', 22: 'Late' }[day],
         start: { dateTime: `2026-11-${day}T12:00:00Z` },
         end: { dateTime: `2026-11-${day}T13:00:00Z` },
       })),
@@ -61,6 +61,8 @@ const hass = {
 let cardPx = 0;
 let buttonRow = 0;
 let widthPx = 480;
+/** What a cap leaves the list's events area, or none. */
+let listCap = Infinity;
 /** What a length measured for a card outside a slot comes to. */
 let writtenPx = 0;
 
@@ -68,7 +70,8 @@ function heightOf(element: HTMLElement): number {
   if (element.matches('ha-card')) return cardPx;
   if (element.matches('.content-container')) {
     const button = element.closest('ha-card')?.querySelector('.mode-button') ? buttonRow : 0;
-    return cardPx - 100 - button;
+    const room = cardPx - 100 - button;
+    return element.querySelector('.day-table') ? Math.min(room, listCap) : room;
   }
   return element.dataset.length ? writtenPx : 0;
 }
@@ -85,6 +88,7 @@ beforeEach(() => {
   observers = [];
   buttonRow = 0;
   widthPx = 480;
+  listCap = Infinity;
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -129,10 +133,10 @@ async function settle(card: CardUnderTest): Promise<void> {
   for (let turn = 0; turn < 4; turn += 1) await card.updateComplete;
 }
 
-/** The events area this tall over its pixel of padding, heard from the area alone. */
-async function setArea(card: CardUnderTest, area: number): Promise<void> {
+/** The events area this tall over its pixel of padding, heard from the area, or from the card. */
+async function setArea(card: CardUnderTest, area: number, from = '.content-container') {
   cardPx = area + 101;
-  const box = card.shadowRoot!.querySelector('.content-container')!;
+  const box = card.shadowRoot!.querySelector(from)!;
   for (const { targets, heard } of observers) {
     if (targets.has(box)) heard([{ contentRect: { width: widthPx } }]);
   }
@@ -206,9 +210,93 @@ describe('Day Cards in a height a host sets', () => {
     await vi.advanceTimersByTimeAsync(1000);
     await settle(narrow);
     expect(narrow.effectiveView).toBe('column');
-    // Room for four, but one day asked for.
+    // By the room and not by the number: whoever asks for one day on this width keeps it.
     widthPx = 700;
-    expect((await mount(125, { ...SLOT, days_to_show: 1 })).effectiveView).toBe('list');
+    expect((await mount(125, { ...SLOT, days_to_show: 1 })).effectiveView).toBe('column');
+  });
+
+  it('keep the mode and its count, however many days are asked for on a wide low card', async () => {
+    widthPx = 700;
+    const card = await mount(125, { ...SLOT, days_to_show: 7 });
+    const shown = () => card.shadowRoot!.querySelector('.mode-count-value')?.textContent?.trim();
+    button(card)!.click();
+    await settle(card);
+    for (const count of ['3', '2', '1']) {
+      const fewer = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.mode-menu button')].find(
+        (each) => each.getAttribute('aria-label') === 'Fewer days',
+      )!;
+      fewer.click();
+      await settle(card);
+      expect([card.effectiveView, shown()]).toEqual(['column', count]);
+    }
+  });
+
+  it('come back whatever cap the list has on its events', async () => {
+    const card = await mount(200, { ...SLOT, max_height: '80px' }, 'grid', {
+      day_cards: { max_height: 'none' },
+    });
+    // The area ends under the 100px above it, wherever its cap has it end; the card at its foot.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const own = this.matches('ha-card, .content-container') ? heightOf(this as HTMLElement) : 0;
+      const top = this.matches('.content-container') ? 100 : 0;
+      return { top, bottom: top + own, height: own, left: 0, right: 1, width: 1 } as DOMRect;
+    });
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element) =>
+        ({
+          maxHeight: element.matches('.content-container') ? '80px' : 'none',
+          display: 'block',
+          position: 'static',
+        }) as CSSStyleDeclaration,
+    );
+    listCap = 80;
+    await setArea(card, 120);
+    expect(card.effectiveView).toBe('list');
+    // The area stays at its cap, so only the card's own box tells.
+    await setArea(card, 200, 'ha-card');
+    expect(card.effectiveView).toBe('column');
+  });
+
+  it('open on the day the reader is at in the list, and the list on theirs', async () => {
+    const card = await mount(200, { ...SLOT, days_to_show: 7 });
+    const days = () =>
+      [...card.shadowRoot!.querySelectorAll('.column-day-header .day')].map((day) => text(day));
+    const event = (name: string) =>
+      [...card.shadowRoot!.querySelectorAll<HTMLElement>('.event-interactive')].find((each) =>
+        text(each).includes(name),
+      )!;
+    expect(days()).toEqual(['18', '19']);
+    await setArea(card, 120);
+    event('Late').focus();
+    await setArea(card, 200);
+    await settle(card);
+    expect(days()).toEqual(['22', '23']);
+    expect(text(card.shadowRoot!.activeElement as HTMLElement)).toContain('Late');
+    // A day on the page they show keeps it.
+    await setArea(card, 120);
+    await setArea(card, 200);
+    expect(days()).toEqual(['22', '23']);
+  });
+
+  it('keep focus on a date, and in a menu that loses their row', async () => {
+    const card = await mount(200);
+    const date = (day: number) =>
+      card.shadowRoot!.querySelector<HTMLElement>(`[aria-label*="November ${day}"]`)!;
+    date(19).focus();
+    for (const area of [120, 200]) {
+      await setArea(card, area);
+      expect(card.shadowRoot!.activeElement).toBe(date(19));
+    }
+    button(card)!.click();
+    await settle(card);
+    const row = (mode: string) =>
+      card.shadowRoot!.querySelector<HTMLElement>(`.mode-menu [data-mode="${mode}"]`);
+    row('day_cards')!.focus();
+    await setArea(card, 120);
+    expect(row('day_cards')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(row('list'));
   });
 
   it('leave the date at the top of a day, where a low card shows it', async () => {

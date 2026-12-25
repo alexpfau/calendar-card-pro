@@ -6,34 +6,31 @@
  * Only a height a host sets can be too low: a Sections slot, full size, or a panel view for a card
  * with a height of its own. A card that grows with its days, or whose author gave it a height
  * elsewhere, keeps Day Cards at any. Below the line they say less than List does, which stands in
- * for them. Three days or more side by side say more, and have a lower one.
+ * for them. A width with room for three days has a lower one, since three side by side say more: by
+ * its room and not by how many are asked for, so no press of − can take the mode away.
  *
- * It is judged by the room as `FormRoom` reads it, the same whichever of the two is drawn, and never
+ * It is judged by the room as `FormRoom` reads it, the same whichever of the two is drawn, without a
+ * cap either puts on its events area (`max_height`), and never
  * by the width, which only picks the line: when the days are too narrow is `resolveColumnFit`'s to say, and what docks beside
  * them goes by that alone.
  */
 
-import { tapTargetOn } from './activation';
 import { FormRoom } from './form-room';
 import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { DAY_CARDS_ROOM_LINE, DAY_CARDS_WIDE_ROOM_LINE, roomHeight } from '../utils/events-room';
 
-/** What carries an event in Day Cards and in List (`tapTargetOn`). */
-const EVENT = '.event-interactive';
-
 /** What the answer asks of the card. */
 export interface DayCardsFitHost {
   config(): Types.Config;
   /** The width the layout is fitted to. */
   measuredWidthPx(): number | null;
-  /** How many days stand side by side, or would by the width. */
-  dayCardsAcross(): number;
+  /** Whether the width has room for three days side by side, however many are asked for. */
+  roomForThreeDays(held: boolean): boolean;
   /** Whether Day Cards can be drawn or offered here, on screen or in the menu. */
   dayCardsReachable(): boolean;
   effectiveView(): Types.EffectiveView;
-  focusedInCard(): Element | null;
   holdsSectionsSlot(): boolean;
   inPanelView(): boolean;
   isBeingEdited(): boolean;
@@ -55,10 +52,9 @@ export class DayCardsFit {
   ) {}
 
   private _low = false;
+  private _wide = false;
   /** Whether anything was judged yet: the first time takes the line to enter. */
   private _judged = false;
-  /** The event that held focus as its form was taken away. */
-  private _focus: { readonly was: Element; readonly event: Types.CalendarEventData } | null = null;
   private readonly _room = new FormRoom(
     () => this._host.shadowRoot(),
     () => this.judge(),
@@ -73,7 +69,6 @@ export class DayCardsFit {
   judge(): void {
     const host = this._host;
     if (!host.isConnected()) return;
-    this._giveFocus();
     const view = host.effectiveView();
     const config = host.config();
     const size = ViewConfig.resolveCardSize(config, 'column');
@@ -89,6 +84,7 @@ export class DayCardsFit {
     if (view !== 'column' && view !== 'list') return;
     // Nor before the card is measured, as how many days stand side by side picks the line.
     if (host.measuredWidthPx() === null) return;
+    this._wide = host.roomForThreeDays(this._wide);
     const area = host.renderRoot().querySelector<HTMLElement>('.content-container');
     const card = area?.closest<HTMLElement>('ha-card');
     if (!area || !card) return;
@@ -96,6 +92,7 @@ export class DayCardsFit {
       card,
       area,
       given ? null : roomHeight(size, asksForToolbar(config)),
+      true,
     );
     if (roomPx === null) return;
     const held = this._judged && !this._low;
@@ -108,7 +105,7 @@ export class DayCardsFit {
         { held, drawn: view === 'column' },
         [config, host.measuredWidthPx(), host.isExpanded()],
         undefined,
-        host.dayCardsAcross() > 2 ? DAY_CARDS_WIDE_ROOM_LINE : DAY_CARDS_ROOM_LINE,
+        this._wide ? DAY_CARDS_WIDE_ROOM_LINE : DAY_CARDS_ROOM_LINE,
       ),
     );
   }
@@ -116,28 +113,7 @@ export class DayCardsFit {
   private _settle(low: boolean): void {
     if (low === this._low) return;
     this._low = low;
-    const was = this._host.focusedInCard()?.closest(EVENT);
-    const event = tapTargetOn(was)?.event;
-    this._focus = was && event ? { was, event } : null;
     this._changed();
-  }
-
-  /** Focus goes on to the same event once the other form is drawn, or to the first one there. */
-  private _giveFocus(): void {
-    const from = this._focus;
-    if (!from || from.was.isConnected) return;
-    this._focus = null;
-    if (this._host.focusedInCard()) return;
-    const events = [
-      ...this._host.renderRoot().querySelectorAll<HTMLElement>(`.content-container :is(${EVENT})`),
-    ].filter((each) => tapTargetOn(each));
-    const same = events.filter((each) => {
-      const { event } = tapTargetOn(each)!;
-      return event._source === from.event._source && event._entityId === from.event._entityId;
-    });
-    const day = JSON.stringify(from.event.start);
-    const there = same.find((each) => JSON.stringify(tapTargetOn(each)!.event.start) === day);
-    (there ?? same[0] ?? events[0])?.focus();
   }
 
   /** Lets go of what it measures with, as the card goes. */
