@@ -116,7 +116,6 @@
   "datePickerNext": "Következő",
   "datePickerCancel": "Mégse",
   "tapDate": "Koppints egy dátumra az eseményeihez",
-  "nextDay": "Következő: {day}",
   "backToMonth": "Vissza a naptárhoz",
   "dayList": "Napok",
   "endedCount": "ebből véget ért: {count}",

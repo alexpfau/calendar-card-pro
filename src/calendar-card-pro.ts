@@ -2246,7 +2246,8 @@ class CalendarCardPro extends LitElement {
       holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
       inPanelView: () => this.layout === 'panel',
-      emptiedDay: (day) => this._filterEmptied(day, this.effectiveConfig),
+      leaveDatesUnsaid: () => this._pages.leaveUnsaid(),
+      emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
       isBeingEdited: () => this._isBeingEdited,
@@ -11498,6 +11499,7 @@ class CalendarCardPro extends LitElement {
       drawsEventTarget = true;
     } else if (
       noCalendarAnswered &&
+      !this._month.keepsReading &&
       !this._drawsDaysBesideFailures(
         grouped,
         () => (onScreen ??= shownDays(this._composeTodoDays(grouped()))),
@@ -12533,7 +12535,7 @@ class CalendarCardPro extends LitElement {
     // Without a mode button the date is weighed alone, once it is short.
     const shared = step ?? (this._monthFormShort() ? this._headingStep() : undefined);
     const form = chipsShown ? 'long' : (shared?.month ?? 'long');
-    const range = Paging.rangeLabel(page, language, now);
+    const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
@@ -13053,13 +13055,16 @@ class CalendarCardPro extends LitElement {
    *
    * @param day - The day, at local midnight
    * @param config - What decides the day's events, as its rows are listed
+   * @param loaded - The events of the load the day is drawn from, where that is not the card's own
    * @returns The words and the button, or undefined where the filter took nothing from the day
    */
-  private _filterEmptied(day: Date, config: Types.Config): TemplateResult | undefined {
+  private _filterEmptied(
+    day: Date,
+    config: Types.Config,
+    loaded: ReadonlyArray<Types.CalendarEventData> = this._heldEvents,
+  ): TemplateResult | undefined {
     if (this._calendarFilter.activeHiddenCalendars.size === 0) return undefined;
-    const events = this._heldEvents.filter(
-      (event) => !Visibility.entryHidden(event, this._visibility),
-    );
+    const events = loaded.filter((event) => !Visibility.entryHidden(event, this._visibility));
     const held = MonthDay.monthDayEvents(events, config, day, this.effectiveLanguage, this.hass);
     const text = held.length > 0 ? this._calendarFilter.emptiedText() : undefined;
     return text === undefined

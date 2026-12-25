@@ -137,7 +137,6 @@
   "datePickerNext": "Seuraava",
   "datePickerCancel": "Peruuta",
   "tapDate": "Näytä päivän tapahtumat napauttamalla päivää",
-  "nextDay": "Seuraava: {day}",
   "backToMonth": "Takaisin kalenteriin",
   "dayList": "Päivät",
   "endedCount": "joista päättyneitä: {count}",

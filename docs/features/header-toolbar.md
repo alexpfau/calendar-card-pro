@@ -129,7 +129,8 @@ toolbar:
   right-to-left languages. A tap on an event still opens it, a swipe that starts on one never
   does, and scrolling up and down works as before. A mouse uses the arrows.
 
-`navigation: false` removes the arrows and swiping, and leaves the month as plain text.
+`navigation: false` removes the arrows and swiping, and leaves the month as plain text. Month's
+[Day List](/features/month-view#the-list-beside-the-month) then ends with the weeks on screen.
 
 While the card is paged away from its own days:
 
