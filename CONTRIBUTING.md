@@ -89,20 +89,20 @@ To test your changes in a real Home Assistant environment:
 >    ```
 >
 > You only ever bump this on the card. The card copies its own query string onto the URLs
-> it builds for its language file, the editor, the to-do file and the time-zone file, and the
+> it builds for its language file, the editor, the to-do file and every other file of its own, and the
 > editor onto its language file's, so `?v=2` fetches `calendar-card-pro-dev-de.js?v=2`, `editor-dev.js?v=2`
 > and `editor-dev-de.js?v=2` as well and none can fall out of sync —
 > provided you remembered to copy the new files across.
 
 > **Note:** The build system emits the card, its language files, the editor, the editor's
-> language files, the to-do file, the time-zone file and the dialogs' file, and renames all of them depending on the build mode:
+> language files, the to-do file, the time-zone file, the dialogs' file and Year's, and renames all of them depending on the build mode:
 >
 > - Development build (`npm run dev`): `calendar-card-pro-dev.js` +
 >   `calendar-card-pro-dev-<code>.js` + `editor-dev.js` + `editor-dev-<code>.js` + `todos-dev.js` +
->   `zone-dev.js` + `dialogs-dev.js`
+>   `zone-dev.js` + `dialogs-dev.js` + `year-dev.js`
 > - Production build (`npm run build`): `calendar-card-pro.js` + `calendar-card-pro-<code>.js` +
 >   `editor.js` + `editor-<code>.js` + `todos.js` + `zone.js` +
->   `dialogs.js`
+>   `dialogs.js` + `year.js`
 >
 > This naming convention allows both development and production versions to coexist in the same Home Assistant directory, making it easier to test changes alongside the stable version installed via HACS. The Home Assistant card element name also includes the `-dev` suffix in development mode, ensuring there's no conflict between versions.
 

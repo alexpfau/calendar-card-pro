@@ -1,24 +1,27 @@
 /**
- * What the build holds `dialogs.js` to (`scripts/dialogs-kit.mjs`): the kit the card hands it is what
- * its dialogs import, no more and no less, and neither file holds a module of the other's.
+ * What the build holds `dialogs.js` and `year.js` to (`scripts/file-kits.mjs`): the kit the card
+ * hands each is what its modules import, no more and no less, and neither the card nor the file holds
+ * a module of the other's. Shown on `dialogs.js`, whose kit is the larger; `year.js` goes through the
+ * same functions.
  */
 
 import { type Plugin, rollup } from 'rollup';
 import { describe, expect, it } from 'vitest';
 
 import {
-  DIALOG_MODULES,
-  dialogsStamp,
+  DIALOGS,
+  YEAR,
   installWithKit,
   litNames,
   readKit,
-  withoutDialogs,
-} from '../scripts/dialogs-kit.mjs';
+  stampOf,
+  withoutFile,
+} from '../scripts/file-kits.mjs';
 
 const root = process.cwd();
 /** Builds `dialogs.js` from an entry of a test's own, in place of `src/dialogs/index.ts`. */
 async function build(entry: string, extra = '') {
-  const id = `${root}/${DIALOG_MODULES[0]}`;
+  const id = `${root}/${DIALOGS.modules[0]}`;
   const text = `${extra}export const STAMP = 's';\n${entry}`;
   const held: Plugin = {
     name: 'entry',
@@ -27,14 +30,14 @@ async function build(entry: string, extra = '') {
   const bundle = await rollup({
     input: id,
     onwarn: () => undefined,
-    plugins: [installWithKit(), held],
+    plugins: [installWithKit(DIALOGS), held],
   });
   const { output } = await bundle.generate({ format: 'es' });
   return output[0].code;
 }
 /** An entry that asks for everything the kit holds, but for some names. */
 const asksForAll = (but: string[] = []) =>
-  [...readKit()]
+  [...readKit(DIALOGS)]
     .filter(([name]) => !but.includes(name))
     .map(
       ([name, from], at) => `import { ${name} as _${at} } from '${from}'; globalThis.x = _${at};\n`,
@@ -61,23 +64,23 @@ describe('the kit', () => {
     const all = asksForAll();
     await expect(
       build("import { toString } from 'lit'; export const a = [toString];", all),
-    ).rejects.toThrow(/lacks what a dialog uses: toString from lit/);
+    ).rejects.toThrow(/lacks what dialogs\.js uses: toString from lit/);
     await expect(
       build(`import * as Zone from '${zone}'; export const a = Zone.sameDay;`, all),
-    ).rejects.toThrow(/lacks what a dialog uses: sameDay from .*zone\.ts/);
+    ).rejects.toThrow(/lacks what dialogs\.js uses: sameDay from .*zone\.ts/);
     await expect(
       build(`import * as Zone from '${zone}'; export const a = [Zone];`, all),
-    ).rejects.toThrow(/lacks what a dialog uses: all of .*zone\.ts/);
+    ).rejects.toThrow(/lacks what dialogs\.js uses: all of .*zone\.ts/);
   });
 
   it('holds nothing no dialog asks for', async () => {
     await expect(build('export const a = 1;', asksForAll(['svg', 'warn']))).rejects.toThrow(
-      /holds what no dialog uses: svg, warn/,
+      /holds what dialogs\.js doesn't use: svg, warn/,
     );
   });
 
   it('is of every name’s own module', () => {
-    const kit = readKit();
+    const kit = readKit(DIALOGS);
     expect(kit.get('html')).toBe('lit');
     expect(kit.get('at')).toBe(`${root}/src/utils/zone.ts`);
     expect(kit.size).toBeGreaterThan(100);
@@ -94,9 +97,9 @@ it('no module of the card is in the dialogs’ file', async () => {
 });
 
 it('no module of the dialogs is in the card’s', async () => {
-  const id = `${root}/${DIALOG_MODULES[1]}`;
+  const id = `${root}/${DIALOGS.modules[1]}`;
   const plugins: Plugin[] = [
-    withoutDialogs() as Plugin,
+    withoutFile(DIALOGS) as Plugin,
     {
       name: 'card',
       resolveId: (at) => at,
@@ -108,10 +111,11 @@ it('no module of the dialogs is in the card’s', async () => {
   );
 });
 
-it('the stamp is one for both files, and the version’s own', () => {
-  expect(dialogsStamp('8.0.0')).toMatch(/^[0-9a-f]{12}$/);
-  expect(dialogsStamp('8.0.0')).toBe(dialogsStamp('8.0.0'));
-  expect(dialogsStamp('8.0.1')).not.toBe(dialogsStamp('8.0.0'));
+it.each([DIALOGS, YEAR])('the stamp of $file is its own, and the version’s', (file) => {
+  expect(stampOf(file, '8.0.0')).toMatch(/^[0-9a-f]{12}$/);
+  expect(stampOf(file, '8.0.0')).toBe(stampOf(file, '8.0.0'));
+  expect(stampOf(file, '8.0.1')).not.toBe(stampOf(file, '8.0.0'));
+  expect(stampOf(DIALOGS, '8.0.0')).not.toBe(stampOf(YEAR, '8.0.0'));
 });
 
 it('Lit’s own short names are kept free', () => {

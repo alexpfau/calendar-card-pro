@@ -1651,8 +1651,8 @@ describe('a card without a to-do list, against the same build', () => {
       byUrl: [
         'src/calendar-card-pro.ts',
         'src/translations/language-file.ts',
-        // What a press opens, on every card (`dialogs.js`).
-        'src/utils/dialogs-loader.ts',
+        // What a press opens, on every card (`dialogs.js`), and Year where it is opened (`year.js`).
+        'src/utils/kit-file.ts',
         'src/utils/todos-loader.ts',
         'src/utils/zone-loader.ts',
       ],
