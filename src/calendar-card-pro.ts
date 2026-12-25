@@ -8584,7 +8584,7 @@ class CalendarCardPro extends LitElement {
     if (press === undefined) return;
     // The panel stands for the list the weeks have no room for, so its day is the selected one.
     if (press === 'panel' && this._month.weeksAlone) this._month.selectMonthDay(day);
-    if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell);
+    if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell, keyboard);
     else {
       const actions = this._cardActions(null, originOf(cell), day);
       Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
@@ -8606,6 +8606,9 @@ class CalendarCardPro extends LitElement {
    * @param dayTimestamp - A day to run on with no hit, from a day's button
    * @param button - That button; absent for the Day Panel's +, which opens the add form as the
    *   toolbar's does, in Grid too (spec §10.3)
+   * @param keyboard - Whether a key or assistive technology pressed it, as whatever names no hit is
+   *   unless it says otherwise. A pointer's press still owes a click, which an opened day keeps off
+   *   what it brings under the finger
    */
   private _runDayPress(
     press: DayPress,
@@ -8613,6 +8616,7 @@ class CalendarCardPro extends LitElement {
     origin?: Feedback.PressOrigin,
     dayTimestamp?: number,
     button?: EventTarget | null,
+    keyboard = hit === undefined,
   ): void {
     Logger.debug(`Pressed a day: ${press}`);
     if (press === 'open' || press === 'panel') {
@@ -8622,7 +8626,7 @@ class CalendarCardPro extends LitElement {
       // The panel opens under the finger, which would act on it as it lifts. An opened day keeps that
       // off itself, since the finger's end never reaches a card that has drawn over what it touched.
       if (press === 'panel' || !this._day.hasRoomForDay) this._edits.refuseLiftingTouch();
-      this._day.pressDay(new Date(day), anchor, press === 'panel', hit === undefined);
+      this._day.pressDay(new Date(day), anchor, press === 'panel', keyboard);
       return;
     }
     const action = this.config.day_tap_action;
