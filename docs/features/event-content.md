@@ -1316,6 +1316,53 @@ browser the same way. [Language](#language) has the whole rule.
 `show_now_indicator` and `now_color` are listed under
 [Event Column in the configuration reference](/reference/configuration#event-column).
 
+## ⏭️ Now & Next
+
+Two lines above the days answer what is on now and what comes next, large enough to read from
+across the room. They are off by default, and turned on for the whole card with `now_next`:
+
+```yaml
+now_next: true
+```
+
+They stand between the header and the days, in Agenda and in Grid, wherever the days shown include
+today. Page to next week and they are gone; come back and they are there again. Month doesn't draw
+them.
+
+**Now** says one of these:
+
+- **What is on, and until when:** "Client call · until 11:00", with the avatar of whoever it belongs
+  to. Two events at once are both named, side by side where the card is wide enough, else one under
+  the other. With more, "+2 now" opens today in the
+  [Day Panel](/features/month-view#the-day-panel). A narrow card with a low height of its own names
+  one and counts the others, so its days keep some room.
+- **That nothing is:** "free until 10:30", or "free today" once nothing more begins today.
+- **Which calendar didn't load,** as "Ben unavailable". The card never calls you free while it
+  is missing a calendar.
+
+**Next** is the next event to begin, "10:30 · Project review". Once today has none left, it is the
+first one of the days after, with its day: "Tomorrow · 16:00 · Piano".
+
+A press on either event does what a press on it below does. Hidden calendars, private titles and
+events you filter out are treated as in the days below.
+
+- **All-day events are never Now,** and neither is any event of a full day or longer. During a trip
+  the line still tells you when you are free. A long event that has a starting time can be Next.
+- **The size** is 1.5 times `event_font_size` where the card has room for it, and less on a phone,
+  though always a little larger than the events. `now_next_font_size` sets another. A long title is
+  cut, a time never is: under large text on a narrow card it moves below the title.
+- **In a [summary](/features/summary-view)** the lines have already said what is on, so today's row
+  keeps its place for what comes next.
+- **The green** of "Now" is [`now_color`](#the-now-indicator).
+
+| Option               | Type    | Default                 | Description                                                                 |
+| -------------------- | ------- | ----------------------- | --------------------------------------------------------------------------- |
+| `now_next`           | boolean | `false`                 | Say above the days what is on now and what comes next, wherever today shows |
+| `now_next_font_size` | string  | 1.5 × `event_font_size` | The size of both lines where the card has room for it                       |
+
+In the visual editor, both are on **Card & Header**, under **Now & Next**. They are listed under
+[Header in the configuration reference](/reference/configuration#header).
+
 ## 🎨 Event Text in Calendar Colors
 
 Write `accent` into any of the card's event-text color options and that text is drawn in

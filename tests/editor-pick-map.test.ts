@@ -130,6 +130,7 @@ function config(view: Types.EffectiveView): Record<string, unknown> {
     show_time_left: true,
     show_progress_bar: true,
     show_now_indicator: true,
+    ...(view === 'list' ? { now_next: true } : {}),
     // A Wide Month bar's length, beside its times.
     ...(view === 'month' ? { show_duration: true } : {}),
     week_separator_width: '2px',
@@ -454,6 +455,7 @@ describe('Pick From Preview part map', () => {
       '.view-switcher, .view-switcher-collapsed card:toolbar.view_switcher_layouts',
       '.mode-button, .mode-menu card:toolbar.mode_button',
       '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
+      '.now-next, .now-next * card:now_next',
       '.lane-rule separators:lane_separator_width',
       '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',
       '.summary-snippet .month-line-title events:event_font_size',

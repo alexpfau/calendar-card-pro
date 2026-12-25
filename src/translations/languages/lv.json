@@ -123,5 +123,10 @@
   "moreLeft": "Vairāk pa kreisi",
   "moreRight": "Vairāk pa labi",
   "dayContinues": "{day} turpinās",
-  "listColumns": "Saraksts kolonnās"
+  "listColumns": "Saraksts kolonnās",
+  "comingNext": "Pēc tam",
+  "freeUntil": "brīvs līdz {time}",
+  "freeToday": "šodien brīvs",
+  "moreNow": "+{count} tagad",
+  "calendarUnavailable": "nepieejams: {name}"
 }

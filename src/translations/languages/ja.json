@@ -115,5 +115,10 @@
   "moreLeft": "左に続きがあります",
   "moreRight": "右に続きがあります",
   "dayContinues": "{day}の続き",
-  "listColumns": "リストを列で表示"
+  "listColumns": "リストを列で表示",
+  "comingNext": "次",
+  "freeUntil": "{time}まで空き",
+  "freeToday": "今日は空き",
+  "moreNow": "現在他{count}件",
+  "calendarUnavailable": "{name}は利用不可"
 }

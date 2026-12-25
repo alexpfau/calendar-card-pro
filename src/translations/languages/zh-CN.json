@@ -128,5 +128,10 @@
   "moreLeft": "左侧还有更多内容",
   "moreRight": "右侧还有更多内容",
   "dayContinues": "{day}未完",
-  "listColumns": "分列显示列表"
+  "listColumns": "分列显示列表",
+  "comingNext": "接下来",
+  "freeUntil": "空闲至 {time}",
+  "freeToday": "今天空闲",
+  "moreNow": "现在还有 {count} 项",
+  "calendarUnavailable": "{name} 不可用"
 }

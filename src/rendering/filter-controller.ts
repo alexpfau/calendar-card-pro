@@ -32,6 +32,7 @@ import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
+import * as RowFit from '../utils/row-fit';
 import * as ToolbarFold from '../utils/toolbar-fold';
 import * as ViewChoice from '../utils/view-choice';
 import * as Visibility from '../utils/visibility';
@@ -1073,7 +1074,7 @@ export class FilterController {
     const projection = this._host.config()._profiles;
     const parts = lists.filter((list) => projection?.lists[list.id]?.owner === profile.id);
     const name = Profiles.profileNameOn(profile, this._host.config(), this._host.hass());
-    const from = projection?.firstSource[profile.id] ?? '';
+    const from = Profiles.firstSourceOf(profile, this._host.config()) ?? '';
     const first = entries[0] as Types.EntityConfig | undefined;
     const look: Types.EntityConfig = {
       entity: from,
@@ -1512,7 +1513,10 @@ export class FilterController {
     if (!this._host.isConnected() || !this._wantsLegendChips) return;
     this._host.watchToolbarFonts();
 
-    const cardWidth = this._host.element().getBoundingClientRect().width;
+    // In the card's own pixels: at full size it is first judged while its window still grows, when
+    // the row's padding would leave the chips no room.
+    const widthOf = RowFit.widthsIn(this._host.element());
+    const cardWidth = widthOf(this._host.element());
     if (cardWidth <= 0) return;
     // The To-dos view draws no chips, only the filter's button (backlog item 708): they are judged
     // on the calendar's heading row alone, a frame after the card returns to it (`_showTodos`).
@@ -1540,8 +1544,8 @@ export class FilterController {
       return;
     }
 
-    const needed = chips.getBoundingClientRect().width;
-    const available = this._legendChipsRoom(lane);
+    const needed = widthOf(chips);
+    const available = this._legendChipsRoom(lane, widthOf);
     if (needed <= 0 || available === null) {
       return;
     }
@@ -1557,9 +1561,7 @@ export class FilterController {
     const plan = ToolbarFold.chipStripPlan({
       neededPx: needed,
       fitRoomPx: fitRoom,
-      firstChipsPx: [...chips.children]
-        .slice(0, 3)
-        .map((chip) => chip.getBoundingClientRect().width),
+      firstChipsPx: [...chips.children].slice(0, 3).map(widthOf),
       chipGapPx: computedPx(getComputedStyle(chips).columnGap),
     });
     if (plan.mode === 'scroll' && scrolling) {
@@ -1609,16 +1611,17 @@ export class FilterController {
    * must be. The same answer whichever layout is drawn. Negative while they overflow.
    *
    * @param lane - The chips' box
+   * @param widthOf - Reads a width in the card's own pixels
    * @returns The room, or null without layout
    */
-  private _legendChipsRoom(lane: HTMLElement): number | null {
+  private _legendChipsRoom(lane: HTMLElement, widthOf: (part: Element) => number): number | null {
     const row = lane.parentElement;
     const probes = row?.querySelectorAll<HTMLElement>('.toolbar-month-probe') ?? [];
     // An opened day's name takes its short form before they fold.
     const probe = probes[this._host.dayIsOpen() ? probes.length - 1 : 0];
     if (!row || !probe) return null;
-    const rowWidth = row.getBoundingClientRect().width;
-    const month = probe.getBoundingClientRect().width;
+    const rowWidth = widthOf(row);
+    const month = widthOf(probe);
     if (rowWidth <= 0 || month <= 0) return null;
 
     const rowStyle = getComputedStyle(row);
@@ -1633,8 +1636,8 @@ export class FilterController {
       computedPx(rowStyle.paddingLeft) -
       computedPx(rowStyle.paddingRight) -
       (month + monthMargin) -
-      (navigation?.getBoundingClientRect().width ?? 0) -
-      (modes ? modes.getBoundingClientRect().width + (navigation ? 8 : 0) : 0) -
+      (navigation ? widthOf(navigation) : 0) -
+      (modes ? widthOf(modes) + (navigation ? 8 : 0) : 0) -
       2 * computedPx(rowStyle.columnGap) -
       computedPx(laneStyle.paddingLeft) -
       computedPx(laneStyle.paddingRight) -

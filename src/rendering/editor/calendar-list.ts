@@ -298,8 +298,8 @@ function startHours(settings: Partial<Types.EntityConfig>, language: string): st
  * entries on the list.
  *
  * In order of preference: the event type it keeps, the hours its timed events start in, its
- * allowlist, its blocklist, its days of the week, when its all-day events expire, and whether it
- * is shown under conditions. A word list matched other than anywhere says how ("Only: T, at the
+ * allowlist, its blocklist, its days of the week, and when its all-day events expire. A
+ * `visibility` written on it in YAML does nothing under a profile, so it isn't named. A word list matched other than anywhere says how ("Only: T, at the
  * start"). An entry that sets none of them shows all events.
  *
  * @param entry - The entry as stored
@@ -338,10 +338,6 @@ export function rowParts(entry: Entry, language: string): ReadonlyArray<string> 
   const expires = settings.allday_expires_at;
   if (typeof expires === 'string' && expires.trim() !== '') {
     parts.push(interpolate(lookup(language, 'row.expires')!, { time: expires.trim() }));
-  }
-
-  if (Array.isArray(settings.visibility) && settings.visibility.length > 0) {
-    parts.push(lookup(language, 'row.conditions')!);
   }
 
   if (parts.length === 0) parts.push(lookup(language, 'entity.event_type.option.all.label')!);
@@ -410,7 +406,6 @@ const WHICH_EVENTS: ReadonlyArray<keyof Types.EntityConfig> = [
   'starts_after',
   'starts_before',
   'allday_expires_at',
-  'visibility',
   'compact_events_to_show',
 ];
 

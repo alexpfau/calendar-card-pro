@@ -410,6 +410,10 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.summary-date:not(.names-month) > .month': 'a month read out with its date, never drawn',
   '.summary-snippet .calendar-label:not(.label-emoji)':
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
+  '.now-next .now-next-title': ['.now-next .now-next-title'],
+  '.now-next-word::after': 'the other word of Now & Next, unseen, for its width alone',
+  '.now-next-label > .calendar-label:not(.label-emoji)':
+    'a calendar’s label in words in Now & Next, cut after a short one, no event text',
   '.day-facts': 'an opened day’s forecast, week and second date, no event text',
   '.toolbar-range-text, .month-days-status, .label-name':
     'the dates and the calendar names read out, never drawn',
@@ -570,6 +574,7 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       '.grid-banner-title': ROOM,
       '.month-bar-title': ROOM,
       '.month-line-title': ROOM,
+      '.now-next .now-next-title': ROOM,
       // The row around a grid title, in the title's size rather than its own.
       '.grid-event-disclosure .summary-row': {
         'padding-inline': EVENT_ROOM,
@@ -804,7 +809,7 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         );
       }
     }
-    expect(pairs).toBe(14);
+    expect(pairs).toBe(15);
   });
 });
 

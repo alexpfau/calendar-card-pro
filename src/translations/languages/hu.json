@@ -115,5 +115,10 @@
   "moreLeft": "Továbbiak balra",
   "moreRight": "Továbbiak jobbra",
   "dayContinues": "{day} folytatódik",
-  "listColumns": "Lista oszlopokban"
+  "listColumns": "Lista oszlopokban",
+  "comingNext": "Utána",
+  "freeUntil": "szabad eddig: {time}",
+  "freeToday": "ma szabad",
+  "moreNow": "+{count} most",
+  "calendarUnavailable": "nem elérhető: {name}"
 }

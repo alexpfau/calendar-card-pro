@@ -13,31 +13,39 @@ const GUARDED = ['pointerdown', 'mousedown', 'click'];
 
 /**
  * Keeps what a press still sends off what it brought under the finger: the mouse press and the click a
- * browser derives from a finger, aimed where it lifted, and the second press of a double tap. A later
- * press is a new one, and ends it. A click of no count is assistive technology's, which owes nothing.
+ * browser derives from a finger, aimed where it lifted, and the second press of a double tap, with
+ * every press that follows as soon. A later one is a new press, and ends it. A click of no count is assistive technology's, which owes nothing.
  *
  * @param root - The card's shadow root, which hears both before anything in it
+ * @param within - How soon a press follows as another of the same, in milliseconds
  * @returns Ends it
  */
 export function guardPress(
   root: HTMLElement | DocumentFragment | undefined,
+  within = DOUBLE_TAP,
 ): (() => void) | undefined {
   if (!root) return undefined;
-  const pressed = performance.now();
+  let pressed = performance.now();
   const refuse = (ev: Event): void => {
     if (ev.type === 'click' && (ev as MouseEvent).detail === 0) return;
-    if (ev.type === 'pointerdown' && performance.now() - pressed > DOUBLE_TAP) {
-      end();
-      return;
+    if (ev.type === 'pointerdown') {
+      const now = performance.now();
+      if (now - pressed > within) {
+        end();
+        return;
+      }
+      pressed = now;
+      clearTimeout(timer);
+      timer = setTimeout(end, TIMING.DERIVED_CLICK_WINDOW);
     }
     ev.preventDefault();
     ev.stopImmediatePropagation();
   };
-  const timer = setTimeout(() => end(), TIMING.DERIVED_CLICK_WINDOW);
   const end = (): void => {
     clearTimeout(timer);
     for (const type of GUARDED) root.removeEventListener(type, refuse, true);
   };
+  let timer = setTimeout(end, TIMING.DERIVED_CLICK_WINDOW);
   for (const type of GUARDED) root.addEventListener(type, refuse, true);
   return end;
 }
