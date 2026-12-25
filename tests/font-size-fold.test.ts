@@ -473,6 +473,7 @@ interface CardUnderTest extends HTMLElement {
   events: unknown[];
   isInitialLoad: boolean;
   updateComplete: Promise<boolean>;
+  _report?: () => void;
 }
 
 /** A path as a card draws it: a forecast's stands in a layout's block, beside its entity. */
@@ -572,11 +573,13 @@ describe('a folded font size is reported', () => {
     document.body.innerHTML = '';
   });
 
-  it.each(FONT_SIZES)('is reported once by setConfig for %s, under its path', (path) => {
+  it.each(FONT_SIZES)('is reported once by the card for %s, under its path', (path) => {
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 
     card.setConfig({ entities: ['calendar.personal'], ...onCard('list', path, 'big') });
+    // As once it has drawn.
+    card._report!();
 
     const reports = warn.mock.calls.filter(([message]) => String(message).includes(`${path} `));
     expect(reports).toHaveLength(1);

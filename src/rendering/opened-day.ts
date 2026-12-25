@@ -338,6 +338,16 @@ export class OpenedDayController {
   }
 
   /**
+   * Opens a day for something on it that takes focus itself, a to-do a search picked.
+   *
+   * @param day - The day
+   */
+  openDayFor(day: Date): void {
+    this.openDay(day, true);
+    this._focus = null;
+  }
+
+  /**
    * Opens the day the card this one was opened from had open: before this one is drawn, with no press
    * to it here and no focus of its own, which is the dialog's to place.
    *
@@ -408,7 +418,7 @@ export class OpenedDayController {
       this._behind?.day !== key &&
       !this._host.monthHolds(day);
     if (elsewhere || !Paging.rangeContains(this._pages.pageRange(this._pages.pageRequested), day)) {
-      this._pages.goToPickedDate(key);
+      this._pages.goToDay(day);
     } else this._host.columnsShow(key);
     if (this._host.layoutView() === 'month') {
       this._month.headingSelection = null;
@@ -490,19 +500,21 @@ export class OpenedDayController {
   /**
    * Has the events of a day loaded: nothing where the page behind the day already loaded them,
    * which every day opened from it is on; else the page of the view behind that holds the day, so
-   * going back waits for nothing; else, for a day that view leaves out, a page starting on it.
+   * going back waits for nothing, loaded further for a day that view leaves out.
    *
    * @param day - The day
    */
   private _load(day: Date): void {
-    if (!this._pages.loadCovers(day)) this._pages.goToPickedDate(FormatUtils.getLocalDateKey(day));
-    if (!this._pages.loadCovers(day)) this._pages.goToPage(Dates.startOfDay(day));
+    if (!this._pages.loadCovers(day)) this._pages.goToDay(day);
+    if (!this._pages.loadCovers(day) && !this._pages.loadThrough(day)) {
+      this._pages.goToPage(Dates.startOfDay(day));
+    }
     this.settleDay();
   }
 
   /** Draws the day asked for once the events held are those of its page. Before every render. */
   settleDay(): void {
-    if (this._asked !== null && this._pages.pageRequested === this._pages.pageShown) {
+    if (this._asked !== null && !this._pages.pageLoads) {
       this._drawn = this._asked;
     }
   }
@@ -1007,7 +1019,7 @@ export class OpenedDayController {
   /** Puts focus where the day, or the view it came back to, starts, once that is drawn. */
   private _settleFocus(): void {
     const focus = this._focus;
-    if (!focus || this._pages.pageRequested !== this._pages.pageShown) return;
+    if (!focus || this._pages.pageLoads) return;
     const root = this._host.renderRoot();
     if (!root) return;
     this._focus = null;

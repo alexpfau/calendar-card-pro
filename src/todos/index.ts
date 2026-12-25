@@ -17,6 +17,7 @@ import {
   type TodoRuntime,
 } from './kit';
 import { type RowModel, railCounts } from './model';
+import { itemSession } from './popover';
 import { createSidebarResize } from './resize';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
@@ -345,10 +346,15 @@ export function install(kit: TodoKit): TodoRuntime {
         } else if (
           row.due.dayKey &&
           (!row.done || session.todos().show_completed) &&
-          session.lists().some((each) => each.entity === list.id && each.show_in_calendar)
+          session.lists().some((each) => each.entity === list.id && each.show_in_calendar) &&
+          calendar.holds(host, row)
         ) {
           searchPicks.set(host, { row, surface: 'calendar', until });
           host.openSearchDay(row.due.dayKey);
+        } else {
+          // Nowhere on the card shows it, a to-do without a date on a card whose lists have no
+          // place of their own above all: its details do (backlog item 938).
+          host.openPopover(itemSession(session, list.id, row.key, () => host.requestUpdate()));
         }
       } finally {
         revealing = false;
@@ -358,10 +364,15 @@ export function install(kit: TodoKit): TodoRuntime {
     searchUpdated(host) {
       const pick = searchPicks.get(host);
       if (!pick) return;
+      // A day's page may take its time to load, which is no time spent looking for the row; and the
+      // events it brings may take the row's place, so it is looked for only once they are in.
+      const loads = pick.surface === 'calendar' && !host.settled();
+      if (loads) pick.until = Date.now() + 5000;
       if (host.inert() || Date.now() >= pick.until) {
         cancelSearchReveal(host);
         return;
       }
+      if (loads) return;
       const selector =
         pick.surface === 'view'
           ? '.todo-view-surface .todo-row'
