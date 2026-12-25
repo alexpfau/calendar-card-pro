@@ -73,6 +73,8 @@
   "datePickerNext": "Sljedeće",
   "datePickerCancel": "Odustani",
   "tapDate": "Dodirnite datum da biste vidjeli njegove događaje",
+  "nextDay": "Dalje: {day}",
+  "backToMonth": "Natrag na kalendar",
   "moreAbove": "Još iznad",
   "moreBelow": "Još ispod",
   "moreLeft": "Još lijevo",

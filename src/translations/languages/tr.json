@@ -73,6 +73,8 @@
   "datePickerNext": "Sonraki",
   "datePickerCancel": "İptal",
   "tapDate": "Etkinliklerini görmek için bir tarihe dokunun",
+  "nextDay": "Sonraki: {day}",
+  "backToMonth": "Takvime dön",
   "moreAbove": "Yukarıda devamı var",
   "moreBelow": "Aşağıda devamı var",
   "moreLeft": "Solda devamı var",

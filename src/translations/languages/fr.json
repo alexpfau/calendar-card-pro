@@ -73,6 +73,8 @@
   "datePickerNext": "Suivant",
   "datePickerCancel": "Annuler",
   "tapDate": "Touchez une date pour voir ses événements",
+  "nextDay": "Suivant : {day}",
+  "backToMonth": "Retour au calendrier",
   "moreAbove": "Suite plus haut",
   "moreBelow": "Suite plus bas",
   "moreLeft": "Suite à gauche",

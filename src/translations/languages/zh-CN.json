@@ -86,6 +86,8 @@
   "datePickerNext": "下一个",
   "datePickerCancel": "取消",
   "tapDate": "点按日期即可查看活动",
+  "nextDay": "下一天：{day}",
+  "backToMonth": "返回日历",
   "moreAbove": "上方还有更多内容",
   "moreBelow": "下方还有更多内容",
   "moreLeft": "左侧还有更多内容",

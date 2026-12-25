@@ -86,6 +86,8 @@
   "datePickerNext": "التالي",
   "datePickerCancel": "إلغاء",
   "tapDate": "اضغط على تاريخ لعرض أحداثه",
+  "nextDay": "التالي: {day}",
+  "backToMonth": "العودة إلى التقويم",
   "moreAbove": "المزيد في الأعلى",
   "moreBelow": "المزيد في الأسفل",
   "moreLeft": "المزيد إلى اليسار",

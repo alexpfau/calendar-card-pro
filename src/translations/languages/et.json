@@ -94,6 +94,8 @@
   "datePickerNext": "Järgmine",
   "datePickerCancel": "Loobu",
   "tapDate": "Puuduta kuupäeva, et näha selle sündmusi",
+  "nextDay": "Järgmine: {day}",
+  "backToMonth": "Tagasi kalendrisse",
   "moreAbove": "Üleval on veel",
   "moreBelow": "All on veel",
   "moreLeft": "Vasakul on veel",

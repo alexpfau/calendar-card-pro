@@ -73,6 +73,8 @@
   "datePickerNext": "Sau",
   "datePickerCancel": "Hủy",
   "tapDate": "Chạm vào một ngày để xem sự kiện",
+  "nextDay": "Tiếp theo: {day}",
+  "backToMonth": "Quay lại lịch",
   "moreAbove": "Còn nữa ở trên",
   "moreBelow": "Còn nữa ở dưới",
   "moreLeft": "Còn nữa bên trái",

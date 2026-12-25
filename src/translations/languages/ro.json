@@ -73,6 +73,8 @@
   "datePickerNext": "Înainte",
   "datePickerCancel": "Anulați",
   "tapDate": "Atinge o dată pentru a-i vedea evenimentele",
+  "nextDay": "Urmează: {day}",
+  "backToMonth": "Înapoi la calendar",
   "moreAbove": "Mai multe mai sus",
   "moreBelow": "Mai multe mai jos",
   "moreLeft": "Mai multe la stânga",

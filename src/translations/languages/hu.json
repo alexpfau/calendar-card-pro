@@ -73,6 +73,8 @@
   "datePickerNext": "Következő",
   "datePickerCancel": "Mégse",
   "tapDate": "Koppints egy dátumra az eseményeihez",
+  "nextDay": "Következő: {day}",
+  "backToMonth": "Vissza a naptárhoz",
   "moreAbove": "Továbbiak fent",
   "moreBelow": "Továbbiak lent",
   "moreLeft": "Továbbiak balra",

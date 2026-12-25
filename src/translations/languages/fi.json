@@ -94,6 +94,8 @@
   "datePickerNext": "Seuraava",
   "datePickerCancel": "Peruuta",
   "tapDate": "Näytä päivän tapahtumat napauttamalla päivää",
+  "nextDay": "Seuraava: {day}",
+  "backToMonth": "Takaisin kalenteriin",
   "moreAbove": "Lisää ylempänä",
   "moreBelow": "Lisää alempana",
   "moreLeft": "Lisää vasemmalla",

@@ -73,6 +73,8 @@
   "datePickerNext": "Naprej",
   "datePickerCancel": "Prekliči",
   "tapDate": "Tapnite datum, da vidite njegove dogodke",
+  "nextDay": "Naprej: {day}",
+  "backToMonth": "Nazaj na koledar",
   "moreAbove": "Več zgoraj",
   "moreBelow": "Več spodaj",
   "moreLeft": "Več na levi",

@@ -73,6 +73,8 @@
   "datePickerNext": "次へ",
   "datePickerCancel": "キャンセル",
   "tapDate": "日付をタップすると予定が表示されます",
+  "nextDay": "次へ：{day}",
+  "backToMonth": "カレンダーに戻る",
   "moreAbove": "上に続きがあります",
   "moreBelow": "下に続きがあります",
   "moreLeft": "左に続きがあります",

@@ -73,6 +73,8 @@
   "datePickerNext": "Next",
   "datePickerCancel": "Cancel",
   "tapDate": "Tap a date to see its events",
+  "nextDay": "Next: {day}",
+  "backToMonth": "Back to calendar",
   "moreAbove": "More above",
   "moreBelow": "More below",
   "moreLeft": "More to the left",

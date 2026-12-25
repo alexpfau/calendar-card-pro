@@ -73,6 +73,8 @@
   "datePickerNext": "Далі",
   "datePickerCancel": "Скасувати",
   "tapDate": "Торкніться дати, щоб побачити її події",
+  "nextDay": "Далі: {day}",
+  "backToMonth": "Назад до календаря",
   "moreAbove": "Ще вище",
   "moreBelow": "Ще нижче",
   "moreLeft": "Ще ліворуч",

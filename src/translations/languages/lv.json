@@ -81,6 +81,8 @@
   "datePickerNext": "Nākamais",
   "datePickerCancel": "Atcelt",
   "tapDate": "Pieskarieties datumam, lai redzētu tā notikumus",
+  "nextDay": "Tālāk: {day}",
+  "backToMonth": "Atpakaļ uz kalendāru",
   "moreAbove": "Vairāk augstāk",
   "moreBelow": "Vairāk zemāk",
   "moreLeft": "Vairāk pa kreisi",

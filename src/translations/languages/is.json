@@ -81,6 +81,8 @@
   "datePickerNext": "Næsta",
   "datePickerCancel": "Hætta við",
   "tapDate": "Ýttu á dagsetningu til að sjá viðburði hennar",
+  "nextDay": "Næst: {day}",
+  "backToMonth": "Til baka í dagatalið",
   "moreAbove": "Meira fyrir ofan",
   "moreBelow": "Meira fyrir neðan",
   "moreLeft": "Meira til vinstri",

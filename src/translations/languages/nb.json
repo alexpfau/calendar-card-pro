@@ -73,6 +73,8 @@
   "datePickerNext": "Neste",
   "datePickerCancel": "Avbryt",
   "tapDate": "Trykk på en dato for å se hendelsene",
+  "nextDay": "Neste: {day}",
+  "backToMonth": "Tilbake til kalenderen",
   "moreAbove": "Mer ovenfor",
   "moreBelow": "Mer nedenfor",
   "moreLeft": "Mer til venstre",

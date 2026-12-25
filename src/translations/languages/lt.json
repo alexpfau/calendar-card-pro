@@ -81,6 +81,8 @@
   "datePickerNext": "Kitas",
   "datePickerCancel": "Atšaukti",
   "tapDate": "Bakstelėkite datą, kad pamatytumėte jos įvykius",
+  "nextDay": "Toliau: {day}",
+  "backToMonth": "Atgal į kalendorių",
   "moreAbove": "Daugiau aukščiau",
   "moreBelow": "Daugiau žemiau",
   "moreLeft": "Daugiau kairėje",

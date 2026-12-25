@@ -6529,6 +6529,22 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: 0;
     }
 
+    /* In the list beside a small month the entry has a line of its own under today's name, which
+       stays at the top while it scrolls away. */
+    .month-days .month-day-list:has(> .todo-dl-after) {
+      display: block;
+    }
+
+    .month-days .month-day-list > .todo-dl-after {
+      margin-block: 6px 4px;
+      margin-inline-start: 0;
+    }
+
+    /* In one day's list there it shares the name's line, whose rule it stays clear of. */
+    .month-side > .month-day-list > .todo-dl-after:not([data-under]) {
+      margin-block: -3px 1px;
+    }
+
     /* Its gap to the title its own, so the header keeps the whole line once the entry leaves it.
        As wide as it draws wherever it stands, so placing it never changes what placed it. */
     .month-day-list > .todo-dl-after {
