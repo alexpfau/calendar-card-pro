@@ -86,6 +86,70 @@ describe('a press on a day', () => {
     expect(card.focused()).toMatch(/month-day-list-header/);
   });
 
+  describe('on the day a narrow month has selected already', () => {
+    const narrow = (rest: Record<string, unknown>) => cardWithDays({ view: 'month', ...rest }, 380);
+    const later = () => vi.advanceTimersByTimeAsync(500);
+
+    it('opens the day, but not as a double tap, which selects it', async () => {
+      const card = await narrow({});
+      await card.pressDate(19);
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs()]).toEqual([null, []]);
+      expect(card.root.querySelector('.month-selected')!.getAttribute('aria-label')).toContain(
+        'March 19',
+      );
+      await later();
+      await card.pressDate(19);
+      expect(card.day()).toBe('2026-03-19');
+      await card.click('.day-way-back');
+      // Another day is selected first, however soon.
+      await card.pressDate(20);
+      expect(card.day()).toBeNull();
+    });
+
+    it('opens the day the month came up with, on the first press', async () => {
+      const card = await narrow({});
+      await card.pressDate(16);
+      expect(card.day()).toBe('2026-03-16');
+    });
+
+    it('does nothing where the author turned a day’s tap off', async () => {
+      const card = await narrow({ day_tap_action: { action: 'none' } });
+      await card.pressDate(19);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs(), card.actions()]).toEqual([null, [], []]);
+    });
+
+    it('opens the panel where a day’s tap is the panel', async () => {
+      const card = await narrow({ day_tap_action: { action: 'day-panel' } });
+      await card.pressDate(19);
+      expect(card.dialogs()).toEqual([]);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs().length]).toEqual([null, 1]);
+    });
+
+    it('opens the day where a day’s tap adds, as the date over the list does', async () => {
+      const card = await narrow({ day_tap_action: { action: 'add-event' } });
+      await card.pressDate(19);
+      await later();
+      await card.pressDate(19);
+      expect([card.day(), card.dialogs()]).toEqual(['2026-03-19', []]);
+    });
+
+    it('selects it again from the keyboard, as before', async () => {
+      const card = await narrow({});
+      await card.pressDate(19);
+      await later();
+      card.date(19).focus();
+      for (const key of ['Enter', ' ']) {
+        await card.key(key);
+        expect([card.day(), card.dialogs()]).toEqual([null, []]);
+      }
+    });
+  });
+
   it('leaves the press to the card’s tap where that runs, and wins over it once written', async () => {
     const tap = { tap_action: { action: 'navigate', navigation_path: '/there' } };
     const written = await cardWithDays({ view: 'list', ...tap, ...OPENS });

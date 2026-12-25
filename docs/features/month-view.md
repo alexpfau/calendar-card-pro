@@ -434,7 +434,9 @@ Beside the [to-do sidebar](/features/todos#the-sidebar), the width that counts i
 beside it: a card from 720 to 865 pixels wide draws the narrow form while the sidebar is open, and
 the wide form once it closes.
 
-- **Choosing a day:** a tap selects it. The month opens with its `start_date` selected, or today
+- **Choosing a day:** a tap selects it, and a tap on the day already selected
+  [opens it](/features/actions#opening-a-day), as its name over the list does. A double tap only
+  selects. The month opens with its `start_date` selected, or today
   for Tomorrow, Start of Week or no `start_date`. Paging to another month selects today where the
   heading's month holds it, and otherwise the 1st, and the home and
   [reset](/features/header-toolbar#resetting-the-card) buttons go back to the day the month
@@ -447,8 +449,7 @@ the wide form once it closes.
   event on the selected day. With `day_tap_action: add-event`, so does a press on the "No events" of
   a day without any, and the day's name over its list
   [opens the day](/features/actions#opening-a-day), where any hour adds. A press between or under the
-  list's rows runs nothing, so a tap that just misses a row never opens a new event. A tap on a day
-  only selects it.
+  list's rows runs nothing, so a tap that just misses a row never opens a new event.
 - **At midnight**, a selected today moves on to the new day.
 - **A very busy day:** the capsule draws its first 36 segments, one pixel each, and no more; on a
   card with [to-do lists](/features/todos#on-calendar-days), its to-dos count among them, in the
