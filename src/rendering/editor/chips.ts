@@ -119,24 +119,38 @@ export function isLegendField(id: FieldId): boolean {
   return id === LEGEND_FIELD || id === FULL_SIZE_LEGEND_FIELD;
 }
 
+/**
+ * Whether a chip is Mode Button, the card's own or the full-size card's.
+ *
+ * @param id - A field
+ * @returns `true` for either
+ */
+export function isModeButton(id: FieldId): boolean {
+  return id === 'card:toolbar.mode_button' || id === 'actions:overlay.toolbar.mode_button';
+}
+
 /** Calendar Filter's two forms, in the order its qualifier line offers them. */
 export const LEGEND_FORMS: ReadonlyArray<Types.ToolbarLegendMode> = ['menu', 'chips'];
 
 /**
  * What a press on a chip writes: the other of on and off; for Calendar Filter, off, or on in the
  * form last named this editing session, by the card's YAML or in its qualifier line, else Menu,
- * the default.
+ * the default. Mode Button is on with View Switcher by itself, so a press that leaves it as View
+ * Switcher is goes back to following it, and any other sets it.
  *
  * @param id - The chip's field
  * @param pressed - Whether it is pressed now
  * @param form - Calendar Filter's form last named this session, where one was
+ * @param switcher - Whether the same toolbar's View Switcher is pressed
  * @returns The value to write
  */
 export function pressValue(
   id: FieldId,
   pressed: boolean,
   form?: Types.ToolbarLegendMode,
+  switcher?: boolean,
 ): boolean | string {
+  if (isModeButton(id)) return !pressed === switcher ? 'auto' : !pressed;
   if (!isLegendField(id)) return !pressed;
   return pressed ? LEGEND_OFF : (form ?? 'menu');
 }

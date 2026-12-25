@@ -280,6 +280,7 @@ describe('the full-size toolbar', () => {
     expect(chipsOf(editor)).toEqual([
       'Add Event',
       'View Switcher ✓',
+      'Mode Button ✓',
       'Calendar Filter',
       'Reset',
       'Refresh',
@@ -287,7 +288,7 @@ describe('the full-size toolbar', () => {
       'Date Navigation ✓',
     ]);
     expect(chipFacts(editor)).toEqual([
-      'Full-Size Default: View Switcher (On), Date Navigation (On), Layouts in Switcher',
+      'Full-Size Default: View Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher',
       'From the Card: Add Event (Off), Calendar Filter (Off), Reset (Off), Refresh (Off), Search (Off)',
     ]);
     expect(
@@ -313,7 +314,7 @@ describe('the full-size toolbar', () => {
     expect(card).toEqual(LEAN);
     expect(chipFacts(editor)).toEqual([
       'Set for Full Size: Add Event (On), Calendar Filter (On), Refresh (On), Search (On)',
-      'Full-Size Default: View Switcher (On), Date Navigation (On), Layouts in Switcher',
+      'Full-Size Default: View Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher',
       'From the Card: Reset (Off)',
     ]);
 
@@ -322,6 +323,7 @@ describe('the full-size toolbar', () => {
     expect(chipsOf(editor)).toEqual([
       'Add Event',
       'View Switcher',
+      'Mode Button',
       'Calendar Filter',
       'Reset',
       'Refresh',
@@ -466,7 +468,7 @@ describe('the full-size toolbar', () => {
       ].map((row) => row.getAttribute('aria-label')),
     ).toEqual(['Arrow & Chip Size. Appears once Show Toolbar is on.']);
     await changeField(editor, TOOLBAR, true);
-    expect(chipsOf(editor)).toHaveLength(7);
+    expect(chipsOf(editor)).toHaveLength(8);
   });
 });
 
@@ -705,6 +707,7 @@ describe('the overlay block as stored', () => {
       legend: 'menu',
       add_event: true,
       view_switcher: true,
+      mode_button: 'auto',
       view_switcher_layouts: [...VIEWS],
       reset: false,
       refresh: true,

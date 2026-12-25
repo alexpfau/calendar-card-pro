@@ -1502,6 +1502,11 @@ export interface ToolbarConfig {
    */
   view_switcher_layouts?: EffectiveView[];
   /**
+   * The mode button beside the date, whose menu holds how a layout is drawn, its days or weeks and
+   * Grid's lanes: `auto`, with the view switcher and never without it, or on or off by itself.
+   */
+  mode_button?: boolean | 'auto';
+  /**
    * A button that brings the card back to its configuration on this device: the days it opens
    * with, `view`, every calendar shown and a compact card collapsed. At the end of the action
    * row; hidden while there is nothing to undo, keeping its room.

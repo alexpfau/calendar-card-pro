@@ -151,14 +151,17 @@ const withDays = (card: Types.Config, key: 'column' | 'time_grid', days: number)
   [key]: { ...card[key], days_to_show: days },
 });
 
-/** The modes a card can be brought into: every one offered with a menu, else those it opens in. */
+/**
+ * The modes a card can be brought into: every one offered where it has the mode button, else the one
+ * each of its layouts opens in.
+ */
 export function reachableModes(card: Types.Config, config: Raw): PickableMode[] {
-  const { show, viewSwitcher } = resolveToolbar(card);
+  const { show, viewSwitcher, modeButton } = resolveToolbar(card);
   const { under, offered } = readStarts(config, kindOf(config));
   const layouts = show && viewSwitcher ? offered : [under];
   return layouts.flatMap((layout) => {
     if (layout === 'todos') return [];
-    if (show) return offeredModes(config, layout);
+    if (show && modeButton) return offeredModes(config, layout);
     return openingMode(config, layout) ?? [];
   });
 }

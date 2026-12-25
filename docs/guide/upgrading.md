@@ -104,6 +104,20 @@ A card with a fixed height, a menu, a popover or the to-do sidebar now
 bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
 the list's foot says the same. There is nothing to set, and no layout moves.
 
+### List & Day Cards Share One Entry
+
+The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
+Month. List and Day Cards are two ways to draw the Agenda, and a
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date picks between
+them, along with the number of days or weeks and Grid's lanes. A card that turns the view switcher off
+gets no mode button either. To take it away beside a switcher, or to have it without one:
+
+```yaml
+toolbar:
+  show: true
+  mode_button: false # or true, where view_switcher is false
+```
+
 ### Four Rare Lines Mean Something Else
 
 Beyond the changes above, v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual
