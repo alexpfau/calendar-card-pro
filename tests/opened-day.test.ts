@@ -341,6 +341,38 @@ describe('a finger’s press', () => {
   });
 });
 
+describe('the dashboard', () => {
+  /** A card whose top the page has scrolled to -100 px, opened and left; where it stands each time. */
+  const visit = async (meanwhile: (scroll: (by: number) => void) => void = () => {}) => {
+    const card = await cardWithDays({ view: 'list', ...OPENS });
+    let top = -100;
+    const scroll = (by: number) => {
+      top -= by;
+    };
+    vi.spyOn(window, 'scrollBy').mockImplementation(((to: ScrollToOptions) =>
+      scroll(to.top ?? 0)) as typeof window.scrollBy);
+    const body = card.root.querySelector<HTMLElement>('ha-card')!;
+    Object.defineProperty(body, 'offsetHeight', { value: 400 });
+    vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 900, 400));
+    await card.pressDate(19);
+    const open = top;
+    meanwhile(scroll);
+    await card.key('Escape');
+    return [open, top];
+  };
+
+  it('goes back where it was as the day closes, once opening it moved it', async () => {
+    const [open, closed] = await visit();
+    expect(open).toBeGreaterThanOrEqual(0);
+    expect(closed).toBe(-100);
+  });
+
+  it('stays where the reader moved it since', async () => {
+    const [open, closed] = await visit((scroll) => scroll(30));
+    expect(closed).toBe(open - 30);
+  });
+});
+
 describe('a card in a column of its own that scrolls', () => {
   it('takes the column’s height, and scrolls the column rather than the page', async () => {
     const card = await cardWithDays({ view: 'month', ...OPENS });
@@ -390,6 +422,48 @@ describe('paging an opened day', () => {
     await card.click('.day-way-back');
     expect(card.heading()).toBe('April 2026');
     expect(card.focusedDay()).toBe('Tuesday, March 31, 2026');
+  });
+
+  it('puts the events area back where it was scrolled, and brings another day into it', async () => {
+    const card = await cardWithDays({ view: 'grid', ...OPENS });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const place = Element.prototype.getBoundingClientRect;
+    // A date the scroll has taken partly out of the area, above its top.
+    let top = 60;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === area) return new DOMRect(0, 100, 900, 400);
+      if (this.matches('.day-add-button')) return new DOMRect(0, top, 100, 40);
+      return place.call(this);
+    });
+    const at = () => card.root.querySelector<HTMLElement>('.content-container')!.scrollTop;
+    area.scrollTop = 53;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(53);
+
+    // Nor where a deeper scroll leaves the header over the screen until it is pinned again.
+    top = -130;
+    const brought = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: brought,
+    });
+    area.scrollTop = 190;
+    await card.pressDate(19);
+    await card.click('.day-way-back');
+    expect(at()).toBe(190);
+    expect(brought).not.toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    top = 60;
+    area.scrollTop = 53;
+
+    await card.pressDate(19);
+    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await card.click('.day-way-back');
+    expect(at()).toBe(13);
+    vi.restoreAllMocks();
   });
 
   it('holds back what is drawn while another day loads', async () => {
@@ -558,7 +632,7 @@ describe('what an opened day shows', () => {
   it('keeps its date row, with the way back over it, on a card without a heading', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: { show: false }, ...OPENS });
     await card.pressDate(19);
-    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('List');
+    expect(card.root.querySelector('.day-way-back')!.textContent!.trim()).toBe('Agenda');
     expect(card.root.querySelector('.grid-day-header .day')!.textContent!.trim()).toBe('19');
     expect(card.focused()).toMatch(/day-way-back/);
   });

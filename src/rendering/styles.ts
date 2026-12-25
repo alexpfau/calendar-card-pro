@@ -20,6 +20,7 @@ import { dayButtonStyles, dayPressStyles } from './styles/day-press';
 import { gridDraftStyles, gridStyles } from './styles/grid';
 import { laneReachStyles, laneStyles } from './styles/lanes';
 import { listDateWashStyles, listStyles, listWashStyles } from './styles/list';
+import { modeMenuStyles } from './styles/mode-menu';
 import { monthOverlayStyles, monthStyles } from './styles/month';
 import { openedDayStyles } from './styles/opened-day';
 import { summaryStyles } from './styles/summary';
@@ -826,6 +827,7 @@ const frameStyles = css`
   .event-link,
   .toolbar-button,
   .date-navigation-segment,
+  .mode-control,
   .view-switcher-segment,
   .toolbar-month-button,
   .day-way-back,
@@ -861,6 +863,7 @@ const frameStyles = css`
     .event-link:hover,
     .toolbar-button:hover,
     .date-navigation-segment:hover,
+    .mode-control:hover,
     .view-switcher-segment:hover,
     .toolbar-month-button:hover,
     .day-way-back:hover,
@@ -894,6 +897,7 @@ const frameStyles = css`
   .event-link:active,
   .toolbar-button:active,
   .date-navigation-segment:active,
+  .mode-control:active,
   .view-switcher-segment:active,
   .toolbar-month-button:active,
   .day-way-back:active,
@@ -918,7 +922,7 @@ const frameStyles = css`
   .day-column[data-add-pressed] .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed]::before,
-  .month-day-list[data-add-pressed] > .month-day-list-header.day-add-button::before {
+  .month-day-list[data-add-pressed] .month-day-list-header.day-add-button::before {
     transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
@@ -932,6 +936,7 @@ const frameStyles = css`
       .event-link:hover:not(:focus-visible),
       .toolbar-button:hover:not(:focus-visible),
       .date-navigation-segment:hover:not(:focus-visible),
+      .mode-control:hover:not(:focus-visible),
       .view-switcher-segment:hover:not(:focus-visible),
       .toolbar-month-button:hover:not(:focus-visible),
       .day-way-back:hover:not(:focus-visible),
@@ -962,6 +967,7 @@ const frameStyles = css`
     .event-link:active:not(:focus-visible),
     .toolbar-button:active:not(:focus-visible),
     .date-navigation-segment:active:not(:focus-visible),
+    .mode-control:active:not(:focus-visible),
     .view-switcher-segment:active:not(:focus-visible),
     .toolbar-month-button:active:not(:focus-visible),
     .day-way-back:active:not(:focus-visible),
@@ -1037,8 +1043,9 @@ const frameStyles = css`
   /* ----- Pinned rows -----
 
      The rows that stay at the top of the scrolling events area while what is under them scrolls:
-     a grid's head and all-day band, a column view's day headers and a wide month's weekday names.
-     The card pins them only while the area scrolls and they leave it room (headPin in
+     a grid's head and all-day band, a column view's day headers, a wide month's weekday names and
+     the day names of the list beside a small month, pinned in that list whatever it holds. The card
+     pins the others only while the area scrolls and they leave it room (headPin in
      utils/head-pin.ts), so a card that never scrolls has no sticky box and is drawn as before.
 
      Their ground is the card's own background, the same value ha-card paints, so nothing
@@ -1054,6 +1061,7 @@ const frameStyles = css`
   .grid-allday-row[data-pinned],
   .column-grid[data-pinned] > .day-column .column-day-header::before,
   .column-grid.with-lanes[data-pinned] > .lane-band,
+  .month-day-list-heading,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
     background-color: var(--calendar-card-background-color, var(--card-background-color));
   }
@@ -1063,6 +1071,7 @@ const frameStyles = css`
     .grid-allday-row[data-pinned],
     .column-grid[data-pinned] > .day-column .column-day-header::before,
     .column-grid.with-lanes[data-pinned] > .lane-band,
+    .month-day-list-heading,
     .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
       background-color: transparent;
       animation: calendar-card-pinned-ground linear both;
@@ -1409,6 +1418,7 @@ const frameStyles = css`
   /* Read out rather than shown: the dates on screen, which the month names the page for, and whose
      an event is where its row draws no face or label that says so, for assistive technology. */
   .toolbar-range-text,
+  .month-days-status,
   .label-name {
     position: absolute;
     width: 1px;
@@ -1434,7 +1444,8 @@ const frameStyles = css`
     height: 24px;
   }
 
-  .date-navigation-segment {
+  .date-navigation-segment,
+  .mode-control {
     width: 24px;
     height: 24px;
     padding: 0;
@@ -1445,7 +1456,8 @@ const frameStyles = css`
   /* The arrows fill as much of the smaller button as they would of a larger one: a chevron is
      drawn half as tall as its icon box, so 21px makes it 44% of the button's height. The house
      fills more of its box, and at 15px stands as tall as they do. */
-  .date-navigation-segment .toolbar-button-icon {
+  .date-navigation-segment .toolbar-button-icon,
+  .mode-control .toolbar-button-icon {
     width: 15px;
     height: 15px;
   }
@@ -1521,7 +1533,8 @@ const frameStyles = css`
 
   .toolbar-button,
   .view-switcher-segment,
-  .date-navigation-segment {
+  .date-navigation-segment,
+  .mode-control {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -1716,6 +1729,7 @@ const frameStyles = css`
   .toolbar-button::before,
   .view-switcher-segment::before,
   .date-navigation-segment::before,
+  .mode-control::before,
   .legend-chip::before {
     content: '';
     position: absolute;
@@ -1736,7 +1750,8 @@ const frameStyles = css`
   }
 
   .legend-chip::before,
-  .date-navigation-segment::before {
+  .date-navigation-segment::before,
+  .mode-control::before {
     inset-block: -10px;
     inset-inline: -2px;
   }
@@ -1777,13 +1792,15 @@ const frameStyles = css`
     height: 32px;
   }
 
-  .large-controls .date-navigation-segment {
+  .large-controls .date-navigation-segment,
+  .large-controls .mode-control {
     width: 32px;
     height: 32px;
     border-radius: 16px;
   }
 
   .large-controls .date-navigation-segment .toolbar-button-icon,
+  .large-controls .mode-control .toolbar-button-icon,
   .large-controls .date-navigation-segment .date-navigation-direction {
     width: 20px;
     height: 20px;
@@ -1807,6 +1824,7 @@ const frameStyles = css`
 
   .large-controls .legend-chip::before,
   .large-controls .date-navigation-segment::before,
+  .large-controls .mode-control::before,
   .large-controls .date-navigation-segment:first-child::before,
   .large-controls .date-navigation-segment:last-child::before {
     inset-block: -6px;
@@ -2643,7 +2661,8 @@ const frameStyles = css`
      jumped from nothing to the gray and the accent at once, about three times an event's step. */
   @media (hover: hover) {
     .toolbar-button:hover,
-    .date-navigation-segment:hover {
+    .date-navigation-segment:hover,
+    .mode-control:hover {
       background: var(--calendar-card-toolbar-fill-hover);
     }
 
@@ -2662,7 +2681,8 @@ const frameStyles = css`
   }
 
   .toolbar-button:active,
-  .date-navigation-segment:active {
+  .date-navigation-segment:active,
+  .mode-control:active {
     background: var(--calendar-card-toolbar-fill-pressed);
   }
 
@@ -2771,6 +2791,7 @@ const frameStyles = css`
   .toolbar-button:focus,
   .view-switcher-segment:focus,
   .date-navigation-segment:focus,
+  .mode-control:focus,
   .toolbar-month-button:focus,
   .day-way-back:focus,
   .legend-chip:focus,
@@ -2786,6 +2807,7 @@ const frameStyles = css`
   .toolbar-button:focus-visible,
   .view-switcher-segment:focus-visible,
   .date-navigation-segment:focus-visible,
+  .mode-control:focus-visible,
   .toolbar-month-button:focus-visible,
   .day-way-back:focus-visible,
   .legend-chip:focus-visible {
@@ -6845,6 +6867,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   hostStyles,
   monthOverlayStyles,
   frameStyles,
+  modeMenuStyles,
   listStyles,
   contentStyles,
   laneReachStyles,

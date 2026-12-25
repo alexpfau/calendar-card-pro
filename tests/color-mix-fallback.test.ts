@@ -146,7 +146,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // the focus ring's color, on the card and on the Day Panel's rows (backlog item 732). Since the
   // washes became the card's own tokens (backlog item 732 too), each wash a rule paints reads one
   // of two properties, set on the card, on the Day Panel's rows and on an event, and those carry
-  // the fallback in place of each rule's own.
+  // the fallback in place of each rule's own. And the mode menu's Auto while it applies, whose fills
+  // are the primary color's (backlog item 763).
   it('gives each a fallback', () => {
     expect(covered).toEqual([
       '.allday-badge { --badge-ink }',
@@ -203,6 +204,9 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.legend-menu-row { --calendar-card-wash-hover }',
       '.legend-menu-row { --calendar-card-wash-pressed }',
       '.loading-indicator .spinner { border }',
+      ".mode-auto[aria-checked='true'] { --calendar-card-toolbar-fill }",
+      ".mode-auto[aria-checked='true'] { --calendar-card-toolbar-fill-hover }",
+      ".mode-auto[aria-checked='true'] { --calendar-card-toolbar-fill-pressed }",
       '.month-bar-start-label.own-color { --calendar-card-title-ink }',
       '.month-container { --calendar-card-month-header-rule }',
       '.month-container { --calendar-card-month-rule }',

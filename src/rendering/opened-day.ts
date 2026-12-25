@@ -106,7 +106,7 @@ export interface OpenedDayHost {
   isBeingEdited(): boolean;
   isConnected(): boolean;
   isInitialLoad(): boolean;
-  /** Whether the author wants a day in lanes, or undefined where nothing written for Grid says. */
+  /** Whether this viewer or the author wants a day in lanes; undefined where neither says for Grid. */
   laneChoice(): boolean | undefined;
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
@@ -208,6 +208,9 @@ export class OpenedDayController {
 
   /** Whether the day was brought onto the screen, once per opening. */
   private _onScreen = false;
+
+  /** Where on the screen that left the card, where the dashboard moved for it. */
+  private _broughtTo: number | null = null;
 
   /** Where focus still has to go. */
   private _focus: PendingFocus | null = null;
@@ -316,6 +319,7 @@ export class OpenedDayController {
       at: card?.getBoundingClientRect().top ?? 0,
     };
     this._onScreen = false;
+    this._broughtTo = null;
     this._asked = this._drawn = key;
     this._at = location.pathname;
     this._placed = this._returned = null;
@@ -611,13 +615,28 @@ export class OpenedDayController {
    * @returns True for lanes
    */
   private _drawsLanes(config: Types.Config): boolean {
-    const named =
+    return this._namesLanes(config) && this._lanesFit;
+  }
+
+  /** Whether the opened day draws lanes, or undefined where fewer than two would. */
+  get dayLanes(): boolean | undefined {
+    if (!this.dayIsOpen || !this._lanesFit) return undefined;
+    return this._namesLanes(this._host.config());
+  }
+
+  /** Whether the day is asked for in lanes. */
+  private _namesLanes(config: Types.Config): boolean {
+    return (
       this._host.laneChoice() ??
       (config._profiles?.profiles.some((profile) => typeof profile.lane === 'string') ||
         ViewConfig.VIEWS.some((view) =>
           Lanes.lanesOn(ViewConfig.resolveEffectiveConfig(config, view), view),
-        ));
-    if (!named) return false;
+        ))
+    );
+  }
+
+  /** Whether there are two lanes or more, and room in the day for every one. */
+  private get _lanesFit(): boolean {
     const own = { lanes: true, days_to_show: 1, min_lane_width: LEAST_LANE };
     const fit = this._host.fitConfig();
     const day = {
@@ -659,18 +678,23 @@ export class OpenedDayController {
    * besides its date, its forecast, its week and its date in a second calendar.
    *
    * @param short - Whether it takes the language's short form
+   * @param step - How it shares the row with the mode button, where one is drawn
    * @returns The heading
    */
-  dayHeading(short: boolean): Toolbar.MonthHeading | undefined {
+  dayHeading(short: boolean, step?: { readonly wraps: boolean }): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
     const now = new Date();
     const language = this._host.effectiveLanguage();
+    const shortest = Paging.dayHeadings(language, 'short', now);
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
       reserve: [],
-      full: Paging.dayHeadings(language, now),
+      full: Paging.dayHeadings(language, 'long', now),
       short,
+      // A day has no shorter form than the short one.
+      shorter: [shortest, shortest],
+      ...(step && { wraps: step.wraps }),
       range: MonthRender.monthDayTitle(day, language),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),
@@ -679,19 +703,19 @@ export class OpenedDayController {
 
   /**
    * The range the heading says to a screen reader: on the way back from a day the view's name and
-   * its range, so the return is said once; its range alone from the next page on.
+   * its range, so the return is said once; from the next page on what the view says itself.
    *
    * @param range - The view's range
-   * @returns What to say
+   * @returns What to say, or undefined where the view was not just come back to
    */
-  dayReturned(range: string): string {
+  dayReturned(range: string): string | undefined {
     const back = this._returned;
-    if (!back) return range;
+    if (!back) return undefined;
     if (back.page === this._pages.pageRequested && back.view === this._host.layoutName()) {
       return `${back.view}, ${range}`;
     }
     this._returned = null;
-    return range;
+    return undefined;
   }
 
   /**
@@ -870,7 +894,10 @@ export class OpenedDayController {
     // Home Assistant's header covers the page's top, never a column's own.
     const head = column ? SCREEN_FOOT : computedPx(getComputedStyle(card).scrollMarginTop);
     const top = card.getBoundingClientRect().top - above;
-    if (top < head - SCREEN_FOOT) scrollPage(card, top - head);
+    if (top < head - SCREEN_FOOT) {
+      scrollPage(card, top - head);
+      this._broughtTo = card.getBoundingClientRect().top;
+    }
     const height = column ? column.clientHeight : window.innerHeight;
     const room = Math.floor(height - head - SCREEN_FOOT);
     const taller = !this._host.holdsSectionsSlot() && (this._held ?? card.offsetHeight) > room;
@@ -983,19 +1010,37 @@ export class OpenedDayController {
     const area = this._area;
     const behind = this._behind;
     this._behind = null;
-    if (area && behind && behind.page === this._pages.pageRequested) {
+    const returned = behind?.page === this._pages.pageRequested;
+    if (area && behind && returned) {
+      // As in `_placeHours`: what is pinned only once measured would take the place along with it.
+      area.style.setProperty('overflow-anchor', 'none');
       area.scrollTop = behind.top;
       area.scrollLeft = behind.left;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => area.style.removeProperty('overflow-anchor')),
+      );
     }
+    // The list beside a month's weeks goes to its place first, which the date is looked for in.
+    this._month.syncMonthDays();
     const target = this._dateOn(Paging.pageStart(focus.day));
-    if (area && target) {
+    // The day it was opened on stands where it stood; one turned to since may be out of sight. A
+    // header that stays at the area's top reads as out of sight until it is measured again, so its
+    // place is never asked of it.
+    const stands = returned && behind?.day === focus.day;
+    if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);
     }
     const card = this._card;
+    // What the opening moved the dashboard by goes back, unless the reader moved it since.
+    if (card && behind && this._broughtTo !== null) {
+      const top = card.getBoundingClientRect().top;
+      if (Math.abs(top - this._broughtTo) < 1) scrollPage(card, top - behind.at);
+    }
     if (card && target && !onScreen(target)) {
       if (behind?.day === focus.day) scrollPage(card, card.getBoundingClientRect().top - behind.at);
-      if (!onScreen(target)) target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+      if (!stands && !onScreen(target))
+        target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
     focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
   }

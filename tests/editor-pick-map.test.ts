@@ -311,12 +311,26 @@ describe('Pick From Preview part map', () => {
     // lands its pieces on what holds it, and a new piece inside a part arrives unannounced, and
     // either changes this table.
     expect([...absorbed].sort()).toEqual([
+      // The mode button beside the date, and what its menu holds.
+      '.card-toolbar ⊃ button.mode-control.mode-auto',
+      '.card-toolbar ⊃ div.mode-rule',
+      '.card-toolbar ⊃ span',
+      '.card-toolbar ⊃ span.custom-menu-label',
+      '.card-toolbar ⊃ span.layout-menu-page',
+      '.card-toolbar ⊃ span.layout-menu-surface',
+      '.card-toolbar ⊃ span.mode-count-name',
+      '.card-toolbar ⊃ span.mode-count-value',
+      '.card-toolbar ⊃ span.mode-line',
+      '.card-toolbar ⊃ span.mode-switch-track',
       '.card-toolbar ⊃ span.toolbar-month-cap',
       '.card-toolbar ⊃ span.toolbar-month-name',
       '.card-toolbar ⊃ span.toolbar-range-text',
+      '.card-toolbar ⊃ svg.layout-menu-check',
+      '.card-toolbar ⊃ svg.mode-button-caret',
       '.card-toolbar ⊃ svg.toolbar-button-icon',
       '.card-toolbar ⊃ svg.toolbar-button-icon.date-navigation-direction',
       '.card-toolbar ⊃ svg.toolbar-month-icon',
+      '.card-toolbar ⊃ svg.view-switcher-icon',
       '.column-day-header ⊃ div.day',
       '.column-day-header ⊃ div.month',
       '.column-day-header ⊃ div.weekday',
@@ -390,9 +404,9 @@ describe('Pick From Preview part map', () => {
       '.time-countdown ⊃ span.time-countdown-words',
       '.time-left ⊃ span.time-countdown-words',
       '.today-indicator-container ⊃ ha-icon.today-indicator.dot',
+      '.view-switcher ⊃ span.toolbar-button-label',
       '.view-switcher ⊃ span.view-switcher-probe',
       '.view-switcher ⊃ span.view-switcher-probe.view-switcher-page',
-      '.view-switcher ⊃ svg.view-switcher-icon',
       // The collapsed switcher: its button's pictogram and caret, and its menu's rows and frame.
       '.view-switcher-collapsed ⊃ span.layout-menu-label',
       '.view-switcher-collapsed ⊃ span.layout-menu-page',

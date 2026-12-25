@@ -117,6 +117,7 @@ export function viewBlock(
     delete block.weeks;
     if (place.mode === 'weeks') block.start = 'week';
     if (place.mode === 'day_list') block.mode = 'day_list';
+    if (place.mode === 'day_list') take('scroll');
     // Read only while the month starts at a week, as it always was.
     const count = nearest(config, { layout: 'month', mode: 'weeks' }, 'count');
     if (count || place.mode === 'weeks') block.weeks = count?.value ?? WEEKS_SHOWN;

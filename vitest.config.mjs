@@ -50,6 +50,10 @@ export default defineConfig({
     // A slow CI runner takes past Vitest's 5 s for tests that take a second or two here.
     testTimeout: process.env.CI ? 15_000 : 5_000,
 
+    // Hooks have a limit of their own, 10 s, and the `beforeAll` of `font-size-nesting.test.ts`
+    // draws its whole corpus, which a slow CI runner takes past that.
+    hookTimeout: process.env.CI ? 30_000 : 10_000,
+
     // CI splits `npm test` across its test jobs, `1/4` to `4/4`, and has each write what it ran,
     // so that the job CI requires can check that the jobs ran every file between them
     // (`scripts/check-shards.mjs`). Both unset, as anywhere else, run and report as before. Set

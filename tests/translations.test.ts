@@ -627,11 +627,12 @@ describe('Serbian is one translation in two scripts', () => {
 
   it('writes sr.json in Cyrillic alone', () => {
     // Guards the comparison below, which would pass trivially on two Latin files.
-    // Placeholders such as `{day}` mark where a number goes, so their names are no words.
+    // Placeholders such as `{day}` mark where a number goes, so their names are no words, and
+    // neither are the plural categories a counted string is written in.
     const text = Object.values(values('sr'))
       .flat()
       .join(' ')
-      .replace(/\{\w+\}/g, '');
+      .replace(/\{\w+\}|\b(?:zero|one|two|few|many|other)=/g, '');
     expect(text).toMatch(/\p{Script=Cyrillic}/u);
     expect(text).not.toMatch(/\p{Script=Latin}/u);
   });

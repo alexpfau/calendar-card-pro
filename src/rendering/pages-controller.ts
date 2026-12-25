@@ -38,6 +38,8 @@ export interface PagesHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   cardDayKey(now: Date): string;
+  /** Resolves once the card has drawn what it was asked to. */
+  cardDrawn(): Promise<unknown>;
   effectiveConfig(): Types.Config;
   /** The configuration last worked out for the view on screen, with the days it asks for. */
   effectiveConfigCache(): { readonly configuredDays: number } | undefined;
@@ -471,6 +473,30 @@ export class PagesController {
     };
   }
 
+  /** The dates a page covers, in the card's language, as the heading's tooltip has them. */
+  rangeShown(now: Date = new Date()): string {
+    return Paging.rangeLabel(
+      this.pageRange(this.pageRequested, now),
+      this._host.effectiveLanguage(),
+      now,
+    );
+  }
+
+  /**
+   * The day this page opens as one day: the date in view, or at home the one day home would show,
+   * today where its days hold it.
+   *
+   * @param now - The current moment
+   * @returns The day, at its first moment
+   */
+  dayForOneDay(now: Date = new Date()): Date {
+    const day = this.dateInView(now);
+    if (day !== null) return day;
+    return this.turnsByWeek
+      ? Paging.homeWeekPage(this.weekWindow(now), 1, now).start
+      : Paging.homeRange(this.homeWindowStart(now), this.viewDays, 1, now).start;
+  }
+
   /**
    * The date navigation, when the configuration asks for it.
    *
@@ -714,12 +740,47 @@ export class PagesController {
    * is due or missing. Home after a calendar changed while the card was away is fetched.
    */
   loadPage(): void {
+    this.dropLoadSoon();
     if (this.pageRequested === null && this._host.homeStale()) {
       this._host.setHomeStale(false);
       this._host.updateEvents('network');
       return;
     }
     this._host.updateEvents('page');
+  }
+
+  private _loadSoon?: ReturnType<typeof setTimeout>;
+
+  /** Counts up as a load is asked for or dropped, so one still waiting for its draw can tell. */
+  private _loadsAsked = 0;
+
+  /**
+   * Loads the page once no press has asked for another number of days for a moment. As a whole and
+   * past the cache: what was loaded for this number earlier may hold an event deleted since.
+   *
+   * The moment begins once the press is drawn. Where a draw takes longer than the wait, on a slow
+   * tablet, the wait ran out behind it and Safari loaded before it took the next press.
+   */
+  loadPageSoon(): void {
+    this.dropLoadSoon();
+    const asked = this._loadsAsked;
+    void Promise.resolve()
+      .then(() => this._host.cardDrawn())
+      .catch(() => undefined)
+      .then(() => {
+        if (asked !== this._loadsAsked) return;
+        this._loadSoon = setTimeout(() => {
+          if (this.pageRequested === null) this._host.setHomeStale(false);
+          this._host.updateEvents('network');
+        }, Constants.TIMING.COUNT_LOAD_DELAY);
+      });
+  }
+
+  /** Forgets that load: another reads the same configuration, or the card left the page. */
+  dropLoadSoon(): void {
+    this._loadsAsked += 1;
+    clearTimeout(this._loadSoon);
+    this._loadSoon = undefined;
   }
 
   /**

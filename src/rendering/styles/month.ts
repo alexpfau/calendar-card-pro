@@ -1161,7 +1161,8 @@ export const monthStyles: CSSResult = css`
     opacity: 0.6;
   }
 
-  .month-narrow .month-day.other-month.today > .month-date {
+  .month-narrow .month-day.other-month.today > .month-date,
+  .month-narrow.month-tall .month-day.other-month.month-selected > .month-date {
     opacity: 1;
   }
 
@@ -1182,6 +1183,25 @@ export const monthStyles: CSSResult = css`
     flex: 0 1 auto;
     width: 6px;
     min-width: 0;
+  }
+
+  /* Forced colors take every fill away, and the small weeks are little else: a capsule keeps its
+     calendars' colors, the day selected takes the system's own pair and today a frame. */
+  @media (forced-colors: active) {
+    .month-narrow-marks {
+      forced-color-adjust: none;
+    }
+
+    .month-narrow .month-date > .day.today-tile {
+      outline: 1px solid CanvasText;
+    }
+
+    .month-narrow .month-day.month-selected .month-date > .day {
+      forced-color-adjust: none;
+      background: Highlight !important;
+      color: HighlightText !important;
+      outline: none;
+    }
   }
 
   /* The week number, centered in its gutter beside its week, the current week's at full
@@ -1442,13 +1462,192 @@ export const monthStyles: CSSResult = css`
     visibility: hidden;
   }
 
+  /* ----- The Day List beside the weeks -----
+
+     From the wide line on, where the card has the height (MonthController.listsBeside): the weeks
+     at the start, as tall as the card leaves them, and the list at the end, past a gap and a rule.
+     The weeks take 46% of the calendar between 324px and 500px; where that leaves the list under
+     270px they give way, down to 280px. Neither sizes the other, and the list scrolls. */
+  .month-beside {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: min(500px, max(46%, clamp(280px, 100% - 286px, 324px))) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: 16px;
+    min-height: 0;
+  }
+
+  .month-container.month-tall {
+    grid-template-rows: auto minmax(0, 1fr);
+    border-block-end: none;
+  }
+
+  .month-tall > .month-weekdays {
+    border-block-end: 1px solid var(--calendar-card-month-header-rule);
+  }
+
+  /* All of them, always: the list is what scrolls, and a height too low for them takes another form
+     (MonthController._besideFitsIn, which measures what they lack here). */
+  .month-tall > .month-weeks {
+    display: grid;
+    grid-auto-rows: minmax(min-content, 1fr);
+    container-type: size;
+    overflow: hidden;
+    overscroll-behavior: auto;
+    scroll-snap-type: none;
+  }
+
+  /* In as low a card as holds them, a week is its number and its marks, close; where there is more, they stand as far from the rule as under the list's weeks. */
+  .month-tall .month-day {
+    padding-block: 3px;
+  }
+
+  @container (min-height: 294px) {
+    .month-tall .month-day {
+      padding-block: 6px 3px;
+    }
+  }
+
+  .month-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-inline-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+    padding-inline-start: 12px;
+  }
+
+  .month-side > .month-day-list {
+    flex: 1 1 0;
+    padding-block-start: 0;
+  }
+
+  /* The name's rule in line with the one under the weekday names. */
+  .month-side .month-day-list-header {
+    padding-block: 0 4px;
+  }
+
+  .month-days {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden auto;
+    overflow-anchor: none;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .month-days:focus {
+    outline: none;
+  }
+
+  .month-days:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  /* The last day is as tall as the list, so it too can be read at the top. */
+  .month-days-day:last-child {
+    box-sizing: border-box;
+    min-height: var(--calendar-card-month-days-room, 100%);
+  }
+
+  .month-days .month-day-list {
+    display: block;
+    min-height: 0;
+    padding-block: 0 16px;
+  }
+
+  .month-days .month-day-list::before {
+    content: none;
+  }
+
+  /* A day's name stays at the top while its rows scroll under it, on the card's own ground, and
+     leaves with its day. */
+  .month-day-list-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-block-end: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+  }
+
+  .month-day-list-heading > .month-day-list-header {
+    border-radius: 0;
+  }
+
+  .month-days .month-day-list-empty {
+    padding-block: 8px 0;
+  }
+
+  /* A day the filter emptied says so on its one line, with the way back at its end. */
+  .month-days .calendars-hidden {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 6px 0 0;
+    font-size: var(--calendar-card-font-size-event);
+    text-align: start;
+  }
+
+  /* The way back to the weeks from anywhere in the list, after each day's rows: seen only while the
+     keyboard is on it. */
+  .month-days-back {
+    display: block;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    font: inherit;
+    font-size: var(--calendar-card-font-size-time);
+    color: var(--secondary-text-color);
+    cursor: pointer;
+  }
+
+  .month-days-back:focus-visible {
+    margin-block-end: 8px;
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .month-days-back:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .month-days-next {
+    width: calc(100% - 4px);
+    margin-inline: 2px;
+    padding-block: 10px;
+    padding-inline: 8px;
+    font-size: var(--calendar-card-font-size-event);
+    color: var(--primary-text-color);
+  }
+
+  .month-days-next > span {
+    margin-inline-start: 0.4em;
+  }
+
+  /* The day read as the list scrolls is marked on its cell before the card draws itself again
+     (MonthController._readDay), over a color the card names for the date. */
+  .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile) {
+    color: ${selectedDayInk} !important;
+  }
+
+  .month-narrow .month-day.month-selected .month-date > .day > * {
+    color: inherit !important;
+  }
+
   @media (hover: hover) {
     .month-day-list-header.day-add-button:hover {
       --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
     }
   }
 
-  .month-day-list[data-add-pressed] > .month-day-list-header {
+  .month-day-list[data-add-pressed] .month-day-list-header {
     --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
   }
 
@@ -1467,7 +1666,7 @@ export const monthStyles: CSSResult = css`
       background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
 
-    .month-day-list[data-add-pressed] > .month-day-list-header {
+    .month-day-list[data-add-pressed] .month-day-list-header {
       --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
     }
   }

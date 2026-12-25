@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 202576 a97fa77732b50304
+      #adopted 211353 2d1ff6e5c5324f44
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -144,6 +144,15 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
               #comment ""
               #comment ""
+              <button type="button" class="toolbar-button add-event-button" aria-label="Add event" title="Add event">
+                #text "\n    "
+                <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  #text "\n      "
+                  <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
+                  #text "\n    "
+                #text "\n  "
+              #comment ""
+              #comment ""
               <button type="button" class="toolbar-button custom-menu-button" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu">
                 #text "\n      "
                 <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -157,20 +166,6 @@ todos: policy and lock: dom 1, activity 1
                 <div class="custom-menu-list" role="menu" aria-label="Menu">
                   #text "\n        "
                   #comment "?lit$#$"
-                  #comment ""
-                  <button type="button" class="custom-menu-row" role="menuitem">
-                    #text "\n                "
-                    #comment "?lit$#$"
-                    <svg class="toolbar-button-icon custom-menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      #text "\n        "
-                      <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
-                      #text "\n      "
-                    #text "\n                "
-                    <span class="custom-menu-label">
-                      #comment "?lit$#$"
-                      #text "Add event"
-                    #text "\n              "
-                  #comment ""
                   #comment ""
                   <button type="button" class="custom-menu-row" role="menuitem">
                     #text "\n                "
@@ -228,7 +223,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n    "
               #comment "?lit$#$"
               #comment ""
-              <button type="button" class="view-switcher-segment selected icon-only" data-view="list" aria-pressed="true" aria-label="List" title="List">
+              <button type="button" class="view-switcher-segment selected icon-only" data-view="agenda" aria-pressed="true" aria-label="Agenda" title="Agenda">
                 #text "\n        "
                 #comment "?lit$#$"
                 <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
@@ -262,39 +257,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n      "
               #comment ""
               #comment ""
-              <button type="button" class="view-switcher-segment icon-only" data-view="column" aria-pressed="false" aria-label="Columns" title="Columns">
-                #text "\n        "
-                #comment "?lit$#$"
-                <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
-                  #text "\n    "
-                  <g fill="currentColor">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #comment ""
-                    <rect x="2" y="3" width="13" height="5" rx="2">
-                    #comment ""
-                    #comment ""
-                    <rect x="17.5" y="3" width="13" height="5" rx="2">
-                    #comment ""
-                    #comment ""
-                    <rect x="33" y="3" width="13" height="5" rx="2">
-                    #comment ""
-                    #comment ""
-                    <rect x="2" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                    #comment ""
-                    #comment ""
-                    <rect x="17.5" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                    #comment ""
-                    #comment ""
-                    <rect x="33" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
-                    #comment ""
-                    #text "\n    "
-                  #text "\n  "
-                #comment "?lit$#$"
-                #text "\n      "
-              #comment ""
-              #comment ""
-              <button type="button" class="view-switcher-segment icon-only" data-view="grid" aria-pressed="false" aria-label="Grid" title="Grid">
+              <button type="button" class="view-switcher-segment icon-only" data-view="time_grid" aria-pressed="false" aria-label="Grid" title="Grid">
                 #text "\n        "
                 #comment "?lit$#$"
                 <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
@@ -792,6 +755,267 @@ todos: policy and lock: dom 1, activity 1
                       #text " 2000"
                       #comment ""
                     #comment ""
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="toolbar-month-probe">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jan"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Feb"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Mar"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Apr"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "May"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jun"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jul"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Aug"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Sep"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Oct"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Nov"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Dec"
+                      #comment ""
+                      #comment ""
+                      #text " 2000"
+                      #comment ""
+                    #comment ""
+                  #comment ""
+                  #comment ""
+                  <span class="toolbar-month-probe">
+                    #comment "?lit$#$"
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jan"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Feb"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Mar"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Apr"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "May"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jun"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Jul"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Aug"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Sep"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Oct"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Nov"
+                      #comment ""
+                    #comment ""
+                    #comment ""
+                    <span>
+                      #comment "?lit$#$"
+                      #comment ""
+                      <span class="toolbar-month-name">
+                        #comment "?lit$#$"
+                        #text "Dec"
+                      #comment ""
+                    #comment ""
+                  #comment ""
                 #comment "?lit$#$"
                 <span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite">
                   #comment "?lit$#$"
@@ -803,6 +1027,187 @@ todos: policy and lock: dom 1, activity 1
             #text "\n        "
             <div class="toolbar-heading-end">
               #text "\n          "
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              <div class="mode-menu-slot">
+                #text "\n    "
+                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span>
+                    #comment "?lit$#$"
+                    #text "List"
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                    #text "\n    "
+                    <path d="M7,10L12,15L17,10H7Z">
+                    #text "\n  "
+                  #comment "?"
+                  #text "\n    "
+                #text "\n    "
+                <dialog class="layout-menu mode-menu" tabindex="-1" aria-label="Mode: List">
+                  #text "\n      "
+                  <div class="layout-menu-list" role="menu" aria-label="Mode: List">
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row selected" data-mode="list" aria-checked="true" autofocus="">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="44" height="4.5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.25" width="29" height="4.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="17.5" width="38" height="4.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="24.75" width="22" height="4.5" rx="2" opacity=".4">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "List"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "Events in order"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="layout-menu-check">
+                        #text "\n    "
+                        <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                        #text "\n  "
+                      #text "\n            "
+                    #comment ""
+                    #comment ""
+                    <button type="button" role="menuitemradio" class="layout-menu-row" data-mode="day_cards" aria-checked="false">
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                        #text "\n    "
+                        <g fill="currentColor">
+                          #text "\n      "
+                          #comment "?lit$#$"
+                          #comment ""
+                          <rect x="2" y="3" width="13" height="5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="17.5" y="3" width="13" height="5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="33" y="3" width="13" height="5" rx="2">
+                          #comment ""
+                          #comment ""
+                          <rect x="2" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="17.5" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
+                          #comment ""
+                          #comment ""
+                          <rect x="33" y="10.5" width="13" height="18.5" rx="2" opacity=".4">
+                          #comment ""
+                          #text "\n    "
+                        #text "\n  "
+                      #text "\n              "
+                      <span class="layout-menu-label">
+                        #comment "?lit$#$"
+                        #text "Day Cards"
+                        <span class="mode-line">
+                          #comment "?lit$#$"
+                          #text "A column per day"
+                      #text "\n              "
+                      #comment "?lit$#$"
+                      #text "\n            "
+                    #comment ""
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "\n      "
+                  <span class="toolbar-range-text" role="status">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  <span class="layout-menu-surface" aria-hidden="true">
+                  #text "\n      "
+                  <span class="layout-menu-page" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                <span class="mode-measure" aria-hidden="true">
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="mode-control mode-button" data-form="full">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List"
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                      #text "\n    "
+                      <path d="M7,10L12,15L17,10H7Z">
+                      #text "\n  "
+                    #comment "?"
+                  #comment ""
+                  #comment ""
+                  <span class="mode-control mode-button" data-form="brief">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List"
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                      #text "\n    "
+                      <path d="M7,10L12,15L17,10H7Z">
+                      #text "\n  "
+                    #comment "?"
+                  #comment ""
+                  #comment ""
+                  <span class="mode-control mode-button" data-form="icon">
+                    #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <svg class="view-switcher-icon" aria-hidden="true" focusable="false" viewBox="0 0 48 32">
+                      #text "\n    "
+                      <g fill="currentColor">
+                        #text "\n      "
+                        #comment "?lit$#$"
+                        #comment ""
+                        <rect x="2" y="3" width="44" height="4.5" rx="2">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="10.25" width="29" height="4.5" rx="2" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="17.5" width="38" height="4.5" rx="2" opacity=".4">
+                        #comment ""
+                        #comment ""
+                        <rect x="2" y="24.75" width="22" height="4.5" rx="2" opacity=".4">
+                        #comment ""
+                        #text "\n    "
+                      #text "\n  "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="mode-button-caret">
+                      #text "\n    "
+                      <path d="M7,10L12,15L17,10H7Z">
+                      #text "\n  "
+                    #comment "?"
+                  #comment ""
+                #text "\n  "
               #comment "?lit$#$"
               <div class="date-navigation" role="group" aria-labelledby="toolbar-range-text">
                 #text "\n    "
@@ -833,6 +1238,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n      "
                   #text "\n    "
                 #text "\n  "
+              #comment "?"
               #text "\n          "
               #comment "?lit$#$"
               #text "\n        "
@@ -1749,7 +2155,6 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #3 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
-    "ResizeObserver #3 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #4 created by Region._watch @ src/rendering/edge-fade.ts",
@@ -1771,6 +2176,7 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #3 disconnect by Region.release @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #2 unobserve button.custom-menu-row by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 unobserve div.custom-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #2 observe div.custom-menu-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #4 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",

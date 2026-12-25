@@ -119,6 +119,9 @@ describe('right-to-left mirroring', () => {
       'ha-card:dir(rtl) { padding: calc(var(--calendar-card-spacing-additional) + 16px) 8px calc(var(--calendar-card-spacing-additional) + 16px) 16px }',
       // The fallback for a browser without float: inline-start, which follows it.
       '.card-header { float: left }',
+      // The switch's knob, on to the right in either direction, as the popover's (`SWITCH_KNOB`).
+      '.mode-switch-track::after { left: 2px }',
+      ".mode-switch[aria-checked='true'] > .mode-switch-track::after { left: 16px }",
       // The list's today-indicator box is as wide as its cell, so either side is the same box.
       '.today-indicator-container:not(.inline) { left: 0 }',
       // One line that cannot wrap, sized to its own text, so its alignment moves nothing.

@@ -21,6 +21,7 @@ import {
 import {
   choosingCard,
   chosenHidden,
+  chosenLayouts,
   chosenOn,
   chosenOnly,
   chosenTodos,
@@ -28,10 +29,12 @@ import {
   chosenWidth,
   draftAround,
   rememberFilter,
+  rememberPicks,
   rememberTodos,
   rememberView,
   rememberWidth,
   resetChoices,
+  resetFullSize,
   settleAround,
   startsHidden,
   timesSettled,
@@ -112,6 +115,34 @@ const ROWS: Array<[name: string, value: unknown, own: Config, other: Config]> = 
     { todos: { default_sort: 'alphabetical' } },
     { todos: { sidebar: 'open' } },
   ],
+  ['mode.time_grid', 'day', { time_grid: { mode: 'day' } }, { time_grid: { lanes: true } }],
+  ['mode.month', 'weeks', { month: { mode: 'weeks' } }, { month: { weeks: { count: 2 } } }],
+  [
+    'count.days',
+    5,
+    { time_grid: { days: { days_to_show: 4 } } },
+    { agenda: { day_cards: { days_to_show: 4 } } },
+  ],
+  // A number the card says for all its layouts is this one's too.
+  ['count.day_cards', 2, { days_to_show: 6 }, { time_grid: { days: { days_to_show: 6 } } }],
+  ['count.weeks', 2, { month: { weeks: { count: 5 } } }, { month: { mode: 'weeks' } }],
+  ['lanes', true, { time_grid: { day: { lanes: true } } }, { agenda: { lanes: true } }],
+  // Full size answers to its own settings, and to the card's where it takes those.
+  ['full.view', 'month', { overlay: { view: 'agenda' } }, { view: 'month' }],
+  [
+    'full.mode.time_grid',
+    'day',
+    { overlay: { time_grid: { mode: 'day' } } },
+    { overlay: { month: { mode: 'weeks' } } },
+  ],
+  ['full.mode.month', 'day_list', { month: { mode: 'weeks' } }, { overlay: { view: 'month' } }],
+  [
+    'full.count.days',
+    5,
+    { overlay: { time_grid: { days: { days_to_show: 4 } } } },
+    { days_to_show: 6 },
+  ],
+  ['full.lanes', true, { overlay: { time_grid: { lanes: true } } }, { overlay: { view: 'month' } }],
 ];
 
 describe('an edit of the card', () => {
@@ -136,6 +167,8 @@ describe('an edit of the card', () => {
     ['the only layout left', 'view', 'month', { views: ['agenda', 'time_grid'] }],
     ['To-dos, no longer offered', 'surface', 'todos', { views: ['agenda', 'month'] }],
     ['a mode no longer offered', 'mode.agenda', 'day_cards', { agenda: { modes: ['list'] } }],
+    ['its number', 'count.day_cards', 2, { agenda: { modes: ['list'] } }],
+    ['lanes the author keeps', 'lanes', true, { time_grid: { lanes_switch: false } }],
     ['a person who is gone', 'only', 'profile:ben', { profiles: [PEOPLE[0], PEOPLE[2]] }],
     [
       'a person left out of the filter',
@@ -182,6 +215,13 @@ describe('an edit of the card', () => {
     ['sidebarMode', 'today', { todos: { sidebar_mode: 'lists' } }],
     ['width./home', 320, { todos: { sidebar_width: null } }],
     ['listSorts.todo.anna', 'alphabetical', { todos: { default_sort: 'due_date' } }],
+    ['mode.time_grid', 'day', { time_grid: { mode: 'days' } }],
+    ['count.days', 5, { days_to_show: 3 }],
+    ['count.weeks', 2, { month: { weeks: { count: 4 } } }],
+    ['lanes', true, { lanes: false }],
+    ['full.view', 'month', { overlay: { view: 'time_grid' } }],
+    ['full.mode.month', 'weeks', { overlay: { month: { mode: 'full_month' } } }],
+    ['full.count.days', 5, { overlay: { days_to_show: 7 } }],
   ];
 
   it.each(DEFAULTS)(
@@ -193,6 +233,33 @@ describe('an edit of the card', () => {
       expect(after(written, name, value, { ...CARD, title: 'Kitchen' })).toEqual(value);
     },
   );
+
+  it('is no choice where no menu offers it', () => {
+    const { author } = choosingCard(CARD);
+    for (const [name, value] of [
+      ['count.days', 0.5],
+      ['count.days', 99],
+      ['count.weeks', 7],
+      ['count.list', 3],
+      ['count.planner', 3],
+      ['mode.month', 'day'],
+      ['lanes', 'yes'],
+      ['full.count.days', '5'],
+    ] as const) {
+      expect([name, author(name, { value })]).toEqual([name, undefined]);
+    }
+  });
+
+  it('is not a default of ours that changes, which nobody wrote', () => {
+    const { author } = choosingCard({ ...CARD, view: 'agenda' });
+    for (const [name, value] of DEFAULTS) {
+      if (name === 'view' || name === 'surface') continue;
+      expect([name, author(name, { value })]).toEqual([
+        name,
+        expect.objectContaining({ written: false }),
+      ]);
+    }
+  });
 
   it('reads an unwritten order as the to-dos do', () => {
     const { author } = choosingCard(CARD);
@@ -324,7 +391,7 @@ describe('choosing', () => {
       ['column', { 'mode.agenda': 'day_cards' }],
       ['list', {}],
     ] as const) {
-      rememberView(card, view, storage);
+      rememberView(card, view, {}, storage);
       expect([kept(), chosenView(keptBy(CARD), CARD)]).toEqual([
         stored,
         view === 'list' ? undefined : view,
@@ -333,8 +400,8 @@ describe('choosing', () => {
   });
 
   it('a mode is still the choice for its layout after a look at another', () => {
-    rememberView(card, 'column', storage);
-    rememberView(card, 'month', storage);
+    rememberView(card, 'column', {}, storage);
+    rememberView(card, 'month', {}, storage);
     expect(kept()).toEqual({ view: 'month', 'mode.agenda': 'day_cards' });
     expect(chosenView(keptBy(CARD), CARD)).toBe('month');
   });
@@ -342,10 +409,57 @@ describe('choosing', () => {
   it('back to the Summary a card opens in is no choice, though the view is List’s', () => {
     const summary = { ...CARD, agenda: { mode: 'summary' } };
     const own = choosingCard(summary);
-    rememberView(own, 'column', storage);
+    rememberView(own, 'column', {}, storage);
     expect(chosenView(keptBy(summary), summary)).toBe('column');
-    rememberView(own, 'list', storage);
+    rememberView(own, 'list', {}, storage);
     expect(keptBy(summary)).toEqual({});
+  });
+
+  it('back to a mode of another layout than Agenda’s leaves its own choice alone', () => {
+    rememberPicks(card, {}, { modes: { month: 'weeks' } }, {}, storage);
+    rememberView(card, 'month', {}, storage);
+    expect(kept()).toEqual({ view: 'month', 'mode.month': 'weeks' });
+  });
+
+  it('in the menu changes what was pressed alone, and full size’s apart', () => {
+    rememberPicks(card, {}, { counts: { days: 4 }, lanes: true }, {}, storage);
+    // Full size opened on a pressed day has read none of what was chosen in it.
+    rememberPicks(card, {}, { counts: { days: 6 } }, { full: true }, storage);
+    rememberPicks(card, {}, { lanes: true }, { full: true }, storage);
+    rememberPicks(card, {}, { counts: { days: 5 } }, { full: true }, storage);
+    rememberPicks(card, {}, { counts: { days: 6 } }, { full: true }, storage);
+    rememberPicks(card, { counts: { days: 4 }, lanes: true }, { lanes: true }, {}, storage);
+    expect(kept()).toEqual({ lanes: true, 'full.count.days': 6, 'full.lanes': true });
+    expect(chosenLayouts(card, keptBy(CARD))).toEqual({ view: undefined, picks: { lanes: true } });
+    expect(chosenLayouts(card, keptBy(CARD), { full: true })).toEqual({
+      view: undefined,
+      picks: { counts: { days: 6 }, lanes: true },
+    });
+    expect(resetFullSize(card, storage)).toBe(true);
+    expect(kept()).toEqual({ lanes: true });
+    rememberView(card, 'month', { full: true }, storage);
+    expect(resetChoices(card, '/home', storage)).toBe(true);
+    expect(kept()).toEqual({});
+  });
+
+  it('a view in full size is measured against the one it opens in', () => {
+    const full = { full: true };
+    const read = () => chosenLayouts(card, keptBy(CARD), full).view;
+    rememberView(card, 'column', full, storage);
+    expect([kept(), read()]).toEqual([
+      { 'full.view': 'agenda', 'full.mode.agenda': 'day_cards' },
+      'column',
+    ]);
+    // Back in Agenda as the card has it, then in the layout full size opens in.
+    rememberView(card, 'list', full, storage);
+    expect([kept(), read()]).toEqual([{ 'full.view': 'agenda' }, 'list']);
+    rememberView(card, 'grid', full, storage);
+    expect([kept(), read()]).toEqual([{}, undefined]);
+  });
+
+  it('Agenda’s mode is its view’s to keep, and nothing pressed is nothing written', () => {
+    expect(rememberPicks(card, {}, { modes: { agenda: 'day_cards' } }, {}, storage)).toBe(true);
+    expect(storage.length).toBe(0);
   });
 
   it('the filter keeps what differs from how the card starts', () => {
@@ -372,22 +486,22 @@ describe('choosing', () => {
   });
 
   it('a to-do choice changes the members it names together, and forgets undefined', () => {
-    rememberTodos(card, { surface: 'todos', sidebarOpen: true }, storage);
-    rememberTodos(card, { surface: 'calendar', sidebarOpen: undefined }, storage);
-    rememberTodos(card, { listSorts: { 'todo.anna': 'custom' } }, storage);
+    rememberTodos(card, { surface: 'todos', sidebarOpen: true }, {}, storage);
+    rememberTodos(card, { surface: 'calendar', sidebarOpen: undefined }, {}, storage);
+    rememberTodos(card, { listSorts: { 'todo.anna': 'custom' } }, {}, storage);
     expect(chosenTodos(keptBy(CARD), TODO_CHOICE_MEMBERS)).toEqual({
       surface: 'calendar',
       listSorts: { 'todo.anna': 'custom' },
     });
     // The whole map each time, as the views hand it over.
-    rememberTodos(card, { listSorts: {} }, storage);
+    rememberTodos(card, { listSorts: {} }, {}, storage);
     expect(kept()).toEqual({ surface: 'calendar' });
   });
 
   it('the width goes by the page, and a Reset takes this page’s alone', () => {
     rememberWidth(card, '/home', 320, storage);
     rememberWidth(card, '/wall', 340, storage);
-    rememberView(card, 'month', storage);
+    rememberView(card, 'month', {}, storage);
     resetChoices(card, '/home', storage);
     expect(kept()).toEqual({ 'width./wall': 340 });
   });
@@ -403,11 +517,11 @@ describe('choosing', () => {
       },
     };
     const start = startsHidden(CARD);
-    expect(rememberView(card, 'month', storage)).toBe(true);
+    expect(rememberView(card, 'month', {}, storage)).toBe(true);
     for (const at of [refusing, null]) {
-      expect(rememberView(card, 'month', at)).toBe(false);
+      expect(rememberView(card, 'month', {}, at)).toBe(false);
       expect(rememberFilter(card, [], start, undefined, at)).toBe(false);
-      expect(rememberTodos(card, { surface: 'todos' }, at)).toBe(false);
+      expect(rememberTodos(card, { surface: 'todos' }, {}, at)).toBe(false);
       expect(rememberWidth(card, '/home', 320, at)).toBe(false);
     }
   });
@@ -517,7 +631,7 @@ describe('a dashboard', () => {
     };
     expect(draft('home', CARD)).toBe(0);
     settle([CARD]);
-    rememberView(choosingCard(CARD), 'month', storage);
+    rememberView(choosingCard(CARD), 'month', {}, storage);
     expect([draft('home', CARD), draft('wall', edited), draft('home', edited, true)]).toEqual([
       0, 0, 0,
     ]);
@@ -529,7 +643,7 @@ describe('a dashboard', () => {
   it('that is drafted is written down with the first choice, and that on top', () => {
     const edited = { ...CARD, title: 'Kitchen' };
     settle([CARD]);
-    rememberView(choosingCard(CARD), 'month', storage);
+    rememberView(choosingCard(CARD), 'month', {}, storage);
     const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
     draftAround(around, choosingCard(edited), upgrade, storage);
     rememberFilter(choosingCard(edited), ['profile:ben'], [], undefined, storage);
@@ -540,7 +654,7 @@ describe('a dashboard', () => {
   it('that is drafted is reset for good', () => {
     const edited = { ...CARD, title: 'Kitchen' };
     settle([CARD]);
-    rememberView(choosingCard(CARD), 'month', storage);
+    rememberView(choosingCard(CARD), 'month', {}, storage);
     const around = { path: 'home', since: (since += 1), editing: false, cards: [edited] };
     draftAround(around, choosingCard(edited), upgrade, storage);
     expect(resetChoices(choosingCard(edited), '/home', storage)).toBe(true);
@@ -551,7 +665,7 @@ describe('a dashboard', () => {
   it('and shows what it was settled to where the storage takes nothing', () => {
     const edited = { ...CARD, title: 'Kitchen' };
     settle([CARD]);
-    rememberView(choosingCard(CARD), 'month', storage);
+    rememberView(choosingCard(CARD), 'month', {}, storage);
     const full = {
       getItem: (key: string) => storage.getItem(key),
       setItem: () => {
@@ -563,5 +677,44 @@ describe('a dashboard', () => {
     draftAround(around, choosingCard(edited), upgrade, full);
     settleAround(around, upgrade, full);
     expect(chosenOn(choosingCard(edited), full)?.choices.view.value).toBe('month');
+  });
+});
+
+describe('a card with a start of its own where it is narrow', () => {
+  const NARROW = { ...CARD, narrow: { view: 'month', mode: 'day_list' } };
+  /** What is left of a layout picked on it, narrow or not, once it was edited. */
+  const left = (narrow: boolean, edit: Config, view: 'grid' | 'list' = 'grid') => {
+    storage = memoryStorage();
+    settle([NARROW]);
+    rememberView(choosingCard(NARROW), view, { narrow }, storage);
+    const edited = { ...NARROW, ...edit };
+    settle([edited]);
+    return chosenView(keptBy(edited), edited);
+  };
+
+  it('answers to the start it had', () => {
+    const [wide, narrow] = [{ view: 'time_grid' }, { narrow: { view: 'agenda' } }];
+    expect([left(false, wide), left(false, narrow)]).toEqual([undefined, 'grid']);
+    expect([left(true, wide), left(true, narrow)]).toEqual(['grid', undefined]);
+    expect([left(true, { title: 'Hall' }), left(false, { title: 'Hall' })]).toEqual([
+      'grid',
+      'grid',
+    ]);
+  });
+
+  it('keeps the author’s own layout where it was picked over the other start', () => {
+    expect(left(true, { title: 'Hall' }, 'list')).toBe('list');
+  });
+
+  it('has a mode answer to the start’s as well', () => {
+    settle([NARROW]);
+    const card = choosingCard(NARROW);
+    rememberPicks(card, {}, { modes: { month: 'weeks' } }, { narrow: true }, storage);
+    const other = { ...NARROW, month: { mode: 'weeks' } };
+    settle([other]);
+    expect(keptBy(other)['mode.month']?.value).toBe('weeks');
+    const own = { ...other, narrow: { view: 'month', mode: 'full_month' } };
+    settle([own]);
+    expect(keptBy(own)['mode.month']).toBeUndefined();
   });
 });

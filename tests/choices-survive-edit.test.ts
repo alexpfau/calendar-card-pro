@@ -27,7 +27,7 @@ interface Card extends HTMLElement {
     readonly activeHiddenCalendars: ReadonlySet<string>;
     _hideCalendars(next: ReadonlySet<string>, message: string): void;
   };
-  _chooseView(view: string): void;
+  readonly _switcher: { chooseLayout(view: string): void };
   _resetToConfiguration(): void;
 }
 
@@ -80,7 +80,7 @@ const CARD: Config = {
 const BEN = 'profile:ben';
 const hides = (card: Card) => [...card._calendarFilter.activeHiddenCalendars];
 const choose = (card: Card) => {
-  card._chooseView('month');
+  card._switcher.chooseLayout('month');
   card._calendarFilter._hideCalendars(new Set([BEN]), '');
 };
 const shows = (card: Card) => [card.requestedView, hides(card)];
@@ -245,6 +245,114 @@ describe('an edit of the card', () => {
   });
 });
 
+describe('what the menu beside the date chose', () => {
+  /** The heading's words for how the card is drawn, and its columns. */
+  const drawn = (card: Card) => [
+    card.shadowRoot!.querySelector('.mode-button')?.getAttribute('aria-label'),
+    (card as unknown as { _columnCount: number })._columnCount,
+  ];
+  const press = async (card: Card, selector: string) => {
+    card.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+    await card.updateComplete;
+  };
+  const measured = async (card: Card, px: number) => {
+    (card as unknown as { fitToWidth(px: number): void }).fitToWidth(px);
+    await card.updateComplete;
+    return card;
+  };
+  const GRID: Config = {
+    ...CARD,
+    config_version: 8,
+    view: 'time_grid',
+    days_to_show: undefined,
+    time_grid: { days: { days_to_show: 5 } },
+    toolbar: { show: true },
+  };
+
+  it('stays through an edit, but for the setting that was changed', async () => {
+    let card = await measured(open([GRID])[0], 1400);
+    await settle();
+    await press(card, '.mode-step[aria-label="Fewer days"]');
+    await press(card, '.mode-switch');
+    expect(drawn(card)).toEqual(['Mode: Several Days, 4 Days, Lanes', 4]);
+
+    card = await measured(open([{ ...GRID, title: 'Hall' }])[0], 1400);
+    await settle();
+    expect(drawn(card)).toEqual(['Mode: Several Days, 4 Days, Lanes', 4]);
+
+    const days = { ...GRID, title: 'Hall', time_grid: { days: { days_to_show: 6 } } };
+    card = await measured(open([days])[0], 1400);
+    await settle();
+    expect(drawn(card)).toEqual(['Mode: Several Days, 6 Days, Lanes', 6]);
+  });
+
+  it('answers to the start the card had where it is narrow', async () => {
+    const phone = { ...GRID, narrow: { view: 'month', below: 700 } };
+    let card = await measured(open([phone])[0], 500);
+    await settle();
+    expect(card.requestedView).toBe('month');
+    await press(card, '.view-switcher-pill, .view-switcher-segment[data-view="agenda"]');
+    if (card.requestedView === 'month') await press(card, '.layout-menu-row[data-view="agenda"]');
+    expect(card.requestedView).toBe('list');
+
+    const wall = { ...phone, view: 'month' };
+    card = await measured(open([wall])[0], 500);
+    await settle();
+    expect(card.requestedView).toBe('list');
+
+    // The next pick answers to that start too, though this load never drew it.
+    card._switcher.chooseLayout('grid');
+    card = await measured(open([{ ...wall, view: 'agenda' }])[0], 500);
+    await settle();
+    expect(card.requestedView).toBe('grid');
+
+    card = await measured(open([{ ...wall, narrow: { view: 'agenda', below: 700 } }])[0], 500);
+    await settle();
+    expect(card.requestedView).toBe('list');
+  });
+
+  it('answers to it for To-dos as well, and is not started over by it', async () => {
+    const lists = { id: 'house', todo_lists: ['todo.house'] };
+    const phone = {
+      ...GRID,
+      profiles: [...(CARD.profiles as Config[]), lists],
+      narrow: { view: 'todos', below: 700 },
+    };
+    const shown = (card: Card) => (card as unknown as { _todosShown: boolean })._todosShown;
+    let card = await measured(open([phone])[0], 500);
+    await settle();
+    expect(shown(card)).toBe(true);
+    card._switcher.chooseLayout('grid');
+    expect(shown(card)).toBe(false);
+    for (const edit of [{}, { view: 'todos' }]) {
+      card = await measured(open([{ ...phone, ...edit }])[0], 500);
+      await settle();
+      expect([edit, shown(card)]).toEqual([edit, false]);
+    }
+  });
+});
+
+describe('a card turned narrow since', () => {
+  it('stays on the To-dos view somebody chose, whatever its narrow start says', async () => {
+    const lists = { id: 'house', todo_lists: ['todo.house'] };
+    const tablet = {
+      ...CARD,
+      profiles: [...(CARD.profiles as Config[]), lists],
+      narrow: { view: 'month', below: 700 },
+    };
+    type Todos = Card & { _todosShown: boolean; fitToWidth(px: number): void };
+    const load = async (px: number) => {
+      const card = open([tablet])[0] as Todos;
+      card.fitToWidth(px);
+      await card.updateComplete;
+      await settle();
+      return card;
+    };
+    (await load(1000))._switcher.chooseLayout('todos');
+    expect((await load(500))._todosShown).toBe(true);
+  });
+});
+
 describe('while somebody edits', () => {
   it('nothing is written on a dashboard in edit mode', async () => {
     await chosen();
@@ -253,7 +361,7 @@ describe('while somebody edits', () => {
     // A card in a stack is put on the page before it is told, so it looks at the dashboard first.
     const [card] = open([{ ...CARD, title: 'x' }], { editing: true });
     card.preview = true;
-    card._chooseView('grid');
+    card._switcher.chooseLayout('grid');
     await settle();
     expect(device.writes).toBe(0);
     expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(before);
@@ -342,7 +450,7 @@ describe('a choice always shows at once', () => {
     const [card] = open([edited]);
     expect(shows(card)).toEqual(['month', [BEN]]);
     document.body.append(stale.host);
-    old._chooseView('grid');
+    old._switcher.chooseLayout('grid');
     old._calendarFilter._hideCalendars(new Set(), '');
     await settle();
     expect(shows(old)).toEqual(['grid', []]);

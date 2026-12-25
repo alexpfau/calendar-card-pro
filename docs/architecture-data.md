@@ -158,6 +158,10 @@ says what can be chosen, and is all the rest of the card talks to.
   every card on the dashboard, and it is what makes a stored value a choice: anything else in the
   storage counts as none, and can never keep a card from drawing.
 
+- **Where it was made** says which of the author's settings that is (`Place`). Full size's layouts are
+  named apart, `full.` and the name, and answer to the configuration it is composed of. One picked on
+  a card narrow enough to start as `narrow` says answers to that start: its setting begins with
+  `narrow.`.
 - **A record per card, a list per dashboard.** Home Assistant gives a card no identity, and an edit
   changes its fingerprint. So the store also notes which cards each dashboard held. Where one is
   gone and one much like it has appeared, `card-pairing.ts` takes the second for the first, edited

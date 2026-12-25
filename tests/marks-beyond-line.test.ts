@@ -411,7 +411,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.summary-snippet .calendar-label:not(.label-emoji)':
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
   '.day-facts': 'an opened day’s forecast, week and second date, no event text',
-  '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
+  '.toolbar-range-text, .month-days-status, .label-name':
+    'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
   '.toolbar-heading .toolbar-legend.scrolls':
     "the chips' box as a strip that scrolls, padded as the box always is",
@@ -439,6 +440,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   // The row a title is cut in beside its time, which clamps in place of its summary.
   [CUT_ROW]: [CUT_ROW],
   '.grid-banner-title': ['.grid-banner-title'],
+  '.mode-measure': 'the mode button drawn out of sight, in a box of no size, to be measured',
   '.month-bar-start-label': 'a separate calendar tag, capped so it leaves room for the title',
   '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
@@ -450,6 +452,9 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-narrow-marks': 'a capsule of colored segments, which draws no text',
   '.month-day-list-probe': 'the day’s list staged for the card to fit from, never seen',
   '.month-weeks': 'a low card’s small weeks, which hold no event’s text',
+  '.month-tall > .month-weeks': 'the small weeks beside that list, which hold no event’s text',
+  '.month-days': 'the days’ scrolling list, whose rows keep their own padding',
+  '.month-days-back:not(:focus-visible)': 'the way back to the weeks, unseen until focus is on it',
   '.month-hint': 'the card’s own words, which wrap',
   '.month-day-list-rows.scrolls':
     'the overlay’s scrolling day list, whose rows keep their own padding',
@@ -857,7 +862,9 @@ describe('text outside the event fields (backlog item 266)', () => {
     // A 1px box clipped to nothing, pinned whole: without any of it the dates would be drawn, and
     // cut at an edge with no room.
     expect(
-      RULES.find((rule) => rule.selectors === '.toolbar-range-text, .label-name')?.declarations,
+      RULES.find(
+        (rule) => rule.selectors === '.toolbar-range-text, .month-days-status, .label-name',
+      )?.declarations,
     ).toEqual({
       position: 'absolute',
       width: '1px',

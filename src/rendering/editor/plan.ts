@@ -86,7 +86,7 @@ import {
   todosMixed,
 } from './todos';
 import { universeIndex } from './universe';
-import { deepEqual, toStoredConfig } from './value';
+import { dayTapShown, deepEqual, toStoredConfig } from './value';
 import { type EditorWorkspace, isLayoutCopyPath, storedPath, viewForWorkspace } from './workspace';
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
@@ -1766,7 +1766,11 @@ function resetTargetFor(field: IndexedField, ctx: PlanCtx): Reset.ResetTarget {
 function afterReset(ctx: PlanCtx, result: Reset.ResetResult): PlanCtx {
   const { state, clearAdded } = result;
   const raw = LayoutLines.settled(toStoredConfig(state.config, state.authoredRootKeys, ctx.raw));
-  const config = { ...Config.DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
+  const config = {
+    ...Config.DEFAULT_CONFIG,
+    ...dayTapShown(raw),
+    ...raw,
+  } as unknown as Types.Config;
   if (!Array.isArray(config.entities)) config.entities = [];
   const added = new Set([...ctx.added].filter((key) => !clearAdded.includes(key)));
   const next: PlanCtx = {
