@@ -447,7 +447,8 @@ while the editor is open, else as a menu.
 
 - **Only what the filter offers counts**, so a profile
   [left out of it](#leaving-a-calendar-out-of-the-filter) or one this viewer
-  [can't see](/features/people#who-sees-a-profile) doesn't.
+  [can't see](/features/people#who-sees-a-profile) doesn't. A profile with no calendar or list of
+  its own does count: hiding it hides the to-dos assigned to it.
 - **Whatever is hidden stays in reach.** A card with a single calendar keeps the button while this
   device hides it, and always where it [starts hidden](#starting-a-calendar-hidden).
 

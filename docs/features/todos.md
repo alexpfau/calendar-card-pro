@@ -1461,7 +1461,7 @@ todos:
   each has to do it.
 - **Assigned to** shows on a list that keeps notes, on a card with two or more profiles, and offers
   every profile, one that is a single list included. A card of two plain lists, each its own
-  profile, therefore offers **Assigned to** with both, though it draws no filter and so no Only.
+  profile, therefore offers **Assigned to** with both.
   **Priority** shows on every list that keeps notes while it is on. In the add form's **Which
   list?**, both appear once a list is picked.
 - Outside the details, a to-do nobody is assigned is **Not assigned**: in the filter's

@@ -344,8 +344,8 @@ profiles:
 
 - **Assigned to** shows on lists whose integration keeps notes, on a card with two or more
   profiles. Every profile counts, one that is a single list included: on a card of two plain
-  lists, Shopping and Household, a to-do on either can be assigned to Shopping or to Household,
-  though such a card draws no filter and so no Only. Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
+  lists, Shopping and Household, a to-do on either can be assigned to Shopping or to Household.
+  Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
   apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
 - Two cards sharing a list agree on assignees when their profiles have the same ids.
 - `todos → assignees: false` turns assigning off.

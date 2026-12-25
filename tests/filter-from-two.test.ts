@@ -210,6 +210,94 @@ describe('where the filter is drawn', () => {
   });
 });
 
+describe('a profile that holds nothing of its own', () => {
+  it('counts, since what is assigned to it is hidden with it, and is no calendar', async () => {
+    const people = [
+      { id: 'home', name: 'Home', todo_lists: [CHORES] },
+      { id: 'ben', name: 'Ben' },
+      { id: 'mia', name: 'Mia' },
+    ];
+    expect(form(await mount(people))).toEqual(BUTTON);
+    const jobs = { id: 'home', todo_lists: [CHORES], show_in_legend: false };
+    const card = await mount([anna(), ben(), { id: 'mia', name: 'Mia' }, jobs]);
+    expect(rows(card)).toEqual(['Anna', 'Ben', 'Mia', 'Not assigned']);
+    expect($(card, '.legend-button')!.getAttribute('aria-label')).toBe('Calendars');
+  });
+});
+
+describe('the number in the button’s name', () => {
+  it('is of the calendars its menu offers, each in a profile’s split its own', async () => {
+    const card = await mount([both({ calendars: [ANNA, CLUB] }), ben()]);
+    expect($(card, '.legend-button')!.getAttribute('aria-label')).toBe(
+      'Calendar filter, 3 calendars',
+    );
+  });
+});
+
+describe('focus on a part of the filter that goes', () => {
+  /** Ben's calendar shows to Ben alone, so signing in as someone else takes the filter's reason. */
+  const conditions = [{ condition: 'user', users: ['ben'] }];
+  const signIn = async (card: Hosted, id: string) => {
+    card.hass = { ...card.hass, user: { id } } as typeof card.hass;
+    await settle([card]);
+  };
+  const bare = { reset: false, refresh: false, navigation: false, view_switcher: false };
+  const forBen = async (legend: 'menu' | 'chips', toolbar: Record<string, unknown> = {}) => {
+    const card = await mount([anna(), ben({ visibility: conditions })], legend, {
+      config_version: 8,
+      view: 'agenda',
+      agenda: { modes: ['list'] },
+      toolbar: { show: true, legend, ...bare, ...toolbar },
+    });
+    await signIn(card, 'ben');
+    return card;
+  };
+  const focused = (card: Hosted) => card.shadowRoot!.activeElement;
+
+  it('goes from a chip to the row’s next control, else to the card itself', async () => {
+    const card = await forBen('chips', { overlay: true });
+    $(card, '.legend-chip')!.focus();
+    await signIn(card, 'mia');
+    expect(form(card)).toEqual(NONE);
+    expect(focused(card)?.matches('.toolbar-end > button')).toBe(true);
+    card.remove();
+
+    const alone = await forBen('chips');
+    $(alone, '.legend-chip')!.focus();
+    await signIn(alone, 'mia');
+    expect(form(alone)).toEqual(NONE);
+    expect(focused(alone)?.localName).toBe('ha-card');
+    // For this focus alone: it leaves no tab stop behind.
+    ($(alone, 'ha-card') as HTMLElement).blur();
+    expect($(alone, 'ha-card')!.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('goes from a chip to the first of those left', async () => {
+    const mia = { id: 'mia', name: 'Mia', calendars: [CLUB] };
+    const card = await mount([anna(), mia, ben({ visibility: conditions })], 'chips');
+    await signIn(card, 'ben');
+    $(card, '.legend-chip[data-calendar="profile:ben"]')!.focus();
+    await signIn(card, 'mia');
+    expect((focused(card) as HTMLElement).dataset.calendar).toBe('profile:anna');
+  });
+
+  it('stays on a checkbox in the open menu, and goes to another where its row went', async () => {
+    const check = (id: string) => `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`;
+    for (const [id, after] of [
+      ['profile:anna', 'profile:anna'],
+      ['profile:ben', 'profile:anna'],
+    ]) {
+      const card = await forBen('menu');
+      await press(card, '.legend-button');
+      $(card, check(id))!.focus();
+      await signIn(card, 'mia');
+      expect($<HTMLDialogElement>(card, '.legend-menu')!.open).toBe(true);
+      expect(focused(card)).toBe($(card, check(after)));
+      card.remove();
+    }
+  });
+});
+
 describe('one profile’s menu', () => {
   it('hides a calendar on its own and names it alone', async () => {
     const card = await mount([both({ todo_lists: [CHORES] })]);
@@ -250,7 +338,7 @@ describe('a single calendar that is hidden', () => {
     await settle([card]);
     expect(form(card)).toEqual(NONE);
     // A keyboard is not dropped at the start of the page.
-    expect(card.shadowRoot!.activeElement).not.toBeNull();
+    expect(card.shadowRoot!.activeElement?.matches('button, ha-card')).toBe(true);
   });
 
   it('comes back from the emptied days as well, which take the filter with them', async () => {
