@@ -436,6 +436,22 @@ on and off, and while it is pressed, **Calendar Filter shows**, under the contro
 or **Chips**. Pressed on again, it comes back in the form the card had or was last given there
 while the editor is open, else as a menu.
 
+**What a card draws of it depends on what there is to hide:**
+
+| On the card                                                        | `legend: menu`                     | `legend: chips`                                                   |
+| ------------------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------- |
+| One calendar or list                                               | Nothing                            | Nothing                                                           |
+| One profile with two or more                                       | The button, a row for each         | The same: a chip could only turn the whole card off               |
+| Two profiles with one each                                         | The button, a row for each profile | Two chips                                                         |
+| Three or more profiles, one with several calendars, or to-do lists | The button, a row for each profile | Chips, with the button beside them for what a chip can't do alone |
+
+- **Only what the filter offers counts**, so a profile
+  [left out of it](#leaving-a-calendar-out-of-the-filter) or one this viewer
+  [can't see](/features/people#who-sees-a-profile) doesn't. A profile with no calendar or list of
+  its own does count: hiding it hides the to-dos assigned to it.
+- **Whatever is hidden stays in reach.** A card with a single calendar keeps the button while this
+  device hides it, and always where it [starts hidden](#starting-a-calendar-hidden).
+
 - **Each chip is a switch.** A press hides that profile's events, and its to-dos, and turns its
   chip gray, and another press shows them again. A profile is one chip however many calendars it
   holds, and the chips follow the order the profiles are written in.
@@ -538,8 +554,7 @@ tablet each worker sees what is theirs in one press, and the next one switches i
 
 It is chosen in the calendar filter's menu on a card whose toolbar shows the filter and that has two
 or more [profiles](/features/people), and needs no option of its own. A card without to-do lists needs
-two profiles that each hold a calendar. A card of plain lists alone,
-each profile one list and nothing else, draws no filter and so no Only. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
+two profiles that each hold a calendar. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -598,8 +613,6 @@ toolbar:
 
 ::: details More About Only
 
-- A card of lists alone, each profile one list and no Home Assistant person, draws no filter; see
-  [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 - Only works after each profile's [visibility conditions](/features/people#who-sees-a-profile): it
   never shows what they hide from this viewer.
 - A profile [left out of the filter](#leaving-a-calendar-out-of-the-filter) hides under Only too,
@@ -654,7 +667,8 @@ blue without a chip of their own.
 
 - **Its events and to-dos show,** even on a device that hid the profile before it was left out,
   unless [Only](#showing-one-profile-with-only) shows another profile alone.
-- **A card whose every profile is left out has no filter,** exactly as with `legend: false`.
+- **A card whose every profile is left out has no filter,** exactly as with `legend: false`, and
+  neither has one left with a single calendar or list to hide.
 - **In the visual editor** it is the **Show in Calendar Filter** switch on the profile's page,
   under **Calendar Filter & Lane**, offered while the toolbar shows a filter.
 
@@ -748,7 +762,10 @@ back within a day, and what it cleared is there again. To bring one device back 
 
 - **When the card can't tell which card you edited.** Home Assistant doesn't say, so the card
   recognizes it by what stayed the same. Where two cards on a dashboard are nearly alike, or you
-  replace most of a card at once, it starts over rather than give one card the other's choices.
+  replace most of a card at once, it starts over rather than give one card the other's choices. A
+  card saved in v8's visual editor has a `card_id` that settles it, unless another card on the
+  dashboard has the same one, as a duplicate does. You can change a duplicate's in YAML. Two cards
+  that are the same in everything else share their choices, whatever their ids say.
 - **On another dashboard.** A card you copy or move to a dashboard is a new card there, unless its
   configuration is exactly the same.
 - **On a dashboard Home Assistant or a template puts together**, such as a generated view or a card

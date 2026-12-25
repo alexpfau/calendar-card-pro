@@ -103,6 +103,13 @@ A card with a fixed height, a menu, a popover or the to-do sidebar now
 bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
 the list's foot says the same. There is nothing to set, and no layout moves.
 
+### A Low Card Keeps Its To-do Sidebar Inside
+
+Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and
+nothing scrolled to the rest: up to six rows on a Sections dashboard, or a small `card_height` or
+`card_max_height`. The sidebar and the calendar now end inside the card, and each scrolls. The sidebar shows
+fewer to-dos at once there. Every taller card, and every card that grows with its events, stays as it was.
+
 ### List & Day Cards Share One Entry
 
 The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid and
@@ -123,6 +130,24 @@ Where a heading shortens its month, on a narrow card or in the
 [month's name in a list](/features/layout-appearance#naming-the-month-on-its-rule), it now uses the short name the
 days carry: "Dez 2026" in German rather than "Dez. 2026", and in Portuguese rather than "Dez. de 2026".
 There is nothing to set.
+
+### The Calendar Filter Needs Something to Choose
+
+The [calendar filter](/features/header-toolbar#showing-hiding-calendars) is on by default with the
+toolbar. It now shows only where a card has two or more calendars or to-do lists to hide:
+
+- **A card with one calendar loses the filter's button**, and its chip under `legend: chips`. If a
+  device hides that calendar, or the card starts it hidden, the button stays there.
+- **A card with one profile draws the button under `legend: chips` too**, in place of its one chip.
+  The menu lists that profile's calendars and lists directly.
+- **A card of to-do lists alone gains the button** from two lists on, where it had none before when
+  each profile held a single list. `legend: false` takes it away:
+
+```yaml
+toolbar:
+  show: true
+  legend: false
+```
 
 ### Four Rare Lines Mean Something Else
 
@@ -177,8 +202,8 @@ overlay:
 ### The Visual Editor Saves a New Format
 
 The editor opens a card from any earlier version without a word and without a change. The first
-change you make and save writes the whole card in v8's format, with `config_version: 8` and a block
-per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
+change you make and save writes the whole card in v8's format, with `config_version: 8`, a
+`card_id` and a block per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
 looks as it did. v7 can't show a card saved this way; see [Before You Try v8](#before-you-try-v8).
 
 ### One More File for Manual Installs

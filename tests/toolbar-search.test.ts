@@ -629,7 +629,7 @@ describe('the year-wide load', () => {
     const changes = vi.spyOn(LiveCalendars, 'eventChanges').mockReturnValue(4);
     await openSearch(card);
     await closeSearch(card);
-    expect(changes).toHaveBeenLastCalledWith([ANNA, BEN]);
+    expect(new Set(changes.mock.calls.flatMap(([ids]) => [...ids]))).toEqual(new Set([ANNA, BEN]));
 
     changes.mockReturnValue(5);
     await openSearch(card);

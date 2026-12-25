@@ -9510,8 +9510,11 @@ class CalendarCardPro extends LitElement {
    */
   private _carryPendingChoice(): boolean {
     if (this._choosing === null || !this.isConnected || this._isBeingEdited) return false;
-    if (this._pendingSettle) this._settleChoices(this._choosing);
-    if (!this._missedChoices) return false;
+    const looks = this._pendingSettle;
+    if (looks) this._settleChoices(this._choosing);
+    // Read before it stood on its dashboard, a card has missed what another there had drafted.
+    const missed = looks && DeviceChoices.isDrafted(this._choosing);
+    if (!missed && !this._missedChoices) return false;
     this._readChoicesAgain();
     return true;
   }
@@ -11082,11 +11085,9 @@ class CalendarCardPro extends LitElement {
     // A to-do-only card has no calendar body: no month, dates or filter (spec §8.5). Its search
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
-    // A card with people or shared spaces draws its filter even with lists alone: its button, as
-    // the To-dos body does (backlog items 708, 823). A card of plain lists draws none.
-    const legend = this._calendarFilter.plainListsCard
-      ? undefined
-      : this._calendarFilter.filterLegend();
+    // A card with two lists or more draws its filter even with lists alone: its button, as
+    // the To-dos body does (backlog items 708, 823).
+    const legend = this._calendarFilter.filterLegend();
     const chipsShown = legend !== undefined && !legend.folded;
     const menu = todoOnly ? undefined : this._modes.modeMenu();
     this._modeWord = menu?.label ?? '';
@@ -13506,7 +13507,7 @@ class CalendarCardPro extends LitElement {
     return (
       this._pages.wantsNavigation ||
       this._offersLayouts ||
-      this._calendarFilter.wantsLegend ||
+      this._calendarFilter.offersFilter ||
       this._hasExpandAction ||
       this._todoSetup.kind !== 'none'
     );

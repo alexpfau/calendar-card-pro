@@ -10,6 +10,7 @@ import { drawAvatar, profileAvatar } from './avatar';
 import * as ChipStrip from './chip-strip';
 import * as Legend from './legend';
 import type * as Overlay from './overlay';
+import { focusCard } from './render';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Profiles from '../config/profiles';
@@ -181,10 +182,9 @@ export class FilterController {
   private _legendFitRaf: number | null = null;
 
   /**
-   * What of the legend held focus as the coming render began: a chip, by its calendar's id, or
-   * the filter's button (`handFocusFromChips`).
+   * What of the legend held focus as the coming render began (`handFocusFromChips`).
    */
-  private _chipFocusBefore: { chip: string } | 'button' | null = null;
+  private _chipFocusBefore: LegendPart | null = null;
 
   /**
    * The chip whose focus the filter's button took when the chips folded, kept while the button
@@ -395,35 +395,15 @@ export class FilterController {
 
   /**
    * Whether the card offers Only (backlog items 823, 782): on every card with a legend and two or
-   * more profiles, but one of plain lists, which draws no filter to choose Only in
-   * (`plainListsCard`), and one without lists where fewer than two profiles hold a calendar, which
-   * leaves Only nothing to leave out.
+   * more profiles, but one without lists where fewer than two profiles hold a calendar, which leaves
+   * Only nothing to leave out.
    */
   get wantsOnly(): boolean {
     const config = this._host.config();
     return (
       this.wantsLegend &&
       (config._profiles?.profiles.length ?? 0) > 1 &&
-      !this.plainListsCard &&
       (this._host.todoSetup().kind !== 'none' || Profiles.filterUnits(config.entities).length > 1)
-    );
-  }
-
-  /**
-   * Whether the card is lists alone, each profile one list and no one else: what an older card of
-   * lists upgrades to. It draws no filter, as such a card drew none: the sidebar's own blocks
-   * already show them. A profile that groups lists, links a person, or holds none (someone to-dos
-   * are assigned to) needs one.
-   */
-  get plainListsCard(): boolean {
-    return (
-      this._host.todoSetup().kind === 'todo-only' &&
-      (this._host
-        .config()
-        ._profiles?.profiles.every(
-          (profile) => profile.lists.length === 1 && profile.person === undefined,
-        ) ??
-        false)
     );
   }
 
@@ -801,11 +781,24 @@ export class FilterController {
   /**
    * Whether the configuration asks for the calendar legend, in either form, and leaves it a
    * calendar to list. A card whose every calendar is left out with `show_in_legend: false` has
-   * no legend: nothing drawn, no hidden calendars read, and nothing for a reset to undo.
+   * no legend: nothing drawn, no hidden calendars read, and nothing for a reset to undo. One with a
+   * single thing to hide reads them, since this device may have hidden it (`offersFilter`).
    */
   get wantsLegend(): boolean {
     const toolbar = Config.resolveToolbar(this._host.config());
     return toolbar.show && toolbar.legend !== false && this.filterIds.length > 0;
+  }
+
+  /**
+   * Whether the card has a filter for anyone: two calendars or lists to hide, or one that is hidden
+   * or starts so, which has to stay in reach. What this viewer's conditions leave of them decides
+   * whether it is drawn (`filterLegend`).
+   */
+  get offersFilter(): boolean {
+    if (!this.wantsLegend) return false;
+    const split = this._splitSources;
+    const count = this.filterIds.reduce((sum, id) => sum + (split.get(id)?.length ?? 1), 0);
+    return count > 1 || this.hiddenCalendars.size > 0 || this._startHidden().length > 0;
   }
 
   /** Whether the configuration asks for the legend as chips, which fold where they do not fit. */
@@ -820,7 +813,12 @@ export class FilterController {
    * names it: the name the configuration gives it, else Home Assistant's. While the card is
    * being edited every calendar is shown and nothing
    * toggles. Folded into a button under `menu`, and under `chips` while they did not all fit
-   * at this width (`syncLegendFit`).
+   * at this width (`syncLegendFit`) or fewer than two profiles have one, since a chip turns a whole
+   * profile on and off.
+   *
+   * None where this viewer has a single calendar or list to hide, unless it is hidden, or starts
+   * so, and has to stay in reach. An open menu that just showed it keeps its button until it closes.
+   * A profile that holds nothing counts too: what is assigned to it is hidden with it.
    *
    * @returns Legend description for the wrapper, or undefined for none
    */
@@ -946,14 +944,41 @@ export class FilterController {
     const chips = projection
       ? [...calendars, ...own].sort((a, b) => rankOf(a) - rankOf(b))
       : [...calendars, ...own];
-    const signature = this.legendSignature(Legend.legendItems({ calendars: chips, lists: loose }));
-    const folded = !this._wantsLegendChips || this._legendFoldedFor(signature);
+    const items = Legend.legendItems({ calendars: chips, lists: loose });
+    const startsHidden = new Set(this._startHidden());
+    const chosen = this.onlyActive;
+    if (
+      items.length < 2 &&
+      chosen === null &&
+      !items.some((item) => !item.shown || Profiles.keyHidden(startsHidden, item.id)) &&
+      !this.menuOpen
+    ) {
+      return undefined;
+    }
+    const drawn = chips.length + loose.length;
+    // Only one of several, or the to-dos nobody took, is something to show alone.
+    const offersOnly = this.wantsOnly && (drawn > 1 || chosen !== null || this._offersUnassigned);
+    const signature = this.legendSignature(items);
+    const folded =
+      !this._wantsLegendChips ||
+      (projection ? chips.length : drawn) < 2 ||
+      this._legendFoldedFor(signature);
     // A strip is judged for these chips at the width they were measured at (`syncLegendFit`).
     const scrolls = !folded && this._legendStrip === signature;
-    // Folded, or beside a strip, the button counts what it lists, since neither shows them all;
-    // one alone keeps the plain name, which "1 calendars" would read worse than.
-    const counts = chips.length + loose.length;
-    const counted = (folded || scrolls) && counts > 1;
+    // Folded, or beside a strip, the button counts the calendars its menu offers, each in a
+    // profile's split its own, since neither shows them all. One alone keeps the plain name, which
+    // "1 calendars" would read worse than, and so does a menu that offers anything else: a to-do
+    // list, or a person holding nothing.
+    const onlyCalendars =
+      loose.length === 0 &&
+      chips.every(
+        (chip) =>
+          !chip.listish &&
+          !chip.bare &&
+          !chip.parts?.length &&
+          (!Profiles.isProfileUnit(chip.id) || units.has(chip.id)),
+      );
+    const counted = (folded || scrolls) && items.length > 1 && onlyCalendars;
 
     return {
       calendars: chips,
@@ -974,16 +999,16 @@ export class FilterController {
       folded,
       ...(scrolls && { scrolls, strip: this._chipStrip }),
       ...(counted && {
-        totalName: translations.filterTotal.replace('{count}', String(counts)),
+        totalName: translations.filterTotal.replace('{count}', String(items.length)),
       }),
-      startsHidden: new Set(this._startHidden()),
+      startsHidden,
       hiddenName: translations.filterHidden,
       scopeText: lists.length > 0 ? translations.filterScopeLists : translations.filterScope,
       status: this._status,
       inert: this._host.isBeingEdited(),
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
-      ...(this.wantsOnly && { only: this._legendOnly(translations, chips.length) }),
+      ...(offersOnly && { only: this._legendOnly(translations, chips.length) }),
       onToggle: (id) => this.toggleCalendar(id),
       // Grid counts its days anew by who is left (`_syncGridLanes`).
       onClosed: () => {
@@ -1074,13 +1099,12 @@ export class FilterController {
     // keeps the key it has while they show it.
     const verdicts = this._host.visibility();
     const split = this._splitSources.has(id);
+    const seen = entries.filter(
+      (entry) => !Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+    );
     const entityIds = [
       ...new Set(
-        entries
-          .filter(
-            (entry) =>
-              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
-          )
+        seen
           .map((entry) => (entry as Types.EntityConfig | null)?.entity)
           .filter((entity): entity is string => typeof entity === 'string'),
       ),
@@ -1096,7 +1120,7 @@ export class FilterController {
               id: key,
               name: CalendarNames.calendarName(
                 entity,
-                { entities: entries as Types.EntityConfig[] },
+                { entities: seen as Types.EntityConfig[] },
                 this._host.hass(),
               ),
               color: EventUtils.getEntryAccentColor(
@@ -1658,58 +1682,105 @@ export class FilterController {
   }
 
   /**
-   * The part of the legend holding focus: a chip, by its calendar's id, or the filter's button. A
-   * button that shows everyone and goes with the press, Only's × or the emptied days' Show all,
-   * reads as the filter's button, which takes its focus.
+   * The part of the legend holding focus: a chip, by its calendar's id, a control of a menu row, by
+   * the row's and which of the row's it is, or the filter's button. A button that shows everyone and
+   * goes with the press, Only's × or the emptied days' Show all, reads as the filter's button, which
+   * takes its focus.
    * Focus anywhere else forgets which chip the button took focus from.
    *
    * @returns The part, or null where focus is elsewhere
    */
-  private _focusedLegendPart(): { chip: string } | 'button' | null {
+  private _focusedLegendPart(): LegendPart | null {
     const active = this._host.focusedInCard();
     if (active instanceof HTMLElement && active.classList.contains('legend-chip')) {
       return { chip: active.dataset.calendar ?? '' };
     }
     if (active?.matches('.legend-button')) return 'button';
     this._chipFoldedFrom = null;
+    if (active?.closest('dialog.legend-menu')) {
+      return { row: menuRowKey(active), control: active.classList[0] ?? '' };
+    }
     return active?.matches('.legend-only-clear, .calendars-hidden-show') ? 'button' : null;
   }
 
   /**
-   * Hands focus across where the render just made folded the legend's chips into the filter's
-   * button, or unfolded them, while one held it: a chip's to the button, and the button's back to
-   * the chip it came from, else the first chip, so a keyboard is not dropped at the start of the
-   * page (backlog item 670); a button drawn again elsewhere takes it back. Focus that survived
-   * the render is left alone.
+   * Hands focus on where the render just made took the part of the legend that held it, so a
+   * keyboard is never dropped at the start of the page (backlog item 670). Focus that survived the
+   * render is left alone. Otherwise it goes, in this order, to:
+   *
+   * - in an open menu, the same control of the same row, that row's checkbox, the first checkbox,
+   *   or the menu itself
+   * - the filter's button, for what held it as one, also where it is drawn again elsewhere, as the
+   *   To-dos view's is (backlog item 708)
+   * - the chip that held it, or the one the button took it from as the chips folded, else the first
+   * - the filter's button, which the chips folded into
+   * - the row's next control, else the card itself, where the whole filter went
    */
   handFocusFromChips(): void {
     const before = this._chipFocusBefore;
     this._chipFocusBefore = null;
     if (before === null) return;
     const root = this._host.renderRoot();
+    const card = root.querySelector<HTMLElement>('ha-card');
     const active = this._host.focusedInCard();
-    if (active !== null && active !== root.querySelector('ha-card')) return;
-    if (before === 'button') {
-      // A button drawn again in another place, as the To-dos view's moves between the filter's
-      // place and its room (backlog item 708), takes focus back.
-      const redrawn = root.querySelector<HTMLElement>('.legend-button');
-      if (redrawn !== null) {
-        redrawn.focus({ preventScroll: true });
-        return;
-      }
-      const chips = [
-        ...root.querySelectorAll<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chip'),
-      ];
-      const target =
-        chips.find((chip) => chip.dataset.calendar === this._chipFoldedFrom) ?? chips[0];
-      this._chipFoldedFrom = null;
-      target?.focus({ preventScroll: true });
+    if (active !== null && active !== card) return;
+
+    const focus = (target: HTMLElement): void => target.focus({ preventScroll: true });
+    const menu = root.querySelector<HTMLDialogElement>('dialog.legend-menu[open]');
+    if (typeof before === 'object' && 'row' in before && menu) {
+      const controls = [...menu.querySelectorAll<HTMLElement>('input, button')];
+      const own = controls.filter((control) => menuRowKey(control) === before.row);
+      focus(
+        own.find((control) => control.classList.contains(before.control)) ??
+          own[0] ??
+          controls.find((control) => control.matches('.legend-menu-check')) ??
+          menu,
+      );
       return;
     }
-    if (root.querySelector('.toolbar-legend:not([data-motion]) .legend-chip') !== null) return;
+
     const button = root.querySelector<HTMLElement>('.legend-button');
-    if (button === null) return;
-    this._chipFoldedFrom = before.chip;
-    button.focus({ preventScroll: true });
+    const chip = typeof before === 'object' && 'chip' in before ? before.chip : null;
+    if (button && chip === null) {
+      focus(button);
+      return;
+    }
+    const chips = [
+      ...root.querySelectorAll<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chip'),
+    ];
+    const from = chip ?? this._chipFoldedFrom;
+    this._chipFoldedFrom = null;
+    const next = chips.find((each) => each.dataset.calendar === from) ?? chips[0];
+    if (next) {
+      focus(next);
+      return;
+    }
+    if (button) {
+      this._chipFoldedFrom = chip;
+      focus(button);
+      return;
+    }
+    const control = root.querySelector<HTMLElement>(
+      '.toolbar-start > button, .view-switcher-segment[aria-pressed="true"], .view-switcher-pill, .toolbar-end > button',
+    );
+    if (control) focus(control);
+    else focusCard(card);
   }
+}
+
+/** A part of the legend that can hold focus. */
+type LegendPart = { chip: string } | { row: string | undefined; control: string } | 'button';
+
+/**
+ * The row of the filter's menu a control is in, by the calendar, list or profile it is for.
+ *
+ * @param control - A checkbox or a button in the menu
+ * @returns The row's key, or undefined for a control of no row, as Show all
+ */
+function menuRowKey(control: Element): string | undefined {
+  const row = control.closest('.legend-menu-row, .legend-menu-only-row, .legend-menu-person-head');
+  const keyed = row?.matches('[data-calendar], [data-person]')
+    ? row
+    : row?.querySelector('[data-calendar], [data-person]');
+  return keyed?.getAttribute('data-calendar') ?? keyed?.getAttribute('data-person') ?? undefined;
 }

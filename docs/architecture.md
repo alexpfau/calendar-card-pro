@@ -95,6 +95,7 @@ src/
 │   │   ├── stories.ts            # The Example Stories Quick Setup starts from
 │   │   ├── preview.ts            # Configurations previewed before a change is made
 │   │   ├── calendar-list.ts      # Entries grouped by calendar, and the list's operations
+│   │   ├── card-id.ts            # The id a card gets with its first change
 │   │   ├── split.ts              # Split This Calendar: when an entry can split, and what it writes
 │   │   ├── split-review.ts       # Where an entry's upcoming events land after a split
 │   │   ├── calendar-days.ts      # The card's week and clock rules, as Split's review reads them
