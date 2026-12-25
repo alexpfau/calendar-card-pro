@@ -1068,8 +1068,6 @@ todos: policy and lock: dom 1, activity 1
               <div class="grid-day-plane">
                 #text "\n        "
                 #comment "?lit$#$"
-                #text "\n        "
-                #comment "?lit$#$"
                 #comment ""
                 #text "\n    "
                 #comment "?lit$#$"
@@ -1325,8 +1323,6 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #text "\n      "
               <div class="grid-day-plane">
-                #text "\n        "
-                #comment "?lit$#$"
                 #text "\n        "
                 #comment "?lit$#$"
                 #comment ""
@@ -1768,8 +1764,6 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #text "\n      "
               <div class="grid-day-plane">
-                #text "\n        "
-                #comment "?lit$#$"
                 #text "\n        "
                 #comment "?lit$#$"
                 #text "\n        "

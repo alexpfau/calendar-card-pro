@@ -492,8 +492,6 @@
       <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n        "
-        #comment "?lit$#$"
         #comment ""
         #text "\n    "
         #comment "?lit$#$"
@@ -749,8 +747,6 @@
       #comment "?lit$#$"
       #text "\n      "
       <div class="grid-day-plane">
-        #text "\n        "
-        #comment "?lit$#$"
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
@@ -1414,8 +1410,6 @@
       #comment "?lit$#$"
       #text "\n      "
       <div class="grid-day-plane">
-        #text "\n        "
-        #comment "?lit$#$"
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "

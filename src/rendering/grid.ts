@@ -2921,6 +2921,15 @@ function renderDayBody(
     ViewConfig.resolveTimeGridOption(config, 'slot_minutes'),
   );
 
+  // Before the blocks and among them, so a day without a strip draws nothing for them.
+  const reaches = openDay
+    ? overflowBlocks.flatMap(({ overflow, horizontal }, index) => {
+        const placement = Grid.computeEventPlacement(overflow.startMin, overflow.endMin, band);
+        const edge = edges[blocks.length + index];
+        return placement ? [{ reach: renderOverflowReach(placement, edge, horizontal) }] : [];
+      })
+    : [];
+
   // Only today's column carries the line, and only when the current time is inside the
   // band. A line drawn across every column would say nothing; one clamped to an edge
   // would say something false.
@@ -2969,24 +2978,16 @@ function renderDayBody(
             ></div>`
       }
       <div class="grid-day-plane">
-        ${
-          openDay
-            ? overflowBlocks.map(({ overflow, horizontal }, index) => {
-                const placement = Grid.computeEventPlacement(
-                  overflow.startMin,
-                  overflow.endMin,
-                  band,
-                );
-                return placement
-                  ? renderOverflowReach(placement, edges[blocks.length + index], horizontal)
-                  : nothing;
-              })
-            : nothing
-        }
         ${repeat(
-          blocks,
-          ({ event }, index) => `${event._entityId}-${event.summary}-${index}`,
-          ({ event, horizontal, lane }, index) => {
+          [...reaches, ...blocks],
+          (item, index) =>
+            'event' in item
+              ? `${item.event._entityId}-${item.event.summary}-${index - reaches.length}`
+              : `more-${index}`,
+          (item, at) => {
+            if (!('event' in item)) return item.reach;
+            const { event, horizontal, lane } = item;
+            const index = at - reaches.length;
             const placement = Grid.computeEventPlacement(event.startMin, event.endMin, band);
 
             return placement

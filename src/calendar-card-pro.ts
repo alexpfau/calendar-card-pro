@@ -10961,8 +10961,8 @@ class CalendarCardPro extends LitElement {
     const rowBox = row.getBoundingClientRect();
     // In the card's own pixels: the overlay's card is first measured while the overlay still grows,
     // as in `_syncHeadingMiddle`.
-    const scale =
-      Math.abs(rowBox.width - row.offsetWidth) < 1 ? 1 : rowBox.width / row.offsetWidth || 1;
+    const laid = row.offsetWidth;
+    const scale = laid > 0 && Math.abs(rowBox.width - laid) >= 1 ? rowBox.width / laid : 1;
     const widthOf = (element: Element) => element.getBoundingClientRect().width / scale;
     const headingWidth = this._calendarBodyWidth(widthOf(this));
     const full = widthOf(probe);
