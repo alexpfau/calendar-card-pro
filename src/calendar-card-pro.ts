@@ -11265,7 +11265,8 @@ class CalendarCardPro extends LitElement {
   /**
    * Opens the Day Panel of a day on the page for a to-do a search picked that the page draws only
    * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event: a narrow
-   * month's from its Day List's "+N more", a wide month's from the day's cell, and Grid's from the
+   * month's from its Day List's "+N more", a wide month's or one too low for that list from the
+   * day's cell, and Grid's from the
    * "+N more" or collapsed marker that holds it, focus starting on the row the panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
@@ -11286,7 +11287,7 @@ class CalendarCardPro extends LitElement {
       return true;
     }
     if (this.effectiveView !== 'month') return false;
-    if (this._month.drawsNarrowMonth) {
+    if (this._month.listsMonthDay) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
       // draws no rows, and the fit may still move the pick into view.
       const drawn = this._month.monthListShownDrawn;

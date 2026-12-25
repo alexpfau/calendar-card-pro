@@ -127,6 +127,11 @@ export class MonthController {
    */
   private _short = false;
 
+  /** Whether the month draws the selected day's list, as a small one does unless it is too low. */
+  get listsMonthDay(): boolean {
+    return this.drawsNarrowMonth && !this._short;
+  }
+
   /** The least the day's list needs to be drawn, as last measured while it was. */
   private _listLeast: number | null = null;
 
