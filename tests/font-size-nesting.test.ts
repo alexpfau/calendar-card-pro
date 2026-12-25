@@ -622,6 +622,9 @@ const VIEWS = ['list', 'column', 'grid', 'month'] as const;
  */
 const CLOSE_ALONE = '__close_alone';
 
+/** Marks a variant that draws an opened day: its way back, what follows its name, and its note. */
+const OPENED_DAY = '__opened_day';
+
 const VARIANTS: Array<[string, Record<string, unknown>]> = [
   ['base', {}],
   // Today's date on the tile and drawn larger, a past day's smaller: the header's struts, which
@@ -687,6 +690,9 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
   // The overlay's card with its toolbar off: Close alone ends the heading row, and the title,
   // with no month under it, is the headline again.
   ['overlay close alone', { [CLOSE_ALONE]: true }],
+  // An opened day that holds nothing: Grid with no date of its own under a heading that names it.
+  // The other views draw the same heading over their days.
+  ['an opened day', { toolbar: { show: true, navigation: true }, [OPENED_DAY]: true }],
   // The month's name on its rule, on the plain rule (July begins mid-week) and in the week row
   // (June 1 begins an ISO week too). List view only; the other views repeat the base.
   [
@@ -825,11 +831,32 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
     : config.toolbar?.show
       ? headerToolbar(view, config)
       : undefined;
+  const opened = Boolean((config as unknown as Record<string, unknown>)[OPENED_DAY]);
+  if (opened && toolbar?.heading) {
+    toolbar.heading = { ...toolbar.heading, after: html`<div class="day-facts">50</div>` };
+  }
   const days = EventUtils.groupEventsByDay(EVENTS, drawn, false, 'en', view);
   const heads = LaneRender.laneHeads(Lanes.laneUniverse(effective, view), effective, null);
   const content =
     view === 'grid'
-      ? Render.renderGridGroupedEvents(days, effective, 'en', WEATHER, null, FROZEN_NOW)
+      ? Render.renderGridGroupedEvents(
+          days,
+          effective,
+          'en',
+          WEATHER,
+          null,
+          FROZEN_NOW,
+          undefined,
+          undefined,
+          false,
+          undefined,
+          false,
+          false,
+          [],
+          undefined,
+          0,
+          opened ? { headed: true, note: html`<div class="day-empty">No events</div>` } : undefined,
+        )
       : view === 'column'
         ? Render.renderColumnGroupedEvents(
             days,
@@ -868,6 +895,20 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
       undefined,
       undefined,
       toolbar,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      opened ? html`<button class="day-way-back"><span>Month</span></button>` : undefined,
     ),
     container,
   );
@@ -894,6 +935,8 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
     (best, list, index) => (list.length > dayLists[best].length ? index : best),
     0,
   );
+  // A list of all the days beside the weeks says no more than one of a week, the busiest day first.
+  const oneWeek = { ...effective, month: { ...effective.month, start: 'week' as const, weeks: 1 } };
   return html`${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null)}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: {
@@ -919,12 +962,12 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
     true,
   )}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
-    narrow: { selected: Dates.addDays(rowsStart, busiest), dayLists, short: true },
+    narrow: { selected: Dates.addDays(rowsStart, busiest), dayLists, short: true, tapLists: true },
   })}
-  ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
+  ${Render.renderMonthGroupedEvents(days, rowsStart, oneWeek, 'en', 4, null, false, {
     narrow: {
-      selected: Dates.addDays(rowsStart, busiest),
-      dayLists,
+      selected: rowsStart,
+      dayLists: dayLists.slice(busiest),
       beside: {
         days: true,
         scrolled: () => undefined,
@@ -1048,7 +1091,8 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
-const ANALYSES = new Map<readonly Declaration[], ReturnType<typeof analyzeAllUncached>>();
+/** The shipped stylesheet’s analysis, kept; a changed one is read once, and too large to keep. */
+let shipped: ReturnType<typeof analyzeAllUncached> | undefined;
 
 function analyzeAllUncached(declarations: readonly Declaration[]) {
   const runs = PASSES.map((pass) => ({ pass, ...analyze(pass.root, declarations, pass.label) }));
@@ -1062,8 +1106,9 @@ function analyzeAllUncached(declarations: readonly Declaration[]) {
 
 /** Run the analysis over every pass and merge the results, once per set of declarations. */
 function analyzeAll(declarations: readonly Declaration[] = DECLARATIONS) {
-  if (!ANALYSES.has(declarations)) ANALYSES.set(declarations, analyzeAllUncached(declarations));
-  return ANALYSES.get(declarations)!;
+  return declarations === DECLARATIONS
+    ? (shipped ??= analyzeAllUncached(declarations))
+    : analyzeAllUncached(declarations);
 }
 
 /** A font size measured against the parent's: it defers to whatever sizes the parent. */
@@ -1284,6 +1329,11 @@ describe('every piece of text is sized by its own option', () => {
       'custom-menu-label in custom-menu-row': ['--ha-font-size-m'],
       // A row of the collapsed switcher's menu, a view's word, sized as the rows above.
       'layout-menu-label in layout-menu-row': ['--ha-font-size-m'],
+      // An opened day's way back, in the title's place at its size, and what is said of the day
+      // beside its name and under it.
+      'span in day-way-back': ['--ha-font-size-m'],
+      'day-facts in toolbar-day': ['--ha-font-size-m'],
+      'day-empty in grid-day-header': ['--ha-font-size-m'],
       // The title is the card's headline without the toolbar. With it, the title is drawn in the
       // heading row as a label over the month, at Home Assistant's control size, and the month
       // takes the title's option; with the overlay's Close alone and no month, the headline again.
@@ -1332,11 +1382,10 @@ describe('every piece of text is sized by its own option', () => {
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
       // The month named on a month's first day, beside its number, in the month's size.
       'month-date-month in month-date': ['month_font_size'],
-      // The same in a small month, in the number's size on one line with it, or over it in a size of
-      // its own that `month_font_size` sets up to what fits (`fitNarrowFirsts`).
+      // The same in a small month, in the number's size on one line with it. Over it, the card
+      // writes what fits as generated text (`fitNarrowFirsts`), whose size `month-weeks.dst.test.ts` has.
       'month-date-month in day': ['day_font_size'],
       'month-first-day in day': ['day_font_size'],
-      'month-first-over in day': ['--calendar-card-month-first-size', 'day_font_size'],
       // Under a small month too low for a day's list, what a press on a date does.
       'span in month-hint': ['time_font_size'],
       // The Day List beside a small month: the way on at its end in the event font, the way back in the time's

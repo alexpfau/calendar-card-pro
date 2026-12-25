@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 192845 348d4790819a3f8f
+      #adopted 199751 f232dcaa5af0147b
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -852,9 +852,7 @@ todos: policy and lock: dom 1, activity 1
                 <span class="month-date">
                   <span class="day month-first" style="--calendar-card-month-first-size:min(10px, 0.75em);">
                     #comment "?lit$#$"
-                    <span class="month-first-over">
-                      #comment "?lit$#$"
-                      #text "Jun"
+                    <span class="month-first-over" data-month="Jun">
                     #comment "?lit$#$"
                     #comment ""
                     <span class="month-date-month">
@@ -1324,9 +1322,7 @@ todos: policy and lock: dom 1, activity 1
                 <span class="month-date">
                   <span class="day month-first" style="--calendar-card-month-first-size:min(10px, 0.75em);">
                     #comment "?lit$#$"
-                    <span class="month-first-over">
-                      #comment "?lit$#$"
-                      #text "Jul"
+                    <span class="month-first-over" data-month="Jul">
                     #comment "?lit$#$"
                     #comment ""
                     <span class="month-date-month">
@@ -1796,7 +1792,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 192845 348d4790819a3f8f
+      #adopted 199751 f232dcaa5af0147b
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -3358,9 +3354,9 @@ todos: policy and lock: dom 1, activity 1
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
-    "language": 70,
-    "locale": 97,
-    "locale.first_weekday": 77,
+    "language": 68,
+    "locale": 101,
+    "locale.first_weekday": 81,
     "locale.language": 1,
     "locale.time_format": 17,
     "locale.time_zone": 2,
@@ -3376,7 +3372,7 @@ todos: policy and lock: dom 1, activity 1
     "states.calendar.ben.attributes.supported_features": 3,
     "themes": 6,
     "themes.darkMode": 6,
-    "translationMetadata": 70
+    "translationMetadata": 68
   },
   "messages": [
     "connection.addEventListener \"ready\"",

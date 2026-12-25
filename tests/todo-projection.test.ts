@@ -363,9 +363,9 @@ describe('dated to-dos beside a calendar failure', () => {
   );
 
   it.each([
-    ['list', '.date-column .day-add-button'],
-    ['column', '.column-day-header.day-add-button'],
-  ])('keeps the empty date and its add action in %s', async (view, selector) => {
+    ['list', '.date-column .day-opens-apart'],
+    ['column', '.column-day-header .day-opens-apart'],
+  ])('keeps the empty date and what it opens in %s', async (view, selector) => {
     failedCalendars = new Set([ANNA, BEN]);
     lists = { [CHORES]: [pushed('bag', 'Pack the swim bag', { due: '2026-06-18' })] };
     const card = await mount(
@@ -375,8 +375,7 @@ describe('dated to-dos beside a calendar failure', () => {
     const date = $(card, '#calendar-card-day-2026-06-17')!;
     const add = date.closest<HTMLElement>(selector);
     expect(add?.getAttribute('role')).toBe('button');
-    expect(add?.getAttribute('aria-label')).toBe('Add to-do');
-    expect(add?.getAttribute('aria-describedby')).toBe(date.id);
+    expect(add?.getAttribute('aria-label')).toBe('Open Day, Wednesday, June 17, 2026');
     expect(add?.tabIndex).toBe(0);
     expect(getComputedStyle(add!).visibility).not.toBe('hidden');
     expect(getComputedStyle($(card, '.empty-day-title')!).visibility).toBe('hidden');
@@ -1445,7 +1444,7 @@ describe('a calendar to-do that leaves', () => {
     expect(text(focused(card)?.querySelector('.todo-title'))).toBe('Call the dentist');
   });
 
-  it('hands focus to the day’s add button where its day keeps no to-do', async () => {
+  it('hands focus to the day’s date where its day keeps no to-do', async () => {
     const card = await mount({
       view: 'list',
       days_to_show: 7,
@@ -1455,7 +1454,7 @@ describe('a calendar to-do that leaves', () => {
     // Thursday's date cell, its add button in it, is drawn anew in its first event's row.
     await push(card, CHORES, without('c5'));
     const add = focused(card)!;
-    expect(add.classList.contains('day-add-button')).toBe(true);
+    expect(add.classList.contains('day-opens-apart')).toBe(true);
     expect(
       add.closest('.day-table')!.querySelector('#calendar-card-day-2026-06-18'),
     ).not.toBeNull();
@@ -2070,7 +2069,9 @@ describe('a wide month', () => {
     // the event it took and its to-do. No count of to-dos in its date row.
     const tuesday = $(card, '#month-item-2026-06-16-more')!;
     expect(text(tuesday)).toBe('+2 more');
-    expect(tuesday.getAttribute('aria-label')).toBe('+2 more, 1 event, 1 to-do, Tuesday, June 16');
+    expect(tuesday.getAttribute('aria-label')).toBe(
+      '+2 more, 1 event, 1 to-do, Tuesday, June 16, 1 of them ended',
+    );
     expect($$(card, '.todo-month-mark[data-todo-day="2026-06-16"]')).toEqual([]);
     // Today's one free track reads "+N more" for its three; the entry is the mark's part.
     const today = $(card, '#month-todo-2026-06-17-more')!;
@@ -2271,7 +2272,7 @@ describe('a wide month', () => {
       ).toEqual(TAKEN[capacity] ?? []);
       if (capacity === 4) {
         expect(kept).toContain(
-          'month-item-2026-06-16-more +2 more, 1 event, 1 to-do, Tuesday, June 16',
+          'month-item-2026-06-16-more +2 more, 1 event, 1 to-do, Tuesday, June 16, 1 of them ended',
         );
       }
       if (capacity === 1) {
@@ -3873,10 +3874,10 @@ describe('where details open, an event’s and a to-do’s alike (backlog item 6
 
 describe('what stays drawn as a day’s to-dos come and go', () => {
   it.each([
-    ['Columns', { ...COLUMNS, days_to_show: 4 }, 900, '.column-day-header.day-add-button'],
-    ['List', { view: 'list', days_to_show: 4 }, 400, '.date-column .day-add-button'],
+    ['Columns', { ...COLUMNS, days_to_show: 4 }, 900, '.column-day-header .day-opens-apart'],
+    ['List', { view: 'list', days_to_show: 4 }, 400, '.date-column .day-opens-apart'],
   ])(
-    'keeps today’s focused add button as the overdue count comes and goes (%s)',
+    'keeps today’s focused date as the overdue count comes and goes (%s)',
     async (_name, config, width, selector) => {
       // Nothing on today, nothing overdue: today draws no to-do part at all.
       lists = { [CHORES]: [CHORE_ITEMS[4]], [SHOPPING]: [] };

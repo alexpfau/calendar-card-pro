@@ -1795,7 +1795,7 @@ describe('rows on calendar days (backlog item 556)', () => {
       await settle([card]);
 
       const now = focusOf(card)!;
-      expect(now.classList.contains('day-add-button')).toBe(true);
+      expect(now.classList.contains('day-opens-apart')).toBe(true);
       expect(now.isConnected).toBe(true);
       expect(now.closest<HTMLElement>('td.date-column')!.style.display).toBe('');
       expect($(card, '.content-container [data-motion]')).toBeNull();

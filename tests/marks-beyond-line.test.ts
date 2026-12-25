@@ -404,6 +404,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],
+  '.day-way-back > span': 'the name of the view an opened day leads back to, no event text',
+  '.day-facts': 'an opened day’s forecast, week and second date, no event text',
   '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
   '.toolbar-heading .toolbar-legend.scrolls':
@@ -443,6 +445,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-narrow-marks': 'a capsule of colored segments, which draws no text',
   '.month-day-list-probe': 'the day’s list staged for the card to fit from, never seen',
   '.month-weeks': 'a low card’s small weeks, which hold no event’s text',
+  '.month-days': 'the days’ scrolling list, whose rows keep their own padding',
+  '.month-days-back:not(:focus-visible)': 'the way back to the weeks, unseen until focus is on it',
   '.month-hint': 'the card’s own words, which wrap',
   '.month-day-list-rows.scrolls':
     'the overlay’s scrolling day list, whose rows keep their own padding',

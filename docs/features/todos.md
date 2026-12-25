@@ -1276,11 +1276,11 @@ day_tap_action:
 
 - **+** is named **Add** where it adds both, **Add event** where no list takes a new to-do, and
   **Add to-do** where no calendar takes a new event; then it opens the to-do form alone.
-- With `day_tap_action: add-event`, a pressed day opens the same form in every layout, as do the Day
-  List's header and the Day Panel's **+**. So does a press on the card with `add-event` in
+- With `day_tap_action: add-event`, a pressed day opens the same form in every layout, as does the Day
+  Panel's **+**. So does a press on the card with `add-event` in
   `tap_action` or `hold_action`.
 - In Grid, a pressed hour dates the to-do too: press Thursday at 16:00, switch to **To-do**, and it
-  is due then, on a list that keeps times. A press on a day's date or in the all-day band gives it
+  is due then, on a list that keeps times. A press beside a day's date or in the all-day band gives it
   the day alone. While that form shows **To-do**, the grid draws the to-do on its day, at its time
   if it has one, wherever it would draw it once added, and moves it as you change its date, time or
   list. With no due date, or due on a day the grid does not show, there is nothing to draw.

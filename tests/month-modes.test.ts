@@ -16,7 +16,6 @@ import type * as Types from '../src/config/types';
 import * as CardSize from '../src/rendering/card-size';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { cardStyles } from '../src/rendering/styles';
-import { fitNarrowFirsts } from '../src/utils/month-line-fit';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -44,12 +43,19 @@ interface CardUnderTest extends HTMLElement {
 
 class RecordingResizeObserver {
   static instances: RecordingResizeObserver[] = [];
+  readonly targets = new Set<Element>();
   constructor(readonly callback: (entries: Array<{ contentRect: { width: number } }>) => void) {
     RecordingResizeObserver.instances.push(this);
   }
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
+  observe(target: Element): void {
+    this.targets.add(target);
+  }
+  unobserve(target: Element): void {
+    this.targets.delete(target);
+  }
+  disconnect(): void {
+    this.targets.clear();
+  }
 }
 
 const EVENTS = [
@@ -108,9 +114,12 @@ const small = (area: number): typeof heights => [
 
 let dialogs: string[] = [];
 const record = (event: Event) => dialogs.push((event as CustomEvent).detail.dialogTag);
-const originals = ['offsetHeight', 'offsetWidth', 'clientHeight'].map(
+const originals = ['offsetHeight', 'offsetWidth', 'offsetTop', 'clientHeight'].map(
   (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const,
 );
+
+const define = (name: string, get: (this: HTMLElement) => number) =>
+  Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -121,8 +130,6 @@ beforeEach(() => {
   heights = [];
   dialogs = [];
   document.addEventListener('show-dialog', record);
-  const define = (name: string, get: (this: HTMLElement) => number) =>
-    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
   define('offsetHeight', function () {
     return heightOf(this);
   });
@@ -157,17 +164,29 @@ const settle = async (card: CardUnderTest) => {
   await card.updateComplete;
 };
 
+let widthNow = 0;
+
 async function setWidth(card: CardUnderTest, width: number): Promise<void> {
+  widthNow = width;
   for (const observer of RecordingResizeObserver.instances) {
     observer.callback([{ contentRect: { width } }]);
   }
   await settle(card);
 }
 
-/** The card again, its events area this tall. */
-async function setArea(card: CardUnderTest, area: number): Promise<void> {
-  heights = small(area);
-  card.requestUpdate();
+/**
+ * The events area this tall, which the card hears as a browser tells it: from what it watches, at
+ * the width it had. Nothing asks it to update.
+ */
+async function setArea(
+  card: CardUnderTest,
+  area: number,
+  more: typeof heights = [],
+): Promise<void> {
+  heights = [...more, ...small(area)];
+  for (const { targets, callback } of RecordingResizeObserver.instances) {
+    if (targets.has(card)) callback([{ contentRect: { width: widthNow } }]);
+  }
   await settle(card);
 }
 
@@ -203,10 +222,14 @@ const find = (card: CardUnderTest, selector: string) =>
 const count = (card: CardUnderTest, selector: string) =>
   card.shadowRoot!.querySelectorAll(selector).length;
 
-/** Presses a day of the small weeks, by its date in November; October 26 is their first. */
+/** Taps a day of the small weeks, by its date in November; October 26 is their first. */
 async function press(card: CardUnderTest, date: number): Promise<void> {
   const day = card.shadowRoot!.querySelectorAll('.month-day')[date + 5];
-  day.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+  const at = { bubbles: true, composed: true, cancelable: true, clientX: 5, clientY: 5 };
+  const pointer = { ...at, pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse' };
+  day.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  day.dispatchEvent(new PointerEvent('pointerup', pointer));
+  day.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
   await settle(card);
 }
 
@@ -294,6 +317,63 @@ describe('a card too low for the day’s list', () => {
     expect(dialogs).toEqual([DAY_PANEL_TAG]);
   });
 
+  /** Presses a key on a day of the small weeks, by its date in November. */
+  const key = async (card: CardUnderTest, date: number, name: string) => {
+    const day = card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')[date + 5];
+    day.focus();
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true }));
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: name, bubbles: true, composed: true }));
+    await settle(card);
+  };
+  const alone = async (rest: Record<string, unknown>) => {
+    heights = small(250);
+    return mount(undefined, 400, { ...slot, ...rest }, 'grid');
+  };
+  const selected = (card: CardUnderTest) =>
+    find(card, '.month-selected')!.getAttribute('aria-label');
+
+  it.each(['open-day', 'day-panel', 'add-event'])(
+    'lists the day in the Day Panel by a tap and by the keys: %s',
+    async (action) => {
+      const card = await alone({ day_tap_action: { action } });
+      expect(find(card, '.month-hint')).not.toBeNull();
+      await press(card, 19);
+      expect(selected(card)).toContain('November 19');
+      await key(card, 20, 'Enter');
+      await key(card, 21, ' ');
+      expect(selected(card)).toContain('November 21');
+      expect(dialogs).toEqual([DAY_PANEL_TAG, DAY_PANEL_TAG, DAY_PANEL_TAG]);
+    },
+  );
+
+  it('does nothing by a tap where the author says so, nor promises to, and lists by the keys', async () => {
+    const card = await alone({ day_tap_action: { action: 'none' } });
+    expect(find(card, '.month-hint')).toBeNull();
+    expect(find(card, '.month-container')!.hasAttribute('aria-description')).toBe(false);
+    expect(count(card, '.month-weeks > .month-week')).toBe(6);
+    await press(card, 19);
+    expect(selected(card)).toContain('November 18');
+    expect(dialogs).toEqual([]);
+    await key(card, 20, 'Enter');
+    await key(card, 21, ' ');
+    expect(dialogs).toEqual([DAY_PANEL_TAG, DAY_PANEL_TAG]);
+  });
+
+  it('runs the author’s own tap instead, and says nothing of a list', async () => {
+    const actions: unknown[] = [];
+    const heard = (event: Event) => actions.push((event as CustomEvent).detail);
+    document.addEventListener('hass-action', heard);
+    try {
+      const tap = { action: 'navigate', navigation_path: '/there' };
+      const card = await alone({ tap_action: tap });
+      expect(find(card, '.month-hint')).toBeNull();
+      await press(card, 19);
+      expect([actions.length, dialogs]).toEqual([1, []]);
+    } finally {
+      document.removeEventListener('hass-action', heard);
+    }
+  });
+
   it('keeps the week numbers’ gutter in the weeks that scroll', async () => {
     heights = small(250);
     const card = await mount(undefined, 400, { ...slot, show_week_numbers: 'iso' }, 'grid');
@@ -321,6 +401,59 @@ describe('a card too low for the day’s list', () => {
   });
 });
 
+describe('a card whose height alone changes', () => {
+  it('leaves its month and comes back to it, and lists the day again', async () => {
+    const at = async (width: number, areas: number[]) => {
+      heights = small(areas[0]);
+      const card = await mount(undefined, width, { grid_options: { rows: 8 } }, 'grid');
+      const seen = [drawn(card)];
+      for (const area of areas.slice(1)) {
+        await setArea(card, area);
+        seen.push(drawn(card));
+      }
+      return seen;
+    };
+    const month = 'full_month: 6 titled weeks';
+    const list = 'day_list: 6 small weeks, a list';
+    const alone = 'day_list: 6 small weeks';
+    expect(await at(900, [570, 404, 420, 421])).toEqual([month, list, list, month]);
+    // Too low for the list beside them as well, which asks for 304 px.
+    expect(await at(900, [570, 300, 570])).toEqual([month, alone, month]);
+    expect(await at(400, [500, 250, 500])).toEqual([list, alone, list]);
+  });
+
+  it('brings the selected week into view whenever its box is a new one', async () => {
+    // The third week, 102 px down, in a box of 100.
+    define('offsetTop', function () {
+      const week = this.closest('.month-week');
+      return week ? 51 * [...week.parentElement!.querySelectorAll('.month-week')].indexOf(week) : 0;
+    });
+    heights = [['.month-weeks', 100], ...small(250)];
+    const card = await mount(undefined, 400, { grid_options: { rows: 5 } }, 'grid');
+    await press(card, 27);
+    const box = find(card, '.month-weeks')!;
+    const top = box.scrollTop;
+    expect(top).toBeGreaterThan(0);
+
+    await setArea(card, 570);
+    expect(find(card, '.month-weeks')).toBeNull();
+    await setArea(card, 250, [['.month-weeks', 100]]);
+    expect(find(card, '.month-weeks')).not.toBe(box);
+    expect(find(card, '.month-weeks')!.scrollTop).toBe(top);
+  });
+
+  it('reads what the Day List says of itself where the month falls back to it', async () => {
+    const names = (card: CardUnderTest) => count(card, '.month-narrow .month-first-over');
+    expect(names(await mount(undefined, 400))).toBe(2);
+    expect(names(await mount({ day_list: { show_month: false } }, 400))).toBe(0);
+    // Heard as the form changes, too, and not by the month it leaves.
+    const card = await mount({ day_list: { show_month: false } }, 900);
+    expect(text(find(card, '.month-container'))).toContain('Dec');
+    await setWidth(card, 400);
+    expect(text(find(card, '.month-container'))).not.toContain('Dec');
+  });
+});
+
 describe('the Day List', () => {
   it('says that the filter emptied a day, with the way back', async () => {
     const card = await mount({ mode: 'day_list' }, 400, {
@@ -344,28 +477,65 @@ describe('the Day List', () => {
     expect(text(find(card, '.month-day-list-rows'))).toBe('No events');
   });
 
-  it('stacks a 1st’s month over its number only where its day is narrower than both', () => {
-    const month = document.createElement('div');
-    month.className = 'month-narrow';
-    month.innerHTML = '<div class="month-day"><span class="day month-first"></span></div>';
-    document.body.append(month);
-    const first = month.querySelector('.month-first')!;
-    const stacked = (day: number, both: number) => {
-      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
-        configurable: true,
-        get(this: HTMLElement) {
-          return this.className === 'month-day' ? day : both;
-        },
-      });
-      fitNarrowFirsts(document.body);
-      return first.hasAttribute('data-stacked');
+  describe('names a 1st', () => {
+    /** Two 1sts as a narrow month draws them, ten pixels a character, and what they come to. */
+    const firsts = async (...names: string[]) => {
+      vi.resetModules();
+      const { fitNarrowFirsts } = await import('../src/utils/month-line-fit');
+      const month = document.createElement('div');
+      month.className = 'month-narrow';
+      month.innerHTML = names
+        .map(
+          (name) =>
+            `<div class="month-day"><span class="day month-first"><span class="month-first-over" data-month="${name}"></span>${name} 1</span></div>`,
+        )
+        .join('');
+      document.body.replaceChildren(month);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        font: '',
+        measureText: (drawn: string) => ({ width: 10 * Array.from(drawn).length }),
+      } as unknown as CanvasRenderingContext2D);
+      return (day: number) => {
+        define('offsetWidth', function () {
+          return this.className === 'month-day' ? day : 0;
+        });
+        fitNarrowFirsts(document.body);
+        return [...month.querySelectorAll<HTMLElement>('.month-first')].map((first) =>
+          first.hasAttribute('data-stacked')
+            ? `over: ${first.querySelector<HTMLElement>('.month-first-over')!.dataset.drawn}`
+            : 'beside',
+        );
+      };
     };
-    expect([stacked(48, 46), stacked(48, 47), stacked(60, 47), stacked(0, 0)]).toEqual([
-      false,
-      true,
-      false,
-      false,
-    ]);
+
+    it('beside its number where both have room, and over it where one has not', async () => {
+      const at = await firsts('Nov', 'Dec');
+      expect(at(52)).toEqual(['beside', 'beside']);
+      expect(at(51)).toEqual(['over: Nov', 'over: Dec']);
+      expect(at(60)).toEqual(['beside', 'beside']);
+      expect(at(0)).toEqual(['beside', 'beside']);
+      expect((await firsts('Marras', 'Joulu'))(75)).toEqual(['over: Marras', 'over: Joulu']);
+    });
+
+    it('with what fits of it, and without a month where hardly a letter does', async () => {
+      const at = await firsts('Marras', 'Joulu');
+      expect(at(52)).toEqual(['over: Marra', 'over: Joulu']);
+      expect(at(37)).toEqual(['over: Mar', 'over: Jou']);
+      expect(at(22)).toEqual(['over: Ma', 'over: Jo']);
+      expect(at(21)).toEqual(['over: ', 'over: ']);
+    });
+
+    it('once, and touches nothing while its text, font and day stay', async () => {
+      const at = await firsts('Marras', 'Joulu');
+      at(37);
+      const watcher = new MutationObserver(() => {});
+      watcher.observe(document.body, { attributes: true, childList: true, subtree: true });
+      for (let render = 0; render < 12; render++) at(37);
+      expect(watcher.takeRecords()).toEqual([]);
+      at(60);
+      expect(watcher.takeRecords().length).toBeGreaterThan(0);
+      watcher.disconnect();
+    });
   });
 });
 
@@ -437,9 +607,7 @@ describe('the Day List beside the weeks', () => {
       const forms: string[] = [];
       for (const area of areas) {
         // Under the area's own 1 px of padding.
-        heights = beside(area + 1);
-        card.requestUpdate();
-        await settle(card);
+        await setArea(card, area + 1, beside(area + 1));
         forms.push(`${area}: ${find(card, '.month-beside') ? 'beside' : 'under'}`);
       }
       return forms;

@@ -18,7 +18,9 @@ describe('headPin', () => {
     ['a head taller than the whole area', 79, 0, 68, 440, 'none'],
     ['an area that does not scroll', 80, 20, 800, 800, 'none'],
     ['an area not laid out', 80, 20, 0, 0, 'none'],
-    ['a head not laid out', 0, 20, 228, 800, 'none'],
+    ['neither laid out', 0, 0, 228, 800, 'none'],
+    ['a band without a head, as an opened day’s', 0, 70, 228, 800, 'all'],
+    ['a band without a head, past two thirds', 0, 160, 228, 800, 'none'],
   ] as const)('%s', (_case, headPx, bandPx, areaPx, contentPx, expected) => {
     expect(headPin(headPx, bandPx, areaPx, contentPx)).toBe(expected);
   });

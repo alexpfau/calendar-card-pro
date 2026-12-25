@@ -594,7 +594,7 @@
           #text "\n    "
         #text "\n  "
         #comment "?lit$#$"
-        <button class="month-more" type="button" tabindex="-1" data-ends="" id="month-item-2026-06-16-more" aria-label="+2 more, Tuesday, June 16">
+        <button class="month-more" type="button" tabindex="-1" data-ends="" id="month-item-2026-06-16-more" aria-label="+2 more, Tuesday, June 16, 2 of them ended">
           #text "\n    "
           #comment "?lit$#$"
           <bdi dir="ltr">

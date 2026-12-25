@@ -106,6 +106,14 @@ export const BACK_ACTION = 'back';
 export const OVERLAY_ACTION = 'overlay';
 
 /**
+ * The two values of `day_tap_action` alone: `open-day` opens the pressed day inside the card
+ * (`rendering/opened-day.ts`), `day-panel` in the Day Panel. Neither is an action of a card, an
+ * event or a button.
+ */
+export const OPEN_DAY_ACTION = 'open-day';
+export const DAY_PANEL_ACTION = 'day-panel';
+
+/**
  * The actions the card runs itself rather than handing to Home Assistant, in the order the
  * editor offers them. None is about one event, so on an event they are nothing
  * (`eventActionKind`). `back` comes last: the five before it act on the card, and it acts on the

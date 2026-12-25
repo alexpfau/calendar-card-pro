@@ -2716,6 +2716,11 @@ export interface Translations {
    */
   openFullSize: string;
   /**
+   * What opens a day inside the card: the button that ends the Day Panel, and, before the day's own
+   * name, a date a press opens (backlog item 772): "Open Day".
+   */
+  openDay: string;
+  /**
    * What a month day says in its last line about the events it has no room for, with `{count}`
    * where their number goes: "+{count} more", "+2 more".
    */
@@ -2762,6 +2767,10 @@ export interface Translations {
 
   /** From that list back to its weeks, on a button only the keyboard sees. */
   backToMonth: string;
+
+  /** In the name of a day's "+N more": how many of what it counts have ended, with `{count}`. */
+  endedCount: string;
+
   /**
    * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
    * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where

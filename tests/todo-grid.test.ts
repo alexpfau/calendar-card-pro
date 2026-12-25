@@ -1190,7 +1190,8 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       const rows = text(panel?.shadowRoot?.querySelector('.day-panel-rows'));
       expect(rows.match(/Fair/g)).toHaveLength(duplicates ? 2 : 1);
       if (!duplicates) expect(rows).toContain('Picnic');
-      expect(rows).not.toContain('Finished');
+      // The panel lists the whole date, what Grid leaves out as over included.
+      expect(rows).toContain('Finished');
     },
   );
 

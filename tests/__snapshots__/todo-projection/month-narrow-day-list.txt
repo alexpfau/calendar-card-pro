@@ -75,9 +75,7 @@
         <span class="month-date">
           <span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em)">
             #comment "?lit$#$"
-            <span class="month-first-over">
-              #comment "?lit$#$"
-              #text "Jun"
+            <span class="month-first-over" data-month="Jun">
             #comment "?lit$#$"
             #comment ""
             <span class="month-date-month">
@@ -613,9 +611,7 @@
         <span class="month-date">
           <span class="day month-first" style="--calendar-card-month-first-size: min(10px, 0.75em)">
             #comment "?lit$#$"
-            <span class="month-first-over">
-              #comment "?lit$#$"
-              #text "Jul"
+            <span class="month-first-over" data-month="Jul">
             #comment "?lit$#$"
             #comment ""
             <span class="month-date-month">

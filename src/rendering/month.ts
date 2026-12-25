@@ -111,6 +111,16 @@ export interface MonthOptions {
   readonly scaleLines?: MonthScaleLines;
   /** What may be said of a day without events; all of it unless a calendar shown failed. */
   readonly emptyDays?: EmptyDays;
+  /** What a press on a wide month's day does; absent where it is the card's own. */
+  readonly press?: MonthDayPress;
+}
+
+/** What a press on a wide month's day does, as its cell shows it (backlog item 772). */
+export interface MonthDayPress {
+  /** Whether it opens the day inside the card, rather than a dialog. */
+  readonly opens: boolean;
+  /** Whether the number alone opens it, the rest of the day adding an event. */
+  readonly apart: boolean;
 }
 
 /** The lines an event set at a `text_scale` other than 1 takes, by scale. */
@@ -200,6 +210,8 @@ export interface MonthNarrow {
   readonly short?: boolean;
   /** The list beside the weeks, or undefined while it is under them. */
   readonly beside?: MonthBeside;
+  /** Whether a tap on a day of those weeks lists it in the Day Panel, which a line then says. */
+  readonly tapLists?: boolean;
 }
 
 /**
@@ -804,8 +816,9 @@ function isOtherMonth(date: Date, headerMonth: Date | null): boolean {
  * The cell is also the month's grid cell for the keyboard and assistive technology: named for its
  * day and how many events it holds, the month's tab stop where it is `focused`, and the owner of
  * the bars, lines and "+N more" starting on it (`aria-owns`), which are drawn beside it rather
- * than in it. The date it names is hidden, so the row holds cells alone. Enter on it opens the
- * day's panel, a dialog, which it says (`aria-haspopup`); a narrow cell selects its day instead.
+ * than in it. The date it names is hidden, so the row holds cells alone. Enter on it does what a
+ * press does, which it says where that opens a dialog (`aria-haspopup`), and Space opens the day's
+ * panel; a narrow cell selects its day instead.
  *
  * @param date - The day's local midnight
  * @param column - Its column, from 0
@@ -833,6 +846,7 @@ function renderDay(
     todos?: string;
     /** Whether it is the page's first day, which names its second calendar's month. */
     first?: boolean;
+    press?: MonthDayPress;
   },
   isWeekendDay: boolean,
   hass?: Types.Hass | null,
@@ -860,9 +874,12 @@ function renderDay(
   // stylesheet's custom property.
   const ink = (color: string | undefined) =>
     Leaves.datePartStyle({ color, 'font-weight': weight, opacity });
+  const apart = cell.press?.apart === true;
   const number = html`<span
-    class=${todayTile ? 'day today-tile' : cell.selected ? 'day month-picked' : 'day'}
+    class=${`${todayTile ? 'day today-tile' : cell.selected ? 'day month-picked' : 'day'}${apart ? ' day-opens-apart' : ''}`}
     style=${cell.selected && !todayTile ? nothing : ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
+    .calendarCardDaySlot=${apart ? Activation.daySlot(date.getTime()) : undefined}
+    .calendarCardDayAdd=${apart ? date.getTime() : undefined}
     >${Zone.date(date)}</span
   >`;
   const parts = showsMonth
@@ -880,6 +897,7 @@ function renderDay(
 
   return html`
     <div
+      aria-haspopup=${cell.press?.opens ? nothing : 'dialog'}
       class=${classMap({
         'month-day': true,
         today: isToday,
@@ -892,7 +910,6 @@ function renderDay(
       role="gridcell"
       tabindex=${cell.focused ? '0' : '-1'}
       aria-label=${monthCellName(date, cell.count, language, config) + (cell.todos ?? '')}
-      aria-haspopup="dialog"
       aria-owns=${cell.owns.length > 0 ? cell.owns.join(' ') : nothing}
       aria-current=${isToday ? 'date' : nothing}
       aria-selected=${cell.selected ? 'true' : nothing}
@@ -1247,21 +1264,28 @@ function renderMore(
   hass?: Types.Hass | null,
   more?: MonthOptions['more'],
   parts = '',
-  short = false,
+  short: 'ends' | 'alone' | undefined = undefined,
+  ended = 0,
 ): TemplateResult {
   const text = TextDirection.inLanguageDirection(
     Localize.getTranslations(language).moreEvents.replace('{count}', () => String(count)),
     TextDirection.languageMark(language, hass),
   );
   const drawn = `+${count}`;
+  const over =
+    ended > 0
+      ? `${Localize.getTranslations(language).separator}${Localize.getTranslations(
+          language,
+        ).endedCount.replace('{count}', () => String(ended))}`
+      : '';
   return html`<button
     class="month-more"
-    ?data-ends=${short}
+    ?data-ends=${short === 'ends'}
     type="button"
     id=${monthItemId(date, 'more')}
     tabindex="-1"
-    style=${short ? nothing : styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
-    aria-label=${`${short && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${Leaves.dayName(date, language)}`}
+    style=${short === 'ends' ? nothing : styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
+    aria-label=${`${short && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${Leaves.dayName(date, language)}${over}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -1294,6 +1318,7 @@ function renderMore(
  * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @param selectedKey - The explicitly picked day, `YYYY-MM-DD`
  * @param emptyDays - What may be said of a day without events, which only a whole load may count
+ * @param press - What a press on a day does
  * @returns The row
  */
 function renderWeek(
@@ -1310,6 +1335,7 @@ function renderWeek(
   linesAt: (scale: number) => number = monthLinesAt(),
   selectedKey?: string,
   emptyDays: EmptyDays = 'known',
+  press?: MonthDayPress,
 ): TemplateResult {
   const lines = Math.max(0, capacity);
   const short = MonthLayout.isShortGrid(lines);
@@ -1410,7 +1436,12 @@ function renderWeek(
           tinted[columnIndex],
         );
   };
-  const renderDayMore = (column: number, count: number, ends = false) => {
+  const renderDayMore = (
+    column: number,
+    count: number,
+    hidden: readonly MonthLayout.MonthItem[],
+    ends?: 'ends' | 'alone',
+  ) => {
     const todo = week.days[column]?.todos;
     const onMore = todos[column]?.onMore ?? 0;
     return renderMore(
@@ -1423,6 +1454,7 @@ function renderWeek(
       more,
       todoLeaves(todo)?.more(todo, count - onMore, onMore),
       ends,
+      hidden.filter(({ event }) => Presentation.isEventPast(event)).length,
     );
   };
 
@@ -1451,6 +1483,7 @@ function renderWeek(
             owns: owns[column],
             todos: todos[column]?.name,
             first: index === 0 && column === 0,
+            press,
           },
           weekend[column],
           hass,
@@ -1470,7 +1503,9 @@ function renderWeek(
             const last = lastLines.find((each) => each.column === column);
             if (!last) return nothing;
             const more =
-              last.count > 0 ? renderDayMore(column, last.count, last.item !== null) : nothing;
+              last.count > 0
+                ? renderDayMore(column, last.count, last.hidden, last.item ? 'ends' : 'alone')
+                : nothing;
             const from = last.item?.placement;
             // The line gives the count its room, whatever its digits, so the two share a box.
             return last.item === null
@@ -1488,7 +1523,7 @@ function renderWeek(
           const day = week.layout.days[column];
           // Where an event is hidden, its "+N more" counts the to-dos the day could not draw too.
           return day.more
-            ? renderDayMore(column, day.hidden.length + (todos[column]?.onMore ?? 0))
+            ? renderDayMore(column, day.hidden.length + (todos[column]?.onMore ?? 0), day.hidden)
             : nothing;
         }),
         // A week's to-do lines, one place per day after the disclosures, each placed on its own
@@ -1773,6 +1808,7 @@ export function renderMonthGroupedEvents(
     <div
       class="month-container"
       role="grid"
+      ?data-opens=${options.press !== undefined}
       lang=${language}
       aria-label=${page.name}
       style=${styleMap({ ...monthTintProperties(config), ...cellStyle(config), ...page.style })}
@@ -1793,6 +1829,7 @@ export function renderMonthGroupedEvents(
           monthLinesAt(options.scaleLines),
           selectedKey,
           options.emptyDays,
+          options.press,
         ),
       )}
       <div
@@ -1976,11 +2013,11 @@ function renderNarrowDay(
   const tileClass = todayTile ? 'day today-tile' : 'day';
   const dayClass = first ? `${tileClass} month-first` : tileClass;
   const number = first
-    ? html`<span class="month-first-over" style=${Leaves.datePartStyle({ color: monthInk })}
-          >${TextDirection.inLanguageDirection(
-            translations.months[Zone.month(date)],
-            TextDirection.languageMark(language, hass),
-          )}</span
+    ? html`<span
+          class="month-first-over"
+          data-month=${translations.months[Zone.month(date)]}
+          style=${Leaves.datePartStyle({ color: monthInk })}
+        ></span
         >${firstOfMonthParts(date, language, translations).map((part) =>
           part.day
             ? html`<span class="month-first-day">${part.text}</span>`
@@ -2071,7 +2108,7 @@ function renderNarrowMonth(
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
   const beside = narrow.beside;
-  const hint = narrow.short
+  const hint = narrow.tapLists
     ? TextDirection.inLanguageDirection(
         Localize.getTranslations(language).tapDate,
         TextDirection.languageMark(language, hass),
@@ -2145,7 +2182,7 @@ function renderNarrowMonth(
       class=${classMap({
         'month-container': true,
         'month-narrow': true,
-        'month-short': hint !== undefined,
+        'month-short': narrow.short === true,
         'month-tall': beside !== undefined,
         'with-week-numbers': weekNumbers,
       })}
@@ -2157,7 +2194,7 @@ function renderNarrowMonth(
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${
-        hint === undefined && beside === undefined
+        !narrow.short && beside === undefined
           ? rows
           : html`<div
               class="month-weeks"
@@ -2192,9 +2229,11 @@ function renderNarrowMonth(
     </div>`;
   }
   return html`${grid}${
-    hint === undefined
+    !narrow.short
       ? list()
-      : html`<div class="month-hint" aria-hidden="true"><span>${hint}</span></div>`
+      : hint === undefined
+        ? nothing
+        : html`<div class="month-hint" aria-hidden="true"><span>${hint}</span></div>`
   }`;
 }
 
@@ -2756,11 +2795,11 @@ export function renderMonthDayList(
         class="month-day-list-header day-add-button"
         role="button"
         tabindex="0"
-        aria-label=${dayAdd.label ?? nothing}
+        aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}
         aria-describedby=${dayAdd.label ? (labelId ?? nothing) : nothing}
         .calendarCardDayAdd=${timestamp}
       >
-        ${alternate}
+        ${dayAdd.name ? html`${alternate}${Leaves.renderOpensMark()}` : alternate}
       </div>`
     : html`<div class="month-day-list-header">${alternate}</div>`;
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
