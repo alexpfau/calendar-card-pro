@@ -831,8 +831,18 @@ function writtenFor(config: Raw): Block {
 const seenPlace = (config: Raw): Place | undefined =>
   block(config[HELD])[SEEN] as Place | undefined;
 
+/**
+ * The view whose pages edit a mode: the one that draws it, where the editor has a block for it. Year
+ * draws its modes without one.
+ *
+ * @param place - The mode
+ * @returns The view, or undefined for a mode no page edits by itself
+ */
+export const pageViewOf = (place: Place): Types.BlockView | undefined =>
+  VIEWS.find((view) => view === viewOf(place));
+
 /** The block a mode's lines stand in while it is seen: that of the view that draws it. */
-const seenBlock = (place: Place): string => OLD_BLOCKS[viewOf(place)!].key;
+const seenBlock = (place: Place): string => OLD_BLOCKS[pageViewOf(place)!].key;
 
 /** What a page's block holds of the layout, which no mode has a line for: what it opens in, and offers. */
 const OF_LAYOUT: ReadonlyArray<string> = ['mode', 'modes', 'start'];
@@ -1090,7 +1100,7 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
   // The count of weeks is Weeks' alone.
   const modes = path[0] === 'weeks' ? (['weeks'] as const) : modesOf(layout);
   return modes.map((mode) => {
-    const drawnAs = viewOf({ layout, mode });
+    const drawnAs = pageViewOf({ layout, mode });
     if (drawnAs === undefined) {
       const line = nearest(lines, { layout, mode }, path[0]);
       return line ? at({ line: line.value }, ['line', ...path.slice(1)]) : config[path[0]];

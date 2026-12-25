@@ -9,19 +9,19 @@
  * DOM-free.
  */
 
-import { lineBlocks, seenIn, seenOut, writesForAll } from './layout-lines';
+import { lineBlocks, pageViewOf, seenIn, seenOut, writesForAll } from './layout-lines';
 import { storedBlock } from './value';
 import type { WriteState } from './write-frames';
 import { DEFAULT_CONFIG } from '../../config/config';
 import { LINE_DEFAULT_KEYS, rootDefaults } from '../../config/day-line';
 import type * as Types from '../../config/types';
-import { LAYOUT_NAMES, OLD_BLOCKS, type Place, modesOf, viewOf } from '../../config/v8/layouts';
+import { LAYOUT_NAMES, OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 
-/** Every mode a page of the editor can edit by itself: those a view draws. */
+/** Every mode a page of the editor can edit by itself: those a view with a block of its own draws. */
 export const MODES_TO_EDIT: ReadonlyArray<Place> = LAYOUT_NAMES.flatMap((layout) =>
   modesOf(layout)
     .map((mode): Place => ({ layout, mode }))
-    .filter((place) => viewOf(place) !== undefined),
+    .filter((place) => pageViewOf(place) !== undefined),
 );
 
 /** What a mode's held text is kept under. No path of the configuration is written with a slash. */
@@ -72,7 +72,7 @@ export function stateIn<S extends Pick<WriteState, 'config' | 'pending'>>(
   state: S,
   place: Place,
 ): S {
-  const block = `${OLD_BLOCKS[viewOf(place)!].key}.`;
+  const block = `${OLD_BLOCKS[pageViewOf(place)!].key}.`;
   const seen = seenIn(state.config, place);
   return {
     ...state,
@@ -103,7 +103,7 @@ export function inMode<S extends Pick<WriteState, 'config' | 'pending'>>(
   place: Place,
   write: (seen: S) => S,
 ): S {
-  const view = viewOf(place)!;
+  const view = pageViewOf(place)!;
   const { key } = OLD_BLOCKS[view];
   const text = `${key}.`;
   const seen = stateIn(state, place);
