@@ -94,8 +94,8 @@ const ELSEWHERE = new Set<string>([
 const optionsOf = (view: Types.EffectiveView) => {
   const { overrideKeys, onlyKeys, pinned } = View.VIEW_BLOCKS[view]!;
   const keys = new Set([...overrideKeys, ...onlyKeys, ...Object.keys(pinned ?? {})]);
-  // `scroll` and `lane_headers` are v8's alone: v7 has no answer to hold them to.
-  const own = ['weather', 'start', 'modes', 'weeks', 'scroll', 'lane_headers'];
+  // `scroll`, `narrow_scroll` and `lane_headers` are v8's alone: v7 has no answer to hold them to.
+  const own = ['weather', 'start', 'modes', 'weeks', 'scroll', 'narrow_scroll', 'lane_headers'];
   return [...keys].filter((key) => !own.includes(key));
 };
 /** What a day under Month's narrow weeks reads: Month's, without what only its weeks have. */

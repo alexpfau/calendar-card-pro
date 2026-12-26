@@ -56,6 +56,7 @@ import { afterAll } from 'vitest';
 
 import * as Config from '../../src/config/config';
 import type * as Types from '../../src/config/types';
+import type { Mode } from '../../src/config/v8/types';
 import * as Buttons from '../../src/rendering/editor/buttons';
 import { isLegendField } from '../../src/rendering/editor/chips';
 import * as Colors from '../../src/rendering/editor/colors';
@@ -77,6 +78,8 @@ import {
 import type { HaFormSchema } from '../../src/rendering/editor/ha-form';
 import * as HassKey from '../../src/rendering/editor/hass-key';
 import { withCardActionLabels } from '../../src/rendering/editor/hass-localize';
+import { homeMode } from '../../src/rendering/editor/layout-lines';
+import { readsField } from '../../src/rendering/editor/modes';
 import {
   ENTRY_GROUPS,
   PAGES,
@@ -94,10 +97,12 @@ import {
   TOOLBAR_BUTTON_PATH,
   buildToolbarButtonSchema,
   cardSubforms,
+  narrowSchema,
 } from '../../src/rendering/editor/schemas/card';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_TAPS_SCHEMA,
+  QUICK_SETUP_TOOLBAR_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from '../../src/rendering/editor/schemas/quick-setup';
 import { chassisSchemas } from '../../src/rendering/editor/subforms';
@@ -110,7 +115,9 @@ import * as WordLists from '../../src/rendering/editor/word-lists';
 import {
   type EditorWorkspace,
   WORKSPACES,
+  isAgendaView,
   isWorkspace,
+  scopeOf as scopeOfWorkspace,
 } from '../../src/rendering/editor/workspace';
 import * as Helpers from '../../src/utils/helpers';
 
@@ -262,13 +269,45 @@ function stateOf(editor: EditorElement): EditorState {
  * @returns The context
  */
 function drawnCtx(editor: EditorElement, builds: (ctx: SchemaCtx) => boolean): SchemaCtx {
-  const reads = editor as unknown as { _ctx: SchemaCtx; _ctxIn(scope: string): SchemaCtx };
+  const reads = editor as unknown as {
+    _ctx: SchemaCtx;
+    _ctxIn(scope: string, edited?: object): SchemaCtx;
+  };
+  // A page turned to one of Agenda's modes, kept since, was drawn from that mode's lines.
+  const layout = scopeFor(editor);
+  const mode = MODE_OF[layout];
+  if (mode !== undefined && !isTopic(openPage(editor) ?? '')) {
+    const ctx = reads._ctxIn(layout === 'summary' ? 'list' : layout, { layout: 'agenda', mode });
+    if (builds(ctx)) return ctx;
+  }
   if (builds(reads._ctx)) return reads._ctx;
   for (const scope of WORKSPACES) {
     const ctx = reads._ctxIn(scope);
     if (builds(ctx)) return ctx;
   }
   return reads._ctx;
+}
+
+/** The card's form data as the editor reads it for a context. */
+const dataOf = (editor: EditorElement, ctx: SchemaCtx): Record<string, unknown> =>
+  (
+    editor as unknown as {
+      _dataIn(workspace: string, edited?: object): Record<string, unknown>;
+    }
+  )._dataIn(ctx.workspace ?? ctx.view, ctx.edited);
+
+/**
+ * Whether a page turned to one of Agenda's modes draws a card field: on a topic only those the mode can
+ * hold a value of its own for, and on the whole card's own pages every one.
+ *
+ * @param field - The field
+ * @param workspace - The layout it is built for
+ * @returns `true` where it does, and for any other layout
+ */
+export function drawnInMode(field: IndexedField, workspace: string): boolean {
+  const mode = MODE_OF[workspace] as Mode | undefined;
+  if (mode === undefined || !isTopic(placementOf(field.id)?.page ?? '')) return true;
+  return readsField(field, { layout: 'agenda', mode });
 }
 
 /**
@@ -576,9 +615,7 @@ function colorFieldsOf(
       ? buildFieldIndex(ctx).fields
       : entityFieldIndex(entrySchema(entry, ctx)).fields;
   const data =
-    entry === undefined
-      ? (editor as unknown as { _formData(): Record<string, unknown> })._formData()
-      : Entities.toEntityFormData(entry, entities);
+    entry === undefined ? dataOf(editor, ctx) : Entities.toEntityFormData(entry, entities);
   const ids = spec.mode === anchor ? [anchor, spec.value] : [anchor];
   return { spec, data, fields: ids.flatMap((id) => (present.has(id) ? [present.get(id)!] : [])) };
 }
@@ -750,9 +787,7 @@ function composedFieldOf(
   const field = fieldsIn(ctx).get(id as FieldId);
   if (field === undefined) outOfStep(`'${id}' is drawn as a composed control but is not built`);
   const data =
-    entry === undefined
-      ? (editor as unknown as { _formData(): Record<string, unknown> })._formData()
-      : Entities.toEntityFormData(entry, entities);
+    entry === undefined ? dataOf(editor, ctx) : Entities.toEntityFormData(entry, entities);
   return { field, data };
 }
 
@@ -772,7 +807,7 @@ function composedFieldOf(
  * - `words`, a word list one term at a time: its value is the pattern the terms write, and a change
  *   to it is sent to its form as the terms that pattern reads as;
  * - `layouts`, View Switcher's qualifier line, a checkbox per layout: its value is the layouts
- *   checked, and a change is made by clicking each box that shows the other state; a box it keeps
+ *   checked, Agenda one of them, and a change is made by clicking each box that shows the other state; a box it keeps
  *   checked cannot be asked to change.
  *
  * @param editor - Editor element
@@ -886,7 +921,8 @@ function composedForm(editor: EditorElement, control: Element): FormElement {
       for (const layout of boxes().map((box) => box.getAttribute('data-value'))) {
         const box = boxes().find((each) => each.getAttribute('data-value') === layout);
         if (box === undefined) outOfStep(`'${id}' draws no checkbox for ${String(layout)}`);
-        const wanted = value.includes(layout);
+        // Agenda's box stands for the views that draw its modes, which a list names it by.
+        const wanted = value.includes(layout) || (layout === 'agenda' && value.some(isAgendaView));
         if (box.checked === wanted) continue;
         if (box.getAttribute('aria-disabled') === 'true') {
           outOfStep(`'${id}' keeps ${String(layout)} as it is`);
@@ -1008,9 +1044,13 @@ function keptForms(editor: EditorElement): Drawn[] {
   const added = element._added;
   const forms: Drawn[] = [];
   // A topic is drawn in the layout its pages were visited in, as `goPage` opens it.
-  const scope = scopeFor(editor) as EditorWorkspace;
+  const layout = scopeFor(editor);
+  const scope = scopeOf(layout);
+  const mode = MODE_OF[layout];
   for (const { id: page } of PAGES) {
-    const route = isUnscopedPage(page) ? { kind: 'page', page } : { kind: 'page', page, scope };
+    const route = isUnscopedPage(page)
+      ? { kind: 'page', page }
+      : { kind: 'page', page, scope, ...(mode && { mode }) };
     element._nav = { route, trail: [], fromResults: false };
     draw();
     if (root.querySelector(`.page[data-page="${page}"]`) === null) continue;
@@ -1068,7 +1108,7 @@ function pagesToVisit(editor: EditorElement): string[] {
     // An editor that draws no layouts, a blocked one, has no topics to visit either.
     ...(root.querySelector('[data-focus^="layout:"]') === null
       ? []
-      : topicsFor(scopeFor(editor) as EditorWorkspace).map((page) => page.id)),
+      : topicsFor(scopeOf(scopeFor(editor))).map((page) => page.id)),
   ];
 }
 
@@ -1078,12 +1118,30 @@ function pagesToVisit(editor: EditorElement): string[] {
  * it. The editor holds no such choice; its overview and calendar pages follow the layout the
  * card opens in.
  */
-const scopes = new WeakMap<EditorElement, EditorWorkspace>();
+const scopes = new WeakMap<EditorElement, HarnessLayout>();
+
+/**
+ * A layout as a test names it: one with a page of its own, Agenda as a whole, or one of its views, which
+ * is Agenda's page turned to the mode that view draws, List or Day Cards.
+ */
+export type HarnessLayout = EditorWorkspace | 'agenda' | 'summary';
+
+/** The mode Agenda's page is turned to for a view of it. */
+const MODE_OF: Readonly<Record<string, string | undefined>> = {
+  list: 'list',
+  summary: 'summary',
+  column: 'day_cards',
+};
+
+const scopeOf = (layout: HarnessLayout) =>
+  layout === 'agenda' || layout === 'summary' ? 'agenda' : scopeOfWorkspace(layout);
 
 /** The editor's internals the helpers read for the layout being edited. */
 interface ScopeReads {
   readonly _workspace: string;
+  readonly _place?: { readonly mode: string };
   readonly _config?: Readonly<Record<string, unknown>>;
+  readonly _rawConfig?: Readonly<Record<string, unknown>>;
   _viewForConfig(config: Readonly<Record<string, unknown>>): string;
 }
 
@@ -1093,7 +1151,7 @@ interface ScopeReads {
  * @param editor - Editor element
  * @returns The layout, or undefined where none is chosen
  */
-function chosenScope(editor: EditorElement): EditorWorkspace | undefined {
+function chosenScope(editor: EditorElement): HarnessLayout | undefined {
   return scopes.get(editor);
 }
 
@@ -1104,11 +1162,36 @@ function chosenScope(editor: EditorElement): EditorWorkspace | undefined {
  * @param editor - Editor element
  * @returns The layout, `shared` for Layout Defaults
  */
-function scopeFor(editor: EditorElement): string {
+function scopeFor(editor: EditorElement): HarnessLayout {
   const chosen = chosenScope(editor);
   if (chosen !== undefined) return chosen;
   const reads = editor as unknown as ScopeReads;
-  return reads._config ? reads._viewForConfig(reads._config) : 'list';
+  const view = reads._config ? reads._viewForConfig(reads._config) : 'list';
+  const scope = scopeOfWorkspace(view as EditorWorkspace);
+  if (scope !== 'agenda' || !reads._rawConfig) return scope;
+  // Agenda's topics open on the mode most of what the card says is for.
+  const home = homeMode(reads._rawConfig);
+  return (Object.keys(MODE_OF) as HarnessLayout[]).find((each) => MODE_OF[each] === home) ?? scope;
+}
+
+/**
+ * Whether a topic page open is the one a layout's settings are edited on: the layout's, and turned to
+ * the mode a view of Agenda is.
+ *
+ * @param editor - Editor element, on a topic page
+ * @param layout - The layout
+ * @returns `true` where it is
+ */
+function edits(editor: EditorElement, layout: HarnessLayout): boolean {
+  const { _workspace: workspace, _place: place } = editor as unknown as ScopeReads;
+  if (scopeOfWorkspace(workspace as EditorWorkspace) !== scopeOf(layout)) return false;
+  return scopeOf(layout) !== 'agenda' || place?.mode === MODE_OF[layout];
+}
+
+/** Turns Agenda's topic open to the mode a view of it is, or to all of them. */
+async function turnTo(editor: EditorElement, layout: HarnessLayout): Promise<void> {
+  if (scopeOf(layout) !== 'agenda' || edits(editor, layout)) return;
+  await press(editor, `[data-focus="mode:${MODE_OF[layout] ?? 'all'}"]`, `mode of ${layout}`);
 }
 
 /**
@@ -1142,8 +1225,8 @@ export function layoutOf(editor: EditorElement): EditorWorkspace {
  * @param editor - Editor element
  * @returns The layout
  */
-export function editingLayout(editor: EditorElement): EditorWorkspace {
-  return scopeFor(editor) as EditorWorkspace;
+export function editingLayout(editor: EditorElement): HarnessLayout {
+  return scopeFor(editor);
 }
 
 /**
@@ -1158,29 +1241,41 @@ export function editingLayout(editor: EditorElement): EditorWorkspace {
  * @param layout - The layout, `shared` for Layout Defaults
  */
 export async function editLayout(editor: EditorElement, layout: string): Promise<void> {
-  if (!isWorkspace(layout)) throw new Error(`'${layout}' is no layout the editor has a page for.`);
-  if (chosenScope(editor) === undefined && layoutOf(editor) === layout) return;
+  if (layout !== 'agenda' && layout !== 'summary' && !isWorkspace(layout)) {
+    throw new Error(`'${layout}' is no layout the editor has a page for.`);
+  }
+  const scope = scopeOf(layout);
+  if (chosenScope(editor) === undefined && scope !== 'agenda' && layoutOf(editor) === layout)
+    return;
   scopes.set(editor, layout);
   const open = openPage(editor);
-  if (open !== undefined && isTopic(open) && layoutOf(editor) !== layout) {
-    // Layout Defaults has no Weather, so its Also For line names no Layout Defaults there.
-    const also = editor.shadowRoot?.querySelector(`[data-focus="also:${layout}"]`);
-    if (also !== null) {
-      await press(editor, `[data-focus="also:${layout}"]`, `Also for ${layout}`);
+  if (open !== undefined && isTopic(open)) {
+    if (edits(editor, layout)) return;
+    if (scopeOfWorkspace(layoutOf(editor)) !== scope) {
+      // Layout Defaults has no Weather, so its Also For line names no Layout Defaults there.
+      const also = editor.shadowRoot?.querySelector(`[data-focus="also:${scope}"]`);
+      if (also !== null) {
+        await press(editor, `[data-focus="also:${scope}"]`, `Also for ${scope}`);
+        await turnTo(editor, layout);
+        return;
+      }
+    } else {
+      await turnTo(editor, layout);
       return;
     }
   }
-  if (
-    open === `layout:${layout}` ||
-    (open !== undefined && isTopic(open) && layoutOf(editor) === layout)
-  ) {
-    return;
-  }
+  if (open === `layout:${scope}`) return;
   await goOverview(editor);
   // A card with lists alone withholds the Layouts block (spec §18.1): there is no layout to choose.
   if (layoutsWithheld(editor)) return;
-  await press(editor, `[data-focus="layout:${layout}"]`, `row for the ${layout} layout`);
+  await press(editor, rowOf(scope), `row for the ${scope} layout`);
 }
+
+/** Follows the layout the card opens in again, where {@link editLayout} chose one. */
+export const forgetLayout = (editor: EditorElement): void => void scopes.delete(editor);
+
+/** A layout's row on the overview. */
+const rowOf = (scope: string): string => `[data-focus="layout:${scope}"]`;
 
 /**
  * Whether the editor offers a field on a card: everywhere, but on a card with to-do lists and no
@@ -1224,12 +1319,15 @@ export function layoutsWithheld(editor: EditorElement): boolean {
 async function openSearch(editor: EditorElement): Promise<void> {
   const chosen = chosenScope(editor);
   const searching = editor.shadowRoot?.querySelector('ha-form.filter-form') !== null;
-  if (chosen === undefined || (searching && layoutOf(editor) === chosen)) {
+  if (
+    chosen === undefined ||
+    (searching && scopeOfWorkspace(layoutOf(editor)) === scopeOf(chosen))
+  ) {
     if (!searching) await goOverview(editor);
     return;
   }
   await goOverview(editor);
-  await press(editor, `[data-focus="layout:${chosen}"]`, `row for the ${chosen} layout`);
+  await press(editor, rowOf(scopeOf(chosen)), `row for the ${chosen} layout`);
   await press(editor, '[data-focus="search-open"]', `Search Settings on ${chosen}'s page`);
 }
 
@@ -1265,10 +1363,7 @@ export async function goOverview(editor: EditorElement): Promise<void> {
  * @param page - The page's id
  */
 export async function goPage(editor: EditorElement, page: string): Promise<void> {
-  const reads = editor as unknown as ScopeReads;
-  if (openPage(editor) === page && (!isTopic(page) || reads._workspace === scopeFor(editor))) {
-    return;
-  }
+  if (openPage(editor) === page && (!isTopic(page) || edits(editor, scopeFor(editor)))) return;
   await goOverview(editor);
   if (!isTopic(page) || isUnscopedPage(page as PageId)) {
     await press(editor, `[data-focus="nav:${page}"]`, `row for the ${page} page`);
@@ -1276,8 +1371,9 @@ export async function goPage(editor: EditorElement, page: string): Promise<void>
   }
   // A topic is a layout's: its page first, then the topic's row there.
   const scope = scopeFor(editor);
-  await press(editor, `[data-focus="layout:${scope}"]`, `row for the ${scope} layout`);
+  await press(editor, rowOf(scopeOf(scope)), `row for the ${scope} layout`);
   await press(editor, `[data-focus="nav:${page}"]`, `row for the ${page} page in ${scope}`);
+  await turnTo(editor, scope);
 }
 
 /**
@@ -1451,13 +1547,21 @@ function knownIds(): ReadonlySet<FieldId> {
   for (const id of buttonFieldIndex(buildToolbarButtonSchema()).fields.keys()) ids.add(id);
 
   const chassis = chassisSchemas('en');
+  // A narrow card with a start of its own, whose mode is asked too.
+  const NARROW_CARD = {
+    ...Config.DEFAULT_CONFIG,
+    narrow: { view: 'agenda' },
+  } as unknown as SchemaCtx['config'];
   const ctx: SchemaCtx = { view: 'list', config: Config.DEFAULT_CONFIG, language: 'en' };
   const declared: ReadonlyArray<readonly [string, ReadonlyArray<HaFormSchema>]> = [
     ['display', chassis.displayView],
     ['filter', chassis.filter],
     ['quick_setup', QUICK_SETUP_CALENDARS_SCHEMA],
     ['quick_setup', QUICK_SETUP_WEATHER_SCHEMA],
+    ['quick_setup', QUICK_SETUP_TOOLBAR_SCHEMA],
     ['quick_setup', QUICK_SETUP_TAPS_SCHEMA],
+    // The Narrow Start page's fields, which the Layouts step asks with.
+    ['quick_setup', narrowSchema({ ...ctx, config: NARROW_CARD }, false)],
     ['add_calendar', chassis.addCalendar],
     ['entry_calendar', chassis.entryCalendar],
     ...[chassis.peopleName, chassis.peoplePerson, chassis.peopleFilter, chassis.addCalendar].map(
@@ -2040,6 +2144,8 @@ export interface ResultRowRead {
   /** Its `data-focus` key. */
   readonly key: string;
   readonly id: FieldId;
+  /** The mode of its layout whose own value it is, if any. */
+  readonly mode?: string;
   /** The key of the calendar entry or toolbar button it belongs to. */
   readonly ownerKey?: number;
   readonly label: string;
@@ -2065,13 +2171,14 @@ export function resultRows(editor: EditorElement): ResultRowRead[] {
   const rows = editor.shadowRoot?.querySelectorAll('[data-focus^="result:"]') ?? [];
   return [...rows].map((row) => {
     const key = row.getAttribute('data-focus')!;
-    const [, id, owner] = /^result:([^:]+:[^:]+)(?::(\d+))?$/.exec(key)!;
+    const [, id, mode, owner] = /^result:([^:]+:[^:@]+)(?:@(\w+))?(?::(\d+))?$/.exec(key)!;
     const [label, crumbs, meta] = [...row.querySelectorAll('.nav-text > span')].map(
       (span) => span.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
     return {
       key,
       id,
+      mode,
       ownerKey: owner === undefined ? undefined : Number(owner),
       label,
       marked: [...row.querySelectorAll('mark')].map((mark) => mark.textContent ?? ''),
@@ -2791,9 +2898,19 @@ export function pagesOf(
     for (const key of ['mode', 'modes', 'list', 'summary', 'day_cards']) delete shared[key];
     if (Object.keys(shared).length > 0) pages.agenda = shared;
   }
+  // Which mode Agenda opens in and offers are the view and the switcher's list in the views' names.
+  const modeless = (surface: Record<string, unknown>) => {
+    if (!Helpers.isConfigBlock(surface.list)) return;
+    const { start, modes, ...list } = surface.list;
+    if (start === undefined && modes === undefined) return;
+    if (Object.keys(list).length > 0) surface.list = list;
+    else delete surface.list;
+  };
+  modeless(pages);
   if (Helpers.isConfigBlock(pages.overlay)) {
-    const overlay = { ...pages.overlay };
+    const overlay: Record<string, unknown> = { ...pages.overlay };
     delete overlay._layouts;
+    modeless(overlay);
     pages.overlay = overlay;
   }
   for (const key of ['profiles', 'entities', 'todo_lists', 'identities']) {

@@ -9,6 +9,7 @@
 
 import {
   mdiCalendarFilterOutline,
+  mdiCalendarMultipleCheck,
   mdiCalendarText,
   mdiCalendarToday,
   mdiCalendarWeekBegin,
@@ -26,7 +27,7 @@ import { destination } from './routing';
 import { entityConfigKeys } from './schemas/entity';
 import { configKeysForField } from './synthetic';
 import { WEATHER_ENTITY } from './weather-fields';
-import { type EditorWorkspace, isLayoutCopyPath } from './workspace';
+import { type Scope, isLayoutCopyPath } from './workspace';
 import type * as Types from '../../config/types';
 import { VIEWS, appliesToView, entityScopeFor } from '../../config/view';
 
@@ -39,6 +40,7 @@ export type PageId =
   | 'size_spacing'
   | 'weather'
   | 'taps_refresh'
+  | 'year'
   | 'full_size'
   | 'narrow_cards'
   | 'todos';
@@ -234,10 +236,17 @@ export const PAGES: ReadonlyArray<PageDef> = [
     descriptionKey: 'page.which_events.description',
     headings: [
       {
-        // Month's modes before anything else its page asks: which of the three it opens in, which
-        // viewers can pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
+        // A layout's modes before anything else its page asks: which it opens in, which viewers can
+        // pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
         key: 'heading_month_modes',
         fields: [
+          ['layout:list.start', E],
+          ['layout:list.modes', A],
+          ['layout:list.lines', A],
+          ['layout:time_grid.start', E],
+          ['layout:time_grid.modes', A],
+          // Beside the modes viewers can pick, since the same menu holds the switch.
+          ['layout:time_grid.lanes_switch', A],
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
@@ -998,6 +1007,36 @@ export const PAGES: ReadonlyArray<PageDef> = [
     ],
   },
   {
+    // Year, a row of its own under Layouts. It takes little of what the other layouts do, so it has one
+    // page, in the order of what decides whether a year is worth opening: whose, how, how much.
+    id: 'year',
+    titleKey: 'page.year',
+    iconPath: mdiCalendarMultipleCheck,
+    descriptionKey: 'page.year.description',
+    noteKey: 'page.year.note',
+    headings: [
+      { key: 'heading.year_shows', fields: [['card:year.sources', E]] },
+      {
+        key: 'heading.year_opens',
+        fields: [
+          ['card:year.start', E],
+          ['card:year.modes', A],
+          ['card:year.months', A],
+          ['card:year.start_month', E],
+        ],
+      },
+      { key: 'heading.year_trips', fields: [['card:year.max_rows', A]] },
+      {
+        key: 'heading.year_countdown',
+        helperKey: 'heading.year_countdown.helper',
+        fields: [
+          ['card:year.countdown', A],
+          ['card:year.countdown_allday', A],
+        ],
+      },
+    ],
+  },
+  {
     // What the card opens full size with, a section of the overview of its own: what it opens in
     // and how many days, each always drawn, since each has a value of its own there
     // (`OVERLAY_DEFAULTS`). Then its toolbar, drawn as the card's own is on Card & Header, its
@@ -1014,6 +1053,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading.full_size_opens',
         fields: [
           ['actions:overlay.view', E],
+          ['actions:overlay.mode', E],
+          ['actions:overlay.modes', A],
           ['actions:overlay.days_to_show', E],
           ['actions:overlay.size', A],
         ],
@@ -1310,15 +1351,18 @@ export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 /** The page of what a narrow card opens in, one value for the whole card. It opens from Layouts. */
 export const NARROW_PAGES: ReadonlySet<PageId> = new Set(['narrow_cards']);
 
+/** Year's page, whose settings have one value for the whole card. It opens from Layouts. */
+export const YEAR_PAGES: ReadonlySet<PageId> = new Set(['year']);
+
 /**
- * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards or To-dos. Such a page
+ * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards, Year or To-dos. Such a page
  * edits in the shared scope, and Back takes it to the overview.
  *
  * @param page - A page
  * @returns `true` for a page no layout owns
  */
 export function isUnscopedPage(page: PageId): boolean {
-  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, TODO_PAGES].some((pages) =>
+  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, YEAR_PAGES, TODO_PAGES].some((pages) =>
     pages.has(page),
   );
 }
@@ -1330,6 +1374,38 @@ export function isUnscopedPage(page: PageId): boolean {
  */
 export function wholeCardPages(): ReadonlyArray<PageDef> {
   return PAGES.filter((page) => WHOLE_CARD_PAGES.has(page.id));
+}
+
+/**
+ * Where a card's setting is found from the overview: its section, the layout whose page it is on, and
+ * its page, as the string keys of their names. A setting on no page has none.
+ *
+ * @param id - Field id
+ * @param layout - The key of the name of the layout it is written for, for a page each layout has
+ * @returns The keys, outermost first
+ */
+export function editorPageOf(id: FieldId, layout?: string): ReadonlyArray<string> {
+  const page = placementOf(id)?.page;
+  return page === undefined ? [] : wayTo(page as PageId | 'overview', layout);
+}
+
+/**
+ * The way to a page from the overview, or to the overview's own Starting Layout, as string keys.
+ *
+ * @param id - The page
+ * @param layout - The key of the layout's name, for a page each layout has
+ * @returns The keys, outermost first
+ */
+export function wayTo(id: PageId | 'overview', layout?: string): ReadonlyArray<string> {
+  const page = PAGES.find((each) => each.id === id);
+  if (page === undefined) return id === 'overview' ? ['overview.layouts'] : [];
+  if (WHOLE_CARD_PAGES.has(page.id)) return ['overview.whole_card', page.titleKey];
+  if (FULL_SIZE_PAGES.has(page.id)) return ['overview.full_size', page.titleKey];
+  return [
+    'overview.layouts',
+    ...(layout === undefined || isUnscopedPage(page.id) ? [] : [layout]),
+    page.titleKey,
+  ];
 }
 
 /** The topics every layout's page lists, in order: every page no layout leaves out. */
@@ -1359,6 +1435,6 @@ export function keepsNoLayoutCopy(id: FieldId): boolean {
  * @param scope - A layout, or `shared` for Layout Defaults
  * @returns The topics
  */
-export function topicsFor(scope: EditorWorkspace): ReadonlyArray<PageDef> {
+export function topicsFor(scope: Scope): ReadonlyArray<PageDef> {
   return scope === 'shared' ? TOPIC_PAGES.filter((page) => page.id !== 'weather') : TOPIC_PAGES;
 }

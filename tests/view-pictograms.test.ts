@@ -59,11 +59,12 @@ describe('the view pictograms', () => {
       node.selector as unknown as { select: { options: Array<{ value: string; image?: string }> } }
     ).select.options;
 
-    // Month is new, so it has no original to keep; its tile is drawn from the same table.
-    expect(options.map((option) => option.value)).toEqual(['list', 'column', 'grid', 'month']);
+    // Month and Year came later, so they have no original to keep; their tiles are drawn from the
+    // same table.
+    expect(options.map(({ value }) => value)).toEqual(['list', 'column', 'grid', 'month', 'year']);
     for (const option of options) {
-      if (option.value === 'month') {
-        expect(decodeURIComponent(option.image!)).toContain(pictogramMarkup('month'));
+      if (option.value === 'month' || option.value === 'year') {
+        expect(decodeURIComponent(option.image!)).toContain(pictogramMarkup(option.value));
         continue;
       }
       const original = ORIGINAL_ARTWORK[option.value as keyof typeof ORIGINAL_ARTWORK];

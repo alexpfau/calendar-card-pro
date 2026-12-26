@@ -171,7 +171,7 @@ describe('Pick From Preview', () => {
     await press(card, 'month');
     expect(card.effectiveView).toBe('month');
     // Even the authored layout's page has precedence over a temporary choice.
-    $(editor, '[data-focus="layout:list"]')!.click();
+    $(editor, '[data-focus="layout:agenda"]')!.click();
     await settle(editor, card);
     expect(card.effectiveView).toBe('list');
     $(editor, '[data-focus="back-top"]')!.click();
@@ -358,7 +358,7 @@ describe('Pick From Preview', () => {
     expect(jump?.getAttribute('data-field')).toBe('card:toolbar.view_switcher_layouts');
     expect(
       editor.shadowRoot!.querySelectorAll('[data-composed="layouts"] input[type="checkbox"]'),
-    ).toHaveLength(5);
+    ).toHaveLength(4);
     expect(said).toContain('Showing Card & Header › Toolbar.');
   });
 
@@ -399,6 +399,8 @@ describe('Pick From Preview', () => {
 
     pickButton(editor)!.click();
     await settle(editor, card);
+    // Without a width, the test's Grid has given way to List: as wide as a dialog, it stays Grid.
+    vi.spyOn(card, 'effectiveView', 'get').mockReturnValue('grid');
     fire(card.shadowRoot!.querySelector('.event-title')!, 'click');
     await settle(editor, card);
     expect($(editor, '.page')?.getAttribute('data-page')).toBe('events');
@@ -433,6 +435,7 @@ describe('Pick From Preview', () => {
       // The preview is configured, not redrawn: it keeps drawing Month on another layout's page,
       // where happy-dom trips over focus in a redraw.
       vi.spyOn(card, 'setConfig').mockImplementation(() => undefined);
+      if (from === 'layout:grid') vi.spyOn(card, 'effectiveView', 'get').mockReturnValue('grid');
       $(editor, `[data-focus="${from}"]`)!.click();
       await settle(editor, card);
       const start = {
@@ -496,6 +499,7 @@ describe('Pick From Preview', () => {
     };
     const { editor, card: preview } = await dialog({ card, editor: card });
     vi.spyOn(preview, 'setConfig').mockImplementation(() => undefined);
+    vi.spyOn(preview, 'effectiveView', 'get').mockReturnValue('column');
     $(editor, '[data-focus="more:audit"]')!.click();
     await settle(editor, preview);
     $(
@@ -513,7 +517,37 @@ describe('Pick From Preview', () => {
     fire(preview.shadowRoot!.querySelector('.event-title')!, 'click');
     await settle(editor, preview);
     expect($(editor, '.page')?.getAttribute('data-page')).toBe('events');
-    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
+    expect(text($(editor, '.page-title'))).toBe('Event Appearance · Day Cards');
+  });
+
+  it('opens a title in the mode the preview’s card draws, whichever it opens in', async () => {
+    const grid = (mode: string) => ({
+      ...CONFIG,
+      view: 'time_grid',
+      config_version: 8,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      entities: undefined,
+      time_grid: { mode, day: { event_font_size: '18px' }, days: { event_font_size: '11px' } },
+    });
+    for (const [opens, drawn, title] of [
+      ['days', 'day', 'Event Appearance · Day'],
+      ['day', 'days', 'Event Appearance · Several Days'],
+    ]) {
+      const { editor, card } = await dialog({ card: grid(drawn), editor: grid(opens) });
+      const noon = (hour: number) => ({
+        dateTime: new Date().toISOString().slice(0, 11) + `${hour}:00:00Z`,
+      });
+      card.events = card.events.map((event) => ({ ...event, start: noon(12), end: noon(13) }));
+      pickButton(editor)!.click();
+      await settle(editor, card);
+      // Without a width, the test's Grid has given way to List: as wide as a dialog, it stays Grid.
+      vi.spyOn(card, 'effectiveView', 'get').mockReturnValue('grid');
+      fire(card.shadowRoot!.querySelector('.event-title')!, 'click');
+      await settle(editor, card);
+      expect(text($(editor, '.page-title'))).toBe(title);
+      document.body.replaceChildren();
+      vi.restoreAllMocks();
+    }
   });
 
   it('switches to Grid for a part only Grid’s scope holds, and says so', async () => {
@@ -645,8 +679,10 @@ describe('the preview in Home Assistant’s dialog', () => {
     await press('layout:shared');
     expect(last()).toEqual(month);
     await press('back-top');
-    // Columns, which the switcher does not offer, is drawn without the switcher.
-    await press('layout:column');
+    // Day Cards, which the switcher does not offer, is drawn without the switcher.
+    await press('layout:agenda');
+    await press('nav:events');
+    await press('mode:day_cards');
     const columns = pagesOf(migrate({ ...month, view: 'column' }))!;
     expect(last()).toMatchObject({
       ...columns,

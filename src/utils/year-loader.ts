@@ -29,6 +29,7 @@ import { resolveBannerRuns } from './grid';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
 import { isGlyphLabel, resolveLabelType } from './helpers';
 import { KitFile } from './kit-file';
+import { heldBy, sayHeld } from './label-names';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
 import { isTint, weekTints } from './month-tints';
@@ -36,6 +37,7 @@ import { verticalScrollerOf } from './page-scroll';
 import {
   monthChoiceLabel,
   monthHeading,
+  monthHeadingMonth,
   monthHeadingParts,
   monthHeadingYear,
   rangeLabel,
@@ -52,7 +54,7 @@ import { entryFiltered } from '../config/profiles';
 import { WideEvents } from '../interaction/wide-events';
 import * as Activation from '../rendering/activation';
 import { drawAvatar, profileAvatar, profileById, resolveAvatar } from '../rendering/avatar';
-import { FADE } from '../rendering/edge-fade';
+import { FADE, fadeEdges } from '../rendering/edge-fade';
 import { renderHiddenLabelNames, renderLabelRun } from '../rendering/leaves';
 import { monthCellName, monthDayTitle } from '../rendering/month';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
@@ -67,6 +69,7 @@ import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
 import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 import { stopCardGesture } from '../rendering/toolbar';
+import { graphemes } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
@@ -112,6 +115,7 @@ const cardKit = () => ({
   todayWord,
   verticalScrollerOf,
   FADE,
+  fadeEdges,
   PINNED_GROUND,
   EVENT_WASH_HOVER,
   WASH_GROUND,
@@ -135,7 +139,9 @@ const cardKit = () => ({
   getLocalDateKey,
   getTranslations,
   getWeekendDays,
+  graphemes,
   groupEventsByDay,
+  heldBy,
   inLanguageDirection,
   intlLocales,
   isGlyphLabel,
@@ -145,6 +151,7 @@ const cardKit = () => ({
   monthChoiceLabel,
   monthDayTitle,
   monthHeading,
+  monthHeadingMonth,
   monthHeadingParts,
   monthHeadingYear,
   processEvents,
@@ -155,6 +162,7 @@ const cardKit = () => ({
   resolveEntityLabel,
   resolveLabelType,
   ringTargetOf,
+  sayHeld,
   todayTileFill,
   todayTileInk,
   weekTints,

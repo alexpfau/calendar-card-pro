@@ -381,25 +381,84 @@
         #text "\n  "
         #comment ""
         #comment ""
-        <button class="grid-more" type="button" style="grid-column:4;grid-row:1;" aria-label="+2 more, Friday, June 19">
-          #text "\n    "
+        <div class="grid-last" style="grid-column:4 / span 1;grid-row:1;">
+          #text "\n      "
           #comment "?lit$#$"
-          #text "+2 more"
-          #text "\n  "
-        #comment ""
-        #comment ""
-        <button class="grid-more" type="button" style="grid-column:5;grid-row:1;" aria-label="+2 more, Saturday, June 20">
           #text "\n    "
-          #comment "?lit$#$"
-          #text "+2 more"
+          <div class=" event grid-banner continues-after event-interactive " style="grid-column:4 / span 1;grid-row:1;background-color:color-mix(in srgb, var(--red-color) 20%, transparent);--calendar-card-state-color:var(--red-color);--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-color-location:var(--calendar-card-accent-ink);--calendar-card-color-description:var(--calendar-card-accent-ink);--calendar-card-progress-bar-color:var(--red-color);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
+            <span class="grid-banner-title">
+              #comment "?lit$#$"
+              #text "Camp"
+            #comment "?"
+            #text "\n    "
           #text "\n  "
-        #comment ""
-        #comment ""
-        <button class="grid-more" type="button" style="grid-column:6;grid-row:1;" aria-label="+1 more, Sunday, June 21">
+          #comment "?lit$#$"
+          <button class="grid-more" type="button" data-ends="" style="grid-column:4;grid-row:1;" aria-label="+1 more, Friday, June 19">
+            #text "\n    "
+            #comment "?lit$#$"
+            <bdi dir="ltr">
+              #comment "?lit$#$"
+              #text "+1"
+            #text "\n  "
           #text "\n    "
+        #comment ""
+        #comment ""
+        <div class="grid-last" style="grid-column:5 / span 1;grid-row:1;">
+          #text "\n      "
           #comment "?lit$#$"
-          #text "+1 more"
+          #text "\n    "
+          <div class=" event grid-banner continues-before continues-after event-interactive " style="grid-column:5 / span 1;grid-row:1;background-color:color-mix(in srgb, var(--red-color) 20%, transparent);--calendar-card-state-color:var(--red-color);--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-color-location:var(--calendar-card-accent-ink);--calendar-card-color-description:var(--calendar-card-accent-ink);--calendar-card-progress-bar-color:var(--red-color);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-20">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
+            <span class="grid-banner-title">
+              #comment "?lit$#$"
+              #text "Camp"
+            #comment "?"
+            #text "\n    "
           #text "\n  "
+          #comment "?lit$#$"
+          <button class="grid-more" type="button" data-ends="" style="grid-column:5;grid-row:1;" aria-label="+1 more, Saturday, June 20">
+            #text "\n    "
+            #comment "?lit$#$"
+            <bdi dir="ltr">
+              #comment "?lit$#$"
+              #text "+1"
+            #text "\n  "
+          #text "\n    "
+        #comment ""
+        #comment ""
+        <div class="grid-last" style="grid-column:6 / span 1;grid-row:1;">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class=" event grid-banner continues-before event-interactive " style="grid-column:6 / span 1;grid-row:1;background-color:color-mix(in srgb, var(--red-color) 20%, transparent);--calendar-card-state-color:var(--red-color);--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-color-location:var(--calendar-card-accent-ink);--calendar-card-color-description:var(--calendar-card-accent-ink);--calendar-card-progress-bar-color:var(--red-color);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-21">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
+            <span class="grid-banner-title">
+              #comment "?lit$#$"
+              #text "Camp"
+            #comment "?"
+            #text "\n    "
+          #text "\n  "
+          #comment "?lit$#$"
+          #text "\n    "
         #comment ""
         #text "\n                "
       #text "\n              "
@@ -2109,25 +2168,84 @@
         #text "\n  "
         #comment ""
         #comment ""
-        <button class="grid-more" type="button" style="grid-column: 4; grid-row: 1" aria-label="+2 more, Friday, June 19">
-          #text "\n    "
+        <div class="grid-last" style="grid-column: 4 / span 1; grid-row: 1">
+          #text "\n      "
           #comment "?lit$#$"
-          #text "+2 more"
-          #text "\n  "
-        #comment ""
-        #comment ""
-        <button class="grid-more" type="button" style="grid-column: 5; grid-row: 1" aria-label="+2 more, Saturday, June 20">
           #text "\n    "
-          #comment "?lit$#$"
-          #text "+2 more"
+          <div class=" event grid-banner continues-after event-interactive " style="--calendar-card-accent-ink-source: var(--red-color); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-state-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); grid-column: 4 / span 1; grid-row: 1" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
+            <span class="grid-banner-title">
+              #comment "?lit$#$"
+              #text "Camp"
+            #comment "?"
+            #text "\n    "
           #text "\n  "
-        #comment ""
-        #comment ""
-        <button class="grid-more" type="button" style="grid-column: 6; grid-row: 1" aria-label="+1 more, Sunday, June 21">
+          #comment "?lit$#$"
+          <button class="grid-more" type="button" data-ends="" style="grid-column: 4; grid-row: 1" aria-label="+1 more, Friday, June 19">
+            #text "\n    "
+            #comment "?lit$#$"
+            <bdi dir="ltr">
+              #comment "?lit$#$"
+              #text "+1"
+            #text "\n  "
           #text "\n    "
+        #comment ""
+        #comment ""
+        <div class="grid-last" style="grid-column: 5 / span 1; grid-row: 1">
+          #text "\n      "
           #comment "?lit$#$"
-          #text "+1 more"
+          #text "\n    "
+          <div class=" event grid-banner continues-before continues-after event-interactive " style="--calendar-card-accent-ink-source: var(--red-color); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-state-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); grid-column: 5 / span 1; grid-row: 1" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-20">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
+            <span class="grid-banner-title">
+              #comment "?lit$#$"
+              #text "Camp"
+            #comment "?"
+            #text "\n    "
           #text "\n  "
+          #comment "?lit$#$"
+          <button class="grid-more" type="button" data-ends="" style="grid-column: 5; grid-row: 1" aria-label="+1 more, Saturday, June 20">
+            #text "\n    "
+            #comment "?lit$#$"
+            <bdi dir="ltr">
+              #comment "?lit$#$"
+              #text "+1"
+            #text "\n  "
+          #text "\n    "
+        #comment ""
+        #comment ""
+        <div class="grid-last" style="grid-column: 6 / span 1; grid-row: 1">
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n    "
+          <div class=" event grid-banner continues-before event-interactive " style="--calendar-card-accent-ink-source: var(--red-color); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-state-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); grid-column: 6 / span 1; grid-row: 1" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-21">
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
+            <span class="grid-banner-title">
+              #comment "?lit$#$"
+              #text "Camp"
+            #comment "?"
+            #text "\n    "
+          #text "\n  "
+          #comment "?lit$#$"
+          #text "\n    "
         #comment ""
         #text "\n                "
       #text "\n              "

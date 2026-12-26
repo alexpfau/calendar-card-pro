@@ -91,6 +91,8 @@ describe('the gate lines’ clauses', () => {
       // A narrow card's mode and width wait on a layout of its own.
       'narrow_mode card:narrow.view': 'gate.when.narrow_mode',
       'narrow_below card:narrow.view': 'gate.when.narrow_start',
+      // Months Side by Side waits on Year offering Month Columns.
+      'year_months card:year.modes': 'gate.when.month_columns',
       // The full-size card's toolbar on Full-Size Settings, as the card's own.
       'full_size_toolbar actions:overlay.toolbar.show': 'gate.when.on',
       'full_size_switcher_layouts actions:overlay.toolbar.show': 'gate.when.on',
@@ -145,8 +147,9 @@ describe('the gate lines’ clauses', () => {
       'gate.when.label_icon': 'the label is an icon or has several parts',
       'gate.when.label_image': 'the label is an image or has several parts',
       'gate.when.location_shown': 'this calendar shows locations',
+      'gate.when.month_columns': 'viewers can pick Month Columns',
       'gate.when.month_rule': 'a month rule is drawn',
-      'gate.when.narrow_mode': 'narrow cards open in Grid or Month',
+      'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
       'gate.when.narrow_start': 'narrow cards open in a layout of their own',
       'gate.when.no_event_actions': 'both event actions are set to Nothing',
       'gate.when.on': '{label} is on',
@@ -156,9 +159,9 @@ describe('the gate lines’ clauses', () => {
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',
     });
-    // The twenty-one clauses, the switch's template and the chip's, and the two whole lines around
+    // The twenty-two clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(23);
+    expect(keys).toHaveLength(24);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });

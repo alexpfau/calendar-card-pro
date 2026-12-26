@@ -864,6 +864,7 @@ const frameStyles = css`
   .column-day-header.day-add-button::after,
   .month-day-list-header.day-add-button::before,
   .grid-day-header::before,
+  .grid-lane-heads::before,
   .grid-more,
   button.grid-event-overflow-label,
   .month-more,
@@ -900,6 +901,8 @@ const frameStyles = css`
     .column-day-header.day-add-button:hover::after,
     .month-day-list-header.day-add-button:hover::before,
     .grid-day-header:hover::before,
+    .grid-day-named:hover > .grid-day-header::before,
+    .grid-day-named:hover > .grid-lane-heads::before,
     .grid-more:hover,
     button.grid-event-overflow-label:hover,
     .month-more:hover,
@@ -946,6 +949,7 @@ const frameStyles = css`
   .day-column[data-add-pressed] .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed]::before,
+  .grid-day-header[data-add-pressed] + .grid-lane-heads::before,
   .month-day-list[data-add-pressed] .month-day-list-header.day-add-button::before {
     transition-duration: var(--calendar-card-motion-press, 15ms);
   }
@@ -985,6 +989,11 @@ const frameStyles = css`
         outline: 1px dashed Highlight;
         outline-offset: -1px;
       }
+
+      .grid-day-named:has(> .grid-day-header > .day-add-button):hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
     }
 
     .event-interactive:active:not(:focus-visible),
@@ -1015,6 +1024,16 @@ const frameStyles = css`
     .date-column:has(.day-add-button):active:not(:focus-visible) {
       outline: 3px double Highlight;
       outline-offset: -3px;
+    }
+
+    .grid-day-named:has(> .grid-day-header > .day-add-button):active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+
+    /* The day and its lanes' names share one outline. */
+    .grid-day-named > .grid-day-header > .day-add-button:not(:focus-visible) {
+      outline: none;
     }
   }
 
@@ -1476,6 +1495,8 @@ const frameStyles = css`
      while there is a toolbar: none of this costs a card without one anything. Both rows are
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
   .card-toolbar,
+  .day-way-back.in-row,
+  .month-fold,
   .calendars-hidden,
   .fetch-error,
   .lane-failed,
@@ -1493,6 +1514,8 @@ const frameStyles = css`
      accent. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .card-toolbar,
+    .day-way-back.in-row,
+    .month-fold,
     .calendars-hidden,
     .fetch-error,
     .lane-failed,

@@ -91,6 +91,8 @@ card_height: 600px
 
 - **An hour is never shorter than `24px`**, or `hour_height` where that is smaller, so an hour-long
   event keeps a line of its title. Below that, the events area scrolls.
+- **Two hours stay in view on a low card**: its dates take one line each, with a count of the all-day items
+  in place of the band. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
 - **The all-day band takes up to a third of the events area**, or one row where that is less than one,
   at most [`allday_band_max_rows`](/features/grid-view#all-day-events), and never scrolls on its own.
 - **The day headers and the all-day band stay at the top** while the hours scroll under them, so
@@ -617,7 +619,7 @@ as a week number, a quarter or a sprint name.
 Find it under **Days → Today Indicator**, where **Style** offers **None**,
 **Date Tile**, **Dot**, **Pulsing Dot**, **Glowing Dot**, **An Icon** and
 **An Emoji or Image**. The date tile takes only an **Indicator Color**; the other styles add
-an **Indicator Size**, and on List's pages an **Indicator Position**. On Month's pages **Style**
+an **Indicator Size**, and on Agenda's pages, for List, an **Indicator Position**. On Month's pages **Style**
 offers only **None** and **Date Tile**.
 :::
 

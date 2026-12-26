@@ -26,6 +26,7 @@ export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
   taps_refresh: '/features/actions',
   full_size: '/features/actions#opening-the-card-full-size',
   narrow_cards: '/features/header-toolbar#starting-another-way-on-a-narrow-card',
+  year: '/features/year-view',
   todos: '/features/todos',
   entry: '/features/core-settings#entity-configuration',
   audit: '/features/editor#stored-settings',

@@ -17,6 +17,7 @@
  * No DOM and no Lit here, so the tests can call it directly.
  */
 
+import { isSwitcherLayoutsField } from './chips';
 import * as Entities from './entities';
 import {
   type EntryAcross,
@@ -46,8 +47,9 @@ import {
 } from './gates';
 import * as LayoutLines from './layout-lines';
 import { humanize, lookup } from './localize';
-import { isOnlyOf, readsField } from './modes';
+import { SEEN_TOGETHER, isOnlyOf, placesOf, readersOf, readsField } from './modes';
 import { normalizeRootValue } from './normalize';
+import { stateIn } from './one-mode';
 import {
   type Appearance,
   ENTRY_GROUPS,
@@ -60,6 +62,7 @@ import {
   TODO_ONLY_COPIES,
   TODO_PAGES,
   WHOLE_CARD_PAGES,
+  YEAR_PAGES,
   isBorrowed,
   placementOf,
 } from './pages';
@@ -87,12 +90,20 @@ import {
   todosMixed,
 } from './todos';
 import { universeIndex } from './universe';
-import { dayTapShown, deepEqual, storedBlock, toStoredConfig } from './value';
-import { type EditorWorkspace, isLayoutCopyPath, storedPath, viewForWorkspace } from './workspace';
+import { dayTapShown, deepEqual, storedBlock, toStoredConfig, yearFormBlock } from './value';
+import {
+  type EditorWorkspace,
+  type Named,
+  isLayoutCopyPath,
+  namedAs,
+  storedPath,
+  viewForWorkspace,
+} from './workspace';
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import { OLD_BLOCKS, type Place } from '../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
+import type { Layout } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
@@ -119,7 +130,9 @@ export interface PlanCtx {
    * hold a value of its own for is drawn.
    */
   readonly place?: Place;
-  /** Whether a mode's page draws only what the mode sets for itself (Only What's Set Here). */
+  /** What the page edits (`SchemaCtx.edited`): that mode, or all of Agenda's together. */
+  readonly edited?: LayoutLines.Edited;
+  /** Whether a mode's page draws only what the mode sets for itself (Show Only What's Set Here). */
   readonly onlySet?: boolean;
   /** The configuration as the editor holds it, merged with root defaults. */
   readonly config: Readonly<Types.Config>;
@@ -225,7 +238,9 @@ export interface StateWords {
    * value other than the All Layouts one.
    */
   readonly layoutsOwn?: ReadonlyArray<{
-    readonly view: Types.EffectiveView;
+    readonly view: Named;
+    /** The one mode of Agenda whose value it is. */
+    readonly place?: Place;
     readonly value: unknown;
     /** Whether the layout stores the value, rather than defaulting to it. */
     readonly stored: boolean;
@@ -237,12 +252,20 @@ export interface StateWords {
    * and on Layout Defaults for a per-layout one, whose value there reaches only the layouts that
    * read it.
    */
-  readonly notIn?: ReadonlyArray<Types.EffectiveView>;
+  readonly notIn?: ReadonlyArray<Named>;
   /**
    * For a calendar's option, the card's layouts it applies in, where that is not all of them:
    * "Only in List".
    */
-  readonly onlyIn?: ReadonlyArray<Types.EffectiveView>;
+  readonly onlyIn?: ReadonlyArray<Named>;
+  /** On the page of all of a layout's modes, those that read the setting, where not every one does. */
+  readonly readBy?: ReadonlyArray<Place>;
+  /** On Grid's pages, a start for its lanes that viewers can't turn on or off (`lanes_switch: false`). */
+  readonly fixed?: true;
+  /** Where Grid opens, on a card that counts one day: nothing said there makes it several. */
+  readonly oneDay?: true;
+  /** On Full-Size Settings, the mode it opens in where nothing names one and the card's own is not it. */
+  readonly opensIn?: { readonly layout: Layout; readonly word: string };
   /** On Month's pages, a setting Month reads in the Day List and the Day Panel alone. */
   readonly dayList?: true;
   /** On Month's pages, a setting Month reads in the Wide Month's days alone. */
@@ -607,6 +630,13 @@ export function storedAt(
   if (scope === 'calendar' || scope === 'button') {
     return field.configKeys.some((key) => holdsValue(Routing.atPath(raw, field.dataPath, key)));
   }
+  if (isSwitcherLayoutsField(field.id)) {
+    const surface = scope === 'card' ? raw : raw[FullSize.FULL_SIZE_KEY];
+    // A list that only follows Agenda's modes is theirs, not the switcher's.
+    if (isConfigBlock(surface) && LayoutLines.offersByModes(surface)) return false;
+  }
+  // The view that draws the mode Agenda opens in is no starting layout anybody wrote.
+  if (field.id === 'display:view' && !LayoutLines.writesStart(raw)) return false;
   if (field.dataPath.length > 0) {
     // A layout group is stored in the block of the layout being edited, and in none for All Layouts.
     const path = storedPath(field.dataPath, workspace);
@@ -775,6 +805,10 @@ export function hasLayoutCopy(field: Pick<IndexedField, 'dataPath' | 'configKeys
     ViewConfig.VIEWS.some((view) => Routing.destination(key, view) !== undefined),
   );
 }
+
+/** Whether a layout keeps a copy of its own of one of the options a field writes. */
+const copiedIn = (field: IndexedField, view: Types.EffectiveView): boolean =>
+  field.configKeys.some((key) => Routing.destination(key, view) !== undefined);
 
 /**
  * Whether a layout draws one of a field's keys at a default of its own, different from the card's,
@@ -1251,7 +1285,7 @@ export function isSetHere(id: FieldId, ctx: PlanCtx): boolean {
 }
 
 /**
- * Whether Only What's Set Here keeps a setting: one the mode writes, or text held for it.
+ * Whether Show Only What's Set Here keeps a setting: one the mode writes, or text held for it.
  *
  * @param id - Field id
  * @param state - Its place in the shown set
@@ -1498,7 +1532,9 @@ function entryLayouts(
   const place = entryPlace(ctx);
   if (place === undefined) return undefined;
   const across = acrossFor(place.entities[place.index], ctx);
-  return { of: across.layoutsOf.get(field.node.name) ?? across.views, all: across.views };
+  const of = across.layoutsOf.get(field.node.name) ?? across.views;
+  // Year is no layout an option is missing from, unless the option names it.
+  return { of, all: across.views.filter((view) => view !== 'year' || of.includes(view)) };
 }
 
 /**
@@ -1519,9 +1555,15 @@ function cardValuesBehind(
 ): unknown[] {
   const views = entryLayouts(field, ctx)?.of ?? [cardScope(ctx)];
   return views.map((view) =>
-    name in CARD_COUNTERPART
-      ? cardCounterpart(name, config, view)
-      : normalizeRootValue(name, Routing.workspaceConfig(config, view)[name as keyof Types.Config]),
+    // Year's page has countdowns of its own, the card's where it says nothing.
+    view === 'year' && name.startsWith('show_countdown')
+      ? yearFormBlock(config)[name.slice('show_'.length)]
+      : name in CARD_COUNTERPART
+        ? cardCounterpart(name, config, view)
+        : normalizeRootValue(
+            name,
+            Routing.workspaceConfig(config, view)[name as keyof Types.Config],
+          ),
   );
 }
 
@@ -1551,13 +1593,11 @@ export function planEntry(
  *
  * @param id - Field id
  * @param ctx - Plan context
- * @returns `true` on Card & Header, Events, Weather & Language and Taps & Refresh
+ * @returns `true` on Card & Header, Events, Weather & Language, Taps & Refresh, To-dos and Year
  */
 function onWholeCardPage(id: FieldId, ctx: PlanCtx): boolean {
   const page = ctx.page ?? placementOf(id)?.page;
-  return (
-    page !== undefined && (WHOLE_CARD_PAGES.has(page as never) || TODO_PAGES.has(page as never))
-  );
+  return [WHOLE_CARD_PAGES, TODO_PAGES, YEAR_PAGES].some((pages) => pages.has(page as never));
 }
 
 /**
@@ -1640,12 +1680,45 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
             kind: 'follows-card',
             value: Routing.atPath(ctx.config, path.slice(0, -1), path[path.length - 1]),
           };
-  const own = FullSize.fullSizeLayoutsOwn(ctx.raw, path).map(({ view, value }) => ({
-    view,
-    value,
-    stored: true,
-  }));
-  return own.length > 0 ? { words, layoutsOwn: own } : { words };
+  const own = FullSize.fullSizeLayoutsOwn(ctx.raw, path).map((each) => ({ ...each, stored: true }));
+  // The card's own mode where full size cannot open in it: its list, or its count, says another.
+  if (path.join() === 'mode') {
+    const { layout, mode, card, every } = LayoutLines.fullStart(
+      ctx.config as unknown as Readonly<Record<string, unknown>>,
+    );
+    if (every.length === 1) return { words, oneDay: true };
+    if (source === 'set') return { words };
+    if (mode !== card) return { opensIn: { layout, word: mode } };
+  }
+  // Month draws its weeks and Year its months, whatever the count says.
+  const { view } = FullSize.fullSizePreview(ctx.raw);
+  const ignores = path.join() === 'days_to_show' && (view === 'month' || view === 'year');
+  return {
+    words,
+    ...(own.length > 0 && { layoutsOwn: own }),
+    ...(ignores && { notIn: [view] }),
+  };
+}
+
+/** The card as a page of Agenda sees it, kept with the configuration it was made from. */
+const seenBy = new WeakMap<object, Map<string, Pick<PlanCtx, 'config' | 'raw'>>>();
+
+function seenAs(
+  { config, raw }: PlanCtx,
+  edited: LayoutLines.Edited,
+): Pick<PlanCtx, 'config' | 'raw'> {
+  let known = seenBy.get(config);
+  if (known === undefined) seenBy.set(config, (known = new Map()));
+  const key = `${edited.layout}/${edited.mode}`;
+  let seen = known.get(key);
+  if (seen === undefined) {
+    seen = {
+      config: stateIn({ config: config as Types.Config, pending: {} }, edited).config,
+      raw: LayoutLines.seenIn(raw, edited),
+    };
+    known.set(key, seen);
+  }
+  return seen;
 }
 
 /**
@@ -1675,7 +1748,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     const layouts = entryLayouts(field, ctx);
     const onlyIn =
       layouts !== undefined && layouts.all.length > 1 && layouts.of.length < layouts.all.length
-        ? { onlyIn: layouts.of }
+        ? { onlyIn: namedAs(layouts.of) }
         : {};
     if (entryStored(field, ctx)) {
       const place = entryPlace(ctx)!;
@@ -1713,7 +1786,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     if (onWholeCardPage(field.id, ctx)) words = here ? { kind: 'set' } : undefined;
     else words = { kind: 'whole-card', stored: here };
     const ignoring = layoutsIgnoring(field);
-    if (ignoring.length > 0) notIn = ignoring;
+    if (ignoring.length > 0) notIn = namedAs(ignoring);
   } else if (atTodoOnlyCopy(field.id, ctx.config as Types.Config)) {
     // A card of lists alone draws no layout: the root option is the one value it reads, so no
     // layout's own or ignoring facts apply to it.
@@ -1722,25 +1795,50 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     if (here) words = { kind: 'set-all-layouts' };
     // Layout Defaults' value reaches only the layouts that read the option.
     const ignoring = layoutsIgnoring(field);
-    if (ignoring.length > 0) notIn = ignoring;
+    if (ignoring.length > 0) notIn = namedAs(ignoring);
     // Each layout that stores its own, and each that offers the field and defaults it otherwise:
     // the All Layouts value does not reach either.
     const top = shownValue(ctx.config, 'shared', field);
-    const own = ViewConfig.VIEWS.flatMap((each) => {
+    // Agenda and Grid by the line their modes share, then each mode that has one of its own.
+    const together = Object.values(SEEN_TOGETHER).flatMap((edited) => {
+      const views = LayoutLines.viewsOf(edited).filter((each) =>
+        universeIndex('en', each).fields.has(field.id),
+      );
+      const at = views[0];
+      if (at === undefined) return [];
+      const seen = seenAs(ctx, edited);
+      const isShared = copiedIn(field, at) && storedAt(seen.raw, field, at);
+      const shared = {
+        view: namedAs(LayoutLines.viewsOf(edited))[0],
+        value: shownValue(seen.config, at, field),
+        stored: true,
+      };
+      const ofModes = placesOf(edited.layout).flatMap((each) => {
+        const own = seenAs(ctx, each);
+        const view = LayoutLines.pageViewOf(each)!;
+        if (!readsField(field, each) || !storedAt(own.raw, field, view)) return [];
+        return [{ view, place: each, value: shownValue(own.config, view, field), stored: true }];
+      });
+      return [{ views, isShared, own: [...(isShared ? [shared] : []), ...ofModes], ofModes }];
+    });
+    const others = ViewConfig.VIEWS.flatMap((each): NonNullable<StateWords['layoutsOwn']> => {
       const value = shownValue(ctx.config, each, field);
-      // Only a layout that keeps its own copy of the option can store one. For any other the
-      // destination is the top level, so `storedAt` would find the All Layouts line itself and
-      // name it the layout's own: "Month Has Its Own: 7" for a Days To Show Month ignores.
-      const copies = field.configKeys.some((key) => Routing.destination(key, each) !== undefined);
-      if (copies && (storedAt(ctx.raw, field, each) || agendaStored(field, ctx, each))) {
-        return [{ view: each, value, stored: true }];
-      }
+      const seen = together.find(({ views }) => views.includes(each));
+      if (seen === undefined) {
+        // Only a layout that keeps its own copy of the option can store one. For any other the
+        // destination is the top level, so `storedAt` would find the All Layouts line itself and
+        // name it the layout's own: "Month Has Its Own: 7" for a Days To Show Month ignores.
+        if (copiedIn(field, each) && storedAt(ctx.raw, field, each)) {
+          return [{ view: each, value, stored: true }];
+        }
+      } else if (seen.isShared || seen.ofModes.some(({ view }) => view === each)) return [];
       const ownDefault =
         divergent(field, each, ctx.raw) &&
         universeIndex('en', each).fields.has(field.id) &&
         !deepEqual(value, top);
       return ownDefault ? [{ view: each, value, stored: false }] : [];
     });
+    const own = [...together.flatMap((each) => each.own), ...others];
     if (own.length > 0) layoutsOwn = own;
   } else if (here && place !== undefined) {
     // One no other mode reads has a single line, on the layout's page and here.
@@ -1755,13 +1853,13 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
           ),
         };
   } else if (here) {
+    const unset = defaultHere(field, ctx);
     words = {
       kind: 'set-layout',
       view,
-      sameAsDefault: deepEqual(
-        shownValue(ctx.config, ctx.workspace, field, ctx.pending),
-        defaultHere(field, ctx),
-      ),
+      sameAsDefault:
+        unset !== undefined &&
+        deepEqual(shownValue(ctx.config, ctx.workspace, field, ctx.pending), unset.value),
     };
   } else if (agendaStored(field, ctx)) {
     words = place === undefined ? { kind: 'from-agenda' } : { kind: 'from-layout', place };
@@ -1771,8 +1869,35 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     words = { kind: 'from-all-layouts' };
   }
 
+  const ofAll = place === undefined ? ctx.edited : undefined;
+  if (ofAll && !here) {
+    // A mode whose built-in value is another than the one shown, which a line for all of them beats.
+    const shown = shownValue(ctx.config, ctx.workspace, field);
+    const own = placesOf(ofAll.layout).flatMap((each): NonNullable<StateWords['layoutsOwn']> => {
+      const at = LayoutLines.pageViewOf(each)!;
+      if (!readsField(field, each)) return [];
+      const seen = seenAs(ctx, each);
+      const value = shownValue(seen.config, at, field);
+      if (storedAt(seen.raw, field, at) || deepEqual(value, shown)) return [];
+      return [{ view: at, place: each, value, stored: false }];
+    });
+    if (own.length > 0) layoutsOwn = own;
+  }
+
+  const readers = ofAll
+    ? readersOf(field, ofAll.layout)
+    : field.dataPath[0] === LayoutLines.YEAR_KEY && isYearsPart(field)
+      ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
+      : undefined;
+  const fixed = view === 'grid' && field.id === LANES && keepsLanes(ctx);
+  const oneDay =
+    field.id === GRID_START &&
+    LayoutLines.everyMode('time_grid', ctx.raw as Record<string, unknown>).length === 1;
   if (
+    !fixed &&
+    !oneDay &&
     words === undefined &&
+    readers === undefined &&
     layoutsOwn === undefined &&
     calendars.length === 0 &&
     notIn === undefined &&
@@ -1785,9 +1910,28 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ...(layoutsOwn ? { layoutsOwn } : {}),
     ...(calendars.length > 0 ? { calendars } : {}),
     ...(notIn ? { notIn } : {}),
+    ...(readers && { readBy: readers }),
+    ...(fixed && { fixed: true as const }),
+    ...(oneDay && { oneDay: true as const }),
     ...monthMark,
   };
 }
+
+/** Calendar Lanes, which starts Grid's lanes, or decides them where viewers can't. */
+const LANES: FieldId = 'layout:lanes';
+
+/** Where Grid opens. */
+const GRID_START: FieldId = 'layout:time_grid.start';
+
+/** Whether the card keeps Grid's lanes from viewers, as the card reads it. */
+const keepsLanes = ({ raw }: PlanCtx): boolean =>
+  Routing.atPath(raw, [LayoutLines.HELD, 'time_grid'], LayoutLines.LANES_SWITCH) === false;
+
+/** Whether a setting of Year's page is read by some of its modes alone. */
+const isYearsPart = (field: IndexedField): boolean => {
+  const { length } = LayoutLines.yearReaders(field.node.name);
+  return length > 0 && length < modesOf('year').length;
+};
 
 /**
  * The editor's write state as a context implies it, for a reset computed from the context alone:
@@ -1808,6 +1952,65 @@ function impliedState(ctx: PlanCtx): WriteState {
 }
 
 /**
+ * The state a reset leaves of a line that says what a layout opens in or offers, which every page is
+ * read again without, as its save reads them (`layout-lines.ts` › `withoutLines`).
+ *
+ * @param target - The reset
+ * @param ctx - Plan context
+ * @returns The state, or undefined for any other line
+ */
+function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState | undefined {
+  const line = Reset.layoutLine(target, ctx.raw);
+  if (line === undefined) return undefined;
+  const { edited } = ctx;
+  const bare = LayoutLines.withoutLines(edited ? LayoutLines.seenOut({ ...ctx.raw }) : ctx.raw, [
+    line,
+  ]);
+  const raw = edited ? LayoutLines.seenIn(bare, edited) : bare;
+  const config = { ...Config.DEFAULT_CONFIG, ...dayTapShown(raw), ...raw };
+  return { ...impliedState(ctx), config: config as unknown as Types.Config };
+}
+
+/**
+ * What a setting shows once the line all of a layout's modes share is gone: the one value of the modes
+ * viewers can open that the line reaches, which take it apart from each other, not the first one's.
+ *
+ * @param field - A card field
+ * @param ctx - Plan context
+ * @param after - The state without the line
+ * @returns The value, or undefined where those modes go back to different ones
+ */
+function appliesAfter(
+  field: IndexedField,
+  ctx: PlanCtx,
+  after: WriteState,
+): { readonly value: unknown } | undefined {
+  const own = { value: shownValue(after.config, ctx.workspace, field, after.pending) };
+  if (ctx.edited === undefined || ctx.place !== undefined) return own;
+  const { layout } = ctx.edited;
+  // The line reaches no mode with one of its own.
+  const reached = placesOf(layout).filter(
+    (each) =>
+      readsField(field, each) &&
+      !storedAt(seenAs(ctx, each).raw, field, LayoutLines.pageViewOf(each)!),
+  );
+  const offered = LayoutLines.offeredIn(
+    layout as LayoutLines.ModePage,
+    ctx.raw as Record<string, unknown>,
+  );
+  const open = reached.filter(({ mode }) => offered.includes(mode));
+  const values = (open.length > 0 ? open : reached).map((each) =>
+    shownValue(
+      seenAs({ ...ctx, config: after.config }, each).config,
+      LayoutLines.pageViewOf(each)!,
+      field,
+    ),
+  );
+  if (values.length === 0) return own;
+  return values.every((value) => deepEqual(value, values[0])) ? { value: values[0] } : undefined;
+}
+
+/**
  * The default a field has here: what it shows once its line is gone both here and at the top
  * level, the prototype's base for "Same as the Default". That is the layout's own default where it
  * has one, else the card's, worked out from this card, since some defaults follow other options
@@ -1815,12 +2018,15 @@ function impliedState(ctx: PlanCtx): WriteState {
  *
  * @param field - A card field
  * @param ctx - Plan context
- * @returns The value its form would show
+ * @returns The value its form would show, or undefined where the modes it reaches have different ones
  */
-function defaultHere(field: IndexedField, ctx: PlanCtx): unknown {
-  const here = Reset.reset(impliedState(ctx), { kind: 'field', field, workspace: ctx.workspace });
+function defaultHere(field: IndexedField, ctx: PlanCtx): { readonly value: unknown } | undefined {
+  const target = { kind: 'field', field, workspace: ctx.workspace } as const;
+  const said = withoutLayoutLine(target, ctx);
+  if (said) return { value: shownValue(said.config, ctx.workspace, field, said.pending) };
+  const here = Reset.reset(impliedState(ctx), target);
   const bare = Reset.reset(here.state, { kind: 'field', field, workspace: 'shared' });
-  return shownValue(bare.state.config, ctx.workspace, field, bare.state.pending);
+  return appliesAfter(field, ctx, bare.state);
 }
 
 /**
@@ -1829,8 +2035,8 @@ function defaultHere(field: IndexedField, ctx: PlanCtx): unknown {
  *
  * @param field - The field
  * @param ctx - Plan context; for a calendar entry's field it names the entry
- * @returns The outcome, or `undefined` where nothing is stored here or nothing on the card stands
- *   behind a calendar's option
+ * @returns The outcome, or `undefined` where nothing is stored here, nothing on the card stands
+ *   behind a calendar's option, or Agenda's modes go back to different values
  */
 export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | undefined {
   if (!storedHere(field, ctx)) return undefined;
@@ -1848,7 +2054,9 @@ export function resetOutcome(field: IndexedField, ctx: PlanCtx): ResetOutcome | 
   }
 
   const after = withoutLine(field, ctx);
-  const value = shownValue(after.config, ctx.workspace, field, after.pending);
+  const applies = appliesAfter(field, ctx, after);
+  if (applies === undefined) return undefined;
+  const { value } = applies;
   const { place } = ctx;
   const view = viewForWorkspace(ctx.workspace);
   if (view === undefined || !hasLayoutCopy(field)) return { kind: 'default', value };
@@ -1873,7 +2081,7 @@ function valueAfterReset(field: IndexedField, ctx: PlanCtx): unknown {
 }
 
 /**
- * The state a reset of a field's line here leaves. In one mode, as its save leaves it (`one-mode.ts` ›
+ * The state a reset of a field's line here leaves. In one mode or all of Agenda, as its save leaves it (`one-mode.ts` ›
  * `inMode`): a forecast block that lost its last line goes with it, and the layout's counts again.
  *
  * @param field - A card field
@@ -1882,8 +2090,10 @@ function valueAfterReset(field: IndexedField, ctx: PlanCtx): unknown {
  */
 function withoutLine(field: IndexedField, ctx: PlanCtx): WriteState {
   const target = { kind: 'field', field, workspace: ctx.workspace } as const;
+  const said = withoutLayoutLine(target, ctx);
+  if (said) return said;
   const { state } = Reset.reset(impliedState(ctx), target);
-  if (ctx.place === undefined) return state;
+  if (ctx.edited === undefined) return state;
   const view = viewForWorkspace(ctx.workspace) as Types.BlockView;
   const { key } = OLD_BLOCKS[view];
   const own = storedBlock(state.config, view, ctx.raw[key]);

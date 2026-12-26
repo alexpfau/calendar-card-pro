@@ -84,6 +84,12 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   (`heldMove.left`), the press runs the event's hold, else the card's, else the tap, as on an event
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.
+- **A press ends where its ground moved.** An hour is told by where it lies. So a press that may draw
+  or move remembers the days and where they and their hours stand (`GridEditsController.pressBegan`),
+  whatever is scrolled, and ends once any of it differs as it lifts, moves or lets go
+  (`draftStillShown`): nothing is written, and neither its tap nor its form runs (`_dropPress`). So
+  does a press whose capturing element left the page. The band keeps its rows and the hours their
+  scroll while a press is held (`GridRoom.released`), so fewer updates move anything.
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
   and `groupEventsByDay` (`GridEditsController._newEventByDay`), so it looks like the real event, inside an element the
   structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own
@@ -107,8 +113,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   per press, and everything else through `fireHassAction`, with the card's first calendar as the
   entity.
 - **The overlay.** `overlay` dispatches `show-dialog` for `rendering/overlay.ts`, a dialog holding a
-  second card built from `config/v8/overlay.ts` › `composeFullSize` and opened on `PagesController.dateInView`
-  (`openOn`). That card carries `overlayFrame`: it fills the dialog as a Sections slot would
+  second card built from `config/v8/overlay.ts` › `composeFullSize` and opened on `PagesController.dateInView`,
+  or on the row being read where somebody scrolled the card (`ReadingPlace.row`, `arrive`), by `openOn`. That card carries `overlayFrame`: it fills the dialog as a Sections slot would
   (`_holdsSectionsSlot`), draws Close, closes the overlay for `back`, and keeps
   `_configFingerprint` and `_choosing` null, so it neither reads nor writes the card's own device
   choices. The layouts, modes and numbers picked in it are remembered apart, as full size's of the

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { FROZEN_NOW } from './fixtures';
 import {
+  type EditorElement,
   type MountedEditor,
   changeField,
   editLayout,
@@ -406,20 +407,27 @@ describe('a long event on every day it covers', () => {
     ],
   ])('keeps the line written %s as another setting changes', async (_, lines) => {
     const { editor, reports } = await mount({ ...CARD, ...lines });
+    await editLayout(editor, 'agenda');
     await changeField(editor, 'events:event_font_size', '24px');
     const [{ agenda, ...saved }] = reports as Raw[];
-    const { list, ...rest } = agenda as Raw;
-    const { event_font_size, ...own } = list as Raw;
+    const { event_font_size, ...own } = agenda as Raw;
     expect(event_font_size).toBe('24px');
-    expect({
-      ...saved,
-      agenda: { ...rest, ...(Object.keys(own).length > 0 && { list: own }) },
-    }).toEqual({ agenda: {}, ...CARD, ...lines });
+    expect({ ...saved, ...(Object.keys(own).length > 0 && { agenda: own }) }).toEqual({
+      ...CARD,
+      ...lines,
+    });
   });
 });
 
 describe('a line that covers another', () => {
   const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
+  /** One of Grid's topics, for Day by itself. */
+  async function inDay(editor: EditorElement, page: string): Promise<void> {
+    await goPage(editor, page);
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="mode:day"]')!.click();
+    await editor.updateComplete;
+  }
 
   it('stays where it is set to the built-in default, and goes where nothing is behind it', async () => {
     const card: Raw = {
@@ -431,6 +439,7 @@ describe('a line that covers another', () => {
     const { editor, reports } = await mount(card);
     await editLayout(editor, 'grid');
     const height = 'layout:time_grid.hour_height';
+    await inDay(editor, 'size_spacing');
     await changeField(editor, height, '48px');
     expect(reports[0]).toEqual({
       ...card,
@@ -472,6 +481,7 @@ describe('a line that covers another', () => {
     };
     const { editor, reports } = await mount(card);
     await editLayout(editor, 'grid');
+    await inDay(editor, 'weather');
     await changeField(editor, 'weather:weather.position', 'none');
     expect((reports[0] as Raw).time_grid).toEqual({
       ...card.time_grid,
@@ -495,7 +505,7 @@ describe('a line that covers another', () => {
 });
 
 describe('full size’s switcher where the card offers List alone', () => {
-  it('shows Day Cards unchecked, and a change to another layout leaves it so', async () => {
+  it('shows Agenda checked, and a change to another layout leaves its one mode alone', async () => {
     const layouts = 'actions:overlay.toolbar.view_switcher_layouts';
     const card: Raw = {
       config_version: 8,
@@ -504,20 +514,13 @@ describe('full size’s switcher where the card offers List alone', () => {
       agenda: { modes: ['list'] },
     };
     const { editor, reports } = await mount(card);
-    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'month', 'year']);
-    await changeField(editor, layouts, ['list', 'grid', 'year']);
+    expect(valueOf(editor, layouts)).toEqual(['agenda', 'grid', 'month', 'year']);
+    await changeField(editor, layouts, ['agenda', 'grid', 'year']);
     expect(reports).toEqual([{ ...card, overlay: { views: ['agenda', 'time_grid', 'year'] } }]);
-    expect(valueOf(editor, layouts)).toEqual(['list', 'grid', 'year']);
-
-    // Checked, it is offered full size alone.
-    await changeField(editor, layouts, ['list', 'grid', 'year', 'column']);
-    expect(reports[1]).toEqual({
-      ...card,
-      overlay: {
-        views: ['agenda', 'time_grid', 'year'],
-        agenda: { modes: ['list', 'day_cards'] },
-      },
-    });
+    expect(valueOf(editor, layouts)).toEqual(['agenda', 'grid', 'year']);
+    await changeField(editor, layouts, ['grid', 'year']);
+    await changeField(editor, layouts, ['agenda', 'grid', 'year']);
+    expect(reports[reports.length - 1]).toEqual(reports[0]);
   });
 });
 

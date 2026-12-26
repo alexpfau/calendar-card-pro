@@ -1,14 +1,20 @@
 /**
  * The weeks of a small month as a track: a box over many years of weeks, all one height, of which a
- * few are drawn. A week's place is its number times that height, so nothing drawn is ever measured;
- * a move sets the box's scroll position once, on a whole week, and slides the weeks there.
+ * few are drawn. It is as tall as the weeks it shows, six or, folded over a list, one. A week's place is its number times that height, so nothing drawn is ever measured;
+ * a move sets the box's scroll position once, on a whole week, and slides the weeks there. A hand may
+ * scroll it too, as the browser does it, and the weeks come to rest on whole ones after. They snap by no
+ * CSS: the browser follows what it snapped to, and the weeks drawn are exchanged under it.
  */
 
+import { watchFingers } from '../utils/fingers';
 import { prefersReducedMotion } from '../utils/media';
 import { FOLLOW } from '../utils/month-follow';
 
 /** The height of a week in the track, which the card writes on the box. */
-const WEEK = '--calendar-card-month-week';
+export const WEEK = '--calendar-card-month-week';
+
+/** How the weeks slide, and their box grows. */
+const GLIDE = { duration: FOLLOW.glide, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' } as const;
 
 export class MonthTrack {
   private _box: HTMLElement | null = null;
@@ -16,17 +22,33 @@ export class MonthTrack {
   /** The first week in view, or null before one was. */
   private _top: number | null = null;
   private _slide: Animation | null = null;
+  /** How tall the box was as it was asked to show another number of weeks, until it does. */
+  private _was: number | null = null;
+  private _growth: Animation | null = null;
   private _movedAt = 0;
   private _later?: ReturnType<typeof setTimeout>;
   private _watch: ResizeObserver | null = null;
+  /** Whether a hand scrolls the weeks, how many weeks down it has them, and whether a finger is on them. */
+  private _hand = false;
+  private _at = 0;
+  private _touched = false;
+  private _resting?: ReturnType<typeof setTimeout>;
+  /** What is heard of that box, and goes with it. */
+  private _listens = new AbortController();
+  /** Set once the card took the weeks from a hand, whose momentum may run on, until another scrolls. */
+  private _taken = false;
 
   /**
    * @param _find - The box, where one is drawn
-   * @param _weeks - How many weeks are in view
+   * @param _weekPx - How tall a week is in the box, in whole pixels, or 0 while it is hidden
+   * @param _browsed - Hears how many weeks down a hand has them, and whether they rest there
+   * @param _sized - Hears that the box may have another height
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
-    private readonly _weeks: number,
+    private readonly _weekPx: (box: HTMLElement) => number,
+    private readonly _browsed: (at: number, rests: boolean) => void,
+    private readonly _sized: () => void,
   ) {}
 
   /**
@@ -40,26 +62,116 @@ export class MonthTrack {
       this.leaveTrack();
       this._box = box;
       if (box && typeof ResizeObserver !== 'undefined') {
-        this._watch ??= new ResizeObserver(() => this._measure());
+        this._watch ??= new ResizeObserver(() => {
+          this._measure();
+          this._sized();
+        });
         this._watch.observe(box);
+      }
+      if (box) {
+        const { signal } = this._listens;
+        box.addEventListener('scroll', this._scrolled, { passive: true, signal });
+        box.addEventListener('wheel', () => (this._taken = false), { passive: true, signal });
+        watchFingers(box, signal, (down) => {
+          if (down) this._taken = false;
+          this._touched = down;
+          if (!down && this._hand) this._rest();
+        });
       }
     }
     if (!box) return;
-    if (this._measure() || this._top === null) this._put(top);
+    const measured = this._measure();
+    const was = this._was;
+    this._was = null;
+    if (was !== null) {
+      this._grow(top, was);
+      return;
+    }
+    if (this._hand) return;
+    if (measured || this._top === null) this._put(top);
     else this.moveTo(top);
   }
 
-  /** Reads how tall a week is; whether that changed, which puts the weeks where they stood. */
+  /**
+   * Has the box take its next height sliding, and the weeks go with it: before the update that draws it
+   * with more or fewer weeks in view.
+   */
+  growTrack(): void {
+    if (this._box) this._was = this._box.offsetHeight;
+  }
+
+  private _grow(top: number, was: number): void {
+    const box = this._box!;
+    clearTimeout(this._later);
+    clearTimeout(this._resting);
+    this._taken = this._hand;
+    this._hand = false;
+    const from = box.scrollTop - this._offset();
+    this._growth?.cancel();
+    this._put(top);
+    if (prefersReducedMotion() || typeof box.animate !== 'function') return;
+    const heights = [was, box.offsetHeight].map((px) => ({ height: `${px}px` }));
+    this._growth = box.animate(heights, GLIDE);
+    this._growth.finished?.catch(() => undefined);
+    // From where they stood only while weeks are drawn all over the box, as tall as it was.
+    const weeks = box.querySelector<HTMLElement>('.month-track-weeks');
+    const above = weeks ? from - weeks.offsetTop : -1;
+    const covers = above >= 0 && above + was <= weeks!.offsetHeight + 1;
+    this._glide(box.scrollTop - from, covers ? Infinity : 0);
+  }
+
+  /** The box, where one is drawn by now. */
+  get found(): HTMLElement | null {
+    return this._find();
+  }
+
+  /** Whether a hand has the weeks, which then come to rest later. */
+  get held(): boolean {
+    return this._hand;
+  }
+
+  private readonly _scrolled = (): void => {
+    const box = this._box;
+    if (!box || this._week === 0) return;
+    const put = (this._top ?? 0) * this._week;
+    if (!this._hand && Math.abs(box.scrollTop - put) <= 1.5) return;
+    if (this._taken) {
+      box.scrollTop = put;
+      return;
+    }
+    this._hand = true;
+    this._at = box.scrollTop / this._week;
+    this._browsed(this._at, false);
+    this._rest();
+  };
+
+  /** Brings the weeks to rest on the nearest whole ones, once no finger holds them. */
+  private _rest(): void {
+    clearTimeout(this._resting);
+    this._resting = setTimeout(() => {
+      if (this._touched || !this._box) return;
+      const week = Math.round(this._box.scrollTop / this._week);
+      this.moveTo(week);
+      this._taken = false;
+      this._browsed(week, true);
+    }, FOLLOW.rest);
+  }
+
+  /**
+   * Reads how tall a week is; whether that changed, which puts the weeks where they stood, or where a
+   * hand has them, which goes on from there.
+   */
   private _measure(): boolean {
     const box = this._box;
     // Whole pixels, so a week's place is the same number to the card and to the browser.
-    const week = Math.floor((box?.clientHeight ?? 0) / this._weeks);
+    const week = box ? this._weekPx(box) : 0;
     if (!box || week === this._week) return false;
     // None while hidden, after which the browser may have the box at its start.
     this._week = week;
     if (week === 0) return false;
     box.style.setProperty(WEEK, `${week}px`);
-    if (this._top !== null) this._put(this._top);
+    if (this._hand) box.scrollTop = this._at * week;
+    else if (this._top !== null) this._put(this._top);
     return true;
   }
 
@@ -70,8 +182,13 @@ export class MonthTrack {
    * @param top - The week to put first in view
    */
   moveTo(top: number): void {
-    if (top === this._top || !this._box) return;
+    if ((top === this._top && !this._hand) || !this._box) return;
     clearTimeout(this._later);
+    if (this._hand) {
+      clearTimeout(this._resting);
+      this._hand = false;
+      this._taken = true;
+    }
     const still = prefersReducedMotion();
     const wait = still ? FOLLOW.still - (performance.now() - this._movedAt) : 0;
     if (wait > 0) {
@@ -82,14 +199,24 @@ export class MonthTrack {
     this._put(top);
     this._movedAt = performance.now();
     if (still) return;
-    let by = this._box.scrollTop - from;
-    if (Math.abs(by) > FOLLOW.far * this._week) by = Math.sign(by) * this._week;
-    const weeks = this._box.querySelector<HTMLElement>('.month-track-weeks');
+    this._glide(this._box.scrollTop - from);
+  }
+
+  /**
+   * Slides the weeks to where they were put, from as far away as they were, or from too far over the
+   * last week alone, as those they were at are not drawn any more.
+   *
+   * @param away - How far away that is, in pixels
+   * @param far - From how many weeks on it is too far
+   */
+  private _glide(away: number, far: number = FOLLOW.far): void {
+    const by = Math.abs(away) > far * this._week ? Math.sign(away) * this._week : away;
+    const weeks = this._box?.querySelector<HTMLElement>('.month-track-weeks');
     if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
-    this._slide = weeks.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], {
-      duration: FOLLOW.glide,
-      easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
-    });
+    this._slide = weeks.animate(
+      [{ transform: `translateY(${by}px)` }, { transform: 'none' }],
+      GLIDE,
+    );
     this._slide.finished?.catch(() => undefined);
   }
 
@@ -111,8 +238,14 @@ export class MonthTrack {
   /** Lets go of the box, as the card draws none or leaves the page. */
   leaveTrack(): void {
     clearTimeout(this._later);
+    clearTimeout(this._resting);
+    this._hand = this._touched = this._taken = false;
+    this._listens.abort();
+    this._listens = new AbortController();
     this._slide?.cancel();
     this._slide = null;
+    this._growth?.cancel();
+    this._growth = this._was = null;
     this._watch?.disconnect();
     this._box = null;
     this._week = 0;

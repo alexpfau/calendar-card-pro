@@ -27,13 +27,13 @@ import * as Buttons from './buttons';
 import * as Entities from './entities';
 import type { IndexedField } from './field-index';
 import type { HaFormSchema } from './ha-form';
+import type { Edited } from './layout-lines';
 import * as Routing from './routing';
 import { entityIdOf } from './synthetic';
 import * as TodoList from './todo-list';
 import { deepEqual } from './value';
 import type { EditorWorkspace } from './workspace';
 import type * as Types from '../../config/types';
-import type { Place } from '../../config/v8/layouts';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
 /**
@@ -64,7 +64,7 @@ export interface OwnedFrame {
   /** The workspace the form was drawn for. */
   readonly workspace: EditorWorkspace;
   /** The one mode of the layout it was drawn for, where the page edits one by itself. */
-  readonly place?: Place;
+  readonly edited?: Edited;
   /** The form's schema. */
   readonly schema: ReadonlyArray<HaFormSchema>;
   /** The baseline: what this instance last showed, as it was drawn, then as it sent it. */
@@ -257,7 +257,7 @@ export function applyOwnedChange(
  * @param fields - The fields written, each as the owner draws it
  * @param state - The editor's state
  * @param workspace - The workspace written in
- * @param place - The one mode of its layout it is drawn for; `state` is then as that mode sees it
+ * @param edited - The mode it is drawn for, or all of Agenda; `state` is then as that sees it
  * @returns The frame; undefined for an entry or a button that has left
  */
 export function frameFor(
@@ -265,7 +265,7 @@ export function frameFor(
   fields: ReadonlyArray<WrittenField>,
   state: WriteState,
   workspace: EditorWorkspace,
-  place?: Place,
+  edited?: Edited,
 ): OwnedFrame | undefined {
   const projection = projectionFor(owner, state, workspace);
   if (projection === undefined) return undefined;
@@ -273,7 +273,7 @@ export function frameFor(
   return {
     owner,
     workspace,
-    ...(place && { place }),
+    ...(edited && { edited }),
     schema,
     data: owner.kind === 'card' ? Routing.formDataFor(projection, schema) : projection,
   };

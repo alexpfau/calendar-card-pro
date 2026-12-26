@@ -28,6 +28,7 @@ Replace the `calendar.*` ids with your own calendars, each `person.*` with someo
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
 days_to_show: 3
 event_gap: 4px
@@ -48,13 +49,13 @@ overlay:
     legend: chips
     add_event: true
     search: true
+agenda:
+  list:
+    columns: auto
+month:
+  mode: weeks
 todos:
   show_completed: false
-month:
-  event_gap: 4px
-  start: week
-  weeks: 4
-config_version: 7
 profiles:
   - id: anna
     color: '#ff6c92'
@@ -104,22 +105,23 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 
 ## 🧭 What It Adds
 
-| Editor                                      | YAML                                                                                 | What it adds                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Layouts · List › Which Events › Date Range  | `days_to_show: 3`                                                                    | Today and the next two days                                                                                           |
-| Card & Header › Toolbar                     | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, Open Full Size and the arrows, and nothing else, so a narrow column has room for them            |
-| Taps & Refresh                              | `tap_action: overlay`                                                                | A tap anywhere but on an event opens the card full size too; a tap on an event opens it in the popover, as by default |
-| Full Size › Full-Size Settings              | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a chip per profile, the add button and search                                          |
-| Which Events · Calendars                    | `filter_duplicates`, `duplicate_accent_color`, each profile's `person` and `color`   | A face and a color per [profile](/features/people); a plan on several calendars once, in gold                         |
-| To-do Lists                                 | a profile's `todo_lists`                                                             | Anna's and Ben's to-dos on their days with their faces, and the household's beside them                               |
-| To-dos                                      | `todos → show_completed: false`                                                      | A to-do checked off leaves its day after its 3 seconds to take it back, so the column keeps only what is left         |
-| Size & Spacing                              | `event_gap: 4px`, `month → event_gap: 4px`                                           | A box per event in List, and in Month's lists, which would otherwise start from Month's own 6px                       |
-| Layouts · Month › Which Events › Date Range | `month → start: week`, `month → weeks: 4`                                            | Month shows the four weeks from this one, in the column and full size, so no row goes to weeks already over           |
+| Editor                                       | YAML                                                                                 | What it adds                                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Layouts · Agenda › Which Events › Date Range | `days_to_show: 3`                                                                    | Today and the next two days                                                                                           |
+| Layouts · Agenda › Size & Spacing, for List  | `agenda → list → columns: auto`                                                      | Nothing in a narrow column; where the card is wide, the days run on in a second one                                   |
+| Card & Header › Toolbar                      | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, Open Full Size and the arrows, and nothing else, so a narrow column has room for them            |
+| Taps & Refresh                               | `tap_action: overlay`                                                                | A tap anywhere but on an event opens the card full size too; a tap on an event opens it in the popover, as by default |
+| Full Size › Full-Size Settings               | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a chip per profile, the add button and search                                          |
+| Which Events · Calendars                     | `filter_duplicates`, `duplicate_accent_color`, each profile's `person` and `color`   | A face and a color per [profile](/features/people); a plan on several calendars once, in gold                         |
+| To-do Lists                                  | a profile's `todo_lists`                                                             | Anna's and Ben's to-dos on their days with their faces, and the household's beside them                               |
+| To-dos                                       | `todos → show_completed: false`                                                      | A to-do checked off leaves its day after its 3 seconds to take it back, so the column keeps only what is left         |
+| Layout Defaults › Size & Spacing             | `event_gap: 4px`                                                                     | A box per event in List, and in Month's lists                                                                         |
+| Layouts · Month › Which Events › Modes       | `month → mode: weeks`                                                                | Month shows the four weeks from this one, in the column and full size, so no row goes to weeks already over           |
 
 Full size is the same card, over the dashboard: the same calendars, colors and faces, on the coming weeks, with every layout on its switcher. Close it with the red Close button, Back, Escape or a tap outside it, and the card in the column is as it was. See [Opening the Card Full Size](/features/actions#opening-the-card-full-size).
 
-- **In the column**, the switcher redraws the same days as Columns or Grid, each as a list where the column has no room for its fewest days, and as Month. See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
-- **Month in a column** draws its narrow form: a capsule under each day's number, a segment per event in its calendar's color, and the chosen day's events listed under the weeks. `start: week` and `weeks: 4` in the `month:` block show the four weeks from this one, so today is in the top row and the chosen day's list starts two rows higher than under a whole month. A tap on a day chooses it and opens nothing. See [The Narrow Month](/features/month-view#the-narrow-month) and [The Coming Weeks](/features/month-view#the-coming-weeks).
+- **In the column**, the switcher redraws the same days in Grid, as a list where the column has no room for its fewest days, and as Month or Year. The [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) picks Agenda's mode: List, Summary or Day Cards. See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
+- **Month in a column** draws its narrow form: a capsule under each day's number, a segment per event in its calendar's color, and the chosen day's events listed under the weeks. `mode: weeks` in the `month:` block shows the four weeks from this one, so today is in the top row and the chosen day's list starts two rows higher than under a whole month. A tap on a day chooses it. See [The Narrow Month](/features/month-view#the-narrow-month) and [The Coming Weeks](/features/month-view#the-coming-weeks).
 - **Full size on a wall or a laptop**, Month draws each event's title in its day, and a day with more than its week holds ends in "+N more", which opens the whole day. Four weeks leave each week taller than six would, so fewer days need it. See [The Day Panel](/features/month-view#the-day-panel).
 - **Full size on a phone** covers the screen, and Month draws its narrow form again, listing every event of the chosen day. In Grid it draws as many of seven days as fit. See [Opening the Card Full Size](/features/actions#opening-the-card-full-size).
 - **The to-dos in the column** stand on their days among the events, each with its circle to check it off, and today counts the overdue ones, such as **⊙ 2**. **To-dos** at the end of the switcher gives the column the lists, opening on every list's next to-dos; a list's page ends with an **Add to-do** line. In a column this narrow, the switcher shows its layouts as icons. See [On Calendar Days](/features/todos#on-calendar-days) and [The To-dos View](/features/todos#the-to-dos-view).
@@ -128,12 +130,12 @@ Full size is the same card, over the dashboard: the same calendars, colors and f
 
 ## 🔀 Adapt It
 
-- **Only the arrows.** `view_switcher: false` under `toolbar` keeps the card a list in its column, with a small switcher of its own for List and To-dos; add `view_in: full_size` under `todos:` to leave that out too. Full size still offers every layout and To-dos.
+- **Only the arrows.** `view_switcher: false` under `toolbar` keeps the card a list in its column, with a small switcher of its own for Agenda and To-do; add `views: [agenda, time_grid, month, year]`, which leaves out `todos`, to drop that too. Full size still offers every layout and To-dos.
 - **The button alone, or the tap alone.** Delete `tap_action`, and only Open Full Size opens it; delete `overlay: true` from `toolbar`, and only a tap does.
 - **Every tap opens it.** `event_tap_action: none` makes a tap on an event open the card full size as well. Full size still opens an event on a tap.
 - **The week in Grid.** Delete `view: month` under `overlay:`, and full size opens in Grid on seven days.
-- **The lists full size only.** Add `show_in_calendar: false` to every list and `view_in: full_size` under `todos:`, and the narrow column draws no to-dos and no To-dos in its switcher, only today's overdue count; full size keeps the lists. See [The To-dos View Full Size Only](/features/todos#the-to-dos-view-full-size-only).
-- **The calendar month.** Delete `start` and `weeks` from the `month:` block, and Month shows the month's six weeks, in the column and full size, with the days of the months beside it faded. See [The Coming Weeks](/features/month-view#the-coming-weeks).
+- **The lists full size only.** Add `show_in_calendar: false` to every list and `views: [agenda, time_grid, month, year]`, and the narrow column draws no to-dos and no To-dos in its switcher, only today's overdue count; full size keeps the lists. See [The To-dos View Full Size Only](/features/todos#the-to-dos-view-full-size-only).
+- **The calendar month.** Delete the `month:` block, and Month shows the month's six weeks, in the column and full size, with the days of the months beside it faded. See [The Coming Weeks](/features/month-view#the-coming-weeks).
 
 ## 📚 Next Steps
 

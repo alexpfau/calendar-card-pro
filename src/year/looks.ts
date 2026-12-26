@@ -9,14 +9,19 @@ import type { CalendarEventData, Config, EntityConfig, Hass } from '../config/ty
 import { resolveAvatar } from '../rendering/avatar';
 import type { AvatarData } from '../todos/avatar';
 import { getTranslations } from '../translations/localize';
-import { calendarName } from '../utils/calendar-names';
 import { entityColors } from '../utils/entity-colors';
-import {
-  calendarEntityIds,
-  getEntityAccentColorWithOpacity,
-  resolveEntityLabel,
-} from '../utils/events';
+import { getEntityAccentColorWithOpacity, resolveEntityLabel } from '../utils/events';
 import { isGlyphLabel, resolveLabelType } from '../utils/helpers';
+import { type HeldBy, heldBy } from '../utils/label-names';
+
+/**
+ * What Year draws of one event carries the event's calendar, set as a property and so without a trace
+ * in the markup: the editor's Pick From Preview reads it, also while the card is edited and no event
+ * can be pressed.
+ */
+export interface YearSourced extends Element {
+  calendarCardSource?: string;
+}
 
 /** How an event looks. */
 export interface EventLook {
@@ -25,8 +30,8 @@ export interface EventLook {
   readonly faces: ReadonlyArray<AvatarData>;
   /** What stands for it where it repeats: its calendar's own icon, else its first face. */
   readonly icon: AvatarData;
-  /** Its calendar by name, or each of them; '' on a card with one calendar alone. */
-  readonly whose: string;
+  /** Whose it is, as its day's name says it. */
+  readonly by: HeldBy;
 }
 
 /** The looks of one draw. */
@@ -88,13 +93,8 @@ export class YearLooks {
     const own = isPicture
       ? resolveAvatar({ name: faces[0].name, avatar: label, color }, hass, this._language)
       : undefined;
-    return { color, faces, icon: own ?? faces[0], whose: this._whose(event) };
-  }
-
-  private _whose({ _entityId, _mergedFrom }: CalendarEventData): string {
-    if (calendarEntityIds(this._config.entities).length < 2) return '';
-    const ids = _mergedFrom?.map(({ entityId }) => entityId) ?? [_entityId ?? ''];
-    const names = ids.filter(Boolean).map((id) => calendarName(id, this._config, this._hass));
-    return [...new Set(names)].join(getTranslations(this._language).separator);
+    const { separator } = getTranslations(this._language);
+    const by = heldBy(event, config, hass, separator);
+    return { color, faces, icon: own ?? faces[0], by };
   }
 }

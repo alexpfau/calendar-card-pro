@@ -106,11 +106,12 @@ const EXAMPLE_STORIES = [
   { text: 'Overview', link: '/reference/examples' },
   { text: 'Small Card, Big Picture', link: '/guide/small-card-big-picture' },
   { text: 'Family Hub', link: '/guide/family-calendar' },
-  { text: 'Now & Next', link: '/guide/now-and-next' },
+  { text: 'Compact Phone Agenda', link: '/guide/now-and-next' },
   { text: 'Hallway Agenda', link: '/guide/one-calendar-many-purposes' },
   { text: 'Chores & Shopping', link: '/guide/chores-and-shopping' },
   { text: 'Coffee Shop', link: '/guide/coffee-shop' },
   { text: 'Birthdays & Holidays', link: '/guide/birthdays-and-holidays' },
+  { text: 'Year on the Wall', link: '/guide/year-on-the-wall' },
   { text: 'Bin Day', link: '/guide/bin-day' },
   { text: 'House Log', link: '/guide/house-log' },
 ];

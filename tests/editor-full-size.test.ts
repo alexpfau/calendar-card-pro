@@ -34,6 +34,7 @@ import { DRAWN_VIEWS } from '../src/config/views';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
 import { toNested } from '../src/rendering/editor/profiles';
 import { overlayFormBlock, stripOverlayDefaults } from '../src/rendering/editor/value';
+import { SWITCHER_LAYOUTS } from '../src/rendering/editor/workspace';
 
 const VIEW = 'actions:overlay.view';
 const DAYS = 'actions:overlay.days_to_show';
@@ -203,6 +204,17 @@ describe('the page’s settings', () => {
   });
 });
 
+it('names Summary’s own count beside Days To Show', async () => {
+  const editor = await mountEditor({
+    type: 'custom:calendar-card-pro',
+    config_version: 8,
+    profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+    overlay: { view: 'agenda', agenda: { summary: { days_to_show: 5 } } },
+  });
+  await goPage(editor, 'full_size');
+  expect(factsOf(editor, DAYS).join()).toContain('Summary Has Its Own: 5');
+});
+
 describe('Also Set for Full Size', () => {
   it('lists what else the block holds, each with its value, and removes one', async () => {
     const editor = await mountEditor({
@@ -259,16 +271,26 @@ describe('Also Set for Full Size', () => {
   });
 
   it('is not drawn while the block holds only the page’s own settings', async () => {
-    const editor = await mountEditor({
-      ...CARD,
-      overlay: {
-        view: 'list',
-        days_to_show: 3,
-        toolbar: { search: false, legend: 'chips', size: 'large', view_switcher_layouts: ['list'] },
-      },
-    });
-    await goPage(editor, 'full_size');
-    expect($(editor, '[data-heading="heading.full_size_more"]')).toBeNull();
+    const more = async (layouts: string[]) => {
+      const editor = await mountEditor({
+        ...CARD,
+        overlay: {
+          view: 'list',
+          days_to_show: 3,
+          toolbar: {
+            search: false,
+            legend: 'chips',
+            size: 'large',
+            view_switcher_layouts: layouts,
+          },
+        },
+      });
+      await goPage(editor, 'full_size');
+      return text($(editor, '[data-heading="heading.full_size_more"]'));
+    };
+    expect(await more(['list', 'column', 'month'])).toBe('');
+    // Nor does which of Agenda's modes it offers, a field of the page's while it opens in Agenda.
+    expect(await more(['list', 'month'])).toBe('');
   });
 });
 
@@ -389,18 +411,17 @@ describe('the full-size toolbar', () => {
       ),
     ];
     expect(boxes.map((box) => box.getAttribute('aria-label') ?? box.value)).toEqual([
-      'list',
-      'column',
+      'agenda',
       'grid',
       'Month, Starting Layout',
       'year',
     ]);
-    expect(valueOf(editor, LAYOUTS)).toEqual([...DRAWN_VIEWS]);
+    expect(valueOf(editor, LAYOUTS)).toEqual([...SWITCHER_LAYOUTS]);
 
-    await changeField(editor, LAYOUTS, ['list', 'grid', 'month']);
+    await changeField(editor, LAYOUTS, ['agenda', 'grid', 'month']);
     expect(lastOverlay(editor)).toEqual({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['list', 'grid', 'month'] },
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
     });
     expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('toolbar');
     // Every layout again is what full size offers anyway.
@@ -495,6 +516,34 @@ describe('the lines leading to Full-Size Settings', () => {
     link!.click();
     await hold.updateComplete;
     expect($(hold, '.page[data-page="full_size"]')).not.toBeNull();
+  });
+
+  it('name the mode it opens in, and the days that mode draws', async () => {
+    const line = async (overlay: Record<string, unknown>) => {
+      const editor = await mountEditor({
+        type: 'custom:calendar-card-pro',
+        config_version: 8,
+        profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+        hold_action: { action: 'overlay' },
+        overlay,
+      });
+      await goPage(editor, 'taps_refresh');
+      const link = $(editor, '[data-focus="xlink:full_size"]');
+      return text(link?.closest('.page-line'));
+    };
+    const summary = { days_to_show: 5 };
+    expect(await line({ view: 'agenda', agenda: { mode: 'summary', summary } })).toBe(
+      'Opens full size in Summary, 5 days: Full-Size Settings',
+    );
+    expect(await line({ view: 'agenda', agenda: { mode: 'list', summary } })).toBe(
+      'Opens full size in List, 7 days: Full-Size Settings',
+    );
+    expect(await line({ time_grid: { days_to_show: 2 } })).toBe(
+      'Opens full size in Grid, 2 days: Full-Size Settings',
+    );
+    expect(await line({ view: 'time_grid', time_grid: { mode: 'day' } })).toBe(
+      'Opens full size in Grid, 1 day: Full-Size Settings',
+    );
   });
 
   it('lead there from the toolbar’s chips while Open Full Size is pressed', async () => {
@@ -718,6 +767,8 @@ describe('the overlay block as stored', () => {
     };
     expect(overlayFormBlock(merged({}))).toEqual({
       view: 'grid',
+      mode: 'same',
+      modes: ['day', 'days'],
       days_to_show: 7,
       size: 'panel',
       toolbar,
@@ -732,6 +783,8 @@ describe('the overlay block as stored', () => {
       ),
     ).toEqual({
       view: 'month',
+      mode: 'same',
+      modes: ['month', 'week', 'day_list'],
       title: 'Big',
       days_to_show: 7,
       size: 'panel',

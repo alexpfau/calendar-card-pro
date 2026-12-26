@@ -139,7 +139,7 @@ describe('a setting of Month’s', () => {
 });
 
 describe('Stored Settings', () => {
-  it('lists a mode’s own line under Month, by its mode, with a way to it and Remove', async () => {
+  it('lists a mode’s own line under Month, by its mode, with a way to it and Reset', async () => {
     const editor = await mountEditor(
       card({ scroll: 'on', day_list: { scroll: 'off', weather: { position: 'event' } } }),
     );
@@ -152,8 +152,8 @@ describe('Stored Settings', () => {
     expect(row('month.day_list.weather.position')).not.toBeNull();
     await press(editor, '[data-audit="month.day_list.scroll"] button');
     const strip = [...row('month.day_list.scroll')!.querySelectorAll('[data-focus^="strip:"]')];
-    expect(strip.map(text)).toEqual(['Open in Which Events', 'Remove']);
-    (strip[1] as HTMLElement).click();
+    expect(strip.map(text)).toEqual(['Change Here', 'Open in Which Events', 'Reset']);
+    (strip[2] as HTMLElement).click();
     await editor.updateComplete;
     expect(lastConfig(editor)!.month).toEqual({
       scroll: 'on',

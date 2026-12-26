@@ -2469,7 +2469,8 @@ exist, and they are one option each, never two:
   the chip and then picking in the line.
 - **View Switcher offers** is Layouts in Switcher (`toolbar.view_switcher_layouts`), placed with
   the appearance `{ qualifies: 'card:toolbar.view_switcher' }`: no head row, no gate line while
-  its chip is off, its facts and Reset the Controls' own. It is a checkbox per layout
+  its chip is off, its facts and Reset the Controls' own. It is a checkbox per layout, one for Agenda,
+  whose views the list names and whose offered modes only Viewers Can Pick changes
   (`chips.ts` › `layoutChips`, `data-composed="layouts"` and `data-field` on the line, each box's
   layout in `data-value`). A check writes the whole list through `_writeFieldValue`. Two boxes can
   be kept checked, `aria-disabled` but focusable, a click on them changing nothing, with the
@@ -2517,6 +2518,12 @@ built yet, or else the very object Home Assistant gave it, never what the editor
 gets nothing once Home Assistant has replaced it or called its `setConfig` again, even with the same
 object: each such call makes a new `given`, and that is what is compared (`views/scope-preview.ts`).
 Never send a preview through `config-changed`: in a stack nothing can take it back.
+
+Which layout and mode a part opens in is the card's to say, not the page's: its mode button, its
+width or a count of one day can draw another than the one edited. `views/pick.ts` › `drawnMode` reads
+both off the preview's card, `effectiveView` and the `config` it draws from, so those two are part of
+the contract as well. A Day with Several Days beside it keeps their count and says so only in
+`_shown.atMost`, which a stand-in for the card leaves out: test a pick with the card itself.
 
 `tests/editor-pick-map.test.ts` renders the card in every layout, Month wide and compact, and fails
 on a selector that matches nothing, on a drawn leaf that reaches only a catch-all, and on any change to what each
@@ -2819,7 +2826,11 @@ Four things follow for new code:
 - **Every Reset and Remove goes through `reset.ts` › `reset`**, applied by `_applyReset`, which
   updates the YAML, the authored root keys, the held text and the added set together, as one undo
   step. Do not delete a key from `_config` for a reset by hand: a root key left among the authored
-  ones is written back by the next unrelated edit.
+  ones is written back by the next unrelated edit. **A line of the layouts goes from the YAML
+  itself** (`reset.ts` › `layoutLine`, `layout-lines.ts` › `withoutLines`), and every page is read
+  again from what is left: the start and the switcher's list are worked out from a layout's `mode`
+  and `modes`, so a line taken out of a page's block alone comes back. What Reset says applies then is
+  read the same way (`plan.ts` › `withoutLayoutLine`).
   `plan.ts` › `resetAction` decides Reset (the control stays) or Remove (it leaves) by planning
   the state the reset would leave; its one shortcut, Reset for an essential field, rests on
   resetting a field's own line never withholding it, which `tests/editor-shown-set.test.ts`
@@ -2865,7 +2876,7 @@ Columns too. Place a field by the rule above and let Month's split follow;
 registry's.
 
 **A layout with modes is edited one mode at a time, by the bar at the top of its topics**
-(`modes.ts` › `BAR_SCOPES`, Month alone so far). In All, a page edits the line the modes share
+(`modes.ts` › `BAR_SCOPES`: Agenda, Grid and Month). In All, a page edits the line the modes share
 (`layout-lines.ts` › `paged`), and a mode's own, `month.day_list.event_gap`, stands under its field as
 a link into that mode. The mode is part of the route, and three rules follow. **Read and write a page
 through the place it is open in** (`SchemaCtx.place`, `element.ts` › `_seen`, `inMode`): `undefined`
@@ -2873,6 +2884,42 @@ means the open page's, `null` all modes, and a form keeps the place it was drawn
 arrives after the bar was pressed still goes to its own mode. **A mode's page draws only what that mode
 can hold**; what a single mode reads, such as Weeks' count, is that mode's in All as well. **Pages
 without a bar stay as they were, node for node**, so put a new binding only where a bar is drawn.
+
+**Three of Grid's rules are its own.** What one day has no use for, `days_to_show` and the day, week and
+month separators, is one line whichever mode's page changes it (`layout-lines.ts` › `readAlone`). How
+Grid fits its width (`modes.ts` › `READ_BY_ALL`) is on the page of all modes alone, since it decides which
+of them is drawn. And a count of one day leaves Grid only Day, so what Opens In shows can move while the
+`mode` in the YAML does not: compare the line, never the word (`writtenBefore`, `seenOut`).
+
+**What a page of all modes says of the card's width asks for the card as drawn** (`layout-lines.ts` ›
+`asDrawn`), since the page itself leaves out what the mode has of its own.
+
+**Agenda is one layout built in two workspaces.** Two views draw its modes, `list` (List and Summary) and
+`column` (Day Cards), so its fields are built in both (`workspace.ts` › `workspacesOf`): All draws List's
+page with the fields only Day Cards reads placed among them (`element.ts` › `_pageRest`), a mode its
+own view's page. A form keeps the workspace its field was built in, so write a field through that one.
+Name a layout by `scopeOf`, never by comparing a view with `'list'` or `'column'`; a test fails on that
+outside `layout-lines.ts`. Its topics open on one mode where the card says more for the mode it opens in
+than for all of Agenda (`layout-lines.ts` › `homeMode`), as every card from before v8 does: on All such
+a card's own values would stand under their settings as another mode's.
+
+**Year is a layout with one page of whole-card settings.** It has no block in `VIEW_BLOCKS` and no
+workspace: it takes so little of what the other layouts do that its settings are `card:year.*`, in a
+`year` block of the working form as Narrow Start's are in `narrow` (`schemas/year.ts`, `value.ts` ›
+`yearFormBlock`). `layout-lines.ts` › `YEAR_LINES` says where each stands in the YAML; `start` is
+`year.mode` there, and `countdown` is `year.show_countdown`, named apart from the card's own option,
+which half the editor looks up by name. A line under one of its modes has no setting and is kept as
+written, and the setting it hides for that mode names it with a link to it (`layout-lines.ts` ›
+`yearModeLines`). A calendar's option counts Year among its layouts only where `ENTITY_VIEW_SCOPE` names
+it, which `tests/year-calendar-options.test.ts` holds to what Year draws.
+`config.view` can be `year`: ask `routing.ts` › `switcherStart` for the start, and `startingView` for the
+layout whose pages stand in for it.
+
+**Full size's Layout speaks v8's words, the working form the card's.** `overlay.view` stays a view in
+the form; its field shows `agenda` for List and Day Cards (`value.ts` › `overlayFormBlock`), and choosing
+it writes `view: agenda` and no mode. Opens In and Viewers Can Pick there are for the layout full size
+opens in (`layout-lines.ts` › `fullStart`), resolved as the card resolves them; those written for other
+layouts stand under Also Set for Full Size (`audit.ts` › `fullSizeLines`).
 
 **The bar is the one thing in the editor that stays in view**, as `.mode-slot`, by `position: sticky`
 where Home Assistant's dialog lets it and by `views/pinned-bar.ts` where it does not: below 900 px the

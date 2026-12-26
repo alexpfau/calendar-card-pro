@@ -183,7 +183,7 @@ export function rowsOf(runs: ReadonlyArray<YearRun>): number {
 }
 
 /** Runs in as few rows as they need, each in the first with room; what has none is in the last. */
-function stack(runs: ReadonlyArray<YearRun>, most: number): YearRun[][] {
+export function stack(runs: ReadonlyArray<YearRun>, most: number): YearRun[][] {
   const rows: YearRun[][] = [];
   for (const run of runs) {
     const free = rows.findIndex((row) => row[row.length - 1].to < run.from);
@@ -195,7 +195,9 @@ function stack(runs: ReadonlyArray<YearRun>, most: number): YearRun[][] {
 }
 
 /** Runs that share days with one another, each group with the days it covers. */
-function groups(runs: ReadonlyArray<YearRun>): { from: number; to: number; runs: YearRun[] }[] {
+export function groups(
+  runs: ReadonlyArray<YearRun>,
+): { from: number; to: number; runs: YearRun[] }[] {
   const out: { from: number; to: number; runs: YearRun[] }[] = [];
   for (const run of [...runs].sort((a, b) => a.from - b.from)) {
     const last = out[out.length - 1];
@@ -207,19 +209,27 @@ function groups(runs: ReadonlyArray<YearRun>): { from: number; to: number; runs:
   return out;
 }
 
-/** How many signs of a title say what it is about, and how many are still better than none. */
-const SAYS = 7;
-const HINTS = 4;
+/** How many letters of a title say what it is about, and how many are still better than none. */
+export const SAYS = 7;
+export const HINTS = 4;
 
-/** A word, where an emoji before one is none. */
-const WORD = /[\p{L}\p{N}]/u;
+/** What a title's first word begins with: an emoji before it is no word, however many signs it has. */
+const LETTER = /[\p{L}\p{N}]/u;
 
-/** The start of a title, as it is drawn cut: its first word, or so many signs of a longer one. */
-function start(title: string, signsOf: number): string {
-  const words = title.split(' ');
-  const first = words.findIndex((word) => WORD.test(word));
-  const signs = [...words.slice(0, first + 1).join(' ')].slice(0, signsOf).join('');
-  return signs === '' || signs === title ? title : `${signs}…`;
+/**
+ * The start of a title, as it is drawn cut: its first word, or so many letters of a longer one, with
+ * what stands before it.
+ *
+ * @param title - The title
+ * @param letters - How many letters
+ * @returns The start; all of a title without a letter
+ */
+export function start(title: string, letters: number): string {
+  const at = title.search(LETTER);
+  if (at < 0) return title;
+  const [word] = title.slice(at).split(' ', 1);
+  const cut = title.slice(0, at) + [...word].slice(0, letters).join('');
+  return cut === title ? title : `${cut}…`;
 }
 
 /**
@@ -465,6 +475,20 @@ function placeMarks(
   return { marks, icons, taken };
 }
 
+/**
+ * The titles said so far, by the calendar's entry they come from, as what repeats was counted: a rule
+ * may give one of them another icon.
+ */
+export function titlesByEntry(): (event: CalendarEventData) => Set<string> {
+  const said = new Map<EntityConfig | string, Set<string>>();
+  return ({ _matchedConfig, _entityId = '' }) => {
+    const from = _matchedConfig ? entryOf(_matchedConfig) : _entityId;
+    const titles = said.get(from) ?? new Set();
+    said.set(from, titles);
+    return titles;
+  };
+}
+
 /** The names of what repeats, each once a month, where nothing else wants the room. */
 function placeNames(
   { days }: MonthPlan,
@@ -478,14 +502,11 @@ function placeNames(
   const free = (from: number, to: number) =>
     from >= 0 && to <= end && !taken.some(([a, b]) => from < b && to > a);
   const names: PlacedName[] = [];
-  const named = new Map<EntityConfig | string, Set<string>>();
+  const titles = titlesByEntry();
   days.forEach(({ repeats }, index) => {
     for (const event of repeats) {
       const text = event.summary ?? '';
-      // By its calendar's entry, as it was counted: a rule may give one of them another icon.
-      const from = event._matchedConfig ? entryOf(event._matchedConfig) : (event._entityId ?? '');
-      const said = named.get(from) ?? new Set();
-      named.set(from, said);
+      const said = titles(event);
       if (text === '' || said.has(text)) continue;
       const own = at === 'line' ? icon + gap / 2 : 0;
       const x = middle(index + 1) - icon / 2 + own;

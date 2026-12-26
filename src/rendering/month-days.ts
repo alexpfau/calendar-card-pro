@@ -1,5 +1,5 @@
 /**
- * The Day List beside a small month, where it runs on through the days without an end: which day is
+ * The Day List beside a small month or under it, where it runs on through the days without an end: which day is
  * being read, and where a day pressed in the weeks, a page turned or a change of what the days hold
  * leaves the list.
  *
@@ -98,6 +98,12 @@ function dayAt(tops: ReadonlyArray<number>, y: number): number {
 
 /** What the keyboard can go to. */
 const TARGETS = 'button, a[href], [tabindex="0"]';
+
+/** Those of a day, but for its name while the way back stands over it. */
+const targetsOf = (day: Element | null | undefined): HTMLElement[] =>
+  [...(day?.querySelectorAll<HTMLElement>(TARGETS) ?? [])].filter(
+    (target) => !target.closest('.month-days-covered .month-day-list-header'),
+  );
 
 /** The list's days, and where it stands among them. */
 export class MonthDays {
@@ -333,6 +339,34 @@ export class MonthDays {
     this._host.read(days[index]);
   }
 
+  /** The first event wholly in view under the day's name, where the list stands. */
+  itemInView(): Element | null {
+    const box = this.box;
+    if (!box) return null;
+    const { top, bottom } = box.getBoundingClientRect();
+    const under = top + (this._laid ?? this._measure(box)).name - 1;
+    const items = [...box.querySelectorAll('.event-interactive')];
+    const inView = items.find((item) => {
+      const { top: from, bottom: to } = item.getBoundingClientRect();
+      return from >= under && to > from && to <= bottom + 1;
+    });
+    return inView ?? null;
+  }
+
+  /**
+   * Brings an item of the list right under its day's name, which is no reading.
+   *
+   * @param item - The item, as drawn
+   */
+  bringItem(item: Element): void {
+    const box = this.box;
+    if (!box?.contains(item) || this._touched || !this._place) return;
+    const { name } = this._laid ?? this._measure(box);
+    const by = item.getBoundingClientRect().top - box.getBoundingClientRect().top - name;
+    this._place.at = box.scrollTop + by;
+    this._scrollTo(box, this._place.at);
+  }
+
   /**
    * Gives focus to what in a day stands for something that went with its month: the way back to the
    * weeks for the way back, else the first thing the keyboard can go to.
@@ -343,7 +377,7 @@ export class MonthDays {
   focusInstead(gone: Element, day: string): void {
     const section = this.box?.querySelector(`[data-day="${day}"]`);
     const back = section?.querySelector<HTMLElement>('.month-days-back');
-    const first = section?.querySelector<HTMLElement>(TARGETS);
+    const first = targetsOf(section)[0];
     (gone.matches('.month-days-back') ? back : (first ?? back))?.focus({ preventScroll: true });
   }
 
@@ -360,12 +394,26 @@ export class MonthDays {
     if (!at && box?.tabIndex === 0) return box;
     for (const section of box ? this._sections(box) : []) {
       if (dayOf(section) < from) continue;
-      const target = section.querySelector<HTMLElement>(TARGETS);
+      const target = targetsOf(section)[0];
       if (!target) continue;
       this._entered = dayOf(section);
       return target;
     }
     return undefined;
+  }
+
+  /**
+   * The day's name, where Shift+Tab leads to it: it stands at the top already, and the browser would
+   * bring its place in the list to the middle, away from the day being read.
+   *
+   * @param target - What has focus
+   * @returns What in the name takes focus, or undefined where Shift+Tab leads elsewhere
+   */
+  nameBefore(target: EventTarget | null): HTMLElement | undefined {
+    if (!(target instanceof HTMLElement)) return undefined;
+    const targets = targetsOf(target.closest('.month-days-day'));
+    const before = targets[targets.indexOf(target) - 1];
+    return before?.closest('.month-day-list-heading') ? before : undefined;
   }
 
   /**
@@ -381,7 +429,7 @@ export class MonthDays {
     const section = target.closest<HTMLElement>('.month-days-day');
     const day = section && dayOf(section);
     if (!section || day !== (this._entered ?? read)) return false;
-    if (section.querySelector(TARGETS) !== target) return false;
+    if (targetsOf(section)[0] !== target) return false;
     this._entered = null;
     const box = this.box;
     return box?.tabIndex === 0 ? box : true;

@@ -21,6 +21,12 @@ import { mdiCursorDefaultClickOutline } from '@mdi/js';
 import { type TemplateResult, css, html } from 'lit';
 
 import { icon } from './icon';
+import type * as Types from '../../../config/types';
+import { OLD_BLOCKS, type Place } from '../../../config/v8/layouts';
+import type { Mode } from '../../../config/v8/types';
+import { VIEWS } from '../../../config/views';
+import { isConfigBlock } from '../../../utils/helpers';
+import type { YearSourced } from '../../../year/looks';
 import { PICK_ORDER, type PickTarget } from '../pick';
 import { equalConfigs } from '../value';
 
@@ -403,6 +409,71 @@ export interface PickerHooks {
   pick(part: PickedPart): void;
   /** Escape in the preview. */
   cancel(): void;
+}
+
+/**
+ * The calendar an event is from that a part of Year draws, which Year says on the part or on one
+ * around it (`year/looks.ts` › `YearSourced`).
+ *
+ * @param element - The part, in the card
+ * @returns The calendar, or undefined for a part that stands for no single event
+ */
+export function sourceOf(element: Element): string | undefined {
+  for (let each: Element | null = element; each; each = each.parentElement) {
+    const { calendarCardSource } = each as YearSourced;
+    if (calendarCardSource !== undefined) return calendarCardSource;
+  }
+  return undefined;
+}
+
+/**
+ * The layout a part's card draws at the moment, which its width may have chosen.
+ *
+ * @param element - The part, in the card
+ * @returns The layout, or undefined where the card doesn't say, or draws one no page edits
+ */
+export function drawnView(element: Element): Types.BlockView | undefined {
+  const root = element.getRootNode();
+  const card = root instanceof ShadowRoot ? (root.host as { effectiveView?: unknown }) : undefined;
+  return VIEWS.find((view) => view === card?.effectiveView);
+}
+
+/** The mode a card draws, and the one asked of it where that gave way to a small month. */
+export interface DrawnMode {
+  readonly place: Place;
+  readonly asked: Mode;
+}
+
+/**
+ * The mode a part's card draws at the moment, which its mode button, its width or a count of one day
+ * may have chosen: the configuration it draws from says (`config/v8/runtime.ts` › `viewBlock`; a Day
+ * with Several Days beside it holds its count and shows one of them, `config/v8/shown.ts`), and a
+ * month too narrow for its mode is the Day List's.
+ *
+ * @param element - The part, in the card
+ * @returns The mode, or undefined where the card doesn't say, or draws a layout no page edits
+ */
+export function drawnMode(element: Element): DrawnMode | undefined {
+  const view = drawnView(element);
+  if (view === undefined) return undefined;
+  const root = element.getRootNode() as ShadowRoot;
+  const { config } = root.host as {
+    config?: Readonly<Record<string, unknown>> & Pick<Types.Config, '_shown'>;
+  };
+  const { key, place } = OLD_BLOCKS[view];
+  const block = isConfigBlock(config?.[key]) ? config[key] : {};
+  const asked: Mode =
+    view === 'list' && block.mode === 'summary'
+      ? 'summary'
+      : view === 'grid' && (config?._shown?.atMost?.grid ?? block.days_to_show) === 1
+        ? 'day'
+        : view === 'month' && block.start === 'week'
+          ? 'weeks'
+          : view === 'month' && block.start === 'day_list'
+            ? 'day_list'
+            : place.mode;
+  const isSmall = root.querySelector('.month-container.month-narrow') !== null;
+  return { place: { layout: place.layout, mode: isSmall ? 'day_list' : asked }, asked };
 }
 
 /**

@@ -82,6 +82,8 @@ export interface FadePins {
    * the room before the first one in view, which what is scrolled into view keeps, and no more.
    */
   readonly lead?: number;
+  /** The same at its inline end: the room after the last whole column in view. */
+  readonly trail?: number;
   /**
    * The room what is scrolled into view keeps from the top besides the fade: `top`, unless what
    * scrolls keeps it by a scroll margin of its own.
@@ -104,6 +106,16 @@ export interface FadeOptions {
    * fade there covers no more, and a row comes to rest right under it, so its first line is whole.
    */
   readonly before?: number;
+  /**
+   * Whether what draws it brings what takes focus into view itself, as one on its way to another
+   * page does, which a scroll from here would stop.
+   */
+  readonly follows?: boolean;
+  /**
+   * Whether it rests on whole columns, so that nothing of it changes while it is scrolled sideways:
+   * WebKit snaps at once where a scroller's mask does, and then goes a column too far.
+   */
+  readonly snaps?: boolean;
   /** Reads what stays in place over it. */
   readonly pins?: (region: HTMLElement) => FadePins;
   /**
@@ -150,8 +162,9 @@ interface Measured {
   readonly longX: number;
   /** How far from its inline start nothing is drawn once it has scrolled. */
   readonly cut: number;
-  /** How long a fade is at most at its inline start, or Infinity where nothing says. */
+  /** How long a fade is at most at its inline start and end, or Infinity where nothing says. */
   readonly lead: number;
+  readonly trail: number;
   readonly footSays: boolean;
   /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
   readonly barX: number;
@@ -222,6 +235,9 @@ class Region {
   private _settling?: ReturnType<typeof setTimeout>;
   /** How far it is from each end, up to a fade's length: what a scroll compares with. */
   private readonly _near = [-1, -1, -1, -1];
+  /** How far it was scrolled sideways as it was last drawn, and what waits for one that snaps to rest. */
+  private _from = 0;
+  private _resting?: ReturnType<typeof setTimeout>;
   /** Whether it scrolled since its description began to wait for that to settle. */
   private _scrolled = false;
   private _drawn = '';
@@ -313,6 +329,7 @@ class Region {
       before: this._options.before,
       cut: stays.cut ?? 0,
       lead: stays.lead ?? Infinity,
+      trail: stays.trail ?? Infinity,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
@@ -333,7 +350,8 @@ class Region {
     this._sizes?.disconnect();
     this._children = [];
     clearTimeout(this._settling);
-    this._settling = undefined;
+    clearTimeout(this._resting);
+    this._settling = this._resting = undefined;
     this._listen(false);
     this._followCard(false);
     this._drawLine(null, []);
@@ -360,12 +378,12 @@ class Region {
     if (m) {
       const y = m.maxY ? Math.min(m.longY, this._roomY) + RING : 0;
       const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
-      const { pin, rtl, lead } = m;
+      const { pin, rtl, lead, trail } = m;
       padding = [
         m.maxY ? m.clearTop + (m.before ?? y) : 0,
-        pin.right + (rtl ? Math.min(x, lead) : x),
+        pin.right + Math.min(x, rtl ? lead : trail),
         m.maxY ? pin.bottom + y : 0,
-        pin.left + (rtl ? x : Math.min(x, lead)),
+        pin.left + Math.min(x, rtl ? trail : lead),
       ]
         .map(px)
         .join(' ');
@@ -395,6 +413,7 @@ class Region {
     const m = this._measured;
     if (!m || ev.target !== this._element) return;
     this._scrolled = true;
+    if (this._snapsOn()) return;
     const top = m.maxY ? this._element.scrollTop : 0;
     const from = m.maxX ? Math.abs(this._element.scrollLeft) : 0;
     const near = this._near;
@@ -425,6 +444,7 @@ class Region {
     this._roomX = left(element.clientWidth - pin.left - pin.right, target.offsetWidth);
     this._keepClear();
     this._draw();
+    if (this._options.follows) return;
     const scale = drawnScale(element);
     const region = element.getBoundingClientRect();
     const item = target.getBoundingClientRect();
@@ -469,6 +489,8 @@ class Region {
    */
   private _draw(scrolling = false): void {
     const m = this._measured;
+    if (m && this._resting !== undefined) return;
+    this._from = this._element.scrollLeft;
     const wait = { top: 0, right: 0, bottom: 0, left: 0 };
     const long = { ...wait };
     if (m) {
@@ -491,9 +513,9 @@ class Region {
         const kept =
           side === 'top'
             ? (m.before ?? Infinity)
-            : side === (m.rtl ? 'right' : 'left')
-              ? m.lead
-              : Infinity;
+            : side === 'bottom'
+              ? Infinity
+              : m[(side === 'right') === m.rtl ? 'lead' : 'trail'];
         long[side] = Math.min(wait[side], most, kept);
       }
     }
@@ -520,6 +542,17 @@ class Region {
     this._drawn = drawn;
     this._mask(asLine ? null : m, long, wait);
     this._drawLine(asLine ? m : null, waiting);
+  }
+
+  /** Whether it snaps and is on its way sideways: what it is drawn with waits until it rests. */
+  private _snapsOn(): boolean {
+    if (!this._options.snaps || this._element.scrollLeft === this._from) return false;
+    clearTimeout(this._resting);
+    this._resting = setTimeout(() => {
+      this._resting = undefined;
+      this._draw();
+    }, SETTLED);
+    return true;
   }
 
   /**

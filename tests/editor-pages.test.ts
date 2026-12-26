@@ -158,7 +158,7 @@ describe('the search field', () => {
 });
 
 describe('a search by a page’s title', () => {
-  it.each(['shared', 'list', 'column', 'grid'])(
+  it.each(['shared', 'agenda', 'grid'])(
     'lists every field of every page the overview lists, by the title it shows, in %s',
     async (scope) => {
       const editor = await mountEditor(CARD);
@@ -169,7 +169,7 @@ describe('a search by a page’s title', () => {
         [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-focus^="nav:"]')].map(
           (row) => ({
             page: row.dataset.focus!.slice('nav:'.length),
-            title: row.querySelector('.nav-title')!.textContent!.trim(),
+            title: row.querySelector('.nav-title, .display-label')!.textContent!.trim(),
           }),
         );
       const rows = read();
@@ -375,7 +375,7 @@ describe('the Escape guard', () => {
     expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-quick-setup-open]'));
   });
 
-  it('reaches Quick Setup when a click focused nothing, as in Safari, and leaves Next focused', async () => {
+  it('reaches Quick Setup when a click focused nothing, as in Safari, and its heading on every step', async () => {
     const editor = await mountEditor(CARD);
     // A click focuses no button here, as in Safari: focus is on nothing in the editor.
     await click(editor, '[data-quick-setup-open]');
@@ -386,16 +386,16 @@ describe('the Escape guard', () => {
         editor,
         `#${$(editor, '.quick-setup-title')!.getAttribute('aria-describedby')}`,
       )!.textContent!.trim(),
-    ).toBe('Step 1 of 5: Starting Point');
+    ).toBe('Step 1 of 6: Starting Point');
     await click(editor, '[data-story="family_hub"]');
     (editor.shadowRoot!.activeElement as HTMLElement | null)?.blur();
     await click(editor, '[data-quick-setup-next]');
     expect(editor.shadowRoot!.activeElement).toBe($(editor, '.quick-setup-title'));
 
-    // A keyboard user on Next stays on Next.
+    // A keyboard user on Next, which the next step may have far below, starts at its top as well.
     $(editor, '[data-quick-setup-next]')!.focus();
     await click(editor, '[data-quick-setup-next]');
-    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-quick-setup-next]'));
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '.quick-setup-title'));
   });
 
   it('lets the key through on the overview with nothing open', async () => {

@@ -811,17 +811,15 @@ describe("focus after a profile's Remove", () => {
     );
 
   /**
-   * A change made on the overview that moves no focus: Card Displays to Columns, as a radio
+   * A change made on the overview that moves no focus: Card Displays to Grid, as a radio
    * changes.
    *
    * @param editor - Editor element
    */
   function changeOnOverview(editor: EditorElement): void {
-    const columns = editor.shadowRoot!.querySelector<HTMLInputElement>(
-      '[data-focus="view:column"]',
-    )!;
-    columns.checked = true;
-    columns.dispatchEvent(new Event('change'));
+    const grid = editor.shadowRoot!.querySelector<HTMLInputElement>('[data-focus="view:grid"]')!;
+    grid.checked = true;
+    grid.dispatchEvent(new Event('change'));
   }
 
   /**
@@ -924,7 +922,9 @@ describe("the entries' keys", () => {
     // Until Apply the editor holds the card as it was; only the card beside it shows the answers.
     expect(keysOf(editor, 'entry')).toEqual([anna, ben, annaAllDay]);
 
-    for (let i = 0; i < 3; i++) await click('[data-quick-setup-next]');
+    while (editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await click('[data-quick-setup-next]');
+    }
     await click('[data-quick-setup-apply]');
     expect(keysOf(editor, 'entry')).toEqual([ben, anna, annaAllDay]);
 

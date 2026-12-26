@@ -142,6 +142,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.on_list': '{label} on {name}',
   'audit.same': 'Same as the Default',
   'audit.start_left_out': 'Viewers Can Pick leaves it out, so Month opens in {mode}',
+  'audit.start_left_out_in': 'Viewers Can Pick leaves it out, so {layout} opens in {mode}',
+  'audit.start_one_day': 'With one day to show, Grid opens in {mode}',
   'audit.inactive': 'Not in Use until {when}',
   'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
@@ -247,13 +249,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The line under it.
   'modes.all_help': 'A change here applies in every mode, except where one has its own value.',
   'modes.one_help': 'A change here applies in {mode} alone.',
+  // The same on the mode Agenda's topics open on, where the card says more for it than for all.
+  'modes.home_help':
+    'A change here applies in {mode} alone. The page opens here because this card sets more for {mode}, which it opens in, than for all of {layout}.',
   // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
   'modes.now': 'Editing {name}.',
   // Hides what the mode takes from its layout, and what it says where the mode sets nothing. The
-  // number the bar gives the mode follows it: "Only What's Set Here (2)".
-  'modes.only': "Only What's Set Here",
+  // number the bar gives the mode follows it: "Show Only What's Set Here (2)".
+  'modes.only': "Show Only What's Set Here",
   'modes.only_none': 'Nothing on this page is set for {mode} alone.',
   // A page's title in one mode, and a link under a setting to a mode's own value: "Day List: 5".
   'modes.title': '{title} · {mode}',
@@ -299,11 +304,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.set_mode': 'Set for {mode}',
   'state.same_as': '{state} · same as {layout}',
   'state.from_layout': 'From {layout}',
+  // Under Opens In, where a count of one day leaves Grid no other mode, on the card or at full size.
+  'state.one_day': 'Days To Show is 1, so Grid is always one day',
+  // Under Calendar Lanes in Grid, where Lanes On and Off is off: it decides rather than starts them.
+  'state.lanes_fixed': 'Viewers can’t change it',
   // Under a setting some layout draws nothing for: "Not in Grid". A whole-card one says it on
   // every page, a per-layout one on Layout Defaults.
   'state.not_in': 'Not in {layouts}',
   // Under a Month setting that acts only on the rows of a day: the Day List under the Narrow Month's
   // weeks and the Day Panel "+N more" opens in either form, never the weeks.
+  'state.opens_in': 'Opens in {mode} at full size',
   'state.day_list': 'Day List & Day Panel',
   // The same on Full Month's or Weeks' own page, whose small month reads the Day List's settings.
   'state.day_panel': 'Day Panel',
@@ -516,7 +526,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.events_limit': 'Compact Mode limits the events',
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
-  'gate.when.narrow_mode': 'narrow cards open in Grid or Month',
+  'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.month_columns': 'viewers can pick Month Columns',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -544,7 +555,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
-  'gate.needs.narrow_mode': 'Grid or Month for narrow cards',
+  'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
@@ -554,7 +566,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Its name before v6.
   'view.aliases': 'card displays, columns',
   // Agenda holds two of the layouts below, List and Day Cards, which its rows are named with.
-  'layouts.agenda': 'Agenda',
+  'view.option.agenda.label': 'Agenda',
+  'view.option.agenda.description': 'Your days in order: a list, a summary or side by side',
   'view.option.list.label': 'List',
   'view.option.list.description': 'Days stacked, one per row',
   'view.option.column.label': 'Day Cards',
@@ -565,6 +578,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'view.option.month.description': 'A whole month, a row per week',
   // Offered under Layouts in Switcher.
   'view.option.year.label': 'Year',
+  'view.option.year.description': 'Twelve months at once, or a list of the year’s dates',
   // On a card with to-do lists and a calendar: the To-do view, a sibling of the layouts in the
   // Layouts block and the switcher, never a layout of its own.
   'view.option.todos.label': 'To-do',
@@ -605,8 +619,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.step': 'Step {step} of {steps}: {name}',
   'quick_setup.step.story': 'Starting Point',
   'quick_setup.step.calendars': 'Title & Calendars',
+  'quick_setup.step.layouts': 'Layouts & Toolbar',
+  'quick_setup.step.shared': 'Shared Screen',
   'quick_setup.step.weather': 'Weather',
-  'quick_setup.step.taps': 'Taps & Toolbar',
+  'quick_setup.step.taps': 'Taps',
   'quick_setup.step.review': 'Review',
   'quick_setup.story_intro':
     'Pick the example closest to what this card is for. You can change everything afterward.',
@@ -617,12 +633,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.story.family_hub.best_for':
     'The whole family’s week, with every control on the card',
   'quick_setup.story.family_hub.space': 'A wall tablet, and the same card on a phone',
+  'quick_setup.story.year_on_the_wall': 'Year on the Wall',
+  'quick_setup.story.year_on_the_wall.best_for':
+    'The year ahead: trips, birthdays and the next break',
+  'quick_setup.story.year_on_the_wall.space': 'A big screen in a hallway or an office',
   'quick_setup.story.small_card_big_picture': 'Small Card, Big Picture',
   'quick_setup.story.small_card_big_picture.best_for':
     'The next few days in a dashboard column, and the weeks ahead a tap away',
   'quick_setup.story.small_card_big_picture.space':
     'A column of a dashboard you have, and full size on any screen',
-  'quick_setup.story.now_and_next': 'Now & Next',
+  'quick_setup.story.now_and_next': 'Compact Phone Agenda',
   'quick_setup.story.now_and_next.best_for': 'What is on now and what comes next',
   'quick_setup.story.now_and_next.space': 'A small tile on a phone',
   'quick_setup.story.birthdays_and_holidays': 'Birthdays & Holidays',
@@ -640,20 +660,92 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.calendars_needed': 'Choose at least one calendar to go on.',
   'quick_setup.weather_entity': 'Weather Entity',
   'quick_setup.weather_entity.helper': 'Leave it empty for a card without weather.',
+  'quick_setup.no_forecast': '{layout} draws no forecast; other layouts do.',
+  'quick_setup.no_forecast_at_all':
+    '{layout} draws no forecast, and this card shows no other layout.',
+  // The Layouts step, in the words of the pages that hold its settings: what a wide and a narrow card
+  // open in, then the toolbar with the layouts its switcher offers.
+  'quick_setup.wide': 'Wide Cards',
+  'quick_setup.wide_note': 'What the card opens in where it has room, such as on a tablet.',
+  'quick_setup.opens_in': '{layout} Opens In',
+  // What tells Agenda's three modes apart, under them. The names are the modes' own.
+  'quick_setup.agenda_modes':
+    '{list} reads events in order, {summary} gives each day a short block, and {day_cards} compares days side by side.',
+  // Year on the Wall asks how the screen hangs in place of the mode Year opens in, which it decides.
+  'quick_setup.hangs': 'How Does the Screen Hang?',
+  'quick_setup.hangs.planner': 'Across',
+  'quick_setup.hangs.planner.line': 'Every month is a row, as on a year planner.',
+  'quick_setup.hangs.month_columns': 'Upright',
+  'quick_setup.hangs.month_columns.line':
+    'Every month is a column, as many side by side as fit, up to twelve.',
+  'quick_setup.hangs.preview':
+    'The preview has less room than your screen, so it shows a list of dates or fewer months.',
+  'quick_setup.first_month': 'Which Twelve Months?',
+  'quick_setup.first_month.current': 'Rolling 12 months, from this month',
+  'quick_setup.first_month.january': 'Calendar year, January to December',
+  'quick_setup.narrow_note': 'Such as on a phone: whenever the card is narrower than {width} px.',
+  'quick_setup.no_switcher': 'This example shows no view switcher. Add it later on {page}.',
+  // Over the steps, by an eye: the one line, or the switch where the two starts differ.
+  'quick_setup.preview_same': 'Preview shows what wide and narrow cards open in',
+  'quick_setup.preview': 'Preview Shows',
+  'quick_setup.calendars_next':
+    'The next step asks for your calendars. The preview then shows them.',
   'quick_setup.show_toolbar': 'Show Toolbar',
-  'quick_setup.show_toolbar.helper':
-    'Pages through dates, switches layouts, searches and adds events.',
-  'quick_setup.event_details': 'Tapping an Event Opens It',
+  'quick_setup.toolbar_controls': 'In this example: {controls}.',
+  'quick_setup.event_details': 'Pressing an Event Opens It',
   'quick_setup.event_details.helper': 'Shows the event in the card’s own window.',
-  'quick_setup.day_adds': 'Tapping a Day Adds an Event',
-  'quick_setup.day_adds.helper': 'Only on calendars that accept new events.',
+  // The step only a story for a shared screen has.
+  'quick_setup.shared_note':
+    'For a screen several people use, such as a tablet on the kitchen wall. For a card of your own, just go on.',
+  'quick_setup.say_now_next': 'Say What Is On Now',
+  'quick_setup.say_now_next.helper':
+    'Two lines above the days, large enough to read across the room: what is on now, and what comes next.',
+  'quick_setup.lock_lanes': 'Prevent Viewers From Changing Lanes',
+  'quick_setup.lock_lanes.helper':
+    'Grid’s menu then no longer lets them split its days, a lane for each profile.',
+  'quick_setup.return_after': 'Return After',
+  'quick_setup.return_after.helper':
+    'Minutes without a touch until the card shows what it opened with again. Leave it empty to keep what was chosen last.',
+  // Under the field, where what was typed is no number of minutes the card can go by.
+  'quick_setup.whole_minutes': 'Whole minutes only, at least 1.',
+  'quick_setup.whole_minutes.kept': 'Whole minutes only, at least 1. The card stays at {count}.',
+  'quick_setup.devices': 'Which Devices Go Back?',
+  'quick_setup.devices.all': 'Every Device',
+  'quick_setup.devices.all.line':
+    'Every device that shows this card goes back to the start, phones included.',
+  'quick_setup.devices.named': 'Only the Ones You Name',
+  'quick_setup.devices.named.line':
+    'You name them by Home Assistant user or screen size, after Apply: on {page} under {setting}. Until then no device goes back.',
+  'quick_setup.devices.kept':
+    'The devices this card already names stay the only ones that go back.',
+  // What a press on a day does. The answers are Day Tap Action's own names, each with its line here.
+  'quick_setup.day': 'Pressing a Day',
+  'quick_setup.day.open-day': 'Shows the day by the hour, inside the card.',
+  'quick_setup.day.day-panel': 'Lists the day’s events in a panel over the card.',
+  'quick_setup.day.add-event':
+    'On an empty part of the day, where a calendar takes new events. The date still opens the day.',
+  // The example's own tap on the card, which its days take too.
+  'quick_setup.day.card': 'Same as Pressing the Card',
+  'quick_setup.day.card.overlay': 'Opens the card full size.',
+  'quick_setup.day.card.expand': 'Expands the card to all its events, or back.',
   'quick_setup.review.example': 'Example',
   'quick_setup.review.calendars': 'Calendars',
   'quick_setup.review.colors': 'Colors From the Example',
   'quick_setup.review.layout': 'Layout',
   'quick_setup.review.layouts': 'Layouts',
-  'quick_setup.review.days_note':
-    'Each layout keeps its own number of days. Change one on that layout\u2019s Which Events page once applied.',
+  'quick_setup.review.places': 'Each heading is the page to change it on later.',
+  'quick_setup.review.event': 'Pressing an Event',
+  'quick_setup.review.card': 'Pressing the Card',
+  'quick_setup.review.hold': 'Holding an Event',
+  // Return to Start in the review: "After 5 minutes without a touch: View, Date and Filter".
+  'quick_setup.review.returns': 'After {count} minutes without a touch: {parts}',
+  'quick_setup.review.returns_one': 'After 1 minute without a touch: {parts}',
+  'quick_setup.review.returns_all': 'On every device',
+  'quick_setup.review.returns_some': 'On the devices this card names',
+  'quick_setup.review.returns_none': 'Nothing goes back yet: no device is named',
+  // The settings no row says, folded, and the whole configuration under them.
+  'quick_setup.review.others': 'Everything Else Apply Writes ({count})',
+  'quick_setup.review.yaml': 'The Whole Card as YAML',
   'quick_setup.review.toolbar': 'Toolbar',
   'quick_setup.review.days': '{count} days',
   'quick_setup.review.days_one': '1 day',
@@ -676,6 +768,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.back': 'Back',
   'quick_setup.next': 'Next',
   'quick_setup.cancel': 'Cancel',
+  // Quick Setup's own way out, worded apart from Cancel in Home Assistant's dialog under it.
+  'quick_setup.exit': 'Exit Quick Setup',
+  'quick_setup.unsaved': 'Nothing changes until Apply, in the last step.',
+  'quick_setup.unsaved_last':
+    'Nothing changes until Apply. After it, Home Assistant’s Save keeps the card.',
   'quick_setup.apply': 'Apply',
   // A calendar's show_location or show_description false keeps the field out of the agenda, and
   // no longer out of an event's details, which only Private does (`hidden-details.ts`).
@@ -1694,6 +1791,21 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   //
   // Options stored in `time_grid:`, labeled under its prefix (`schemas/common.ts` ›
   // `blockScope`).
+  // The mode Grid opens in, named as the card's own menu names each.
+  'time_grid.start': 'Opens In',
+  'time_grid.start.aliases': 'one day, single day, today, week, several days, day view, week view',
+  'time_grid.start.helper':
+    'Day shows one day by the hour. Several Days shows as many as Days To Show says, or as fit.',
+  'time_grid.start.option.day.label': 'Day',
+  'time_grid.start.option.days.label': 'Several Days',
+  'time_grid.modes': 'Viewers Can Pick',
+  'time_grid.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'time_grid.modes.helper':
+    'What the button beside the date offers. Without Day, a pressed day still opens by the hour, unless Day Tap Action says otherwise.',
+  'time_grid.lanes_switch': 'Lanes On and Off',
+  'time_grid.lanes_switch.aliases': 'lanes switch, lock lanes, turn lanes off, toggle lanes',
+  'time_grid.lanes_switch.helper':
+    'Lets viewers turn lanes on and off in the menu beside the date, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
   'time_grid.min_day_width': 'Minimum Day Width',
   'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',
@@ -1793,6 +1905,25 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.min_day_width': 'Minimum Day Width',
   'month.min_day_width.helper':
     'For Full Month and Weeks. Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
+  // The mode Agenda opens in, named as the card's own menu names each.
+  'list.start': 'Opens In',
+  'list.start.aliases': 'list, columns, day cards, summary, snippet, agenda view, side by side',
+  'list.start.helper':
+    'List shows days one under another, Day Cards side by side, Summary in a line or two each.',
+  'list.start.option.list.label': 'List',
+  'list.start.option.summary.label': 'Summary',
+  'list.start.option.day_cards.label': 'Day Cards',
+  'list.modes': 'Viewers Can Pick',
+  'list.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'list.modes.helper':
+    'What the button beside the date offers. With only one picked, viewers stay in that mode.',
+  'list.lines': 'Lines per Day',
+  'list.lines.aliases': 'summary lines, snippet, row per day, +N',
+  'list.lines.helper': 'How much of each day Summary shows. The rest is behind “+N”.',
+  'list.lines.option.1.label': 'One line',
+  'list.lines.option.2.label': 'Up to 2',
+  'list.lines.option.3.label': 'Up to 3',
+  'list.lines.option.all.label': 'As many as needed',
   // The mode Month opens in, named as the card's own menu names each.
   'month.start': 'Opens In',
   // The words of the request that asked for it: the next weeks rather than a month.
@@ -1983,7 +2114,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.now_next': 'Now & Next',
   now_next: 'Show Now & Next',
   'now_next.helper':
-    'Two lines above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month.',
+    'Above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month.',
   'now_next.aliases':
     'current event, happening now, in progress, upcoming, next event, at a glance',
   now_next_font_size: 'Now & Next Font Size',
@@ -2035,9 +2166,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What the card opens full size with; Layout's options are the layouts' names (`view.option.*`).
   'overlay.view': 'Layout',
   'overlay.view.helper': 'The others are a press away on its toolbar.',
+  'overlay.mode': 'Opens In',
+  'overlay.mode.helper': 'Which mode of that layout. The mode button beside the date changes it.',
+  'overlay.mode.option.same.label': 'Same as on the Card',
+  'overlay.modes': 'Viewers Can Pick',
+  'overlay.modes.helper':
+    'What the mode button offers at full size. The mode it opens in is always offered.',
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
-    'In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
+    'In Agenda and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
   // What a narrow card opens in. The layouts' names are Starting Layout's.
   'narrow.view': 'Narrow Cards Open In',
   'narrow.view.aliases': 'starting layout, phone layout',
@@ -2048,6 +2185,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.mode.helper':
     'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks.',
   'narrow.mode.option.same.label': 'Same as the Layout',
+  'narrow.mode.option.list.label': 'List',
+  'narrow.mode.option.summary.label': 'Summary',
+  'narrow.mode.option.day_cards.label': 'Day Cards',
   'narrow.mode.option.day.label': 'Day',
   'narrow.mode.option.days.label': 'Several Days',
   'narrow.mode.option.full_month.label': 'Full Month',
@@ -2057,6 +2197,83 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.below.aliases': 'breakpoint, width',
   'narrow.below.helper':
     'The card’s own width, not the screen’s. A phone in portrait is under 450 px, and a card in a wide dashboard column can be under 600 px too.',
+  // Year's page, a row under Layouts. What only one of its modes reads says so.
+  'page.year': 'Year',
+  'page.year.description': 'Calendars, how it opens and trips',
+  'page.year.note':
+    'Year draws what lasts a day or longer. Its height and text size come from Layout Defaults.',
+  'page.year.aliases': 'annual, twelve months, wall planner, year view',
+  'heading.year_shows': 'What a Year Shows',
+  'heading.year_opens': 'How It Opens',
+  'heading.year_trips': 'Trips',
+  'heading.year_countdown': 'Countdown',
+  'heading.year_countdown.helper': 'In Dates, beside each event.',
+  'year.sources': 'Calendars in Year',
+  'year.sources.aliases': 'birthdays, holidays, trips, sources',
+  'year.sources.helper':
+    'Leave out what fills every week, such as an office day. The other layouts still show it.',
+  'year.sources.every': 'Every calendar',
+  'year.sources.kept': 'The last one stays: a year without a calendar shows every one.',
+  'year.start': 'Opens In',
+  'year.start.aliases': 'planner, wall planner, list of dates',
+  'year.start.helper':
+    'Planner has a row per month and a column per date, and needs a wide card: a narrow one shows Dates. Month Columns has months side by side. Dates lists the year’s events.',
+  'year.start.option.planner.label': 'Planner',
+  'year.start.option.month_columns.label': 'Month Columns',
+  'year.start.option.dates.label': 'Dates',
+  'year.modes': 'Viewers Can Pick',
+  'year.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'year.modes.helper':
+    'What the button beside the date offers. The mode the year opens in is always offered.',
+  'year.months': 'Months Side by Side',
+  'year.months.aliases': 'columns, how many months, wall calendar',
+  'year.months.helper':
+    'In Month Columns. Automatic shows as many as keep their titles readable. Viewers can change it in the mode menu.',
+  'year.months.option.auto.label': 'Automatic',
+  'year.months.option.1.label': '1 month',
+  'year.months.option.2.label': '2 months',
+  'year.months.option.3.label': '3 months',
+  'year.months.option.4.label': '4 months',
+  'year.months.option.5.label': '5 months',
+  'year.months.option.6.label': '6 months',
+  'year.months.option.7.label': '7 months',
+  'year.months.option.8.label': '8 months',
+  'year.months.option.9.label': '9 months',
+  'year.months.option.10.label': '10 months',
+  'year.months.option.11.label': '11 months',
+  'year.months.option.12.label': 'All 12',
+  'year.start_month': 'First Month',
+  'year.start_month.aliases': 'school year, fiscal year, January',
+  'year.start_month.helper':
+    'With a month of its own, the year shown is the one that holds today. Fewer than twelve months side by side stay inside it, with this month in view.',
+  'year.start_month.option.current.label': 'This Month',
+  'year.start_month.option.january.label': 'January',
+  'year.start_month.option.2.label': 'February',
+  'year.start_month.option.3.label': 'March',
+  'year.start_month.option.4.label': 'April',
+  'year.start_month.option.5.label': 'May',
+  'year.start_month.option.6.label': 'June',
+  'year.start_month.option.7.label': 'July',
+  'year.start_month.option.8.label': 'August',
+  'year.start_month.option.9.label': 'September',
+  'year.start_month.option.10.label': 'October',
+  'year.start_month.option.11.label': 'November',
+  'year.start_month.option.12.label': 'December',
+  'year.max_rows': 'Trips Stacked per Month',
+  'year.max_rows.helper':
+    'Trips at the same time stack in rows in Planner and stand side by side in Month Columns. Past this, “+3 more” counts the rest. Narrow months show two.',
+  'year.max_rows.option.2.label': 'Up to 2',
+  'year.max_rows.option.3.label': 'Up to 3',
+  'year.max_rows.option.4.label': 'Up to 4',
+  'year.max_rows.option.5.label': 'Up to 5',
+  'year.max_rows.option.6.label': 'Up to 6',
+  'year.max_rows.option.7.label': 'Up to 7',
+  'year.max_rows.option.8.label': 'Up to 8',
+  'year.max_rows.option.all.label': 'As many as needed',
+  'year.countdown': 'Show Countdown',
+  'year.countdown.helper': 'How long until an event starts.',
+  'year.countdown_allday': 'Count Down To All-Day Events Too',
+  'year.countdown_allday.helper': 'While Show Countdown is on.',
   // How large it is drawn: a panel over the dimmed dashboard, or the whole screen edge to edge.
   'overlay.size': 'Size',
   'overlay.size.helper':
@@ -2658,6 +2875,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Applies to every layout but the month, which always shows six whole weeks.',
   'scope.column_grid_list_only.show_empty_days':
     'Applies to every layout but the month, which always draws every day of its weeks.',
+  'scope.column_grid_list_year_only': 'Applies to every layout but the month.',
+  'scope.column_list_year_only': 'Applies to List, Day Cards and Year, not to Grid or Month.',
   'scope.grid_month_only': 'Applies to the time grid and month layouts.',
   'scope.month_year_only': 'Applies to the month and year layouts.',
   'scope.grid_list_only': 'Applies to the list and time grid layouts.',

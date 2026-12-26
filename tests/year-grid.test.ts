@@ -54,6 +54,23 @@ describe('a key on a day of the Planner', () => {
     expect(said('ArrowLeft', name, true)).toBeUndefined();
   });
 
+  it('is turned with the months where they stand side by side', () => {
+    const turned = (key: string, day: Date, onName = false, rightToLeft = false) => {
+      const move = gridMove(key, day, onName, rightToLeft, true)!;
+      const date = 'to' in move ? move.to : 'name' in move ? move.name : undefined;
+      return `${'name' in move ? 'name ' : ''}${date?.toLocaleDateString('en-CA')}`;
+    };
+    const day = at(2027, 1, 31);
+    expect(turned('ArrowDown', day)).toBe('2027-02-01');
+    expect(turned('ArrowRight', day)).toBe('2027-02-28');
+    expect(turned('ArrowLeft', day)).toBe('2026-12-31');
+    expect(turned('ArrowLeft', day, false, true)).toBe('2027-02-28');
+    expect(turned('ArrowUp', at(2027, 1, 1))).toBe('name 2027-01-01');
+    expect(turned('ArrowDown', at(2027, 1, 1), true)).toBe('2027-01-01');
+    expect(turned('ArrowRight', at(2027, 1, 1), true)).toBe('name 2027-02-01');
+    expect(gridMove('ArrowUp', at(2027, 1, 1), true, false, true)).toBeUndefined();
+  });
+
   it('keeps the date a year on, February 29 aside', () => {
     expect(yearsOn(at(2028, 2, 29), 1)).toEqual(at(2029, 2, 28));
     expect(yearsOn(at(2027, 12, 31), -1)).toEqual(at(2026, 12, 31));
@@ -64,7 +81,7 @@ describe('the count of what each day holds', () => {
   const event = (summary: string) => ({ summary }) as Types.CalendarEventData;
   const months = yearMonths('current', at(2026, 12, 9));
   const count = vi.fn((events: ReadonlyArray<unknown>, _start: Date, days: number) =>
-    Array.from({ length: days }, () => ({ events: events.length, todos: 0, name: '' })),
+    Array.from({ length: days }, () => ({ events: events.length, todos: 0, name: '', says: '' })),
   );
   const counted = vi.fn();
   let holds: YearHolds;
@@ -79,12 +96,13 @@ describe('the count of what each day holds', () => {
 
   it('comes a month at a time, in one piece, and once for the same events', () => {
     const events = [event('Trip')];
+    const now = () => holds.of(months, events, ['config']);
     holds.read(months, events, ['config']);
     expect(count).not.toHaveBeenCalled();
     vi.advanceTimersToNextTimer();
-    expect([count.mock.calls.length, holds.of(months)]).toEqual([1, undefined]);
+    expect([count.mock.calls.length, now()]).toEqual([1, undefined]);
     vi.runAllTimers();
-    expect(holds.of(months)?.map((month) => month.length)).toEqual(months.map(({ days }) => days));
+    expect(now()?.map((month) => month.length)).toEqual(months.map(({ days }) => days));
     expect(count.mock.calls.map(([, start]) => start)).toEqual(
       months.map(({ year, month }) => new Date(year, month, 1)),
     );
@@ -94,20 +112,27 @@ describe('the count of what each day holds', () => {
     expect(count).toHaveBeenCalledTimes(12);
   });
 
-  it('stands until the next one is in, and not over another year', () => {
-    holds.read(months, [event('Trip')], []);
+  it('is given out only for what it was counted from, and never for another year', () => {
+    const [trip, call] = [event('Trip'), event('Call')];
+    holds.read(months, [trip], ['Anna']);
     vi.runAllTimers();
-    const before = holds.of(months);
-    holds.read(months, [event('Trip'), event('Call')], []);
-    expect(holds.of(months)).toBe(before);
+    const before = holds.of(months, [trip], ['Anna']);
+    expect(before![0][0].events).toBe(1);
+    const others = () => [
+      holds.of(months, [], ['Anna']),
+      holds.of(months, [trip, call], ['Anna']),
+      holds.of(months, [trip], ['Ben']),
+      holds.of(yearMonths('current', at(2027, 12, 9)), [trip], ['Anna']),
+    ];
+    expect(others()).toEqual([undefined, undefined, undefined, undefined]);
+    expect(holds.of(months, [trip], ['Anna'])).toBe(before);
+    holds.read(months, [trip, call], ['Anna']);
+    expect([holds.of(months, [trip], ['Anna']), others()[1]]).toEqual([undefined, undefined]);
+    // Changed back while the next count is on its way, it is no longer known either.
+    vi.advanceTimersToNextTimer();
+    expect(holds.of(months, [trip], ['Anna'])).toBeUndefined();
     vi.runAllTimers();
-    expect(holds.of(months)![0][0].events).toBe(2);
-    // The next year is asked about before it has anything to count.
-    const next = yearMonths('current', at(2027, 12, 9));
-    expect(holds.of(next)).toBeUndefined();
-    holds.read(next, [], []);
-    vi.runAllTimers();
-    expect(holds.of(next)![0][0].events).toBe(0);
+    expect(others()[1]![0][0].events).toBe(2);
   });
 
   it('starts over where its events change on the way, and ends where it is let go', () => {
@@ -116,9 +141,10 @@ describe('the count of what each day holds', () => {
     holds.read(months, [], []);
     vi.runAllTimers();
     expect([count.mock.calls.length, counted.mock.calls.length]).toEqual([13, 1]);
-    holds.read(months, [event('Trip')], []);
+    const events = [event('Trip')];
+    holds.read(months, events, []);
     holds.forget();
     vi.runAllTimers();
-    expect([counted.mock.calls.length, holds.of(months)]).toEqual([1, undefined]);
+    expect([counted.mock.calls.length, holds.of(months, events, [])]).toEqual([1, undefined]);
   });
 });

@@ -2247,6 +2247,7 @@ describe('the renderers’ and the popover’s seams', () => {
     // The day's events, then one segment standing for its to-dos.
     narrow: (_todos, events) => ({
       name: '',
+      items: [],
       marks: [...events.map((_event, event) => ({ event })), { color: 'rgb(1, 2, 3)' }],
     }),
     beside: () => nothing,
@@ -2366,7 +2367,7 @@ describe('the renderers’ and the popover’s seams', () => {
   it('hand the Day List and the Day Panel their day’s to-dos', async () => {
     const raw = { entities: [ANNA], todo_lists: [CHORES], view: 'month' };
     const setup = TodoConfig.resolveTodoSetup(raw, raw as unknown as Types.Config);
-    // In the overlay the Day List scrolls, so it draws every row without a measured fit.
+    // In the overlay the Day List runs through every day, each with every row.
     const card = document.createElement('calendar-card-pro-dev') as Card & {
       overlayFrame?: unknown;
     };
@@ -2395,7 +2396,8 @@ describe('the renderers’ and the popover’s seams', () => {
     card.requestUpdate();
     await settle([card]);
     const today = `todo-${new Date(2026, 10, 20).getTime()}`;
-    expect($(card, '.todo-day[data-layout="day-rows"]')?.dataset.todos).toBe(today);
+    const own = '.month-days-day[data-day="2026-11-20"] .todo-day[data-layout="day-rows"]';
+    expect($(card, own)?.dataset.todos).toBe(today);
 
     let detail: { dialogParams?: { source: { rows(): { values: unknown[] } } } } = {};
     card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));

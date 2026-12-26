@@ -283,8 +283,8 @@ describe('a change', () => {
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
       profiles: profilesFor([ANNA]),
-      // A List card is edited for List, whose own block the part is written in.
-      list: { show_location: false },
+      // A card that opens in Agenda is edited for all of it, whose lines the part is written in.
+      agenda: { show_location: false },
     });
     expect(valueOf(editor, 'events:show_location')).toBe(false);
     expect(formOf(editor, 'events:show_location')!.className).toBe('composed-form');
@@ -295,7 +295,7 @@ describe('a change', () => {
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
       profiles: profilesFor([ANNA]),
-      list: { show_location: false },
+      agenda: { show_location: false },
     });
     expect(() =>
       emitChange(formOf(editor, 'events:show_countdown')!, {

@@ -7,16 +7,18 @@
  */
 
 import type { HaFormSchema } from './ha-form';
+import { modeNameKey } from './layout-lines';
 import type { ResetOutcome, StateWords } from './plan';
 import { interpolate } from './strings';
-import type * as Types from '../../config/types';
+import type { Named } from './workspace';
 import type { Place } from '../../config/v8/layouts';
+import type { Layout } from '../../config/v8/types';
 
 /** Resolves one of the editor's own strings by its literal key. */
 export type Translate = (key: string) => string;
 
 /** Names a layout: "Grid". */
-export type LayoutName = (view: Types.EffectiveView | 'shared') => string;
+export type LayoutName = (view: Named) => string;
 
 /** Names a layout's mode, "Day List", and the layout itself, "Month", for one mode's page. */
 export interface PlaceNames {
@@ -72,10 +74,18 @@ export interface Fact {
   readonly kind: 'set' | 'scope' | 'source' | 'layout';
   readonly text: string;
   /** A layout fact's layout, which picks its icon. */
-  readonly view?: Types.EffectiveView;
+  readonly view?: Named;
   /** A scope fact about a calendar's entries rather than the whole card. */
   readonly entries?: boolean;
 }
+
+/** The layout whose icon leads the modes that read a setting. */
+const READ_IN: Readonly<Record<Layout, Named>> = {
+  agenda: 'list',
+  time_grid: 'grid',
+  month: 'month',
+  year: 'year',
+};
 
 /**
  * A setting's facts, in the order they are drawn: stored here, what it reaches, where its value
@@ -171,6 +181,24 @@ export function stateFacts(
       text: interpolate(t('search.only_in'), { layouts: list(state.onlyIn.map(layout)) }),
     });
   }
+  if (state?.oneDay) facts.push({ kind: 'layout', view: 'grid', text: t('state.one_day') });
+  if (state?.fixed) facts.push({ kind: 'scope', text: t('state.lanes_fixed') });
+  // On the page of all of a layout's modes, those that read a setting, where not every one does.
+  if (state?.readBy !== undefined) {
+    facts.push({
+      kind: 'layout',
+      view: READ_IN[state.readBy[0].layout],
+      text: state.readBy.map((place) => names?.mode(place) ?? '').join(' · '),
+    });
+  }
+  if (state?.opensIn !== undefined) {
+    const { layout: at, word } = state.opensIn;
+    facts.push({
+      kind: 'layout',
+      view: at === 'time_grid' ? 'grid' : at,
+      text: interpolate(t('state.opens_in'), { mode: t(modeNameKey(at, word)) }),
+    });
+  }
   if (state?.dayList) facts.push({ kind: 'layout', view: 'month', text: t('state.day_list') });
   if (state?.dayPanel) facts.push({ kind: 'layout', view: 'month', text: t('state.day_panel') });
   if (state?.wideMonth) facts.push({ kind: 'layout', view: 'month', text: t('state.wide_month') });
@@ -179,7 +207,10 @@ export function stateFacts(
     facts.push({
       kind: 'layout',
       view: own.view,
-      text: interpolate(text, { layout: layout(own.view), value: word(own.value) }),
+      text: interpolate(text, {
+        layout: own.place ? (names?.mode(own.place) ?? '') : layout(own.view),
+        value: word(own.value),
+      }),
     });
   }
   return facts;

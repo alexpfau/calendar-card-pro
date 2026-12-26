@@ -128,7 +128,7 @@ time_grid:
 
 A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
 name, and the events in it leave the avatar out. On one day, each lane also has its own all-day events,
-to-dos and overdue count, and one with nothing on says **Nothing scheduled**. To draw it as before:
+to-dos and overdue count. To draw it as before:
 
 ```yaml
 time_grid:
@@ -146,11 +146,42 @@ time_grid:
   min_lane_width: 40
 ```
 
+### A Busy Day in Grid Ends in "+N"
+
+Where a day has more all-day events than the band has rows, its last row said "+2 more". It now holds
+the next event and ends in "+1", as the days of a low month do, so one more event has a name on the
+card. A band you allow four rows or more keeps "+2 more" on a row of its own.
+
+### One Day in Grid Opens at Now
+
+A Grid with a height of its own that shows one day opened its hours at `start_time`. Today now opens
+an hour before now and moves on with the time, and any other day opens at its first event, so a card
+on the wall shows the evening without a press. A place you scroll to is kept while that day stays.
+
 ### Grid's All-Day Band Leaves the Hours Their Room
 
 In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
+
+### One Day With Lanes Keeps the To-do Sidebar
+
+Grid showing one day with lanes hid the to-do sidebar wherever the lanes didn't all fit beside it. From a
+card 720 pixels wide on, it now opens by itself while more than half of the lanes, and two at least, stay whole
+beside it; the others are a sideways scroll away. Where fewer would, it stays closed, and its button opens it
+while two lanes fit.
+
+### Overlapping Events in a Narrow Grid Keep a Title
+
+Events at the same time share a day's column. In a narrow one, or with low hours, none of them had room for
+its title. As many as can show one are drawn now, from the first on, and a "+2" beside them stands for the
+rest; press it to see the day.
+
+### A Low Grid Keeps Two Hours in View
+
+In a card about 250 pixels tall, Grid's dates and all-day events left a sliver of the hours. Where less than
+two hours would be left, each date now takes one line, and a count beside it stands for the day's all-day
+events; press it to see them. A card that grows with its events stays as it was.
 
 ### A To-do You Can't Check Off Has a Lock
 

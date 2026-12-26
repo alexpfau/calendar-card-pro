@@ -15,7 +15,7 @@
  * Simple Agenda comes first: not a story but the card Usage's Your First Card documents, for
  * someone who wants a short list of the next few days and nothing more.
  *
- * Only the five stories that work without per-calendar filters are here, and Today & Tomorrow,
+ * Only the stories that work without per-calendar filters are here, and Today & Tomorrow,
  * now a variation of the Family Hub's card, is not one of them. Bin Day splits one
  * calendar four ways by words in event titles, and Hallway Agenda separates work events by a tag
  * in their descriptions; neither can be guessed for someone else's calendars.
@@ -26,12 +26,17 @@
  * Free of Lit and the DOM, like every editor module but the element and its styles.
  */
 
+import { toViews } from './layout-lines';
 import { simpleAgenda } from '../../config/starter-recipes';
+import { LAYOUT_NAMES } from '../../config/v8/layouts';
+import type { Mode } from '../../config/v8/types';
+import { isConfigBlock } from '../../utils/helpers';
 
 /** A story's id, which is also the stem of its editor strings: `quick_setup.story.<id>`. */
 export type StoryId =
   | 'simple_agenda'
   | 'family_hub'
+  | 'year_on_the_wall'
   | 'small_card_big_picture'
   | 'now_and_next'
   | 'birthdays_and_holidays'
@@ -46,8 +51,33 @@ export interface Story {
   /** Each calendar's accent color in the story, in the order its calendars are listed, but the
    * shared-plan color last. */
   readonly palette: ReadonlyArray<string>;
-  /** A fresh copy of the story's card-wide options and view blocks. */
-  shell(): Record<string, unknown>;
+  /** Whether it is for a screen several people share, which has questions of its own. */
+  readonly shared: boolean;
+  /** What a mode of Agenda's own block holds where the card is set to open in it, in place of the story's. */
+  readonly startingIn?: Partial<Readonly<Record<Mode, Readonly<Record<string, unknown>>>>>;
+  /** A fresh copy of the story's card-wide options and its layouts, as its page's YAML has them. */
+  yaml(): Record<string, unknown>;
+  /**
+   * The same as the editor's pages hold it (`layout-lines.ts` › `toViews`), fresh too.
+   *
+   * @param weather - Whether the card has weather to show: without it no layout has a forecast
+   */
+  shell(weather?: boolean): Record<string, unknown>;
+}
+
+/**
+ * A story's options and layouts as the editor's pages hold them (`layout-lines.ts` › `toViews`).
+ *
+ * @param yaml - The same in the YAML's words, taken over
+ * @param weather - Whether the card has weather to show: without it no layout has a forecast
+ * @returns The working form
+ */
+export function shellOf(yaml: Record<string, unknown>, weather = true): Record<string, unknown> {
+  for (const layout of weather ? [] : LAYOUT_NAMES) {
+    const block = yaml[layout];
+    if (isConfigBlock(block)) delete block.weather;
+  }
+  return toViews(yaml);
 }
 
 /**
@@ -57,19 +87,23 @@ export interface Story {
  * @param id - Story id
  * @param page - Docs page
  * @param palette - Calendar colors, in order
- * @param shell - The story's card-wide options and view blocks
+ * @param yaml - The story's card-wide options and its layouts, in the YAML's words
+ * @param more - Whether it is for a shared screen, and what a mode holds where the card opens in it
  * @returns The story
  */
 function story(
   id: StoryId,
   page: string,
   palette: ReadonlyArray<string>,
-  shell: Readonly<Record<string, unknown>>,
+  yaml: Readonly<Record<string, unknown>>,
+  more: Partial<Pick<Story, 'shared' | 'startingIn'>> = {},
 ): Story {
-  return { id, page, palette, shell: () => structuredClone(shell) as Record<string, unknown> };
+  const copy = () => structuredClone(yaml) as Record<string, unknown>;
+  const shell = (weather = true) => shellOf(copy(), weather);
+  return { id, page, palette, shared: false, ...more, yaml: copy, shell };
 }
 
-/** The six starting points, in the order Quick Setup offers them. */
+/** The seven starting points, in the order Quick Setup offers them. */
 export const STORIES: ReadonlyArray<Story> = [
   // Not an Example Story: the card Usage starts everyone with, for a plain list of the next days.
   story('simple_agenda', '/guide/usage#your-first-card', [], simpleAgenda()),
@@ -79,7 +113,7 @@ export const STORIES: ReadonlyArray<Story> = [
     ['#ff6c92', '#03a9f4', '#66bb6a', '#b388ff', '#ffb74d'],
     {
       title: 'Family',
-      view: 'grid',
+      view: 'time_grid',
       days_to_show: 7,
       event_gap: '4px',
       filter_duplicates: true,
@@ -87,23 +121,21 @@ export const STORIES: ReadonlyArray<Story> = [
       weather_entity: 'weather.home',
       toolbar: { show: true, legend: 'chips', reset: true },
       day_tap_action: { action: 'add-event' },
-      // A person per lane in Columns, and in List where four fit; a phone keeps the plain list.
-      list: {
-        days_to_show: 3,
-        event_background_opacity: 15,
+      now_next: true,
+      // A person per lane in Day Cards, and in List where four fit; a phone keeps the plain list.
+      agenda: {
         lanes: true,
         lanes_fallback: 'list',
-        weather: { position: 'date' },
-      },
-      column: {
-        min_days_to_show: 3,
-        show_past_events: true,
-        past_event_opacity: 40,
         event_background_opacity: 15,
-        lanes: true,
-        show_location: false,
-        event_spacing: '2px',
         weather: { position: 'date' },
+        list: { days_to_show: 3 },
+        day_cards: {
+          min_days_to_show: 3,
+          show_past_events: true,
+          past_event_opacity: 40,
+          show_location: false,
+          event_spacing: '2px',
+        },
       },
       time_grid: {
         start_time: '07:00',
@@ -111,8 +143,23 @@ export const STORIES: ReadonlyArray<Story> = [
         hour_height: '36px',
         weather: { position: 'date' },
       },
-      month: { event_gap: '4px', start: 'week', weeks: 4 },
+      month: { mode: 'weeks' },
     },
+    // A wall that opens in List is read in order: the whole week in columns, which a lane per person
+    // would take the place of.
+    { shared: true, startingIn: { list: { columns: 'auto', lanes: false } } },
+  ),
+  story(
+    'year_on_the_wall',
+    '/guide/year-on-the-wall',
+    ['#03a9f4', '#f06292', '#b388ff', '#26a69a', '#ffb74d'],
+    {
+      title: 'Our Year',
+      view: 'year',
+      toolbar: { show: true, reset: true },
+      year: { mode: 'planner' },
+    },
+    { shared: true },
   ),
   story(
     'small_card_big_picture',
@@ -135,8 +182,9 @@ export const STORIES: ReadonlyArray<Story> = [
         overlay: true,
       },
       overlay: { view: 'month', toolbar: { legend: 'chips', add_event: true, search: true } },
+      agenda: { list: { columns: 'auto' } },
       // The four weeks from this one, in the column and full size.
-      month: { event_gap: '4px', start: 'week', weeks: 4 },
+      month: { mode: 'weeks' },
     },
   ),
   story(
@@ -157,7 +205,7 @@ export const STORIES: ReadonlyArray<Story> = [
       tap_action: { action: 'expand' },
       event_tap_action: { action: 'none' },
       event_hold_action: { action: 'details' },
-      list: { compact_events_to_show: 4 },
+      agenda: { compact_events_to_show: 4, list: { columns: 'auto' } },
     },
   ),
   story('birthdays_and_holidays', '/guide/birthdays-and-holidays', ['#f06292', '#26a69a'], {
@@ -174,7 +222,7 @@ export const STORIES: ReadonlyArray<Story> = [
     tap_action: { action: 'overlay' },
     toolbar: { show: true, legend: false, add_event: false, refresh: false, view_switcher: false },
     overlay: { view: 'month' },
-    list: { month_separator_label: true },
+    agenda: { list: { columns: 'auto', month_separator_label: true } },
   }),
   story('house_log', '/guide/house-log', ['#8d6e63'], {
     title: 'House Log',
@@ -185,7 +233,7 @@ export const STORIES: ReadonlyArray<Story> = [
     show_countdown: true,
     show_time: false,
     time_position: 'title',
-    list: { event_order: 'latest_first' },
+    agenda: { list: { columns: 'auto', event_order: 'latest_first' } },
   }),
 ];
 

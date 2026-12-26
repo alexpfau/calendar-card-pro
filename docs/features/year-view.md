@@ -23,6 +23,8 @@ toolbar:
   2027", ‹ and › turn a whole year, and the home button comes back.
 - **It needs a wide card.** From about 600 px a year has room for its 31 days. A narrower card, such as
   one on a phone, shows the same year as [a list of dates](#a-year-as-a-list-of-dates).
+- **In the visual editor,** Year has a row under **Layouts**: pick it there to start in it, or open it for
+  every setting on this page.
 - **Every calendar's events are loaded for the whole year** when the card first shows one, and for
   another year when you turn to it.
 
@@ -97,7 +99,7 @@ together first, then a month draws fewer of them, two at the least, before the y
 
 ## 👆 Looking Closer
 
-What you press is what opens:
+In every form of the year, what you press is what opens:
 
 - **A trip, a birthday or a holiday,** its title too, opens its
   [details](/features/actions#event-details), whatever else is on the day.
@@ -106,7 +108,9 @@ What you press is what opens:
   leads back.
 - **A number** in an avatar's place lists the events it counts, and **"+3 more"** lists those three.
 - **A press on a month's name** goes to that month in [Month view](/features/month-view), on a card
-  whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it.
+  whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it. **← Year**
+  leads back, as Escape and the browser's Back do, and a day opened there leads back to the month
+  first. The card still remembers Year, so a reload shows the year.
 
 A press on a day opens it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
 says, or lists it with `day-panel`.
@@ -114,17 +118,21 @@ says, or lists it with `day-panel`.
 
 ::: details From the Keyboard
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
-the month, and Page Up and Page Down turn a year. Enter opens the day and Space lists it, each
-event a stop of its own there. Left of the 1st is the
+the month, and Page Up and Page Down turn a year. With [months side by side](#months-side-by-side), up
+and down move by a day, left and right by a month, and the Page keys turn the months you see. Enter
+opens the day and Space lists it, each event a stop of its own there. Before the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
-hears how much each day holds, and whose it is.
+hears how much each day holds and what, appointments and to-dos included, each person's after their
+name. Months side by side read as a table, a column for each month and a row for each date, ‹ and › say
+the months they lead to, and the home button, pressed with a key, goes on to today in a grid of days.
 :::
 
 ## 📃 A Year as a List of Dates
 
 A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
 longer, from today on, under the name of its month. The twelve rows are called Planner and this list
-Dates; they are two modes of one year, and a wide card can show either:
+Dates. They are modes of one year, as [Month Columns](#months-side-by-side) is, and a wide card can
+show any of them:
 
 ```yaml
 view: year
@@ -132,10 +140,10 @@ year:
   mode: dates
 ```
 
-| Option         | Type   | Default   | Description                                                                                               |
-| -------------- | ------ | --------- | --------------------------------------------------------------------------------------------------------- |
-| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `dates`: the list at every width |
-| `year → modes` | list   | both      | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered    |
+| Option         | Type   | Default   | Description                                                                                                                                     |
+| -------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width |
+| `year → modes` | list   | all       | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered                                          |
 
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
   Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
@@ -158,11 +166,49 @@ never more than the screen. A year with less in it makes a shorter card. `card_h
 `card_max_height` set another height.
 :::
 
+## 🗂️ Months Side by Side
+
+Month Columns turns the planner by a quarter: every month is a column, its days run down it, and you
+go on through the year sideways. It suits a tablet or a wall where twelve rows are too small to read,
+as it shows fewer months at a time, each with room for its titles.
+
+```yaml
+view: year
+year:
+  mode: month_columns
+```
+
+- **As many months as stay readable** stand side by side, at least 150 px each: eight on a card of
+  1,280 px, twelve on one of 1,920 px, two on a phone. They begin with this month, or in
+  [the year you set](#where-the-year-begins).
+- **Swipe or scroll sideways** to go on, and it rests on a whole month. ‹ and › turn as many months as
+  you see, and the home button comes back. The months reach from a year before this one to two after it,
+  and at either end that arrow is off.
+- **A trip or a break** stands upright over its days at the edge of its month, trips at the same time
+  one beside another. Its title is turned to read from top to bottom, and where not even its first
+  letters fit, the avatar stands alone.
+- **What is on a single day** has that day's row, with its avatar and its title.
+- **[`max_rows`](#trips-at-the-same-time)** says how many trips stand side by side at most. A month has
+  only so much room for them, and "+3" counts the rest.
+- **[`day_tint`](#school-breaks-behind-the-rest)** shades the days here too, with a line at the month's edge.
+
+The menu beside the heading, which says "8 Months", changes how many you see on this device, with
+**Auto** for as many as stay readable. `months` sets the number for the card. With `12` a whole year
+stands side by side and ‹ and › turn a year:
+
+| Option                          | Type             | Default | Description                                                                                  |
+| ------------------------------- | ---------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `year → month_columns → months` | string or number | `auto`  | `auto` for as many as stay readable, or `1` to `12`; no more than fit at about 96 px a month |
+
+A day is 24 px high where nothing sets the card's height. In a height it is given, the days grow or
+shrink to fill it, down to 16 px, and below that they scroll under the months' names.
+
 ## 🔀 Year in the View Switcher
 
 The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
 other layouts by default, so a card that opens in another layout has the year one press away. Its
-file and its events load the first time someone presses it. To leave it out, uncheck **Year** under
+file and its events load the first time someone presses it. It opens on the year of the date you were on,
+with that month in view, and the next layout opens where you scrolled or turned the year to, or on the date you picked there. To leave it out, uncheck **Year** under
 **View Switcher offers** on Card & Header in the visual editor, or name the other layouts:
 
 ```yaml
@@ -186,7 +232,9 @@ year:
 | `year → start_month` | string or number | `current` | `current` for this month, `january` for the calendar year, or a month's number, `1` to `12` |
 
 With a month of its own, the year shown is the one that holds today: with `9`, a card in May shows
-last September to August.
+last September to August. Fewer than twelve [months side by side](#months-side-by-side) stay inside that
+year with this month in view: they begin with the year's first month while this one fits beside it, else
+with this month, and end with the year's last month at the latest.
 
 ## 📏 How Tall It Is
 
@@ -195,10 +243,10 @@ last September to August.
   header.
 - **`card_height` and `card_max_height`** set another height.
 
-In a height it is given, the months grow or shrink to fill it, down to 39 px. Where twelve don't fit
+In a height it is given, the months grow or shrink to fill it, down to 40 px. Where twelve don't fit
 even then, the year scrolls, opening at this month.
 
-- **Titles are as small as the weekdays,** 11 px, since a day has little room.
+- **Titles are as small as the weekdays,** 10 or 11 px, since a day has little room.
 - **`event_font_size` scales it all:** with larger text every month grows, and the card needs more
   width before a year fits.
 

@@ -1,11 +1,11 @@
-# editor: layout list / events
+# editor: layout agenda / day_header
 dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
 ## dom 1
 <head>
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 79022 b114160ab41c1b87
+      #adopted 81025 0300ebe6872c6b38
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -14,7 +14,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
-        <div class="page" data-page="events">
+        <div class="page" data-page="day_header">
           #text "\n      "
           #comment "?lit$#$"
           <div class="page-head">
@@ -30,13 +30,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n    "
             <div class="page-titles">
               #text "\n      "
-              <h2 class="page-title" tabindex="-1" aria-label="Event Appearance, Agenda · List">
+              <h2 class="page-title" tabindex="-1" aria-label="Days, Agenda">
                 #comment "?lit$#$"
-                #text "Event Appearance"
+                #text "Days"
               #text "\n      "
               <span class="page-sub" aria-hidden="true">
                 #comment "?lit$#$"
-                #text "Agenda · List"
+                #text "Agenda"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
@@ -81,6 +81,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
           <p class="page-line also-for">
             #text "\n    "
             <span>
@@ -90,16 +91,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #comment ""
               #comment "?lit$#$"
-              <button type="button" class="link" data-focus="also:column">
-                #text "\n              "
-                #comment "?lit$#$"
-                #text "Day Cards"
-                #text "\n            "
-              #comment ""
-              #comment ""
-              #comment "?lit$#$"
-              <span aria-hidden="true">
-                #text " · "
               <button type="button" class="link" data-focus="also:grid">
                 #text "\n              "
                 #comment "?lit$#$"
@@ -129,19 +120,74 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n  "
           #text " "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="mode-slot">
+            #text "\n    "
+            <div role="group" class="mode-bar" aria-label="Editing">
+              #text "\n      "
+              <span class="mode-lead" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "Editing:"
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:all" aria-pressed="true">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "All of Agenda"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:list" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "List"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:summary" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Summary"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:day_cards" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Day Cards"
+                #text "\n          "
+              #comment ""
+              #text "\n    "
+            #text "\n  "
+          #comment "?lit$#$"
+          <div class="mode-line">
+            #text "\n    "
+            <p class="page-line">
+              <span>
+                #comment "?lit$#$"
+                #text "A change here applies in every mode, except where one has its own value."
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n  "
+          #comment "?"
+          #comment "?"
+          #text " "
+          #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           #text " "
           #comment "?lit$#$"
+          #comment "?lit$#$"
           #comment ""
-          <section class="page-group" data-heading="heading_details">
+          <section class="page-group" data-heading="heading.date">
             #text "\n    "
             #comment "?lit$#$"
             <h3 class="heading" tabindex="-1">
               #comment "?lit$#$"
-              #text "Visible Event Parts"
+              #text "Date"
             #text "\n    "
             #comment "?lit$#$"
             #text "\n    "
@@ -152,180 +198,773 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?lit$#$"
             #comment "?lit$#$"
             #comment ""
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #text "\n    "
-            <div class="chip-group" role="group" aria-label="Visible Event Parts" tabindex="-1">
-              #text "\n      "
+            <div class="setting" data-setting="day_header:date_vertical_alignment">
+              #text "\n              "
               #comment "?lit$#$"
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_labels" data-composed="toggle" aria-label="Calendar Labels" aria-pressed="true">
-                #text "\n          "
+              <div class="setting-head folds has-facts">
+                #text "\n    "
                 #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:date_vertical_alignment" data-field="day_header:date_vertical_alignment" aria-expanded="false" aria-label="Vertical Alignment, List · Summary, Middle">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Vertical Alignment"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Middle"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
                   #text "\n    "
-                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
-                  #text "\n  "
-                <span>
-                  #comment "?lit$#$"
-                  #text "Calendar Labels"
+                #text "\n    "
                 #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_time" data-composed="toggle" aria-label="Time" aria-pressed="true">
-                #text "\n          "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                <div class="setting-facts">
                   #text "\n    "
-                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List · Summary"
+                  #comment ""
                   #text "\n  "
-                <span>
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
                   #comment "?lit$#$"
-                  #text "Time"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_end_time" data-composed="toggle" aria-label="End Time" aria-pressed="true">
-                #text "\n          "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
-                  #text "\n  "
-                <span>
-                  #comment "?lit$#$"
-                  #text "End Time"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_location" data-composed="toggle" aria-label="Location" aria-pressed="true">
-                #text "\n          "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
-                  #text "\n  "
-                <span>
-                  #comment "?lit$#$"
-                  #text "Location"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_description" data-composed="toggle" aria-label="Description" aria-pressed="false">
-                #text "\n          "
-                #comment "?lit$#$"
-                <span>
-                  #comment "?lit$#$"
-                  #text "Description"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_countdown" data-composed="toggle" aria-label="Countdown" aria-pressed="false">
-                #text "\n          "
-                #comment "?lit$#$"
-                <span>
-                  #comment "?lit$#$"
-                  #text "Countdown"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_time_left" data-composed="toggle" aria-label="Time Left" aria-pressed="false">
-                #text "\n          "
-                #comment "?lit$#$"
-                <span>
-                  #comment "?lit$#$"
-                  #text "Time Left"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_progress_bar" data-composed="toggle" aria-label="Progress Bar" aria-pressed="false">
-                #text "\n          "
-                #comment "?lit$#$"
-                <span>
-                  #comment "?lit$#$"
-                  #text "Progress Bar"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_duration" data-composed="toggle" aria-label="Duration" aria-pressed="false">
-                #text "\n          "
-                #comment "?lit$#$"
-                <span>
-                  #comment "?lit$#$"
-                  #text "Duration"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #comment ""
-              <button type="button" class="chip" data-field="events:show_now_indicator" data-composed="toggle" aria-label="Now" aria-pressed="true">
-                #text "\n          "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
-                  #text "\n  "
-                <span>
-                  #comment "?lit$#$"
-                  #text "Now"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #comment "?lit$#$"
-                #text "\n        "
-              #comment ""
-              #text "\n    "
-            #text "\n      "
-            #comment "?lit$#$"
-            #text "\n      "
-            #comment "?lit$#$"
-            #text "\n      "
-            #comment "?lit$#$"
-            #text "\n      "
-            <p class="hint">
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
               #comment "?lit$#$"
-              #text "Each event shows the parts that are pressed. A pressed part's settings follow below."
-            #text "\n      "
-            #comment "?lit$#$"
-            #text "\n      "
-            #comment "?lit$#$"
-            #comment "?"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting reference" data-reference="content:time_format">
+            <div class="setting" data-setting="day_header:weekday_font_size">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:weekday_font_size" data-field="day_header:weekday_font_size" aria-expanded="false" aria-label="Weekday Font Size, 14px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Weekday Font Size"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "14px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:weekday_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:weekday_color" data-field="day_header:weekday_color" aria-expanded="false" aria-label="Weekday Color, Whole Card, Primary Text">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Weekday Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Primary Text"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:day_font_size">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:day_font_size" data-field="day_header:day_font_size" aria-expanded="false" aria-label="Day Number Font Size, Summary Default: 20px, 26px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Number Font Size"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "26px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Summary Default: 20px"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:day_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:day_color" data-field="day_header:day_color" aria-expanded="false" aria-label="Day Number Color, Whole Card, Primary Text">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Number Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Primary Text"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:show_month">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="day_header:show_month" aria-label="Show Month, Default">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"name":"show_month","selector":{"boolean":{}}}]
+                      @data {"show_month":true}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:month_font_size">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:month_font_size" data-field="day_header:month_font_size" aria-expanded="false" aria-label="Month Font Size, 12px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Month Font Size"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "12px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:month_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:month_color" data-field="day_header:month_color" aria-expanded="false" aria-label="Month Color, Whole Card, Primary Text">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Month Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Primary Text"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting reference" data-reference="content:secondary_calendar_mode">
               #text "\n    "
               <div class="setting-head folds has-facts">
                 #text "\n      "
-                <button type="button" class="setting-text setting-toggle" data-focus="reference:content:time_format" aria-label="Time Format: Follow Home Assistant. Whole Card. Opens Events, Weather & Language">
+                <button type="button" class="setting-text setting-toggle" data-focus="reference:content:secondary_calendar_mode" aria-label="Second Calendar: None. Whole Card. Opens Events, Weather & Language">
                   #text "\n        "
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Time Format"
+                      #text "Second Calendar"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "None"
+                  #text "\n      "
+                #text "\n      "
+                <span class="setting-tools">
+                  #text "\n        "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                  #text "\n        "
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n      "
+                #text "\n      "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card · Events, Weather & Language"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_gap_and_rule">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Gap & Rule"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="day_header:column.day_header_gap">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_gap" data-field="day_header:column.day_header_gap" aria-expanded="false" aria-label="Day Header Gap, Day Cards, 8px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Header Gap"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "8px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:column.day_header_separator_width">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_separator_width" data-field="day_header:column.day_header_separator_width" aria-expanded="false" aria-label="Day Header Rule Width, Day Cards, 0px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Header Rule Width"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "0px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-day_header_column_day_header_separator_width" aria-label="About Day Header Rule Width">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-day_header_column_day_header_separator_width" hidden="">
+                #comment "?lit$#$"
+                #text "It sits inside the day header gap, so switching it off does not move the events."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:column.day_header_separator_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_separator_color" data-field="day_header:column.day_header_separator_color" aria-expanded="false" aria-label="Day Header Rule Color, Day Cards, Primary Text, 18%">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Header Rule Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Primary Text, 18%"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.weeks">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Weeks"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting reference" data-reference="content:first_day_of_week">
+              #text "\n    "
+              <div class="setting-head folds has-facts">
+                #text "\n      "
+                <button type="button" class="setting-text setting-toggle" data-focus="reference:content:first_day_of_week" aria-label="First Day Of Week: Follow Home Assistant. Whole Card. Opens Events, Weather & Language">
+                  #text "\n        "
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "First Day Of Week"
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
@@ -366,23 +1005,117 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n  "
             #comment ""
             #comment ""
-            <div class="setting" data-setting="events:time_position">
+            <div class="setting open" data-setting="day_header:week_number_mode">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Numbering"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-day_header_week_number_mode" aria-label="About Numbering">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="day_header:week_number_mode" aria-label="Numbering, Default" aria-describedby="help-day_header_week_number_mode">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"name":"week_number_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"none","label":"None"},{"value":"iso","label":"ISO 8601"},{"value":"simple","label":"Simple"}]}}}]
+                  @data {"week_number_mode":"none"}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-day_header_week_number_mode" hidden="">
+                #comment "?lit$#$"
+                #text "ISO: week one is the first with four days in the new year. Simple counts from January 1st."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="day_header:show_current_week_number" aria-label="Appears once week numbers are shown: Show The Current Week, Week Number Font Size, Week Number Color, Week Number Background Color.">
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once week numbers are shown: Show The Current Week, Week Number Font Size, Week Number Color, Week Number Background Color."
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading_today">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Today"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="day_header:today_date_scale">
               #text "\n              "
               #comment "?lit$#$"
               <div class="setting-head folds">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_position" data-field="events:time_position" aria-expanded="false" aria-label="Time Position, Below the title">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:today_date_scale" data-field="day_header:today_date_scale" aria-expanded="false" aria-label="Today's Date Scale, 1">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Time Position"
+                      #text "Today's Date Scale"
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "Below the title"
+                    #text "1"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -396,7 +1129,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_time_position" aria-label="About Time Position">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-day_header_today_date_scale" aria-label="About Today's Date Scale">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -417,52 +1150,29 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #text "\n              "
               #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_time_position" hidden="">
+              <p class="hint setting-help" id="help-day_header_today_date_scale" hidden="">
                 #comment "?lit$#$"
-                #text "Puts the time on the title’s line, without its clock. Title Line Limit 1 or Scroll Long Titles keeps both on one line, which needs a wide event row."
+                #text "1.25 is a quarter larger; 1 leaves it as it is."
               #text "\n            "
             #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="heading_event_state">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Event State"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
             #comment ""
-            <div class="setting" data-setting="events:now_color">
+            <div class="setting" data-setting="day_header:today_date_font_weight">
               #text "\n              "
               #comment "?lit$#$"
               <div class="setting-head folds">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:now_color" data-field="events:now_color" aria-expanded="false" aria-label="Now Color, Emerald">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:today_date_font_weight" data-field="day_header:today_date_font_weight" aria-expanded="false" aria-label="Today's Font Weight, Same as Other Days">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Now Color"
+                      #text "Today's Font Weight"
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "Emerald"
+                    #text "Same as Other Days"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -476,14 +1186,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_now_color" aria-label="About Now Color">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
+                  <span class="setting-slot" aria-hidden="true">
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
@@ -497,185 +1200,26 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #text "\n              "
               #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_now_color" hidden="">
-                #comment "?lit$#$"
-                #text "The color of an event that is happening right now, and of grid view's now line. It is drawn a shade darker on a light theme and lighter on a dark one, so it stays readable."
-              #text "\n            "
-            #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="heading_lanes">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Calendars Side by Side"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #comment ""
-            <div class="setting" data-setting="layout:lanes">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="layout:lanes" aria-label="Calendar Lanes, Default" aria-describedby="help-layout_lanes">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="field-form" data-hass="steady">
-                      @schema [{"name":"lanes","selector":{"boolean":{}}}]
-                      @data {"lanes":false}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_lanes" aria-label="About Calendar Lanes">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-layout_lanes" hidden="">
-                #comment "?lit$#$"
-                #text "Each calendar keeps its own place in every day; calendars given the same Lane share one."
-              #text "\n            "
-            #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="heading_accent">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Accent"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #comment ""
-            <div class="setting" data-setting="events:accent_event_text">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:accent_event_text" aria-label="Use Calendar Colors For Event Text, Default" aria-describedby="help-events_accent_event_text">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="field-form" data-hass="steady">
-                      @schema [{"name":"accent_event_text","selector":{"boolean":{}}}]
-                      @data {"accent_event_text":false}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_accent_event_text" aria-label="About Use Calendar Colors For Event Text">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_accent_event_text" hidden="">
-                #comment "?lit$#$"
-                #text "Draws each event’s title, time, location, description and progress bar in its calendar’s color. Grid does this by default."
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting" data-setting="events:accent_color_mode">
+            <div class="setting" data-setting="day_header:today_weekday_color">
               #text "\n              "
               #comment "?lit$#$"
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:accent_color_mode" data-field="events:accent_color_mode" aria-expanded="false" aria-label="Accent Color, Whole Card, Custom color">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:today_weekday_color" data-field="day_header:today_weekday_color" aria-expanded="false" aria-label="Today's Weekday Color, Whole Card, Not in Month, Same as Weekday Color">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Accent Color"
+                      #text "Today's Weekday Color"
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "Custom color"
+                    #text "Same as Weekday Color"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -689,7 +1233,92 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_accent_color_mode" aria-label="About Accent Color">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-day_header_today_weekday_color" aria-label="About Today's Weekday Color">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card"
+                  #comment ""
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Not in Month"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-day_header_today_weekday_color" hidden="">
+                #comment "?lit$#$"
+                #text "Left empty, it falls back to the weekend color on a weekend, then to the usual one."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:today_day_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:today_day_color" data-field="day_header:today_day_color" aria-expanded="false" aria-label="Today's Day Number Color, Whole Card, Matches Today's Tile">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Today's Day Number Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Matches Today's Tile"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-day_header_today_day_color" aria-label="About Today's Day Number Color">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -727,29 +1356,29 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #text "\n              "
               #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_accent_color_mode" hidden="">
+              <p class="hint setting-help" id="help-day_header_today_day_color" hidden="">
                 #comment "?lit$#$"
-                #text "Home Assistant’s color under Settings, Devices & Services, Entities. Calendars without one keep the card default."
+                #text "Left empty, the digits on the date tile take a deeper shade of the tile's color."
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting" data-setting="events:vertical_line_width">
+            <div class="setting" data-setting="day_header:today_month_color">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:vertical_line_width" data-field="events:vertical_line_width" aria-expanded="false" aria-label="Accent Bar Width, 2px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:today_month_color" data-field="day_header:today_month_color" aria-expanded="false" aria-label="Today's Month Color, Whole Card, Same as Month Color">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Accent Bar Width"
+                      #text "Today's Month Color"
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "2px"
+                    #text "Same as Month Color"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -767,1193 +1396,49 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
+                <div class="setting-facts">
+                  #text "\n    "
                   #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:event_background_opacity">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:event_background_opacity" data-field="events:event_background_opacity" aria-expanded="false" aria-label="Event Background Opacity, 0%">
-                  #text "\n            "
                   #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
                       #comment "?lit$#$"
-                      #text "Event Background Opacity"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "0%"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_event_background_opacity" aria-label="About Event Background Opacity">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_event_background_opacity" hidden="">
-                #comment "?lit$#$"
-                #text "Tints each event with its accent color. Zero leaves it untinted."
-              #text "\n            "
-            #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="heading_title">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Title"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #comment ""
-            <div class="setting" data-setting="events:event_font_size">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:event_font_size" data-field="events:event_font_size" aria-expanded="false" aria-label="Event Font Size, 14px">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Event Font Size"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "14px"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:event_color">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:event_color" data-field="events:event_color" aria-expanded="false" aria-label="Event Color, Primary Text">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Event Color"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Primary Text"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:title_max_lines">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:title_max_lines" data-field="events:title_max_lines" aria-expanded="false" aria-label="Title Line Limit, 0">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Title Line Limit"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "0"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_title_max_lines" aria-label="About Title Line Limit">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_title_max_lines" hidden="">
-                #comment "?lit$#$"
-                #text "Zero means no limit. A truncated title ends in an ellipsis."
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:scroll_long_titles">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:scroll_long_titles" aria-label="Scroll Long Titles, Default" aria-describedby="help-events_scroll_long_titles">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="field-form" data-hass="steady">
-                      @schema [{"name":"scroll_long_titles","selector":{"boolean":{}}}]
-                      @data {"scroll_long_titles":false}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_scroll_long_titles" aria-label="About Scroll Long Titles">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_scroll_long_titles" hidden="">
-                #comment "?lit$#$"
-                #text "Keeps a long title on one line and scrolls it, overriding Title Line Limit. Never animates under reduced motion."
-              #text "\n            "
-            #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="heading_icon_and_badge">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Icon & Badge"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #comment ""
-            <div class="setting" data-setting="events:event_icon_vertical_alignment">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:event_icon_vertical_alignment" data-field="events:event_icon_vertical_alignment" aria-expanded="false" aria-label="Icon Alignment, Top">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Icon Alignment"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Top"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:allday_badge_position">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:allday_badge_position" data-field="events:allday_badge_position" aria-expanded="false" aria-label="All-Day Badge, Off">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "All-Day Badge"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Off"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_allday_badge_position" aria-label="About All-Day Badge">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_allday_badge_position" hidden="">
-                #comment "?lit$#$"
-                #text "On the time row it replaces the all-day label; on the title it wraps the event name."
-              #text "\n            "
-            #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="time">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Time"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #comment ""
-            <div class="setting" data-setting="events:show_single_allday_time">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:show_single_allday_time" aria-label="Show Time For All-Day Events, Default" aria-describedby="help-events_show_single_allday_time">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="field-form" data-hass="steady">
-                      @schema [{"name":"show_single_allday_time","selector":{"boolean":{}}}]
-                      @data {"show_single_allday_time":true}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_show_single_allday_time" aria-label="About Show Time For All-Day Events">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_show_single_allday_time" hidden="">
-                #comment "?lit$#$"
-                #text "Multi-day all-day events have their own setting below."
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:show_multiday_allday_time">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:show_multiday_allday_time" aria-label="Show Time For Multi-Day All-Day Events, Default" aria-describedby="help-events_show_multiday_allday_time">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="field-form" data-hass="steady">
-                      @schema [{"name":"show_multiday_allday_time","selector":{"boolean":{}}}]
-                      @data {"show_multiday_allday_time":true}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-events_show_multiday_allday_time" aria-label="About Show Time For Multi-Day All-Day Events">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-events_show_multiday_allday_time" hidden="">
-                #comment "?lit$#$"
-                #text "Their time row reads “All day, until …” or, on a later day, “Day 2 of 3”."
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:time_two_digit_hours">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:time_two_digit_hours" aria-label="Pad Hours To Two Digits, Default">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="field-form" data-hass="steady">
-                      @schema [{"name":"time_two_digit_hours","selector":{"boolean":{}}}]
-                      @data {"time_two_digit_hours":false}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:time_font_size">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_font_size" data-field="events:time_font_size" aria-expanded="false" aria-label="Time Font Size, 12px">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Time Font Size"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "12px"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:time_color">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_color" data-field="events:time_color" aria-expanded="false" aria-label="Time Color, Secondary Text">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Time Color"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Secondary Text"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:time_icon_size">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_icon_size" data-field="events:time_icon_size" aria-expanded="false" aria-label="Time Icon Size, 14px">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Time Icon Size"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "14px"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:time_max_lines">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:time_max_lines" data-field="events:time_max_lines" aria-expanded="false" aria-label="Time Line Limit, 0">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Time Line Limit"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "0"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group" data-heading="location">
-            #text "\n    "
-            #comment "?lit$#$"
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Location"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            #comment ""
-            <div class="setting" data-setting="events:show_location_allday">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="events:show_location_allday" aria-label="Show Location For All-Day Events, Default">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="field-form" data-hass="steady">
-                      @schema [{"name":"show_location_allday","selector":{"boolean":{}}}]
-                      @data {"show_location_allday":true}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:location_country_mode">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_country_mode" data-field="events:location_country_mode" aria-expanded="false" aria-label="Country Names, Keep Them">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Country Names"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Keep Them"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:location_font_size">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_font_size" data-field="events:location_font_size" aria-expanded="false" aria-label="Location Font Size, 12px">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Location Font Size"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "12px"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:location_color">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_color" data-field="events:location_color" aria-expanded="false" aria-label="Location Color, Secondary Text">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Location Color"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Secondary Text"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:location_icon_size">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_icon_size" data-field="events:location_icon_size" aria-expanded="false" aria-label="Location Icon Size, 14px">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Location Icon Size"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "14px"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="events:location_max_lines">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:events:location_max_lines" data-field="events:location_max_lines" aria-expanded="false" aria-label="Location Line Limit, 0">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Location Line Limit"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "0"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <span class="setting-slot" aria-hidden="true">
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n            "
-            #comment ""
-            #text " "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group off-group" data-heading="description">
-            #text "\n    "
-            #comment "?lit$#$"
-            <div class="heading-row">
-              #text "\n            "
-              #comment "?lit$#$"
-              <h3 class="heading" tabindex="-1">
-                #comment "?lit$#$"
-                #text "Description"
-              <span class="heading-state">
-                #comment "?lit$#$"
-                #text "Off"
-              #comment "?lit$#$"
-              #comment ""
-              <button type="button" class="text-button line-button" data-focus="turn-on:events:show_description" aria-label="Turn On Description">
-                #text "\n    "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M17 6H7c-3.31 0-6 2.69-6 6s2.69 6 6 6h10c3.31 0 6-2.69 6-6s-2.69-6-6-6zm0 10H7c-2.21 0-4-1.79-4-4s1.79-4 4-4h10c2.21 0 4 1.79 4 4s-1.79 4-4 4zM7 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z">
+                      #text "Whole Card"
+                  #comment ""
                   #text "\n  "
-                <span class="line-text">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
                   #comment "?lit$#$"
-                  #text "Turn On"
+                  #text "Default"
                 #text "\n  "
-              #comment ""
-              #text "\n          "
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            <p class="hint gate-summary">
+              #text "\n              "
               #comment "?lit$#$"
-              #text "Show Description For All-Day Events · Font Size · Color · Icon Size · Line Limit"
-            #text "\n            "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group off-group" data-heading="progress">
-            #text "\n    "
-            #comment "?lit$#$"
-            <div class="heading-row">
+              #text "\n              "
+              #comment "?lit$#$"
               #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="today_indicator">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
               #comment "?lit$#$"
-              <h3 class="heading" tabindex="-1">
-                #comment "?lit$#$"
-                #text "Countdown & Progress"
-              <span class="heading-state">
-                #comment "?lit$#$"
-                #text "Off"
-              #comment "?lit$#$"
-              #comment ""
-              <button type="button" class="text-button line-button" data-focus="turn-on:events:show_countdown" aria-label="Turn On Countdown">
-                #text "\n    "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M17 6H7c-3.31 0-6 2.69-6 6s2.69 6 6 6h10c3.31 0 6-2.69 6-6s-2.69-6-6-6zm0 10H7c-2.21 0-4-1.79-4-4s1.79-4 4-4h10c2.21 0 4 1.79 4 4s-1.79 4-4 4zM7 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z">
-                  #text "\n  "
-                <span class="line-text">
-                  #comment "?lit$#$"
-                  #text "Turn On Countdown"
-                #text "\n  "
-              #comment ""
-              #comment ""
-              <button type="button" class="text-button line-button" data-focus="turn-on:events:show_progress_bar" aria-label="Turn On Progress Bar">
-                #text "\n    "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M17 6H7c-3.31 0-6 2.69-6 6s2.69 6 6 6h10c3.31 0 6-2.69 6-6s-2.69-6-6-6zm0 10H7c-2.21 0-4-1.79-4-4s1.79-4 4-4h10c2.21 0 4 1.79 4 4s-1.79 4-4 4zM7 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z">
-                  #text "\n  "
-                <span class="line-text">
-                  #comment "?lit$#$"
-                  #text "Turn On Progress Bar"
-                #text "\n  "
-              #comment ""
-              #text "\n          "
+              #text "Today Indicator"
             #text "\n    "
             #comment "?lit$#$"
             #text "\n    "
@@ -1963,14 +1448,538 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text " "
             #comment "?lit$#$"
             #comment "?lit$#$"
-            <p class="hint gate-summary">
+            #comment ""
+            <div class="setting open" data-setting="day_header:today_indicator_style">
+              #text "\n              "
               #comment "?lit$#$"
-              #text "Count Down Only Within Days · Count Down To All-Day Events Too · Leave Out Repeated Countdowns · Count In Days Only · Progress Bar Color · Progress Bar Height · Progress Bar Width"
-            #text "\n            "
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Style"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="day_header:today_indicator_style" aria-label="Style, Default">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"name":"today_indicator_style","selector":{"select":{"mode":"dropdown","options":[{"value":"none","label":"None"},{"value":"tile","label":"Date Tile"},{"value":"dot","label":"Dot"},{"value":"pulse","label":"Pulsing Dot"},{"value":"glow","label":"Glowing Dot"},{"value":"icon","label":"An Icon"},{"value":"custom","label":"An Emoji or Image"}]}}}]
+                  @data {"today_indicator_style":"tile"}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:today_indicator_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:today_indicator_color" data-field="day_header:today_indicator_color" aria-expanded="false" aria-label="Indicator Color, Home Assistant's primary color">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Indicator Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Home Assistant's primary color"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="day_header:today_indicator_size" aria-label="Appears once the Style is a dot, an icon or an emoji: Indicator Size, Indicator Position.">
+              #text "\n    "
+              #comment "?lit$#$"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once the Style is a dot, an icon or an emoji: Indicator Size, Indicator Position."
+              #text "\n  "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
             #comment "?lit$#$"
             #comment "?"
             #text "\n  "
           #comment ""
+          #comment ""
+          <section class="page-group" data-heading="past_days">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Past Days"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            <p class="page-line">
+              #text "\n    "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z">
+                #text "\n  "
+              <span>
+                #comment "?lit$#$"
+                #text "Whether past events show:"
+                #text "\n      "
+                <button type="button" class="link" data-focus="xlink:heading.past_events">
+                  #text "\n        "
+                  #comment "?lit$#$"
+                  #text "Which Events › Past Events"
+                  #text "\n      "
+              #text "\n  "
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="day_header:past_date_opacity">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:past_date_opacity" data-field="day_header:past_date_opacity" aria-expanded="false" aria-label="Past Date Opacity, 100%">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Past Date Opacity"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "100%"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-day_header_past_date_opacity" aria-label="About Past Date Opacity">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-day_header_past_date_opacity" hidden="">
+                #comment "?lit$#$"
+                #text "0 to 100%; 100 leaves them as they are."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:past_date_scale">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:past_date_scale" data-field="day_header:past_date_scale" aria-expanded="false" aria-label="Past Date Scale, 1">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Past Date Scale"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "1"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-day_header_past_date_scale" aria-label="About Past Date Scale">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-day_header_past_date_scale" hidden="">
+                #comment "?lit$#$"
+                #text "0.85 is a little smaller; 1 leaves them as they are."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:past_date_font_weight">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:past_date_font_weight" data-field="day_header:past_date_font_weight" aria-expanded="false" aria-label="Past Font Weight, Same as Other Days">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Past Font Weight"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Same as Other Days"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="weekend_colors">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Weekend Colors"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="day_header:weekend_weekday_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:weekend_weekday_color" data-field="day_header:weekend_weekday_color" aria-expanded="false" aria-label="Weekend Weekday Color, Whole Card, Same as Weekday Color">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Weekend Weekday Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Same as Weekday Color"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:weekend_day_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:weekend_day_color" data-field="day_header:weekend_day_color" aria-expanded="false" aria-label="Weekend Day Number Color, Whole Card, Same as Day Number Color">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Weekend Day Number Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Same as Day Number Color"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="day_header:weekend_month_color">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:weekend_month_color" data-field="day_header:weekend_month_color" aria-expanded="false" aria-label="Weekend Month Color, Whole Card, Same as Month Color">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Weekend Month Color"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Same as Month Color"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment "?"
           #text "\n      "
           #comment "?lit$#$"
           <button type="button" class="nav-row continue-row" data-focus="continue">
@@ -1983,7 +1992,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n      "
               <span class="nav-title">
                 #comment "?lit$#$"
-                #text "Agenda · List · Size & Spacing"
+                #text "Agenda · Event Appearance"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
@@ -2009,7 +2018,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
-            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/event-content">
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/layout-appearance#date-column-customization">
               #comment "?lit$#$"
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                 #text "\n    "

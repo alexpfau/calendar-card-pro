@@ -16,6 +16,7 @@
  */
 
 import {
+  DAYS_FIT_KEYS,
   LAYOUT_NAMES,
   NARROW_CARD_KEYS,
   OLD_BLOCKS,
@@ -113,8 +114,8 @@ export function viewBlock(
     }
   }
   if (view === 'grid') {
-    // One day is a grid of one day, with everything a grid of several reads.
-    for (const key of VIEW_BLOCKS.grid!.onlyKeys) {
+    // One day is a grid of one day, which fits its width as a grid of several does.
+    for (const key of DAYS_FIT_KEYS) {
       if (!(key in block)) take(key, { layout: 'time_grid', mode: 'days' });
     }
     if (place.mode === 'day') block.days_to_show = 1;
@@ -202,6 +203,8 @@ export interface YearOptions {
   readonly startMonth: unknown;
   /** The calendars and profiles Year draws, or undefined for every one. */
   readonly sources: ReadonlyArray<string> | undefined;
+  /** The months side by side in Month Columns: `auto`, or a number. */
+  readonly months: unknown;
   /** The most rows of trips a month draws, 0 for as many as it has. */
   readonly maxRows: number;
   /** Which of the card's countdown options Year has lines of its own for. */
@@ -209,7 +212,7 @@ export interface YearOptions {
 }
 
 /** The rows a month of the Planner draws where nobody wrote a number. */
-const YEAR_ROWS = 4;
+export const YEAR_ROWS = 4;
 
 /**
  * Reads Year's lines for the mode it is drawn in.
@@ -234,6 +237,7 @@ export function yearOptions(config: Raw, mode: Mode = placeOf(config, 'year').mo
     mode,
     countdowns: Object.fromEntries(own),
     startMonth: line('start_month'),
+    months: line('months'),
     sources: Array.isArray(sources)
       ? (sources as unknown[]).filter((each) => typeof each === 'string')
       : undefined,

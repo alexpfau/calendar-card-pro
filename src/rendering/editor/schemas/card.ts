@@ -6,7 +6,6 @@ import { mdiButtonCursor } from '@mdi/js';
 
 import { ACTION_OPTIONS } from './actions';
 import * as Config from '../../../config/config';
-import type * as Types from '../../../config/types';
 import { modesOf } from '../../../config/v8/layouts';
 import type { Mode } from '../../../config/v8/types';
 import { TODO_SORT_ORDERS } from '../../../todos/config';
@@ -14,10 +13,12 @@ import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../../../todos/sidebar-wid
 import type { HaFormSchema, SelectOption } from '../ha-form';
 import type { SchemaCtx, SubformDef } from '../panels';
 import { blockScope, bool, color, multiSelect, options, select, text } from './common';
-import { narrowDraws } from '../layout-lines';
+import { YEAR_KEY, narrowDraws } from '../layout-lines';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 import { NARROW_KEY, SAME_START, narrowFormBlock } from '../value';
+import { yearSchema } from './year';
+import { SWITCHER_LAYOUTS } from '../workspace';
 
 /** The leading icon of each toolbar button's panel: one icon for every button, not its own. */
 export const TOOLBAR_BUTTON_ICON = mdiButtonCursor;
@@ -74,21 +75,21 @@ export const TODO_VIEW_VALUES = ['card', 'full_size'] as const;
 /** The sidebar's and the rail's sizes (`todos.sidebar_density`, backlog item 605). */
 export const TODO_SIDEBAR_DENSITY_VALUES = ['default', 'compact'] as const;
 
-/** The modes of a layout a narrow card can open in, where they are no layouts of their own here. */
+/** The modes of a layout a narrow card can open in. */
 export const NARROW_MODES: Readonly<Record<string, ReadonlyArray<Mode>>> = {
+  agenda: modesOf('agenda'),
   grid: modesOf('time_grid'),
   month: modesOf('month'),
 };
 
 /**
- * What a narrow card opens in: the layout; once one is picked, its mode there, for a layout whose
- * modes are no layouts of their own here, and the width a card is narrow below.
+ * What a narrow card opens in: the layout; once one is picked, its mode there, and the width a card is narrow below.
  *
  * @param ctx - Schema context
  * @param mixed - Whether To-dos is one of the starts
  * @returns The block's fields
  */
-function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): HaFormSchema[] {
+export function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): HaFormSchema[] {
   const pick = (name: string, options: SelectOption[]): HaFormSchema => ({
     name,
     selector: { select: { mode: 'dropdown', options } },
@@ -98,12 +99,12 @@ function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): HaFormSc
   const modes = NARROW_MODES[view]?.filter(
     (mode) =>
       mode === narrowFormBlock(config).mode ||
-      narrowDraws(config as unknown as Record<string, unknown>, view as Types.BlockView, mode),
+      narrowDraws(config as unknown as Record<string, unknown>, mode),
   );
   return [
     pick('view', [
       ...options(language, `${NARROW_KEY}.view`, [SAME_START]),
-      ...options(language, 'view', switcherValues(mixed)),
+      ...options(language, 'view', [...SWITCHER_LAYOUTS, ...(mixed ? ['todos'] : [])]),
     ]),
     ...(modes
       ? [pick('mode', options(language, `${NARROW_KEY}.mode`, [SAME_START, ...modes]))]
@@ -172,7 +173,9 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
           ]
         : []),
     ]),
-    ...(calendars ? [blockScope(NARROW_KEY, narrowSchema(ctx, mixed))] : []),
+    ...(calendars
+      ? [blockScope(NARROW_KEY, narrowSchema(ctx, mixed)), blockScope(YEAR_KEY, yearSchema(ctx))]
+      : []),
     ...(lists
       ? [
           blockScope('todos', [

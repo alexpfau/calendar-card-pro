@@ -1,7 +1,7 @@
 /**
  * Grid's lane headers (`lane_headers`, backlog item 773): each lane's avatar or label and its name
- * under every date, whose events then leave out what the header shows, and on one day alone the
- * words for a lane that holds nothing. On the mounted card, since which lanes are drawn and whether
+ * under every date, whose events then leave out what the header shows, and on one day alone what a
+ * screen reader hears of a lane that holds nothing. On the mounted card, since which lanes are drawn and whether
  * their calendars answered is the card's to say.
  */
 
@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import * as GridDraft from '../src/interaction/grid-draft';
 import { findDayHit } from '../src/rendering/activation';
+import { ringedMoreColumn } from '../src/rendering/grid';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -45,11 +46,11 @@ const lanes = (over: Record<string, unknown> = {}, free = false) => ({
 
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
-/** Each date's lanes: their names, and what stands under them. */
+/** Each date's lanes: their names, and what is read out after them. */
 const heads = (card: Card) =>
   [...card.root.querySelectorAll('.grid-lane-heads')].map((day) =>
     [...day.querySelectorAll('.lane-header')].map((head) =>
-      ['.lane-label', '.lane-name', '.lane-note']
+      ['.lane-label', '.lane-name', '.label-name']
         .map((part) => head.querySelector(part)?.textContent?.trim())
         .filter(Boolean)
         .join(' '),
@@ -292,10 +293,35 @@ describe('the all-day events of one day in lanes', () => {
       900,
       FAIR,
     );
-    expect(band(card)).toEqual(['2 / span 1 | 1 | Ben, Fair', '1 | 1 | +2 more']);
+    expect(band(card)).toEqual(['2 / span 1 | 1 | Ben, Fair', '1 / span 1 | 1 | Anna, Fair +1']);
     expect(card.root.querySelector('.grid-more')!.getAttribute('aria-label')).toBe(
-      '+2 more, Anna, Monday, March 16',
+      '+1 more, Anna, Monday, March 16',
     );
+  });
+
+  it('are found by a search behind the count that is drawn, their lane’s or a low card’s one', async () => {
+    const card = await cardWithDays(three(), 900, FAIR.slice(0, 1));
+    const { element } = card;
+    const heads = element._lanes.laneHeadings(element._lanes.lanesDrawn);
+    const columns = (config: object) =>
+      element.events.map((event: { _entityId: string }) =>
+        ringedMoreColumn(
+          [
+            {
+              weekday: 'Mon',
+              day: 16,
+              month: 'Mar',
+              timestamp: new Date(2026, 2, 16).getTime(),
+              events: [{ ...event, _searchRing: true }],
+            },
+          ] as never,
+          0,
+          config as never,
+          heads,
+        ),
+      );
+    expect(columns(element.effectiveConfig).sort()).toEqual(['1', '2', '3']);
+    expect(columns({ ...element.effectiveConfig, _gridLow: true })).toEqual(['2', '2', '2']);
   });
 
   it('share one band over several days and under unnamed lanes', async () => {

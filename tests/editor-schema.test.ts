@@ -7,6 +7,7 @@ import { buildConfig } from './fixtures';
 import {
   CARD,
   changeField,
+  editLayout,
   entry,
   formOf,
   formsOf,
@@ -43,6 +44,7 @@ import {
   resolveColumnFit,
   resolveEffectiveConfig,
 } from '../src/config/view';
+import { DRAWN_VIEWS } from '../src/config/views';
 import {
   clearCopiedSettings,
   copiedSettings,
@@ -686,6 +688,9 @@ describe('editor: the grid block as the form shows it', () => {
     const block = timeGridFormBlock(gridConfig());
 
     expect(block).toEqual({
+      start: 'days',
+      modes: ['day', 'days'],
+      lanes_switch: true,
       min_day_width: 100,
       min_days_to_show: 1,
       min_days_fallback: 'list',
@@ -1064,8 +1069,13 @@ describe('editor: applicability', () => {
     ).toEqual({
       // A calendar's lane has no card-level namesake: only a layout drawing lanes reads it.
       lane: ['column', 'grid', 'list'],
-      // Only Month shades a day.
+      // Only Month and Year shade a day.
       day_tint: ['month', 'year'],
+      // Year's Dates counts down as each calendar says (`year-calendar-options.test.ts`).
+      show_countdown: ['column', 'grid', 'list', 'year'],
+      show_countdown_allday: ['column', 'list', 'year'],
+      countdown_max_days: ['column', 'grid', 'list', 'year'],
+      countdown_exact_days: ['column', 'grid', 'list', 'year'],
     });
 
     // The table wins outright where it has an entry, and with none a per-calendar option must
@@ -1210,7 +1220,7 @@ describe('editor: displayed view and the Layout panel', () => {
   });
 
   it('offers only the views the card can actually render', () => {
-    expect(viewOptions().map((option) => option.value)).toEqual([...VIEWS]);
+    expect(viewOptions().map((option) => option.value)).toEqual([...DRAWN_VIEWS]);
   });
 
   /**
@@ -1338,14 +1348,15 @@ describe('editor: displayed view and the Layout panel', () => {
    * lookup wired to the wrong key fails here too: the fallback is `humanize(view)`, which
    * yields `Grid` for grid either way but `Column` — not `Columns` — for column.
    */
-  // A row per layout, derived from `VIEWS`: four since Month, each drawn as Quick Setup draws its
+  // A row per layout, derived from `DRAWN_VIEWS`: five with Year, each drawn as Quick Setup draws its
   // examples (`tests/editor-overview.test.ts`); this pins their labels, in the selector's order.
-  it('labels the rows List, Day Cards, Grid and Month', () => {
+  it('labels the rows List, Day Cards, Grid, Month and Year', () => {
     expect(viewOptions().map((option) => option.label)).toEqual([
       'List',
       'Day Cards',
       'Grid',
       'Month',
+      'Year',
     ]);
   });
 
@@ -1700,13 +1711,13 @@ describe('editor: the chassis', () => {
     await changeField(element, 'layout:height_mode', 'fixed');
 
     const stored = pagesOf(dispatched[0])!;
-    const block = (stored.list ?? {}) as Record<string, unknown>;
+    const block = (stored.agenda ?? {}) as Record<string, unknown>;
 
     expect(stored).not.toHaveProperty('height_mode');
     expect(block).not.toHaveProperty('height_mode');
 
-    // Asserted wherever the router put it rather than at root. The List workspace writes
-    // into `list:`, the same way Column and Grid write into theirs — pinning the location
+    // Asserted wherever the router put it rather than at root. Agenda's page writes
+    // into `agenda:`, the same way Column and Grid write into theirs — pinning the location
     // here would make this a test of the routing table rather than of the synthetic key.
     expect(block.card_height ?? stored.card_height).toBe('300px');
   });
@@ -2918,8 +2929,12 @@ describe('editor: the Card & Header panel', () => {
    */
   it('closes the panel with the toolbar', () => {
     const head = ['title', 'title_font_size', 'title_color', 'background_color', 'now_next'];
-    // Then what a narrow card opens in, drawn on a page of its own.
-    const narrow = ['narrow', 'view'];
+    // Then what a narrow card opens in, and Year's settings, each on a page of its own.
+    const narrow = [
+      ...['narrow', 'view'],
+      ...['year', 'sources', 'start', 'modes', 'months', 'start_month', 'max_rows'],
+      ...['countdown', 'countdown_allday'],
+    ];
     for (const view of VIEWS) {
       expect(namesIn(buildConfig({ view })), `${view} view`).toEqual([
         ...head,
@@ -3007,6 +3022,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -3032,6 +3049,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -3086,6 +3105,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -3116,6 +3137,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -3603,6 +3626,8 @@ describe('editor: the weather block', () => {
   /** Mounts the editor on a raw config and returns the panel form data holding `weather`. */
   async function weatherFormData(weather: unknown): Promise<Record<string, unknown>> {
     const element = await mountEditor({ entities: ['calendar.a'], weather });
+    // The upgrade writes a forecast for each of Agenda's views.
+    await editLayout(element, 'list');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 
@@ -3614,6 +3639,7 @@ describe('editor: the weather block', () => {
       entities: ['calendar.a'],
       weather: { entity: 'weather.home', position: 'both' },
     });
+    await editLayout(element, 'list');
     await openPanels(element);
     const bound = valueOf(element, 'weather:weather') as Record<string, unknown>;
     const defaults = DEFAULT_CONFIG.weather as unknown as Record<string, Record<string, unknown>>;
@@ -5047,6 +5073,7 @@ describe('editor: removing view overrides', () => {
 describe('editor: direct view controls in the chassis', () => {
   async function mountColumn(config: Partial<Types.Config>) {
     const element = await mountEditor({ view: 'column', ...config });
+    await editLayout(element, 'column');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 
@@ -5107,6 +5134,7 @@ describe('editor: direct view controls in the chassis', () => {
 
     element.setConfig({ ...config, view: 'column' });
     await element.updateComplete;
+    await editLayout(element, 'column');
 
     expect(current()).toBe('22px');
   });
@@ -5117,6 +5145,7 @@ describe('editor: direct view controls in the chassis', () => {
    */
   it('survives add, differ, revert and remove with Home Assistant echoing each write', async () => {
     const element = await mountEditor({ entities: ['calendar.a'], view: 'column' });
+    await editLayout(element, 'column');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 
@@ -5183,6 +5212,7 @@ describe('editor: stored and rendered union values', () => {
       view: 'column',
       show_week_numbers: 'iso',
     });
+    await editLayout(element, 'column');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 
@@ -5292,9 +5322,8 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     { field: string; editorOnly?: readonly string[]; unoffered?: readonly string[] }
   > = {
     arrange: { field: 'arrange' },
-    // The editor has no page for Year yet: it shows a card that opens there as one that opens in
-    // List, and keeps the line (backlog item 777).
-    view: { field: 'view', unoffered: ['year'] },
+    // Full size's Layout, the last dropdown of the name, has Agenda once, whose modes are beside it.
+    view: { field: 'view', editorOnly: ['agenda'], unoffered: ['list', 'column'] },
     first_day_of_week: { field: 'first_day_of_week' },
     // The union's third member is `null`, which is not a string literal and which the
     // editor spells `none` because a dropdown cannot offer an absent value.

@@ -243,7 +243,7 @@ describe('Only Some', () => {
       await editor.updateComplete;
     };
     // What names no condition asks nothing, at any depth.
-    const nothing = ['wall', {}, [{}], [USER, {}], { condition: '' }, { alias: 'Wall' }];
+    const nothing = ['wall', {}, [{}], [USER, {}], { condition: '  ' }, { alias: 'Wall' }];
     for (const devices of [...nothing, { condition: 'or', conditions: [USER, {}] }]) {
       await type(devices);
       expect(stored(editor), JSON.stringify(devices)).toBeUndefined();

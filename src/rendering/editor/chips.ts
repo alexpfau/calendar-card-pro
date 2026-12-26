@@ -20,11 +20,17 @@ import { CHIP_LABELS } from './chip-labels';
 import { type FieldId, parseFieldId } from './field-index';
 import { fullSizeToolbarConfig } from './full-size';
 import { GATES, type GateData, firstUnmet, needsText } from './gates';
-import { namesUnknownLayout, startsInYear } from './layout-lines';
+import { agendaViews, namesUnknownLayout } from './layout-lines';
 import { LEGEND_OFF } from './normalize';
 import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
-import { type EditorWorkspace, viewForWorkspace } from './workspace';
+import {
+  type EditorWorkspace,
+  SWITCHER_LAYOUTS,
+  type SwitcherLayout,
+  switcherLayout,
+  viewForWorkspace,
+} from './workspace';
 import { resolveToolbar, switcherOffers } from '../../config/config';
 import { NO_TODOS, type TodoSetup, fullSizeReachable } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -221,16 +227,29 @@ export const KEPT_KEYS: Readonly<Record<LayoutKept, string>> = {
   second: 'chip.kept_second',
 };
 
+/** A checkbox on a card with lists: a layout's, or To-dos'. */
+export type SwitcherChoice = SwitcherLayout | 'todos';
+
+/**
+ * How many layouts a list of views offers, Agenda's modes counting once: the switcher needs two.
+ *
+ * @param views - The views offered
+ * @returns The number
+ */
+export const layoutCount = (views: ReadonlyArray<Types.EffectiveView>): number =>
+  new Set(views.map(switcherLayout)).size;
+
 /** One layout's chip under Layouts in Switcher. */
 export interface LayoutChip {
-  readonly view: Types.EffectiveView;
+  readonly layout: SwitcherLayout;
   readonly pressed: boolean;
   /** Why it cannot be pressed off; absent for a chip that can be pressed. */
   readonly kept?: LayoutKept;
 }
 
 /**
- * Layouts in Switcher's chips, one per layout in `DRAWN_VIEWS` order: pressed for each layout the
+ * Layouts in Switcher's chips, one per layout in `DRAWN_VIEWS` order, Agenda one for its modes: which
+ * of them it offers is Agenda's own setting, Viewers Can Pick. Pressed for each layout the
  * switcher offers, the starting layout always among them. The starting layout's chip is kept
  * pressed, and while it has one other layout beside it so is that one's, so no press leaves a
  * switcher of one layout, which the card would not draw. Turning the switcher off is View
@@ -244,16 +263,16 @@ export function layoutChips(
   offered: ReadonlyArray<unknown>,
   starting: Types.EffectiveView,
 ): LayoutChip[] {
-  const on = (view: Types.EffectiveView): boolean => view === starting || offered.includes(view);
-  const others = DRAWN_VIEWS.filter((view) => view !== starting && on(view));
-  return DRAWN_VIEWS.map((view) => {
+  const opens = switcherLayout(starting);
+  const on = new Set<SwitcherLayout>([
+    opens,
+    ...DRAWN_VIEWS.filter((view) => offered.includes(view)).map(switcherLayout),
+  ]);
+  return SWITCHER_LAYOUTS.map((layout) => {
+    const pressed = on.has(layout);
     const kept: LayoutKept | undefined =
-      view === starting
-        ? 'starting'
-        : others.length === 1 && others[0] === view
-          ? 'second'
-          : undefined;
-    return kept === undefined ? { view, pressed: on(view) } : { view, pressed: on(view), kept };
+      layout === opens ? 'starting' : pressed && on.size === 2 ? 'second' : undefined;
+    return kept === undefined ? { layout, pressed } : { layout, pressed, kept };
   });
 }
 
@@ -264,21 +283,32 @@ export function layoutChips(
  *
  * @param offered - The layouts offered, as the field's form holds them
  * @param starting - The layout the card opens in
- * @param view - The layout pressed
+ * @param layout - The layout pressed
+ * @param agenda - The views of the modes Agenda offers (`layout-lines.ts` › `agendaViews`), which
+ *   checking it offers again
  * @returns The list, or `undefined` for a chip that is kept
  */
 export function pressLayout(
   offered: ReadonlyArray<unknown>,
   starting: Types.EffectiveView,
-  view: Types.EffectiveView,
+  layout: SwitcherLayout,
+  agenda: ReadonlyArray<Types.EffectiveView>,
 ): Types.EffectiveView[] | undefined {
-  const chips = layoutChips(offered, starting);
-  const chip = chips.find((each) => each.view === view);
+  const chip = layoutChips(offered, starting).find((each) => each.layout === layout);
   if (chip === undefined || chip.kept !== undefined) return undefined;
-  return chips
-    .filter((each) => (each.view === view ? !each.pressed : each.pressed))
-    .map((each) => each.view);
+  const added = chip.pressed ? [] : viewsOfLayout(layout, agenda);
+  return DRAWN_VIEWS.filter((view) =>
+    switcherLayout(view) === layout
+      ? added.includes(view)
+      : view === starting || offered.includes(view),
+  );
 }
+
+/** The views a layout is named by in the list: Agenda by those of the modes it offers. */
+const viewsOfLayout = (
+  layout: SwitcherLayout,
+  agenda: ReadonlyArray<Types.EffectiveView>,
+): ReadonlyArray<Types.EffectiveView> => (layout === 'agenda' ? agenda : [layout]);
 
 /**
  * Whether the switcher is on and offers one layout, so the card draws none. Neither the chips nor
@@ -297,7 +327,7 @@ export function switcherAlone(
   return (
     toolbar.show &&
     toolbar.viewSwitcher &&
-    switcherOffers({ ...config, view: starting }).length === 0
+    layoutCount(switcherOffers({ ...config, view: starting })) < 2
   );
 }
 
@@ -313,20 +343,31 @@ export function switcherAlone(
  * @param config - The configuration before the change
  * @param from - The layout the card opens in before the change
  * @param to - The layout it opens in after it
+ * @param agenda - The views of the modes Agenda offers, all of which stay where it is the one left
  * @returns The list to write, or `undefined` where none is needed
  */
 export function layoutsKeptOnStart(
   config: Readonly<Types.Config>,
   from: Types.EffectiveView,
   to: Types.EffectiveView,
+  agenda: ReadonlyArray<Types.EffectiveView>,
 ): Types.EffectiveView[] | undefined {
-  if (switcherOffers({ ...config, view: from }).length === 0) return undefined;
-  if (switcherOffers({ ...config, view: to }).length > 0) return undefined;
+  if (!leavesOne(config, from, to)) return undefined;
   const named = resolveToolbar(config).switcherViews;
-  return DRAWN_VIEWS.filter((view) => view === from || named.includes(view));
+  const left = [from, ...viewsOfLayout(switcherLayout(from), agenda)];
+  return DRAWN_VIEWS.filter((view) => left.includes(view) || named.includes(view));
 }
 
-/** Every entry Layouts in Switcher offers on a card with lists: the layouts, then To-dos. */
+/** Whether a change of starting layout leaves a switcher that offered two layouts offering one. */
+const leavesOne = (
+  config: Readonly<Types.Config>,
+  from: Types.EffectiveView,
+  to: Types.EffectiveView,
+): boolean =>
+  layoutCount(switcherOffers({ ...config, view: from })) > 1 &&
+  layoutCount(switcherOffers({ ...config, view: to })) < 2;
+
+/** Every entry the switcher's list names on a card with lists: the layouts' views, then To-dos. */
 export const SWITCHER_ENTRIES: ReadonlyArray<Types.SwitcherEntry> = [...DRAWN_VIEWS, 'todos'];
 
 /**
@@ -340,6 +381,8 @@ export interface SwitcherState {
   readonly namesUnknown: boolean;
   /** The layouts offered, in `DRAWN_VIEWS` order, the layout the card opens in among them. */
   readonly layouts: ReadonlyArray<Types.EffectiveView>;
+  /** The views of the modes Agenda offers, which its one checkbox writes (`agendaViews`). */
+  readonly agenda: ReadonlyArray<Types.EffectiveView>;
   /** Whether To-dos is offered. */
   readonly todos: boolean;
   /** Whether a mixed card's switcher has a To-dos option at all; never on a to-do-only card. */
@@ -360,7 +403,7 @@ export interface SwitcherState {
 
 /** One checkbox of Layouts in Switcher on a card with lists: a layout's, or To-dos'. */
 export interface EntryChip {
-  readonly entry: Types.SwitcherEntry;
+  readonly entry: SwitcherChoice;
   readonly pressed: boolean;
   /** Why it cannot be unchecked; absent for one that can. */
   readonly kept?: LayoutKept;
@@ -394,13 +437,14 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
   const onTodos = setup.kind === 'mixed' && (config.view as string) === 'todos';
   const layout = onTodos
     ? setup.returnLayout
-    : startsInYear(config as unknown as Record<string, unknown>)
+    : (config.view as unknown) === 'year'
       ? 'year'
       : (VIEWS.find((view) => view === config.view) ?? 'list');
   return {
     ...(written === undefined ? {} : { written }),
     namesUnknown: namesUnknownLayout(config as unknown as Record<string, unknown>),
     layouts: DRAWN_VIEWS.filter((view) => view === layout || namedLayouts(written).includes(view)),
+    agenda: agendaViews(config),
     todos: setup.kind === 'mixed' && setup.reachable,
     todosOption: setup.kind === 'mixed',
     starting: setup.startsOnTodos ? 'todos' : layout,
@@ -432,6 +476,7 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
     ...(written === undefined ? {} : { written }),
     namesUnknown: namesUnknownLayout(config as unknown as Record<string, unknown>, true),
     layouts: DRAWN_VIEWS.filter((view) => view === opens || named.includes(view)),
+    agenda: agendaViews(config, true),
     todos: mixed && (written === undefined ? reachable : written.includes('todos')),
     todosOption: mixed,
     starting: opens,
@@ -452,21 +497,27 @@ export function fullSizeSwitcher(config: Readonly<Types.Config>, setup: TodoSetu
  * @returns The checkboxes
  */
 export function entryChips(state: SwitcherState): EntryChip[] {
-  const entries = state.todosOption ? SWITCHER_ENTRIES : DRAWN_VIEWS;
-  const on = (entry: Types.SwitcherEntry): boolean =>
-    entry === state.starting ||
-    (entry === 'todos' ? state.todos : state.layouts.includes(entry as Types.EffectiveView));
-  const others = entries.filter((entry) => entry !== state.starting && on(entry));
+  const opens = choiceOf(state.starting);
+  const on = new Set<SwitcherChoice>([opens, ...state.layouts.map(switcherLayout)]);
+  if (state.todos) on.add('todos');
+  const entries: ReadonlyArray<SwitcherChoice> = state.todosOption
+    ? [...SWITCHER_LAYOUTS, 'todos']
+    : SWITCHER_LAYOUTS;
   return entries.map((entry) => {
+    const pressed = on.has(entry);
     const kept: LayoutKept | undefined =
-      entry === state.starting
+      entry === opens
         ? 'starting'
-        : entry !== 'todos' && others.length === 1 && others[0] === entry
+        : entry !== 'todos' && pressed && on.size === 2
           ? 'second'
           : undefined;
-    return kept === undefined ? { entry, pressed: on(entry) } : { entry, pressed: on(entry), kept };
+    return kept === undefined ? { entry, pressed } : { entry, pressed, kept };
   });
 }
+
+/** The checkbox an entry of the switcher's list belongs to. */
+const choiceOf = (entry: Types.SwitcherEntry): SwitcherChoice =>
+  entry === 'todos' ? entry : switcherLayout(entry);
 
 /**
  * Whether a list holds nothing but entries the switcher offers, so leaving it out loses nothing
@@ -493,23 +544,29 @@ function entriesOnly(list: ReadonlyArray<unknown>): boolean {
  * @param entry - The checkbox pressed
  * @returns What to write, or `undefined` for a checkbox that is kept
  */
-export function pressEntry(
-  state: SwitcherState,
-  entry: Types.SwitcherEntry,
-): SwitcherWrite | undefined {
+export function pressEntry(state: SwitcherState, entry: SwitcherChoice): SwitcherWrite | undefined {
   const chips = entryChips(state);
   const chip = chips.find((each) => each.entry === entry);
   if (chip === undefined || chip.kept !== undefined) return undefined;
+  const views: ReadonlyArray<unknown> =
+    entry === 'todos' ? [entry] : viewsOfLayout(entry, state.agenda);
   if (state.written === undefined) {
+    const offered = SWITCHER_ENTRIES.filter((each) =>
+      each === 'todos' ? state.todos || state.starting === each : state.layouts.includes(each),
+    );
     return {
-      list: chips
-        .filter((each) => (each.entry === entry ? !each.pressed : each.pressed))
-        .map((each) => each.entry),
+      list: SWITCHER_ENTRIES.filter((each) =>
+        choiceOf(each) === entry ? !chip.pressed && views.includes(each) : offered.includes(each),
+      ),
     };
   }
   const list = chip.pressed
-    ? state.written.filter((member) => member !== entry)
-    : [...state.written, entry];
+    ? state.written.filter(
+        (member) =>
+          !SWITCHER_ENTRIES.includes(member as Types.SwitcherEntry) ||
+          choiceOf(member as Types.SwitcherEntry) !== entry,
+      )
+    : [...state.written, ...views];
   const first = list.find((member) => DRAWN_VIEWS.includes(member as Types.EffectiveView));
   // Every entry checked after the press, the starting one among them though the list leaves it
   // out (the layout the card opens in, or To-dos under `view: todos`), so it is the checkboxes
@@ -550,9 +607,9 @@ export function entriesKeptOnStart(
   if (from === 'todos' || to === 'todos' || state.todos || state.written === undefined) {
     return undefined;
   }
-  if (switcherOffers({ ...config, view: from }).length === 0) return undefined;
-  if (switcherOffers({ ...config, view: to }).length > 0) return undefined;
-  return { list: [...state.written, from] };
+  if (!leavesOne(config, from, to)) return undefined;
+  const left = [from, ...viewsOfLayout(switcherLayout(from), state.agenda)];
+  return { list: [...new Set([...state.written, ...left])] };
 }
 
 /**
@@ -577,7 +634,12 @@ export function fullSizeEntriesKept(
   if (state.todos) return undefined;
   const target = fullSizeToolbarConfig(config);
   if (state.written !== undefined) return entriesKeptOnStart(target, state, to);
-  const layouts = layoutsKeptOnStart(target, state.starting as Types.EffectiveView, to);
+  const layouts = layoutsKeptOnStart(
+    target,
+    state.starting as Types.EffectiveView,
+    to,
+    state.agenda,
+  );
   return layouts === undefined ? undefined : { list: layouts };
 }
 
@@ -593,6 +655,6 @@ export function entriesAlone(
   state: SwitcherState,
   toolbar: Pick<ReturnType<typeof resolveToolbar>, 'show' | 'viewSwitcher'>,
 ): boolean {
-  const offered = state.layouts.length + (state.todos ? 1 : 0);
+  const offered = layoutCount(state.layouts) + (state.todos ? 1 : 0);
   return toolbar.show && toolbar.viewSwitcher && offered < 2;
 }

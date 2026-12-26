@@ -553,18 +553,8 @@ export const gridStyles: CSSResult = css`
     text-align: right;
   }
 
-  .grid-lane-heads .lane-unmarked > .lane-name,
-  .grid-lane-heads .lane-note {
+  .grid-lane-heads .lane-unmarked > .lane-name {
     grid-column: 1 / -1;
-  }
-
-  .grid-lane-heads .lane-note {
-    font-size: 0.917em;
-    font-weight: 400;
-    line-height: 1.2;
-    color: var(--secondary-text-color);
-    overflow-wrap: anywhere;
-    hyphens: auto;
   }
 
   @container (max-width: 4em) {
@@ -575,6 +565,72 @@ export const gridStyles: CSSResult = css`
       margin: 0;
       clip-path: inset(50%);
     }
+  }
+
+  /* ----- A card too low for the dates and the band -----
+
+     Where a height of its own leaves less than two hours under them (GridRoom.low), each date
+     takes one line, its weekday and number, and a count of the day's all-day items stands beside it
+     in place of the band. The month is left to a screen reader. */
+
+  /* Where the column is too narrow for all of it, the weekday goes, never a digit: it wraps onto a
+     line of its own, which wrap-reverse puts under the number's, out of the one line shown. */
+  .grid-low .column-date-content {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    align-content: flex-end;
+    gap: 24px 4px;
+    height: 24px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .grid-low .column-date-content::before {
+    content: none;
+  }
+
+  /* Holds the number's line as tall as the row, with the weekday beside it or gone. */
+  .grid-low .column-date-content::after {
+    content: '';
+    height: 24px;
+    margin-inline-start: -4px;
+  }
+
+  .grid-low .column-date-content .weekday,
+  .grid-low .column-date-content .day {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .grid-low .column-date-content .day:not(.today-tile) {
+    min-height: 0;
+  }
+
+  .grid-low .column-date-content .month {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .grid-low .grid-day-header {
+    display: flex;
+    align-items: center;
+  }
+
+  .grid-low .column-day-header {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-bottom: 0;
+  }
+
+  .grid-low .grid-day-header > .grid-more {
+    flex: none;
+    height: 24px;
+    font-size: min(14px, 1em);
+    z-index: 3;
   }
 
   .grid-head > .column-week-number {
@@ -697,6 +753,41 @@ export const gridStyles: CSSResult = css`
 
   .grid-more:focus {
     outline: none;
+  }
+
+  /* A busy column's last row. In a band of three rows or fewer, as a short month's day ends
+     (.month-last): its next item, and "+N" at the row's inline end, which takes its room first,
+     whatever its digits. In a taller one "+N more" alone. */
+  .grid-last {
+    display: flex;
+    min-width: 0;
+    pointer-events: none;
+  }
+
+  .grid-last > * {
+    pointer-events: auto;
+  }
+
+  .grid-last > :not([data-ends]) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .grid-more[data-ends] {
+    position: relative;
+    flex: none;
+    min-width: 24px;
+    padding-inline: 3px 5px;
+    overflow: visible;
+    font-weight: 500;
+    text-align: end;
+  }
+
+  /* Its press reaches a little under its row, never over the item above. */
+  .grid-more[data-ends]::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -4px;
   }
 
   .grid-more:focus-visible {
@@ -953,6 +1044,66 @@ export const gridStyles: CSSResult = css`
     position: absolute;
     inset: 0;
     container-type: size;
+  }
+
+  /* ----- A lane whose calendar failed -----
+
+     Its part of each day is shaded under the blocks, and says once why, over them, in view under the
+     rows pinned at the top however far the hours are scrolled. Neither takes a press but its Retry. */
+  .grid-lane-untold,
+  .grid-lane-says {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: calc(100% * var(--lane) / var(--lanes));
+    width: calc(100% / var(--lanes));
+    pointer-events: none;
+  }
+
+  .grid-lane-untold {
+    background-color: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .grid-lane-untold {
+      background-color: rgba(128, 128, 128, 0.12);
+    }
+  }
+
+  .grid-lane-says {
+    z-index: 4;
+    container-type: inline-size;
+  }
+
+  /* On a ground of its own, as the hours' rules and the now line would run through the words, and
+     below where the hours fade out under the pinned rows. */
+  .grid-lane-says > div {
+    position: sticky;
+    top: calc(var(--calendar-card-pinned-head-height, 0px) + 24px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    margin: 8px auto 0;
+    padding: 2px 6px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: var(--ha-card-background, var(--card-background-color, #fff));
+  }
+
+  .grid-lane-says .lane-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .grid-lane-says .fetch-error-retry {
+    pointer-events: auto;
   }
 
   /* ----- Weekend shading -----

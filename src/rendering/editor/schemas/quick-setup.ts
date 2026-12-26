@@ -24,14 +24,34 @@ export const QUICK_SETUP_CALENDARS_SCHEMA: ReadonlyArray<HaFormSchema> = [
   },
 ];
 
-/** Step three: the weather entity, or none. */
+/** What a shared screen draws and lets its viewers do, in a story that shows days. */
+export const QUICK_SETUP_SHARED_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'say_now_next', selector: { boolean: {} } },
+  { name: 'lock_lanes', selector: { boolean: {} } },
+];
+
+/** When a shared screen goes back to its start. */
+export const QUICK_SETUP_RETURN_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  {
+    name: 'return_after',
+    selector: { number: { min: 1, step: 1, mode: 'box', unit_of_measurement: 'min' } },
+  },
+];
+
+/** The weather entity, or none. */
 export const QUICK_SETUP_WEATHER_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'weather_entity', selector: { entity: { filter: { domain: 'weather' } } } },
 ];
 
-/** Step four: the toolbar, and what a tap on an event or a day does. */
-export const QUICK_SETUP_TAPS_SCHEMA: ReadonlyArray<HaFormSchema> = [
+/**
+ * The Layouts step's switch, over the layouts the switcher offers. What a narrow card opens in is the Narrow
+ * Start page's own fields (`card.ts` › `narrowSchema`), under their own strings.
+ */
+export const QUICK_SETUP_TOOLBAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'show_toolbar', selector: { boolean: {} } },
+];
+
+/** What a press on an event does. A press on a day is asked beside it, as a list. */
+export const QUICK_SETUP_TAPS_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'event_details', selector: { boolean: {} } },
-  { name: 'day_adds', selector: { boolean: {} } },
 ];

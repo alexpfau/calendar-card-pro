@@ -101,11 +101,12 @@ describe('the bar', () => {
     expect(routeOf(editor)).toEqual({ kind: 'layout', layout: 'month' });
     await goPage(editor, 'size_spacing');
     expect(bar(editor)[0]).toBe('All of Month *');
-    for (const layout of ['list', 'grid', 'shared'] as const) {
-      await editLayout(editor, layout);
-      await goPage(editor, 'size_spacing');
-      expect([layout, $(editor, '.mode-bar')]).toEqual([layout, null]);
-    }
+    await editLayout(editor, 'grid');
+    await goPage(editor, 'size_spacing');
+    expect(bar(editor)).toEqual(['All of Grid *', 'Day', 'Several Days']);
+    await editLayout(editor, 'shared');
+    await goPage(editor, 'size_spacing');
+    expect($(editor, '.mode-bar')).toBeNull();
   });
 
   it('keeps the press’s focus, and writes nothing', async () => {
@@ -235,12 +236,12 @@ describe('one mode’s page', () => {
       GAP,
       'weeks',
     );
-    expect(text($(editor, '.mode-only'))).toBe("Only What's Set Here");
+    expect(text($(editor, '.mode-only'))).toBe("Show Only What's Set Here");
     await press(editor, focus('mode-only'));
     expect($$(editor, '[data-setting]')).toEqual([]);
     expect(text($(editor, '.mode-none'))).toBe('Nothing on this page is set for Weeks alone.');
     await press(editor, focus('mode:day_list'));
-    expect(text($(editor, '.mode-only'))).toBe("Only What's Set Here (1)");
+    expect(text($(editor, '.mode-only'))).toBe("Show Only What's Set Here (1)");
     expect($$(editor, '[data-setting]').map((each) => each.dataset.setting)).toEqual([GAP]);
     // It goes with the page.
     await press(editor, focus('mode:all'));
@@ -341,8 +342,17 @@ it('draws only the parts the mode sets while only those are asked for', async ()
 });
 
 describe('a part picked while one mode is edited', () => {
-  const pick = async (editor: EditorElement, selector: string, small: boolean) => {
-    const drawn = document.createElement('div').attachShadow({ mode: 'open' });
+  const START: Record<string, string> = { weeks: 'week', day_list: 'day_list' };
+  const pick = async (
+    editor: EditorElement,
+    selector: string,
+    small: boolean,
+    shown = (routeOf(editor) as { mode?: string }).mode!,
+  ) => {
+    // What the preview's card draws, in the words it goes by: the mode its button may have picked.
+    const config = { month: START[shown] ? { start: START[shown] } : {} };
+    const host = Object.assign(document.createElement('div'), { effectiveView: 'month', config });
+    const drawn = host.attachShadow({ mode: 'open' });
     // As the card draws it: a small month, and its list after it.
     drawn.innerHTML = `<div class="month-container${small ? ' month-narrow' : ''}"></div><p></p>`;
     const element = drawn.querySelector('p')!;
@@ -352,6 +362,13 @@ describe('a part picked while one mode is edited', () => {
     await editor.updateComplete;
     return (routeOf(editor) as { mode?: string }).mode ?? 'all';
   };
+
+  it('opens in the mode the preview draws, not the one edited, where it has the value', async () => {
+    const editor = await on(card({ full_month: { event_font_size: '20px' } }), GAP, 'weeks');
+    expect(await pick(editor, '.event', false, 'full_month')).toBe('all');
+    await press(editor, focus('mode:weeks'));
+    expect(await pick(editor, '.event-title', false, 'full_month')).toBe('full_month');
+  });
 
   it.each<[string, string, boolean, string, string]>([
     // A small month is the Day List's, whichever mode gave way to it.
@@ -580,4 +597,38 @@ it('names every mode as the card’s menu does', () => {
     'Weeks',
     'Day List',
   ]);
+});
+
+describe('what fits at which widths', () => {
+  const said = async (config: Record<string, unknown>, layout: 'month' | 'column', id: string) => {
+    const editor = await mountEditor(config);
+    await editLayout(editor, layout);
+    await openPageOf(editor, id as FieldId);
+    const tables = $$(editor, 'table').map(text);
+    expect(tables.length).toBeGreaterThan(0);
+    return tables;
+  };
+
+  it('is said on the page of all of a layout by the lines the mode it opens in has of its own', async () => {
+    const months = (month: Record<string, unknown>) =>
+      said(card(month), 'month', 'layout:month.min_day_width');
+    const width = { min_day_width: '120px' };
+    expect(await months({ full_month: width })).toEqual(await months(width));
+    expect(await months({ mode: 'weeks', weeks: width })).toEqual(
+      await months({ mode: 'weeks', ...width }),
+    );
+    expect(await months({ mode: 'weeks', full_month: width })).toEqual(
+      await months({ mode: 'weeks' }),
+    );
+    expect(await months(width)).not.toEqual(await months({}));
+
+    const agendas = (agenda: Record<string, unknown>) =>
+      said(card({}, { view: 'agenda', agenda }), 'column', 'layout:column.min_day_width');
+    const cards = { mode: 'day_cards', days_to_show: 5 };
+    const gap = { day_spacing: '60px' };
+    expect(await agendas({ ...cards, day_cards: gap })).toEqual(
+      await agendas({ ...cards, ...gap }),
+    );
+    expect(await agendas({ ...cards, ...gap })).not.toEqual(await agendas(cards));
+  });
 });

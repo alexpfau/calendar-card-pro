@@ -170,8 +170,15 @@ export function monthLinesAt(scaleLines?: MonthScaleLines): (scale: number) => n
 }
 
 /** What a narrow month draws besides its weeks. */
-/** The Day List beside a small month's weeks, from the wide line on. */
+/** The Day List that stands beside a small month's weeks, or runs on under them. */
 export interface MonthBeside {
+  /** Set where it runs on under them. */
+  readonly under?: {
+    /** Whether one week stands over it, the one being read. */
+    readonly folded: boolean;
+    /** Shows the whole month, or one week again; undefined where there is room for the one alone. */
+    readonly toggle?: () => void;
+  };
   /** The weeks and the days it runs on through; else it lists the selected day alone. */
   readonly run?: RunView;
   /** The first day of the weeks the month opens on, whose number the card may leave out. */
@@ -225,7 +232,7 @@ export interface MonthNarrow {
    * Panel, and a line under them says so.
    */
   readonly short?: boolean;
-  /** The list beside the weeks, or undefined while it is under them. */
+  /** The list beside the weeks or running on under them, or undefined while one day is listed there. */
   readonly beside?: MonthBeside;
   /** Whether a tap on a day of those weeks lists it in the Day Panel, which a line then says. */
   readonly tapLists?: boolean;
@@ -2001,6 +2008,9 @@ export function monthTintProperties(config: Types.Config): Record<string, string
  */
 export const MONTH_ROWS_PROPERTY = '--calendar-card-month-rows';
 
+/** How many of a small month's weeks are in view over a list that runs on, for the stylesheet. */
+const MONTH_SHOWN_PROPERTY = '--calendar-card-month-shown';
+
 /** What a month page draws, beyond its days, from its first day and the configuration. */
 interface MonthPage {
   /** The week rows (`ViewConfig.monthWeekRows`). */
@@ -2408,13 +2418,20 @@ function renderNarrowMonth(
   const today = Dates.startOfDay(new Date());
   const beside = narrow.beside;
   const run = beside?.run;
+  const under = beside?.under;
   const weeks = run
     ? run.weeks.map((week) => week.map((day) => day.date))
     : MonthDay.monthRows(rowsStart, page.rows);
   // A run draws days its page doesn't hold, and asks for the to-dos of them all.
-  const runTodos = run && beside.todosOn(run.start, run.count);
-  const todosOf = (date: Date): unknown =>
-    run && runTodos?.[FormatUtils.getCalendarDayDiff(run.start, date)];
+  const runTodos = run?.spans.map(({ start, count }) => beside!.todosOn(start, count));
+  const todosOf = (date: Date): unknown => {
+    const at = run?.spans.findIndex(({ start, count }) => {
+      const day = FormatUtils.getCalendarDayDiff(start, date);
+      return day >= 0 && day < count;
+    });
+    if (at === undefined || at < 0) return undefined;
+    return runTodos![at]?.[FormatUtils.getCalendarDayDiff(run!.spans[at].start, date)];
+  };
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
@@ -2539,13 +2556,24 @@ function renderNarrowMonth(
       lang=${language}
       aria-label=${run ? Paging.monthHeading(run.named, language) : page.name}
       aria-description=${hint ?? nothing}
-      style=${styleMap({ ...monthTintProperties(config), ...page.style })}
+      style=${styleMap({
+        ...monthTintProperties(config),
+        ...page.style,
+        ...(under && run ? { [MONTH_SHOWN_PROPERTY]: String(run.shown) } : {}),
+      })}
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${
         beside !== undefined
           ? run
-            ? html`<div class="month-weeks month-track" role="rowgroup">
+            ? html`<div
+                class=${classMap({
+                  'month-weeks': true,
+                  'month-track': true,
+                  'month-browses': run.scrolls,
+                })}
+                role="rowgroup"
+              >
                 <div class="month-track-weeks" style=${`--calendar-card-month-from:${run.from}`}>
                   ${repeat(
                     rows,
@@ -2568,8 +2596,49 @@ function renderNarrowMonth(
     </div>
   `;
   if (beside) {
-    return html`<div class="month-beside">
+    const translations = Localize.getTranslations(language);
+    const wayBack = run?.back
+      ? html`<button
+          class="month-return"
+          type="button"
+          @pointerdown=${stopCardGesture}
+          @click=${(ev: Event) => {
+            stopCardGesture(ev);
+            beside.back();
+          }}
+        >
+          <span aria-hidden="true">${run.back}</span>
+          <span class="label-name">${translations.backToMonth}</span>
+          ${monthDayBackTitle(narrow.selected, language)}
+        </button>`
+      : nothing;
+    // Both names stand in the one button, so it is as wide either way and the day's name beside it
+    // never changes its form for a press.
+    const names = [translations.showMonth, translations.showWeek];
+    const fold = under?.toggle
+      ? html`<button
+          class="mode-control month-fold"
+          type="button"
+          aria-expanded=${under.folded ? 'false' : 'true'}
+          aria-label=${names[under.folded ? 0 : 1]}
+          @pointerdown=${stopCardGesture}
+          @click=${(ev: Event) => {
+            stopCardGesture(ev);
+            under.toggle!();
+          }}
+        >
+          ${names.map(
+            (name, at) => html`<span ?data-shown=${(at === 0) === under.folded}>${name}</span>`,
+          )}
+        </button>`
+      : nothing;
+    return html`<div class=${under ? 'month-beside month-under' : 'month-beside'}>
       ${grid}
+      ${
+        under
+          ? html`<div class=${run?.back ? 'month-foot away' : 'month-foot'}>${wayBack}${fold}</div>`
+          : wayBack
+      }
       <div class="month-side">
         ${
           run
@@ -2631,11 +2700,13 @@ function renderMonthDays(
   const today = Dates.startOfDay(new Date()).getTime();
   const { dayAdd, weatherForecasts } = narrow;
   const translations = Localize.getTranslations(language);
+  // Under the weeks the way back stands over the name of the day being read.
+  const covered = beside.under && run.back ? narrow.selected.getTime() : undefined;
   const renderDay = ({ date, events, emptyDays, waits, loaded }: RunDay): TemplateResult => {
     const todos = todosOf(date);
     const empty = events.length === 0 && !todoLeaves(todos)?.count(todos);
     return html`<div
-      class="month-days-day"
+      class=${date.getTime() === covered ? 'month-days-day month-days-covered' : 'month-days-day'}
       data-day=${FormatUtils.getLocalDateKey(date)}
       ?data-waits=${waits}
     >
@@ -2701,6 +2772,7 @@ function renderMonthDays(
                     dayAdd !== undefined,
                     dayAdd?.label,
                     dayAdd?.apart,
+                    days.some(({ date }) => date.getTime() === covered),
                   ]
                 : [{}],
               () => days.map(renderDay),
@@ -3029,6 +3101,9 @@ function renderListStaging(
  * show only where it has wrapped. The last form's box is empty, so no form is ever drawn wider
  * than its box: where not even the last fits, the line is empty.
  *
+ * A form that is a button `alone` is as wide as its words: a third box takes the spare room after it,
+ * in the form's place, so a press there is not the date's.
+ *
  * @param titles - The title's forms, longest first, at least one
  * @param mark - The card language's direction mark, if the page reads the other way
  * @returns The box's contents
@@ -3036,15 +3111,17 @@ function renderListStaging(
 function renderDayTitleFit(
   titles: ReadonlyArray<string>,
   mark: TextDirection.LanguageMark,
+  alone = false,
 ): TemplateResult {
   const [title, ...shorter] = titles;
-  return html`<span class="month-day-list-rest"
+  const line = html`<span class="month-day-list-rest"
       >${
         shorter.length > 0
-          ? html`<span class="month-day-list-fit">${renderDayTitleFit(shorter, mark)}</span>`
+          ? html`<span class="month-day-list-fit">${renderDayTitleFit(shorter, mark, alone)}</span>`
           : nothing
       }</span
     ><span class="month-day-list-form">${TextDirection.inLanguageDirection(title, mark)}</span>`;
+  return alone ? html`${line}<span class="month-day-list-room"></span>` : line;
 }
 
 /**
@@ -3052,7 +3129,8 @@ function renderDayTitleFit(
  * where that fits and in a shorter form where it does not, then its rows, or the card's "no
  * events" where it has none. Its own space is the day's: a press on its name, or on the list of a
  * day with nothing to list, runs `day_tap_action`, and where that runs something its name is a
- * button that runs it on the day, as List's dates are. Among its rows, there, a press is a row's
+ * button that runs it on the day, as List's dates are. Where that adds an event, the date alone
+ * opens the day, and the line beside it adds. Among its rows, there, a press is a row's
  * or nothing, between them and under them alike.
  *
  * The rows sit in a box that takes the room the card leaves the list (`.month-day-list-rows`), on
@@ -3115,7 +3193,7 @@ export function renderMonthDayList(
   const name = html`<span class="month-day-list-date" id=${labelId ?? nothing} lang=${language}
     ><span class="month-day-list-name">${TextDirection.inLanguageDirection(titles[0], mark)}</span
     ><span class="month-day-list-fit" aria-hidden="true"
-      >${renderDayTitleFit(titles, mark)}</span
+      >${renderDayTitleFit(titles, mark, dayAdd?.apart)}</span
     ></span
   >`;
   // Every row the day lists, its to-dos after its events: one fit runs over them all, so the day
@@ -3173,18 +3251,32 @@ export function renderMonthDayList(
             </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);
-  const named = dayAdd
+  const label = dayAdd ? (Activation.dayButtonName(dayAdd, timestamp) ?? nothing) : nothing;
+  // Where the rest of the day adds an event, the date alone is the button, as in every view.
+  const date = dayAdd?.apart
     ? html`<div
-        class="month-day-list-header day-add-button"
+        class="day-opens-apart"
         role="button"
         tabindex="0"
-        aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}
-        aria-describedby=${dayAdd.label ? (labelId ?? nothing) : nothing}
+        aria-label=${label}
         .calendarCardDayAdd=${timestamp}
       >
         ${alternate}
       </div>`
-    : html`<div class="month-day-list-header">${alternate}</div>`;
+    : alternate;
+  const whole = dayAdd?.apart ? undefined : dayAdd;
+  const named = whole
+    ? html`<div
+        class="month-day-list-header day-add-button"
+        role="button"
+        tabindex="0"
+        aria-label=${label}
+        aria-describedby=${whole.label ? (labelId ?? nothing) : nothing}
+        .calendarCardDayAdd=${timestamp}
+      >
+        ${alternate}
+      </div>`
+    : html`<div class="month-day-list-header">${date}</div>`;
   const header = headed
     ? html`<div
         class="month-day-list-heading"

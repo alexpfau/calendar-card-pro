@@ -23,6 +23,7 @@
  * DOM-free, so the tests read it as the element does.
  */
 
+import { fullSizeLines } from './audit';
 import * as Buttons from './buttons';
 import * as Chips from './chips';
 import * as Colors from './colors';
@@ -33,9 +34,11 @@ import {
   buildFieldIndex,
   buttonFieldIndex,
   entityFieldIndex,
+  parseFieldId,
   schemaCtx,
   todoListFieldIndex,
 } from './field-index';
+import { fullSizeModeWords } from './full-size';
 import {
   CALENDAR_FILTER_GATE,
   CALENDAR_GATE,
@@ -43,8 +46,9 @@ import {
   HAS_CALENDAR,
   needsText,
 } from './gates';
-import { yamlLine } from './layout-lines';
+import * as LayoutLines from './layout-lines';
 import * as EditorLocalize from './localize';
+import { modeNameKey, readersOf, readsField } from './modes';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
@@ -55,6 +59,7 @@ import {
   type PageDef,
   type PageId,
   TODO_PAGES,
+  YEAR_PAGES,
   isBorrowed,
   isUnscopedPage,
   keepsNoLayoutCopy,
@@ -72,12 +77,14 @@ import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { CARD_TAP_ACTION } from './value';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
-import { type EditorWorkspace, storedPath } from './workspace';
+import { type EditorWorkspace, type Scope, isAgendaView, scopeOf, storedPath } from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import type { Place } from '../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
+import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import { configuredCalendarName, homeAssistantName } from '../../utils/calendar-names';
 import * as Helpers from '../../utils/helpers';
 
@@ -103,7 +110,8 @@ export type SearchTarget =
   | { readonly kind: 'button-field'; readonly id: FieldId; readonly key: number }
   /** A field of one to-do list, by the list's key. */
   | { readonly kind: 'todo-list-field'; readonly id: FieldId; readonly key: number }
-  | { readonly kind: 'page'; readonly page: PageId }
+  /** A page, and what on it takes focus where that is not its title. */
+  | { readonly kind: 'page'; readonly page: PageId; readonly focus?: string }
   | { readonly kind: 'ha-tab'; readonly tab: HaTab }
   /** Split This Calendar, at the top of an entry's Which Events. */
   | { readonly kind: 'split'; readonly key: number }
@@ -227,6 +235,10 @@ export interface SearchCtx extends SchemaCtx {
   readonly plan: Plan.PlanCtx;
   /** The scope's form data. */
   readonly data: Readonly<Record<string, unknown>>;
+  /** A workspace's form data as the page of all of its layout's modes reads it, where that differs. */
+  readonly dataForAll?: (workspace: EditorWorkspace) => Readonly<Record<string, unknown>>;
+  /** The configuration as stored, as that page sees it: where its lines stand. */
+  readonly rawForAll?: (workspace: EditorWorkspace) => Readonly<Record<string, unknown>>;
   readonly entries: ReadonlyArray<SearchOwner>;
   /**
    * The workspace calendars' pages are built in (`element.ts` › `_entryWorkspace`), where their
@@ -484,13 +496,24 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
           : Chips.cardSwitcher(config, setup);
       return Chips.entryChips(state)
         .filter((chip) => chip.pressed)
-        .map((chip) => ctx.t(`view.option.${chip.entry}.label`))
+        .map(({ entry }) => ctx.t(`view.option.${entry}.label`))
         .join(SUMMARY_SEPARATOR);
     }
   }
   // The index holds this field as one layout has it, without another's modes.
   if (field.id === 'card:narrow.mode' && typeof value === 'string') {
     return ctx.t(`narrow.mode.option.${value}.label`);
+  }
+  // What full size opens in and offers, in the words of the layout it opens.
+  if (field.id === 'actions:overlay.mode' || field.id === 'actions:overlay.modes') {
+    const { layout, mode, modes, every } = LayoutLines.fullStart(
+      ctx.plan.config as unknown as Readonly<Record<string, unknown>>,
+    );
+    const name = (word: string) => ctx.t(LayoutLines.modeNameKey(layout, word));
+    if (field.id === 'actions:overlay.mode') return name(mode);
+    return modes.length === every.length && every.length > 1
+      ? ctx.t('summary.all_modes')
+      : modes.map(name).join(SUMMARY_SEPARATOR);
   }
   // A word list reads as its terms, as its control shows them, while its pattern reads as terms.
   if (WORD_LIST_FIELDS.has(field.id) && typeof value === 'string' && value !== '') {
@@ -569,6 +592,31 @@ function layoutNamer(ctx: SearchCtx): Shown.LayoutName {
 }
 
 /**
+ * The layouts a setting is offered in, by name: Agenda for the views that draw its modes, or those of
+ * its modes, or of Grid's, that read the setting where not every one does.
+ *
+ * @param field - The field
+ * @param views - The views it is built for
+ * @param ctx - The index's context
+ * @returns The names
+ */
+function layoutsOf(
+  field: IndexedField,
+  views: ReadonlyArray<EditorWorkspace>,
+  ctx: SearchCtx,
+): string[] {
+  const name = layoutNamer(ctx);
+  // A calendar's settings are no mode's.
+  if (parseFieldId(field.id).scope === 'calendar') return views.map(name);
+  const names = views.flatMap((view) => {
+    const layout = isAgendaView(view) ? 'agenda' : view === 'grid' ? 'time_grid' : undefined;
+    const readers = layout && readersOf(field, layout)?.map((place) => ctx.t(modeNameKey(place)));
+    return readers ?? [isAgendaView(view) ? ctx.t('view.option.agenda.label') : name(view)];
+  });
+  return [...new Set(names)];
+}
+
+/**
  * A field's label in the editor's language, from whichever index holds it.
  *
  * @param ctx - The index's context
@@ -615,7 +663,11 @@ function stateWords(
   ctx: SearchCtx,
   state = Plan.stateOf(field, plan),
 ): string | undefined {
-  return Shown.stateText(state, ctx.t);
+  return Shown.stateText(state, ctx.t, {
+    mode: (place) => ctx.t(modeNameKey(place)),
+    layout: (place) =>
+      ctx.t(`view.option.${scopeOf(LayoutLines.pageViewOf(place) ?? 'list')}.label`),
+  });
 }
 
 /** The Whole Card pages' form data, made once per index. */
@@ -690,7 +742,15 @@ function standing(
   present: ReadonlyMap<FieldId, IndexedField> = ctx.present,
   gateData: GateData = { card: ctx.data },
 ):
-  | { field: IndexedField; status: ResultStatus; data: unknown; tag?: string; needs?: string }
+  | {
+      field: IndexedField;
+      status: ResultStatus;
+      data: unknown;
+      /** The configuration its line is named by, where not the scope's own. */
+      raw?: Readonly<Record<string, unknown>>;
+      tag?: string;
+      needs?: string;
+    }
   | undefined {
   const state = Plan.fieldState(place.id, place.appearance, plan);
   const own = present.get(place.id);
@@ -700,10 +760,16 @@ function standing(
     // choices are this card's: a day's has one more where the card's tap is set.
     const home = keepsNoLayoutCopy(place.id);
     const any = home && !('ui_action' in own.node.selector);
+    const { place: seen } = plan;
+    // One the mode searched has no line for opens on the page of all of them, as that reads it.
+    const isElsewhere = !home && seen !== undefined && !readsField(own, seen);
     return {
       field: (any ? universeIndex(ctx.language, 'shared').fields.get(place.id) : undefined) ?? own,
       status: { kind: state.kind === 'add' ? 'add' : 'live' },
-      data: home ? sharedData(ctx) : ctx.data,
+      data: home
+        ? sharedData(ctx)
+        : ((isElsewhere ? ctx.dataForAll?.(plan.workspace) : undefined) ?? ctx.data),
+      ...(isElsewhere && { raw: ctx.rawForAll?.(plan.workspace) }),
     };
   }
   const t = ctx.t;
@@ -730,13 +796,15 @@ function standing(
       if (!field) return undefined;
       const layouts = EditorLocalize.formatList(
         ctx.language,
-        state.views.map(layoutNamer(ctx)),
+        layoutsOf(field, state.views, ctx),
         'conjunction',
       );
       return {
         field,
         status: { kind: 'other-layout', views: state.views },
-        data: Routing.workspaceFormData(ctx.config, state.views[0], ctx.plan.pending),
+        data:
+          ctx.dataForAll?.(state.views[0]) ??
+          Routing.workspaceFormData(ctx.config, state.views[0], ctx.plan.pending),
         tag: interpolate(t('search.only_in'), { layouts }),
       };
     }
@@ -879,11 +947,13 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
   const nested = storedPath(field.dataPath, scope as EditorWorkspace) ?? field.dataPath;
   // Version 7's path finds it too, as the YAML shown in a forum post may still write it.
   const working = [...(block ? [block] : nested), written];
-  const yamlPath = yamlLine(ctx.plan.raw, working).join('.');
+  const yamlPath = LayoutLines.yamlLine(found.raw ?? ctx.plan.raw, working).join('.');
   const texts: Texts = [
     ...fieldTexts(field, ctx, 'card'),
     [yamlPath, 'key'],
     [working.join('.'), 'key'],
+    // A mode named that takes the setting from its layout finds it too, at the line it takes.
+    ...(found.raw ? [[LayoutLines.yamlLine(ctx.plan.raw, working).join('.'), 'key'] as const] : []),
   ];
   const spec = absorbingSpec(place.id, ctx);
   const color =
@@ -954,6 +1024,42 @@ function ownRows(place: Placed, ctx: SearchCtx): SearchEntry[] {
       [heading?.key && ctx.t(heading.key), 'heading'],
     ]),
   }));
+}
+
+/**
+ * What full size opens in and offers in the layouts it doesn't open in, each a row leading to its line
+ * under Also Set for Full Size: the page's own two settings are for the layout it opens in alone.
+ *
+ * @param ctx - The index's context
+ * @returns The rows, one per line `overlay` holds
+ */
+function fullSizeModeRows(ctx: SearchCtx): SearchEntry[] {
+  const page = PAGES.find((each) => each.id === 'full_size')!;
+  const lines = fullSizeLines(ctx.plan.raw.overlay, ctx.plan.config as Types.Config);
+  return lines.flatMap((line): SearchEntry[] => {
+    const words = fullSizeModeWords(line, ctx.t);
+    if (words === undefined) return [];
+    const crumbs = [ctx.t(page.titleKey), ctx.t('heading.full_size_more')];
+    return [
+      {
+        target: { kind: 'page', page: page.id, focus: `full-size:remove:${line.text}` },
+        label: words.label,
+        yamlPath: line.text,
+        crumbs,
+        value: words.value,
+        words: ctx.t('state.set_full_size'),
+        status: { kind: 'info' },
+        tier: 0,
+        essential: false,
+        stored: true,
+        text: folded([
+          [words.label, 'label'],
+          [line.text, 'key'],
+          ...crumbs.map((crumb): Texts[number] => [crumb, 'heading']),
+        ]),
+      },
+    ];
+  });
 }
 
 /**
@@ -1243,14 +1349,12 @@ function startingLayoutRow(ctx: SearchCtx): SearchEntry {
   // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
   // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
   const todos = todosMixed(ctx.config);
-  const views: ReadonlyArray<Types.SwitcherEntry> = todos
-    ? [...ViewConfig.VIEWS, 'todos']
-    : ViewConfig.VIEWS;
+  const views: ReadonlyArray<Types.SwitcherEntry> = todos ? [...DRAWN_VIEWS, 'todos'] : DRAWN_VIEWS;
   // Else the layout the overview checks, `view: todos` read as the card reads it.
   const shown =
     todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
       ? 'todos'
-      : Routing.startingView(ctx.config);
+      : Routing.switcherStart(ctx.config);
   const waits = todoOnly(ctx.config);
   const data: GateData = { card: ctx.data };
   return {
@@ -1333,8 +1437,13 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (TODO_PAGES.has(page.id) && !lists) continue;
     // A card with lists alone has no layout, so no layout's topic, whose values it never reads
     // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
-    if (listsAlone && (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id))) continue;
+    if (
+      listsAlone &&
+      (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id) || YEAR_PAGES.has(page.id))
+    )
+      continue;
     rows.push(pageRow(page, ctx));
+    if (page.id === 'full_size') rows.push(...fullSizeModeRows(ctx));
     for (const heading of page.headings) {
       // A copy or a reference is found once, where its home is. But on a card of lists alone,
       // Card Height is found where that card draws it, on Card & Header in Layout Defaults'
@@ -1721,15 +1830,26 @@ function listFieldRows(
  * there. The blocks of version 7 name theirs too. Anything else names no layout.
  *
  * @param query - The query as typed
- * @returns The layout, or `undefined`
+ * @returns The layout, with the mode where it names one of Agenda's or Grid's, or `undefined`
  */
-export function qualifiedLayout(query: string): Types.EffectiveView | undefined {
-  const path = query.trim();
-  if (/^agenda\.list\.[a-z_]/.test(path)) return 'list';
-  if (/^agenda\.day_cards\.[a-z_]/.test(path)) return 'column';
-  const block = /^([a-z_]+)\.[a-z_]/.exec(path)?.[1];
-  if (block === undefined) return undefined;
-  return ViewConfig.VIEWS.find((view) => ViewConfig.viewBlockFor(view)?.blockKey === block);
+export function qualifiedLayout(
+  query: string,
+): { readonly scope: Scope; readonly mode?: Mode } | undefined {
+  const [first, second, third] = query.trim().split('.');
+  if (second === undefined || !/^[a-z_]/.test(second)) return undefined;
+  const inAgenda = (mode: Mode) => ({ scope: 'agenda', mode }) as const;
+  if (first === 'agenda') {
+    const mode = modesOf('agenda').find((each) => each === second);
+    // A mode's name alone, `agenda.list`, may still be the start of an option's.
+    return mode && third ? inAgenda(mode) : { scope: 'agenda' };
+  }
+  const view = ViewConfig.VIEWS.find((each) => ViewConfig.viewBlockFor(each)?.blockKey === first);
+  if (view === undefined) return undefined;
+  const { layout, mode } = OLD_BLOCKS[view].place;
+  if (layout === 'agenda') return inAgenda(mode);
+  const one =
+    layout === 'time_grid' && third ? modesOf(layout).find((each) => each === second) : undefined;
+  return { scope: scopeOf(view), ...(one && { mode: one }) };
 }
 
 /** How a match ranks within its tier, highest first (the prototype's `search`). */
@@ -1894,6 +2014,10 @@ function match(
   const hay = haysOf(entry);
   const holds = (text: string): boolean => terms.every((term) => holdsTerm(text, term));
   if (!holds(hay.all)) return undefined;
+  // A path written out in full names the setting it is, before any whose own path begins with it.
+  if (entry.yamlPath?.includes('.') && fold(entry.yamlPath) === wanted) {
+    return { source: 'key', score: SCORE.exact };
+  }
 
   let best = 0;
   for (const [label, source] of entry.text) {

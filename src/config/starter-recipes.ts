@@ -5,6 +5,8 @@ export function simpleAgenda() {
     show_location: false,
     show_month: false,
     tap_action: { action: 'overlay' },
+    // The width it has, where a List of an older card keeps one column.
+    agenda: { list: { columns: 'auto' } },
   };
 }
 

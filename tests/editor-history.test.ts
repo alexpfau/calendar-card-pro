@@ -488,21 +488,21 @@ describe('Undo by key', () => {
     const wrapper = $(editor, '[data-field="content:days_to_show"]')!;
     const first = await key(editor, wrapper, { key: 'z', ctrlKey: true });
     expect(first).toEqual({ prevented: true, escaped: false });
-    expect(JSON.parse(sent[sent.length - 1]!).agenda.list).toEqual({ days_to_show: 5 });
+    expect(JSON.parse(sent[sent.length - 1]!).agenda).toEqual({ days_to_show: 5 });
 
     // Focus is on the field's wrapper, never inside its form, so the next Ctrl/Cmd+Z undoes too.
     const focused = editor.shadowRoot!.activeElement!;
     expect(focused.getAttribute('data-field')).toBe('content:days_to_show');
     expect(focused.querySelector('ha-form')?.contains(focused)).toBeFalsy();
     await key(editor, focused, { key: 'z', metaKey: true });
-    expect(JSON.parse(sent[sent.length - 1]!)).not.toHaveProperty('list');
+    expect(JSON.parse(sent[sent.length - 1]!)).not.toHaveProperty('agenda');
 
     await key(editor, editor.shadowRoot!.activeElement!, {
       key: 'z',
       ctrlKey: true,
       shiftKey: true,
     });
-    expect(JSON.parse(sent[sent.length - 1]!).agenda.list).toEqual({ days_to_show: 5 });
+    expect(JSON.parse(sent[sent.length - 1]!).agenda).toEqual({ days_to_show: 5 });
   });
 
   it('is left to a text field, and Ctrl+Shift+Y to Home Assistant', async () => {
@@ -599,11 +599,11 @@ describe('the line a removal leaves', () => {
     await remove(editor, 'anna');
     expect($(editor, '[data-status-bar]')).not.toBeNull();
     // A change on the overview itself, which never leaves it: Card Displays.
-    const columns = $(editor, '[data-focus="view:column"]') as HTMLInputElement;
-    columns.checked = true;
-    columns.dispatchEvent(new Event('change'));
+    const grid = $(editor, '[data-focus="view:grid"]') as HTMLInputElement;
+    grid.checked = true;
+    grid.dispatchEvent(new Event('change'));
     await settle(editor);
-    expect(lastConfig(editor)?.agenda).toEqual({ mode: 'day_cards' });
+    expect(lastConfig(editor)?.view).toBe('time_grid');
     expect($(editor, '[data-status-bar]')).toBeNull();
   });
 
@@ -647,7 +647,9 @@ describe('Quick Setup', () => {
     };
     await click('[data-quick-setup-open]');
     await click('[data-story="family_hub"]');
-    for (let step = 0; step < 4; step++) await click('[data-quick-setup-next]');
+    while (editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await click('[data-quick-setup-next]');
+    }
     await click('[data-quick-setup-apply]');
 
     expect($(editor, '[data-status-bar] .status-text')!.textContent!.trim()).toBe(
@@ -669,7 +671,9 @@ describe('Quick Setup', () => {
     const apply = async () => {
       await click('[data-quick-setup-open]');
       await click('[data-story="family_hub"]');
-      for (let step = 0; step < 4; step++) await click('[data-quick-setup-next]');
+      while (editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+        await click('[data-quick-setup-next]');
+      }
       await click('[data-quick-setup-apply]');
     };
     await apply();

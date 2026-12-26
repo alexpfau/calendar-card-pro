@@ -122,10 +122,11 @@ arrows and a sideways swipe move a whole month, the date picker opens the month 
 day you pick, and the home button returns to the month the card opens with. It is called "Today"
 while that month is today's, and otherwise by the month it goes to, such as "January 2027".
 
-- **Switching layouts keeps your place.** Into Month, the date you chose in the picker goes along
-  and is marked. Otherwise Month opens on the month containing the other layout's first day,
-  without adding a mark in Wide Month. Out of Month, List, Columns
-  and Grid carry the day selected in either form, else open on today
+- **Switching layouts keeps your place.** Into Month, the day you scrolled to in another layout, or
+  the date you chose in the picker, goes along and is marked. Otherwise Month opens on the month
+  containing the other layout's first day, without adding a mark in Wide Month. Out of Month, List, Columns
+  and Grid carry the day selected in either form, or the day and event you scrolled the
+  [list beside the month](#the-list-beside-the-month) to, else open on today
   where the month shows it, else on the month's 1st. From home, with no day selected, each layout
   opens on its own home, and the home button returns each one there. Paging back to the month the
   card opens with is home again.
@@ -492,8 +493,8 @@ the wide form once it closes.
   shape. Without the tile, a selected today takes the same mark as any other day. Under a mouse,
   and while pressed, another day's number shows a faint gray tile of the same shape.
 - **Adding an event:** the toolbar's [add button](/features/actions#add-event-button) dates a new
-  event on the selected day. With `day_tap_action: add-event`, so does a press on the "No events" of
-  a day without any, and the day's name over its list
+  event on the selected day. With `day_tap_action: add-event`, so does a press beside the day's name
+  over its list, or on the "No events" of a day without any, and the name itself
   [opens the day](/features/actions#opening-a-day), where any hour adds. A press between or under the
   list's rows runs nothing, so a tap that just misses a row never opens a new event.
 - **At midnight**, a selected today moves on to the new day.
@@ -518,9 +519,8 @@ month:
 
 See [How Tall the Month Is](#how-tall-the-month-is) for the heights and the maximum.
 
-When the card is [opened full size](/features/actions#opening-the-card-full-size), the list shows
-every event of the day instead and scrolls them, while the weeks above it stay where they are. The
-list [fades at each edge](/features/layout-appearance#where-more-waits) where more events wait.
+When the card is [opened full size](/features/actions#opening-the-card-full-size), the list goes on
+day after day instead; see [Reading On Under the Month](#reading-on-under-the-month).
 
 - **Times sit beside the titles**, whatever `time_position` says, as a phone's day list puts them:
   a row is a line shorter, and the times line up at its end.
@@ -537,6 +537,50 @@ list [fades at each edge](/features/layout-appearance#where-more-waits) where mo
 
 The panel "+N more" opens, here or on a wide month, lists a day the same way, without the one-line
 limit.
+
+### Reading On Under the Month
+
+The list under the small month can go on day after day, as the one
+[beside it](#the-list-beside-the-month) does, with the month following it. At full size it does so by
+itself. On a dashboard you turn it on, best on a wall tablet whose page never scrolls:
+
+```yaml
+view: month
+month:
+  mode: day_list
+  day_list:
+    narrow_scroll: 'on'
+```
+
+| Option                             | Type   | Default | Description                                                                                                                                                                                  |
+| ---------------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month → day_list → narrow_scroll` | string | `auto`  | `auto`: day after day at full size, and one day at a time on a dashboard. `on`: on a dashboard and in a panel view too. `off`: one day at a time everywhere; at full size a busy day scrolls |
+
+- **Scroll the list** and the month marks the day you are reading and moves along with it. Tap a date
+  and the list goes there; tap it again to [open the day](/features/actions#opening-a-day).
+- **Show week**, at the end of the day's name, folds the month to the week you are reading, which
+  leaves the list most of the card. **Show month** brings the whole month back. A card so low that
+  the month would leave the list less than three events opens with the one week.
+- **Scroll the whole month** to look ahead or back while the list stays where it is. The day's name
+  then turns into the way back, such as "↑ Fri, Dec 25".
+- **Turn the month** with the arrows, a sideways swipe or the home button, and the list goes along,
+  folded or not.
+
+On a page that scrolls, `on` has a cost: a finger or a wheel on the list moves the list, not the page.
+The card is at most as tall as the screen then, unless you write a `card_height` or
+`narrow_card_height`.
+
+::: details When There Is Less Room
+
+- **Where the whole month would leave no event at all**, as on a phone turned sideways, the month stays
+  folded and the button goes. Choose another month with the arrows or the heading.
+- **Where not even one week and an event fit**, the weeks stand alone, as on
+  [any narrow month](#the-day-list) that is too short.
+- **Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates)**, the list
+  ends with the six weeks the month shows.
+- **[The coming weeks](#the-coming-weeks)** list one day at a time under them.
+
+:::
 
 ### The List Beside the Month
 
@@ -555,6 +599,12 @@ month:
 - **Tap a date** and the list goes to that day. The month stays where it is. Tap it again to
   [open the day](/features/actions#opening-a-day) inside the card.
 - **Tap a day's name** in the list to open that day.
+- **Scroll the month** to look ahead or back while the list stays where it is. The heading then names
+  the month of the top week, by its last day, and changes once more than half of that week has
+  scrolled away. The date picker opens on that month as well. Tap a date there and the list goes to
+  it, or tap the small button at the month's foot, such as "↑ Fri, Dec 25", to go back to the day you
+  were reading. On a low card that button takes the place of the sixth week. Scrolling the list on
+  brings the month back too, and another layout opens at the day you were reading.
 - **Turn the month** with the arrows, a sideways swipe or the home button, and the list goes along.
 
 `month → scroll` says whether the list runs on:
@@ -634,8 +684,11 @@ unless `day_tap_action` or the card's `tap_action` runs something else. With `da
 and no `tap_action`, a tap does nothing and Enter opens the panel. Space always opens the panel, and with `add-event` the day's name at
 its top adds an event.
 
-In a [list beside the month](#the-list-beside-the-month), Home and End go to the first and last day of
-the month you are reading, and from there to the next one.
+In a list that goes on, [beside the month](#the-list-beside-the-month) or
+[under it](#reading-on-under-the-month), Home and End go to the first and last day of
+the month you are reading, and from there to the next one. Tab leaves the list at the end of that month.
+In the month, the arrow keys go on past the weeks on screen, and Escape goes back to the day
+you are reading.
 
 The events in a wide month's days are not stops of their own, so a busy month does not hold
 hundreds of them; the day's list reaches each one.

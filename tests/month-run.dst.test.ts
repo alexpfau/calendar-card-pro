@@ -43,7 +43,8 @@ describe.each([
     for (let day = was; day < new Date(2029, 0, 1); day = Dates.addDays(day, 1)) {
       run.readOn(day, was, false);
       was = day;
-      const { weeks, months, named, start, count } = run.runView(day, PAGE, false, false);
+      const { weeks, months, named, spans } = run.runView(day, PAGE, false, false);
+      const [{ start, count }] = spans;
       const days = weeks.flat().map((each) => each.date);
       const wrong = days.filter(
         (date, index) =>
@@ -80,4 +81,22 @@ it('keeps the first day in view as another weekday begins the week', () => {
   firstWeekday = 0;
   run.runView(new Date(2027, 2, 15), PAGE, false, false);
   expect(run.runTop).toEqual(new Date(2027, 1, 28));
+});
+
+it('asks for the to-dos of the days drawn alone, however far the weeks are browsed', () => {
+  firstWeekday = 1;
+  const read = new Date(2026, 11, 10);
+  const run = new MonthRun(host);
+  run.putMonth(read);
+  const spans = () =>
+    run
+      .runView(read, PAGE, false, false)
+      .spans.map(({ start, count }) => [Dates.getLocalDateKey(start), count]);
+  // From October 12 to February 28: the list's three months are among the weeks' twenty.
+  expect(spans()).toEqual([['2026-10-12', 140]]);
+  run.showDay(new Date(2031, 3, 15), true);
+  const [weeks, months] = spans();
+  expect([weeks[1], months]).toEqual([140, ['2026-11-01', 92]]);
+  run.showDay(new Date(2022, 3, 15), true);
+  expect(spans()[0][1]).toBe(140);
 });

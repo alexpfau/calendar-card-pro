@@ -649,7 +649,8 @@ async function surveyCard(found: Found, layouts: readonly string[]): Promise<voi
   survey(editor, found);
   found.places.add('stored settings');
   await goOverview(editor);
-  for (const layout of layouts) {
+  // Starting Layout has one row for both of Agenda's views, List's.
+  for (const layout of layouts.filter((each) => each !== 'column')) {
     await changeField(editor, 'display:view', layout);
     found.workspaces.add(layout);
     await goOverview(editor);
@@ -976,8 +977,8 @@ describe('the editor on a touch screen', { timeout: 60_000 }, () => {
 
   it('surveys the places and the controls that once had no press of their own', async () => {
     const found = await surveyEverywhere();
-    // Every layout's workspace was reached, with the shared one besides.
-    expect(found.workspaces.size).toBe(VIEWS.length);
+    // Every layout's row was reached, with the shared one besides.
+    expect(found.workspaces.size).toBe(VIEWS.length - 1);
     expect([...found.places]).toEqual(
       expect.arrayContaining([
         'overview',

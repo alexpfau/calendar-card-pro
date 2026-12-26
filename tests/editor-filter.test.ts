@@ -331,9 +331,11 @@ describe('editor filter: the chassis', () => {
   it('shows results in place of the page rows', async () => {
     const { element, panels, rows } = await mount({ entities: ['calendar.a'] });
 
-    // A row per Whole Card page, Narrow Start's and Full Size's before; a row per result after,
+    // A row per Whole Card page, Narrow Start's, Year's and Full Size's before; a row per result after,
     // and no page row.
-    expect(rows()).toHaveLength(WHOLE_CARD_PAGES.size + NARROW_PAGES.size + FULL_SIZE_PAGES.size);
+    expect(rows()).toHaveLength(
+      WHOLE_CARD_PAGES.size + NARROW_PAGES.size + FULL_SIZE_PAGES.size + 1,
+    );
 
     await changeField(element, `filter:${SEARCH_FIELD}`, 'week');
 
@@ -408,13 +410,13 @@ describe('editor filter: the chassis', () => {
     await changeField(element, 'content:days_to_show', 10);
 
     expect(dispatched).toHaveLength(1);
-    // The List workspace owns this edit, so the new count is the list block's and the
+    // Agenda's page owns this edit, so the new count is Agenda's and the
     // shared count is left as it was — exactly what the unfiltered edit writes.
     expect(dispatched[0]).toEqual({
       config_version: CURRENT_CONFIG_VERSION,
       profiles: [{ id: 'a', calendars: ['calendar.a'] }],
       days_to_show: 7,
-      list: { days_to_show: 10 },
+      agenda: { days_to_show: 10 },
     });
   });
 });

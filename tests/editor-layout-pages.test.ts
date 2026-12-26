@@ -325,8 +325,9 @@ describe('the start and the switcher’s list', LONG, () => {
   it('opens in each layout', () => {
     const start = (view: string | undefined, card: Raw = base) =>
       after(card, (working) => ({ ...working, view }));
-    expect(start('list')).toEqual({ view: 'agenda' });
-    expect(start('column')).toEqual({ view: 'agenda', agenda: { mode: 'day_cards' } });
+    // Agenda is where a card starts that names no layout, so only the mode is written.
+    expect(start('list')).toEqual({});
+    expect(start('column')).toEqual({ agenda: { mode: 'day_cards' } });
     expect(start('grid')).toEqual({ view: 'time_grid' });
     expect(start('month')).toEqual({ view: 'month' });
     const dayCards = { ...base, view: 'agenda', agenda: { mode: 'day_cards' } };
@@ -352,11 +353,11 @@ describe('the start and the switcher’s list', LONG, () => {
     expect(modes(['column', ...rest])).toEqual(['summary', 'day_cards']);
   });
 
-  it('shows a start in Year as the List it draws, on the card and full size, and keeps the line', () => {
+  it('shows a start in Year, on the card and full size, and keeps the line', () => {
     const card = { ...base, view: 'year', overlay: { view: 'year' } };
     const working = toViews(card);
-    expect([working.view, (working.overlay as Raw).view]).toEqual(['list', 'list']);
-    expect(fullSizeSummary(working).view).toBe('list');
+    expect([working.view, (working.overlay as Raw).view]).toEqual(['year', 'year']);
+    expect(fullSizeSummary(working).view).toBe('year');
     expect(toLayouts(working)).toEqual(card);
     const answer = read(card, {}) as unknown as Surfaces;
     expect([answer.card.start, answer.full.start]).toEqual(['year', 'year']);
@@ -513,15 +514,12 @@ describe('the start and the switcher’s list', LONG, () => {
           }) as Raw;
           const after = read(saved, {}) as unknown as Surfaces;
           const at = JSON.stringify([card, view, lists]);
-          // A card that opens in Year draws List until Year is built, so picking List says nothing.
-          const stays = view === 'list' && card.view === 'year';
-          const start = stays ? 'year' : view;
-          expect([at, after.card.start]).toEqual([at, start]);
+          expect([at, after.card.start]).toEqual([at, view]);
           const kept = (lists ?? list ?? before.card.offers) as string[];
           expect([at, after.card.offers]).toEqual([
             at,
             expect.arrayContaining([
-              start,
+              view,
               ...kept
                 .filter((each) => after.card.kind !== 'none' || each !== 'todos')
                 .filter((each) => (VIEWS as readonly string[]).includes(each)),
@@ -554,13 +552,11 @@ describe('the start and the switcher’s list', LONG, () => {
           }) as Raw;
           const after = read(saved, {}) as unknown as Surfaces;
           const at = JSON.stringify([card, view, lists]);
-          const stays = view === 'list' && (migrate(card).overlay as Raw)?.view === 'year';
-          const start = stays ? 'year' : view;
-          expect([at, after.full.start]).toEqual([at, start]);
+          expect([at, after.full.start]).toEqual([at, view]);
           expect([at, after.full.offers]).toEqual([
             at,
             expect.arrayContaining([
-              start,
+              view,
               // The layout it opened in was offered for that alone where the list leaves it out.
               ...(lists ?? before.full.offers.filter((each) => each !== before.full.start)),
             ]),
@@ -603,7 +599,7 @@ describe('the start and the switcher’s list', LONG, () => {
     expect(card.agenda).toEqual({ ...agenda, list: { event_gap: '13px' } });
     const { list } = drawn(toWorking(card) as unknown as Types.Config);
     // Nor what the Summary leaves out as List's own choice.
-    expect(list).toEqual({ event_gap: '13px', lanes: true });
+    expect(list).toEqual({ event_gap: '13px', lanes: true, start: 'summary' });
   });
 
   it('leaves full size opening in and offering what it did', () => {

@@ -58,6 +58,10 @@ export interface ScrollHost {
   effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
+  /** The rows over Grid's hours were pinned, or their size or the hours' changed. */
+  gridPinned(): void;
+  /** What stays over the events area was measured, and the fade under it. */
+  headPinned(): void;
   isConnected(): boolean;
   isInitialLoad(): boolean;
   /** Where List's dates end in the area while its lanes scroll under them, else null. */
@@ -158,7 +162,8 @@ export class ScrollController {
    * and room for every lane where one day of Grid draws more than fit (`dayLanesScrollPx`, backlog
    * item 773), an opened day among them. Read from the configuration the card is fitted with, as
    * the fit is, so a lane a visibility condition hides widens no day, and of the fit drawn, which
-   * in the editor's preview is the preview's own rather than the dashboard's.
+   * in the editor's preview is the preview's own rather than the dashboard's. A layout that
+   * preview holds without the room for it keeps its days readable (`heldDayWidth`).
    */
   get daysScrollPx(): number {
     const view = this._host.effectiveView();
@@ -170,6 +175,7 @@ export class ScrollController {
     }
     const config = this._host.fitConfig();
     const fit = this._host.shownFit();
+    if (fit.held) return ViewConfig.heldDayWidth(view, config, width, fit);
     if (this._crams(view)) {
       return ViewConfig.columnFitCrams(view, config, width, fit)
         ? ViewConfig.resolveMinDayWidth(config, view)
@@ -388,8 +394,11 @@ export class ScrollController {
     } else {
       area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
     }
+    // Before the fade is measured: this may scroll the area.
+    if (parts.kind === 'grid') this._host.gridPinned();
     // What stays at the top never fades, so the fade starts under it.
     measureEdges(area);
+    this._host.headPinned();
   }
 
   stopHeadPinObserver(): void {

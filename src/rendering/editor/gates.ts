@@ -416,7 +416,7 @@ export const GATES: Readonly<Record<string, Gate>> = {
     fields: ['card:narrow.mode'],
     requires: [
       phrased(
-        oneOf('card:narrow.view', 'month', 'grid'),
+        oneOf('card:narrow.view', 'agenda', 'grid', 'month'),
         'gate.needs.narrow_mode',
         'gate.when.narrow_mode',
       ),
@@ -427,9 +427,25 @@ export const GATES: Readonly<Record<string, Gate>> = {
     fields: ['card:narrow.below'],
     requires: [
       phrased(
-        noneOf('card:narrow.view', 'list', 'same'),
+        noneOf('card:narrow.view', 'agenda', 'same'),
         'gate.needs.narrow_start',
         'gate.when.narrow_start',
+      ),
+    ],
+    kind: 'gate',
+  },
+  // How many of Month Columns' months stand side by side, once Year offers them.
+  year_months: {
+    fields: ['card:year.months'],
+    requires: [
+      phrased(
+        {
+          field: 'card:year.modes',
+          opens: ['planner', 'month_columns', 'dates'],
+          holds: (value) => Array.isArray(value) && value.includes('month_columns'),
+        },
+        'gate.needs.month_columns',
+        'gate.when.month_columns',
       ),
     ],
     kind: 'gate',

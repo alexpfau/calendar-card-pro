@@ -266,7 +266,9 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
   it('writes Quick Setup once, on Apply, and one Undo takes it back', async () => {
     const dialog = await open();
     await quickSetup(dialog);
-    for (let i = 0; i < 4; i++) await press(dialog.editor, '[data-quick-setup-next]');
+    while (dialog.editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await press(dialog.editor, '[data-quick-setup-next]');
+    }
     expect(dialog.taken).toEqual([]);
 
     await press(dialog.editor, '[data-quick-setup-apply]');
@@ -325,7 +327,9 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
   it('hands a card Home Assistant has not rebuilt yet what Apply wrote, not what it opened on', async () => {
     const dialog = await open(OPENING, { late: true });
     await quickSetup(dialog);
-    for (let i = 0; i < 4; i++) await press(dialog.editor, '[data-quick-setup-next]');
+    while (dialog.editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await press(dialog.editor, '[data-quick-setup-next]');
+    }
     const card = dialog.card;
     const before = shown.get(card)!.length;
 
@@ -699,7 +703,9 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
   it('writes once, on Apply, and one Undo takes it back, the sibling untouched', async () => {
     const dialog = await openStack(stackOf(ours(), ours('Sibling')));
     await quickSetup(dialog);
-    for (let i = 0; i < 4; i++) await press(dialog.editor, '[data-quick-setup-next]');
+    while (dialog.editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await press(dialog.editor, '[data-quick-setup-next]');
+    }
     await press(dialog.editor, '[data-quick-setup-apply]');
 
     expect(dialog.taken).toHaveLength(1);
@@ -754,7 +760,9 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
     expect(dialog.shows).toEqual(['written', 'written']);
     expect(dialog.taken).toEqual([]);
 
-    for (let i = 0; i < 4; i++) await press(dialog.editor, '[data-quick-setup-next]');
+    while (dialog.editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await press(dialog.editor, '[data-quick-setup-next]');
+    }
     await press(dialog.editor, '[data-quick-setup-apply]');
     expect((dialog.held as StackConfig).cards).toMatchObject([ours(), { view: 'time_grid' }]);
     expect(dialog.taken).toHaveLength(1);
@@ -1178,7 +1186,7 @@ describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
 
     const certain = await openStack(stackOf(ours(), ours('Sibling')));
     await openLayout(certain, 'grid');
-    expect(said(certain)).toBe('Preview shows Grid · The card opens in List');
+    expect(said(certain)).toBe('Preview shows Grid · The card opens in Agenda');
     await goPage(certain.editor, 'full_size');
     expect(said(certain)).toMatch(/^Preview shows the full-size view/);
   });

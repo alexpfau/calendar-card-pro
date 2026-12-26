@@ -94,6 +94,7 @@ src/
 │   │   ├── deprecated.ts         # Removed options a card still holds, and their replacements
 │   │   ├── prefs.ts              # Show YAML Option Names
 │   │   ├── quick-setup.ts        # Quick Setup's answers and the configuration they build
+│   │   ├── quick-setup-review.ts # What its review lists: each setting's page, and the YAML
 │   │   ├── stories.ts            # The Example Stories Quick Setup starts from
 │   │   ├── preview.ts            # Configurations previewed before a change is made
 │   │   ├── calendar-list.ts      # Entries grouped by calendar, and the list's operations
@@ -138,6 +139,7 @@ src/
 │   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menus, switcher and pinned ground under see-through themes
+│   ├── way-back.ts               # The way back from a day or month opened in the card, and Escape
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events
@@ -146,6 +148,7 @@ src/
 │   ├── search-panel.ts           # The search panel: its field, its results, the keyboard
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
+│   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
@@ -165,6 +168,7 @@ src/
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
+│   ├── reading-place.ts          # The row being read, and focus, kept as the days are drawn another way
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
@@ -235,17 +239,25 @@ src/
 │   └── icons.ts                  # Icon paths copied from `@mdi/js`, kept inside the file
 ├── year/                         # `year.js`: only a card that shows Year loads it
 │   ├── index.ts                  # What the file gives the card, and its stamp
+│   ├── columns.ts                # Month Columns: months side by side, drawn and brought into view
+│   ├── columns-fit.ts            # How many months there are, and how high a day is
+│   ├── columns-place.ts          # Where a month's trips, days and shades stand in its column
+│   ├── columns-styles.ts         # Its part of Year's stylesheet
+│   ├── columns-track.ts          # The months' track: which are in view, turning and scrolling
 │   ├── dates.ts                  # Dates: a year as one column, and the reader's place in it
 │   ├── dates-rows.ts             # Which rows it has, under which month
 │   ├── dates-styles.ts           # Its part of Year's stylesheet
 │   ├── events.ts                 # The years a card loads, and what a viewer sees of them
 │   ├── faces.ts                  # Whose an event is: a face on every one
-│   ├── grid-focus.ts             # The Planner's tab stop, and what a key does there
+│   ├── grid-focus.ts             # The tab stop among a year's days, and what a key does there
 │   ├── grid-keys.ts              # Where each key leads from a day or a month's name
+│   ├── grid-parts.ts             # What both grids share: day names, month names, what a press opens
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
-│   ├── holds.ts                  # How much each day's list holds, counted after the paint
+│   ├── holds.ts                  # What each day's list holds, counted after the paint
+│   ├── last.ts                   # Something worked out, kept until what it came from changes
 │   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
+│   ├── measure.ts                # The room a year was drawn in, and what its words measure
 │   ├── months.ts                 # The twelve months a year holds, as plain numbers
 │   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
 │   ├── plan.ts                   # A year's runs of days, what happens once and what repeats
@@ -290,11 +302,13 @@ src/
     ├── events-room.ts            # How tall the events area could be, whatever it draws now
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
+    ├── font-probe.ts             # Grid's font sizes only the page can resolve, in pixels
     ├── media.ts                  # Media queries, where a browser may not answer
     ├── format.ts                 # Date and text formatting
     ├── dates.ts                  # Day arithmetic: midnights, day steps, date keys, full days
     ├── week.ts                   # The home's weekend and first weekday, from HA's settings
     ├── event-age.ts              # Ages & anniversary counts: `YEAR=` markers and `year_pattern` / `year_field`
+    ├── event-key.ts              # What tells one event drawn from another
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
     ├── page-scroll.ts            # What an element is scrolled up and down by: the page, or a column of it
@@ -376,7 +390,7 @@ A switch away from home carries the date in view, and a page's load holds the we
 its day falls in, or under `month → start: week` the weeks from its own, so that switch lands on the same load wherever the next layout's days lie in
 those weeks. A day picked on a narrow month at home, or days running past the weeks, are loaded
 as any page is. The editor's
-scope is separate again: opening List's page exposes its controls without changing the layout.
+scope is separate again: opening Agenda's page exposes its controls without changing the layout.
 
 ## 🧱 Configuration Layers & Editor Adoption
 
@@ -421,15 +435,17 @@ resolved configuration is never changed in place.
   `layout-lines.ts` is the lens between those and v8's blocks per layout and mode. The working form
   keeps v8's lines whole beside the pages' blocks, under a key that is never sent, and a write moves
   only the lines a page changed: each back to where it stood, a new one to its page's home. So a
-  line for all of Agenda, for a mode no page shows yet, or for Year survives every save. `drawn()`
+  line of a mode nobody edited, or for Year, survives every save. `drawn()`
   answers what a layout draws, through the card's own rule for which value wins, for every place
   that reads; it is never written from. `tests/editor-layout-lines.test.ts` proves that an unchanged
   card comes back as it was, and `tests/editor-saves-v8.test.ts` that a first save draws the same.
 - **One mode's own lines.** `one-mode.ts` runs any page's read or write on the working form as one
   mode sees it (`seenIn`): its view's block holds that mode's lines alone and the rest is inherited,
-  so routing, resets and the save's rule need nothing for modes. `seenOut` puts the lines back under
+  so routing, resets and the save's rule need nothing for modes. Seen as all of Agenda, the blocks of
+  the two views that draw its modes hold what the modes share. `seenOut` puts the lines back under
   the mode. `modes.ts` says which layouts offer it, by the bar at the top of their topics, and what
-  a mode reads; the open mode is part of the route, so Back, Undo and a link carry it.
+  a mode reads; `homeMode` says which mode Agenda's topics open on, where the card says more for the mode
+  it opens in than for all of Agenda; the open mode is part of the route, so Back, Undo and a link carry it.
   `tests/editor-one-mode.test.ts` holds it to what the card draws.
 - **Authored values.** Authorship is captured from raw input before defaults are merged, and
   `_report` updates the editor's own state before forms reopen or Home Assistant echoes the save.
@@ -600,11 +616,18 @@ of dates asks for the plan without them (`PlanAsk.shades`) and has those events 
 A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
 so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`
 says (`_dayPressOn`), in the Day Panel, which reads the year's events in place of the page's
-(`_drawnEvents`). How much each list holds is counted by that same reading, a month at a time once the
-year is on screen (`year/holds.ts`): a day is named with it, and a mark opens itself only where it is all
-its day holds. It is counted only once every
-calendar and to-do list has answered, those outside `year.sources` too; until then a mark lists its
-day, and no day is said to be empty.
+(`_drawnEvents`). What each list holds is counted by that same reading, a month at a time once the
+year is on screen (`year/holds.ts`): a day is named with it, in number and in words (`_countDays`,
+`label-names.ts` › `sayHeld`), and a mark opens itself only where it is all its day holds. It is counted
+only once every calendar and to-do list has answered, those outside `year.sources` too; until then a
+mark lists its day, and a day says that it is loading and what the year draws of it, never that it is
+empty.
+
+Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the
+rows of their table can hold none of them. Thirty-two empty rows beside the track take the dates and
+the names out of the months by `aria-owns` (`YearColumns._drawMonths`). What reads a table counts a
+row's cells and doesn't go by `aria-colindex`, so every row has a cell for every month that is drawn:
+an empty one where the month has no such date, and none at all for months too far away to have days.
 
 ### The To-do File
 

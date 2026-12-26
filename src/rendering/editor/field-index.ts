@@ -34,12 +34,12 @@ import * as Synthetic from './synthetic';
 import * as Workspace from './workspace';
 import type * as Types from '../../config/types';
 import {
-  VIEWS,
   appliesToView,
   entityScopeFor,
   reachableViews,
   showsEventWeatherIn,
 } from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
 
 /**
@@ -539,12 +539,12 @@ export function entryViews(
   workspace: Workspace.EditorWorkspace,
 ): Types.EffectiveView[] {
   // Read as the editor reads the layout the card opens in, so a missing or unknown `view` is List.
-  const starting = Routing.startingView(config);
+  const starting = Routing.switcherStart(config);
   const reachable = reachableViews(
     LayoutLines.drawn(config.view === starting ? config : { ...config, view: starting }),
   );
   const editing = Workspace.viewForWorkspace(workspace);
-  return VIEWS.filter((view) => reachable.includes(view) || view === editing);
+  return DRAWN_VIEWS.filter((view) => reachable.includes(view) || view === editing);
 }
 
 /** A calendar entry's fields across the layouts its page is built for. */
@@ -574,6 +574,9 @@ export function entrySchemaAcross(entry: string | Types.EntityConfig, ctx: Schem
   for (const view of views) {
     const built = entrySchema(entry, schemaCtx(config, view, ctx.language));
     built.forEach((node, at) => {
+      // Year draws little of what a calendar says, and counts for the options that name it alone.
+      const isYears = entityConfigKeys(node.name).some((key) => entityScopeFor(key)?.has('year'));
+      if (view === 'year' && !isYears) return;
       const known = layoutsOf.get(node.name);
       if (known) {
         known.push(view);

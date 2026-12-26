@@ -358,6 +358,34 @@
  *
  * Now & Next's tile and its one line (backlog item 785) change only the card's stylesheet
  * fingerprint: no card here turns the option on.
+ *
+ * One page for Agenda in the editor (backlog item 764) moves editor records alone, each compared with
+ * the one before it. The overview has one Agenda row where it had List's and Day Cards'. Each switcher
+ * line has one Agenda box where it had two. A calendar's page says "Only in Agenda" where it said "List
+ * and Day Cards". `editor-layout-list-*` became `editor-layout-agenda-*`: the page is named Agenda, and
+ * holds the bar with its line, the fields only Day Cards reads, Agenda's modes with Lines per Day, the
+ * marks saying which modes read a setting, and one link fewer among Also for. Search has three rows
+ * more, those modes' settings. In `editor-activity` the bar follows the window's size while its page is
+ * open. Now & Next's help in `editor-page-card-header*` lost its "Two lines", and
+ * `editor-page-narrow-cards` offers Agenda where it had List and Day Cards. Nothing in a card's own
+ * record moved.
+ *
+ * Year's page in the editor (backlog item 777) moves editor records alone. `editor-overview` has a row
+ * more under Layouts, and the page a record of its own. Search has its page and its eight settings, and
+ * Year among Starting Layout's words. A calendar's Shade Its Days says "Only in Month and Year" where it
+ * said Month, and `editor-activity` has what one page more reads and observes. Nothing in a card's own
+ * record moved.
+ *
+ * Then Year's page says which modes read Months Side by Side and Trips Stacked per Month, and a calendar's
+ * countdown that it reaches Year (`editor-calendar-*`, `editor-search`).
+ *
+ * Full size's Layout by layout (backlog item 764) moves editor records alone. `editor-page-full-size*`
+ * offer Agenda and Year where they had List and Day Cards, with Opens In and Viewers Can Pick below for
+ * the layout chosen, Search has those two settings, and `editor-activity` one draw more. Nothing in a
+ * card's own record moved.
+ *
+ * On Full-Size Settings, Days To Show's help names Agenda once rather than two of its modes, and search
+ * no longer finds the layout full size opens in by the line of another (backlog item 764).
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -520,11 +548,12 @@ describe('a card without a to-do list, against the same build', () => {
 
   /**
    * Callers a list card brings that work for more than to-dos: the hold on the first draw, which a
-   * language's and a time zone's file take too, and Grid watching the size of the blocks it draws
-   * again, whichever function and class does that.
+   * language's and a time zone's file take too, Grid watching the size of the blocks it draws
+   * again, whichever function and class does that, and the place being read, held while the sidebar
+   * comes in as it is through every change of view.
    */
   const SHARED =
-    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_(?:un)?observe\w* @ src\/(?!todos)/;
+    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_(?:un)?observe\w* @ src\/(?!todos)|^ReadingPlace\.(?:hold|_mark|_holdStill) @ /;
   const callers = ({ activity, elementListeners }: CardRecord) =>
     [...activity.timers, ...activity.observers, ...activity.listeners, ...elementListeners].filter(
       callerOf,

@@ -722,8 +722,8 @@ describe('a change that arrives late, or a word typed', () => {
     const editor = await mountEditor({ ...BASE, time_color: '#123456' });
     const at = await openColor(editor, 'events:time_color');
     await type(editor, at, 'time_color', ' accent ');
-    // A List card writes List's own.
-    expect(lastConfig(editor)?.list).toEqual({ time_color: 'accent' });
+    // A card that opens in Agenda writes Agenda's own.
+    expect(lastConfig(editor)?.agenda).toEqual({ time_color: 'accent' });
 
     const entries = await mountEditor(
       onProfiles([{ entity: 'calendar.anna', accent_color: '#abcdef' }], {
@@ -781,9 +781,9 @@ describe('what each owner’s control writes', () => {
 
   it('draws the badge’s modes as its rows, and a swatch as its custom color', async () => {
     const editor = await mountEditor({ ...BASE, allday_badge: 'title' });
-    // A List card edits List's own badge color.
+    // A card that opens in Agenda edits Agenda's own badge color.
     const value = () =>
-      (lastConfig(editor)?.list as Record<string, unknown> | undefined)?.allday_badge_color;
+      (lastConfig(editor)?.agenda as Record<string, unknown> | undefined)?.allday_badge_color;
     let at = await openColor(editor, 'events:allday_badge_color_mode');
     expect(at.querySelector('[data-color-row="calendar-accent"] input')).toHaveProperty(
       'checked',
@@ -886,8 +886,9 @@ describe('a color control’s state pill', () => {
       allday_badge: 'title',
       list: { allday_badge_color: 'var(--amber-color)' },
     });
+    await editLayout(editor, 'list');
     await openPageOf(editor, 'events:allday_badge_color_mode');
-    expect(stateWordOf(editor, 'events:allday_badge_color_mode')).toBe('Set');
+    expect(stateWordOf(editor, 'events:allday_badge_color_mode')).toBe('Set for List');
     const menu = lineOf(editor, 'events:allday_badge_color_mode');
     const reset = menu?.querySelector<HTMLButtonElement>(
       '[data-focus="reset:events:allday_badge_color_mode"]',

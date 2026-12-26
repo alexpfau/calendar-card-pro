@@ -81,8 +81,8 @@ configuration reference.
 
 The date navigation lets anyone look ahead or back without editing the card. Arrows at the end
 of the month's row page through the days, the month opens a date picker, and the house between
-the arrows returns to the days the card opens with. It comes with the toolbar, and on a touch
-screen a swipe pages too.
+the arrows returns to the days the card opens with, or scrolls back up to them. It comes with the
+toolbar, and on a touch screen a swipe pages too.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_swipe.mp4#t=0.001" width="390" height="685" loop muted playsinline controls preload="auto" aria-label="A two-day list card on a phone: two swipes to the left page forward to Wednesday and then Friday, and two swipes to the right page back to Monday"></video><br>
 
@@ -158,7 +158,8 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   and language, never the month on screen, so it does not change as you page.
 - A new page slides in from the side it comes from, a little less far after the arrows than after
   a swipe. With reduced motion turned on in the device's settings, the page changes without any
-  movement.
+  movement. A list that scrolls inside the card shows it from its top, and Grid stays at the hours
+  you scrolled to.
 - Swiping is left alone at the very edge of the screen, where the browser and the Home Assistant
   app have swipes of their own. [List lanes](/features/lanes#how-narrow-a-lane-may-be), and a grid
   or a column card whose days [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards)
@@ -243,6 +244,11 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   unless a layout sets its own; see
   [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
   Options set in a layout's own `list:`, `column:`, `time_grid:` or `month:` block come with it.
+- **What you were reading comes along.** On a card whose events scroll inside it, List, Columns and
+  Grid show the event that was at the top, and stay on the page they were on where that holds its
+  day. Switch back without scrolling, turning the page or choosing a day in between, and every layout
+  is exactly where you left it. The same holds for To-do and back, and for opening or closing the
+  [sidebar](/features/todos#the-sidebar).
 - **Columns and Grid need room.** On a card too narrow for even their fewest days, one by
   default, they draw as a list until the card is wide enough again, and the switcher marks Agenda
   meanwhile. Columns keeps every day instead where the toolbar has no date navigation. See
@@ -259,6 +265,7 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   starts the card there.
 - **In the visual editor** the View Switcher chip on Card & Header turns it on and off, and while
   it is pressed, **View Switcher offers**, under the controls, has a checkbox per layout.
+  Agenda is one: which of its modes viewers get is **Viewers Can Pick**, on Agenda's Which Events.
 
 ::: details More About Switching
 
@@ -398,8 +405,8 @@ profiles:
 | `narrow → mode`  | string | the layout's own | One of that layout's modes, such as `day_cards`, `day` or `weeks`                                |
 | `narrow → below` | number | `600`            | The card is narrow below this many pixels of its own width                                       |
 
-In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then the
-mode, for Grid and Month, and **Narrower Than**.
+In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then its
+mode, for all but Year and To-dos, and **Narrower Than**.
 
 - **It is the card's own width that counts**, not the screen's. A phone held upright is narrow, and so
   is a card in a dashboard column under 600 px.

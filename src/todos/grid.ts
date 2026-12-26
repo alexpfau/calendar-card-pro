@@ -140,6 +140,8 @@ interface GridState {
   entries: ReadonlySet<string>;
   /** The band's plan the leaf last drew: which date-only to-dos have a pill there. */
   band?: GridBandPlan;
+  /** The to-dos that end a short band's busy columns, by key, which the card draws. */
+  nexts: ReadonlySet<string>;
   /** Each day's "+N more" row as the leaf last planned it, and as the page last drew it. */
   moreRows?: string;
   moreRowsDrawn?: string;
@@ -190,6 +192,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         observed: new Set(),
         shown: [],
         entries: new Set(),
+        nexts: new Set(),
       };
       states.set(session, state);
       session.onRelease(() => stop(state!));
@@ -592,6 +595,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const placed = day && state.placed.get(day.key);
       return placed && placed.sig === timed[column]!.sig ? placed.plan : undefined;
     });
+    // Too low a card for a band: each day's are counted beside its date, today's overdue ones too.
+    const low = input.maxRows === 0;
     const laneAt = (todo: DayTodo) => input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
     // One day whose lanes share the band out asks a column a lane, and no row for its overdue
     // to-dos: each lane's header counts its own.
@@ -607,9 +612,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           (day, column) =>
             day && {
               todos: day.todos.filter((todo) => todo.minute === null),
-              entry: entryWanted(day) || (state.entries.has(day.key) && !day.sidebarOpen),
+              entry: !low && (entryWanted(day) || (state.entries.has(day.key) && !day.sidebarOpen)),
               // What the plane does not draw, once it is measured: until then none is known hidden.
-              extra: measured[column]?.hidden.length ?? 0,
+              extra:
+                (measured[column]?.hidden.length ?? 0) +
+                (low && !day.sidebarOpen ? day.overdue : 0),
             },
         );
     const band = planGridBand(asks, input.banners, input.maxRows, input.reserved);
@@ -618,6 +625,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     state.band = band;
     state.moreRows = band.columns.map((column) => column?.more?.row ?? 0).join();
     state.moreMoved = state.moreRowsDrawn !== undefined && state.moreRows !== state.moreRowsDrawn;
+    // A short band ends a busy column with its next item: an event where one is left, else a to-do,
+    // which the card draws with the count.
+    const nexts = band.columns.map((plan, column) =>
+      input.short && plan?.more && plan.left > 0 && !input.events[column]
+        ? asks[column]!.todos[plan.pills.length]
+        : undefined,
+    );
+    state.nexts = new Set(nexts.flatMap((todo) => (todo ? [todo.row.key] : [])));
     const bandItems: Array<readonly [string, TemplateResult]> = [];
     const marks: TemplateResult[] = [];
     const layers: Array<readonly [string, TemplateResult]> = [];
@@ -662,7 +677,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const times = timed[column]!;
       const markers = measured[column];
       // The entry after the date where it has its place and no band row, drawn or held unseen.
-      if (day.entryPlace && plan.entryRow === undefined && !input.bandInLanes)
+      if (day.entryPlace && plan.entryRow === undefined && !input.bandInLanes && !low)
         marks.push(mark(day, column, state.head));
       if (times.slotted.length === 0) return;
       const byId = new Map(times.slotted.map((slot) => [slot.todo.row.key, slot] as const));
@@ -704,7 +719,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         ([key]) => key,
         ([, layer]) => layer,
       ),
-      more: band.columns.map((column) => column?.more),
+      more: band.columns.map((plan, column) => {
+        const next = nexts[column];
+        if (!plan?.more || !next) return plan?.more;
+        const { row, todos } = plan.more;
+        const day = input.bandInLanes ? first : days[column]!;
+        const head = input.bandInLanes ? headOf(input, column) : undefined;
+        return { row, todos: todos - 1, item: pill(day, next, column, row, input, head) };
+      }),
       reserve: band.columns.flatMap((column, index) => (column?.reserve ? [index] : [])),
     };
   };
@@ -1035,6 +1057,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       };
       if (todo.minute === null) {
         const pills = state.band.columns[inBand]?.pills ?? [];
+        if (state.nexts.has(key)) return 'wait';
         return pills.some((pill) => pill.todo.row.key === key) ? 'wait' : more();
       }
       const times = state.timed[column];

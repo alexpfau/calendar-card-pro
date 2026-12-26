@@ -6,7 +6,7 @@ dom 2: switcher names todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 79022 b114160ab41c1b87
+      #adopted 81025 0300ebe6872c6b38
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -600,30 +600,17 @@ dom 2: switcher names todos
                   #comment ""
                   <label class="qualifier-choice kept">
                     #text "\n            "
-                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="list" data-value="list" data-focus="qualifier:card:toolbar.view_switcher:list" aria-disabled="true" aria-label="List, Starting Layout">
+                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="agenda" data-value="agenda" data-focus="qualifier:card:toolbar.view_switcher:agenda" aria-disabled="true" aria-label="Agenda, Starting Layout">
                       @checked true
-                      @value "list"
+                      @value "agenda"
                       @indeterminate false
                     <span>
                       #comment "?lit$#$"
-                      #text "List"
+                      #text "Agenda"
                     #comment "?lit$#$"
                     <span class="qualifier-kept" aria-hidden="true">
                       #comment "?lit$#$"
                       #text "Starting Layout"
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  <label class="qualifier-choice">
-                    #text "\n            "
-                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="column" data-value="column" data-focus="qualifier:card:toolbar.view_switcher:column">
-                      @checked true
-                      @value "column"
-                      @indeterminate false
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Day Cards"
-                    #comment "?lit$#$"
                     #text "\n          "
                   #comment ""
                   #comment ""
@@ -905,7 +892,7 @@ dom 2: switcher names todos
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_now_next" hidden="">
                 #comment "?lit$#$"
-                #text "Two lines above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month."
+                #text "Above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month."
               #text "\n            "
             #comment ""
             #comment ""
@@ -980,7 +967,7 @@ dom 2: switcher names todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 79022 b114160ab41c1b87
+      #adopted 81025 0300ebe6872c6b38
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -1600,30 +1587,17 @@ dom 2: switcher names todos
                   #comment ""
                   <label class="qualifier-choice kept">
                     #text "\n            "
-                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="list" data-value="list" data-focus="qualifier:card:toolbar.view_switcher:list" aria-disabled="true" aria-label="List, Starting Layout">
+                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="agenda" data-value="agenda" data-focus="qualifier:card:toolbar.view_switcher:agenda" aria-disabled="true" aria-label="Agenda, Starting Layout">
                       @checked true
-                      @value "list"
+                      @value "agenda"
                       @indeterminate false
                     <span>
                       #comment "?lit$#$"
-                      #text "List"
+                      #text "Agenda"
                     #comment "?lit$#$"
                     <span class="qualifier-kept" aria-hidden="true">
                       #comment "?lit$#$"
                       #text "Starting Layout"
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  <label class="qualifier-choice">
-                    #text "\n            "
-                    <input type="checkbox" name="qualifier-card-toolbar-view_switcher" value="column" data-value="column" data-focus="qualifier:card:toolbar.view_switcher:column">
-                      @checked true
-                      @value "column"
-                      @indeterminate false
-                    <span>
-                      #comment "?lit$#$"
-                      #text "Day Cards"
-                    #comment "?lit$#$"
                     #text "\n          "
                   #comment ""
                   #comment ""
@@ -1905,7 +1879,7 @@ dom 2: switcher names todos
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_now_next" hidden="">
                 #comment "?lit$#$"
-                #text "Two lines above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month."
+                #text "Above the days wherever today is shown: what is on now and until when, and what comes next. Not in Month."
               #text "\n            "
             #comment ""
             #comment ""

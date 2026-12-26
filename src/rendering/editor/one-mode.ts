@@ -6,10 +6,24 @@
  * block holds the mode's own lines, and what it doesn't have it takes from its layout or the card. So
  * a mode needs no rule of its own for a field, and nothing on the layout's page moves.
  *
+ * All of Agenda goes the same way. Two views draw its modes, so its page holds both views' blocks with
+ * the lines the modes share, `agenda.event_gap`, and a change to either is one of those. So does all of
+ * Grid, whose block holds what draws the mode it opens in, that mode's own lines among it.
+ *
  * DOM-free.
  */
 
-import { lineBlocks, pageViewOf, seenIn, seenOut, writesForAll } from './layout-lines';
+import {
+  type Edited,
+  lineBlocks,
+  oneMode,
+  pageViewOf,
+  seenIn,
+  seenOut,
+  viewsOf,
+  writesForAll,
+} from './layout-lines';
+import { SEEN_TOGETHER } from './modes';
 import { storedBlock } from './value';
 import type { WriteState } from './write-frames';
 import { DEFAULT_CONFIG } from '../../config/config';
@@ -23,6 +37,9 @@ export const MODES_TO_EDIT: ReadonlyArray<Place> = LAYOUT_NAMES.flatMap((layout)
     .map((mode): Place => ({ layout, mode }))
     .filter((place) => pageViewOf(place) !== undefined),
 );
+
+/** The layouts whose page of all modes is seen as one, too. */
+export const LAYOUTS_TO_EDIT: ReadonlyArray<Edited> = Object.values(SEEN_TOGETHER);
 
 /** What a mode's held text is kept under. No path of the configuration is written with a slash. */
 const textKey = ({ layout, mode }: Place): string => `${layout}/${mode}/`;
@@ -62,21 +79,26 @@ function lineDefaults(seen: Types.Config): Raw {
 }
 
 /**
- * The editor's state as the pages of one mode read it, the text held for its fields included.
+ * The editor's state as the pages of one mode read it, or of a layout's modes together, the text held
+ * for its fields included.
  *
  * @param state - What a write reads of the editor
- * @param place - The mode
+ * @param edited - The mode, or the layout
  * @returns The state to read from, or to change and hand to {@link inMode}'s way back
  */
 export function stateIn<S extends Pick<WriteState, 'config' | 'pending'>>(
   state: S,
-  place: Place,
+  edited: Edited,
 ): S {
+  const seen = seenIn(state.config, edited);
+  const config = { ...seen, ...lineDefaults(seen) };
+  const place = oneMode(edited);
+  // The text held on the page of all modes is under the views' blocks, as it always was.
+  if (place === undefined) return { ...state, config };
   const block = `${OLD_BLOCKS[pageViewOf(place)!].key}.`;
-  const seen = seenIn(state.config, place);
   return {
     ...state,
-    config: { ...seen, ...lineDefaults(seen) },
+    config,
     pending: {
       ...without(without(state.pending, block), textKey(place)),
       ...renamedText(state.pending, textKey(place), block),
@@ -94,27 +116,30 @@ const without = (pending: Readonly<Record<string, string>>, prefix: string) =>
  * a mode's first line for the forecast, which counts as a whole, takes the layout's others along.
  *
  * @param state - What the write reads of the editor
- * @param place - The mode
+ * @param edited - The mode, or the layout whose modes it reaches together
  * @param write - The write, as any page of the mode's view makes it
- * @returns The state it leaves, the layout's own page as it was
+ * @returns The state it leaves, the pages it is not for as they were
  */
 export function inMode<S extends Pick<WriteState, 'config' | 'pending'>>(
   state: S,
-  place: Place,
+  edited: Edited,
   write: (seen: S) => S,
 ): S {
-  const view = pageViewOf(place)!;
-  const { key } = OLD_BLOCKS[view];
-  const text = `${key}.`;
-  const seen = stateIn(state, place);
+  const seen = stateIn(state, edited);
   const written = write(seen);
-  const authored = asRaw(seen.config)[key];
-  const own = storedBlock(written.config, view, authored);
+  const blocks = viewsOf(edited).map((view) => {
+    const { key } = OLD_BLOCKS[view];
+    return [key, storedBlock(written.config, view, asRaw(seen.config)[key])] as const;
+  });
   const card = asRaw(state.config);
   const ofCard = Object.fromEntries(LINE_DEFAULT_KEYS.map((each) => [each, card[each]]));
+  const config = seenOut({ ...written.config, ...ofCard, ...Object.fromEntries(blocks) });
+  const place = oneMode(edited);
+  if (place === undefined) return { ...written, config };
+  const text = `${blocks[0][0]}.`;
   return {
     ...written,
-    config: seenOut({ ...written.config, ...ofCard, [key]: own }),
+    config,
     pending: {
       ...without(written.pending, text),
       ...Object.fromEntries(

@@ -14,10 +14,21 @@
  * Free of Lit and the DOM, like every editor module but the element and its styles.
  */
 
+import { withoutModes } from './layout-lines';
 import * as Types from '../../config/types';
 import type { MisplacedOption } from '../../config/view';
 import * as ViewConfig from '../../config/view';
 import * as Helpers from '../../utils/helpers';
+
+/**
+ * The options the card ignores where they are written, asked of the YAML: the editor's working form
+ * keeps what a layout opens in and offers in its page's block, under names the card has for Month's.
+ *
+ * @param raw - The working form as stored
+ * @returns The findings
+ */
+export const misplacedIn = (raw: Readonly<Record<string, unknown>>): MisplacedOption[] =>
+  ViewConfig.findMisplacedOptions(withoutModes(raw));
 
 /** A view-block key (`list`, `column`, `time_grid`), or `null` for the top level. */
 export type Place = string | null;

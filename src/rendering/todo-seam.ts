@@ -177,13 +177,20 @@ export interface TodoGridInput {
     readonly span: number;
     readonly row: number;
   }>;
-  /** `allday_band_max_rows`. */
+  /** `allday_band_max_rows`, or 0 where each day's band items are a count beside its date. */
   readonly maxRows: number;
   /**
    * By column, whether the band keeps its last row for the day's "+N more", which counts the
    * all-day events it has no row for: the day's to-dos are drawn above it.
    */
   readonly reserved: ReadonlyArray<boolean>;
+  /** By column, the all-day events the band has no row for. */
+  readonly events: ReadonlyArray<number>;
+  /**
+   * Whether the band ends a busy column with its next item and "+N" (three rows or fewer): a
+   * column whose events all have a row hands its next to-do back for that (`TodoGridParts.more`).
+   */
+  readonly short: boolean;
   /** The drawn hours, as minutes of the day. */
   readonly startMin: number;
   readonly endMin: number;
@@ -220,9 +227,12 @@ export interface TodoGridParts {
   readonly bandRows: number;
   /**
    * By column, the day's "+N more" where it counts to-dos or the band keeps a row for it: the
-   * to-dos it counts and its band row. The card draws it, counting its hidden events too.
+   * to-dos it counts and its band row. The card draws it, counting its hidden events too, after
+   * `item`, the column's next to-do, where a short band ends with one.
    */
-  readonly more: ReadonlyArray<{ readonly todos: number; readonly row: number } | undefined>;
+  readonly more: ReadonlyArray<
+    { readonly todos: number; readonly row: number; readonly item?: unknown } | undefined
+  >;
   /** Columns that ask the card to keep their band's last row for "+N more", a banner holding it. */
   readonly reserve: ReadonlyArray<number>;
   readonly band: unknown;
@@ -281,12 +291,20 @@ export interface TodoLeaves {
   ): boolean;
   /**
    * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its
-   * name's to-dos (spec §4.6).
+   * name's to-dos (spec §4.6), with each to-do and whose it is for a name that says them.
    */
   narrow(
     todos: unknown,
     events: ReadonlyArray<CalendarEventData>,
-  ): { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> };
+  ): {
+    readonly name: string;
+    readonly marks: ReadonlyArray<TodoNarrowMark>;
+    readonly items: ReadonlyArray<{
+      readonly owner: string;
+      readonly source: string;
+      readonly title: string;
+    }>;
+  };
   /**
    * What a Day List draws beside its header (spec §4.6): today's overdue entry, today's after its
    * word where another day is selected, or `nothing`. Drawn by the card after the header, not

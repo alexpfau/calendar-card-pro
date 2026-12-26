@@ -357,7 +357,7 @@ todos:
   To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**, with a small list in place of the circle: a press on
   it opens the day's panel, which lists them all. What Grid cannot draw is counted in the day's
-  **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
+  **+N more**, or **+N** after the day's last item, in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
   last line. Where the band has no row for today's overdue count, Grid puts the count beside
   today's day number, above the month when shown. Checking off the last overdue to-do empties
@@ -583,8 +583,9 @@ todos:
 
 Where the sidebar fits, it starts the same way with or without a toolbar: Automatic (the default)
 opens it, except on a Month card under about 1,000 px, or 1,200 px in its Day List, and beside Columns or Grid where they would
-drop below three days beside it, such as a week of columns under about 760 px; authors can choose
-Open or Closed instead. A
+drop below three days beside it, such as a week of columns under about 760 px, and beside one day of
+Grid whose lanes scroll where no more than half of them would stay whole; authors can choose Open or
+Closed instead. A
 toolbar adds the sidebar button, so each viewer can change it, and
 [their device remembers](/features/header-toolbar#what-each-device-remembers). The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.

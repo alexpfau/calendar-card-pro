@@ -90,6 +90,12 @@ export interface Config {
    */
   readonly _dayLine?: { readonly anchorToday: boolean };
   /**
+   * Set by the card on the configuration Grid is drawn with while the height a host gives it leaves
+   * less than two hours under its dates and its all-day band, never written (`GridRoom.low`): the
+   * dates then take one line, each with a count of its all-day items, and there is no band.
+   */
+  readonly _gridLow?: boolean;
+  /**
    * Set by the card while its lists put to-dos on its days, never written (backlog item 619):
    * whether List and Columns draw the day line there, which decides how far a to-do's ring reaches
    * past an event's accent bar, and so how much later every lane starts
@@ -105,6 +111,12 @@ export interface Config {
    * room in each day (`ViewConfig.laneFit`). Absent where Grid draws no lanes.
    */
   readonly _gridLanes?: number;
+  /**
+   * Set by the card, never written: the pixels Grid's hours are drawn at, where `time_font_size` is a
+   * length only the page can resolve and Grid draws lanes, whose room is what the hours leave
+   * (`ViewConfig.relativeGridFonts`).
+   */
+  readonly _gridTimeFontPx?: number;
   /**
    * Set by the card for what its mode menu adds, never written (`config/v8/shown.ts`): the views a
    * pick there can reach beyond the switcher's, the days and weeks to load for them, and the most
@@ -1115,6 +1127,9 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
 
   /** Whether the Day List beside the small month runs through every day (`monthScroll`). */
   scroll?: 'auto' | 'on' | 'off';
+
+  /** Whether the Day List under the small month does (`monthNarrowScroll`). */
+  narrow_scroll?: 'auto' | 'on' | 'off';
 
   /** How many weeks the month draws under `start: week`, 1 to 6. */
   weeks?: number;
@@ -2882,6 +2897,11 @@ export interface Translations {
   modePlanner: string;
   /** Year as one column of dates. */
   modeDates: string;
+  modeMonthColumns: string;
+  lineMonthColumns: string;
+  modeMonths: string;
+  /** `{count}` months side by side, by plural form. */
+  modeMonthCount: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
   lineSummary: string;
@@ -2908,6 +2928,8 @@ export interface Translations {
   moreDays: string;
   fewerWeeks: string;
   moreWeeks: string;
+  fewerMonths: string;
+  moreMonths: string;
   /** Under a number the card has no room for: "7 where there is room". */
   whereRoom: string;
   /** The menu's last line, naming the modes left out at this width, `{modes}` joined by commas. */
@@ -2983,6 +3005,9 @@ export interface Translations {
 
   /** From the Day List beside a small month back to its weeks, on a button only the keyboard sees. */
   backToMonth: string;
+  /** The button that shows the whole month over the days' list again, and the one that shows one week. */
+  showMonth: string;
+  showWeek: string;
 
   /** That list's own name, for assistive technology: "Days". */
   dayList: string;

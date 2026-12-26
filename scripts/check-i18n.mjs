@@ -1584,6 +1584,43 @@ const IDENTICAL_TO_ENGLISH_ANY_LANGUAGE = new Set([
  * Keyed `lang:key`. Each entry is a loanword the language genuinely uses, not a gap.
  */
 const IDENTICAL_TO_ENGLISH_OK = new Set([
+  // The same word there.
+  'es:overlay.size.option.panel.label',
+  'nb:overlay.size.option.panel.label',
+  'pl:overlay.size.option.panel.label',
+  'sk:overlay.size.option.panel.label',
+  'sv:overlay.size.option.panel.label',
+  // "No", and what the calendar filter is called there.
+  'es:quick_setup.phones.no',
+  'it:quick_setup.phones.no',
+  'de:idle_return.to.option.calendars.label',
+  'et:idle_return.to.option.calendars.label',
+  'nb:idle_return.to.option.calendars.label',
+  'sk:idle_return.to.option.calendars.label',
+  'sv:idle_return.to.option.calendars.label',
+  // Months whose names are the same words there.
+  'de:year.start_month.option.4.label',
+  'de:year.start_month.option.8.label',
+  'de:year.start_month.option.9.label',
+  'de:year.start_month.option.11.label',
+  'et:year.start_month.option.8.label',
+  'et:year.start_month.option.9.label',
+  'et:year.start_month.option.11.label',
+  'nb:year.start_month.option.4.label',
+  'nb:year.start_month.option.8.label',
+  'nb:year.start_month.option.9.label',
+  'nb:year.start_month.option.11.label',
+  'sk:year.start_month.option.8.label',
+  'sk:year.start_month.option.9.label',
+  'sk:year.start_month.option.11.label',
+  'sk:year.start_month.option.12.label',
+  'sv:year.start_month.option.4.label',
+  'sv:year.start_month.option.9.label',
+  'sv:year.start_month.option.11.label',
+  'sv:year.start_month.option.12.label',
+  // Countdown is the German word too, and Planner what an Italian wall planner is called.
+  'de:heading.year_countdown',
+  'it:year.start.option.planner.label',
   // Match "Home-Assistant-Template" in the German title helper.
   'de:color.template',
   // Start, the heading of what a narrow card opens in, a word of these languages too.
@@ -1591,14 +1628,14 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   'nb:heading.narrow_cards_open',
   'sv:heading.narrow_cards_open',
   // Agenda, the card's layout, whose name is the same word in these languages.
-  'de:layouts.agenda',
-  'es:layouts.agenda',
-  'eu:layouts.agenda',
-  'it:layouts.agenda',
-  'nb:layouts.agenda',
-  'pl:layouts.agenda',
-  'sk:layouts.agenda',
-  'sv:layouts.agenda',
+  'de:view.option.agenda.label',
+  'es:view.option.agenda.label',
+  'eu:view.option.agenda.label',
+  'it:view.option.agenda.label',
+  'nb:view.option.agenda.label',
+  'pl:view.option.agenda.label',
+  'sk:view.option.agenda.label',
+  'sv:view.option.agenda.label',
   // "Layout" is the glossary's decided word in these languages, and German's plural is the same.
   'de:overview.layouts',
   'de:quick_setup.review.layouts',

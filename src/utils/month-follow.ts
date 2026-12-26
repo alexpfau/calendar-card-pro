@@ -28,6 +28,8 @@ export const FOLLOW = {
    */
   beyond: 7,
   spare: 2,
+  /** How long after a hand's last scroll the weeks come to rest on whole ones, in milliseconds. */
+  rest: 140,
   /** From how many days before a month's end the next one is loaded. */
   ahead: 14,
 } as const;

@@ -57,6 +57,7 @@ describe('the table of modes', () => {
       ['weeks', 'month', 'Weeks', 'The coming weeks', [1, 6]],
       ['day_list', 'month', 'Day List', 'A small month and its days', undefined],
       ['planner', 'year', 'Planner', 'A row per month', undefined],
+      ['month_columns', 'year', 'Month Columns', 'Months side by side', [1, 12]],
       ['dates', 'year', 'Dates', 'A list of dates', undefined],
     ]);
   });
@@ -68,21 +69,25 @@ describe('the table of modes', () => {
     expect(new Set(drawn).size).toBe(drawn.length);
   });
 
-  it('offers what the author leaves, and nothing nobody draws yet', () => {
+  it('offers what the author leaves', () => {
     expect(offeredModes({}, 'month')).toEqual(['full_month', 'weeks', 'day_list']);
     expect(offeredModes({ month: { mode: 'weeks', modes: ['weeks'] } }, 'month')).toEqual([
       'weeks',
     ]);
     expect(offeredModes({}, 'agenda')).toEqual(['list', 'summary', 'day_cards']);
-    expect(offeredModes({ year: { mode: 'month_columns' } }, 'year')).toEqual(['planner', 'dates']);
+    expect(offeredModes({ year: { mode: 'month_columns' } }, 'year')).toEqual([
+      'planner',
+      'month_columns',
+      'dates',
+    ]);
     expect(offeredModes({ time_grid: { modes: ['day'] } }, 'time_grid')).toContain('day');
   });
 
-  it('opens a layout in a mode something draws', () => {
+  it('opens a layout in the mode its author names', () => {
     expect(openingMode({ agenda: { mode: 'summary' } }, 'agenda')).toBe('summary');
     expect(openingMode({ month: { mode: 'day_list' } }, 'month')).toBe('day_list');
     const columns = { mode: 'month_columns', modes: ['month_columns'] };
-    expect(openingMode({ year: columns }, 'year')).toBe('planner');
+    expect(openingMode({ year: columns }, 'year')).toBe('month_columns');
     expect(openingMode({ year: { mode: 'dates' } }, 'year')).toBe('dates');
     expect(LAYOUT_OF.column).toEqual({ layout: 'agenda', mode: 'day_cards' });
   });

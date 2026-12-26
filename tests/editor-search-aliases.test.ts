@@ -93,12 +93,34 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'start_date_mode.aliases': { field: 'start_date_mode', scope: 'card', queries: ['tomorrow'] },
   // The words of the request for Month's coming weeks (#239): "the next weeks", "4 weeks".
+  'list.start.aliases': {
+    field: 'start',
+    scope: 'card',
+    queries: ['day cards', 'snippet', 'side by side'],
+  },
+  'list.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'list.lines.aliases': { field: 'lines', scope: 'card', queries: ['snippet', 'summary lines'] },
   'month.start.aliases': {
     field: 'start',
     scope: 'card',
     queries: ['next weeks', 'rolling', 'four weeks', 'first week', 'mini month'],
   },
   'month.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'time_grid.start.aliases': {
+    field: 'start',
+    scope: 'card',
+    queries: ['one day', 'day view', 'week view'],
+  },
+  'time_grid.modes.aliases': {
+    field: 'modes',
+    scope: 'card',
+    queries: ['mode menu', 'allowed modes'],
+  },
+  'time_grid.lanes_switch.aliases': {
+    field: 'lanes_switch',
+    scope: 'card',
+    queries: ['lock lanes', 'toggle lanes'],
+  },
   'now_next.aliases': {
     field: 'now_next',
     scope: 'card',
@@ -206,6 +228,20 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     field: 'narrow_cards',
     scope: 'page',
     queries: ['phone', 'mobile', 'small screen'],
+  },
+  'page.year.aliases': {
+    field: 'year',
+    scope: 'page',
+    queries: ['annual', 'twelve months', 'wall planner'],
+  },
+  'year.sources.aliases': { field: 'sources', scope: 'card', queries: ['birthdays', 'trips'] },
+  'year.start.aliases': { field: 'start', scope: 'card', queries: ['list of dates'] },
+  'year.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'year.months.aliases': { field: 'months', scope: 'card', queries: ['how many months'] },
+  'year.start_month.aliases': {
+    field: 'start_month',
+    scope: 'card',
+    queries: ['school year', 'fiscal year'],
   },
   'narrow.view.aliases': { field: 'view', scope: 'card', queries: ['phone layout'] },
   'narrow.below.aliases': { field: 'below', scope: 'card', queries: ['breakpoint'] },

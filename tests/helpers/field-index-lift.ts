@@ -131,6 +131,8 @@ export const HOLDS: ReadonlyArray<string> = [
 function candidateValues(node: SelectorSchema, current: unknown): unknown[] {
   const selector = node.selector;
   let values: ReadonlyArray<unknown> = [];
+  // Calendars in Year, whose checkboxes are the card's calendars.
+  if (node.name === 'sources') return [['calendar.anna'], ['calendar.ben']];
   if ('boolean' in selector) {
     values = [true, false];
   } else if ('number' in selector) {

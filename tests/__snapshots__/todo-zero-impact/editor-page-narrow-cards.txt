@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 79022 b114160ab41c1b87
+      #adopted 81025 0300ebe6872c6b38
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -175,7 +175,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="field-form" data-hass="steady">
-                  @schema [{"type":"grid","name":"narrow","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"same","label":"Same as Wide Cards"},{"value":"list","label":"List"},{"value":"column","label":"Day Cards"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"},{"value":"year","label":"Year"}]}},"titleKey":"narrow.view"}]}]
+                  @schema [{"type":"grid","name":"narrow","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"same","label":"Same as Wide Cards"},{"value":"agenda","label":"Agenda"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"},{"value":"year","label":"Year"}]}},"titleKey":"narrow.view"}]}]
                   @data {"narrow":{"view":"same"}}
                 #text "\n      "
                 #comment "?lit$#$"
@@ -192,7 +192,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.mode" aria-label="Mode on Narrow Cards. Appears once narrow cards open in Grid or Month.">
+            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.mode" aria-label="Mode on Narrow Cards. Appears once narrow cards open in Agenda, Grid or Month.">
               #text "\n    "
               #comment "?lit$#$"
               <span class="setting-label">
@@ -201,7 +201,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n    "
               <span class="setting-gated-when">
                 #comment "?lit$#$"
-                #text "Appears once narrow cards open in Grid or Month."
+                #text "Appears once narrow cards open in Agenda, Grid or Month."
               #text "\n  "
             #comment ""
             #comment ""

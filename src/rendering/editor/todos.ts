@@ -197,6 +197,8 @@ export const CALENDAR_FIELDS: ReadonlyArray<FieldId> = [
   'actions:allow_event_edit',
   'actions:allow_event_delete',
   'actions:overlay.view',
+  'actions:overlay.mode',
+  'actions:overlay.modes',
   'actions:overlay.days_to_show',
   'actions:refresh_interval',
   'actions:refresh_on_navigate',

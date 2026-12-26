@@ -133,6 +133,7 @@ const ROWS: Array<[name: string, value: unknown, own: Config, other: Config]> = 
   // A number the card says for all its layouts is this one's too.
   ['count.day_cards', 2, { days_to_show: 6 }, { time_grid: { days: { days_to_show: 6 } } }],
   ['count.weeks', 2, { month: { weeks: { count: 5 } } }, { month: { mode: 'weeks' } }],
+  ['count.month_columns', 5, { year: { month_columns: { months: 7 } } }, { days_to_show: 6 }],
   ['lanes', true, { time_grid: { day: { lanes: true } } }, { agenda: { lanes: true } }],
   // The most it allows counts too: another number is another start.
   ['columns', false, { agenda: { list: { columns: 3 } } }, { agenda: { lanes: true } }],

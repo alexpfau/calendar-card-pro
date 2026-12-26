@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 79022 b114160ab41c1b87
+      #adopted 81025 0300ebe6872c6b38
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -447,13 +447,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n              "
                   <label class="layout-pick">
                     #text "\n                "
-                    <input type="radio" name="view" value="list" data-focus="view:list" aria-label="List">
+                    <input type="radio" name="view" value="list" data-focus="view:list" aria-label="Agenda">
                       @checked true
                       @value "list"
                       @indeterminate false
                     #text "\n              "
                   #text "\n              "
-                  <button type="button" class="layout-open" data-focus="layout:list" aria-label="List Settings" aria-describedby="layout-list-description">
+                  <button type="button" class="layout-open" data-focus="layout:agenda" aria-label="Agenda Settings" aria-describedby="layout-list-description">
                     #text "\n                "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
@@ -462,48 +462,12 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n                  "
                       <span class="display-label">
                         #comment "?lit$#$"
-                        #text "List"
+                        #text "Agenda"
                       #text "\n                  "
                       #comment "?lit$#$"
                       <span class="display-description" id="layout-list-description">
                         #comment "?lit$#$"
-                        #text "Days stacked, one per row"
-                      #text "\n                "
-                    #text "\n                "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
-                      #text "\n    "
-                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
-                      #text "\n  "
-                    #text "\n              "
-                  #text "\n            "
-                #comment ""
-                #comment ""
-                <div class="display-choice layout-choice">
-                  #text "\n              "
-                  <label class="layout-pick">
-                    #text "\n                "
-                    <input type="radio" name="view" value="column" data-focus="view:column" aria-label="Day Cards">
-                      @checked false
-                      @value "column"
-                      @indeterminate false
-                    #text "\n              "
-                  #text "\n              "
-                  <button type="button" class="layout-open" data-focus="layout:column" aria-label="Day Cards Settings" aria-describedby="layout-column-description">
-                    #text "\n                "
-                    #comment "?lit$#$"
-                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%225%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2217.5%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%225%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%225%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2210.5%22%20width%3D%2213%22%20height%3D%2218.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2217.5%22%20y%3D%2210.5%22%20width%3D%2213%22%20height%3D%2218.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2210.5%22%20width%3D%2213%22%20height%3D%2218.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n                "
-                    <span class="display-text">
-                      #text "\n                  "
-                      <span class="display-label">
-                        #comment "?lit$#$"
-                        #text "Day Cards"
-                      #text "\n                  "
-                      #comment "?lit$#$"
-                      <span class="display-description" id="layout-column-description">
-                        #comment "?lit$#$"
-                        #text "Days side by side"
+                        #text "Your days in order: a list, a summary or side by side"
                       #text "\n                "
                     #text "\n                "
                     #comment "?lit$#$"
@@ -576,6 +540,42 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       <span class="display-description" id="layout-month-description">
                         #comment "?lit$#$"
                         #text "A whole month, a row per week"
+                      #text "\n                "
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                    #text "\n              "
+                  #text "\n            "
+                #comment ""
+                #comment ""
+                <div class="display-choice layout-choice">
+                  #text "\n              "
+                  <label class="layout-pick">
+                    #text "\n                "
+                    <input type="radio" name="view" value="year" data-focus="view:year" aria-label="Year">
+                      @checked false
+                      @value "year"
+                      @indeterminate false
+                    #text "\n              "
+                  #text "\n              "
+                  <button type="button" class="layout-open" data-focus="nav:year" aria-label="Year Settings" aria-describedby="layout-year-description">
+                    #text "\n                "
+                    #comment "?lit$#$"
+                    <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
+                    #text "\n                "
+                    <span class="display-text">
+                      #text "\n                  "
+                      <span class="display-label">
+                        #comment "?lit$#$"
+                        #text "Year"
+                      #text "\n                  "
+                      #comment "?lit$#$"
+                      <span class="display-description" id="layout-year-description">
+                        #comment "?lit$#$"
+                        #text "Twelve months at once, or a list of the year’s dates"
                       #text "\n                "
                     #text "\n                "
                     #comment "?lit$#$"

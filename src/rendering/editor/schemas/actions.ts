@@ -13,17 +13,20 @@ import {
 import { RETURN_PARTS } from '../../../config/idle-return';
 import { MINUTE_STEPS } from '../../../config/minute-step';
 import { OVERLAY_SIZES } from '../../../config/overlay';
-import { VIEWS } from '../../../config/views';
+import type { Layout } from '../../../config/v8/types';
 import * as Helpers from '../../../utils/helpers';
-import { fullSizeToolbarConfig } from '../full-size';
+import { FULL_SIZE_KEY, fullSizeToolbarConfig } from '../full-size';
 import type { HaFormSchema } from '../ha-form';
 import { RETURN_DEVICES, returnsAfter } from '../idle-return';
+import { fullStart, modeNameKey, wordOf } from '../layout-lines';
+import { lookup } from '../localize';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
-import { CARD_TAP_ACTION, cardTapIsSet } from '../value';
-import { blockScope, bool, multiSelect, number, select } from './common';
+import { CARD_TAP_ACTION, SAME_START, cardTapIsSet } from '../value';
+import { SWITCHER_LAYOUTS } from '../workspace';
+import { blockScope, bool, multiSelect, number, options, select } from './common';
 
 /**
  * Actions this card implements itself, which Home Assistant cannot know about.
@@ -211,6 +214,8 @@ const actionsSchema = Helpers.memoizeLast(
     lists: boolean,
     cardTaps: boolean,
     returns: boolean,
+    layout: Layout,
+    modes: string,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -264,7 +269,7 @@ const actionsSchema = Helpers.memoizeLast(
     // other option of the overlay is YAML's, listed on that page. A card with lists alone opens on
     // its To-dos view, with no layout or days to choose.
     blockScope('overlay', [
-      ...(calendars ? [select(language, 'view', VIEWS, 'view'), number('days_to_show', 1)] : []),
+      ...(calendars ? fullSizeStart(language, layout, modes.split(',')) : []),
       // How large it is drawn, a card with lists alone included.
       select(language, 'size', OVERLAY_SIZES, 'overlay.size'),
       // Its own key: the card's Show Toolbar names the card's toolbar. The controls are named as
@@ -295,6 +300,32 @@ const actionsSchema = Helpers.memoizeLast(
 );
 
 /**
+ * What full size opens in: a layout, the mode it opens there and those viewers can pick, and its days.
+ *
+ * @param language - Editor language
+ * @param layout - The layout it opens in
+ * @param words - The modes it can draw there, in the words of the layout's page
+ * @returns The fields
+ */
+function fullSizeStart(
+  language: string,
+  layout: Layout,
+  words: ReadonlyArray<string>,
+): HaFormSchema[] {
+  const modes = words.map((word) => ({
+    value: word,
+    label: lookup(language, modeNameKey(layout, word)) ?? word,
+  }));
+  const same = options(language, `${FULL_SIZE_KEY}.mode`, [SAME_START]);
+  return [
+    select(language, 'view', SWITCHER_LAYOUTS, 'view'),
+    { name: 'mode', selector: { select: { mode: 'dropdown', options: [...same, ...modes] } } },
+    { name: 'modes', selector: { select: { mode: 'list', multiple: true, options: modes } } },
+    number('days_to_show', 1),
+  ];
+}
+
+/**
  * Builds the Actions & Refresh panel schema for a context.
  *
  * @param ctx - Schema context
@@ -302,6 +333,7 @@ const actionsSchema = Helpers.memoizeLast(
  */
 export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
   const fullSize = Config.resolveToolbar(fullSizeToolbarConfig(ctx.config));
+  const full = fullStart(ctx.config as unknown as Record<string, unknown>);
   return actionsSchema(
     ctx.language,
     Synthetic.eventOpensDetails(ctx.config),
@@ -313,5 +345,7 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     todosApply(ctx.config),
     cardTapIsSet(ctx.config.tap_action),
     returnsAfter((ctx.config as { idle_return?: { minutes?: unknown } }).idle_return?.minutes),
+    full.layout,
+    full.every.map(wordOf).join(),
   );
 }

@@ -727,6 +727,62 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mores(card)).toEqual(['0/3 +4 more', '1/2 +1 more']);
   });
 
+  it('keeps the counts of events and of to-dos in the order of the days, whichever comes or goes', async () => {
+    const fairs = (day: number, count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        calendar: ANNA,
+        summary: `Fair ${index}`,
+        start: { date: `2026-06-${day}` },
+        end: { date: `2026-06-${day + 1}` },
+      }));
+    const chores = (day: number, count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        pushed(`c${day}-${index}`, `Chore ${index}`, { due: `2026-06-${day}` }),
+      );
+    // To-dos alone today and on Tuesday, events alone on Thursday.
+    moreEvents = fairs(18, 3);
+    lists = { [CHORES]: [...chores(17, 3), ...chores(23, 3)] };
+    const card = await mount({ time_grid: { allday_band_max_rows: 1 } });
+    const days = () => mores(card).map((more) => more.split('/')[0]);
+    expect(days()).toEqual(['0', '1', '6']);
+    const buttons = $$(card, '.grid-more');
+    // Events join Tuesday's to-dos, and go again.
+    for (const events of [[...fairs(18, 3), ...fairs(23, 3)], fairs(18, 3)]) {
+      moreEvents = events;
+      await (card as Card & { updateEvents(mode: string): Promise<void> }).updateEvents('reload');
+      await play(card);
+      expect(days()).toEqual(['0', '1', '6']);
+      expect($$(card, '.grid-more')).toEqual(buttons);
+    }
+  });
+
+  it('counts a day’s to-dos and today’s overdue ones beside the date on a card too low for a band', async () => {
+    const own = (name: 'clientHeight' | 'offsetHeight', wanted: string, px: number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains(wanted) ? px : 0;
+      });
+    own('clientHeight', 'content-container', 100);
+    own('offsetHeight', 'grid-head', 55);
+    lists = {
+      [CHORES]: [
+        pushed('a', 'Call the dentist', { due: '2026-06-17' }),
+        pushed('b', 'Return the library books', { due: '2026-06-15' }),
+        pushed('c', 'Pack the swim bag', { due: '2026-06-18' }),
+      ],
+    };
+    const card = await mount({ height: '100px' });
+    expect($(card, '.grid-low')).not.toBeNull();
+    expect($$(card, '.todo-grid-pill, .todo-grid-mark, .todo-grid-entry')).toEqual([]);
+    expect(
+      $$(card, '.grid-day-header .grid-more').map((more) => more.getAttribute('aria-label')),
+    ).toEqual([
+      expect.stringMatching(/^\+2 more, 2 to-dos, .*June 17/),
+      expect.stringMatching(/^\+1 more, 1 to-do, .*June 18/),
+      // Camp, on each of its days.
+      ...[19, 20, 21].map((day) => expect.stringMatching(new RegExp(`June ${day}`))),
+    ]);
+  });
+
   it('draws a timed one where no event is, collapses those that meet, counts the rest', async () => {
     unlayOut = layOutGrid();
     const card = await mount();
@@ -1152,9 +1208,12 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       },
     ];
     const card = await mount({ todo_lists: [], time_grid: { allday_band_max_rows: 1 } });
-    // Friday holds Camp and the fair in one row: "+2 more", Camp counted on each of its days.
-    expect(mores(card)).toEqual(['2/1 +2 more', '3/1 +1 more', '4/1 +1 more']);
-    expect($$(card, '.grid-banner')).toEqual([]);
+    // Friday holds Camp and the fair in one row: Camp and "+1", and Camp goes on after it.
+    expect(mores(card)).toEqual(['2/1 +1']);
+    expect($$(card, '.grid-last').map((row) => styleOf(row, 'grid-column'))).toEqual([
+      '4 / span 1',
+      '5 / span 2',
+    ]);
     $(card, '.grid-more')!.click();
     await play(card);
     const panel = document.body.querySelector(DAY_PANEL_TAG) as HTMLElement & { open?: boolean };
@@ -1180,7 +1239,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       time_grid: { allday_band_max_rows: 1, show_past_events: true },
       month: { show_past_events: false },
     });
-    expect(mores(card)[0]).toBe('0/1 +2 more');
+    expect(mores(card)[0]).toBe('0/1 +1');
     $(card, '.grid-more')!.click();
     await play(card);
     const panel = document.body.querySelector(DAY_PANEL_TAG);
@@ -1209,7 +1268,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
         },
         month: { multiday_banners: false, filter_duplicates: true },
       });
-      expect(mores(card)[0]).toBe('0/1 +2 more');
+      expect(mores(card)[0]).toBe('0/1 +1');
       $(card, '.grid-more')!.click();
       await play(card);
       const panel = document.body.querySelector(DAY_PANEL_TAG);
@@ -1244,7 +1303,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
         },
         month: { multiday_banners: false, filter_duplicates: false },
       });
-      expect(mores(card)).toEqual(['0/1 +2 more']);
+      expect(mores(card)).toEqual(['0/1 +1']);
       $(card, '.grid-more')!.click();
       await play(card);
       const panel = document.body.querySelector(DAY_PANEL_TAG);
@@ -1264,7 +1323,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     };
     const card = await mount(config);
     const notes = (of = card) =>
-      $$(of, '.lane-header').map((head) => head.querySelector('.lane-note') !== null);
+      $$(of, '.lane-header').map((head) => head.querySelector('.label-name') !== null);
     expect(notes()).toEqual([false, false]);
     await push(card, CHORES, [pushed('g1', 'Call the dentist', { due: '2026-06-17' })]);
     expect(notes()).toEqual([false, false]);
@@ -1291,7 +1350,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     moreEvents = fairs('2026-06-17');
     const card = await mount({ todo_lists: [], time_grid: { allday_band_max_rows: 1 } });
     // Wednesday's two share its one row, and Camp keeps Friday's: the button after Camp's.
-    expect(mores(card)).toEqual(['0/1 +2 more']);
+    expect(mores(card)).toEqual(['0/1 +1']);
     const wednesday = $(card, '.grid-more')!;
     wednesday.click();
     await play(card);
@@ -1303,7 +1362,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     moreEvents = fairs('2026-06-18');
     await (card as unknown as { updateEvents(force?: boolean): Promise<void> }).updateEvents(true);
     await play(card);
-    expect(mores(card)).toEqual(['1/1 +2 more']);
+    expect(mores(card)).toEqual(['1/1 +1']);
     expect(wednesday.isConnected).toBe(false);
     expect(panel()?.open ?? false).toBe(false);
   });
@@ -1339,13 +1398,13 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       [SHOPPING]: [],
     };
     const card = await mount({ time_grid: { allday_band_max_rows: 1 } });
-    // Friday's one row is Camp's; its to-do after the drawn hours needs a "+N more", so the row is
-    // the day's "+N more", counting both, and Camp is counted on each of its days.
-    expect(mores(card)).toEqual(['2/1 +2 more', '3/1 +1 more', '4/1 +1 more']);
+    // Friday's one row is Camp's; its to-do after the drawn hours needs a count, so the row ends in
+    // one, and Camp goes on after it.
+    expect(mores(card)).toEqual(['2/1 +1']);
     expect($(card, '.grid-more')!.getAttribute('aria-label')).toBe(
-      '+2 more, 1 event, 1 to-do, Friday, June 19',
+      '+1 more, 1 to-do, Friday, June 19',
     );
-    expect($$(card, '.grid-banner')).toEqual([]);
+    expect($$(card, '.grid-banner')).toHaveLength(2);
   });
 
   it('draws no count of to-dos in a day’s header', async () => {
@@ -1843,7 +1902,7 @@ describe('Grid’s lanes', () => {
     );
   /** The band's "+N more" by lane, from 1. */
   const laneMores = (card: Card) =>
-    $$(card, '.grid-band-lanes > .grid-more').map(
+    $$(card, '.grid-band-lanes .grid-more').map(
       (more) =>
         `${styleOf(more, 'grid-column')}/${styleOf(more, 'grid-row')} ${more.getAttribute('aria-label')}`,
     );
@@ -1857,11 +1916,11 @@ describe('Grid’s lanes', () => {
       ),
     };
     const card = await oneDay();
-    expect(pills(card)).toEqual(['1/1 Call the dentist', '2/1 Milk', '2/2 Bread']);
-    // Anna's counts the one after the drawn hours, Ben's the two without a row.
+    expect(pills(card)).toEqual(['2/3 Rice', '1/1 Call the dentist', '2/1 Milk', '2/2 Bread']);
+    // Anna's counts the one after the drawn hours, Ben's the one without a row, after his third.
     expect(laneMores(card)).toEqual([
       '1/2 +1 more, 1 to-do, Anna, Wednesday, June 17',
-      '2/3 +2 more, 2 to-dos, Ben, Wednesday, June 17',
+      '2/3 +1 more, 1 to-do, Ben, Wednesday, June 17',
     ]);
     // A day more, and they share one band again.
     const several = await oneDay({ days_to_show: 2 });

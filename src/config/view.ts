@@ -465,6 +465,7 @@ export const MONTH_ONLY_KEYS = [
   'modes',
   'weeks',
   'scroll',
+  'narrow_scroll',
   'weekend_background_color',
   'today_background_color',
   'cell_event_font_size',
@@ -830,6 +831,12 @@ export const ENTITY_VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.Effect
   lane: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
   // An event is a bar in these two and stands on its own days, which is what a shade replaces.
   day_tint: new Set<Types.EffectiveView>(['month', 'year']),
+  // Year's Dates counts down as its calendars say, where its page's Show Countdown stands for the
+  // card's option (`year.show_countdown`).
+  show_countdown: new Set<Types.EffectiveView>(['list', 'column', 'grid', 'year']),
+  show_countdown_allday: new Set<Types.EffectiveView>(['list', 'column', 'year']),
+  countdown_max_days: new Set<Types.EffectiveView>(['list', 'column', 'grid', 'year']),
+  countdown_exact_days: new Set<Types.EffectiveView>(['list', 'column', 'grid', 'year']),
 };
 
 /**
@@ -1415,6 +1422,7 @@ export const MONTH_DEFAULTS = {
   modes: ['month', 'week', 'day_list'],
   weeks: MONTH_ROWS,
   scroll: 'auto',
+  narrow_scroll: 'auto',
   weekend_background_color: TIME_GRID_DEFAULTS.weekend_background_color,
   today_background_color: TIME_GRID_DEFAULTS.today_background_color,
   cell_event_font_size: '12px',
@@ -1426,7 +1434,7 @@ export const MONTH_DEFAULTS = {
  */
 type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
   ? Types.MonthStart
-  : K extends 'scroll' | 'modes'
+  : K extends 'scroll' | 'narrow_scroll' | 'modes'
     ? NonNullable<Types.MonthOverrides[K]>
     : (typeof MONTH_DEFAULTS)[K] extends number
       ? number
@@ -1440,8 +1448,8 @@ type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
  * reason {@link normalizeColumnValue} gives. The card's height and cap take `auto` and `none` as
  * well, and fold anything else that is not a length to them. `min_day_width` is a width above
  * zero. `start` is `week`, `day_list` or `month`, anything else `month`; `modes` those of the three
- * it names, every one where it is no list; `scroll` `on`, `off` or
- * `auto`, anything else `auto`; `weeks` a whole number from 1 to 6,
+ * it names, every one where it is no list; `scroll` and `narrow_scroll` `on`, `off`
+ * or `auto`, anything else `auto`; `weeks` a whole number from 1 to 6,
  * rounded and held there, and anything that is no number 6. The two tints take any string, as
  * Grid's do ({@link normalizeTimeGridValue}), and the two cell sizes any font size the card's own
  * take.
@@ -1465,7 +1473,7 @@ export function normalizeMonthValue(
     return value === 'week' || value === 'day_list' ? value : 'month';
   }
 
-  if (key === 'scroll') {
+  if (key === 'scroll' || key === 'narrow_scroll') {
     // YAML 1.1 reads a bare `on` or `off` as a boolean.
     if (value === true || value === 'on') return 'on';
     return value === false || value === 'off' ? 'off' : fallback;
@@ -1539,8 +1547,17 @@ export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
 export function summaryLines(config: Types.Config): Types.SummaryLines | undefined {
   const block = blockValues(config, 'list') as Types.SummaryBlock | undefined;
   if (block?.mode !== 'summary') return undefined;
-  return SUMMARY_LINES.find((lines) => lines === toValidNumber(block.lines, 0)) ?? 1;
+  return linesOf(block.lines);
 }
+
+/**
+ * The lines `agenda.summary.lines` allows a day.
+ *
+ * @param written - Its value
+ * @returns The lines, one where it is unwritten or no number a day can have
+ */
+export const linesOf = (written: unknown): Types.SummaryLines =>
+  SUMMARY_LINES.find((lines) => lines === toValidNumber(written, 0)) ?? 1;
 
 /**
  * The two forms a month draws, its weeks at full width or the narrow form with a day list, and the
@@ -3786,8 +3803,9 @@ function dayColumnViewOverheadPx(
  * the arithmetic rather than a special case guarding it.
  *
  * A non-pixel `time_font_size` (`1.5em`, `larger`, `calc(…)`) cannot be resolved without
- * a layout context, so it falls back to the base font and the factor is 1 again: the
- * unscaled constant, which is precisely what shipped before this scaled anything and so
+ * a layout context. Where Grid draws lanes, the card measures it (`_gridTimeFontPx`), since how
+ * many stay whole decides the sidebar. Elsewhere it falls back to the base font and the factor is
+ * 1 again: the unscaled constant, which is precisely what shipped before this scaled anything and so
  * is strictly no worse. Deliberately no warning — `time_font_size` is card-wide and
  * behaves correctly in list and column view, so warning from grid would fire on
  * configurations that are fine.
@@ -3805,7 +3823,8 @@ function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): numb
 }
 
 /**
- * The hour labels' size in pixels, the base size where only layout can resolve it.
+ * The hour labels' size in pixels: where only layout can resolve it, as the card measured it, or the
+ * base size where it did not.
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - Effective view, so a `time_grid:` block override is honored
@@ -3814,12 +3833,26 @@ function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): numb
 function axisFontPx(config: Types.Config, view: Types.EffectiveView): number {
   return parsePixelLength(
     String(resolveViewOption(config, 'time_font_size', view)),
-    GRID_AXIS_BASE_FONT_PX,
+    config._gridTimeFontPx ?? GRID_AXIS_BASE_FONT_PX,
   );
 }
 
 /** A font size the reservation reads exactly: a pixel length. */
 const PIXEL_FONT = /^\d+(?:\.\d+)?px$/i;
+
+/**
+ * The font sizes Grid is laid out by that only the page can resolve, such as `1.5rem` or a variable.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @returns Each as written: the hours' and counts', and the events' titles'
+ */
+export function relativeGridFonts(config: Types.Config): { time?: string; title?: string } {
+  const read = (option: 'time_font_size' | 'event_font_size') => {
+    const size = String(resolveViewOption(config, option, 'grid')).trim();
+    return PIXEL_FONT.test(size) ? undefined : size;
+  };
+  return { time: read('time_font_size'), title: read('event_font_size') };
+}
 
 /**
  * Whether Grid's axis has room for the now pill. A content-sized axis always does: the pill reaches
@@ -3955,7 +3988,7 @@ export function laneFit(
 }
 
 /** The narrowest lane of one day alone, in pixels (`dayLanePx`). */
-const DAY_LANE_PX = 64;
+export const DAY_LANE_PX = 64;
 
 /** How much of the first lane out of view shows, as a share of one, so that it reads as more. */
 const LANE_PEEK = 0.4;
@@ -4024,8 +4057,24 @@ export function dayLanesScrollPx(
   const room = gridDayRoomPx(config, widthPx);
   const { fits, scrolls } = dayLanePx(config, opened);
   if (lanes * fits <= room) return 0;
-  const whole = Math.max(1, Math.floor(room / scrolls - LANE_PEEK));
+  // Two whole ones wherever there is room for them, whatever is left of the next.
+  const whole = Math.max(room >= 2 * scrolls ? 2 : 1, Math.floor(room / scrolls - LANE_PEEK));
   return Math.round(lanes * Math.max(scrolls, room / (whole + LANE_PEEK)));
+}
+
+/**
+ * How many lanes of one day are whole in view as it is drawn at a width: all of them where they fit,
+ * else those `dayLanesScrollPx` leaves.
+ *
+ * @param config - Merged configuration
+ * @param widthPx - The width the day is drawn in
+ * @param lanes - How many lanes it has
+ * @returns Their number
+ */
+function dayLanesWhole(config: Types.Config, widthPx: number, lanes: number): number {
+  const across = dayLanesScrollPx(config, widthPx, lanes);
+  // A width is rounded as it is written.
+  return across === 0 ? lanes : Math.floor((gridDayRoomPx(config, widthPx) * lanes + 1) / across);
 }
 
 /**
@@ -4530,6 +4579,19 @@ export function monthScroll(config: Types.Config): 'auto' | 'on' | 'off' {
 }
 
 /**
+ * Whether the Day List under a small month runs through every day, which `month → day_list →
+ * narrow_scroll` says: `auto` full size alone, where no page waits behind it for the scroll.
+ *
+ * @param config - Configuration holding the `month:` block, merged or resolved for month
+ * @param fullSize - Whether the card is drawn full size
+ * @returns Whether it does
+ */
+export function monthNarrowScroll(config: Types.Config, fullSize: boolean): boolean {
+  const asked = resolveMonthOption(config, 'narrow_scroll');
+  return asked === 'auto' ? fullSize : asked === 'on';
+}
+
+/**
  * The week rows a month page draws: six for a calendar month, enough for any month, or
  * `month → weeks` from the week holding the start date.
  *
@@ -4765,6 +4827,8 @@ export interface ColumnFit {
   rows?: 2;
   /** Whether Columns' lanes are named over their days rather than beside them. */
   namesOver?: true;
+  /** Whether the layout is drawn where a dashboard falls back to List ({@link resolveColumnFitHeld}). */
+  held?: true;
 }
 
 /**
@@ -5021,6 +5085,33 @@ export function columnFitCrams(
 }
 
 /**
+ * Whether a day-column view gives up its form beside the to-do lists: crammed there
+ * ({@link columnFitCrams}), except for Grid's one day, whose lanes scroll. Two whole lanes are enough
+ * for it where the lists are asked for; lists that open by themselves leave more than half of them. A
+ * Grid of several days left with one is crammed as ever.
+ *
+ * @param view - The day-column view
+ * @param config - Merged configuration, defaults already applied
+ * @param calendarPx - The width beside the lists
+ * @param current - Layout currently rendered
+ * @param unasked - Whether the lists open by themselves
+ * @returns True where the lists would cram it
+ */
+export function cramsBesideLists(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  calendarPx: number,
+  current: ColumnFit,
+  unasked = false,
+): boolean {
+  if (!columnFitCrams(view, config, calendarPx, current)) return false;
+  const lanes = laneFit(config, view)?.count ?? 0;
+  if (!lanesMayScroll(config, view) || layoutDays(config, view) !== 1 || lanes < 2) return true;
+  const least = unasked ? Math.max(2, Math.floor(lanes / 2) + 1) : 2;
+  return dayLanesWhole(config, calendarPx, lanes) < least;
+}
+
+/**
  * Whether a width has room for a number of days side by side, however many the layout is asked for,
  * with the band a layout on screen keeps on either side of the line.
  *
@@ -5084,6 +5175,61 @@ export function resolveColumnFitIfPicked(
     { view, columns: layoutDays(config, view) },
     drawn,
   );
+}
+
+/**
+ * The layout the editor's preview draws of the one being edited, where a card that size falls back
+ * to List: its fewest days, which scroll sideways once they are too narrow to read
+ * ({@link heldDayWidth}).
+ *
+ * @param view - The view edited
+ * @param config - Merged configuration, defaults already applied
+ * @param measuredWidthPx - Card width, `null` before the first measurement
+ * @returns The layout to render, always of that view
+ */
+export function resolveColumnFitHeld(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  measuredWidthPx: number | null,
+): ColumnFit {
+  const fit = resolveColumnFit(view, config, measuredWidthPx, null);
+  if (fit.view === view) return fit;
+  return {
+    view,
+    columns: Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view)),
+    ...(measuredWidthPx !== null &&
+      namesOverDays(config, view, measuredWidthPx, null) && { namesOver: true }),
+    held: true,
+  };
+}
+
+/** The narrowest a day of a held layout is drawn, in pixels, where `min_day_width` is wider. */
+const HELD_DAY_PX = 100;
+
+/**
+ * The width each day of a held layout keeps as its days scroll sideways, `0` while they fit.
+ *
+ * @param view - Columns or Grid
+ * @param config - Merged configuration, defaults already applied
+ * @param measuredWidthPx - Card width, `null` before the first measurement
+ * @param fit - The layout held
+ * @returns The width in pixels
+ */
+export function heldDayWidth(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  measuredWidthPx: number | null,
+  fit: ColumnFit,
+): number {
+  if (measuredWidthPx === null || measuredWidthPx <= 0) return 0;
+  const least = Math.min(resolveMinDayWidth(config, view), HELD_DAY_PX);
+  const gutter = dayColumnGutterPx(config, view);
+  const room =
+    measuredWidthPx -
+    COLUMN_CARD_PADDING_PX +
+    gutter -
+    (fit.namesOver ? 0 : dayColumnViewOverheadPx(config, view, gutter));
+  return room < fit.columns * (least + gutter) ? least : 0;
 }
 
 /**

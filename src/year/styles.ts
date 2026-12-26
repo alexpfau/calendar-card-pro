@@ -2,6 +2,7 @@
 
 import { css } from 'lit';
 
+import { columnsStyles } from './columns-styles';
 import { datesStyles } from './dates-styles';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
@@ -263,8 +264,27 @@ export const yearStyles = css`
     }
   }
 
-  .year .over {
+  /* What is over steps back and stays readable, in either grid: faces, icons and shades fade, a trip's
+     tint is half as strong, and words are the gray of a date that is over. */
+  .year .over > .year-faces,
+  .year .over:not(.year-icons) > .ccp-avatar,
+  .year .over > .columns-label > .ccp-avatar,
+  .year .over > .columns-aside,
+  .year-pill.over > i,
+  .year-icons.over,
+  .columns-shade.over {
     opacity: 0.5;
+  }
+
+  .year .year-items > span.over,
+  .year .columns-items > span.over {
+    --year-tint: 12%;
+    color: var(--secondary-text-color);
+  }
+
+  .year.dark .year-items > span.over,
+  .year.dark .columns-items > span.over {
+    --year-tint: 10%;
   }
 
   .year-faces {
@@ -409,7 +429,7 @@ export const yearStyles = css`
     }
 
     .year-day.washed.twice .year-weekday,
-    .year-items > .year-repeat.washed.twice {
+    .year-items > .year-repeat.washed.twice:not(.over) {
       color: var(--primary-text-color);
     }
 
@@ -422,16 +442,9 @@ export const yearStyles = css`
     }
   }
 
-  /* What is over: its wash is fainter, its faces step back, and its words and line only as far as
-     they are still read. */
-  .year-items > .year-wash.over,
-  .year-items > .year-wash-name.over,
-  .year-items > .year-repeat.washed.over {
+  /* A range that is over has a fainter wash, and its line steps back only as far as it is still seen. */
+  .year-items > .year-wash.over {
     opacity: 0.85;
-  }
-
-  .year-wash-name.over > .year-faces {
-    opacity: 0.6;
   }
 
   .year-items > .year-wash-name.beside {
@@ -545,4 +558,6 @@ export const yearStyles = css`
   }
 
   ${datesStyles}
+
+  ${columnsStyles}
 `;

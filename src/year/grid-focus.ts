@@ -1,9 +1,9 @@
 /**
- * Where the keyboard is in the Planner: its one tab stop, and focus moving between its days, the
- * names of its months and the years. What Enter and Space run is the card's.
+ * Where the keyboard is in the Planner or among months side by side: the one tab stop, and focus
+ * moving between days, the names of months and pages. What Enter and Space run is the card's.
  */
 
-import { gridMove, yearsOn } from './grid-keys';
+import { gridMove } from './grid-keys';
 import type { YearMonth } from './months';
 import { monthCellOn } from '../rendering/activation';
 import * as Zone from '../utils/zone';
@@ -11,15 +11,23 @@ import * as Zone from '../utils/zone';
 /** What it asks of the view and the card. */
 export interface GridFocusHost {
   area(): HTMLElement | null;
-  /** The year's months, as they are drawn. */
+  /** The months in view, as they are drawn. */
   months(): ReadonlyArray<YearMonth>;
+  /** Whether months stand side by side, their days one under another. */
+  readonly upright: boolean;
   rightToLeft(): boolean;
   /** Runs what Enter runs on a day. */
   enter(day: number, cell: HTMLElement): void;
   /** Has Space list the day once it is let go. */
   arm(cell: HTMLElement): void;
-  /** Turns to the year of a day, a year on or back. */
-  turn(by: -1 | 1, to: Date): boolean;
+  /** Turns a page on or back, and gives the day there that a day leads to. */
+  turn(by: -1 | 1, from: Date): Date | undefined;
+  /** Brings a day or a month's name into view, where focus doesn't by itself; false for none there. */
+  reach?(day: Date, onName: boolean): boolean;
+  /** Which days of a month in view are in sight, first and last; undefined while anything moves. */
+  sight?(): readonly [first: number, last: number] | undefined;
+  /** Focus came: once nothing moves any more, {@link GridFocus.keep} is to be called. */
+  came?(): void;
 }
 
 /** The name of a month, with the month it opens. */
@@ -30,9 +38,16 @@ interface MonthNameElement extends Element {
 /** The first and last day in its month that something drawn over the days is on. */
 export type DaysPressed = readonly [from: number, to: number];
 
+/** Where on the screen a press was. */
+export type PressedAt = Pick<MouseEvent, 'clientX' | 'clientY'>;
+
 interface OverDays extends Element {
   calendarCardYearDays?: DaysPressed;
 }
+
+/** The days of a year drawn as a grid, and the months that hold them. */
+const DAYS = '.year-day, .columns-day';
+const MONTHS = '.year-month, .columns-month';
 
 /** A day's first moment, which its cell is known by. */
 const midnight = (day: Date) => Zone.at(Zone.year(day), Zone.month(day), Zone.date(day)).getTime();
@@ -57,10 +72,61 @@ export class GridFocus {
     return day ? midnight(day) : Zone.at(year, month, 1).getTime();
   }
 
+  /** Where focus was last, a month's name too: it stays drawn for what opened from it to come back to. */
+  private _last: number | undefined;
+  get last(): Date | undefined {
+    return this._last === undefined ? undefined : new Date(this._last);
+  }
+
+  /** The day that has focus now, or the first of the month whose name has it. */
+  get held(): { readonly at: number; readonly onName: boolean } | undefined {
+    const root = this._host.area()?.getRootNode();
+    const active = root instanceof ShadowRoot ? root.activeElement : null;
+    if (!active) return undefined;
+    const day = monthCellOn(active);
+    if (day !== undefined) return { at: day, onName: false };
+    const name = (active as MonthNameElement).calendarCardYearMonth;
+    return name === undefined ? undefined : { at: name, onName: true };
+  }
+
+  /**
+   * Has focus stay on what is in sight, since the next key is meant for what is seen: from a day out of
+   * sight it goes to the nearest one there is, in its own month where that is in view. Nothing is
+   * scrolled for it, and focus elsewhere is left alone.
+   */
+  keep(): void {
+    const { held } = this;
+    if (!held || this._pending) return;
+    const sight = this._host.sight?.();
+    if (!sight) return;
+    const [first, last] = sight;
+    const day = new Date(held.at);
+    const months = this._host.months();
+    const isHere = isIn(months, day);
+    const date = Zone.date(day);
+    if (isHere && (held.onName || (first <= date && date <= last))) return;
+    const wanted = isHere ? date : day < Zone.at(months[0].year, months[0].month, 1) ? first : last;
+    const apart = ({ year, month }: YearMonth) =>
+      Math.abs((year - Zone.year(day)) * 12 + month - Zone.month(day));
+    for (const { year, month, days } of [...months].sort((a, b) => apart(a) - apart(b))) {
+      const start = Zone.at(year, month, 1);
+      const name = held.onName ? this.name(start) : undefined;
+      // A short month may end above what is in sight.
+      const to = Math.min(days, Math.max(first, Math.min(last, wanted)));
+      const next = name ?? (to >= first ? this.cell(Zone.at(year, month, to)) : undefined);
+      if (!next) continue;
+      this._focus(next);
+      return;
+    }
+  }
+
   /** A day took focus, on a press too: Tab comes back to it. */
   readonly taken = (ev: FocusEvent): void => {
     const cell = ev.target as HTMLElement;
+    // What opened from it gives focus back, wherever it is by then.
+    this._host.came?.();
     const day = monthCellOn(cell);
+    this._last = day ?? (cell as MonthNameElement).calendarCardYearMonth ?? this._last;
     if (day === undefined) return;
     for (const other of this._cells)
       if (other !== cell && other.tabIndex === 0) other.tabIndex = -1;
@@ -83,20 +149,42 @@ export class GridFocus {
       else this._host.enter(day, target);
       return;
     }
-    const move = gridMove(ev.key, new Date(at), name !== undefined, this._host.rightToLeft());
+    const move = gridMove(
+      ev.key,
+      new Date(at),
+      name !== undefined,
+      this._host.rightToLeft(),
+      this._host.upright,
+    );
     if (!move) return;
     take(ev);
     if ('turn' in move) {
-      const to = yearsOn(new Date(at), move.turn);
-      if (!this._host.turn(move.turn, to)) return;
+      const to = this._host.turn(move.turn, new Date(at));
+      if (!to) return;
       this._day = to;
       this._pending = true;
-    } else if ('name' in move) {
-      this._names.find((each) => isMonth(each, move.name))?.focus();
     } else {
-      this.cell(move.to)?.focus();
+      const onName = 'name' in move;
+      const to = onName ? move.name : move.to;
+      if (this._host.reach?.(to, onName) === false) return;
+      if (onName) this._focus(this.name(to));
+      else if (this.cell(to)) this._focus(this.cell(to));
+      else if (this._host.reach) {
+        this._day = to;
+        this._pending = true;
+      }
     }
   };
+
+  /**
+   * Takes focus to a day, once it is drawn.
+   *
+   * @param day - Any moment of the day
+   */
+  go(day: Date): void {
+    this._day = day;
+    this._pending = true;
+  }
 
   /** Focuses the day asked for, once the year that holds it is drawn. */
   settle(): void {
@@ -104,28 +192,46 @@ export class GridFocus {
     const cell = this.cell(this._day);
     if (!cell) return;
     this._pending = false;
-    cell.focus();
+    this._focus(cell);
+  }
+
+  /** Focuses it; what was brought into view already isn't scrolled to again. */
+  private _focus(target: HTMLElement | undefined): void {
+    target?.focus({ preventScroll: this._host.reach !== undefined });
+  }
+
+  /** Focuses the day under a point ({@link dayUnder}). */
+  under(pressed: Element, at: PressedAt): void {
+    this._cellUnder(pressed, at)?.focus({ preventScroll: true });
   }
 
   /**
-   * Focuses the day under a point of what is drawn over a month's days, one of its own: where a title
-   * runs on past them, the nearest.
+   * The day under a point of what is drawn over a month's days, one of its own: where a title runs on
+   * past them, the nearest.
    *
    * @param pressed - What was pressed
-   * @param x - Where, from the screen's left
+   * @param at - Where, on the screen
+   * @returns The day, or undefined where nothing was pressed in a month
    */
-  under(pressed: Element, x: number): void {
-    const cells = [
-      ...(pressed.closest('.year-month')?.querySelectorAll<HTMLElement>('.year-day') ?? []),
-    ];
+  dayUnder(pressed: Element, at: PressedAt): Date | undefined {
+    const cell = this._cellUnder(pressed, at);
+    const day = cell && monthCellOn(cell);
+    return day === undefined ? undefined : new Date(day);
+  }
+
+  private _cellUnder(pressed: Element, at: PressedAt): HTMLElement | undefined {
+    const { upright } = this._host;
+    const cells = [...(pressed.closest(MONTHS)?.querySelectorAll<HTMLElement>(DAYS) ?? [])];
     const [from, to] = (pressed as OverDays).calendarCardYearDays ?? [1, cells.length];
     let [near, apart] = [undefined as HTMLElement | undefined, Infinity];
     for (const cell of cells.slice(from - 1, to)) {
-      const { left, right } = cell.getBoundingClientRect();
-      const away = Math.max(left - x, x - right, 0);
+      const { left, right, top, bottom } = cell.getBoundingClientRect();
+      const away = upright
+        ? Math.max(top - at.clientY, at.clientY - bottom, 0)
+        : Math.max(left - at.clientX, at.clientX - right, 0);
       if (away < apart) [near, apart] = [cell, away];
     }
-    near?.focus({ preventScroll: true });
+    return near;
   }
 
   /**
@@ -139,8 +245,18 @@ export class GridFocus {
     return this._cells.find((each) => monthCellOn(each) === start);
   }
 
+  /**
+   * The name of the month a day is in, where the year drawn holds it.
+   *
+   * @param day - Any moment of the month
+   * @returns The name, or undefined
+   */
+  name(day: Date): HTMLElement | undefined {
+    return this._names.find((each) => isMonth(each, day));
+  }
+
   private get _cells(): HTMLElement[] {
-    return [...(this._host.area()?.querySelectorAll<HTMLElement>('.year-day') ?? [])];
+    return [...(this._host.area()?.querySelectorAll<HTMLElement>(DAYS) ?? [])];
   }
 
   private get _names(): HTMLElement[] {

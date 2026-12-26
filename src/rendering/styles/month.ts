@@ -21,6 +21,10 @@ export const monthOverlayStyles: CSSResult = css`
   :host([in-overlay]) ha-card:has(.month-day-list-rows.scrolls) {
     padding-bottom: 0;
   }
+
+  :host([in-overlay]) ha-card:has(.month-under) {
+    padding-bottom: 0;
+  }
 `;
 
 /** The wide month, the narrow one and its day list. */
@@ -1622,8 +1626,174 @@ export const monthStyles: CSSResult = css`
     position: relative;
     display: block;
     --calendar-card-month-week-px: var(--calendar-card-month-week, 40px);
-    /* To its six weeks, a pixel up as they are, without the rule over the seventh. */
-    clip-path: inset(0 0 calc(100% - var(--calendar-card-month-week-px) * 6 + 1px));
+    /* To its six weeks, a pixel up as they are, without the rule over the seventh; to five where the
+       way back needs the last one's room (MonthRun._makeRoom). A press goes by the same line. */
+    clip-path: inset(
+      0 0 calc(100% - var(--calendar-card-month-week-px) * var(--calendar-card-month-rows, 6) + 1px)
+    );
+  }
+
+  /* A day the keyboard goes to is in view already, and its first pixel is over the edge: the browser
+     would move the weeks by that. */
+  .month-track .month-day {
+    scroll-margin-block: -20px -2px;
+  }
+
+  /* By hand as well; the weeks come to rest on whole ones by the card (month-track.ts). */
+  .month-tall > .month-browses {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .month-browses::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* In their columns whatever else stands over them. */
+  .month-beside > .month-container {
+    grid-area: 1 / 1;
+  }
+
+  .month-beside > .month-side {
+    grid-area: 1 / 2;
+  }
+
+  /* The way back to the day being read, at the foot of the weeks someone scrolled away from it: under
+     the last week's marks where there is room, else in that week's place (MonthRun._makeRoom). */
+  .month-return {
+    grid-area: 1 / 1;
+    place-self: end start;
+    z-index: 2;
+    min-height: 32px;
+    margin: 0 6px 1px;
+    padding-inline: 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 16px;
+    background: var(--ha-card-background, var(--card-background-color));
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    font: inherit;
+    font-size: var(--calendar-card-font-size-time);
+    color: var(--primary-text-color);
+    cursor: pointer;
+  }
+
+  /* Over the lines of tinted days, two at most, and what whole pixels leave under the weeks. */
+  .month-container[data-tints] + .month-return {
+    margin-block-end: 13px;
+  }
+
+  .month-return:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -4px;
+  }
+
+  /* ----- The Day List that runs on under the weeks -----
+
+     Full size, and on any card that asks for it (month -> day_list -> narrow_scroll): the weeks over
+     it are as tall as their days, six of them or, folded, the one being read, and the list has the
+     rest (month-track.ts). What leads from one to the other stands in the line of the day's name,
+     which leaves it room, so it takes none from the list. While the weeks are away from the day being
+     read, the way back stands in the name's place and says the same day. */
+  .month-beside.month-under {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    --calendar-card-month-foot: 36px;
+  }
+
+  .month-under > .month-container {
+    border-block-end: 1px solid var(--calendar-card-month-rule);
+  }
+
+  .month-under > .month-side {
+    grid-area: 2 / 1;
+    padding-block-start: 4px;
+    padding-inline-start: 0;
+    border-inline-start: none;
+  }
+
+  .month-under .month-track {
+    container-type: normal;
+    height: calc(var(--calendar-card-month-week-px) * var(--calendar-card-month-shown, 6));
+    clip-path: inset(0 0 1px);
+  }
+
+  .month-under .month-track-weeks {
+    display: grid;
+    grid-auto-rows: minmax(var(--calendar-card-month-week, 0px), 1fr);
+  }
+
+  .month-under .month-track-weeks > .month-week {
+    height: auto;
+  }
+
+  .month-under .month-tall .month-day {
+    padding-block: 6px 3px;
+  }
+
+  .month-under .month-day-list-heading > .month-day-list-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    box-sizing: border-box;
+    min-height: var(--calendar-card-month-foot);
+    padding-block: 0;
+    padding-inline-end: var(--calendar-card-month-fold-room, 0px);
+  }
+
+  .month-foot {
+    grid-area: 2 / 1;
+    align-self: start;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: var(--calendar-card-month-foot);
+    margin-block-start: 4px;
+    pointer-events: none;
+  }
+
+  .month-foot > * {
+    pointer-events: auto;
+  }
+
+  .month-foot.away {
+    background: var(--ha-card-background, var(--card-background-color));
+  }
+
+  /* The name it stands over, which nothing may lead to meanwhile. */
+  .month-days-covered .month-day-list-header {
+    visibility: hidden;
+  }
+
+  .month-foot > .month-return {
+    flex: none;
+    margin: 0;
+    box-shadow: none;
+  }
+
+  /* A pill like the mode button, reaching to 44px for a finger: over the room above the list, and 4px
+     into the one under the day's name. */
+  .month-fold {
+    display: inline-grid;
+    flex: none;
+    width: auto;
+    height: auto;
+    min-height: 28px;
+    margin-inline-start: auto;
+    padding-inline: 12px;
+  }
+
+  .month-fold::before {
+    inset: -8px 0;
+  }
+
+  .month-fold > span {
+    grid-area: 1 / 1;
+    text-align: center;
+  }
+
+  .month-fold > span:not([data-shown]) {
+    visibility: hidden;
   }
 
   .month-track::before {

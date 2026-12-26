@@ -23,6 +23,28 @@ export interface YearHeading {
 }
 
 /**
+ * Names some months in a row: "Dec 2026 – Jul 2027", "Jan – Aug 2027", one of them "Dec 2026", and a
+ * year of twelve as {@link yearHeading} does.
+ *
+ * @param months - The months
+ * @param language - The card's language
+ * @returns The names; the short form leaves the years out where only months fit
+ */
+export function monthsHeading(months: ReadonlyArray<YearMonth>, language: string): YearHeading {
+  if (months.length === 12) return yearHeading(months, language);
+  const [first, last] = [months[0], months[months.length - 1]];
+  const named = (of: YearMonth) => monthHeadingParts(firstOf(of), language, 'short');
+  const bare = (of: YearMonth) => monthHeadingParts(firstOf(of), language, 'bare');
+  const spoken = (of: YearMonth) => monthHeading(firstOf(of), language);
+  if (first === last) return { full: named(first), short: bare(first), range: spoken(first) };
+  return {
+    full: through((first.year === last.year ? bare : named)(first), named(last)),
+    short: through(bare(first), bare(last)),
+    range: `${spoken(first)} – ${spoken(last)}`,
+  };
+}
+
+/**
  * Names a year of twelve months: "Dec 2026 – Nov 2027", in short "2026 – 2027"; from January
  * "2027" in both.
  *

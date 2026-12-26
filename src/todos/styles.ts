@@ -7006,10 +7006,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       max-inline-size: max-content;
     }
 
-    .lane-header:has(> .todo-lane-mark) > .lane-note {
-      flex: 1 0 100%;
-    }
-
     .todo-lane-mark {
       flex: none;
       margin-block: -4px;

@@ -58,11 +58,11 @@ describe('what a press on a day does: its date, its empty space, an hour', () =>
       'open card card',
     ],
     [
-      'a day alone in Grid adds on its date',
+      'a day that is all Grid shows adds on its date',
       { action: act('add-event'), alone: true },
       'add add add',
     ],
-    ['a day alone in Grid is open already', { alone: true }, 'card card card'],
+    ['a day that is all Grid shows is open already', { alone: true }, 'card card card'],
     ['full size adds at an hour', { fullSize: true }, 'open open add'],
     ['full size with nothing to add to', { fullSize: true, canAdd: false }, 'open open card'],
     ['a day alone in full size', { fullSize: true, alone: true }, 'add card add'],

@@ -156,6 +156,8 @@ describe('past-event opacity editor contract', () => {
       await openPageOf(editor, 'events:past_event_opacity');
       expect(reports).toHaveLength(0);
       await editLayout(editor, workspace);
+      // One of Agenda's modes takes it from Layout Defaults, folded.
+      await openPageOf(editor, 'events:past_event_opacity');
       expect(reports).toHaveLength(0);
 
       const origin = opacityForm(editor);

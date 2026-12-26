@@ -160,6 +160,12 @@ const sortOf = (value: unknown) =>
 const isLayout = (value: unknown): value is Layout =>
   (LAYOUT_NAMES as ReadonlyArray<unknown>).includes(value);
 
+/** Where a mode's number is written that isn't a number of days, and what stands for none. */
+const COUNT_LINES = {
+  weeks: ['count', WEEKS_SHOWN],
+  month_columns: ['months', 'auto'],
+} as const;
+
 /**
  * Every choice, and the author's setting it answers to as the configuration has it now; `true` for
  * one that answers to none and still names something here, undefined for one nobody can make here,
@@ -185,14 +191,16 @@ const TABLE = {
       ? says(`${about}.mode`, opens, block(config[about]).mode)
       : undefined;
   },
-  /** How many days or weeks a mode is drawn with, by mode. */
+  /** How many days, weeks or months a mode is drawn with, by mode. */
   count: ({ config }, about, value) => {
     const [mode] = PICKABLE.filter((each) => each === about);
     if (mode === undefined || !readPicks({ counts: { [mode]: value } })) return undefined;
     const { layout } = modeRow(mode);
     if (!offeredModes(config, layout).includes(mode)) return undefined;
     const [key, unwritten] =
-      mode === 'weeks' ? ['count', WEEKS_SHOWN] : ['days_to_show', DEFAULT_CONFIG.days_to_show];
+      mode === 'weeks' || mode === 'month_columns'
+        ? COUNT_LINES[mode]
+        : ['days_to_show', DEFAULT_CONFIG.days_to_show];
     const line = nearest(config, { layout, mode }, key)?.value;
     return says(`${layout}.${mode}.${key}`, toValidNumber(line, 1) ?? unwritten, line);
   },
