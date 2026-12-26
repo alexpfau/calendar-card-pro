@@ -5639,7 +5639,12 @@ class CalendarCardPro extends LitElement {
     this._cleanupWeatherSubscriptions();
     if (this.hass) this._scheduleWeatherSetup();
     if (this._pages.pageRequested !== null) {
-      this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested));
+      // Weeks scrolled on from the page stay where they are, and the page they left with them.
+      if (!this._month.weeksAway) {
+        this._pages.openOnDate(
+          Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested),
+        );
+      }
       // Loaded again whether or not the page's key moved: a request for the old zone's window
       // still in flight must not be drawn, and every load supersedes the one before.
       this.updateEvents('page');
@@ -7743,14 +7748,13 @@ class CalendarCardPro extends LitElement {
     }
 
     // Editing shows the card as configured: a page the date navigation reached gives way to
-    // home, and the controls do nothing until editing ends.
-    if (
-      (changedProps.has('editMode') || changedProps.has('preview')) &&
-      this._isBeingEdited &&
-      this._pages.pageRequested !== null
-    ) {
-      this._pages.requestPage(null);
-      this._pages.loadPage();
+    // home, and so do weeks scrolled to whose events are still to come, which are no page yet.
+    // The controls do nothing until editing ends.
+    if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
+      if (this._pages.pageRequested !== null) {
+        this._pages.requestPage(null);
+        this._pages.loadPage();
+      } else if (this._month.weeksAway) this._month.weeksToPage();
     }
     // Editing draws the configured layout and ending it the dashboard's, each docked by its own
     // fit (`_syncDock`), so the dock is decided again where it was last decided for the other.

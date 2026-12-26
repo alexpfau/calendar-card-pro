@@ -1632,7 +1632,7 @@ export class MonthController {
     clearTimeout(this._taking);
     this._days.leave();
     this._run.leaveRun();
-    this._weeks.leaveWeeks();
+    this._weeks.restWeeks();
   }
 
   /**
