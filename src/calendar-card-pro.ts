@@ -6045,6 +6045,7 @@ class CalendarCardPro extends LitElement {
     this._summary.stop();
     this._month.stopMonthRoom();
     this._month.stopMonthDays();
+    this._month.stopWeekdays();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
     this._datePicker?.close();
@@ -6175,7 +6176,6 @@ class CalendarCardPro extends LitElement {
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
       if (this._month.monthListGrows) this._month.syncMonthListFit();
       this._month.syncMonthHeights();
-      this._month.syncWeekdays();
       const { width: across, height: down } = entries[0]?.contentRect ?? {};
       const size = `${across} ${down}`;
       if (this._sizeSeen !== undefined && this._sizeSeen !== size) this._syncTextZoom(true);
@@ -14824,6 +14824,7 @@ class CalendarCardPro extends LitElement {
     if (!fonts || typeof fonts.addEventListener !== 'function') return;
 
     const onLoaded = () => {
+      if (this.isConnected) this._month.fitWeekdays();
       if (!this.isConnected || !Config.resolveToolbar(this.config).show) return;
       this._toolbarFontGeneration++;
       this.requestUpdate();

@@ -410,8 +410,9 @@
  * second, so the one card here whose edit changes them, `reconfigured-from-a-list` with `view: todos`,
  * sets a timer and is drawn once more after it.
  *
- * Text a device draws larger than asked then moves the stylesheet's fingerprint alone: List's column of
+ * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
  * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
+ * `month-narrow-day-list` watches the weekdays' row, one observer more.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

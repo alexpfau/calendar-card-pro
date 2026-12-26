@@ -75,6 +75,8 @@ export interface MonthHost {
     loaded?: ReadonlyArray<Types.CalendarEventData>,
   ): TemplateResult | undefined;
   cardFirstWeekday(): number;
+  /** Hears a font finish loading, for as long as the card is on the page. */
+  watchToolbarFonts(): void;
   focusedInCard(): Element | null;
   goToPage(start: Date | null): void;
   /** Turns to the page that holds a day, as a pick in the date picker does. */
@@ -179,11 +181,22 @@ export class MonthController {
     () => this.syncMonthRoom(),
   );
 
-  /** Which of its shorter forms (`weekdayForms`) a small month's weekdays are in, 0 for none. */
+  /** Which of their forms (`_weekdayForms`) a small month's weekdays are in, 0 for the short names. */
   private _weekdayStep = 0;
 
-  /** What that was found for (`syncWeekdays`). */
-  private _weekdayRoom = '';
+  /** The forms, for the language they are in. */
+  private _weekdaysIn: {
+    readonly language: string;
+    readonly forms: ReadonlyArray<string>[];
+  } | null = null;
+
+  /** The row they stand in, what watches its size, and the font and language they were fitted in. */
+  private _weekdayRow: HTMLElement | null = null;
+  private _weekdayWatch: ResizeObserver | null = null;
+  private _weekdayText = '';
+
+  /** Whether they wait for a font on its way. */
+  private _weekdayFont = false;
 
   /**
    * Whether the card is too low for the day's list under the weeks (`_syncShortSlot`), which then
@@ -1140,41 +1153,104 @@ export class MonthController {
 
   /** The weekdays in the letters they were found to fit in, or undefined for the short names. */
   private _weekdayNames(): ReadonlyArray<string> | undefined {
-    return this._weekdayStep === 0 ? undefined : this._weekdayForms()[this._weekdayStep - 1];
-  }
-
-  /** The names' shorter forms, each shorter than the last: Catalan's own shortest ("dl.") isn't. */
-  private _weekdayForms(): ReadonlyArray<string>[] {
-    const language = this._host.effectiveLanguage();
-    const forms = weekdayForms(Localize.getTranslations(language).daysOfWeek, language);
-    const longest = (names: ReadonlyArray<string>) => Math.max(...names.map((name) => name.length));
-    return forms
-      .map(({ names }) => names)
-      .filter((names, at) => at === 0 || longest(names) < longest(forms[at - 1].names));
+    return this._weekdayStep === 0 ? undefined : this._weekdayForms()[this._weekdayStep];
   }
 
   /**
-   * Draws a small month's weekdays in fewer letters where one is cut, as text a device enlarges is:
-   * "T…" names two days. All seven step down together, and start again from the short names once
-   * their column, their text's height or the language is another. Called after every update.
+   * The short names and their shorter forms, each shorter than the last: Catalan's own shortest ("dl.")
+   * isn't. Worked out once for a language.
+   */
+  private _weekdayForms(): ReadonlyArray<string>[] {
+    const language = this._host.effectiveLanguage();
+    if (this._weekdaysIn?.language !== language) {
+      const { daysOfWeek } = Localize.getTranslations(language);
+      const shorter = weekdayForms(daysOfWeek, language).map(({ names }) => names);
+      const longest = (names: ReadonlyArray<string>) =>
+        Math.max(...names.map((name) => name.length));
+      const forms = [daysOfWeek, ...shorter].filter(
+        (names, at) => at < 2 || longest(names) < longest(shorter[at - 2]),
+      );
+      this._weekdaysIn = { language, forms };
+    }
+    return this._weekdaysIn.forms;
+  }
+
+  /**
+   * Follows a small month's weekdays after every update: their row's size, which a theme's text changes
+   * without one, and their font and language here. A draw that changes none of it measures nothing.
    */
   syncWeekdays(): void {
-    if (!this._host.isConnected() || !this.drawsNarrowMonth) return;
-    const cells = [
-      ...this._host.renderRoot().querySelectorAll<HTMLElement>('.month-narrow .month-weekday'),
-    ];
-    if (!cells[0]?.clientWidth) return;
-    const { clientWidth, clientHeight } = cells[0];
-    const room = `${this._host.effectiveLanguage()}|${clientWidth}|${clientHeight}`;
-    const before = this._weekdayStep;
-    if (room !== this._weekdayRoom) {
-      this._weekdayRoom = room;
-      this._weekdayStep = 0;
+    const row = this._host.isConnected()
+      ? this._host.renderRoot().querySelector<HTMLElement>('.month-narrow > .month-weekdays')
+      : null;
+    if (row !== this._weekdayRow) {
+      this.stopWeekdays();
+      this._weekdayRow = row;
+      if (row && typeof ResizeObserver !== 'undefined') {
+        this._weekdayWatch = new ResizeObserver(() => this.fitWeekdays());
+        this._weekdayWatch.observe(row);
+      }
+      if (row) this._host.watchToolbarFonts();
     }
-    if (this._weekdayStep === before && cells.some((cell) => cell.scrollWidth > cell.clientWidth)) {
-      this._weekdayStep = Math.min(before + 1, this._weekdayForms().length);
+    const cell = row?.querySelector('.month-weekday');
+    if (!cell) return;
+    const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(cell);
+    const text = [
+      this._host.effectiveLanguage(),
+      fontFamily,
+      fontSize,
+      fontWeight,
+      letterSpacing,
+    ].join('|');
+    if (text === this._weekdayText) return;
+    this._weekdayText = text;
+    this.fitWeekdays();
+  }
+
+  /**
+   * Draws a small month's weekdays in fewer letters where one would be cut, as text a device enlarges
+   * is: "T…" names two days. All seven take the longest form they fit in, by the width of every form in
+   * their own font and never by the one drawn, so the way they came to a width makes no difference.
+   */
+  fitWeekdays(): void {
+    const cell = this._weekdayRow?.querySelector<HTMLElement>('.month-weekday');
+    const room = cell?.getBoundingClientRect().width ?? 0;
+    if (!cell || room <= 0) return;
+    const forms = this._weekdayForms();
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    for (const name of forms.flat()) {
+      const word = document.createElement('span');
+      word.textContent = name;
+      probe.append(word, ' ');
     }
-    if (this._weekdayStep !== before) this._host.requestUpdate();
+    cell.append(probe);
+    const widths = [...probe.children].map((word) => word.getBoundingClientRect().width);
+    probe.remove();
+    // WebKit tells of a font that arrived by this promise alone.
+    if (document.fonts?.status === 'loading' && !this._weekdayFont) {
+      this._weekdayFont = true;
+      void document.fonts.ready.then(() => {
+        this._weekdayFont = false;
+        this.fitWeekdays();
+      });
+    }
+    // A browser rounds both to a fraction of a pixel.
+    const fits = forms.findIndex((names, form) =>
+      names.every((_, day) => widths[form * 7 + day] < room + 0.05),
+    );
+    const step = fits === -1 ? forms.length - 1 : fits;
+    if (step === this._weekdayStep) return;
+    this._weekdayStep = step;
+    this._host.requestUpdate();
+  }
+
+  /** Stops following the weekdays, leaving their form. */
+  stopWeekdays(): void {
+    this._weekdayWatch?.disconnect();
+    this._weekdayWatch = null;
+    this._weekdayRow = null;
+    this._weekdayText = '';
   }
 
   /** Stops watching a narrow month's list, and the viewport for it, leaving its fit. */

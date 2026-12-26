@@ -68,9 +68,11 @@ export function syncTextZoom(card: HTMLElement | null): void {
   if (!card) return;
   line ??= measure();
   if (!line) return;
-  // An em is enlarged with its text in one browser and not in another.
-  const relative = /\dr?(?:em|ex|ch|lh)\b/i.test(card.style.getPropertyValue(DATE_COLUMN));
-  const zoom = line.height / (relative ? line.em : LINE_PX);
+  const column = card.style.getPropertyValue(DATE_COLUMN);
+  // An em is enlarged with its text in one browser and not in another. What a variable or a sum holds
+  // can't be told from how it is written, and stays as it is.
+  const relative = /\dr?(?:em|ex|ch|lh)\b/i.test(column);
+  const zoom = column.includes('(') ? 1 : line.height / (relative ? line.em : LINE_PX);
   // A line's height may be rounded to a whole pixel.
   const written = zoom > 1.05 ? zoom.toFixed(3) : '';
   if (card.style.getPropertyValue(TEXT_ZOOM) === written) return;
