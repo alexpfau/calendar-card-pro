@@ -11,12 +11,25 @@
  * test the loading itself.
  */
 
+import { createRequire } from 'node:module';
+
 import { vi } from 'vitest';
 
 vi.mock('../../src/translations/localize', async (importOriginal) => {
   const module = await importOriginal<typeof import('../../src/translations/localize')>();
   const { CARD_LANGUAGE_STRINGS } = await import('../../src/translations/registry');
   Object.assign(module.TRANSLATIONS, CARD_LANGUAGE_STRINGS);
+  return module;
+});
+
+vi.mock('../../src/translations/relative-grammar', async (importOriginal) => {
+  const module = await importOriginal<typeof import('../../src/translations/relative-grammar')>();
+  const { CARD_LANGUAGES } = await import('../../src/translations/language-codes');
+  const { dayjsLocalePath } = await import('../../scripts/compact-payloads.mjs');
+  for (const code of CARD_LANGUAGES) {
+    if (code === 'en' || code === 'en-gb') continue;
+    module.RELATIVE_GRAMMARS[code] = createRequire(import.meta.url)(dayjsLocalePath(code));
+  }
   return module;
 });
 

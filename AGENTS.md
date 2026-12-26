@@ -81,10 +81,10 @@ the version and a fingerprint of the English keys**, so the editor or the card r
 one and shows English instead. `todos.js` keeps the first three, carries the card's version and its own
 kit version, and the card refuses it on either mismatch. `npm run check:bundle` enforces all
 of that, and also that no
-translation is left inside `editor.js`, the card or `todos.js`, and no Day.js locale inside the
-editor or a language file:
-any editor import that leads to `utils/format.ts` brings Day.js and every locale with it,
-about 29 KB, which is why `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand.
+translation is left inside `editor.js`, the card or `todos.js`, and no Day.js locale anywhere but in
+the card's language files, one each. Nor is Day.js itself inside the editor: any editor import that
+leads to `utils/format.ts` brings it, which is why `entities.ts` › `resolvedLabel` mirrors the card's
+resolver by hand.
 
 **The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
 Panel, search, the date picker, full size and their shell. It is about 40 KB gzip -9 that no first
@@ -157,9 +157,11 @@ waits for `todos.js`; the hold waits only for the language last asked for, never
 timeout. A language changed later keeps the old one drawn until the new file is in
 (`_adoptLanguage`). `todos.js` reads its table through the kit (`todoLanguage`) and checks its own
 fingerprint (`todos/strings.ts`); a language whose table is missing or refused shows its to-dos in
-English, never in a neighboring language, as the card's own strings do. Day.js locales stay
-in the card: they are small and their loading would need a second rule. Tests hold every
-language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a fresh module
+English, never in a neighboring language, as the card's own strings do. The language's Day.js
+locale is in the same file (`r`), cut to its relative times: the 39 together were 6 KB gzip -9 of
+the card. The card keeps each as it loads (`relative-grammar.ts`) and hands it to Day.js as an object,
+so nothing is registered, and a card whose file failed writes "in 3 days" in English like the rest.
+Tests hold every language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a fresh module
 holds them too); `tests/card-language-files.test.ts` takes German away to test the loading and the
 hold.
 
@@ -812,7 +814,8 @@ Never edit `tests/fixtures/v7-oracle/reader.mjs` or run a formatter over it, and
 `changed-defaults.mjs` to silence a difference: a rule names a change v8.0 makes on purpose, by its
 number, and explains only the value that change gives.
 
-`compact-payloads.mjs` subsets Day.js locale data for the card's relative-time-only API
+`compact-payloads.mjs` cuts each language's Day.js locale to the card's relative-time-only API
+for its language file (`relativeGrammarSource`), refuses a locale in any bundle (`guardDayjsUsage`),
 and packs the editor's English and translated string maps behind one shared key vector,
 writing each translation but British English as a language file of its own
 (`emitEditorLanguages`). All are build-only representations; keep the authoring files and the i18n gate's independent
@@ -2020,19 +2023,15 @@ repeatedly. A language is only fully wired up when **all** of these are done:
    a language without bundling any card-language table, and **it must import nothing** for
    that reason. The map `satisfies Record<CardLanguage, …>`, so `tsc` fails if the two
    disagree, and `check:i18n` reconciles the list with the files.
-4. `src/translations/dayjs.ts` — **two separate edits**, both required:
-   - `import 'dayjs/locale/<code>';`
-   - add the base code to the `supportedLocales` array inside `mapLocale()`
-5. `docs/contributing.md` — the supported-languages list **and the three hardcoded counts**
+4. `docs/contributing.md` — the supported-languages list **and the three hardcoded counts**
    (see _Documenting a change_). `check:docs` reconciles these against the
    files on disk, so a wrong count now fails the build instead of shipping. Count the editor
    languages as files **+ 1**, because US English lives in `strings.ts` and not in
    `translations/`; the answer is 13, not 11 and not 12.
 
-Omitting the `supportedLocales` entry (4b) is a **silent failure**: the language works
-everywhere except relative times, which quietly fall back to English. Catalan and
-Romanian shipped broken this way for months. If you add a locale import, add the array
-entry in the same edit.
+Relative times need no step of their own: the build finds the language's Day.js locale by its code
+and fails where Day.js ships none. Until v8 they needed two edits in `dayjs.ts`, and leaving out one
+was silent; Catalan and Romanian counted down in English for months.
 
 `npm run check:i18n` catches every one of these wiring mistakes mechanically, including
 that one, and runs in CI. Run it before you claim a language is done — but note it
@@ -2070,21 +2069,20 @@ and for those the decided form is documentation only. Every run prints which hal
 Edit that file when a decision changes; it is data the checker imports, so a shape change
 is a load error rather than a check that silently enforces nothing.
 
-Regional variants usually need no `dayjs.ts` change at all, because `mapLocale()`
-reduces them to their base code (`en-gb` → `en`). Only `zh-cn`, `zh-tw` and `sr-latn` are
-special-cased, because their second subtag changes the script rather than only the region.
+`mapLocale()` in `dayjs.ts` reduces a regional variant to its base code (`en-gb` → `en`). `zh-cn`,
+`zh-tw` and `sr-latn` are special-cased, because their second subtag changes the script rather than
+only the region; a language file with such a code that is not special-cased is never read for
+relative times, and `check:i18n` fails on it.
 
 🚨 **A dayjs locale name is not a language tag, and Serbian is where they part.** Day.js
 names its Serbian Latin locale `sr` and its Cyrillic one `sr-cyrl`, and ships no `sr-latn`;
 `Intl` and Home Assistant read `sr` as Cyrillic and write Latin as `sr-Latn`. `mapLocale()`
-returns the language tag, which `Intl` gets as it is, and `getRelativeTimeString()` alone
-renames it through `DAYJS_LOCALE_NAMES`. The contribution that added Serbian imported
-`dayjs/locale/sr-latn`. That file does not exist, so Rollup left it as an external import
-the browser cannot resolve, and the card would not have loaded for anyone. The obvious fix
-of passing `sr` through unchanged gives Cyrillic users Latin relative times. `check:i18n`
-now fails on an import that does not resolve, but it cannot see a wrong script: that is
-caught only by the script test in `tests/translations.test.ts`, which compares every
-language's relative times against the script of its own day names.
+returns the language tag, which `Intl` gets as it is and a language's file is named by, and the
+build alone renames it, through `DAYJS_LOCALE_NAMES` in `scripts/compact-payloads.mjs`. Passing `sr`
+through unchanged gives Cyrillic users Latin relative times. `check:i18n` fails on a language Day.js
+has no locale for, but it cannot see a wrong script: that is caught by the script test in
+`tests/translations.test.ts`, which compares every language's relative times against the script of its
+own day names, and for Serbian by the countdowns `check:bundle` reads from the built card.
 
 Verify a language change by actually resolving it, not by reading the diff:
 

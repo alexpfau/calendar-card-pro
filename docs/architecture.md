@@ -270,8 +270,9 @@ src/
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
 │   ├── localize.ts               # Translation functions, over the languages the card holds now
-│   ├── card-language-files.ts    # Loads a card language's file, with its to-do strings
+│   ├── card-language-files.ts    # Loads a card language's file: its strings and relative times
 │   ├── language-file.ts          # What the card's and the editor's language files share
+│   ├── relative-grammar.ts       # How each loaded language words a relative time
 │   ├── registry.ts               # Every card language's table, for the tests and the gates
 │   ├── languages/                # Translation files (41 supported languages)
 │   │   ├── en.json               # English translations
@@ -694,9 +695,11 @@ the code, never the record.
 `scripts/compact-payloads.mjs` compacts data before compilation in both build variants, leaving the
 authored translations, browser requirements and the emitted file layout unchanged.
 
-- **Day.js.** Locales keep their names and complete relative-time definitions, and English stays
-  intact. The card uses Day.js for relative time only, and a build-time source guard rejects any
-  other Day.js API or plugin; expanding that surface means revisiting the subset.
+- **Day.js.** Each card language's file carries the language's Day.js locale, cut to its name and
+  its complete relative-time definitions, and the card hands it to Day.js; English is Day.js's own.
+  The card uses Day.js for relative time only, and a build-time source guard rejects any other
+  Day.js API or plugin, and a locale imported by the source; expanding that surface means
+  revisiting the subset.
 - **Editor strings.** The sorted English keys are stored once, with one aligned value array per
   language. A missing translation is `null` and an empty string stays empty, so partial
   translations, the British English delta and the fallback order use the same lookup code as

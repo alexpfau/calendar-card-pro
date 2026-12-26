@@ -14,7 +14,6 @@
 
 import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'fs';
-import { createRequire } from 'module';
 import { basename, join } from 'path';
 import { fileURLToPath } from 'url';
 import { gzipSync } from 'zlib';
@@ -29,7 +28,7 @@ import {
   editorKeyFingerprint,
   parseEditorTranslation,
   parseEnglishStrings,
-  validateDayjsUsage,
+  relativeGrammarSource,
 } from './compact-payloads.mjs';
 import { cardPrivateMembers, editorStateMembers } from '../rollup.config.mjs';
 
@@ -1008,7 +1007,7 @@ function checkLanguageFile(file, code, english) {
  * The exact shape the build writes a card language file in (`cardLanguageFileSource`).
  */
 const CARD_LANGUAGE_FILE =
-  /^export default\{v:("[^"\\]*"),k:("[0-9a-f]{8}"),s:(\[[\s\S]*\]),t:("[0-9a-f]{8}"),d:(\[[\s\S]*\])\};\n$/;
+  /^export default\{v:("[^"\\]*"),k:("[0-9a-f]{8}"),s:(\[[\s\S]*\]),t:("[0-9a-f]{8}"),d:(\[[\s\S]*\]),r:(\(function[\s\S]*\))\};\n$/;
 
 /**
  * Check one card language file against the card and `todos.js` it ships with and the
@@ -1027,13 +1026,19 @@ function checkCardLanguageFile(file, code) {
   const label = `dist/${file}`;
   const found = readFileSync(join(DIST, file), 'utf8').match(CARD_LANGUAGE_FILE);
   if (!found) {
-    error(label, 'is not in the form the build writes, export default{v:…,k:…,s:[…],t:…,d:[…]};');
+    error(
+      label,
+      'is not in the form the build writes, export default{v:…,k:…,s:[…],t:…,d:[…],r:(…)};',
+    );
     return [];
   }
 
   const [version, cardPrint, cardValues, todoPrint, todoValues] = found
-    .slice(1)
+    .slice(1, 6)
     .map((part) => JSON.parse(part));
+  if (found[6] !== relativeGrammarSource(code)) {
+    error(label, `does not word relative times as Day.js does in ${code}`);
+  }
   if (version !== VERSION) {
     error(
       label,
@@ -1122,32 +1127,6 @@ function translationsInEditor(code, translated, englishValues) {
     (value) => value.length >= 24 && !/["'`\\]/.test(value) && !englishValues.has(value),
   );
   return { looked: looked.length, found: looked.filter((value) => code.includes(value)) };
-}
-
-/**
- * The Day.js locales the card imports that carry relative-time grammar, by name.
- *
- * The editor needs none of them. They reach it only when an editor module imports something
- * that leads to `utils/format.ts`, which pulls in `translations/dayjs.ts` and with it Day.js and
- * every locale: about 29 KB, paid by everyone who opens the editor and seen by no other gate.
- * `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand for exactly this reason.
- *
- * Read from the locale modules `translations/dayjs.ts` imports, through the same validator the
- * build uses, so a new locale is covered as soon as the card imports it. English is left out:
- * its grammar lives in the relativeTime plugin, not in a locale object.
- *
- * @returns The locales' names, sorted
- */
-function dayjsLocaleNames() {
-  const source = join(ROOT, 'src', 'translations', 'dayjs.ts');
-  const require = createRequire(source);
-  const names = [];
-  for (const specifier of validateDayjsUsage(readFileSync(source, 'utf8'), source)) {
-    if (!specifier.startsWith('dayjs/locale/')) continue;
-    const { name, relativeTime } = require(specifier);
-    if (relativeTime) names.push(name);
-  }
-  return names.sort();
 }
 
 /**
@@ -2351,42 +2330,49 @@ function main() {
     cardLeakLine = ` None of ${looked} translated card and to-do strings is inside ${variant.card} or ${variant.todos}.`;
   }
 
-  // Day.js locales bundled into the editor or a language file. The card is the control: it
-  // must hold every locale the card imports, so a shape the build no longer emits fails here
-  // rather than passing the editor for the wrong reason.
+  // Each card language file brings the Day.js locale of its language, and nothing else holds one.
+  // The files are the control: a shape the build no longer emits fails there, rather than passing
+  // the bundles for the wrong reason.
   let dayjsLine = '';
-  if (variant && asts.has(variant.card)) {
-    const expected = dayjsLocaleNames();
-    const inCard = dayjsLocalesIn(asts.get(variant.card));
-    const missing = expected.filter((name) => !inCard.includes(name));
-    if (expected.length === 0 || missing.length) {
-      error(
-        `dist/${variant.card}`,
-        `holds ${expected.length - missing.length} of the ${expected.length} Day.js locales ` +
-          `src/translations/dayjs.ts imports${missing.length ? ` (not ${missing.slice(0, 5).join(', ')})` : ''}, ` +
-          'so the editor could not be checked for them. See dayjsLocalesIn() in ' +
-          'scripts/check-bundle.mjs',
-      );
+  if (variant) {
+    const carriers = variant.cardLanguages.filter((file) => asts.has(file));
+    for (const file of carriers) {
+      const found = dayjsLocalesIn(asts.get(file));
+      if (found.length !== 1) {
+        error(
+          `dist/${file}`,
+          `holds ${found.length} Day.js locales rather than its language's. See dayjsLocalesIn() ` +
+            'in scripts/check-bundle.mjs',
+        );
+      }
     }
-    const editorFiles = [variant.editor, ...variant.languages, ...variant.cardLanguages].filter(
-      (file) => asts.has(file),
-    );
-    for (const file of editorFiles) {
+    const others = [...asts.keys()].filter((file) => !carriers.includes(file));
+    for (const file of others) {
       const found = dayjsLocalesIn(asts.get(file));
       if (found.length) {
         error(
           `dist/${file}`,
-          `holds Day.js locale data (${found.slice(0, 5).join(', ')}${found.length > 5 ? ', …' : ''}). ` +
-            'An editor module imports something that reaches src/utils/format.ts or ' +
-            'src/translations/dayjs.ts, which bundles Day.js and every locale into the editor, ' +
-            'about 29 KB for everyone who opens it. Import what the editor needs from a module ' +
-            'that does not lead there, as entities.ts › resolvedLabel does',
+          `holds Day.js locale data (${found.slice(0, 5).join(', ')}${found.length > 5 ? ', …' : ''}), ` +
+            "which belongs in the card's language files alone",
         );
       }
     }
+    // Day.js itself, which the editor has no use for, told by what a grammar is read from.
+    const readsGrammar = (file) => readFileSync(join(DIST, file), 'utf8').includes('.relativeTime');
+    if (asts.has(variant.card) && !readsGrammar(variant.card)) {
+      error(`dist/${variant.card}`, 'shows no Day.js, so the editor could not be checked for it');
+    }
+    if (asts.has(variant.editor) && readsGrammar(variant.editor)) {
+      error(
+        `dist/${variant.editor}`,
+        'bundles Day.js. An editor module imports something that reaches src/utils/format.ts or ' +
+          'src/translations/dayjs.ts. Import what the editor needs from a module that does not lead ' +
+          'there, as entities.ts › resolvedLabel does',
+      );
+    }
     dayjsLine =
-      ` No Day.js locale is inside ${variant.editor} or the ${editorFiles.length - 1} ` +
-      `language files; the card holds all ${expected.length}.`;
+      ` Each of the ${carriers.length} card language files words its own relative times; none of ` +
+      `the other ${others.length} files holds a Day.js locale.`;
   }
 
   // A scan that found nothing to scan passes exactly like one that found nothing wrong.

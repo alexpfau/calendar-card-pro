@@ -1,7 +1,11 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { cardLanguageFileSource, cardTableValues } from '../scripts/compact-payloads.mjs';
+import {
+  cardLanguageFileSource,
+  cardTableValues,
+  relativeGrammarSource,
+} from '../scripts/compact-payloads.mjs';
 import {
   CURRENT_CONFIG_VERSION,
   readProfileConfig,
@@ -314,6 +318,7 @@ describe('the starters By entity offers, named in the user’s language (backlog
       Constants.VERSION.CURRENT,
       table(englishCard, CARD_LANGUAGE_STRINGS.fr),
       table(englishTodos, TODO_LANGUAGE_STRINGS.fr),
+      relativeGrammarSource('fr'),
     );
     deliver({
       default: new Function(

@@ -22,6 +22,7 @@ import {
   cardLanguageFileSource,
   cardTableValues,
   emitCardLanguages,
+  relativeGrammarSource,
 } from '../scripts/compact-payloads.mjs';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -37,12 +38,14 @@ import {
   loadCardLanguage,
   todoLanguageTable,
 } from '../src/translations/card-language-files';
+import { getRelativeTimeString } from '../src/translations/dayjs';
 import { loadIntlLocaleData } from '../src/translations/intl-locale-data';
 import { CARD_LANGUAGES } from '../src/translations/language-codes';
 import { LANGUAGE_FILE_TIMEOUT, setLanguageImporter } from '../src/translations/language-file';
 import englishCard from '../src/translations/languages/en.json';
 import { TRANSLATIONS, getTranslations } from '../src/translations/localize';
 import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
+import { RELATIVE_GRAMMARS } from '../src/translations/relative-grammar';
 import englishTodos from '../src/translations/todos/en.json';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
 import * as TodosLoader from '../src/utils/todos-loader';
@@ -62,6 +65,11 @@ const CARD_URL =
 const GERMAN = CARD_LANGUAGE_STRINGS.de;
 const GERMAN_TODOS = TODO_LANGUAGE_STRINGS.de;
 const FRENCH = CARD_LANGUAGE_STRINGS.fr;
+const GRAMMARS = { ...RELATIVE_GRAMMARS };
+
+/** Three days ahead, as the card words it. */
+const inThreeDays = (language: string) =>
+  getRelativeTimeString(new Date(2026, 10, 23, 10), language, new Date(2026, 10, 20, 10));
 
 /** A language file's module, as the build writes it for this card. */
 function fileFor(
@@ -74,7 +82,12 @@ function fileFor(
     keys: Object.keys(englishTodos),
     values: cardTableValues(englishTodos, TODO_LANGUAGE_STRINGS[code], code),
   };
-  const source = cardLanguageFileSource(Constants.VERSION.CURRENT, card, todos);
+  const source = cardLanguageFileSource(
+    Constants.VERSION.CURRENT,
+    card,
+    todos,
+    relativeGrammarSource(code),
+  );
   return { default: { ...moduleOf(source), ...overrides } };
 }
 
@@ -107,6 +120,7 @@ afterEach(() => {
   // Held again, as the setup file holds them for every other test.
   TRANSLATIONS.de = GERMAN;
   TRANSLATIONS.fr = FRENCH;
+  Object.assign(RELATIVE_GRAMMARS, GRAMMARS);
   TODO_STRINGS.de = GERMAN_TODOS;
   TODO_STRINGS.fr = TODO_LANGUAGE_STRINGS.fr;
   errors.mockRestore();
@@ -179,6 +193,7 @@ describe('loading a language', () => {
     expect(importer).toHaveBeenCalledOnce();
     expect(importer).toHaveBeenCalledWith(cardLanguageFileUrl('de', CARD_URL));
     expect(getTranslations('de')).toEqual(GERMAN);
+    expect(inThreeDays('de')).toBe('in 3 Tagen');
 
     useTodoLanguages({ table: todoLanguageTable, fingerprint: keyFingerprint, error: vi.fn() });
     expect(todoStrings('de')).toEqual(GERMAN_TODOS);
@@ -190,11 +205,13 @@ describe('loading a language', () => {
     ['a file from another version', async () => fileFor('de', { v: '0.0.1' })],
     ['a file for other card strings', async () => fileFor('de', { k: '00000000' })],
     ['a file with a value shaped unlike English', async () => fileFor('de', { s: [] })],
+    ['a file without its relative times', async () => fileFor('de', { r: undefined })],
   ])('settles %s in English, saying so once', async (_, importer) => {
     setLanguageImporter(importer);
     await loadCardLanguage('de', CARD_URL);
     expect(cardLanguageReady('de')).toBe(true);
     expect(getTranslations('de')).toBe(englishCard);
+    expect(inThreeDays('de')).toBe('in 3 days');
     expect(errors).toHaveBeenCalledOnce();
     expect(String(errors.mock.calls[0])).toContain("'de'");
   });

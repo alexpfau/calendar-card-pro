@@ -179,26 +179,21 @@ To add a new language:
 
    The build writes the language's card and to-do strings into a file of their own,
    `calendar-card-pro-[lang-code].js`, which a card loads only when it is drawn in that
-   language. The registry is what the tests read; the card never imports it.
+   language. It adds how Day.js words relative times such as "in 3 days" in the language, found by
+   its code. The registry is what the tests read; the card never imports it.
 
-5. **Register it in `src/translations/dayjs.ts`** — this is **two** edits, and both
-   are required. Without the second, the language works everywhere except relative times,
-   which quietly fall back to English.
-   - add `import 'dayjs/locale/[lang-code]';`
-   - add the base language code to the `supportedLocales` array
-6. **Add your language to the supported list above** on this page, in alphabetical order.
-7. **Verify** with `npm run lint`, `npm run check:i18n` and `npm run build`
-8. **Submit a Pull Request** with your changes
+5. **Add your language to the supported list above** on this page, in alphabetical order.
+6. **Verify** with `npm run lint`, `npm run check:i18n` and `npm run build`
+7. **Submit a Pull Request** with your changes
 
 ::: details Regional & Script Variants
 
-- Regional variants normally need no dayjs entry, since `mapLocale()` reduces them to their
-  base code (e.g. `en-gb` → `en`). Only add one if dayjs ships a distinct locale you actually
-  need (as with `zh-cn` / `zh-tw`).
-- Check which script a dayjs locale is written in before you import it. Day.js names its
-  Serbian Latin locale `sr` and its Cyrillic one `sr-cyrl`, the opposite of what Home
-  Assistant and the browser mean by `sr`. A language whose dayjs locale goes by another name
-  also needs an entry in `DAYJS_LOCALE_NAMES` in the same file.
+- A code with a second part, such as `zh-tw`, also goes into `mapLocale()` in
+  `src/translations/dayjs.ts`, which otherwise reads it as its base language.
+- Check which script Day.js writes your language in. It names its Serbian Latin locale `sr` and
+  its Cyrillic one `sr-cyrl`, the opposite of what Home Assistant and the browser mean by `sr`. A
+  language Day.js knows by another name needs an entry in `DAYJS_LOCALE_NAMES` in
+  `scripts/compact-payloads.mjs`.
 
 :::
 
@@ -306,8 +301,7 @@ and `saat`, which reads "bitiş: yarın saat 0:30".
 4. Add `import deTranslations from './languages/de.json';` and `de: deTranslations,` in
    `src/translations/registry.ts`,
    and `'de',` to `CARD_LANGUAGES` in `language-codes.ts`
-5. Add `import 'dayjs/locale/de';` **and** `'de',` to `supportedLocales` in `dayjs.ts`
-6. Add a ``- **German** (`de`)`` entry to the list above
+5. Add a ``- **German** (`de`)`` entry to the list above
 
 :::
 

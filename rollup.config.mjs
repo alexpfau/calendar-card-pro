@@ -11,11 +11,11 @@ import {
   BUILT_IN_CARD_LANGUAGES,
   BUILT_IN_EDITOR_LANGUAGES,
   collapseTemplateWhitespace,
-  compactDayjsLocales,
   compactEditorStrings,
   EDITOR_TRANSLATION_GLOB,
   emitCardLanguages,
   emitEditorLanguages,
+  guardDayjsUsage,
   preTextViolations,
   sourceWhiteSpacePreRules,
 } from './scripts/compact-payloads.mjs';
@@ -752,7 +752,7 @@ export function createBuildPlugins({
           ),
         ]
       : [refuseCardMemberReads]),
-    ...(compactPayloads ? [compactDayjsLocales(), compactEditorStrings()] : []),
+    ...(compactPayloads ? [guardDayjsUsage(), compactEditorStrings()] : []),
     stripCssComments,
     collapseCssWhitespace(htmlSources),
     ...(htmlSources ? [collapseHtmlWhitespace(htmlSources)] : []),

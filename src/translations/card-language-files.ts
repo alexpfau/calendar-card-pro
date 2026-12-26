@@ -3,8 +3,8 @@
  *
  * The card holds English, and British English with it, since the two tables are the same. Every
  * other card language is built into `calendar-card-pro-<code>.js` beside the card, holding the
- * card's strings and the to-do strings together, and the card imports only the language it is
- * drawn in. Its first draw waits for that file under the same hold as `todos.js`
+ * card's strings, the to-do strings and how Day.js words a relative time in it, and the card
+ * imports only the language it is drawn in. Its first draw waits for that file under the same hold as `todos.js`
  * (`FIRST_PAINT_HOLD`), so a German card appears once, in German.
  *
  * A file is used only when it was built with this card: the same version and the same string keys
@@ -18,6 +18,7 @@ import { CARD_LANGUAGES } from './language-codes';
 import { importLanguageFile, keyFingerprint, siblingFileUrl, stampedValues } from './language-file';
 import enTranslations from './languages/en.json';
 import { type CardTranslations, TRANSLATIONS } from './localize';
+import { RELATIVE_GRAMMARS, type RelativeGrammar } from './relative-grammar';
 import * as Constants from '../config/constants';
 import * as Logger from '../utils/logger';
 
@@ -113,7 +114,9 @@ async function fetchLanguage(code: string, cardUrl: string): Promise<void> {
   const url = cardLanguageFileUrl(code, cardUrl);
   try {
     const file = await importLanguageFile(url);
-    TRANSLATIONS[code] = decodeCardLanguageFile(file);
+    const table = decodeCardLanguageFile(file);
+    RELATIVE_GRAMMARS[code] = relativeGrammarOf(file);
+    TRANSLATIONS[code] = table;
     const todos = file as { t?: unknown; d?: unknown };
     todoTables.set(code, { k: todos.t, s: todos.d });
   } catch (error) {
@@ -154,6 +157,20 @@ export function decodeCardLanguageFile(
 }
 
 /**
+ * How a language file words a relative time.
+ *
+ * @param file - The file's `default` export
+ * @returns The grammar Day.js is handed
+ */
+function relativeGrammarOf(file: unknown): RelativeGrammar {
+  const grammar = (file as { r?: Partial<RelativeGrammar> }).r;
+  if (typeof grammar?.name !== 'string' || typeof grammar.relativeTime !== 'object') {
+    throw new Error('the file does not say how to word a relative time');
+  }
+  return grammar as RelativeGrammar;
+}
+
+/**
  * A loaded language's to-do table, unread: `todos.js` holds the to-do keys and checks it.
  *
  * @param language - Effective language code
@@ -176,4 +193,5 @@ export function forgetCardLanguage(language: string): void {
   pending.delete(code);
   todoTables.delete(code);
   delete TRANSLATIONS[code];
+  delete RELATIVE_GRAMMARS[code];
 }
