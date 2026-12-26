@@ -10605,7 +10605,7 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * Reset This Page, while something of the page's own is set: every such line in one undo step, as
    * Stored Settings' Reset All takes a layout's. A layout's topic takes what it edits, all its modes
-   * together or the one picked, and nothing another page is home to (`audit.ts` › `linesOn`).
+   * together or the one picked, and nothing another page is home to (`plan.ts` › `storedLines`).
    *
    * @param page - The page
    * @param ctx - Schema context
@@ -10618,11 +10618,18 @@ export class CalendarCardProEditor extends LitElement {
     scope: Workspace.Scope | undefined,
   ): TemplateResult | typeof nothing {
     const t = this._t(ctx);
-    const lines = Audit.linesOn(
-      this._auditGroups(),
-      page.id,
-      scope === undefined ? undefined : { scope, place: ctx.place },
+    const { edited } = ctx;
+    const workspace = ctx.workspace ?? ctx.view;
+    const own = Plan.storedLines(
+      page,
+      this._seen(edited).raw,
+      scope === 'agenda' && edited ? LayoutLines.viewsOf(edited) : [workspace],
     );
+    // What `overlay:` holds besides, which Full-Size Settings lists and removes a line at a time.
+    const others = FULL_SIZE_PAGES.has(page.id)
+      ? Audit.fullSizeLines(this._rawConfig.overlay, this._config!).map(({ path }) => path)
+      : [];
+    const lines = [...own, ...others];
     if (lines.length === 0) return nothing;
     const title = this._pageTitle(page, ctx);
     const where =
@@ -10640,7 +10647,7 @@ export class CalendarCardProEditor extends LitElement {
     return PageView.resetPage(label, () => {
       this._commit(step, undefined, () =>
         this._applyReset(
-          lines.map(({ path, edited }) => ({ kind: 'path' as const, path, edited })),
+          lines.map((path) => ({ kind: 'path' as const, path, edited })),
           [],
         ),
       );

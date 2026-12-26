@@ -612,6 +612,45 @@ export function leavesKeptOut(
 }
 
 /**
+ * The lines of the YAML a page's own settings are set by, which Reset This Page takes back together:
+ * each once, however many controls write it. A copy or a reference stays with the page it belongs to.
+ * Read from the registry and the YAML alone, since every page asks after every change.
+ *
+ * @param page - The page
+ * @param raw - The configuration as stored, as the page sees it: a layout's modes together, or one mode
+ * @param workspaces - Where its fields are written: Agenda's page has two views' own
+ * @returns The lines' keys, in the page's order
+ */
+export function storedLines(
+  page: PageDef,
+  raw: Readonly<Record<string, unknown>>,
+  workspaces: ReadonlyArray<EditorWorkspace>,
+): ReadonlyArray<ReadonlyArray<string>> {
+  const lines = new Map<string, ReadonlyArray<string>>();
+  for (const workspace of workspaces) {
+    const { fields } = universeIndex('en', workspace);
+    for (const [id, appearance] of page.headings.flatMap((heading) => heading.fields)) {
+      const field = isBorrowed(appearance) ? undefined : fields.get(id);
+      if (field === undefined || !storedAt(raw, field, workspace)) continue;
+      for (const key of field.configKeys) {
+        const block = Routing.destination(key, workspace);
+        const path =
+          field.dataPath.length > 0
+            ? [...storedPath(field.dataPath, workspace)!, key]
+            : block === undefined
+              ? [key]
+              : [block, key];
+        const line = LayoutLines.yamlLine(raw, path).join('.');
+        if (!lines.has(line) && storedAt(raw, { ...field, configKeys: [key] }, workspace)) {
+          lines.set(line, path);
+        }
+      }
+    }
+  }
+  return [...lines.values()];
+}
+
+/**
  * Whether the YAML holds a value for a field at a workspace's destination: one of the keys it
  * writes, at `routing.ts` › `destination` for a root field, or at its own path for a nested one.
  * For a calendar entry's field or a toolbar button's, `raw` is that entry or button as stored.
