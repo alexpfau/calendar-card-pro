@@ -763,7 +763,9 @@ Three things make the split work, and each constrains new tests:
   one per workspace, since a check of each needs a workspace whole), identical files that read
   their shard from their own name (`tests/helpers/file-shards.ts`). A width sweep splits the
   same way: `todo-dock-month-press-<n>.test.ts` (four) each press ◧ at every fourth width from
-  720 to 1,000 px, so each still grows the card across the whole range.
+  720 to 1,000 px, so each still grows the card across the whole range. Where each width has to be
+  reached from the one before it, the cards are split instead, each at every width:
+  `grid-overflow-strip-sweep-<n>.test.ts` (four).
   Each walk's main file keeps what needs the whole corpus at once, and checks that every
   shard has its file and that the shards take each state once, so a deleted or renamed shard
   fails rather than leaving states unwalked. Split a new long walk the same way; shards as
